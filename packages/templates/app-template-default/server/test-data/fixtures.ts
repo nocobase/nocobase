@@ -117,6 +117,9 @@ export class Fixtures {
           ? ' WHERE NOT (' + initial[table] + ')'
           : '';
         const expected = this.rows.get(table);
+        // Plugins write their own defaults while they start, so only the accounts and what this generator fills have to
+        // be free of other records.
+        if (!expected && !where) continue;
         if (repeat && expected) {
           const ids = new Set(expected.map((row) => row.id));
           for (const row of db
