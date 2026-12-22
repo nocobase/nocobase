@@ -83,7 +83,7 @@ const DiscardOwnerContext = createContext<{
  * own (the settings forms' `usePageLeave`): the overlay leaves the question to them instead of asking twice.
  * Application forms do not render it; they rely on the overlay's question. A kept draft or working storage is never a
  * reason to: the draft restores input after a reload, while leaving on purpose still asks, and a guard that only blocks
- * while a save runs asks nothing (mobile.md M7.4).
+ * while a save runs asks nothing (ui-rules.md T3.9).
  */
 export function OwnDiscardQuestion(): null {
   const owners = useContext(DiscardOwnerContext);
@@ -94,7 +94,7 @@ export function OwnDiscardQuestion(): null {
 /**
  * Asks "Discard changes?" before leaving a layer with unsaved input. Closing a layer is navigation, so one navigation
  * guard covers every way out; while it waits the application keeps the layer and its input mounted, and restores the
- * URL when the answer is "Keep editing". The confirmation is the one layer allowed above an overlay (mobile.md M7.2).
+ * URL when the answer is "Keep editing". The confirmation is the one layer allowed above an overlay (ui-rules.md M7.2).
  */
 function DiscardGuard({
   dirty,
@@ -269,7 +269,7 @@ function DiscardGuard({
 
 /**
  * The unsaved-changes question of one layer — a `RouteDialog`, a `RouteDrawer` or a `RouteChildPage` — for every form
- * rendered inside `containerRef` (guideline T3.9, mobile.md M7.4): once a form there differs from what is saved, every
+ * rendered inside `containerRef` (ui-rules.md T3.9): once a form there differs from what is saved, every
  * way out of the layer asks "Discard changes?" first, and reloading or closing the tab gets the browser's warning. A
  * `FeedbackForm` with `values` and `savedValues` is compared with them; any other form with how it was just before the
  * user first touched it. `dirty` only adds. Inside an application only: a test or preview without the application's
