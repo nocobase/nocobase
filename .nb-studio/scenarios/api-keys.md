@@ -86,8 +86,8 @@ function: Personal and system API keys
   },
   {
     "key": "api-keys.system-key-narrower-action",
-    "title": "An administrator who sees more records than they may edit gives both to a system key",
-    "expected": "For someone who may view every quote but edit only those they prepared, selecting the whole Quotes row of a system key shows All records for View and Use default rules for Edit pricing, whose own scope offers Selected records limited to the quotes they may edit and keeps All records disabled. The key is created without an error, and its details show those same scopes.",
+    "title": "An administrator who sees more projects than they may edit gives both actions to a system key",
+    "expected": "After they select the whole Projects row, Edit project information shows a data scope of its own instead of Same as view: it starts at Use default rules, All Records cannot be chosen, and Selected records lists only the projects they may edit, whatever View is set to. The key is created without an error, and its details show the same scopes.",
     "permission": true
   },
   {
