@@ -197,7 +197,7 @@ const ruRU: OrganizationClientResource = {
   changes: {
     after: 'После сохранения:',
     chooseDepartment: 'Выберите отдел…',
-    edit: 'Изменить отделы',
+    edit: 'Изменить',
     editFor: 'Изменить отделы сотрудника: {{name}}',
     editTitle: 'Отделы сотрудника: {{name}}',
     editDescription:
@@ -214,7 +214,7 @@ const ruRU: OrganizationClientResource = {
     missingMain:
       'Основной отдел не указан: выберите его в столбце «Основной отдел».',
     nothing: 'Изменений пока нет.',
-    batchTitle: 'Изменить отделы у нескольких сотрудников',
+    batchTitle: 'Изменить отделы',
     batchDescription:
       'Назначить один основной отдел всем выбранным сотрудникам ({{count}}).',
     newMain: 'Новый основной отдел',
