@@ -205,16 +205,18 @@ export function createChunkingService(
       const ids = (
         await docsRepo(context.read()).findMany({ filter: { spaceId } })
       ).map((doc) => doc.id);
+      let failed = false;
       for (const id of ids)
         try {
           await rechunkDoc(id);
         } catch (error) {
+          failed = true;
           context.onError(
             `Could not cut the knowledge entry ${id} again.`,
             error,
           );
         }
-      if (!again.has(spaceId)) await mark(spaceId, false);
+      if (!failed && !again.has(spaceId)) await mark(spaceId, false);
     } finally {
       running = null;
       queued.delete(spaceId);

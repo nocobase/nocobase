@@ -211,6 +211,7 @@ export class FoundationPluginCatalog {
     return {
       data,
       meta: {
+        total: data.length,
         deployed: application.deployed,
         packageManager: application.packageManager,
       },

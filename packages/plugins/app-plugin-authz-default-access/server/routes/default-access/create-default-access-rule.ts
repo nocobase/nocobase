@@ -53,21 +53,15 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
           operationName: auditOperationName('createRule'),
           action: 'create',
           resource: `resource:${DEFAULT_ACCESS_SETTINGS}`,
-          target: (context) => ({
-            collection: auditCollection,
-            key: context.req.param('key'),
+          target: () => ({ collection: auditCollection }),
+          resolveTargets: ({ response }) => ({
+            targets: [
+              {
+                collection: auditCollection,
+                key: auditRecordKey(response, 'data', 'key'),
+              },
+            ],
           }),
-          resolveTargets: ({ response }, context) => {
-            const previous = context.req.param('key');
-            const key = auditRecordKey(response, 'data', 'key') ?? previous;
-            return {
-              source:
-                previous && previous !== key
-                  ? { collection: auditCollection, key: previous }
-                  : undefined,
-              targets: [{ collection: auditCollection, key }],
-            };
-          },
         }),
         describeRoute({
           tags,

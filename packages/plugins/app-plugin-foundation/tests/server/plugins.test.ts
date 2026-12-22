@@ -60,7 +60,11 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: false, packageManager: 'pnpm' });
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: false,
+      packageManager: 'pnpm',
+    });
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
     expect(byName.mail).toMatchObject({
       packageName: MAIL,
@@ -189,7 +193,11 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: true, packageManager: 'pnpm' });
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: true,
+      packageManager: 'pnpm',
+    });
     expect(data.map(({ packageName }) => packageName)).toEqual([MAIL]);
   });
 

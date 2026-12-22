@@ -1612,6 +1612,33 @@ describe('system keys', () => {
     }
   });
 
+  it('does not count an old request against a newly issued member key', async () => {
+    const { key } = await keys.create(
+      adminId,
+      { name: 'rotated', expiresInDays: 30, permissions: readOrders },
+      await keys.identityOf(adminId),
+    );
+    const members = new MemberKeys({
+      connection: () => database.connection(),
+      keys,
+    });
+    const old = new Date(Date.now() - 40 * DAY);
+    await database
+      .connection()
+      .query.updateTable('apikey')
+      .set({ lastRequest: old })
+      .where('id', '=', key.id)
+      .execute();
+    const filter = { keyId: key.id, idleDays: 30 };
+    expect((await members.list(filter)).total).toBe(0);
+    await database
+      .connection()
+      .query.updateTable('apikey')
+      .set({ createdAt: old })
+      .where('id', '=', key.id)
+      .execute();
+    expect((await members.list(filter)).total).toBe(1);
+  });
   it('keeps a system key enabled when its last use or its issued value changed after the scan', async () => {
     const created = await systemKeys.create(adminId, {
       name: 'active integration',

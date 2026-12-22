@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -18,6 +20,7 @@ import {
   defineApiRoutes,
 } from '@nocobase/app-server/router';
 import {
+  submitSettingsMutation,
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
   validateRuleFields,
@@ -28,6 +31,7 @@ import { Hono } from 'hono';
 import {
   authorizationToken,
   requireRuleAccess,
+  settingsSubmission,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -42,25 +46,20 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
       '/authorization/restrictionRules',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'create'),
 
+      settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('createRule'),
         action: 'create',
         resource: `resource:${RESTRICTION_RULES_SETTINGS}`,
-        target: (context) => ({
-          collection: auditCollection,
-          key: context.req.param('key'),
+        target: () => ({ collection: auditCollection }),
+        resolveTargets: ({ response }) => ({
+          targets: [
+            {
+              collection: auditCollection,
+              key: auditRecordKey(response, 'data', 'key'),
+            },
+          ],
         }),
-        resolveTargets: ({ response }, context) => {
-          const previous = context.req.param('key');
-          const key = auditRecordKey(response, 'data', 'key') ?? previous;
-          return {
-            source:
-              previous && previous !== key
-                ? { collection: auditCollection, key: previous }
-                : undefined,
-            targets: [{ collection: auditCollection, key }],
-          };
-        },
       }),
       describeRoute({
         tags,
@@ -81,17 +80,27 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
           ),
         },
       }),
+      apiValidator(
+        'header',
+        z.object({ 'idempotency-key': z.string().optional() }),
+      ),
       apiValidator('json', SubjectRuleBody),
       async (context) => {
         const rule = checkRule(host, context.req.valid('json'));
         await validateRuleFields(host, rule);
-        await assertRuleKeyAvailable((key) => api.get(key), rule.key);
-        return context.json(
-          {
-            data: await api.create(rule).catch(rethrowRuleConflict(rule.key)),
+        const data = await submitSettingsMutation(
+          rule,
+          async (transaction) => {
+            const bound = transaction ? api.withTransaction(transaction) : api;
+            await assertRuleKeyAvailable((key) => bound.get(key), rule.key);
+            return bound.create(rule).catch(rethrowRuleConflict(rule.key));
           },
-          201,
+          () =>
+            context.var.authz.require(
+              actionAccess(RESTRICTION_RULES_SETTINGS, 'view'),
+            ),
         );
+        return context.json({ data }, 201);
       },
     );
   });

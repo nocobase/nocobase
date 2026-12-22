@@ -1,3 +1,4 @@
+import { describeCollection } from './database/collections.js';
 import { every } from 'hono/combine';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { databaseManagerToken } from '@nocobase/db';
@@ -349,6 +350,8 @@ export async function reachedRecords(
   if (decision.effect === 'deny' || !policy || typeof policy !== 'object')
     return [];
   try {
+    const primaryKey =
+      (await describeCollection(connection, target.id))?.primaryKey ?? 'id';
     const rows = await (
       connection as unknown as {
         repository(name: string): {
@@ -364,14 +367,14 @@ export async function reachedRecords(
       .withPolicy(policy)
       .findMany({
         select: (select: { fields(...names: string[]): unknown }) =>
-          select.fields('id'),
+          select.fields(primaryKey),
         filter: (f: {
           or(nodes: readonly unknown[]): unknown;
           string(field: string): { eq(value: string): unknown };
-        }) => f.or(input.ids.map((id) => f.string('id').eq(id))),
+        }) => f.or(input.ids.map((id) => f.string(primaryKey).eq(id))),
         limit: input.ids.length,
       });
-    return rows.map((row) => String(row.id));
+    return rows.map((row) => String(row[primaryKey]));
   } catch (error) {
     // A policy that lets no record or not even its id be read reaches none; any other failure is an error to show.
     const code: unknown =
