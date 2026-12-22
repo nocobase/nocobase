@@ -9,7 +9,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TABLE_VIEWS_NS, reconcileConfig } from '../../client/index.js';
+import {
+  TABLE_VIEWS_NS,
+  reconcileConfig,
+  type TableViewStore,
+} from '../../client/index.js';
 import tableViewsLocales from '../../client/locales/index.js';
 import {
   systemViewConfig,
@@ -304,16 +308,24 @@ describe('table settings', () => {
     expect(screen.getByText('Saved')).toBe(saved);
   });
 
-  it.each([
+  describe.each([
     ['leaves the table for another', true],
     ['switches the same view to another table', false],
-  ])(
-    'removes the Retry of a failed save when the person %s',
-    async (_name, remount) => {
-      const user = userEvent.setup();
-      const backend = createTableViewsBackend();
-      const writes = vi.spyOn(backend.store, 'saveSettings');
-      const other = { ...deviceSource, key: 'fixture.other' };
+  ])('when the person %s', (_name, remount) => {
+    const other = { ...deviceSource, key: 'fixture.other' };
+    /** Two tables of which one shows, with a store that keeps each table's settings apart. */
+    const setup = async () => {
+      const first = createTableViewsBackend();
+      const second = createTableViewsBackend();
+      const of = (table: string) => (table === other.key ? second : first);
+      const store: TableViewStore = {
+        ...first.store,
+        settings: (table) => of(table).store.settings(table),
+        saveSettings: (table, config, op) =>
+          of(table).store.saveSettings(table, config, op),
+        resetSettings: (table, op) => of(table).store.resetSettings(table, op),
+      };
+      const writes = vi.spyOn(store, 'saveSettings');
       function Tables() {
         const [table, setTable] = useState(deviceSource);
         return (
@@ -323,42 +335,125 @@ describe('table settings', () => {
             </button>
             <DevicesTable
               key={remount ? table.key : 'table'}
-              store={backend.store}
+              store={store}
               source={table}
             />
           </>
         );
       }
+      const user = userEvent.setup();
       const { toasts } = await renderWithApp(<Tables />, {
         namespace,
         namespaces,
       });
       await screen.findByText('EQ-001');
-      const drawer = await openSettings(user);
-      backend.loseNextResponses(1);
-      await user.click(
-        within(drawer).getByRole('checkbox', { name: 'Show Price' }),
-      );
-      const retry = await retryButton();
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(drawer).not.toBeInTheDocument());
-      expect(retry).toBeInTheDocument();
+      const toggle = async (column: string) => {
+        const drawer = await openSettings(user);
+        await user.click(
+          within(drawer).getByRole('checkbox', { name: `Show ${column}` }),
+        );
+        return drawer;
+      };
+      const close = async (drawer: HTMLElement) => {
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(drawer).not.toBeInTheDocument());
+      };
+      const switchTable = () =>
+        user.click(screen.getByRole('button', { name: 'Other table' }));
+      const written = () => writes.mock.calls.map(([table]) => table);
+      const shows = (
+        backend: typeof first,
+        column: string,
+      ): boolean | undefined =>
+        backend.personal()?.config.columns.find(({ id }) => id === column)
+          ?.visible;
+      return {
+        user,
+        first,
+        second,
+        writes,
+        toasts,
+        toggle,
+        close,
+        switchTable,
+        written,
+        shows,
+      };
+    };
 
-      await user.click(screen.getByRole('button', { name: 'Other table' }));
-      await waitFor(() => expect(toasts()).toEqual([]));
-      // Not even a click that was already on its way sends the old table's settings.
-      retry.click();
-      const next = await openSettings(user);
-      await user.click(
-        within(next).getByRole('checkbox', { name: 'Show Status' }),
-      );
+    it('removes the Retry of a save that failed before', async () => {
+      const page = await setup();
+      page.first.loseNextResponses(1);
+      const drawer = await page.toggle('Price');
+      const retry = await retryButton();
+      await page.close(drawer);
+      expect(retry).toBeInTheDocument();
+      await page.switchTable();
+      await waitFor(() => expect(page.toasts()).toEqual([]));
+      await page.toggle('Status');
       expect(await screen.findByText('Saved')).toBeVisible();
-      expect(writes.mock.calls.map(([table]) => table)).toEqual([
-        deviceSource.key,
-        other.key,
-      ]);
-    },
-  );
+      expect(page.written()).toEqual([deviceSource.key, other.key]);
+      // The new table's settings hold its own change alone.
+      expect(page.shows(page.second, 'status')).toBe(false);
+      expect(page.shows(page.second, 'price')).toBe(true);
+    });
+
+    it.each(['fails', 'succeeds'])(
+      'keeps the new table untouched when the old save %s afterwards',
+      async (outcome) => {
+        const page = await setup();
+        const answer = Promise.withResolvers<void>();
+        page.writes.mockImplementationOnce(async (table, config, op) => {
+          await answer.promise;
+          return page.first.store.saveSettings(table, config, op);
+        });
+        const drawer = await page.toggle('Price');
+        await waitFor(() => expect(page.writes).toHaveBeenCalledTimes(1));
+        await page.close(drawer);
+        await page.switchTable();
+        await screen.findByRole('button', { name: 'Table settings' });
+        await act(async () => {
+          if (outcome === 'fails') answer.reject(new Error('Network error'));
+          else answer.resolve();
+          await answer.promise.catch(() => {});
+        });
+        // No result, no Retry and no changed column on the table shown now.
+        expect(page.toasts()).toEqual([]);
+        expect(headers()).toContain('Price');
+        expect(
+          document.querySelector('[data-slot=table-settings-dot]'),
+        ).not.toBeInTheDocument();
+        expect(page.written()).toEqual([deviceSource.key]);
+
+        // The new table fails, retries and saves on its own.
+        page.second.loseNextResponses(1);
+        await page.toggle('Status');
+        await page.user.click(await retryButton());
+        expect(await screen.findByText('Saved')).toBeVisible();
+        expect(page.written()).toEqual([
+          deviceSource.key,
+          other.key,
+          other.key,
+        ]);
+        expect(page.shows(page.second, 'status')).toBe(false);
+        expect(page.shows(page.second, 'price')).toBe(true);
+        expect(page.shows(page.first, 'price')).toBe(
+          outcome === 'fails' ? undefined : false,
+        );
+      },
+    );
+
+    it('saves a change still waiting to the table it was made on', async () => {
+      const page = await setup();
+      const drawer = await page.toggle('Price');
+      expect(page.writes).not.toHaveBeenCalled();
+      await page.close(drawer);
+      await page.switchTable();
+      await waitFor(() => expect(page.shows(page.first, 'price')).toBe(false));
+      expect(page.written()).toEqual([deviceSource.key]);
+      expect(page.second.personal()).toBeNull();
+    });
+  });
 
   it('keeps the application’s toasts above the drawer’s footer while it is open', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(90);
