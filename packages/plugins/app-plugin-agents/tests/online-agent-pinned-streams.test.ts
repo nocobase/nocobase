@@ -317,6 +317,33 @@ function sharedIdentityTests(redis: RedisOptions) {
 }
 
 describe('pinned submission streams with deterministic Redis I/O', () => {
+  it('drains an active stream when the publisher disconnects before the subscriber notices', async () => {
+    const { streams, errors } = fixture({
+      namespace: randomUUID(),
+      redis: { host: 'pinned-unit' },
+    });
+    const channel = await streams.open(
+      'alice',
+      'conversation',
+      'first',
+      'native',
+    );
+    channel.write({ type: 'start', messageId: 'first' });
+    const subscriber = streams['subscriber']!;
+    // The socket is already unwritable, but the client has not emitted close yet.
+    vi.spyOn(subscriber, 'disconnect').mockImplementationOnce(() => {});
+    const unsubscribe = vi
+      .spyOn(subscriber, 'unsubscribe')
+      .mockRejectedValueOnce(new Error('Socket closed'));
+    streams['publisher']!.emit('close');
+    await streams.close('conversation', channel);
+    await streams.shutdown();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(errors).toContainEqual(
+      new Error('Shared UI recovery disconnected.'),
+    );
+    subscriber.disconnect();
+  });
   it('retries a failed connection and ignores late events from a replaced client', async () => {
     const { streams } = fixture({
       namespace: randomUUID(),

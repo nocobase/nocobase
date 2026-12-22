@@ -223,7 +223,7 @@ export class OnlineAgentUIStreams {
             unsubscribe: async (key: string) => {
               callbacks.delete(key);
               if (subscriber.status === 'ready')
-                return subscriber.unsubscribe(key);
+                return subscriber.unsubscribe(key).catch(failed);
             },
           },
         });
