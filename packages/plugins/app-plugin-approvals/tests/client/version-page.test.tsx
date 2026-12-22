@@ -642,10 +642,11 @@ describe('community version page', () => {
         'Your Business trip “Example request” was approved',
       ),
     ).toBeVisible();
-    for (const [language, sample, person] of [
-      ['ja-JP', '申請のサンプル', '佐藤'],
-      ['ko-KR', '예시 문서', '김민수'],
-      ['ru-RU', 'Пример заявки', 'Алексей'],
+    let previous: string | undefined;
+    for (const [language, wording, sample, person] of [
+      ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
+      ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
+      ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
       fireEvent.click(screen.getByRole('button', { name: 'Language' }));
       const choice = await screen.findByRole('menuitemradio', {
@@ -654,6 +655,11 @@ describe('community version page', () => {
       fireEvent.click(choice);
       // Choosing leaves the menu open.
       fireEvent.keyDown(choice, { key: 'Escape' });
+      // The first render in this language: never with the words of the one chosen before, even while its own load.
+      await screen.findAllByText(new RegExp(wording));
+      if (previous)
+        expect(screen.queryAllByText(new RegExp(previous))).toEqual([]);
+      previous = sample;
       const [title] = await screen.findAllByText(new RegExp(sample));
       expect(title).toHaveTextContent('Business trip');
       expect(screen.queryByText(/Example request/)).toBeNull();

@@ -392,15 +392,18 @@ export function NoticeTable({
     languages.find((lang) => lang === search.get('language')) ?? language0;
   const languageFile = localeFile(language);
   // The preview reads as its recipient does: the sample words are in the template's language, not the interface's.
+  // Placeholder data is ignored, as the application's queries keep the data of the key before: another language's words.
   const sampleLanguage = noticeLocale(noticeLocales, language, fallback);
-  const { data: sampleWords } = useQuery({
+  const { data: sampleWords, isPlaceholderData } = useQuery({
     queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
     queryFn: () => sampleWordsIn(sampleLanguage),
     enabled: sampleLanguage !== language0,
     staleTime: Infinity,
   });
   const sampleText = (key: SampleWord): string =>
-    (sampleLanguage !== language0 && sampleWords?.[key]) ||
+    (sampleLanguage !== language0 &&
+      !isPlaceholderData &&
+      sampleWords?.[key]) ||
     t(`admin.notice.${key}`);
   const invalidLocale = !readLocaleObject(files[languageFile]);
   const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
