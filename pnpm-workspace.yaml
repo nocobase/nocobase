@@ -121,7 +121,7 @@ catalog:
   react-virtuoso: ^4.18.15
   remark-gfm: ^4.0.1
   rotating-file-stream: 4.0.0
-  shadcn: ^4.13.1
+  shadcn: ^4.23.0
   lightningcss: ^1.32.0
   tailwindcss: ^4.1.4
   tar: ^8.1.9
@@ -142,11 +142,10 @@ catalog:
 # Which dependencies may run install scripts: true compiles a native addon, false skips a script
 # nothing here needs. tesseract.js arrives through officeparser and its postinstall only prints a
 # donation notice. A package left out entirely stops the install with ERR_PNPM_IGNORED_BUILDS.
-# The AI stack (LangChain, the OpenAI, Anthropic and MCP SDKs) resolves against zod 3, as it was released and tested.
-# Their zod range also admits 4, and once enough workspace packages depend on zod 4 for route validation, pnpm moves
-# part of the stack onto it: the `openai` client and LangChain then load different copies, types stop agreeing, and
-# LangGraph's interrupt handling changes behavior. Pinning keeps one copy throughout the stack.
 overrides:
+  'launch-editor@>=2 <2.14.2': 2.14.2
+  'shell-quote@>=1 <1.11.0': 1.11.0
+  'papaparse@>=5 <5.7.1': 5.7.1
   # html-to-text still requires htmlparser2 10. Remove when it supports domutils 4.
   'htmlparser2@10>domutils': 4.1.0
   # mailparser 3.9 pins both dependencies exactly.
@@ -188,24 +187,13 @@ overrides:
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
   # GHSA-c8x8-7fp4-3x9w; remove when Tiptap / ProseMirror requires prosemirror-view >= 1.42.3.
   'prosemirror-view@>=1.0.0 <1.42.3': ^1.42.3
-  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.23.
-  'systeminformation@>=5.0.0 <5.33.23': 5.33.23
-  # Keep transitive Zod 4 consumers patched without moving the AI stack off Zod 3.
+  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.37.
+  'systeminformation@>=5.0.0 <5.33.37': 5.33.37
+  # Keep transitive Zod 4 consumers patched including the MCP SDK.
   'zod@^4.0.0': 'catalog:'
   # Ollama declares a provider-utils range; constrain workspace builds to the same release set.
   # This root override does not constrain an application's independent installation of Agents.
   'ollama-ai-provider-v2>@ai-sdk/provider-utils': 'catalog:'
-  '@anthropic-ai/sdk>zod': 3.25.76
-  '@langchain/anthropic>zod': 3.25.76
-  '@langchain/classic>zod': 3.25.76
-  '@langchain/community>zod': 3.25.76
-  '@langchain/core>zod': 3.25.76
-  '@langchain/langgraph>zod': 3.25.76
-  '@langchain/mcp-adapters>zod': 3.25.76
-  '@langchain/openai>zod': 3.25.76
-  '@modelcontextprotocol/sdk>zod': 3.25.76
-  'langchain>zod': 3.25.76
-  'openai>zod': 3.25.76
 
 allowBuilds:
   # Ships prebuilt binaries for every platform NocoBase supports and loads them first. Its implicit

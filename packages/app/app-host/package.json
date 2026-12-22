@@ -81,7 +81,7 @@
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "koa": "^3.2.1",
+    "koa": "^3.3.1",
     "prettier": "catalog:",
     "tar": "catalog:",
     "tsx": "catalog:",
