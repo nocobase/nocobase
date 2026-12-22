@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "다른 가져오기 작업이 진행 중입니다. 나중에 다시 시도해주세요.",
   "can not find value": "값을 찾을 수 없습니다",
   "import-error": "행 {{rowIndex}}을(를) 가져오지 못했습니다. 행 데이터: {{rowData}}, 원인: {{causeMessage}}",
+  "import-rows-error": "행 {{rowIndex}}부터 {{endRowIndex}}까지 가져오지 못했습니다. 원인: {{causeMessage}}",
   "password is empty": "비밀번호가 비어 있습니다",
   "{{successCount}} records have been successfully imported": "{{successCount}} 개의 데이터를 성공적으로 가져왔습니다."
 }

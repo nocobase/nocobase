@@ -52,6 +52,7 @@
   "another import action is running, please try again later.": "另一导入任务正在运行，请稍后重试。",
   "can not find value": "找不到对应值",
   "import-error": "导入第 {{rowIndex}} 行失败，行数据：{{rowData}}, 原因：{{causeMessage}}",
+  "import-rows-error": "导入第 {{rowIndex}} 至 {{endRowIndex}} 行失败，原因：{{causeMessage}}",
   "password is empty": "密码为空",
   "{{successCount}} records have been successfully imported": "已成功导入 {{successCount}} 条数据"
 }
