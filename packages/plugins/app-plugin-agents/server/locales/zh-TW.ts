@@ -55,7 +55,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           use: {
             title: '使用 MCP',
             description:
-              '透過 MCP 存取將外部 AI 用戶端接入目前應用程式，可用範圍不超過呼叫者本人的權限。',
+              '透過 MCP 存取將外部 AI 用戶端連接至目前應用程式，可用範圍不超過呼叫者本人的權限。',
             all: '使用 MCP',
           },
         },

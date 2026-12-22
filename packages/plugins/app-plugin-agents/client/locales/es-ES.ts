@@ -341,7 +341,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     search: 'Buscar agentes',
     pageDescription:
-      'Un Chat Agent se conecta con la clave API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
+      'Un Chat Agent se conecta con la clave API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos del usuario. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
     goodAtHint:
       'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
     unusable: {
@@ -1043,7 +1043,7 @@ const esES: LocaleResource<typeof enUS> = {
       allowed: 'Permitido',
       denied: 'Denegado',
       input: 'Entrada',
-      checkout: 'Pagar',
+      checkout: 'Checkout',
       status: 'Estado',
       error: 'Error',
       usage: 'Uso',
@@ -2111,7 +2111,7 @@ const esES: LocaleResource<typeof enUS> = {
       truncated:
         'Recortado: el texto completo era demasiado largo para conservarlo.',
       events: 'Transcripción de la ejecución',
-      inputDelivered: '{{count}} entrada(s) entregada(s) al Agent',
+      inputDelivered: 'Entradas entregadas al agente: {{count}}',
       tokens: '{{input}} tokens de entrada, {{output}} de salida',
       kinds: {
         text: 'Agente',

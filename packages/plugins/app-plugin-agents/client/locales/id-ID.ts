@@ -331,7 +331,7 @@ const idID: LocaleResource<typeof enUS> = {
     },
     search: 'Cari agen',
     pageDescription:
-      'Chat Agent terhubung melalui kunci API penyedia model: menjawab pertanyaan, mencari data, dan menjalankan tindakan bisnis sesuai izin. Coding Agent memakai alat coding di runtime: membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
+      'Chat Agent terhubung melalui kunci API penyedia model: menjawab pertanyaan, mencari data, dan menjalankan tindakan bisnis sesuai izin pengguna. Coding Agent memakai alat coding di runtime: membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
     goodAtHint:
       'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
     unusable: {
@@ -360,7 +360,7 @@ const idID: LocaleResource<typeof enUS> = {
       testFailed: 'Koneksi gagal: {{message}}',
       readOnly:
         'Sumber tidak dapat diubah: untuk model lain, tambahkan agen baru.',
-      runners: 'Runtime',
+      runners: 'Lingkungan runtime',
       chatSubtitle: 'Memakai API {{service}}; tidak perlu runtime',
       codingSubtitle: 'Disediakan oleh {{tool}} di runtime',
     },
@@ -531,7 +531,7 @@ const idID: LocaleResource<typeof enUS> = {
         waiting: 'Menunggu runtime terhubung…',
         checking: '{{name}} terhubung; memeriksa alat coding-nya…',
         closeHint:
-          'Anda boleh menutup jendela ini: setelah runtime terhubung, ia muncul di halaman Runtime, dan modelnya ada di daftar ini saat Anda membukanya lagi.',
+          'Anda boleh menutup jendela ini: setelah runtime terhubung, ia muncul di halaman Lingkungan runtime, dan modelnya ada di daftar ini saat Anda membukanya lagi.',
         found_one: '{{name}} terhubung: {{count}} alat coding ditemukan.',
         found_other: '{{name}} terhubung: {{count}} alat coding ditemukan.',
         newTool_one: 'Alat baru · {{count}} model',
@@ -1006,7 +1006,7 @@ const idID: LocaleResource<typeof enUS> = {
       allowed: 'Diizinkan',
       denied: 'Ditolak',
       input: 'Masukan',
-      checkout: 'Pembayaran',
+      checkout: 'Checkout',
       status: 'Status',
       error: 'Kesalahan',
       usage: 'Penggunaan',
@@ -1448,8 +1448,8 @@ const idID: LocaleResource<typeof enUS> = {
       providerDefault: 'Bawaan penyedia',
       agentDefault: 'Bawaan',
       defaultEffort: 'Bawaan',
-      runner: 'Runtime',
-      runnerValue: 'Runtime: {{name}}',
+      runner: 'Lingkungan runtime',
+      runnerValue: 'Lingkungan runtime: {{name}}',
       chooseRunner: 'Pilih runtime',
       online: '{{n}} online',
       auto: 'Otomatis',
@@ -2031,7 +2031,7 @@ const idID: LocaleResource<typeof enUS> = {
       expand: 'Tampilkan semua',
       truncated: 'Dipotong: teks lengkapnya terlalu panjang untuk disimpan.',
       events: 'Transkrip proses',
-      inputDelivered: '{{count}} masukan dikirim ke Agent',
+      inputDelivered: '{{count}} input dikirim ke agen',
       tokens: '{{input}} token masuk, {{output}} keluar',
       kinds: {
         text: 'Agen',

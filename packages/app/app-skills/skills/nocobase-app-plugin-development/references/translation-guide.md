@@ -40,7 +40,7 @@ This section applies to messages chosen by a number, whose keys end in `_one`, `
 
 - Every form that shows the number uses `{{count}}`. The English `_one` sometimes leaves it out, so take the variables from the English `_other`: “Every day” / “Every {{count}} days” is `_other` {{count}}日ごと in Japanese and {{count}}일마다 in Korean.
 - Russian `_one` also covers 21, 31 and 101, so it always needs `{{count}}`; otherwise 21 days would read as “every day”. Use Раз в {{count}} день (`_one`), Раз в {{count}} дня (`_few`, `_other`) and Раз в {{count}} дней (`_many`).
-- French and Brazilian Portuguese use `_one` for 0. Add `_zero` when the singular text has no number.
+- French and Brazilian Portuguese use `_one` for 0. Add `_zero` when the singular text has no number. French keeps the singular in it (0 entrée transmise), Brazilian Portuguese takes the plural (0 entradas entregues).
 - Russian `_other` is for fractions: 1,5 дня.
 - Other variables stay exactly as they are and select no plural form. “Disabled automatically after {{days}} idle days” receives only `days`: do not rename it to `{{count}}`. Avoid agreement with a colon: «Ключ отключён автоматически. Дней без использования: {{days}}».
 - The key decides, not the text. `transcript.inputDelivered_one` / `_other` is a plural key. `chat.transcript.inputDelivered` also contains `{{count}}` but its number is filled in later, so it has one form that must suit every number.
@@ -772,6 +772,7 @@ Write for Taiwan; never convert `zh-CN` character by character. Address the read
 - Taiwan terms: 使用者, 設定, 儲存, 搜尋, 預設, 登入, 範本, 專案, 外掛, 檔案, 資料, 連結.
 - **Permission** is 權限, never 許可權. **Approvals** are 簽核, not 審批.
 - **Agent** stays in English: 代理 also means a proxy. **Token** as usage stays in English: 代幣 is a coin.
+- **Coding tool** is 程式設計工具, never 編碼工具: 編碼 means encoding characters or video. **Endpoint** is 端點, and connecting to a service is 連線 or 連接, not 接入.
 - **Import / Export** are 匯入 / 匯出, not 進口 / 出口. **Model service** is 模型服務, not 模特兒服務.
 
 | Where               | English                                                                         | Translation                                                |
@@ -843,6 +844,8 @@ Use _Anda_, capitalised, and never _kamu_. Buttons are base verbs without a pref
 
 - **Business operations** are operasi bisnis, not izin usaha (a business licence).
 - **Refresh** is Muat ulang; do not alternate with Segarkan.
+- **Runtime** is lingkungan runtime in titles, labels and page names. A sentence that already names it may shorten it to runtime.
+- **Default** as a label is Bawaan. Inside a sentence, secara default is fine.
 
 | Where               | English                                                                         | Translation                                                                               |
 | ------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |

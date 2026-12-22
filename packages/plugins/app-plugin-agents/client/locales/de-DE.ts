@@ -274,8 +274,8 @@ const deDE: LocaleResource<typeof enUS> = {
       upgradeAdvice:
         'Aktualisieren Sie das Tool und seinen ACP-Adapter auf der Laufzeitumgebung auf die neuesten Versionen und starten Sie die Erkennung erneut.',
       noDetail: 'Das Tool hat keine weiteren Details angegeben.',
-      runners_one: '{{count}} Runtime',
-      runners_other: '{{count}} Runtimes',
+      runners_one: '{{count}} Laufzeitumgebung',
+      runners_other: '{{count}} Laufzeitumgebungen',
     },
     chatRoles: {
       label: 'Wer darf chatten?',
@@ -337,7 +337,7 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     search: 'Agents suchen',
     pageDescription:
-      'Ein Chat Agent verbindet sich über den API-Schlüssel eines Modellanbieters; er beantwortet Fragen, fragt Daten ab und führt im Rahmen der Berechtigungen Geschäftsaktionen aus. Ein Coding Agent nutzt ein Coding-Tool auf einer Laufzeitumgebung; er liest und schreibt Dateien und führt Befehle und Tests im Projektverzeichnis aus.',
+      'Ein Chat Agent verbindet sich über den API-Schlüssel eines Modellanbieters; er beantwortet Fragen, fragt Daten ab und führt im Rahmen der Berechtigungen des Benutzers Geschäftsaktionen aus. Ein Coding Agent nutzt ein Coding-Tool auf einer Laufzeitumgebung; er liest und schreibt Dateien und führt Befehle und Tests im Projektverzeichnis aus.',
     goodAtHint:
       'Beschreiben Sie, wofür sich dieser Agent eignet und wofür nicht: Das wird bei der Auswahl eines Agents gelesen.',
     unusable: {
@@ -1036,7 +1036,7 @@ const deDE: LocaleResource<typeof enUS> = {
       allowed: 'Erlaubt',
       denied: 'Abgelehnt',
       input: 'Eingabe',
-      checkout: 'Zur Kasse',
+      checkout: 'Checkout',
       status: 'Status',
       error: 'Fehler',
       usage: 'Verwendung',
@@ -2087,7 +2087,7 @@ const deDE: LocaleResource<typeof enUS> = {
       expand: 'Alles anzeigen',
       truncated: 'Gekürzt: Der vollständige Text war zu lang zum Speichern.',
       events: 'Ausführungsprotokoll',
-      inputDelivered: '{{count}} Eingabe(n) an den Agent übermittelt',
+      inputDelivered: 'An den Agent übermittelte Eingaben: {{count}}',
       tokens: '{{input}} Token Eingabe, {{output}} Ausgabe',
       kinds: {
         text: 'Agent',

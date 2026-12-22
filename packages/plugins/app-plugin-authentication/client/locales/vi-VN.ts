@@ -363,7 +363,7 @@ const viVN: LocaleResource<typeof enUS> = {
     checkProvider:
       'Kiểm tra trang đăng nhập hiển thị “Đăng nhập bằng {{name}}” (cũng nêu tên nhà cung cấp trong authentication({ signInButtons })) và Tài khoản và bảo mật có thể liên kết và hủy liên kết {{name}}.',
     testsProvider:
-      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test và build. Không cần di chuyển cơ sở dữ liệu.',
+      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test và build. Không cần migration cơ sở dữ liệu.',
     configIntro: 'Cấu hình để bắt đầu:',
     config: {
       noImplicitLinking:

@@ -316,7 +316,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     search: '搜尋 Agent',
     pageDescription:
-      'Chat Agent 透過模型服務商的 API 金鑰接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
+      'Chat Agent 可在目前使用者的權限範圍內回答問題、處理業務；Coding Agent 可修改程式碼並執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
     unusable: {
       modelUnavailable:
@@ -334,7 +334,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       modelUnavailable: '{{service}} · 未勾選為對話模型',
       coding: '{{tool}} · {{where}}',
       service: '服務商',
-      tool: '編碼工具',
+      tool: '程式設計工具',
       keySet: 'API 金鑰已設定',
       keyMissing: '未設定 API 金鑰',
       test: '測試連線',
@@ -342,7 +342,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       testFailed: '連線失敗：{{message}}',
       readOnly: '來源不能變更；要用別的模型，請新增一個新的 Agent。',
       runners: '執行環境',
-      chatSubtitle: '透過 {{service}} API 接入，不需要執行環境',
+      chatSubtitle: '使用 {{service}} API，不需要執行環境',
       codingSubtitle: '由執行環境上的 {{tool}} 提供',
     },
     effortModelDefault: '模型預設',
@@ -442,7 +442,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       addService: '＋ 新增模型服務',
       addServiceHint: '沒有想要的模型？',
       addRuntime: '＋ 新增執行環境',
-      addRuntimeHint: '要用別的編碼工具或機器？',
+      addRuntimeHint: '要用別的程式設計工具或機器？',
       firstStep: '先完成這一步',
       askAdminService: '還沒有可用的模型服務，請聯絡管理員新增。',
       askAdminRuntime: '還沒有可用的執行環境，請聯絡管理員新增。',
@@ -479,8 +479,8 @@ const zhTW: LocaleResource<typeof enUS> = {
         joinedNoneFix: '{{name}} 已加入 · 處理好 {{needs}} 後可以新增模型',
         signIn: '需要登入',
         intro:
-          '還沒有執行環境。執行環境是裝了編碼工具的電腦或伺服器，Coding Agent 在那裡讀寫檔案、執行指令。',
-        chooseTitle: '選擇編碼工具和使用範圍',
+          '還沒有執行環境。執行環境是裝了程式設計工具的電腦或伺服器，Coding Agent 在那裡修改程式碼、執行指令。',
+        chooseTitle: '選擇程式設計工具和使用範圍',
         slotsSummary: '最多同時執行 {{slots}} 個',
         moreTools: '更多 {{count}} 個…',
         change: '修改',
@@ -491,11 +491,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         waitTitle: '等待連線',
         resultTitle: '連線結果',
         waiting: '等待執行環境連線…',
-        checking: '{{name}} 已連線，正在偵測編碼工具…',
+        checking: '{{name}} 已連線，正在偵測程式設計工具…',
         closeHint:
           '可以先關閉這個視窗：執行環境連線後會出現在「執行環境」頁，下次開啟這裡時它的模型已在清單裡。',
-        found_one: '{{name}} 已連線，偵測到 {{count}} 個編碼工具。',
-        found_other: '{{name}} 已連線，偵測到 {{count}} 個編碼工具。',
+        found_one: '{{name}} 已連線，偵測到 {{count}} 個程式設計工具。',
+        found_other: '{{name}} 已連線，偵測到 {{count}} 個程式設計工具。',
         newTool_one: '新工具 · {{count}} 個模型',
         newTool_other: '新工具 · {{count}} 個模型',
         known: '已在清單裡 · 執行環境 {{from}} → {{to}}',
@@ -621,7 +621,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     clearFilters: '清除篩選',
     emptyDescription:
-      '從模型服務新增 Chat Agent，或從執行環境偵測到的編碼工具新增 Coding Agent。',
+      '從模型服務新增 Chat Agent，或從執行環境偵測到的程式設計工具新增 Coding Agent。',
     emptyReadOnly: '尚未新增 Agent，請聯絡管理員新增。',
     noMatch: '沒有符合搜尋或篩選條件的 Agent。',
   },
@@ -669,7 +669,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   envVars: {
     title: '環境變數',
     description:
-      '每次執行環境傳遞給編碼工具並在執行記錄中遮蔽；儲存後不會再次顯示值。任何使用共享Agent的人都可以在自己的電腦上接收這些值；將高風險機密標記為「僅限團隊執行環境」。',
+      '每次執行時都會傳給程式設計工具，並在執行記錄中遮蔽；儲存後不會再顯示變數值。能使用共用 Agent 的人都可能在自己的電腦上取得這些值；高風險的機密請標記為「僅限團隊執行環境」。',
     add: '新增變數',
     addTitle: '新增環境變數',
     editTitle: '替代{{name}}',
@@ -797,7 +797,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '每日趨勢',
       metric: '顯示',
       cost: '成本',
-      tokens: '代幣',
+      tokens: 'Token',
       total: '總計',
       other: '其他',
     },
@@ -937,7 +937,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       allowed: '允許',
       denied: '被拒絕',
       input: '輸入',
-      checkout: '結帳',
+      checkout: '簽出',
       status: '狀態',
       error: '錯誤',
       usage: '用法',
@@ -956,12 +956,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     cliUnavailable: '執行環境無法安裝應用程式 CLI。',
     workspaceBusy: '工作目錄正忙；等待另一次嘗試。',
     checkoutFailed: '儲存庫檢出失敗。',
-    toolAuth: '編碼工具未在執行時登入。',
-    toolQuota: '編碼工具超出配額。',
-    sessionUnavailable: '無法恢復原編碼工具工作階段。',
-    toolRateLimit: '編碼工具受到速率限制。',
-    toolNetwork: '編碼工具無法存取其服務。',
-    toolProcess: '編碼工具意外退出。',
+    toolAuth: '執行環境上的程式設計工具尚未登入。',
+    toolQuota: '程式設計工具超出配額。',
+    sessionUnavailable: '無法恢復原程式設計工具工作階段。',
+    toolRateLimit: '程式設計工具受到速率限制。',
+    toolNetwork: '程式設計工具無法存取其服務。',
+    toolProcess: '程式設計工具意外退出。',
     contextOverflow: '對話超過模型的上下文上限。',
     delegatedQueueTimeout: '委託佇列逾時；退縮的',
     queuedExpired: '沒有執行環境及時執行。',
@@ -1107,12 +1107,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     title: '執行環境',
-    description: '執行Agents的執行環境以及每個報告的編碼工具。',
+    description: '管理 Agent 的執行環境，並查看各執行環境提供的程式設計工具。',
     add: '新增執行環境',
     loadFailed: '無法載入執行環境',
     emptyTitle: '尚未連線執行環境',
     emptyDescription:
-      '連線執行環境後，執行環境Agents將使用其編碼工具開始工作。',
+      '連接執行環境後，Coding Agent 就會用其中的程式設計工具開始工作。',
     noneConnected: '未連線執行環境。',
     revokedList_one: '{{count}} 撤銷執行環境',
     revokedList_other: '{{count}} 已撤銷執行環境',
@@ -1129,14 +1129,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       hint: '{{tool}} 最多同時執行 {{limit}} 個，目前 {{used}} 個',
     },
     toolSlots: {
-      label: '每個編碼工具的限制',
-      hint: '每個編碼工具一次執行多少次，例如訂閱允許較少會話的工具的執行次數較少。將一項留空以僅將其限制為並發執行。',
+      label: '每個程式設計工具的限制',
+      hint: '每種程式設計工具可同時執行的數量；例如訂閱方案允許的工作階段較少時，可以設小一點。留空則只受並行執行上限限制。',
       none: '不限',
       invalid: '輸入 1 到 64 之間的整數，或留空。',
       inputLabel: '立即執行{{tool}}',
       overTotal:
         '{{tools}} 的限制高於最大並發執行數 ({{slots}})：最多同時執行 {{slots}}。',
-      noneChecked: '檢查上面的編碼工具來限制它。',
+      noneChecked: '請先在上方勾選程式設計工具，再設定限制。',
     },
     modelDetection: {
       failed: '模型偵測失敗',
@@ -1174,7 +1174,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       hint: '此應用程式配置的構建和其他步驟，無需模型即可執行。此執行環境報告：{{kinds}}。',
       unsupported: '此執行時的執行程式不接受作業。更新執行環境以開啟此功能。',
     },
-    noTools: '未找到編碼工具',
+    noTools: '未找到程式設計工具',
     actionsFor: '{{name}} 的操作',
     columns: {
       name: '名稱',
@@ -1189,7 +1189,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       general: '一般',
       tools: '工具',
       toolsDescription:
-        '它報道的編碼工具。已關閉或配額已用完的工具的工作不會傳送到此處。透過「儲存」儲存開關和限制。',
+        '只會偵測已勾選的工具並指派工作。開關和限制會在按下「儲存」後生效。',
       version: '執行環境 {{version}}',
       runs: '最近執行',
       runsEmpty: '尚未執行。',
@@ -1235,7 +1235,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       offHint: '關閉：此工具的工作不會傳送到此執行環境。',
       enableLabel: '在 {{name}} 上執行 {{tool}}',
       version: '版本 {{version}}',
-      redetectRequested: '已請求 {{name}} 重新偵測編碼工具',
+      redetectRequested: '已請求 {{name}} 重新偵測程式設計工具',
     },
     trust: {
       isolationHint:
@@ -1290,11 +1290,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     filters: {
       allSharing: '全部使用範圍',
       allStatuses: '全部狀態',
-      allTools: '全部編碼工具',
+      allTools: '全部程式設計工具',
       clear: '清除篩選',
       sharing: '使用範圍',
       status: '狀態',
-      tool: '編碼工具',
+      tool: '程式設計工具',
     },
     noMatch: '沒有符合搜尋或篩選條件的執行環境。',
     search: '搜尋名稱、機器或擁有者',
@@ -1317,10 +1317,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     promptBody:
       '將這台機器設定為 NocoBase 執行環境。請使用虛擬機或隔離環境：Agent 擁有完整權限，而 runner 不是沙箱。\n\n確認已安裝 Node.js 24 或更新版本，且下列程式設計工具已安裝並登入：{{tools}}。請使用官方安裝方式，不要用 snap 套件。\n\n執行這個一次性註冊指令，安裝 runner 與應用程式 CLI、完成註冊並安裝背景服務：\n{{command}}\n\n排除常見的設定問題：確保服務的 PATH 包含程式設計工具（在安裝用的終端機確認 which codex / which claude，然後重新執行 nocobase-runner service install 並重新啟動服務）；為下載與服務設定所需的Agents；以使用者擁有的 prefix 或 Node 版本管理工具解決 npm 全域安裝權限問題，不要使用 sudo npm install。\n\n最後執行 nocobase-runner status，確認連線與程式設計工具。回報仍需我完成的登入或網路步驟。註冊憑證屬於機密，不要寫進回報。',
     title: '新增執行環境',
-    description:
-      '在安裝了編碼工具的主機上執行以下指令：伺服器、虛擬機器或您自己的裝置。Agent 以執行 runner 的使用者身分執行，擁有完整存取權限，可以讀取和更改該使用者可讀取的任何內容，包括 SSH 金鑰和其他憑證。runner 不是安全邊界：請以專用使用者在容器或虛擬機器中執行。',
+    description: '選擇程式設計工具和使用範圍，然後在目標機器上設定執行環境。',
     createCredential: '產生安裝指令',
-    advanced: '進階：每個編碼工具的限制',
+    advanced: '進階：每個程式設計工具的限制',
     run: '在該主機上執行它。它從該應用程式下載執行程式 (nocobase-runner) 和該應用程式的 CLI，註冊執行程式並在登入時啟動它：',
     nodeRequired:
       '主機需要 Node.js 24 或更高版本（使用 node --version 檢查）。該指令會停止並說明缺少時如何安裝。',
@@ -1328,16 +1327,16 @@ const zhTW: LocaleResource<typeof enUS> = {
     tokenOnce:
       '此指令攜帶「{{trust}}」執行環境的一次性憑證。它有效一次，直到{{time}}。',
     after:
-      '幾秒鐘之內，執行環境就會出現在列表中，其中包含它找到的每個編碼工具...',
-    tokenTools: '編碼工具：{{tools}}。',
-    tools: '編碼工具',
+      '幾秒鐘之內，執行環境就會出現在列表中，其中包含它找到的每個程式設計工具...',
+    tokenTools: '程式設計工具：{{tools}}。',
+    tools: '程式設計工具',
     toolsHint:
       '此執行環境僅適用於已檢查的工具。您可以隨時在“執行環境”頁面上更改它。',
-    toolsRequired: '選擇至少一種編碼工具。',
+    toolsRequired: '選擇至少一種程式設計工具。',
     slots: '最大並發執行數',
     slotsHint: '運轉時一次執行多少次。您可以隨時在“執行環境”頁面上更改它。',
     tokenSlots: '最大並發執行數：{{slots}}。',
-    tokenToolSlots: '每個編碼工具：{{limits}}。',
+    tokenToolSlots: '每個程式設計工具：{{limits}}。',
     connected: '{{name}} 已連線。',
     done: '已完成',
     system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
@@ -1894,7 +1893,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       truncated: '已截斷：完整內容過長，未能保留。',
       events: '執行記錄',
       inputDelivered: '{{count}} 則輸入已送達 Agent',
-      tokens: '輸入 {{input}} token，輸出 {{output}} token',
+      tokens: 'Token：輸入 {{input}}，輸出 {{output}}',
       kinds: {
         text: 'Agent',
         thinking: '思考',
@@ -2399,7 +2398,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           use: {
             title: '使用 MCP',
             description:
-              '透過 MCP 存取將外部 AI 用戶端接入目前應用程式，可用範圍不超過呼叫者本人的權限。',
+              '透過 MCP 存取將外部 AI 用戶端連接至目前應用程式，可用範圍不超過呼叫者本人的權限。',
             all: '使用 MCP',
           },
         },
@@ -2460,7 +2459,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     effort: {
       title: '推理強度',
       description:
-        '您發起的對話裡 Agent 的思考程度，對話裡另選的除外。編碼工具不支援該程度的 Agent 使用它自己的預設值。',
+        '您發起的對話裡 Agent 的思考程度，對話裡另選的除外。程式設計工具不支援該程度的 Agent 使用它自己的預設值。',
       label: '我的思考程度',
       default: '各 Agent 的預設',
       saved: '已儲存思考程度',
@@ -2468,7 +2467,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     runner: {
       label: '執行環境偏好',
       description:
-        '您的編碼 Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
+        '您的 Coding Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
       auto: '自動',
       personal: '優先我的執行環境',
       team: '優先團隊執行環境',
@@ -2498,7 +2497,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '我的用量',
       description: '您的執行在最近 30 天的用量。',
       runs: '執行記錄',
-      tokens: '代幣',
+      tokens: 'Token',
       cost: '預計費用',
       agent: 'Agent',
       unknownAgent: '已刪除的 Agent',

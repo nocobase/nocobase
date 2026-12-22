@@ -342,7 +342,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     search: 'Rechercher des agents',
     pageDescription:
-      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
+      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations de l’utilisateur. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
     goodAtHint:
       'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
     unusable: {
@@ -1038,7 +1038,7 @@ const frFR: LocaleResource<typeof enUS> = {
     took: 'a pris {{duration}}',
     pendingInputs_one: "Commentaire {{count}} en attente de l'Agent",
     pendingInputs_other: "Commentaires {{count}} en attente de l'Agent",
-    inputDelivered_one: 'Remis à l’agent',
+    inputDelivered_one: 'Transmis à l’agent',
     inputDelivered_other: '{{count}} entrées transmises à l’agent',
     tokens: 'Jetons {{input}} entrants, {{output}} sortants',
     kinds: {
@@ -1049,7 +1049,7 @@ const frFR: LocaleResource<typeof enUS> = {
       allowed: 'Autorisé',
       denied: 'Refusé',
       input: 'Entrée',
-      checkout: 'Paiement',
+      checkout: 'Checkout',
       status: 'Statut',
       error: 'Erreur',
       usage: 'Utilisation',
@@ -1807,7 +1807,7 @@ const frFR: LocaleResource<typeof enUS> = {
       switchedToDefault:
         "Passé à {{name}}, la valeur par défaut du système, jusqu'à ce que {{own}} soit de retour.",
       switchedToOnline:
-        '{{own}} n’a actuellement aucun environnement d’exécution pour vous ; {{name}} répond donc jusqu’à ce que {{own}} soit de nouveau disponible.',
+        '{{own}} n’a actuellement aucun environnement d’exécution pour vous ; {{name}} répond donc jusqu’à ce que {{own}} soit de nouveau disponible.',
       onlineFallbackUnavailable:
         'Le Chat Agent de secours ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.',
       switchedAgent:
@@ -1825,7 +1825,7 @@ const frFR: LocaleResource<typeof enUS> = {
       answer: 'Réponse',
       steps: 'Ses étapes',
       usage:
-        '{{input}} tokens en entrée et {{output}} tokens en sortie utilisés.',
+        '{{input}} jetons en entrée et {{output}} jetons en sortie utilisés.',
       state: {
         running: 'Réponse en cours…',
         completed: 'Répondu',
@@ -2122,8 +2122,8 @@ const frFR: LocaleResource<typeof enUS> = {
       truncated:
         'Tronqué : le texte complet était trop long pour être conservé.',
       events: 'Transcription de l’exécution',
-      inputDelivered: '{{count}} entrée(s) transmise(s) à l’Agent',
-      tokens: '{{input}} tokens en entrée, {{output}} en sortie',
+      inputDelivered: 'Entrées transmises à l’agent : {{count}}',
+      tokens: '{{input}} jetons en entrée, {{output}} en sortie',
       kinds: {
         text: 'Agent',
         thinking: 'Réflexion',
@@ -2166,7 +2166,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     usage: {
       title: 'Consommation',
-      context: 'Contexte {{used}} / {{size}} tokens ({{percent}} %)',
+      context: 'Contexte {{used}} / {{size}} jetons ({{percent}} %)',
       window: 'Fenêtre de contexte',
       input: 'Entrée',
       cached: 'En cache',

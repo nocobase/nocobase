@@ -114,8 +114,9 @@ export const keptEnglish = [
     texts: ['Client ID', 'Client Secret'],
   },
   {
-    reason: 'The configuration key of an S3 disk.',
-    locales: ['es-ES', 'pt-BR', 'id-ID', 'vi-VN', 'ru-RU'],
+    reason:
+      'The word cloud storage services use for this address in these languages, beside the host name.',
+    locales: ['es-ES', 'pt-BR', 'id-ID'],
     texts: ['endpoint'],
   },
   {
@@ -352,8 +353,6 @@ export const keptEnglish = [
       'Ref.',
       'Region',
       'Remote-Version',
-      'Runtime',
-      'Runtimes',
       'Sandbox',
       'Secret',
       'Server',
@@ -447,7 +446,6 @@ export const keptEnglish = [
       'Backend',
       'Checkout',
       'Database',
-      'Default',
       'Deploy',
       'Detail',
       'Diagram',
@@ -475,7 +473,6 @@ export const keptEnglish = [
       'Port',
       'Prompt',
       'Ref.',
-      'Runtime',
       'Sandbox',
       'Server',
       'Single sign-on (OIDC)',

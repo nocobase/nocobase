@@ -85,7 +85,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (в каталоге приложения)',
       outsideApp: 'Вне каталога приложения',
       bucketMissing: 'bucket не задан',
-      endpoint: 'endpoint {{host}}',
+      endpoint: 'эндпоинт {{host}}',
       domain: 'домен {{host}}',
       unknown: 'Задано в коде',
     },

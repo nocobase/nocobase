@@ -286,7 +286,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Artikel dan file (teks hasil ekstraksinya) di {{space}} dibagi menjadi beberapa bagian menurut judulnya untuk pencarian dan kutipan: Word memakai judulnya sendiri, setiap halaman PDF atau slide dan setiap lembar kerja dianggap judul tingkat 2, dan teks tanpa judul dibagi menurut panjangnya. Ruang ini dapat memakai pembagian yang berbeda dari default.',
       own: 'Atur khusus untuk ruang ini',
       defaults:
-        'Default: judul sampai tingkat {{depth}}, target {{target}} karakter, maksimal {{max}}.',
+        'Bawaan: judul sampai tingkat {{depth}}, target {{target}} karakter, maksimal {{max}}.',
       depth: 'Bagi menurut judul',
       depths: {
         '1': 'Hanya tingkat 1 (#)',

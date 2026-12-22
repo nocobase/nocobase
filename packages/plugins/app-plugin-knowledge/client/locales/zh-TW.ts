@@ -66,7 +66,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       configurationChanged:
         '模型服務或索引執行個體設定已變更，先前建立的索引無法以新設定繼續重試。請核對設定，必要時使用「重建所有空間」（可能產生向量模型費用）。',
       modelAuth:
-        '向量模型服務驗證失敗。請檢查該服務的 API 金鑰、存取權限及接入地區。',
+        '向量模型服務驗證失敗。請檢查該服務的 API 金鑰、存取權限及端點地區。',
       modelQuota: '向量模型服務的額度或餘額已用盡，請檢查模型帳號後重試。',
       modelRateLimit: '向量模型服務已限制請求頻率，請稍後重試。',
       modelConfig:
@@ -76,7 +76,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       modelResponse:
         '向量模型傳回的向量不符合要求，請檢查模型相容性及向量維度。',
       modelUnavailable:
-        '無法連線至向量模型服務或該服務暫時無法使用，請檢查接入位址及網路。',
+        '無法連線至向量模型服務或該服務暫時無法使用，請檢查端點位址及網路。',
       storageAuth: '索引儲存驗證失敗，請檢查資料庫使用者名稱、密碼及連線設定。',
       storagePermission:
         '索引儲存拒絕操作或處於唯讀狀態，請檢查 schema 及資料表權限。',

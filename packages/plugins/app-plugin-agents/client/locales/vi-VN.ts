@@ -332,7 +332,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     search: 'Tìm Agent',
     pageDescription:
-      'Chat Agent kết nối qua khóa API của nhà cung cấp mô hình: trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền. Coding Agent dùng công cụ lập trình trên môi trường chạy: đọc, ghi tệp, chạy lệnh và kiểm thử trong thư mục dự án.',
+      'Chat Agent kết nối qua khóa API của nhà cung cấp mô hình: trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền của người dùng. Coding Agent dùng công cụ lập trình trên môi trường chạy: đọc, ghi tệp, chạy lệnh và kiểm thử trong thư mục dự án.',
     goodAtHint:
       'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
     unusable: {
@@ -1002,7 +1002,7 @@ const viVN: LocaleResource<typeof enUS> = {
       allowed: 'Được phép',
       denied: 'Từ chối',
       input: 'Đầu vào',
-      checkout: 'Thanh toán',
+      checkout: 'Lấy mã nguồn',
       status: 'Trạng thái',
       error: 'Lỗi',
       usage: 'Cách sử dụng',
@@ -2026,7 +2026,7 @@ const viVN: LocaleResource<typeof enUS> = {
       expand: 'Hiện tất cả',
       truncated: 'Đã cắt bớt: toàn văn quá dài để lưu giữ.',
       events: 'Bản ghi lượt chạy',
-      inputDelivered: '{{count}} đầu vào đã được chuyển cho Agent',
+      inputDelivered: 'Đã gửi {{count}} đầu vào tới tác nhân',
       tokens: '{{input}} token vào, {{output}} ra',
       kinds: {
         text: 'Tác nhân',

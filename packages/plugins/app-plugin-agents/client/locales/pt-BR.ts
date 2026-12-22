@@ -340,7 +340,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     search: 'Buscar agentes',
     pageDescription:
-      'Um Chat Agent se conecta pela chave de API de um provedor de modelos: responde perguntas, consulta dados e executa ações de negócio conforme as permissões. Um Coding Agent usa uma ferramenta de programação em um ambiente de execução: lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
+      'Um Chat Agent se conecta pela chave de API de um provedor de modelos: responde perguntas, consulta dados e executa ações de negócio conforme as permissões do usuário. Um Coding Agent usa uma ferramenta de programação em um ambiente de execução: lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
     goodAtHint:
       'Diga para que este agente serve e para que não serve: isso é lido ao escolher um agente.',
     unusable: {
@@ -1038,7 +1038,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       allowed: 'Permitido',
       denied: 'Negado',
       input: 'Entrada',
-      checkout: 'Finalização da compra',
+      checkout: 'Checkout',
       status: 'Status',
       error: 'Erro',
       usage: 'Uso',
@@ -1046,7 +1046,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     summary_many: 'Criados eventos {{created}} · {{count}}',
     pendingInputs_many: 'Comentários {{count}} aguardando o agente',
     inputDelivered_many: '{{count}} entradas entregues ao agente',
-    inputDelivered_zero: '{{count}} entrada entregue ao agente',
+    inputDelivered_zero: '{{count}} entradas entregues ao agente',
   },
   failures: {
     runnerUpgrade:
@@ -2103,7 +2103,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       expand: 'Mostrar tudo',
       truncated: 'Cortado: o texto completo era longo demais para ser mantido.',
       events: 'Transcrição da execução',
-      inputDelivered: '{{count}} entrada(s) entregue(s) ao Agent',
+      inputDelivered: 'Entradas entregues ao agente: {{count}}',
       tokens: '{{input}} tokens de entrada, {{output}} de saída',
       kinds: {
         text: 'Agente',

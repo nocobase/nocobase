@@ -67,7 +67,7 @@ const idID: LocaleResource<typeof enUS> = {
       env: 'Variabel lingkungan',
       file: 'config.yml',
       code: 'Kode',
-      default: 'Default',
+      default: 'Bawaan',
       store: 'Disimpan di sini',
     },
     columns: {
