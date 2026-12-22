@@ -333,7 +333,7 @@ function KeyPermissionTable({
       [...owners.values()].some((owns) => owns(resource)),
     [owners],
   );
-  const workspace = useMemo(
+  const catalog = useMemo(
     () =>
       options.data
         ? permissionWorkspace(
@@ -359,8 +359,8 @@ function KeyPermissionTable({
   const lapsedKeys = useMemo(() => grantKeys(lapsed), [lapsed]);
   const limited = useMemo(
     () =>
-      workspace
-        ? keyWorkspace(workspace, {
+      catalog
+        ? keyWorkspace(catalog, {
             ceiling,
             systemKey,
             showScopes,
@@ -377,7 +377,7 @@ function KeyPermissionTable({
           })
         : undefined,
     [
-      workspace,
+      catalog,
       ceiling,
       systemKey,
       showScopes,
@@ -387,6 +387,14 @@ function KeyPermissionTable({
       t,
       i18n.language,
     ],
+  );
+  // Read and saved with the scopes the table shows.
+  const workspace = useMemo(
+    () =>
+      catalog && limited
+        ? { ...catalog, bindings: limited.bindings }
+        : undefined,
+    [catalog, limited],
   );
   const shownGrants = useMemo(
     () => (readOnly ? [...value, ...(lapsed ?? [])] : value),
@@ -427,11 +435,8 @@ function KeyPermissionTable({
       chosen: Readonly<Record<string, readonly string[]>>,
       base: readonly PermissionGrant[] = value,
     ): readonly PermissionGrant[] => {
-      if (!workspace || !limited || !draft) return value;
-      const grants = grantsFromDraft(next, draft.filters, base, {
-        ...workspace,
-        bindings: limited.bindings,
-      });
+      if (!workspace || !draft) return value;
+      const grants = grantsFromDraft(next, draft.filters, base, workspace);
       return grants.map((grant) => ({
         ...grant,
         actions: grant.actions.map((entry) => {
@@ -496,7 +501,7 @@ function KeyPermissionTable({
         }),
       }));
     },
-    [workspace, limited, draft, value, ceiling, systemKey],
+    [workspace, draft, value, ceiling, systemKey],
   );
   const withRecords = useCallback(
     (objects: readonly PermissionObject[]): readonly PermissionObject[] =>

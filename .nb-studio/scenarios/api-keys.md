@@ -85,6 +85,12 @@ function: Personal and system API keys
     "expected": "On New system key and in an existing key's Permissions, Business operations offers no action limited to related records, such as managing only one's own agents, while the matching action on all records stays. After selecting everything from the table header, or only the Agents and skills row, the key is created or saved without an error and its details show the selected actions. New personal key still offers the related-records actions."
   },
   {
+    "key": "api-keys.system-key-narrower-action",
+    "title": "An administrator who sees more records than they may edit gives both to a system key",
+    "expected": "For someone who may view every quote but edit only those they prepared, selecting the whole Quotes row of a system key shows All records for View and Use default rules for Edit pricing, whose own scope offers Selected records limited to the quotes they may edit and keeps All records disabled. The key is created without an error, and its details show those same scopes.",
+    "permission": true
+  },
+  {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
     "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users as fully checked rather than partly, and no warning about assigning roles appears."

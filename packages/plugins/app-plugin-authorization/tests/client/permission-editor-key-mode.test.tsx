@@ -526,7 +526,7 @@ describe('what a system key may be given', () => {
   };
   const unrestricted: KeyPermissionCeiling = { unrestricted: true, grants: [] };
   const holding = (
-    records: readonly string[],
+    records: { readonly view: readonly string[]; readonly edit: string[] },
     ...agents: readonly string[]
   ): KeyPermissionCeiling => ({
     unrestricted: false,
@@ -537,14 +537,18 @@ describe('what a system key may be given', () => {
       },
       {
         resource: { type: 'resource', id: 'orders' },
-        actions: ['view', 'edit'].map((action) => ({
+        actions: (['view', 'edit'] as const).map((action) => ({
           action,
           humanOnly: null,
-          scopes: { orders: records },
+          scopes: { orders: records[action] },
         })),
       },
     ],
   });
+  const all = { view: ['allRecords'], edit: ['allRecords'] };
+  const own = { view: ['mine'], edit: ['mine'] };
+  // Sees every order, edits only their own.
+  const mixed = { view: ['allRecords'], edit: ['mine'] };
   async function mount(props: {
     readonly systemKey: boolean;
     readonly ceiling: KeyPermissionCeiling;
@@ -628,7 +632,7 @@ describe('what a system key may be given', () => {
   it('names only what the giver lacks and a system key could hold as missing', async () => {
     await mount({
       systemKey: true,
-      ceiling: holding(['allRecords'], 'read.related', 'read.all'),
+      ceiling: holding(all, 'read.related', 'read.all'),
     });
     expect(screen.getByText(/Manage all agents/)).toBeVisible();
     expect(screen.queryByText(/own agents/)).not.toBeInTheDocument();
@@ -660,19 +664,171 @@ describe('what a system key may be given', () => {
   });
 
   it.each([
-    ['every record', unrestricted, 'allRecords'],
-    ['only records of their own', holding(['mine'], 'read.all'), ''],
+    ['every record', unrestricted, 'allRecords', 'allRecords'],
+    ['only records of their own', holding(own, 'read.all'), '', ''],
+    ['more to view than to edit', holding(mixed, 'read.all'), 'allRecords', ''],
   ])(
     'gives a newly selected action the scope shown when the giver holds %s',
-    async (_name, ceiling, scope) => {
+    async (_name, ceiling, view, edit) => {
       const user = userEvent.setup();
       const saved = await mount({ systemKey: true, ceiling });
       await user.click(
         screen.getByRole('checkbox', { name: 'All operations on Orders' }),
       );
-      expect(orderScopes(saved.at(-1))).toEqual({ view: scope, edit: scope });
+      expect(orderScopes(saved.at(-1))).toEqual({ view, edit });
+      // Following View only while it is given the same scope.
+      expect(
+        screen.queryByRole('button', { name: /^Data scope of Edit orders/ })
+          ?.textContent,
+      ).toBe(ceiling === unrestricted ? 'Same as view' : 'Use default rules');
     },
   );
+
+  it('still needs the View of another object once an action has a scope of its own', () => {
+    const scope = (follows?: string) => ({
+      key: 'orders',
+      collection: 'orders',
+      fields: [],
+      visible: true,
+      defaultValue: 'allRecords',
+      follows,
+    });
+    const resource = (id: string) => ({ type: 'resource', id });
+    const options = [{ value: 'allRecords', label: 'All records' }];
+    const limited = keyWorkspace(
+      {
+        menus: [],
+        objects: [
+          {
+            id: 'orders',
+            label: 'Orders',
+            actions: [
+              {
+                id: 'orders/view',
+                label: 'View',
+                view: true,
+                scopes: [{ id: 'orders', options }],
+              },
+            ],
+          },
+          {
+            id: 'bills',
+            label: 'Bills',
+            actions: [
+              { id: 'bills/view', label: 'View', view: true },
+              {
+                id: 'bills/send',
+                label: 'Send',
+                scopes: [{ id: 'orders', options, followsView: 'orders/view' }],
+              },
+            ],
+          },
+        ],
+        settings: [],
+        bindings: new Map([
+          [
+            'orders/view',
+            {
+              resource: resource('orders'),
+              action: 'view',
+              view: true,
+              scopes: [scope()],
+            },
+          ],
+          [
+            'bills/view',
+            {
+              resource: resource('bills'),
+              action: 'view',
+              view: true,
+              scopes: [],
+            },
+          ],
+          [
+            'bills/send',
+            {
+              resource: resource('bills'),
+              action: 'send',
+              view: false,
+              scopes: [scope('orders/view')],
+            },
+          ],
+        ]),
+        menuPages: new Map(),
+        menuDefaults: {},
+      },
+      {
+        ceiling: {
+          unrestricted: true,
+          grants: [
+            {
+              resource: resource('bills'),
+              actions: [
+                {
+                  action: 'send',
+                  humanOnly: null,
+                  scopes: { orders: ['mine'] },
+                },
+              ],
+            },
+          ],
+        },
+        systemKey: true,
+        selectedLabel: 'Selected records',
+        shown: undefined,
+        lapsed: new Set(),
+        text: (value) => (typeof value === 'string' ? value : value.key),
+        missing: () => '',
+      },
+    );
+    expect(limited.objects[1]?.actions[1]?.requires).toEqual([
+      'bills/view',
+      'orders/view',
+    ]);
+    expect(limited.bindings.get('bills/send')?.scopes[0]).toMatchObject({
+      follows: undefined,
+      defaultValue: '__none__',
+    });
+  });
+
+  it('chooses records for an action the giver holds less of apart from View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: holding(mixed, 'read.all'),
+    });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    const choose = async (action: string, name: string) => {
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(`^Data scope of ${action} orders`),
+        }),
+      );
+      await user.click(await screen.findByRole('combobox'));
+      if (action === 'Edit')
+        expect(
+          await screen.findByRole('option', { name: 'All records' }),
+        ).toHaveAttribute('aria-disabled', 'true');
+      await user.click(await screen.findByRole('option', { name }));
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Pick for ${action.toLowerCase()}`,
+        }),
+      );
+      await user.keyboard('{Escape}');
+    };
+    const picked = { type: 'records', ids: ['o1'] };
+    await choose('View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: '' });
+    await choose('Edit', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+    // Holding the same records as View, it still shows a scope of its own.
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Selected records');
+  });
 
   it('gives actions that follow View the records chosen for View', async () => {
     const user = userEvent.setup();
