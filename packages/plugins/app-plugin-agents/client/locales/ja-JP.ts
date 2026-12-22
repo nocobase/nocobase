@@ -2702,7 +2702,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     total: '全{{count}}件',
   },
   cli: {
-    menuLabel: 'エージェントで使用',
+    menuLabel: '{{appName}} エージェント連携',
     dialogTitle: 'エージェントで {{appName}} を使用',
     dialogDescription:
       '{{bin}} CLI をインストールすると、お使いのマシンのコーディングエージェント（Claude Code、Codex、T3 Code など）が、あなたの権限の範囲で {{appName}} にアクセスできます。',

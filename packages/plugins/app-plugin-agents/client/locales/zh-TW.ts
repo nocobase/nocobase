@@ -2635,7 +2635,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# 寫入 opencode.json（專案）或 ~/.config/opencode/opencode.json（全域）',
         prompt:
-          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+          '請把這個 NocoBase 應用程式作為 MCP 伺服器加入你的使用者層級（個人）設定，以便使用它的工具：\n\n- 名稱：{{name}}\n- 傳輸方式：Streamable HTTP（遠端、無狀態，不使用 OAuth）\n- URL：{{url}}\n- 驗證：每個請求都帶上標頭 "Authorization: Bearer {{key}}"\n\n步驟：\n1. 依照你自己的文件加入遠端 MCP 伺服器，把上面的設定寫入你的使用者層級設定檔，不要寫進共用專案或程式碼儲存庫裡的檔案。{{key}} 原樣保留。\n2. 告訴我你修改的設定檔的完整路徑、放標頭的欄位，以及需要我在那裡把 {{key}} 換成自己的 API 金鑰。\n3. 不要在聊天中向我索取 API 金鑰，也不要顯示或複述它。\n4. 等我告訴你已經填好後，如果用戶端需要，就重新載入設定，再連線並列出它的工具，確認可以使用：應能看到 list_modules、list_actions 和 invoke_action。',
       },
     },
   },

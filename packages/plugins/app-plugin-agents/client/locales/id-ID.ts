@@ -19,7 +19,7 @@ const idID: LocaleResource<typeof enUS> = {
     granted: 'Diizinkan',
     risk: 'Risiko',
     search: 'Cari tindakan',
-    default: 'Default',
+    default: 'Bawaan',
     empty: 'Tidak ada tindakan yang cocok',
     scopes: {
       callerBusiness: {
@@ -2185,7 +2185,7 @@ const idID: LocaleResource<typeof enUS> = {
         rerank: 'model pemeringkatan ulang',
       },
       dimensions: 'Ukuran vektor {{model}}',
-      dimensionsPlaceholder: 'Default',
+      dimensionsPlaceholder: 'Bawaan',
       counts: {
         chat: 'Obrolan {{count}}',
         embedding: 'penyematan {{count}}',
@@ -2826,7 +2826,7 @@ const idID: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# Tulis ke opencode.json (proyek) atau ~/.config/opencode/opencode.json (global)',
         prompt:
-          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+          'Tambahkan aplikasi NocoBase ini sebagai server MCP ke konfigurasi pribadi tingkat pengguna Anda agar Anda dapat menggunakan alat-alatnya:\n\n- Nama: {{name}}\n- Transportasi: Streamable HTTP (jarak jauh, stateless, tanpa OAuth)\n- URL: {{url}}\n- Autentikasi: setiap permintaan mengirim header "Authorization: Bearer {{key}}"\n\nLangkah-langkah:\n1. Ikuti dokumentasi Anda sendiri untuk menambahkan server MCP jarak jauh, lalu tulis konfigurasi di atas ke file konfigurasi tingkat pengguna, jangan pernah ke file dalam proyek atau repositori bersama. Biarkan {{key}} persis seperti tertulis.\n2. Beri tahu saya jalur lengkap file yang Anda ubah, kolom yang memuat header, dan bahwa saya harus mengganti {{key}} di sana dengan kunci API saya sendiri.\n3. Jangan pernah meminta kunci API kepada saya di obrolan, dan jangan pernah menampilkan atau mengulanginya.\n4. Tunggu sampai saya memberi tahu bahwa kunci sudah diisi. Setelah itu, muat ulang konfigurasi jika klien Anda memerlukannya, sambungkan, dan tampilkan daftar alat server untuk memastikan semuanya berfungsi: seharusnya terlihat list_modules, list_actions, dan invoke_action.',
       },
     },
   },
