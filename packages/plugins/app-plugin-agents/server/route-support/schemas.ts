@@ -2114,6 +2114,11 @@ const modelCheckFailure: z.ZodType<ModelCheckFailure> = z
       'Why it failed, when the provider gave no words of its own; absent when `message` is the provider’s.',
   });
 
+const connectionFailure = z.enum(['auth', 'network']).meta({
+  description:
+    "Why the request failed, when known: `auth`, the provider refused the API key; `network`, the application's server got no answer from the provider.",
+});
+
 export const ModelCheckSchema: z.ZodType<ModelCheck> = z
   .object({
     ok: z.boolean(),
@@ -2123,6 +2128,7 @@ export const ModelCheckSchema: z.ZodType<ModelCheck> = z
       description:
         'When the model did not answer as the kind it was checked as but did as another kind its provider serves, that kind.',
     }),
+    reason: connectionFailure.optional(),
   })
   .meta({ ref: 'AgentsModelCheck' });
 
@@ -2236,6 +2242,7 @@ export const ProviderModelsSchema: z.ZodType<ProviderModels> =
       ok: z.literal(false),
       message: z.string(),
       failure: modelCheckFailure.optional(),
+      reason: connectionFailure.optional(),
     }),
   ]);
 

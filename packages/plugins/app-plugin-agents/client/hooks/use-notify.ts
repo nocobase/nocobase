@@ -50,7 +50,7 @@ export const TRANSLATED_DETAILS: ReadonlySet<string> = new Set([
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** Why a connection test or a model list failed, as the API answers it. */
-type FailedAnswer = Pick<ModelCheck, 'message' | 'failure'>;
+type FailedAnswer = Pick<ModelCheck, 'message' | 'failure' | 'reason'>;
 
 /** A connection test or a model list that failed, thrown so a mutation or a query reports it. */
 export class ModelAnswerError extends Error {

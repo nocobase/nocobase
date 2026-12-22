@@ -446,6 +446,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       firstStep: '先完成這一步',
       askAdminService: '還沒有可用的模型服務，請聯絡管理員新增。',
       askAdminRuntime: '還沒有可用的執行環境，請聯絡管理員新增。',
+      unreachable: {
+        title: '無法連線至「{{title}}」',
+        hint: '應用程式伺服器沒有收到回應，因此尚未驗證 API 金鑰。請檢查伺服器的網路、Proxy 或 Base URL，然後再試一次。尚未儲存任何內容。',
+        detail: '詳細資訊：{{message}}',
+      },
       serviceForm: {
         addedById: '已新增模型服務 {{title}}，透過 {{id}} 連線，已在下方勾選',
         byIdLabel: '服務商不提供模型清單？用模型 ID 連線',

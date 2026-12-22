@@ -493,6 +493,11 @@ const deDE: LocaleResource<typeof enUS> = {
         'Noch kein nutzbarer Modelldienst. Bitten Sie einen Administrator, einen hinzuzufügen.',
       askAdminRuntime:
         'Noch keine nutzbare Laufzeitumgebung. Bitten Sie einen Administrator, eine hinzuzufügen.',
+      unreachable: {
+        title: '„{{title}}“ ist nicht erreichbar',
+        hint: 'Der Anwendungsserver hat keine Antwort erhalten, der API-Schlüssel wurde daher nicht geprüft. Prüfen Sie Netzwerk oder Proxy des Servers oder die Base URL und versuchen Sie es erneut. Es wurde nichts gespeichert.',
+        detail: 'Details: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Modelldienst {{title}} über {{id}} hinzugefügt; es ist unten ausgewählt.',

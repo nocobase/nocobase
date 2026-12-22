@@ -46,6 +46,7 @@ import {
   MODEL_PROVIDERS,
   type ModelCheck,
   type ModelCheckFailure,
+  type ModelConnectionFailure,
   type ModelKind,
   type ModelRef,
   type ReasoningLevel,
@@ -315,11 +316,13 @@ export const answered = ({
   message,
   failure,
   looksLike,
+  reason,
 }: CheckResult): ModelCheck => ({
   ok,
   message,
   ...(failure === undefined ? {} : { failure }),
   ...(looksLike === undefined ? {} : { looksLike }),
+  ...(reason === undefined ? {} : { reason }),
 });
 
 /** How long a check may take. */
@@ -460,24 +463,61 @@ const named = (
     cause: new CheckFailedError(message, failure),
   });
 
-/** What a check that threw answers. */
-function failedCheck(
+/**
+ * Why a request over a connection being set up failed, as its form is told. The API key is named only when the provider
+ * refused it: a 403 may as well be the region or the account, and Google answers a wrong key with a 400.
+ */
+export function connectionAnswer(
+  failure: ModelError,
+  provider: string,
+): {
+  readonly ok: false;
+  readonly message: string;
+  readonly failure?: ModelCheckFailure;
+  readonly reason?: ModelConnectionFailure;
+} {
+  const cause = failure.cause;
+  const worded = checkFailureOf(failure, provider);
+  const words = worded ? { failure: worded } : {};
+  if (failure.code === 'network' && failure.status === null) {
+    // Node reports every failure to connect as "fetch failed"; the code under it says which one it was.
+    const under = isRecord(cause) && isRecord(cause.cause) ? cause.cause : {};
+    const code = text(under.code);
+    const message =
+      code && !failure.message.includes(code)
+        ? `${failure.message} (${code})`
+        : failure.message;
+    return {
+      ok: false,
+      message: message.slice(0, MESSAGE_MAX),
+      ...words,
+      reason: 'network',
+    };
+  }
+  const refused =
+    (failure.code === 'auth' && failure.status !== 403) ||
+    (APICallError.isInstance(cause) &&
+      (cause.responseBody ?? '').includes('API_KEY_INVALID'));
+  return {
+    ok: false,
+    message: failure.message.slice(0, MESSAGE_MAX),
+    ...words,
+    ...(refused ? { reason: 'auth' as const } : {}),
+  };
+}
+
+/** What a request over a connection being set up answers when it threw or ran out of time. */
+export function failedConnection(
   error: unknown,
   signal: AbortSignal,
   provider: string,
-): CheckResult {
+): ReturnType<typeof connectionAnswer> & { readonly code: ModelErrorCode } {
   const failure = signal.aborted
     ? named('network', 'The model did not answer in time.', {
         reason: 'timeout',
       })
     : classify(error);
-  const reason = checkFailureOf(failure, provider);
-  return {
-    ok: false,
-    message: failure.message.slice(0, MESSAGE_MAX),
-    ...(reason ? { failure: reason } : {}),
-    code: failure.code,
-  };
+  return { code: failure.code, ...connectionAnswer(failure, provider) };
 }
 
 /** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
@@ -689,7 +729,7 @@ export async function checkModel(
     });
     return { ok: true, message: null };
   } catch (error) {
-    return failedCheck(error, signal, connection.provider);
+    return failedConnection(error, signal, connection.provider);
   }
 }
 
@@ -751,7 +791,7 @@ async function checked(
     await attempt(signal);
     return { ok: true, message: null };
   } catch (error) {
-    return failedCheck(error, signal, connection.provider);
+    return failedConnection(error, signal, connection.provider);
   }
 }
 

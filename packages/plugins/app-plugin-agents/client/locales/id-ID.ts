@@ -478,6 +478,11 @@ const idID: LocaleResource<typeof enUS> = {
         'Belum ada layanan model yang bisa Anda gunakan. Minta administrator untuk menambahkannya.',
       askAdminRuntime:
         'Belum ada runtime yang bisa Anda gunakan. Minta administrator untuk menambahkannya.',
+      unreachable: {
+        title: 'Tidak dapat menjangkau {{title}}',
+        hint: 'Server aplikasi tidak menerima jawaban, jadi kunci API belum diperiksa. Periksa jaringan atau proxy server, atau Base URL, lalu coba lagi. Tidak ada yang disimpan.',
+        detail: 'Detail: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Layanan model {{title}} ditambahkan melalui {{id}}, dicentang di bawah.',

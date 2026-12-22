@@ -192,6 +192,11 @@ const shellZhCN: typeof shellEnUS = {
       firstStep: '先完成这一步',
       askAdminService: '还没有可用的模型服务，请联系管理员添加。',
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
+      unreachable: {
+        title: '无法连接到 {{title}}',
+        hint: '应用服务器没有收到响应，因此还没有验证 API 密钥。请检查服务器的网络、代理或 Base URL 后重试。没有保存。',
+        detail: '详细信息：{{message}}',
+      },
       serviceForm: {
         addedById: '已添加模型服务 {{title}}，通过 {{id}} 连接，已在下面勾选',
         byIdLabel: '服务商不提供模型列表？用模型 ID 连接',

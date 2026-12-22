@@ -23,7 +23,6 @@ import {
   type DefaultModels,
   type ModelCatalog,
   type ModelCheck,
-  type ModelCheckFailure,
   type ModelConnectionCheckRequest,
   type ModelConnectionRequest,
   type ModelInput,
@@ -44,10 +43,10 @@ import { asJson, jsonObject } from '../kernel/values.js';
 import {
   answered,
   checkEmbedding,
-  checkFailureOf,
   checkModel,
   checkRerank,
   CHECK_TIMEOUT_MS,
+  failedConnection,
   type CheckResult,
   type ModelErrorCode,
   ModelError,
@@ -724,17 +723,13 @@ export function createModelServices(deps: {
           })),
         };
       } catch (error) {
-        const failure: ModelCheckFailure | undefined = signal.aborted
-          ? { reason: 'timeout' }
-          : checkFailureOf(error, connection.provider);
-        return {
-          ok: false,
-          message: (error instanceof Error
-            ? error.message
-            : String(error)
-          ).slice(0, 500),
-          ...(failure ? { failure } : {}),
-        };
+        // Its code is for the server alone.
+        const { code: _code, ...answer } = failedConnection(
+          error,
+          signal,
+          connection.provider,
+        );
+        return answer;
       }
     },
 

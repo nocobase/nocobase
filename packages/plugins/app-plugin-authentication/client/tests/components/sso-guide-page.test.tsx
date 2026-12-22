@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,8 +91,30 @@ describe('the single sign-on guide in Chinese', () => {
     settings.current = read;
     renderGuide('sso');
     for (const name of ['飞书', '钉钉', '企业微信']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
     }
+  });
+});
+
+describe.each([
+  ['sso', 'Feishu', 'Okta', 'okta'],
+  ['social', 'GitHub', 'Google', 'google'],
+] as const)('choosing a provider in the %s guide', (type, first, other, id) => {
+  it('offers one choice at a time, and the guide follows it', () => {
+    settings.current = read;
+    renderGuide(type);
+    const group = screen.getAllByRole('radiogroup')[0]!;
+    expect(within(group).getByRole('radio', { name: first })).toBeChecked();
+    fireEvent.click(within(group).getByRole('radio', { name: other }));
+    expect(
+      within(group)
+        .getAllByRole('radio', { checked: true })
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual([other]);
+    expect(screen.getByLabelText('Identifier')).toHaveValue(id);
+    expect(screen.getByTestId('sso-callback')).toHaveTextContent(
+      `https://crm.example.com/api/auth/callback/${id}`,
+    );
   });
 });
 
@@ -124,7 +146,7 @@ describe('the social sign-in guide', () => {
   it('lets Other take any id, through genericOAuth', () => {
     settings.current = read;
     renderGuide();
-    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
     const id = screen.getByLabelText('Identifier');
     expect(id).not.toHaveAttribute('readonly');
     fireEvent.change(id, { target: { value: 'acme-id' } });
@@ -204,7 +226,7 @@ describe('the Other identifier', () => {
   it('stays empty while it is cleared, and the callback and configuration fall back to custom', () => {
     settings.current = read;
     renderGuide();
-    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
     const id = screen.getByLabelText('Identifier');
     fireEvent.change(id, { target: { value: '' } });
     expect(id).toHaveValue('');

@@ -156,27 +156,35 @@ function SsoGuide({
       ) : (
         <div className='space-y-6 rounded-xl border bg-card p-4 sm:p-6'>
           <GuideStep label={t('sso.provider')}>
-            <div
-              className='flex flex-wrap gap-2'
-              role='group'
+            <RadioGroup
+              value={preset.id}
+              onValueChange={(value) => {
+                const next = presets.find((item) => item.id === value);
+                if (next) choose(next);
+              }}
+              className='flex flex-wrap'
               aria-label={t('sso.provider')}
             >
               {presets.map((item) => (
-                <Button
+                <label
                   key={item.id}
-                  size='sm'
-                  variant={item.id === preset.id ? 'default' : 'outline'}
-                  aria-pressed={item.id === preset.id}
-                  onClick={() => choose(item)}
+                  className='flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm has-data-checked:border-primary has-data-checked:bg-primary/5'
                 >
+                  <RadioGroupItem value={item.id} />
                   {item.other && type === 'social'
                     ? t('sso.other')
                     : presetName(item)}
-                </Button>
+                </label>
               ))}
-            </div>
+            </RadioGroup>
           </GuideStep>
-          <GuideStep label={<Label htmlFor={fieldId}>{t('sso.id')}</Label>}>
+          <GuideStep
+            label={
+              <Label htmlFor={fieldId} className='leading-5 font-semibold'>
+                {t('sso.id')}
+              </Label>
+            }
+          >
             <Input
               id={fieldId}
               className='max-w-md read-only:cursor-default read-only:bg-muted read-only:text-muted-foreground'
@@ -192,9 +200,9 @@ function SsoGuide({
             </p>
           </GuideStep>
           <GuideStep label={t('sso.createApp', { name })}>
-            <div className='flex items-center gap-2 rounded-lg border bg-muted px-3 py-2 font-mono text-sm text-foreground'>
+            <div className='flex items-center gap-2 rounded-lg border bg-muted px-3 py-2 text-sm text-foreground'>
               <span
-                className='min-w-0 flex-1 break-all'
+                className='min-w-0 flex-1 font-mono break-all'
                 data-testid='sso-callback'
               >
                 {callback}
@@ -247,7 +255,7 @@ function SsoGuide({
             <PromptBox prompt={prompt} hint={t('sso.promptHint')} />
           </GuideStep>
           <GuideStep label={t('sso.deploy')}>
-            <p className='text-sm text-muted-foreground'>
+            <p className='pt-1.5 text-sm'>
               {t('sso.deployDescription', { prefix, name })}
             </p>
           </GuideStep>

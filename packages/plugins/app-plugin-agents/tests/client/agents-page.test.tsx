@@ -1263,7 +1263,7 @@ describe('the Agent page', () => {
     api.routes['POST agents/discoverModels'] = () =>
       keyWorks
         ? { ok: true, items: [{ id: 'reasoner', kind: 'chat' }] }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['PATCH agents/services/deepseek'] = () => deepseek;
     granted.add('agents.services/read');
     granted.add('agents.services/manage');
@@ -1509,7 +1509,7 @@ describe('the Agent page', () => {
     api.routes['POST agents/discoverModels'] = () =>
       keyWorks
         ? { ok: true, items: [{ id: 'deepseek-v4-pro', kind: 'chat' }] }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['POST agents/services'] = () => {
       services = [{ ...deepseek, models: [] }];
       return services[0];
@@ -1527,6 +1527,10 @@ describe('the Agent page', () => {
     expect(
       await within(form).findByTestId('add-agent-service-error'),
     ).toHaveTextContent('401 Unauthorized');
+    expect(within(form).getByTestId('add-agent-service-key')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(callsTo('POST', 'agents/services')).toHaveLength(0);
     keyWorks = true;
     fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
@@ -1540,6 +1544,111 @@ describe('the Agent page', () => {
       apiKey: 'sk-wrong',
       models: [],
     });
+  });
+
+  it('says the provider could not be reached and what to check, without blaming the API key', async () => {
+    let answer: object = {
+      ok: false,
+      message: 'fetch failed (ETIMEDOUT)',
+      reason: 'network',
+    };
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () => answer;
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    const key = within(form).getByTestId('add-agent-service-key');
+    fireEvent.change(key, { target: { value: 'sk-key' } });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    const alert = await within(form).findByRole('alert');
+    expect(alert).toHaveTextContent('agents.add.unreachable.hint');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    // Connecting through a model id would not reach it either, so it is not offered.
+    expect(within(form).queryByTestId('add-agent-service-model-id')).toBeNull();
+    // An answer that names neither the key nor the network leaves the key alone too.
+    answer = { ok: false, message: 'Overloaded' };
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('Overloaded');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+  });
+
+  it('shows only the latest attempt when the address changes after a model id was refused the key', async () => {
+    let listing: object = { ok: false, message: 'Listing unsupported' };
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'private',
+        title: 'Private',
+        defaultBaseUrl: null,
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () => listing;
+    api.routes['POST agents/checkConnection'] = () => ({
+      ok: false,
+      message: '401 Unauthorized',
+      reason: 'auth',
+    });
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    const key = within(form).getByTestId('add-agent-service-key');
+    const url = await within(form).findByRole('textbox', {
+      name: /serviceForm\.baseUrl/u,
+    });
+    const connect = within(form).getByTestId('add-agent-service-connect');
+    const modelId = () =>
+      within(form).getByTestId('add-agent-service-model-id');
+    const refuseById = async () => {
+      fireEvent.click(
+        within(form).getByTestId('add-agent-service-connect-by-id'),
+      );
+      await within(form).findByTestId('add-agent-service-by-id-error');
+      expect(key).toHaveAttribute('aria-invalid', 'true');
+    };
+    fireEvent.change(key, { target: { value: 'sk-key' } });
+    fireEvent.change(url, { target: { value: 'https://old.example.com' } });
+    fireEvent.click(connect);
+    await within(form).findByTestId('add-agent-service-error');
+    fireEvent.change(modelId(), { target: { value: 'private-chat' } });
+    await refuseById();
+    // The refusal was about the old address.
+    fireEvent.change(url, { target: { value: 'https://new.example.com' } });
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(modelId()).toHaveValue('private-chat');
+    // Without touching the address, fetching the list again replaces the refusal too.
+    await refuseById();
+    listing = { ok: false, message: 'fetch failed', reason: 'network' };
+    fireEvent.click(connect);
+    await within(form).findByTestId('add-agent-service-unreachable');
+    expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(form).queryByTestId('add-agent-service-by-id-error'),
+    ).toBeNull();
+    expect(modelId()).toHaveValue('private-chat');
+    // And the other way round: a refused key replaces the network failure.
+    await refuseById();
+    expect(
+      within(form).queryByTestId('add-agent-service-unreachable'),
+    ).toBeNull();
   });
 
   it('connects a service that lists no models through a model id, saving nothing when the model does not answer', async () => {
@@ -1564,7 +1673,7 @@ describe('the Agent page', () => {
     api.routes['POST agents/checkConnection'] = () =>
       keyWorks
         ? { ok: true, message: null }
-        : { ok: false, message: '401 Unauthorized' };
+        : { ok: false, message: '401 Unauthorized', reason: 'auth' };
     api.routes['POST agents/services'] = () => {
       services = [{ ...deepseek, models: [] }];
       return services[0];

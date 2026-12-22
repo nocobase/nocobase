@@ -44,7 +44,7 @@ export function PickerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        // The shell opens with no field focused so a phone keyboard does not cover the list (mobile.md M7.2).
+        // The shell opens with no field focused so a phone keyboard does not cover the list.
         initialFocus={false}
         className={cn(
           'flex max-h-[min(48rem,calc(100dvh-2rem))] flex-col gap-4 overflow-hidden',

@@ -55,7 +55,7 @@ function DialogContent({
   return (
     <DialogPortal>
       {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
-          takes no taps or clicks while this one is open (mobile.md M7.2). */}
+          takes no taps or clicks while this one is open. */}
       <DialogOverlay forceRender />
       <DialogPrimitive.Popup
         data-slot='dialog-content'

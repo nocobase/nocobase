@@ -211,6 +211,11 @@ const shellEnUS = {
         'No model service you can use yet. Ask an administrator to add one.',
       askAdminRuntime:
         'No runtime you can use yet. Ask an administrator to add one.',
+      unreachable: {
+        title: 'Could not reach {{title}}',
+        hint: 'The application server got no answer, so the API key was not checked. Check the server’s network or proxy, or the base URL, then try again. Nothing was saved.',
+        detail: 'Details: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Model service {{title}} added through {{id}}, which is checked below.',

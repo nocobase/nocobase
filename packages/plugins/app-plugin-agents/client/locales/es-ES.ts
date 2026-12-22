@@ -498,6 +498,11 @@ const esES: LocaleResource<typeof enUS> = {
         'Aún no hay ningún servicio de modelos que puedas usar. Pide a un administrador que añada uno.',
       askAdminRuntime:
         'Aún no hay ningún entorno de ejecución que puedas usar. Pide a un administrador que añada uno.',
+      unreachable: {
+        title: 'No se pudo conectar con {{title}}',
+        hint: 'El servidor de la aplicación no recibió respuesta, así que la clave de API no se comprobó. Revisa la red o el proxy del servidor, o la Base URL, y vuelve a intentarlo. No se guardó nada.',
+        detail: 'Detalles: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Servicio de modelos {{title}} añadido mediante {{id}}, marcado abajo.',

@@ -228,7 +228,7 @@ describe('model services', () => {
         baseUrl: mock.url,
         apiKey: 'bad-key',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
     await services.create(local());
     // Saved: its key is used without being sent.
     expect(await services.models({ service: 'local' })).toMatchObject({
@@ -246,7 +246,68 @@ describe('model services', () => {
         apiKey: 'bad-key',
         model: 'mock-model',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
+  });
+
+  it('says whether the provider refused the key or was never reached, and neither when it is unknown', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    // A server that answers what the case sets, then a port nothing listens on.
+    let answer = { status: 200, body: '{}' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status, {
+        'content-type': 'application/json',
+        // No kept-alive connection outlives the server, so the last requests are refused rather than cut off.
+        connection: 'close',
+      });
+      response.end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as AddressInfo;
+    const connection = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      apiKey: 'any-key',
+    };
+    const ask = async (status: number, message: string, extra = {}) => {
+      answer = {
+        status,
+        body: JSON.stringify({ error: { message, ...extra } }),
+      };
+      return services.models(connection);
+    };
+    try {
+      expect(await ask(401, 'Wrong key.')).toEqual({
+        ok: false,
+        message: 'Wrong key.',
+        reason: 'auth',
+      });
+      expect(
+        await ask(400, 'API key not valid.', {
+          details: [{ reason: 'API_KEY_INVALID' }],
+        }),
+      ).toMatchObject({ reason: 'auth' });
+      for (const [status, message] of [
+        [403, 'Your region is not supported.'],
+        [404, 'No such path.'],
+        [503, 'Overloaded.'],
+      ] as const)
+        expect(await ask(status, message)).toEqual({ ok: false, message });
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await services.models(connection)).toEqual({
+      ok: false,
+      message: 'fetch failed (ECONNREFUSED)',
+      // What the page says in the reader's language, beside what stopped the request.
+      failure: { reason: 'unreachable' },
+      reason: 'network',
+    });
+    expect(
+      await services.check({ ...connection, model: 'any-model' }),
+    ).toMatchObject({ ok: false, reason: 'network' });
   });
 
   it('names why a check or a list failed when the provider gave no words for it', async () => {
@@ -340,7 +401,7 @@ describe('model services', () => {
     mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
     expect(
       await services.check({ service: 'local', model: 'mock-model' }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
   });
 
   it('makes the first chat model enabled the default chat model, and keeps the one set', async () => {
