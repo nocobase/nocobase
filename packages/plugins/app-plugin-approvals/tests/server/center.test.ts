@@ -13,6 +13,7 @@ import { driveManagerToken } from '@nocobase/app-server/drive';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiDocsToken,
+  deriveAllCliCommands,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
@@ -1468,14 +1469,58 @@ test('every approval center route is declared in the API document', async ({
     document.paths?.['/api/approvalFlows/documents/{id}/terminate']?.post,
   ).toMatchObject({
     operationId: 'approvalFlowsTerminateDocument',
-    'x-cli': { identities: ['person'] },
+    security: expect.arrayContaining([{ runToken: [] }]),
+    'x-cli': {
+      action: 'approvalFlows.documents/manage',
+      requiresAll: ['approvalFlows.documents/view'],
+    },
   });
-  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
-    'runToken',
+  // What a person does in their own name takes no business action, so no agent can be given it.
+  for (const operation of [
+    document.paths?.['/api/approvalFlows/tasks/{taskId}/approve']?.post,
+    document.paths?.['/api/approvalFlows/documents/{id}/executeAction']?.post,
+    document.paths?.['/api/approvalFlows/{key}/documents']?.post,
+  ]) {
+    expect(operation).toMatchObject({
+      'x-cli': { hidden: true, identities: ['person'] },
+    });
+    expect(JSON.stringify(operation?.security)).not.toContain('runToken');
+  }
+  const commands = deriveAllCliCommands(document).filter((command) =>
+    command.path.includes('/approvalFlows'),
   );
-  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
-    'approvals list',
-  );
+  expect(
+    Object.fromEntries(
+      commands.map((command) => [
+        command.id,
+        command.action ?? command.requiresAny?.join(' or '),
+      ]),
+    ),
+  ).toMatchInlineSnapshot(`
+    {
+      "approval-flows:delete": "approvalFlows.flows/delete",
+      "approval-flows:deliveries:list": "approvalFlows.flows/view",
+      "approval-flows:documents:events:list": "approvalFlows.documents/view",
+      "approval-flows:documents:get": "approvalFlows.documents/view",
+      "approval-flows:documents:list": "approvalFlows.documents/view",
+      "approval-flows:documents:terminate": "approvalFlows.documents/manage",
+      "approval-flows:fields:list": "approvalFlows.flows/view",
+      "approval-flows:functions:list": "approvalFlows.flows/view",
+      "approval-flows:initiators:list": "approvalFlows.flows/view",
+      "approval-flows:list": "approvalFlows.flows/view",
+      "approval-flows:notice-templates:list": "approvalFlows.flows/view",
+      "approval-flows:overview:list": "approvalFlows.flows/view",
+      "approval-flows:people:list": "approvalFlows.flows/configure or approvalFlows.documents/manage",
+      "approval-flows:roles:list": "approvalFlows.flows/view",
+      "approval-flows:settings:list": "approvalFlows.flows/view",
+      "approval-flows:settings:update": "approvalFlows.flows/manage",
+      "approval-flows:versions:activate": "approvalFlows.flows/manage",
+      "approval-flows:versions:delete": "approvalFlows.flows/delete",
+      "approval-flows:versions:env:update": "approvalFlows.flows/configure",
+      "approval-flows:versions:get": "approvalFlows.flows/view",
+      "approval-flows:versions:list": "approvalFlows.flows/view",
+    }
+  `);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
     /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,

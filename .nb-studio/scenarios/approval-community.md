@@ -140,8 +140,9 @@ function: Community approval management
   },
   {
     "key": "approvals.community-agent",
-    "title": "An administrator checks approval access for agents in Community",
-    "expected": "The Skill library has no automatically installed approval skills. The online agent offers no approval commands and cannot receive approval actions."
+    "title": "An administrator gives a custom agent approval permissions in Community",
+    "permission": true,
+    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person can read flows but is refused deleting or enabling one. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
   },
   {
     "key": "approvals.pages",

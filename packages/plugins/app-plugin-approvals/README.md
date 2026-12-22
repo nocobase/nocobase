@@ -58,7 +58,9 @@ See the [community contract](docs/edition-split.md) and [kernel specification](d
 
 Community supports import, read-only version history, deletion of unused noncurrent versions and deletion of flows without requests. If the flow directory remains in Git, the next startup imports it again. Remove it from the deployed source to keep the flow deleted. Administrators with `approvalFlows.documents/manage` can terminate requests and run registered administrator actions.
 
-The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills, expose online approval commands or grant agents approval actions.
+The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills.
+
+An agent can be given the approval permissions like any other business action. Each operation that needs one — reading flows and documents, looking people up, enabling versions, opening and closing submissions, assigning people, deleting flows and versions, terminating requests — then works for it, online and as an `approval-flows` command of the application's command line, when both the agent was given the permission (with the `view` it requires) and the person it works for holds it. An agent that follows its person never takes the high-risk `flows/manage` and `flows/delete`; select them by name. Starting, approving and the other things a person does in their own name need no permission, so they stay closed to agents, as do registered actions (`executeAction`). An extension's own rules (`routeMetadata`, `requestScope`) take precedence.
 
 Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment. Both editions reject unregistered selection types.
 
@@ -95,7 +97,7 @@ approvals:
 
 Treat `flows/manage` as system administrator access: it covers creating, designing and importing approvals, writing their code, running tests and enabling versions, and the role editor marks it high risk. The holder, or an Agent acting for them, can import code that runs inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, including records the acting user cannot access. Grant this permission only to system administrators. Imported code runs in a sandbox without server access. Review the inferred changes to tables and operations before enabling a version.
 
-When the current version is enabled and still editable, an Agent must ask whether to copy it, have the publisher switch versions, or have the publisher disable the flow. Only people can switch or enable versions.
+When the current version is enabled and still editable, an Agent must ask whether to copy it, have the publisher switch versions, or have the publisher disable the flow. An Agent can switch or enable versions itself only when it was given `flows/manage` by name and the person it works for holds it.
 
 Importing form fields from a business collection lists only collections a developer registered on the server (migrations or collection definitions), excluding the approval's own tables and system collections such as users and files, and only when the person importing holds `read` on the collection's data, for every record or with a record scope. Neither can be granted from approval management: grant the data permission to the role where the application manages data permissions.
 

@@ -1302,7 +1302,8 @@ export class ScopedApiKeys {
   /**
    * The permissions a template gives a key `identity` makes: each action of it that `identity` holds, at every level
    * they hold it, limited to `objects` for the businesses it picks records of (none when left out). For code that
-   * makes keys from a template, such as a CI integration.
+   * makes keys from a template, such as a CI integration: naming the template is its choice of every action in it, the
+   * sensitive and high-risk ones the editor leaves for a person to select included.
    */
   async templatePermissions(
     templateId: string,
@@ -1316,7 +1317,11 @@ export class ScopedApiKeys {
         'UNKNOWN_TEMPLATE',
         `${templateId} is not a key template.`,
       );
-    const view = this.resolveTemplate(template, await this.ceiling(identity));
+    const view = this.resolveTemplate(
+      template,
+      await this.ceiling(identity),
+      true,
+    );
     const picked: Record<string, readonly string[]> = {};
     for (const business of view.pick)
       picked[business] = objects[business] ?? [];
@@ -2060,22 +2065,20 @@ export class ScopedApiKeys {
     ];
   }
 
-  /** A template as the permissions it gives a key of a user holding `ceiling`. */
+  /**
+   * A template as the permissions it gives a key of a user holding `ceiling`: without its sensitive and high-risk
+   * actions, which a person selects by hand, unless `withRisks`. The read-only template never has any.
+   */
   private resolveTemplate(
     template: TemplateSource,
     ceiling: Ceiling,
+    withRisks = false,
   ): KeyTemplateView {
     const catalog = this.catalog();
     const pick = new Set<string>();
     const grants: KeyPermissionGrant[] = [];
     if (template.grants === null) {
-      // Directory access is sensitive and must be selected explicitly.
       for (const entry of catalog) {
-        if (
-          entry.resource.type === 'user' ||
-          (entry.resource.type === 'resource' && entry.resource.id === 'users')
-        )
-          continue;
         const actions = entry.actions.filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.action.split('.')[0]) &&
@@ -2099,7 +2102,7 @@ export class ScopedApiKeys {
       for (const [key, held] of ceiling.held) {
         if (listed.has(key)) continue;
         const [type, id] = JSON.parse(key) as [string, string];
-        if (type === 'user' || !this.pickableType(type)) continue;
+        if (!this.pickableType(type)) continue;
         const actions = [...held].filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.split('.')[0]) &&
@@ -2127,6 +2130,7 @@ export class ScopedApiKeys {
                   action.action.startsWith(`${name}.`),
             ) &&
             action.humanOnly === null &&
+            (withRisks || action.risk === null) &&
             holds(ceiling, grant.resource, action.action),
         );
         if (actions.length === 0) continue;

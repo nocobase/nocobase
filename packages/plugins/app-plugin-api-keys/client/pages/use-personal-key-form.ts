@@ -134,22 +134,7 @@ interface PersonalKeyFormModel {
   sources: Set<string>;
   granted: Set<string>;
   readOnlyTemplate: KeyTemplateView | undefined;
-  confirming:
-    | {
-        readonly id: string;
-        readonly actions: readonly string[];
-      }
-    | undefined;
-  setConfirming: Dispatch<
-    SetStateAction<
-      | {
-          readonly id: string;
-          readonly actions: readonly string[];
-        }
-      | undefined
-    >
-  >;
-  chooseTemplate: (id: string) => void;
+  /** Starts from a template's actions, without the sensitive and high-risk ones, which are turned on one by one. */
   applyTemplate: (id: string) => void;
   submit: () => Promise<void>;
   selectEverything: () => void;
@@ -257,50 +242,22 @@ export function usePersonalKeyForm(
     (entry) => entry.id === 'read-only',
   );
 
-  // A template's high-risk actions, by the server's marks and the table's; applying one asks first.
-  const riskyIn = (id: string): string[] => {
-    const found = grantable.templates.find((entry) => entry.id === id);
-    if (!found) return [];
-    return found.permissions.grants.flatMap((grant) => {
-      const key = `${grant.resource.type}:${grant.resource.id}`;
-      const offered = grantable.grants.find(
-        (entry) =>
-          entry.resource.type === grant.resource.type &&
-          entry.resource.id === grant.resource.id,
-      );
-      return grant.actions
-        .filter(
-          ({ action }) =>
-            risky.has(`${key}/${action}`) ||
-            offered?.actions.some(
-              (entry) => entry.action === action && entry.risk === 'high',
-            ),
-        )
-        .map(({ action }) => {
-          const title = offered?.actions.find(
-            (entry) => entry.action === action,
-          )?.title;
-          return title ? text(title) : action;
-        });
-    });
-  };
-  const [confirming, setConfirming] = useState<{
-    readonly id: string;
-    readonly actions: readonly string[];
-  }>();
-  const chooseTemplate = (id: string): void => {
-    const actions = riskyIn(id);
-    if (actions.length) setConfirming({ id, actions });
-    else applyTemplate(id);
-  };
-
   const applyTemplate = (id: string): void => {
     const found = grantable.templates.find((entry) => entry.id === id);
     if (!found) return;
     clearGrantErrors();
     setTemplate(id);
     setTouched(true);
-    setGrants(found.permissions.grants);
+    // The server leaves out the actions it marks; the ones only the table marks are left out here.
+    setGrants(
+      found.permissions.grants.flatMap((grant) => {
+        const key = `${grant.resource.type}:${grant.resource.id}`;
+        const actions = grant.actions.filter(
+          ({ action }) => !risky.has(`${key}/${action}`),
+        );
+        return actions.length ? [{ ...grant, actions }] : [];
+      }),
+    );
     setObjects(found.permissions.objects ?? {});
     if (found.expiresInDays !== null)
       changeExpiry(
@@ -450,9 +407,6 @@ export function usePersonalKeyForm(
     sources,
     granted,
     readOnlyTemplate,
-    confirming,
-    setConfirming,
-    chooseTemplate,
     applyTemplate,
     submit,
     selectEverything,

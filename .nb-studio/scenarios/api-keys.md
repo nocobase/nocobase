@@ -194,7 +194,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.high-risk-grant",
     "title": "An administrator gives a system key high-risk permissions for an automation",
-    "expected": "The whole-table and whole-row checkboxes and Read only select no sensitive or high-risk operation. Selecting a high-risk one, such as Create under Roles or Configure under Authentication, asks for confirmation first. The saved key then performs it through the API, while a key without it is refused.",
+    "expected": "The whole-table and whole-row checkboxes, Read only and the templates plugins offer select no sensitive or high-risk operation. Selecting a high-risk one, such as Create under Roles or Configure under Authentication, asks for confirmation first. The saved key then performs it through the API, while a key without it is refused.",
     "permission": true
   }
 ]

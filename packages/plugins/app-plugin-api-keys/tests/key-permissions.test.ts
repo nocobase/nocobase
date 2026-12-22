@@ -132,7 +132,7 @@ let quoteScopes: Record<string, unknown> | undefined = {
 /** The person holds orders, accounts and the orders page, never billing. */
 function personGrants(): AuthorizationGrantService {
   const all = [
-    ...['read', 'update', 'create'].map((action) => ({
+    ...['read', 'update', 'create', 'purge'].map((action) => ({
       resource: orders,
       action,
     })),
@@ -258,7 +258,12 @@ describe('API key permissions in the shape of a permission set', () => {
             settings.add({
               id: 'orders',
               title: 'Orders',
-              actions: ['read', 'update', 'create'],
+              actions: [
+                'read',
+                'update',
+                'create',
+                { name: 'purge', risk: 'high' },
+              ],
             });
             settings.add({
               id: 'accounts',
@@ -381,8 +386,16 @@ describe('API key permissions in the shape of a permission set', () => {
       title: 'CI',
       expiresInDays: 30,
       grants: [
-        { resource: orders, actions: ['read', 'update'], objects: 'pick' },
+        {
+          resource: orders,
+          actions: ['read', 'update', 'purge'],
+          objects: 'pick',
+        },
         { resource: accounts, actions: ['manage'] },
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: ['view', 'edit'],
+        },
       ],
     });
     scopes = createApiKeyScopes();
@@ -405,6 +418,22 @@ describe('API key permissions in the shape of a permission set', () => {
       id: 'orders-writer',
       title: 'Orders writer',
       groups: { 'shop.orders': { level: 'write' } },
+    });
+    scopes.groups.add({
+      id: 'shop.cleanup',
+      category: 'business',
+      title: 'Cleanup',
+      levels: {
+        write: [
+          { kind: 'settings', id: 'orders', action: 'update' },
+          { kind: 'settings', id: 'orders', action: 'purge' },
+        ],
+      },
+    });
+    scopes.presets.add({
+      id: 'orders-cleanup',
+      title: 'Orders cleanup',
+      groups: { 'shop.cleanup': { level: 'write' } },
     });
     keys = new ScopedApiKeys({
       auth,
@@ -1057,7 +1086,9 @@ describe('API key permissions in the shape of a permission set', () => {
       (template) => template.id === 'read-only',
     );
     expect(
-      readOnly?.permissions.grants.some((g) => g.resource.id === 'users'),
+      readOnly?.permissions.grants.some(
+        (g) => g.resource.id === 'users' || g.resource.type === 'user',
+      ),
     ).toBe(false);
     expect(
       await keys.checkPermissions(
@@ -1104,7 +1135,7 @@ describe('API key permissions in the shape of a permission set', () => {
       { resource: orders, actions: [{ action: 'read' }] },
       { resource: accounts, actions: [{ action: 'read' }] },
     ]);
-    // The human-only action the template names is left out.
+    // The sensitive, high-risk and human-only actions the template names are left for the person to select.
     expect(template('shop.ci')).toEqual({
       id: 'shop.ci',
       title: 'CI',
@@ -1125,9 +1156,13 @@ describe('API key permissions in the shape of a permission set', () => {
       resource: orders,
       actions: [{ action: 'read' }, { action: 'update' }],
     });
+    // A deprecated preset leaves them out as well.
+    expect(template('orders-cleanup')?.permissions.grants).toEqual([
+      { resource: orders, actions: [{ action: 'update' }] },
+    ]);
   });
 
-  it('makes the same permissions from a template in code as the editor starts with', async () => {
+  it('makes the permissions of a template in code, risky actions included', async () => {
     const permissions = await keys.templatePermissions(
       'shop.ci',
       await identity(),
@@ -1137,7 +1172,15 @@ describe('API key permissions in the shape of a permission set', () => {
       grants: [
         {
           resource: orders,
-          actions: [{ action: 'read' }, { action: 'update' }],
+          actions: [
+            { action: 'read' },
+            { action: 'update' },
+            { action: 'purge' },
+          ],
+        },
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
         },
       ],
       objects: { orders: ['o-1'] },
