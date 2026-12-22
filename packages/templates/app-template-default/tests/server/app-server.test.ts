@@ -173,6 +173,8 @@ const ruleSettings = [
 async function checkEjectedRuleAccess(
   container: ServiceContainer,
   headers: { cookie: string } | { 'x-api-key': string },
+  // Whether a key follows its owner. One that does not holds none of these actions.
+  follows = false,
 ) {
   const isKey = 'x-api-key' in headers;
   for (const id of ruleSettings) {
@@ -206,10 +208,14 @@ async function checkEjectedRuleAccess(
         headers: { origin: 'http://localhost', ...headers },
       });
       // The editor has View and Edit only. A key with the same permissions reads, and leaves every change to the editor.
-      const allowed = method === 'GET' || (!isKey && method === 'PATCH');
+      const allowed = isKey
+        ? follows && method === 'GET'
+        : method === 'GET' || method === 'PATCH';
       expect(response.status).toBe(allowed ? 204 : 403);
       if (isKey && !allowed)
-        expect(await response.json()).toContain('KEY_HIGH_RISK');
+        expect(await response.json()).toContain(
+          follows ? 'KEY_HIGH_RISK' : 'KEY_SCOPE',
+        );
     }
   }
 }
@@ -845,8 +851,8 @@ describe('app server', () => {
     );
     expect(authenticated.status).toBe(200);
     const { container } = app.application;
-    const checkRuleAccess = async (secret: string) => {
-      await checkEjectedRuleAccess(container, { 'x-api-key': secret });
+    const checkRuleAccess = async (secret: string, follows = false) => {
+      await checkEjectedRuleAccess(container, { 'x-api-key': secret }, follows);
       for (const kind of [
         'defaultAccess',
         'sharingRules',
@@ -862,6 +868,10 @@ describe('app server', () => {
           ['GET', '/subjects/user'],
           ['POST', '/subjects/user/resolve'],
         ]) {
+          // Listing people reads the directory, which following a person leaves out.
+          const reads =
+            suffix.endsWith('/resolve') ||
+            (method === 'GET' && !suffix.startsWith('/subjects'));
           const url = baseUrl + '/api/authorization/' + kind + suffix;
           const response = await requestApp(app, url, {
             method,
@@ -869,14 +879,15 @@ describe('app server', () => {
           });
           const removed =
             kind === 'defaultAccess' && suffix.startsWith('/subjects');
-          expect(response.status).toBe(removed ? 404 : 403);
+          if (removed) expect(response.status).toBe(404);
+          else if (follows && reads) expect(response.status).not.toBe(403);
+          else expect(response.status).toBe(403);
         }
       }
     };
-    await checkRuleAccess(key.key);
-    // Following the administrator grants neither key management nor other session-only operations.
+    await checkRuleAccess(key.key, true);
+    // Following the administrator grants no session-only operation.
     for (const [method, path] of [
-      ['GET', 'authentication/settings'],
       ['GET', 'apiKeys/grantable'],
       ['POST', 'webPush/subscriptions'],
       ['PATCH', 'webPush/subscriptions/missing'],
@@ -966,7 +977,10 @@ describe('app server', () => {
       expect(
         (
           await requestKey(path, [
-            { resource: directory, actions: [{ action: 'resetPassword' }] },
+            {
+              resource: { type: 'page', id: 'settings.users' },
+              actions: [{ action: 'access' }],
+            },
           ])
         ).status,
       ).toBe(400);
