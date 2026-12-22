@@ -15,6 +15,9 @@ export function mysqlTestConnection(
 ): MysqlOptions {
   return {
     host: env.MYSQL_HOST ?? '127.0.0.1',
+    ...(env.NOCOBASE_TEST_MYSQL_TLS === '1' && env.MYSQL_HOST === '127.0.0.1'
+      ? { ssl: { rejectUnauthorized: false } }
+      : {}),
     port: Number(env.MYSQL_PORT ?? 3306),
     username: env.MYSQL_ADMIN_USER ?? 'root',
     password: env.MYSQL_ADMIN_PASSWORD ?? env.MYSQL_ROOT_PASSWORD ?? 'root',
