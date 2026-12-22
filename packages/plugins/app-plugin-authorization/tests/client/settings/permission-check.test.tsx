@@ -813,6 +813,18 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
     expect.stringContaining(words.key.stepSkipped),
   ]);
   expect(document.body).not.toHaveTextContent(words.key.stepRoleNone);
+
+  // A high-risk operation the key was not given by name says that instead.
+  state.decide = () => ({
+    effect: 'deny',
+    reasons: [{ code: 'KEY_HIGH_RISK', message: 'Give it by name' }],
+  });
+  await user.click(screen.getByRole('combobox', { name: words.action }));
+  await user.click(await screen.findByRole('option', { name: 'delete' }));
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(words.denial.highRisk),
+  );
+  expect(document.body).toHaveTextContent(words.key.stepHighRisk);
 });
 
 it.each([

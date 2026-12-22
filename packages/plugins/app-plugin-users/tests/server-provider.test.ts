@@ -370,12 +370,12 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
       'revokeSessions',
     ]);
     // A key or an agent takes them only when they are ticked, and the two gravest only after a confirmation.
-    for (const [name, action] of Object.entries(writes)) {
-      expect(action.humanOnly).toBeUndefined();
-      expect(action.risk, name).toBe(
-        ['delete', 'assignRole'].includes(name) ? 'high' : 'sensitive',
-      );
-    }
+    for (const [name, action] of Object.entries(writes))
+      expect({ name, risk: action.risk, humanOnly: action.humanOnly }).toEqual({
+        name,
+        risk: ['delete', 'assignRole'].includes(name) ? 'high' : 'sensitive',
+        humanOnly: undefined,
+      });
   });
 });
 

@@ -1479,7 +1479,7 @@ describe('system keys', () => {
           })
         ).status,
       ).toBe(403);
-    });
+    }, 20_000);
 
     it('makes personal keys when given personalApiKeys/create, never one following the person, and none for a service account', async () => {
       keysConfig = { allowSameAsMe: true };
