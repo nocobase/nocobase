@@ -82,6 +82,10 @@
       "types": "./src/plugins/config-registration.ts",
       "import": "./src/plugins/config-registration.ts"
     },
+    "./plugins/plugin-source": {
+      "types": "./src/plugins/plugin-source.ts",
+      "import": "./src/plugins/plugin-source.ts"
+    },
     "./plugins/source-entries": {
       "types": "./src/plugins/source-entries.ts",
       "import": "./src/plugins/source-entries.ts"
@@ -207,6 +211,10 @@
       "./plugins/config-registration": {
         "types": "./dist/plugins/config-registration.d.ts",
         "import": "./dist/plugins/config-registration.js"
+      },
+      "./plugins/plugin-source": {
+        "types": "./dist/plugins/plugin-source.d.ts",
+        "import": "./dist/plugins/plugin-source.js"
       },
       "./plugins/source-entries": {
         "types": "./dist/plugins/source-entries.d.ts",

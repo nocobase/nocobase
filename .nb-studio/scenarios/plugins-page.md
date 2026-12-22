@@ -16,6 +16,11 @@ function: Plugins settings page
     "expected": "The search comes first, then All, Enabled and Not enabled as gray segments with their counts. The chosen filter and search stay in the address after a reload; while either is active a Reset button ends the bar and returns to All with an empty search; when nothing matches, the list says so and offers Clear filters, which shows every plugin again."
   },
   {
+    "key": "plugins-page.source",
+    "title": "An administrator finds the plugins the project maintains itself",
+    "expected": "A plugin whose source is in the application shows a neutral Custom badge even when its package name starts with @nocobase/, and one from another scope shows Third-party; official plugins have no badge. The Source filter narrows the list to one source together with the state filter and the search, stays in the address after a reload, and Reset returns to All sources; on a phone it is in the filter sheet. A deployment shows the same badges as the source project. When every plugin is official, or the deployment was built before the build recorded sources, there is no Source filter and no badge says the source is unknown."
+  },
+  {
     "key": "plugins-page.enable-command",
     "title": "An administrator copies the command that enables a plugin",
     "expected": "How to enable shows one register command that names the plugins it requires first and leaves its optional plugins out, listing them separately; Copy puts exactly that one line on the clipboard and shows Copied."
