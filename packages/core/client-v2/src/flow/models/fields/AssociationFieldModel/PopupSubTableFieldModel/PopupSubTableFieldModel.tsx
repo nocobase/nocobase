@@ -212,7 +212,7 @@ const DisplayTable = (props) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [currentPageSize, setCurrentPageSize] = useState(pageSize);
   const { t } = useTranslation();
-  const isConfigMode = !!model.flowEngine?.flowSettings?.enabled;
+  const isConfigMode = !!model.context.flowSettingsEnabled;
   // 表格内部数据
   const [tableData, setTableData] = useState(value);
 
