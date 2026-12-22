@@ -5,8 +5,6 @@
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
 import { usePageBreadcrumb } from '@nocobase/app-client';
-import { useUserScopeTypes } from '@nocobase/app-plugin-users/client';
-import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -77,6 +75,7 @@ import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
+import { useScopeTitle } from '#hooks/use-flow-describers';
 import { errorMessage } from '#lib/errors';
 import { formatTime } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -783,8 +782,6 @@ function FlowCard({
 export default function ApprovalAdminListPage(): ReactElement {
   const approvalClientSlots = useApprovalSlots();
   const { t } = useApprovalFlowsTranslation();
-  const { t: tGlobal } = useTranslation();
-  const scopeTypes = useUserScopeTypes();
   const api = useManagementApi();
   const navigate = useNavigate();
   const access = useFlowAccess();
@@ -840,18 +837,10 @@ export default function ApprovalAdminListPage(): ReactElement {
     [flows],
   );
   const roleTitle = useRoleTitle(!child && hasRoles);
+  const titleOf = useScopeTitle();
   const scopeTitle = useCallback(
-    (key: string) => {
-      const def = scopeTypes.find((entry) => entry.key === key);
-      if (!def) return key;
-      return def.titleI18nKey
-        ? tGlobal(def.titleI18nKey, {
-            ns: def.titleI18nNs,
-            defaultValue: def.title,
-          })
-        : def.title;
-    },
-    [scopeTypes, tGlobal],
+    (key: string) => titleOf(key) ?? key,
+    [titleOf],
   );
 
   const categories = useMemo(

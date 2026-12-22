@@ -35,7 +35,7 @@ import {
   startUsers,
 } from '../../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../../lib/i18n.js';
-import { useApprovalSlots } from '../../extensions/slots.js';
+import { useFlowDescribers } from '../../hooks/use-flow-describers.js';
 import type { PackageText } from '../../lib/package-text.js';
 import type { NodePath } from '../../../shared/definition/node-paths.js';
 import type {
@@ -426,7 +426,7 @@ export function PeopleLine({
 
 function StartCard({ context }: { context: DiagramContext }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const { flow, env, text, roleTitle } = context;
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
   const people = startUsers(env);
@@ -488,7 +488,7 @@ function NodeCard({
   node: Exclude<FlowNode, { type: 'branch' }>;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const { flow, env, text, roleTitle, roleMembers } = context;
   const chosen = nodeUsers(env, node.key);
   const separator = t('admin.flowView.people.separator');

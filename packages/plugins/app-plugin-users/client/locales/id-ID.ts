@@ -347,6 +347,8 @@ const idID: LocaleResource<typeof enUS> = {
         'Sesuatu yang dirujuk ketentuan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus ketentuan ini.',
       invalidParams: 'Ketentuan ini tidak lengkap atau tidak valid.',
       previewFailed: 'Pengguna tidak dapat dipratinjau. Coba lagi.',
+      previewForbidden:
+        'Pratinjau pengguna memerlukan izin untuk melihat pengguna.',
     },
   },
   accept: {

@@ -734,6 +734,9 @@ function refusedCondition(error: unknown): number | undefined {
 }
 
 function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
+  // The preview resolves through the Users API, which only someone who may view users can call.
+  if (error instanceof ApiClientError && error.status === 403)
+    return t('userScopes.errors.previewForbidden');
   const reason = error instanceof ApiClientError ? error.reason : undefined;
   switch (reason) {
     case 'USER_SCOPE_TYPE_NOT_FOUND':

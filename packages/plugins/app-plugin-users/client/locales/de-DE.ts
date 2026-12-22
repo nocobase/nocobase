@@ -358,6 +358,8 @@ const deDE: LocaleResource<typeof enUS> = {
       invalidParams: 'Diese Bedingung ist unvollständig oder ungültig.',
       previewFailed:
         'Die Benutzer konnten nicht angezeigt werden. Versuchen Sie es erneut.',
+      previewForbidden:
+        'Für die Vorschau der Benutzer ist die Berechtigung zum Anzeigen von Benutzern erforderlich.',
     },
   },
   accept: {

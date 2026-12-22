@@ -352,6 +352,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       invalidParams: 'Esta condição está incompleta ou é inválida.',
       previewFailed:
         'Não foi possível visualizar os usuários. Tente novamente.',
+      previewForbidden:
+        'Para visualizar os usuários é preciso ter permissão para ver usuários.',
     },
   },
   accept: {

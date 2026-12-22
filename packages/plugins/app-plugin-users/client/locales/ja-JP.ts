@@ -348,6 +348,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       invalidParams: 'この条件は不完全か無効です。',
       previewFailed:
         'ユーザーをプレビューできませんでした。もう一度お試しください。',
+      previewForbidden:
+        'ユーザーをプレビューするには、ユーザーを表示する権限が必要です。',
     },
   },
   accept: {
