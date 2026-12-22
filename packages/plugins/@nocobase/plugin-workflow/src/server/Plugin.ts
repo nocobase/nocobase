@@ -46,10 +46,8 @@ import MultiConditionsInstruction from './instructions/MultiConditionsInstructio
 import type { ExecutionModel, JobModel, WorkflowModel } from './types';
 import WorkflowRepository from './repositories/WorkflowRepository';
 import type { Transaction } from '@nocobase/database';
-import { NAMESPACE } from '../common/constants';
 
 type ID = number | string;
-type DetailsTree = { use?: string; subModels?: { grid?: { use?: string } } };
 type TransactionWithSequelize = Transaction & { sequelize?: Sequelize };
 type TaskStats = { pending: number; all: number };
 export type TaskStatsRow = {
@@ -468,17 +466,6 @@ export default class PluginWorkflowServer extends Plugin {
     db.on('workflows.afterCreate', this.onAfterCreate);
     db.on('workflows.afterUpdate', this.onAfterUpdate);
     db.on('workflows.afterDestroy', this.onAfterDestroy);
-
-    // A late layout-only save must not recreate a deleted details block without its field grid.
-    db.on('flowModels.beforeInsertTree', (model: DetailsTree, { context }) => {
-      if ((model.use === 'NodeDetailsModel' || model.use === 'ApprovalDetailsModel') && !model.subModels?.grid?.use) {
-        const message = 'The workflow details block or its grid is missing. Refresh the page before saving again.';
-        throw Object.assign(new Error(context?.t?.(message, { ns: NAMESPACE }) ?? this.t(message)), {
-          status: 409,
-          logLevel: 'warn',
-        });
-      }
-    });
 
     this.app.on('afterStart', this.onAfterStart);
     this.app.on('beforeStop', this.onBeforeStop);

@@ -64,25 +64,6 @@ export class PluginUISchemaStorageServer extends Plugin {
       }
     });
 
-    // A separately saved grid or item inherits its paths from its parent. Never create it with only a self path.
-    db.on('flowModels.beforeInsertTree', async (model, { transaction, context }) => {
-      if (!model.parentId || !['grid', 'items'].includes(model.subKey)) {
-        return;
-      }
-      const parent = await db.getCollection('flowModels').model.findByPk(model.parentId, {
-        attributes: ['uid'],
-        transaction,
-        lock: true,
-      });
-      if (!parent) {
-        const message = 'The parent block or grid no longer exists. Refresh the page before saving again.';
-        throw Object.assign(new Error(context?.t?.(message, { ns: 'flow-engine' }) ?? this.t(message)), {
-          status: 409,
-          logLevel: 'warn',
-        });
-      }
-    });
-
     this.app.localeManager.registerSource('flow-models', {
       title: tval('Flow models'),
       collections: [
@@ -183,9 +164,19 @@ export class PluginUISchemaStorageServer extends Plugin {
             ctx.body = await repository.ensureRouteContent(values);
             return next();
           }
-          const uid = await repository.upsertModel(values, { context: ctx });
+          const uid = await repository.upsertModel(values, {
+            updateOnly: String(ctx.action.params.updateOnly) === 'true',
+            requireParent: String(ctx.action.params.requireParent) === 'true',
+          });
+          if (uid === null) {
+            ctx.throw(
+              409,
+              ctx.t('The block or grid has changed or been deleted. Refresh the page before saving again.', {
+                ns: 'flow-engine',
+              }),
+            );
+          }
           ctx.body = uid;
-          // ctx.body = await repository.findModelById(uid);
           await next();
         },
         destroy: async (ctx, next) => {

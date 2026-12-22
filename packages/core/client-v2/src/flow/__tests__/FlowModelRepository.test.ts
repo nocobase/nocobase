@@ -13,6 +13,38 @@ import type { BaseApplication } from '../../BaseApplication';
 import { FlowModelRepository, loadRouteContentForEditing } from '../FlowModelRepository';
 
 describe('FlowModelRepository', () => {
+  it('updates grid settings without recreating the grid or its owner and preserves explicit creates', async () => {
+    const engine = new FlowEngine();
+    const request = vi.fn().mockResolvedValue({ data: {} });
+    engine.setModelRepository(new FlowModelRepository({ apiClient: { request } } as unknown as BaseApplication));
+    const block = engine.createModel({
+      use: 'FlowModel',
+      subModels: { grid: { use: 'FlowModel', subModels: { items: [{ use: 'FlowModel' }] } } },
+    });
+    const grid = block.subModels.grid as FlowModel;
+    const [field] = grid.subModels.items as FlowModel[];
+
+    await block.save();
+    expect(request.mock.lastCall[0].data.subModels.grid.uid).toBe(grid.uid);
+    expect(request.mock.lastCall[0].params?.updateOnly).toBeUndefined();
+    for (const model of [grid, block]) {
+      await model.saveStepParams();
+      const { data, params } = request.mock.lastCall[0];
+      expect(data.uid).toBe(model.uid);
+      expect(data.subModels).toBeUndefined();
+      expect(params).toEqual({ updateOnly: true });
+    }
+    for (const model of [grid, field]) {
+      await model.save();
+      expect(request.mock.lastCall[0].params).toEqual({ requireParent: true });
+    }
+    await field.saveStepParams();
+    expect(request.mock.lastCall[0].params).toEqual({ requireParent: true });
+    const unrelated = engine.createModel({ use: 'FlowModel', parentId: 'other', subKey: 'items' });
+    await unrelated.saveStepParams();
+    expect(request.mock.lastCall[0].params).toBeUndefined();
+  });
+
   it('keeps the browse UID when the route parent is outside the current engine', async () => {
     const engine = new FlowEngine();
     engine.registerModels({ FlowModel });

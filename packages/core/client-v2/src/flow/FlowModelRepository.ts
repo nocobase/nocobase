@@ -197,12 +197,22 @@ export class FlowModelRepository implements IFlowModelRepository<FlowModel> {
 
   async save(model: FlowModel, options?: { onlyStepParams?: boolean }) {
     const data = model.serialize();
+    const isGrid = data.subKey === 'grid';
+    const isGridItem = data.subKey === 'items' && model.parent?.subKey === 'grid';
+    let params: { updateOnly: true } | { requireParent: true } | undefined;
+    // A stale editor must not recreate a grid or its owner from settings without children.
+    if (options?.onlyStepParams && (isGrid || data.subModels?.grid)) {
+      params = { updateOnly: true };
+    } else if (data.parentId && (isGrid || isGridItem)) {
+      params = { requireParent: true };
+    }
     if (options?.onlyStepParams) {
       delete data.subModels;
     }
     const response = await this.app.apiClient.request({
       method: 'POST',
       url: 'flowModels:save',
+      params,
       data,
     });
     return response.data?.data;
