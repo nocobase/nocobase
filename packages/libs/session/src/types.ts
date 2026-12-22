@@ -82,6 +82,8 @@ export interface NocoBaseSessionStore<Data extends SessionData = SessionData> {
     options?: SessionStoreSetOptions,
   ): Promise<void>;
   delete(id: string): Promise<void>;
+  /** Incremental cleanup for stores without native expiration. */
+  cleanupKeys?(): AsyncGenerator<string>;
   keys?(): Promise<string[]>;
   dispose?(): Promise<void>;
 }
@@ -112,6 +114,7 @@ export interface NocoBaseSessionManager<
   createRequestSession(
     options: CreateRequestSessionOptions,
   ): NocoBaseSession<Data> & PersistableSession;
+  scheduleCleanup?(): void;
   sweepExpiredSessions(now?: number): Promise<number>;
   dispose(): Promise<void>;
 }
