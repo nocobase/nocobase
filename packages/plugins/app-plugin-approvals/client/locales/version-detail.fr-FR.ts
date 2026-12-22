@@ -241,7 +241,7 @@ const versionDetail: PartialMessages<typeof admin> = {
       unassigned: 'Responsable manquant',
       cc: 'Copie',
       approved: 'Approuvée',
-      rejected: 'Rejetée',
+      rejected: 'Refusée',
       returned: 'Renvoyée pour modification',
       terminated: 'Terminée',
     },
@@ -251,7 +251,7 @@ const versionDetail: PartialMessages<typeof admin> = {
         'Quand une tâche a besoin d’un responsable, prévenir les administrateurs des approbations.',
       cc: 'Quand une copie est créée, prévenir la personne en copie.',
       approved: 'Quand la demande est approuvée, prévenir le demandeur.',
-      rejected: 'Quand la demande est rejetée, prévenir le demandeur.',
+      rejected: 'Quand la demande est refusée, prévenir le demandeur.',
       returned:
         'Quand la demande est renvoyée pour modification, prévenir le demandeur.',
       terminated:

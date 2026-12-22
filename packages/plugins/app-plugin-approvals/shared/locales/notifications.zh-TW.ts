@@ -14,10 +14,10 @@ const notificationsZhTW: typeof notificationsEnUS = {
     },
     result: {
       name: '審批結果',
-      trigger: '你提交的審批通過、駁回、退回或由管理員終止。',
+      trigger: '你提交的審批通過、拒絕、退回或由管理員終止。',
     },
     recipients: '處理人、副本收件人或申請人；找不到處理人的任務發給管理員。',
-    businessRule: '每個任務或結果只傳送一次，由簽核管理員選擇傳送管道。',
+    businessRule: '每個任務或結果只傳送一次，由審批管理員選擇傳送管道。',
     languagePolicy: '依每位接收者的偏好語言傳送。',
     variables: {
       title: '發生了什麼',
