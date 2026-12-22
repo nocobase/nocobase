@@ -6,8 +6,8 @@ import type { TableViewStore } from './table-views.js';
 
 /** A change of a person's table settings that is not stored yet, or whose answer has not arrived. */
 export interface SettingsWrite {
-  /** The settings being saved; absent for a reset and for everyone's default. */
-  config?: TableViewConfig;
+  /** The person's settings once it is stored: null for a reset, absent when it leaves them as they are. */
+  config?: TableViewConfig | null;
   readonly done: Promise<void>;
   /** Ends the write, whatever its outcome. */
   readonly finish: () => void;
@@ -21,13 +21,13 @@ export class SettingsWrites {
   private readonly unfinished = new Set<SettingsWrite>();
   private started = 0;
 
-  begin(config?: TableViewConfig): SettingsWrite {
+  begin(config?: TableViewConfig | null): SettingsWrite {
     let resolve = (): void => {};
     const done = new Promise<void>((settle) => {
       resolve = settle;
     });
     const write: SettingsWrite = {
-      ...(config ? { config } : {}),
+      ...(config === undefined ? {} : { config }),
       done,
       finish: () => {
         this.unfinished.delete(write);
@@ -39,24 +39,36 @@ export class SettingsWrites {
     return write;
   }
 
-  async track<T>(run: () => Promise<T>): Promise<T> {
-    const write = this.begin();
+  /** Runs a write once the earlier ones have ended. What `run` does with the answer happens before any later one. */
+  async track<T>(
+    run: () => Promise<T>,
+    config?: TableViewConfig | null,
+  ): Promise<T> {
+    const write = this.begin(config);
     try {
+      await this.earlier(write);
       return await run();
     } finally {
       write.finish();
     }
   }
 
-  /** The newest settings still being saved. */
-  get config(): TableViewConfig | undefined {
-    return [...this.unfinished].filter((write) => write.config).at(-1)?.config;
+  /** The settings the unfinished writes lead to: null after a reset, undefined when none changes them. */
+  get config(): TableViewConfig | null | undefined {
+    return [...this.unfinished]
+      .filter((write) => write.config !== undefined)
+      .at(-1)?.config;
   }
 
   /** The writes that began before `write`. */
   before(write: SettingsWrite): readonly SettingsWrite[] {
     const all = [...this.unfinished];
     return all.slice(0, Math.max(0, all.indexOf(write)));
+  }
+
+  /** Waits until the writes that began before `write` have ended. */
+  async earlier(write: SettingsWrite): Promise<void> {
+    await Promise.all(this.before(write).map((other) => other.done));
   }
 
   /**

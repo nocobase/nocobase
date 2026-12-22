@@ -19,7 +19,7 @@ function: Table settings
   {
     "key": "table-settings.restore-defaults",
     "title": "A person restores a list's default arrangement",
-    "expected": "After Restore defaults, the list shows the everyone default, or the list's own columns when there is none, and the Table settings button no longer shows the dot for personal settings.",
+    "expected": "After Restore defaults, the list shows the everyone default, or the list's own columns when there is none, and the Table settings button no longer shows the dot for personal settings; it stays that way on the next visit, even when a change was still being saved at the time.",
     "permission": false
   },
   {

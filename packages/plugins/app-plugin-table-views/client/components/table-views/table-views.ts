@@ -485,11 +485,11 @@ export function useTableViewsWith<TData>(
     () => {
       const cached = settingsCacheOf(store).get(cacheKey);
       const config = writes.config;
-      // A list opened again while its last change is still being saved starts from that change.
-      return cached && config
+      // A list opened again while its last change is still being stored starts from that change.
+      return cached && config !== undefined
         ? {
             ...cached,
-            personal: {
+            personal: config && {
               id: '',
               tableKey: source.key,
               scope: 'personal',
@@ -622,8 +622,8 @@ export function useTableViewsWith<TData>(
     setSaveState('saving');
     unsaved.current ??= writes.begin(queued.current ?? failed.current);
     // An earlier visit to this list may still be saving; this newer change must be stored after it.
-    const earlier = writes.before(unsaved.current);
-    if (earlier.length) await Promise.all(earlier.map((write) => write.done));
+    if (writes.before(unsaved.current).length)
+      await writes.earlier(unsaved.current);
     const config = failed.current ?? queued.current;
     if (!config) {
       inFlight.current = false;
@@ -673,19 +673,24 @@ export function useTableViewsWith<TData>(
     if (queued.current) void flushRef.current();
     else finishUnsaved();
   };
+  // `updateParams` changes the URL its render saw; a write that waited its turn needs the one shown by then.
+  const updateParamsRef = useRef(updateParams);
   useEffect(() => {
     flushRef.current = flush;
+    updateParamsRef.current = updateParams;
   });
   // Leaving the table with a change still waiting saves it at once rather than dropping it.
-  useEffect(
-    () => () => {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timer.current === undefined) return;
       clearTimeout(timer.current);
       timer.current = undefined;
       void flushRef.current();
-    },
-    [],
-  );
+    };
+  }, []);
   const retrySave = useCallback(() => void flushRef.current(), []);
 
   const setDraft = useCallback(
@@ -712,49 +717,73 @@ export function useTableViewsWith<TData>(
     [saved, draft, updateParams, canCustomize, writes],
   );
 
-  const afterReplace = () => {
+  /** Drops a change that has not been sent; one being sent ends on its own. */
+  const cancelQueued = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
     queued.current = undefined;
-    failed.current = undefined;
     if (!inFlight.current) finishUnsaved();
+  };
+  const afterReplace = () => {
+    cancelQueued();
+    failed.current = undefined;
     setLocal(undefined);
     setSaveError(undefined);
     setSaveState('idle');
     setRevision((value) => value + 1);
-    updateParams((params) => params.delete('page'));
+    // The URL belongs to another page once the list was left while this waited its turn.
+    if (mounted.current)
+      updateParamsRef.current((params) => params.delete('page'));
   };
-  const resetToDefault = async () => {
-    const cleared = await writes.track(() =>
-      resetting.run({ table: source.key }, (key, signal, input) =>
-        store.resetSettings(input.table, { key, signal }),
-      ),
-    );
-    if (cleared === undefined) return;
-    updateSettings((old) => (old ? { ...old, personal: null } : old));
-    afterReplace();
+  const resetToDefault = () => {
+    const cancelled = queued.current !== undefined;
+    cancelQueued();
+    return writes.track(async () => {
+      try {
+        // A key kept here may be an earlier visit's reset; answered from its receipt, this one would clear nothing.
+        resetting.acknowledgeOutcome('not-committed');
+        const cleared = await resetting.run(
+          { table: source.key },
+          (key, signal, input) =>
+            store.resetSettings(input.table, { key, signal }),
+        );
+        if (cleared === undefined) return;
+        updateSettings((old) => (old ? { ...old, personal: null } : old));
+        afterReplace();
+      } catch (error) {
+        // The cancelled change will not be saved any more, so the list goes back to what is stored.
+        if (cancelled && !queued.current) {
+          setLocal(undefined);
+          setSaveState('idle');
+        }
+        throw error;
+      }
+    }, null);
   };
-  const setEveryoneDefault = async () => {
-    const view = await writes.track(() =>
-      publishing.run(
-        { table: source.key, config: storable(draft) },
+  const setEveryoneDefault = () => {
+    const config = storable(draft);
+    return writes.track(async () => {
+      const view = await publishing.run(
+        { table: source.key, config },
         (key, signal, input) =>
           store.saveDefault(input.table, input.config, { key, signal }),
-      ),
-    );
-    if (!view) return;
-    updateSettings((old) => (old ? { ...old, tableDefault: view } : old));
+      );
+      if (!view) return;
+      updateSettings((old) => (old ? { ...old, tableDefault: view } : old));
+    });
   };
-  const restoreOwnDefault = async () => {
-    const removed = await writes.track(() =>
-      restoring.run({ table: source.key }, (key, signal, input) =>
-        store.resetDefault(input.table, { key, signal }),
-      ),
-    );
-    if (removed === undefined) return;
-    updateSettings((old) => (old ? { ...old, tableDefault: null } : old));
-    if (!settings?.personal) afterReplace();
-  };
+  const restoreOwnDefault = () =>
+    writes.track(async () => {
+      const removed = await restoring.run(
+        { table: source.key },
+        (key, signal, input) =>
+          store.resetDefault(input.table, { key, signal }),
+      );
+      if (removed === undefined) return;
+      updateSettings((old) => (old ? { ...old, tableDefault: null } : old));
+      // Read now: a change saved while this waited gives the person settings of their own.
+      if (!settingsCacheOf(store).get(cacheKey)?.personal) afterReplace();
+    });
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<TableSettingsTab>('columns');

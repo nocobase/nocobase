@@ -4,7 +4,13 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -163,6 +169,9 @@ async function renderApiLists() {
   const heldSaves: (() => void)[] = [];
   let holdSaves = false;
   const saved: TableViewConfig[] = [];
+  // The writes that reached the server, in the order it stored them.
+  const stored: string[] = [];
+  let refuseReset = false;
   const waiting: ((settings: TableViewSettings) => void)[] = [];
   const settings = vi.fn(
     () =>
@@ -178,12 +187,21 @@ async function renderApiLists() {
         return devicePage({
           page: Number(query?.page),
           pageSize: Number(query?.pageSize),
+          ...(query?.search ? { search: String(query.search) } : {}),
         });
       if (method === 'GET') return { data: await settings() };
+      if (method === 'DELETE') {
+        if (refuseReset) return new Response(null, { status: 403 });
+        stored.push('reset');
+        const cleared = personal;
+        personal = null;
+        return { data: cleared };
+      }
       const body = json as { table: string; config: TableViewConfig };
       if (holdSaves)
         await new Promise<void>((resolve) => heldSaves.push(resolve));
       saved.push(body.config);
+      stored.push('save');
       personal = {
         id: 'settings',
         tableKey: body.table,
@@ -198,6 +216,11 @@ async function renderApiLists() {
   return {
     settings,
     saved,
+    stored,
+    heldSaves,
+    refuseReset: () => {
+      refuseReset = true;
+    },
     /** Keep the following saves waiting for `releaseSave`. */
     holdSaves: () => {
       holdSaves = true;
@@ -682,6 +705,128 @@ describe('table settings', () => {
     await user.click(screen.getByRole('button', { name: 'Spares' }));
     await user.click(screen.getByRole('button', { name: 'Devices' }));
     expect(headers()).toEqual(['Code', 'Name', 'Purchased']);
+  });
+
+  it.each([
+    { left: false, name: 'on the same visit' },
+    { left: true, name: 'after leaving the list and coming back' },
+  ])(
+    'restores the defaults after a change that is still being saved, $name',
+    async ({ left }) => {
+      const user = userEvent.setup();
+      const lists = await renderApiLists();
+      await lists.answer({ canCustomize: true });
+      const defaults = headers();
+      lists.holdSaves();
+      await hideColumn(user, 'Status');
+      await waitFor(() => expect(lists.heldSaves).toHaveLength(1));
+      if (left) {
+        await user.click(screen.getByRole('button', { name: 'Spares' }));
+        await lists.answer({ canCustomize: true });
+        await user.click(screen.getByRole('button', { name: 'Devices' }));
+      }
+      const drawer = await openSettings(user);
+      const restore = within(drawer).getByRole('button', {
+        name: 'Restore defaults',
+      });
+      await user.click(restore);
+      // It waits its turn, and cannot be asked for twice meanwhile.
+      expect(restore).toBeDisabled();
+      expect(lists.stored).toEqual([]);
+
+      await lists.releaseSave();
+      await waitFor(() => expect(lists.stored).toEqual(['save', 'reset']));
+      await waitFor(() => expect(headers()).toEqual(defaults));
+      await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+      if (left) {
+        await waitFor(() => expect(lists.waiting).toHaveLength(1));
+        await lists.snapshot()();
+        expect(headers()).toEqual(defaults);
+      }
+      await user.click(screen.getByRole('button', { name: 'Spares' }));
+      await user.click(screen.getByRole('button', { name: 'Devices' }));
+      expect(headers()).toEqual(defaults);
+    },
+  );
+
+  it.each([
+    { refused: false, stored: ['reset'] },
+    { refused: true, stored: [] },
+  ])(
+    'restoring the defaults cancels a change that was not sent yet (refused: $refused)',
+    async ({ refused, stored }) => {
+      const user = userEvent.setup();
+      const lists = await renderApiLists();
+      await lists.answer({ canCustomize: true });
+      const defaults = headers();
+      if (refused) lists.refuseReset();
+      const drawer = await openSettings(user);
+      // Both clicks in one go, before the change is due to be saved.
+      fireEvent.click(
+        within(drawer).getByRole('checkbox', { name: 'Show Status' }),
+      );
+      expect(headers()).not.toEqual(defaults);
+      fireEvent.click(
+        within(drawer).getByRole('button', { name: 'Restore defaults' }),
+      );
+      await waitFor(() => expect(headers()).toEqual(defaults));
+      await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+      // Leaving saves a change that still waits; there is none.
+      await user.click(screen.getByRole('button', { name: 'Spares' }));
+      await lists.answer({ canCustomize: true });
+      expect(lists.stored).toEqual(stored);
+    },
+  );
+
+  it('leaves the page of another list alone when a waiting reset finishes', async () => {
+    const user = userEvent.setup();
+    const lists = await renderApiLists();
+    await lists.answer({ canCustomize: true });
+    lists.holdSaves();
+    await hideColumn(user, 'Status');
+    await waitFor(() => expect(lists.heldSaves).toHaveLength(1));
+    const drawer = await openSettings(user);
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Restore defaults' }),
+    );
+    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await lists.answer({ canCustomize: true });
+    const next = screen.getByRole('button', { name: /next page/iu });
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
+    expect(await screen.findByText('Page 2 of 5')).toBeVisible();
+
+    await lists.releaseSave();
+    await waitFor(() => expect(lists.stored).toEqual(['save', 'reset']));
+    // The first list is read again only after the reset has ended; the page in the URL is still the one chosen here.
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    expect(headers()).toContain('Status');
+    await waitFor(() => expect(lists.waiting).toHaveLength(1));
+    expect(await screen.findByText('Page 2 of 5')).toBeVisible();
+  });
+
+  it('keeps a search made while a reset waits', async () => {
+    const user = userEvent.setup();
+    const lists = await renderApiLists();
+    await lists.answer({ canCustomize: true });
+    lists.holdSaves();
+    await hideColumn(user, 'Status');
+    await waitFor(() => expect(lists.heldSaves).toHaveLength(1));
+    const drawer = await openSettings(user);
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Restore defaults' }),
+    );
+    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search' }),
+      'EQ-04',
+    );
+    expect(await screen.findByText('Page 1 of 1')).toBeVisible();
+
+    await lists.releaseSave();
+    await waitFor(() => expect(headers()).toContain('Status'));
+    expect(await screen.findByText('Page 1 of 1')).toBeVisible();
   });
 
   it('ignores settings read before a change that is stored by the time they arrive', async () => {
