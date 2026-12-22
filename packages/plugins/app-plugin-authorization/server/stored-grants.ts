@@ -1,8 +1,9 @@
-import type { GrantProblem } from '@nocobase/authorization/core';
-
 import type { AppAuthorization } from './authorization.js';
 import { databaseHost } from './database/api.js';
-import { databaseGrantViolations } from './database/grant-validation.js';
+import {
+  databaseGrantViolations,
+  type GrantFieldViolation,
+} from './database/grant-validation.js';
 
 /** One stored grant that no longer applies, as Permission check's configuration health lists it. */
 export interface StoredGrantIssue {
@@ -22,8 +23,8 @@ export interface StoredGrantIssue {
   readonly code: 'UNKNOWN_ACTION' | 'INVALID_POLICY' | 'INVALID_WRITE_GRANT';
   /** Why it no longer applies, as the registry or the database check says it. */
   readonly reason: string;
-  /** What `reason` says as a code and the names in it, when the registry knows the problem. */
-  readonly problem?: GrantProblem;
+  /** What `reason` says as a code and the names in it, when the registry or the database check knows the problem. */
+  readonly problem?: GrantFieldViolation['problem'];
   /** The whole problem in one English sentence, as start-up reports it. */
   readonly message: string;
 }
@@ -89,6 +90,7 @@ export async function storedGrantIssues(
             action: action.action,
             code: 'INVALID_WRITE_GRANT',
             reason: violation.description,
+            problem: violation.problem,
             message: `Permission set ${set.key} grants ${label}.${action.action}, whose database grants name what a write cannot use: ${violation.description}`,
           });
       }
@@ -101,6 +103,7 @@ export async function storedGrantIssues(
         field: violation.field,
         code: 'INVALID_WRITE_GRANT',
         reason: violation.description,
+        problem: violation.problem,
         message: `Permission set ${set.key} has a write grant that no longer applies at ${violation.field}: ${violation.description}`,
       });
   }

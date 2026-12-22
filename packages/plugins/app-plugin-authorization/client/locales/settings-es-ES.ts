@@ -343,6 +343,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'El alcance de datos {{scope}} se aplica al tipo de recurso {{resourceType}}, que no está registrado',
       noRecordAccess:
         'El alcance de datos {{scope}} se aplica al tipo de recurso {{resourceType}}, que no admite alcances de datos',
+      fieldNotWritable:
+        '«{{field}}» no es un campo escalar de «{{collection}}» en el que se pueda escribir',
+      relationNotFound:
+        '«{{collection}}» no tiene ninguna relación «{{relation}}»',
+      relationTargetNotFound:
+        'El destino «{{target}}» de la relación «{{relation}}» no existe',
+      throughNotSupported:
+        'through requiere una relación belongsToMany y «{{relation}}» no lo es',
+      throughNotFound:
+        'La tabla intermedia «{{through}}» de la relación «{{relation}}» no existe',
     },
     reasons: {
       granted: '{{source}} permite {{target}}.',

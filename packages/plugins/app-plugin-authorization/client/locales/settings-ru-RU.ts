@@ -334,6 +334,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Область данных {{scope}} относится к незарегистрированному типу ресурсов {{resourceType}}',
       noRecordAccess:
         'Область данных {{scope}} относится к типу ресурсов {{resourceType}}, который не поддерживает области данных',
+      fieldNotWritable:
+        'Поле «{{field}}» не входит в число доступных для записи скалярных полей таблицы «{{collection}}»',
+      relationNotFound: 'В таблице «{{collection}}» нет связи «{{relation}}»',
+      relationTargetNotFound:
+        'Таблица «{{target}}», на которую указывает связь «{{relation}}», не существует',
+      throughNotSupported:
+        'Для through нужна связь belongsToMany, а связь «{{relation}}» другого типа',
+      throughNotFound:
+        'Промежуточная таблица «{{through}}» для связи «{{relation}}» не существует',
     },
     reasons: {
       granted: '{{target}}: разрешено, источник — {{source}}.',

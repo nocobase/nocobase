@@ -332,6 +332,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         '데이터 범위 {{scope}}의 대상 리소스 유형({{resourceType}})이 등록되지 않았습니다',
       noRecordAccess:
         '데이터 범위 {{scope}}의 대상 리소스 유형({{resourceType}})은 데이터 범위를 지원하지 않습니다',
+      fieldNotWritable:
+        '“{{field}}” 필드는 “{{collection}}”에서 쓸 수 있는 스칼라 필드가 아닙니다',
+      relationNotFound: '“{{collection}}”에 “{{relation}}” 관계가 없습니다',
+      relationTargetNotFound:
+        '“{{relation}}” 관계의 연결 대상 “{{target}}” 항목이 없습니다',
+      throughNotSupported:
+        'through에는 belongsToMany 관계가 필요하지만 “{{relation}}” 관계는 이 유형이 아닙니다',
+      throughNotFound:
+        '“{{relation}}” 관계의 중간 테이블 “{{through}}” 항목이 없습니다',
     },
     reasons: {
       granted: '{{source}}에서 {{target}} 권한을 허용합니다.',

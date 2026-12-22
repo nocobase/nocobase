@@ -322,6 +322,15 @@ const settings = {
         'Data scope {{scope}} applies to {{resourceType}}, a resource type that is not registered',
       noRecordAccess:
         'Data scope {{scope}} applies to {{resourceType}}, a resource type without data scopes',
+      fieldNotWritable:
+        '“{{field}}” is not a writable scalar field of “{{collection}}”',
+      relationNotFound: '“{{collection}}” has no relation “{{relation}}”',
+      relationTargetNotFound:
+        'The target “{{target}}” of relation “{{relation}}” does not exist',
+      throughNotSupported:
+        '“through” requires a belongsToMany relation, which “{{relation}}” is not',
+      throughNotFound:
+        'The through data table “{{through}}” of relation “{{relation}}” does not exist',
     },
     reasons: {
       granted: '{{source}} allows {{target}}.',

@@ -328,12 +328,18 @@ export const ConfigurationHealthSchema: z.ZodObject = z
           problem: z
             .object({
               code: z.string().meta({
-                description: 'What is wrong, such as UNKNOWN_DATA_SCOPE.',
+                description:
+                  'What is wrong, such as UNKNOWN_DATA_SCOPE or FIELD_NOT_WRITABLE.',
               }),
               action: z.string().optional(),
               scope: z.string().optional(),
               selection: z.string().optional(),
               resourceType: z.string().optional(),
+              field: z.string().optional(),
+              collection: z.string().optional(),
+              relation: z.string().optional(),
+              target: z.string().optional(),
+              through: z.string().optional(),
             })
             .optional()
             .meta({

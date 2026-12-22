@@ -1188,6 +1188,26 @@ it('lists what no longer holds together in the configuration', async () => {
             selection: 'region',
           },
         },
+        {
+          permissionSet: 'stock',
+          title: 'Stock',
+          field: 'grants.0.actions.1.policy.fields.1',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'FIELD_NOT_WRITABLE',
+            field: 'amount',
+            collection: 'counters',
+          },
+        },
+        {
+          permissionSet: 'broken',
+          title: 'Broken',
+          field: 'grants.0.actions.0.policy.fields',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: { code: 'INVALID_POLICY' },
+        },
       ],
       // Projects is listed under Business operations; reports, placed nowhere, is not.
       unplaced: [
@@ -1216,13 +1236,31 @@ it('lists what no longer holds together in the configuration', async () => {
       .replace('{{selection}}', 'region'),
   );
   expect(policy).not.toHaveTextContent('only the server words');
+  const write = screen
+    .getByRole('link', { name: 'Stock' })
+    .closest('li') as HTMLElement;
+  expect(write).toHaveTextContent('grants.0.actions.1.policy.fields.1');
+  expect(write).toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(write).toHaveTextContent(
+    words.grantProblems.fieldNotWritable
+      .replace('{{field}}', 'amount')
+      .replace('{{collection}}', 'counters'),
+  );
+  // Broken settings name no field, so the page does not say one cannot be written.
+  const broken = screen
+    .getByRole('link', { name: 'Broken' })
+    .closest('li') as HTMLElement;
+  expect(broken).toHaveTextContent('grants.0.actions.0.policy.fields');
+  expect(broken).toHaveTextContent(words.grantProblems.invalidPolicy);
+  expect(broken).not.toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(screen.queryByText(/only the server words/)).toBeNull();
   const hidden = document.querySelector(
     '[data-slot=permission-health-hidden-resources]',
   ) as HTMLElement;
   expect(hidden).toHaveTextContent('composite:reports');
   expect(hidden).not.toHaveTextContent('composite:projects');
   expect(screen.getByRole('status')).toHaveTextContent(
-    words.health.issues.replace('{{count}}', '3'),
+    words.health.issues.replace('{{count}}', '5'),
   );
   expect(state.writes).toEqual([]);
 });

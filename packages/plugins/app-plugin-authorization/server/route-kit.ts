@@ -262,7 +262,10 @@ export async function validateWriteGrants(
     reason: 'INVALID_AUTHORIZATION_INPUT',
     domain: AUTHORIZATION_ERROR_DOMAIN,
     message: `A create or update grant names fields or relations a write cannot use: ${violations[0].description}`,
-    fieldViolations: violations,
+    fieldViolations: violations.map(({ field, description }) => ({
+      field,
+      description,
+    })),
   });
 }
 

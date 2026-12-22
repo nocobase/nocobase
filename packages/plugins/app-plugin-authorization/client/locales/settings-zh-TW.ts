@@ -312,6 +312,12 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         '資料範圍 {{scope}} 對應的資源類型 {{resourceType}} 未註冊',
       noRecordAccess:
         '資料範圍 {{scope}} 對應的資源類型 {{resourceType}} 不支援資料範圍',
+      fieldNotWritable: '「{{field}}」不是「{{collection}}」中可寫入的純量欄位',
+      relationNotFound: '「{{collection}}」中沒有關聯「{{relation}}」',
+      relationTargetNotFound: '關聯「{{relation}}」的目標「{{target}}」不存在',
+      throughNotSupported:
+        'through 只能用於 belongsToMany 關聯，「{{relation}}」不是這種關聯',
+      throughNotFound: '關聯「{{relation}}」的中介資料表「{{through}}」不存在',
     },
     reasons: {
       granted: '{{source}} 允許 {{target}}。',

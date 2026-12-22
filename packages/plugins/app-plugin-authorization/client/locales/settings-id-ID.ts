@@ -338,6 +338,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Cakupan data {{scope}} berlaku untuk jenis sumber daya {{resourceType}} yang tidak terdaftar',
       noRecordAccess:
         'Cakupan data {{scope}} berlaku untuk jenis sumber daya {{resourceType}} yang tidak mendukung cakupan data',
+      fieldNotWritable:
+        '“{{field}}” bukan kolom skalar “{{collection}}” yang dapat ditulis',
+      relationNotFound: '“{{collection}}” tidak memiliki relasi “{{relation}}”',
+      relationTargetNotFound:
+        'Target “{{target}}” dari relasi “{{relation}}” tidak ada',
+      throughNotSupported:
+        'through memerlukan relasi belongsToMany, sedangkan “{{relation}}” bukan relasi jenis itu',
+      throughNotFound:
+        'Tabel perantara “{{through}}” dari relasi “{{relation}}” tidak ada',
     },
     reasons: {
       granted: '{{source}} mengizinkan {{target}}.',

@@ -309,6 +309,12 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 未注册',
       noRecordAccess:
         '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 不支持数据范围',
+      fieldNotWritable: '“{{field}}”不是“{{collection}}”中可写入的标量字段',
+      relationNotFound: '“{{collection}}”中没有关联“{{relation}}”',
+      relationTargetNotFound: '关联“{{relation}}”的目标“{{target}}”不存在',
+      throughNotSupported:
+        'through 只能用于 belongsToMany 关联，“{{relation}}”不是这种关联',
+      throughNotFound: '关联“{{relation}}”的中间表“{{through}}”不存在',
     },
     reasons: {
       granted: '{{source}} 允许 {{target}}。',

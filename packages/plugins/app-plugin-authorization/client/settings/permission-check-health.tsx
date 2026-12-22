@@ -129,7 +129,7 @@ export function ConfigurationHealth({
                   ? grant.permissionSet
                   : text(grant.title)}
               </Link>
-              <span>
+              <span className='min-w-0 break-words'>
                 {grant.resource
                   ? t('settings.permissionCheck.health.grants', {
                       object: titleOf(grant.resource),
@@ -140,7 +140,7 @@ export function ConfigurationHealth({
                     })}
               </span>
             </span>
-            {grant.code && (
+            {grant.code && !malformedWriteGrant(grant) && (
               <span className='text-xs text-muted-foreground'>
                 {t(
                   `settings.permissionCheck.health.problems.${PROBLEM_TEXTS[grant.code]}`,
@@ -200,6 +200,20 @@ export function ConfigurationHealth({
         ))}
       </HealthSection>
     </div>
+  );
+}
+
+/** A write grant whose stored shape is broken names no field or relation, so only its own problem describes it. */
+function malformedWriteGrant(grant: {
+  readonly code?: StoredGrantIssueCode;
+  readonly problem?: unknown;
+}): boolean {
+  return (
+    grant.code === 'INVALID_WRITE_GRANT' &&
+    typeof grant.problem === 'object' &&
+    grant.problem !== null &&
+    'code' in grant.problem &&
+    grant.problem.code === 'INVALID_POLICY'
   );
 }
 

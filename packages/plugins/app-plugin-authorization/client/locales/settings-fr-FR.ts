@@ -344,6 +344,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Le périmètre de données {{scope}} porte sur le type de ressource {{resourceType}}, qui n’est pas déclaré',
       noRecordAccess:
         'Le périmètre de données {{scope}} porte sur le type de ressource {{resourceType}}, qui ne prend pas en charge les périmètres de données',
+      fieldNotWritable:
+        '« {{field}} » n’est pas un champ scalaire modifiable de « {{collection}} »',
+      relationNotFound:
+        '« {{collection}} » n’a pas de relation « {{relation}} »',
+      relationTargetNotFound:
+        'La cible « {{target}} » de la relation « {{relation}} » n’existe pas',
+      throughNotSupported:
+        'through exige une relation belongsToMany, ce que « {{relation}} » n’est pas',
+      throughNotFound:
+        'La table intermédiaire « {{through}} » de la relation « {{relation}} » n’existe pas',
     },
     reasons: {
       granted: '{{source}} autorise {{target}}.',

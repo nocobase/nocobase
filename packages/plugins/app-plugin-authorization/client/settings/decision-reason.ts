@@ -63,7 +63,7 @@ export function reasonText(reason: AuthorizationReason, t: Translate): string {
   return problem ? `${text} (${problem})` : text;
 }
 
-/** The message of each problem of a stored grant the core names, with the values the message shows. */
+/** The message of each problem of a stored grant the core or the database check names, with the values the message shows. */
 const GRANT_PROBLEMS: Readonly<
   Record<string, { readonly key: string; readonly values: readonly string[] }>
 > = {
@@ -83,6 +83,23 @@ const GRANT_PROBLEMS: Readonly<
   NO_RECORD_ACCESS: {
     key: 'noRecordAccess',
     values: ['scope', 'resourceType'],
+  },
+  FIELD_NOT_WRITABLE: {
+    key: 'fieldNotWritable',
+    values: ['field', 'collection'],
+  },
+  RELATION_NOT_FOUND: {
+    key: 'relationNotFound',
+    values: ['relation', 'collection'],
+  },
+  RELATION_TARGET_NOT_FOUND: {
+    key: 'relationTargetNotFound',
+    values: ['relation', 'target'],
+  },
+  THROUGH_NOT_SUPPORTED: { key: 'throughNotSupported', values: ['relation'] },
+  THROUGH_COLLECTION_NOT_FOUND: {
+    key: 'throughNotFound',
+    values: ['relation', 'through'],
   },
 };
 

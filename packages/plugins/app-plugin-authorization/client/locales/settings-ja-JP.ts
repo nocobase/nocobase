@@ -340,6 +340,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'データ範囲 {{scope}} の対象であるリソースの種類 {{resourceType}} は登録されていません',
       noRecordAccess:
         'データ範囲 {{scope}} の対象であるリソースの種類 {{resourceType}} は、データ範囲に対応していません',
+      fieldNotWritable:
+        '「{{field}}」は「{{collection}}」の書き込み可能なスカラーフィールドではありません',
+      relationNotFound:
+        '「{{collection}}」にリレーション「{{relation}}」はありません',
+      relationTargetNotFound:
+        'リレーション「{{relation}}」の関連先「{{target}}」が存在しません',
+      throughNotSupported:
+        'through を使えるのは belongsToMany リレーションだけですが、「{{relation}}」は該当しません',
+      throughNotFound:
+        'リレーション「{{relation}}」の中間テーブル「{{through}}」が存在しません',
     },
     reasons: {
       granted: '{{source}} が {{target}} を許可しています。',

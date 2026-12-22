@@ -337,6 +337,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Phạm vi dữ liệu {{scope}} áp dụng cho loại tài nguyên {{resourceType}} chưa được đăng ký',
       noRecordAccess:
         'Phạm vi dữ liệu {{scope}} áp dụng cho loại tài nguyên {{resourceType}} không hỗ trợ phạm vi dữ liệu',
+      fieldNotWritable:
+        '“{{field}}” không phải là trường vô hướng có thể ghi của “{{collection}}”',
+      relationNotFound: '“{{collection}}” không có quan hệ “{{relation}}”',
+      relationTargetNotFound:
+        'Đích “{{target}}” của quan hệ “{{relation}}” không tồn tại',
+      throughNotSupported:
+        'through cần một quan hệ belongsToMany, nhưng “{{relation}}” không thuộc loại này',
+      throughNotFound:
+        'Bảng trung gian “{{through}}” của quan hệ “{{relation}}” không tồn tại',
     },
     reasons: {
       granted: '{{source}} cho phép {{target}}.',

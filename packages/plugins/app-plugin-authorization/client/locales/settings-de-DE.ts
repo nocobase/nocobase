@@ -350,6 +350,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Der Datenbereich {{scope}} gilt für den nicht registrierten Ressourcentyp {{resourceType}}',
       noRecordAccess:
         'Der Datenbereich {{scope}} gilt für den Ressourcentyp {{resourceType}}, der keine Datenbereiche unterstützt',
+      fieldNotWritable:
+        '„{{field}}“ ist kein beschreibbares skalares Feld von „{{collection}}“',
+      relationNotFound: '„{{collection}}“ hat keine Beziehung „{{relation}}“',
+      relationTargetNotFound:
+        'Das Ziel „{{target}}“ der Beziehung „{{relation}}“ existiert nicht',
+      throughNotSupported:
+        'through setzt eine belongsToMany-Beziehung voraus; „{{relation}}“ ist keine',
+      throughNotFound:
+        'Die Zwischentabelle „{{through}}“ der Beziehung „{{relation}}“ existiert nicht',
     },
     reasons: {
       granted: '{{source}} erlaubt {{target}}.',

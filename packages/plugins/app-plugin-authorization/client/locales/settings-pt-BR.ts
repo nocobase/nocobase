@@ -341,6 +341,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'O escopo de dados {{scope}} se aplica ao tipo de recurso {{resourceType}}, que não está registrado',
       noRecordAccess:
         'O escopo de dados {{scope}} se aplica ao tipo de recurso {{resourceType}}, que não aceita escopos de dados',
+      fieldNotWritable:
+        '“{{field}}” não é um campo escalar gravável de “{{collection}}”',
+      relationNotFound: '“{{collection}}” não tem a relação “{{relation}}”',
+      relationTargetNotFound:
+        'O destino “{{target}}” da relação “{{relation}}” não existe',
+      throughNotSupported:
+        'through exige uma relação belongsToMany, e “{{relation}}” não é desse tipo',
+      throughNotFound:
+        'A tabela intermediária “{{through}}” da relação “{{relation}}” não existe',
     },
     reasons: {
       granted: '{{source}} permite {{target}}.',
