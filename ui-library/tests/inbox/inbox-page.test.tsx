@@ -1,5 +1,12 @@
 import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StampIcon } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +33,10 @@ const plugin = vi.hoisted(() => ({
 
 // The plugin's hooks, answering from memory: what the page does with them is under test, not the plugin.
 vi.mock('@nocobase/app-plugin-notification-in-app/client/inbox', () => ({
-  inboxKeys: { all: ['notificationInApp', 'inbox'] },
+  inboxKeys: {
+    all: ['notificationInApp', 'inbox'],
+    mark: ['notificationInApp', 'inbox', 'mark'],
+  },
   useInboxItems: (_pageSize: number, filters: unknown) => {
     plugin.filters.push(filters);
     return {
@@ -113,6 +123,86 @@ describe('the inbox page', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getAllByText('Title a')[0]!);
     await waitFor(() => expect(plugin.mark).toHaveBeenCalledWith('a', 'read'));
+  });
+
+  it('marks the unread item its address names once, and never the one selected by default', async () => {
+    const { rerender } = render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    await screen.findByRole('heading', { name: 'Title a', level: 2 });
+    expect(plugin.mark).not.toHaveBeenCalled();
+
+    const linked = (
+      <Frame key='linked' path='/inbox?item=a'>
+        <InboxPage />
+      </Frame>
+    );
+    rerender(linked);
+    await waitFor(() => expect(plugin.mark).toHaveBeenCalledWith('a', 'read'));
+    // Read, then marked unread by the viewer while it is still shown.
+    plugin.items = [
+      item('a', { readAt: '2026-10-01T09:00:00.000Z' }),
+      item('b'),
+    ];
+    rerender(linked);
+    plugin.items = [item('a'), item('b')];
+    fireEvent.click(screen.getByRole('tab', { name: /Unread/u }));
+    fireEvent.click(screen.getByRole('tab', { name: /^All/u }));
+    expect(plugin.mark).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an item to the popover's mark while that is on its way, and marks it when that failed", async () => {
+    const client = new QueryClient();
+    let refuse: () => void = () => undefined;
+    const popover = client
+      .getMutationCache()
+      .build(client, {
+        mutationKey: ['notificationInApp', 'inbox', 'mark'],
+        mutationFn: () =>
+          new Promise((_resolve, reject) => {
+            refuse = () => reject(new Error('Unavailable'));
+          }),
+      })
+      .execute({ id: 'a', action: 'read' })
+      .catch(() => undefined);
+    render(
+      <Frame path='/inbox?item=a' client={client}>
+        <InboxPage />
+      </Frame>,
+    );
+    await screen.findByRole('heading', { name: 'Title a', level: 2 });
+    expect(plugin.mark).not.toHaveBeenCalled();
+    await act(async () => {
+      refuse();
+      await popover;
+    });
+    await waitFor(() => expect(plugin.mark).toHaveBeenCalledTimes(1));
+  });
+
+  it('offers decisions in the type filter only while a source may give them', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    await user.click(await screen.findByRole('combobox', { name: 'Type' }));
+    expect(await screen.findByRole('option', { name: 'Today' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Decisions' })).toBeNull();
+
+    rerender(
+      <Frame key='source'>
+        <InboxPage
+          source={{ id: 'test', notices: () => Promise.resolve([]) }}
+        />
+      </Frame>,
+    );
+    await user.click(await screen.findByRole('combobox', { name: 'Type' }));
+    expect(
+      await screen.findByRole('option', { name: 'Decisions' }),
+    ).toBeVisible();
   });
 
   it('keeps native items visible and retries a failed source query independently', async () => {

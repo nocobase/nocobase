@@ -285,6 +285,67 @@ describe('the inbox list', () => {
     );
   });
 
+  it('loads the next page near the end until the list is filled, and stops when a page lists nothing new', () => {
+    // jsdom lays nothing out: the end of the list is always in view, as in a list its first page does not fill.
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        public constructor(
+          private readonly report: (
+            records: readonly { readonly isIntersecting: boolean }[],
+          ) => void,
+        ) {}
+        public observe(): void {
+          this.report([{ isIntersecting: true }]);
+        }
+        public disconnect(): void {}
+      },
+    );
+    const fetchNextPage = vi.fn();
+    const list = (
+      ids: readonly string[],
+      state: Partial<InboxListProps['query']> = {},
+    ): ReactElement => (
+      <Frame>
+        <InboxList
+          filter={{ view: 'all', kind: 'all', category: null }}
+          groups={groupEntries(
+            entriesOf(
+              ids.map((id) => item(id)),
+              [],
+            ),
+            defaultInboxCategories,
+          )}
+          loaded
+          query={{ ...query, hasNextPage: true, fetchNextPage, ...state }}
+          selectedId={null}
+          busy={false}
+          onFilter={vi.fn()}
+          onSelect={vi.fn()}
+          onOpen={vi.fn()}
+          onAction={vi.fn()}
+        />
+      </Frame>
+    );
+    try {
+      const { rerender } = render(list(['a'], { isFetching: true }));
+      expect(fetchNextPage).not.toHaveBeenCalled();
+      rerender(list(['a']));
+      expect(fetchNextPage).toHaveBeenCalledTimes(1);
+      rerender(list(['a'], { isFetchingNextPage: true }));
+      rerender(list(['a', 'b']));
+      expect(fetchNextPage).toHaveBeenCalledTimes(2);
+      // The page failed, or listed nothing under this filter: the button is what is left.
+      rerender(list(['a', 'b'], { isFetchingNextPage: true }));
+      rerender(list(['a', 'b']));
+      expect(fetchNextPage).toHaveBeenCalledTimes(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      expect(fetchNextPage).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('leaves the type filter out while it would offer every type alone', () => {
     // Pending offers only the categories that wait, and the notification categories are left out there.
     renderList(
@@ -623,6 +684,60 @@ describe('the inbox detail', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+  });
+
+  it('links the record a renderer names, under a plain title, and shows it on the card without a sentence', () => {
+    const [entry] = entriesOf([item('a')], []);
+    const registry = (sentence: string | null): InboxRegistry => ({
+      renderers: [
+        {
+          ...qaRenderer,
+          source: undefined,
+          kinds: ['task.due'],
+          useModel: undefined,
+          Body: undefined,
+          useWording: () => ({
+            label: () => 'Task',
+            text: () => ({
+              title: 'A task is due soon',
+              subject: 'Call Acme',
+              sentence,
+            }),
+          }),
+        },
+      ],
+      feeds: [],
+    });
+    const due = { ...entry!, item: { ...entry!.item, kind: 'task.due' } };
+    const onOpen = vi.fn();
+    render(
+      <Frame>
+        <InboxRegistryProvider registry={registry('It ends at noon.')}>
+          <InboxDetail
+            entry={due}
+            busy={false}
+            onBack={vi.fn()}
+            onAction={vi.fn()}
+            onOpen={onOpen}
+          />
+        </InboxRegistryProvider>
+      </Frame>,
+    );
+    expect(
+      within(
+        screen.getByRole('heading', { name: 'A task is due soon' }),
+      ).queryByRole('link'),
+    ).toBeNull();
+    expect(screen.getByText('It ends at noon.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Call Acme' });
+    expect(link).toHaveAttribute('href', '/things/a');
+    fireEvent.click(link);
+    expect(onOpen).toHaveBeenCalledWith(due);
+
+    renderList([due], {}, registry(null));
+    expect(
+      screen.getByRole('button', { name: /A task is due soon.*Call Acme/u }),
+    ).toBeInTheDocument();
   });
 
   it('shows a plain title for an item with nowhere to go', () => {

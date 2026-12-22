@@ -45,12 +45,26 @@ export interface InboxSource {
   readonly pending?: (
     request: InboxSourceRequest,
   ) => Promise<Readonly<Record<string, number>>>;
+  /**
+   * The notice kinds it may give, such as `['info']`; any kind when left out. The inbox leaves out a category whose
+   * `noticeKind` no source gives.
+   */
+  readonly noticeKinds?: readonly string[];
   /** Realtime topics whose events refresh the inbox, besides the in-app plugin's own. */
   readonly refreshTopics?: readonly string[];
 }
 
 /** The in-app items alone: nothing waits, and every item reads as a notification. */
 export const defaultInboxSource: InboxSource = { id: 'notifications' };
+
+/** The notice kinds `source` may give: none when it only adds refresh topics, undefined for any. */
+export function sourceNoticeKinds(
+  source: InboxSource,
+): readonly string[] | undefined {
+  return source.notices || source.waiting || source.pending
+    ? source.noticeKinds
+    : [];
+}
 
 export interface InboxSourceKeys {
   readonly all: QueryKey;
