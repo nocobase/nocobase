@@ -46,6 +46,8 @@ import {
   checkModel,
   checkRerank,
   CHECK_TIMEOUT_MS,
+  classify,
+  connectionAnswer,
   type CheckResult,
   type ModelErrorCode,
   ModelError,
@@ -720,13 +722,7 @@ export function createModelServices(deps: {
           ).map((id) => ({ id, kind: guessModelKind(id, kinds) })),
         };
       } catch (error) {
-        return {
-          ok: false,
-          message: (error instanceof Error
-            ? error.message
-            : String(error)
-          ).slice(0, 500),
-        };
+        return connectionAnswer(classify(error));
       }
     },
 

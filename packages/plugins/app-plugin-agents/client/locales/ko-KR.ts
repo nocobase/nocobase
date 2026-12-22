@@ -449,6 +449,11 @@ const koKR: LocaleResource<typeof enUS> = {
         '아직 사용할 수 있는 모델 서비스가 없습니다. 관리자에게 추가를 요청하세요.',
       askAdminRuntime:
         '아직 사용할 수 있는 실행 환경이 없습니다. 관리자에게 추가를 요청하세요.',
+      unreachable: {
+        title: '{{title}}에 연결할 수 없습니다',
+        hint: '애플리케이션 서버가 응답을 받지 못해 API 키를 확인하지 못했습니다. 서버의 네트워크, 프록시 또는 Base URL을 확인한 뒤 다시 시도하세요. 아무것도 저장되지 않았습니다.',
+        detail: '세부 정보: {{message}}',
+      },
       serviceForm: {
         addedById:
           '모델 서비스 {{title}}을(를) {{id}}(으)로 연결해 추가하고 아래에서 체크했습니다',

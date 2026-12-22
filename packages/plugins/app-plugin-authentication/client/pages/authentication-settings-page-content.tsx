@@ -772,9 +772,9 @@ export function PasswordTab({
                   {app.publicOrigin.value}
                 </code>
               ) : (
-                <OnOff on={false}>
+                <StatusBadge on={false} tone='warning'>
                   {t('settings.reset.publicOriginMissing')}
-                </OnOff>
+                </StatusBadge>
               )}
             </SettingsRow>
           </SettingsCard>

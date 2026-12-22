@@ -69,7 +69,7 @@ export function SettingsRow({
       <dd className='grid min-w-0 content-start justify-items-start gap-1.5 break-words'>
         {children}
         {origin ? (
-          <span className='inline-flex flex-wrap items-center gap-1.5 text-muted-foreground'>
+          <span className='inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
             {pageEditable
               ? t('settings.form.readOnlyFrom')
               : t('settings.columns.source')}

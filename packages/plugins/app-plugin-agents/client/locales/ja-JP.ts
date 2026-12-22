@@ -457,6 +457,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         '利用できるモデルサービスがまだありません。管理者に追加を依頼してください。',
       askAdminRuntime:
         '利用できる実行環境がまだありません。管理者に追加を依頼してください。',
+      unreachable: {
+        title: '{{title}} に接続できませんでした',
+        hint: 'アプリケーションサーバーが応答を受け取れなかったため、API キーは確認されていません。サーバーのネットワーク、プロキシ、または Base URL を確認して、もう一度お試しください。何も保存されていません。',
+        detail: '詳細：{{message}}',
+      },
       serviceForm: {
         addedById:
           'モデルサービス {{title}} を {{id}} で接続して追加し、下でチェックしました',

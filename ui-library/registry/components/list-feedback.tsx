@@ -51,7 +51,7 @@ export interface ListFeedbackActionsProps {
   /**
    * The host's search or filters are applied. "Clear filters" then shows with
    * the rows too, not only when nothing matched, so a phone user can clear
-   * them without reopening the filter sheet (mobile.md M4.2).
+   * them without reopening the filter sheet (ui-rules.md T1.2).
    */
   readonly filtered?: boolean;
   readonly onRetry?: () => void;

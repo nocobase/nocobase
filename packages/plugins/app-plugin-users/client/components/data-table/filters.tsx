@@ -75,7 +75,7 @@ export function DataTableInlineFilters({
 }
 
 /**
- * The phone's filter entry (mobile.md M4.2): an outline icon "Filters" button on the search row, named and badged with
+ * The phone's filter entry (ui-rules.md T1.13): an outline icon "Filters" button on the search row, named and badged with
  * the number of applied filters, opening a bottom drawer with a drag handle, centered title, labeled filters, and a
  * persistent footer of "Clear filters" (resetting in place) and "Done" (dismissing). Each control writes the URL as
  * it changes, as on desktop, so there is no Apply button.

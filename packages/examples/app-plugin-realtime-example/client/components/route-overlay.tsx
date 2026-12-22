@@ -155,7 +155,7 @@ export function RouteOverlay({
                 // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
                 // footer stay fixed while only the body scrolls within the viewport cap.
                 'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
-                // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
+                // Route dialogs hold the 5-8 field forms, hence wider than the plain dialog's default.
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
