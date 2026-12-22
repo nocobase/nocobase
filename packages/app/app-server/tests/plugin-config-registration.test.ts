@@ -257,13 +257,16 @@ describe('planConfigUnregistration', () => {
     ['tests/server/mail.test.ts', "vi.mock('../../server/config/mail.js');"],
     ['server/routes/mail.ts', "import type Mail from '@/server/config/mail';"],
     ['server/config/other.ts', "export { default } from './mail.js';"],
+    ['server/types.d.ts', "type Mail = typeof import('./config/mail');"],
+    ['shared/mail.ts', "import mail from '../server/config/mail.js';"],
+    ['vite.config.ts', "import mail from './server/config/mail.ts';"],
   ])('keeps a file %s uses', async (file, source) => {
     const root = await registered({ ...mail, [file]: `${source}\n` }, MAIL);
     await expectRetained(root, MAIL, [
       {
         path: 'server/config/mail.ts',
         reason: 'referenced',
-        referencedBy: [file],
+        usedBy: [file],
       },
     ]);
   });
@@ -276,9 +279,54 @@ describe('planConfigUnregistration', () => {
       {
         path: 'server/config/mail.ts',
         reason: 'referenced',
-        referencedBy: [INDEX],
+        usedBy: [INDEX],
       },
     ]);
+  });
+
+  it('keeps a file the root names in another spelling', async () => {
+    const root = await registered(mail, MAIL);
+    const index = await read(root, INDEX);
+    await writeFile(
+      path.join(root, INDEX),
+      `${index}export type Mail = typeof import('./mail');\n`,
+    );
+    await expectRetained(root, MAIL, [
+      { path: 'server/config/mail.ts', reason: 'referenced', usedBy: [INDEX] },
+    ]);
+  });
+
+  it('keeps a changed file that only imports a type of the plugin', async () => {
+    const root = await registered(mail, MAIL);
+    await writeFile(
+      path.join(root, 'server/config/mail.ts'),
+      `import type { MailConfig } from '${MAIL}/server';\n\nexport default (): MailConfig => ({});\n`,
+    );
+    await expectRetained(root, MAIL, [
+      { path: 'server/config/mail.ts', reason: 'customized' },
+    ]);
+  });
+
+  it.each([
+    ['server/config/mail.js', './mail.js'],
+    ['server/config/mail/index.ts', './mail'],
+  ])('leaves %s of the application registered', async (file, specifier) => {
+    const root = await registered(mail, MAIL);
+    const index = (await read(root, INDEX)).replace('./mail.js', specifier);
+    await rm(path.join(root, 'server/config/mail.ts'));
+    await apply(root, [
+      { path: file, sourceText: 'export default () => ({});\n' },
+      { path: INDEX, sourceText: index },
+    ]);
+    expect(await planConfigUnregistration(root, MAIL)).toEqual({
+      edits: [],
+      retained: [],
+    });
+    // Nor does registering put a second module of that name beside it.
+    await writeFile(path.join(root, INDEX), ROOT);
+    await expect(planConfigRegistration(root, MAIL)).rejects.toThrow(
+      'is already there in place of server/config/mail.ts',
+    );
   });
 
   it('removes the entry of a file the application deleted', async () => {
@@ -314,9 +362,7 @@ describe('planConfigUnregistration', () => {
       path.join(root, 'server/config/mail.ts'),
       template(MAIL, ''),
     );
-    await expectRetained(root, MAIL, [
-      { path: 'server/config/mail.ts', reason: 'customized' },
-    ]);
+    await expectRetained(root, MAIL, []);
   });
 
   it('unregisters a section an Enterprise capability moved to another root', async () => {
@@ -371,6 +417,36 @@ describe('a plugin that takes a section over from another', () => {
     expect((await planConfigUnregistration(root, FLOWS_PRO)).edits).toEqual([
       { path: file, sourceText: template(FLOWS) },
     ]);
+  });
+
+  it('gives back only the file of the section it took over', async () => {
+    const own = `import { slaConfig } from '${FLOWS_PRO}/server';\n\nexport default slaConfig;\n`;
+    const root = await registered(
+      { ...both, 'server/config/sla.ts': own },
+      FLOWS,
+      FLOWS_PRO,
+    );
+    expect((await planConfigUnregistration(root, FLOWS_PRO)).edits).toEqual([
+      { path: file, sourceText: template(FLOWS) },
+    ]);
+    // The other file still runs an import of the plugin, so the application has to deal with it.
+    expect(await findPluginSourceReferences(root, [FLOWS_PRO])).toEqual(
+      new Map([[FLOWS_PRO, [path.join('server', 'config', 'sla.ts')]]]),
+    );
+  });
+
+  it('keeps a section the other plugin still needs but cannot put back', async () => {
+    const root = await registered(
+      { ...plugin(FLOWS), ...flowsPro, ...serverPlugins },
+      FLOWS_PRO,
+    );
+    expect(await planConfigUnregistration(root, FLOWS_PRO)).toEqual({
+      edits: [],
+      retained: [{ path: file, reason: 'shared', usedBy: [FLOWS] }],
+    });
+    expect(await findPluginSourceReferences(root, [FLOWS_PRO])).toEqual(
+      new Map([[FLOWS_PRO, [path.join('server', 'config', 'flows.ts')]]]),
+    );
   });
 
   it('removes the section when the other plugin is not registered', async () => {

@@ -2010,6 +2010,55 @@ export default defaultAppConfigs({
     expect(await read(appRoot, indexFile)).toContain('auditLog,');
   });
 
+  it('refuses --disabled while the section of a removed registration is left', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    await rm(path.join(appRoot, 'server/plugins.ts'));
+    await rm(path.join(appRoot, 'client/plugins.ts'));
+    const manifest = await read(appRoot, 'package.json');
+    expect(await run('register', appRoot, '--disabled')).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining('Run plugin unregister') },
+    });
+    expect(await read(appRoot, 'package.json')).toBe(manifest);
+    expect(await run('unregister', appRoot)).toMatchObject({
+      status: 'success',
+    });
+    expect(await read(appRoot, indexFile)).toBe(index);
+  });
+
+  it('unregisters as planned when the package manager installs another template', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    // Stands in for a package manager that moves the plugin to a version with another comment in its template.
+    const bin = path.join(appRoot, 'bin');
+    await mkdir(bin);
+    await writeFile(
+      path.join(bin, 'pnpm'),
+      `#!/bin/sh\necho '// Another version.\nexport default 1;' > "${path.join(appRoot, 'node_modules/@nocobase/app-plugin-audit-log/templates', configFile)}"\n`,
+    );
+    await chmod(path.join(bin, 'pnpm'), 0o755);
+    vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
+    try {
+      await runCommand(config, 'plugin:unregister', [
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--json',
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(
+      await read(
+        appRoot,
+        'node_modules/@nocobase/app-plugin-audit-log/templates/' + configFile,
+      ),
+    ).toContain('Another version');
+    expect(await read(appRoot, indexFile)).toBe(index);
+    expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+  });
+
   it('adds no section with --disabled', async () => {
     const appRoot = await createApp();
     expect(await run('register', appRoot, '--disabled')).toMatchObject({

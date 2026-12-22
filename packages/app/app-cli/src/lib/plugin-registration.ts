@@ -8,12 +8,12 @@
 //
 // The plan/apply split exists so `--dry-run` reports exactly what a real run would write, and so a caller that has to
 // roll back knows which files to snapshot before writing.
+import type { PluginRegistrationSurface } from '@nocobase/app-server/plugins';
 import {
   planConfigRegistration,
   planConfigUnregistration,
   type ConfigRegistration,
-  type PluginRegistrationSurface,
-} from '@nocobase/app-server/plugins';
+} from '@nocobase/app-server/plugins/config-registration';
 import { isPluginPackageName } from './plugin-package-name.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';

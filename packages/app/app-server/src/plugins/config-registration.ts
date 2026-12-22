@@ -3,6 +3,9 @@
 // Registering copies the plugin's template and adds the section to `server/config/index.ts`; unregistering undoes both,
 // but deletes a file only while it holds nothing the application wrote. The check for imports an unregistration would
 // leave behind (`source-references.ts`) reads the same plan, so the command line and the plugins page never disagree.
+//
+// The command line loads this module with Node's own TypeScript support, which does not resolve a relative `.js`
+// specifier to its `.ts` source, so the modules beside it are imported through the package's exports.
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,12 +23,11 @@ import {
   readPluginAppConfig,
   removeConfigSection,
   type PluginAppConfig,
-} from './config-entries.js';
+} from '@nocobase/app-server/plugins/config-entries';
 import {
   listPluginSourceEntries,
   SERVER_PLUGIN_SOURCE,
-} from './source-entries.js';
-import { sourceFiles } from './source-files.js';
+} from '@nocobase/app-server/plugins/source-entries';
 
 const CONFIG_DIRECTORY = path.posix.dirname(CONFIG_ROOT_FILE);
 
@@ -59,21 +61,71 @@ export interface ConfigRegistration {
   readonly templateText?: string;
 }
 
-/** A file importing the plugin that unregistering keeps, because deleting it could lose something. */
+/** The plugin's configuration file, when unregistering has to keep it because deleting it could lose something. */
 export interface RetainedConfigFile {
   readonly path: string;
-  readonly reason: 'customized' | 'referenced';
-  /** The files that use it, for `referenced`. */
-  readonly referencedBy?: readonly string[];
+  readonly reason:
+    | 'customized'
+    | 'referenced'
+    /** The plugin it took the section over from still needs the section and ships no file to put back. */
+    | 'shared';
+  /** What still uses it: files for `referenced`, the other plugin for `shared`. */
+  readonly usedBy?: readonly string[];
 }
 
 export interface ConfigUnregistration {
   readonly edits: readonly ConfigFileEdit[];
+  /** Why the plugin cannot be unregistered; nothing may be written while this is not empty. */
   readonly retained: readonly RetainedConfigFile[];
 }
 
 /** The application's `server/config/*.ts`, by file name. */
 type ConfigSources = ReadonlyMap<string, string>;
+
+/** Reads what several plans for one application share, each file once. */
+export interface ConfigReader {
+  readonly sources: () => Promise<ConfigSources>;
+  /** The files a configuration root imports a section from, but that are gone. */
+  readonly missing: () => Promise<ReadonlySet<string>>;
+  /** Every path the application's sources quote, by the file that quotes it. */
+  readonly quotedPaths: () => Promise<ReadonlyMap<string, readonly string[]>>;
+}
+
+export function createConfigReader(appRoot: string): ConfigReader {
+  const once = <T>(read: () => Promise<T>): (() => Promise<T>) => {
+    let result: Promise<T> | undefined;
+    return () => (result ??= read());
+  };
+  const sources = once(() => readConfigSources(appRoot));
+  return {
+    sources,
+    missing: once(async () => {
+      const present = await sources();
+      const names = [...present.values()].flatMap((source) =>
+        listConfigSections(source) === undefined
+          ? []
+          : listDefaultImports(source).flatMap((item) => fileOf(item) ?? []),
+      );
+      return new Set(
+        names.filter((name) => !present.has(name) && !moduleAt(appRoot, name)),
+      );
+    }),
+    quotedPaths: once(async () => {
+      const files = await applicationFiles(appRoot);
+      return new Map(
+        await Promise.all(
+          files.map(
+            async (file) =>
+              [
+                file,
+                quotedPaths(await readFile(path.join(appRoot, file), 'utf8')),
+              ] as const,
+          ),
+        ),
+      );
+    }),
+  };
+}
 
 async function readConfigSources(appRoot: string): Promise<ConfigSources> {
   const directory = path.join(appRoot, CONFIG_DIRECTORY);
@@ -95,6 +147,25 @@ async function readConfigSources(appRoot: string): Promise<ConfigSources> {
       ),
     ),
   );
+}
+
+/** Whatever `./<name>` resolves to beside the root: a source in any form or a directory of its own. */
+function moduleAt(appRoot: string, name: string): string | undefined {
+  const base = name.replace(/\.ts$/u, '');
+  return [
+    '.ts',
+    '.tsx',
+    '.mts',
+    '.cts',
+    '.js',
+    '.jsx',
+    '.mjs',
+    '.cjs',
+    '.json',
+    '',
+  ]
+    .map((extension) => configPath(`${base}${extension}`))
+    .find((file) => existsSync(path.join(appRoot, file)));
 }
 
 interface InstalledConfig {
@@ -146,13 +217,13 @@ async function readDeclaredConfig(
 /**
  * Whether a file under `server/config/` is what registering `packageName` creates: the installed plugin's template
  * apart from formatting, or, when that is gone or has changed since, a file that only passes on the plugin's factory.
- * An installed plugin that declares no section never owns one: registering it again would not bring the file back.
  */
 function isManagedConfigFile(
   sourceText: string,
   packageName: string,
   { installed, config, templateText }: InstalledConfig,
 ): boolean {
+  // An installed plugin that declares no section never owns a file: registering it again would not bring it back.
   if (installed && !config) return false;
   return (
     (templateText !== undefined &&
@@ -245,6 +316,11 @@ export async function planConfigRegistration(
         };
   }
   const existing = sources.get(name);
+  const taken = existing === undefined ? moduleAt(appRoot, name) : undefined;
+  if (taken !== undefined)
+    throw new Error(
+      `${taken} is already there in place of ${config.configFile}; register the "${config.namespace}" configuration section by hand.`,
+    );
   if (existing !== undefined && !hasDefaultExport(existing))
     throw new Error(
       `${config.configFile} already exists without a default export; register the "${config.namespace}" configuration section by hand.`,
@@ -264,85 +340,99 @@ export async function planConfigRegistration(
 export async function planConfigUnregistration(
   appRoot: string,
   packageName: string,
+  reader: ConfigReader = createConfigReader(appRoot),
 ): Promise<ConfigUnregistration> {
-  const sources = await readConfigSources(appRoot);
+  const sources = await reader.sources();
+  const missing = await reader.missing();
   const importing = [...sources].filter(([, source]) =>
     importsPackage(source, packageName),
   );
-  const missing = [...sources.values()]
-    .flatMap(listMissingImports(sources))
-    .filter((name) => !existsSync(path.join(appRoot, configPath(name))));
-  if (importing.length === 0 && missing.length === 0)
+  if (importing.length === 0 && missing.size === 0)
     return { edits: [], retained: [] };
 
   const installed = await readDeclaredConfig(appRoot, packageName);
-  const restored = await replacedTemplate(appRoot, installed.config);
+  const sectionFiles = pluginSectionFiles(sources, installed.config);
+  const replaced = await replacedPlugin(appRoot, installed.config);
   const edits = new Map<string, string | null>();
   const retained: RetainedConfigFile[] = [];
-  // Drops the section from every root that registers it, or reports the ones that use the file some other way.
-  const unwire = (name: string): string[] => {
+
+  // Drops the section from every root that registers it, or reports the files that use it some other way.
+  const unwire = async (name: string): Promise<string[]> => {
+    const file = configPath(name);
     const roots = new Map<string, string>();
-    const blocked: string[] = [];
     for (const [rootName, original] of sources) {
-      const file = configPath(rootName);
-      const source = edits.get(file) ?? original;
+      const root = configPath(rootName);
+      const source = edits.get(root) ?? original;
       const specifier = listDefaultImports(source).find(
         (item) => fileOf(item) === name,
       );
-      if (rootName === name || specifier === undefined) continue;
-      const edit = removeConfigSection(source, specifier);
-      if (edit && !quotedPaths(edit.sourceText).includes(specifier))
-        roots.set(file, edit.sourceText);
-      else blocked.push(file);
+      const edit =
+        rootName === name || specifier === undefined
+          ? undefined
+          : removeConfigSection(source, specifier);
+      if (edit) roots.set(root, edit.sourceText);
     }
-    if (blocked.length === 0)
-      for (const [file, source] of roots) edits.set(file, source);
-    return blocked;
+    const usedBy = [...(await reader.quotedPaths())]
+      .filter(([user, quoted]) => {
+        const edited = roots.get(user);
+        return (
+          user !== file &&
+          namesFile(
+            user,
+            edited === undefined ? quoted : quotedPaths(edited),
+            file,
+          )
+        );
+      })
+      .map(([user]) => user);
+    if (usedBy.length === 0)
+      for (const [root, source] of roots) edits.set(root, source);
+    return usedBy;
   };
 
   for (const [name, source] of importing) {
     const file = configPath(name);
+    const owned = sectionFiles.has(name);
+    // Any other file counts through the imports it runs, like the rest of the application: registering the plugin
+    // again would not create it.
+    if (installed.installed && !owned) continue;
     if (!isManagedConfigFile(source, packageName, installed)) {
-      retained.push({ path: file, reason: 'customized' });
+      if (owned) retained.push({ path: file, reason: 'customized' });
       continue;
     }
-    // The plugin it took the section over from is still registered, so that plugin's own file goes back.
-    if (restored !== undefined) {
-      edits.set(file, restored);
+    if (replaced) {
+      if (replaced.templateText === undefined)
+        retained.push({
+          path: file,
+          reason: 'shared',
+          usedBy: [replaced.packageName],
+        });
+      else edits.set(file, replaced.templateText);
       continue;
     }
-    const roots = new Set(
-      [...sources.keys()]
-        .filter((other) => other !== name)
-        .filter((other) =>
-          listDefaultImports(sources.get(other) ?? '').some(
-            (item) => fileOf(item) === name,
-          ),
-        )
-        .map(configPath),
-    );
-    const others = (await filesNaming(appRoot, file)).filter(
-      (other) => !roots.has(other),
-    );
-    const blocked = others.length > 0 ? others : unwire(name);
-    if (blocked.length > 0)
-      retained.push({
-        path: file,
-        reason: 'referenced',
-        referencedBy: blocked,
-      });
+    const usedBy = await unwire(name);
+    if (usedBy.length > 0)
+      retained.push({ path: file, reason: 'referenced', usedBy });
     else edits.set(file, null);
   }
 
   // The file was deleted by hand, which is how an application gives up one it had changed; its wiring is left.
-  const declared = installed.config?.configFile;
-  if (
-    declared !== undefined &&
-    missing.includes(path.posix.basename(declared))
-  ) {
-    if (restored !== undefined) edits.set(declared, restored);
-    else unwire(path.posix.basename(declared));
+  const declared =
+    installed.config && path.posix.basename(installed.config.configFile);
+  if (declared !== undefined && missing.has(declared)) {
+    if (replaced?.templateText !== undefined)
+      edits.set(configPath(declared), replaced.templateText);
+    else {
+      const usedBy = await unwire(declared);
+      if (usedBy.length > 0)
+        retained.push({
+          path: configPath(declared),
+          reason: 'referenced',
+          usedBy,
+        });
+    }
   }
+  if (retained.length > 0) return { edits: [], retained };
   return {
     // Files are deleted last, once nothing imports them.
     edits: [...edits]
@@ -354,38 +444,44 @@ export async function planConfigUnregistration(
   };
 }
 
-function listMissingImports(
+/** The files a plugin's section is, or would be, registered from. */
+function pluginSectionFiles(
   sources: ConfigSources,
-): (source: string) => string[] {
-  return (source) =>
-    listConfigSections(source) === undefined
-      ? []
-      : listDefaultImports(source).flatMap((specifier) => {
-          const name = fileOf(specifier);
-          return name === undefined || sources.has(name) ? [] : [name];
-        });
+  config: PluginAppConfig | undefined,
+): ReadonlySet<string> {
+  if (!config) return new Set();
+  const bound = [...sources.values()].flatMap((source) => {
+    const specifier = configSectionImport(source, config.namespace);
+    return specifier === undefined ? [] : (fileOf(specifier) ?? []);
+  });
+  return new Set(
+    bound.length > 0 ? bound : [path.posix.basename(config.configFile)],
+  );
 }
 
-/** The template of the plugin `config` takes its section over from, while the application still registers it. */
-async function replacedTemplate(
+/** The plugin `config` takes its section over from, while the application still registers it. */
+async function replacedPlugin(
   appRoot: string,
   config: PluginAppConfig | undefined,
-): Promise<string | undefined> {
+): Promise<{ packageName: string; templateText?: string } | undefined> {
   if (config?.replaces === undefined) return undefined;
+  const { replaces } = config;
   const plugins = path.join(appRoot, SERVER_PLUGIN_SOURCE.fileLabel);
   if (!existsSync(plugins)) return undefined;
-  let registered: boolean;
   try {
-    registered = listPluginSourceEntries(
+    const registered = listPluginSourceEntries(
       await readFile(plugins, 'utf8'),
       SERVER_PLUGIN_SOURCE,
-    ).some(({ packageName }) => packageName === config.replaces);
+    ).some(({ packageName }) => packageName === replaces);
+    if (!registered) return undefined;
   } catch {
     return undefined;
   }
-  return registered
-    ? (await readDeclaredConfig(appRoot, config.replaces)).templateText
-    : undefined;
+  const { templateText } = await readDeclaredConfig(appRoot, replaces);
+  return {
+    packageName: replaces,
+    ...(templateText === undefined ? {} : { templateText }),
+  };
 }
 
 // Only the characters of a path, so an apostrophe in a comment never pairs up with the quote that opens a specifier.
@@ -406,44 +502,48 @@ function importsPackage(source: string, packageName: string): boolean {
   );
 }
 
-/** The directories whose files may use a configuration file, beyond the ones that run with the application. */
-const REFERENCING_DIRECTORIES = [
-  'client',
-  'server',
-  'cli',
-  'database',
-  'scripts',
-  'tests',
-];
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
+/** Dependencies, build output and what a running application writes; hidden directories are left out as well. */
+const SKIPPED_DIRECTORIES = new Set([
+  'coverage',
+  'dist',
+  'node_modules',
+  'storage',
+]);
 
-/**
- * The application's files that name `file` in a string: an import, a type import, a mock in a test. Deleting a file
- * something names would break it, so any mention counts, whether or not it runs.
- */
-async function filesNaming(appRoot: string, file: string): Promise<string[]> {
-  const target = withoutExtension(file);
-  const base = path.posix.basename(target);
-  const found: string[] = [];
-  for (const directory of REFERENCING_DIRECTORIES)
-    for (const candidate of await sourceFiles(path.join(appRoot, directory))) {
-      const relative = path
-        .relative(appRoot, candidate)
-        .split(path.sep)
-        .join('/');
-      if (relative === file) continue;
-      const source = await readFile(candidate, 'utf8');
-      if (!source.includes(base)) continue;
-      const names = quotedPaths(source).some((text) => {
-        const named = withoutExtension(text);
-        return named.startsWith('.')
-          ? path.posix.join(path.posix.dirname(relative), named) === target
-          : named === target || named.endsWith(`/${target}`);
-      });
-      if (names) found.push(relative);
+/** Every source of the application, its tests, scripts and root-level configuration included. */
+async function applicationFiles(appRoot: string): Promise<string[]> {
+  const files: string[] = [];
+  const visit = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(path.join(appRoot, directory), {
+      withFileTypes: true,
+    })) {
+      const file = path.posix.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (!entry.name.startsWith('.') && !SKIPPED_DIRECTORIES.has(entry.name))
+          await visit(file);
+      } else if (entry.isFile() && SOURCE_FILE.test(entry.name))
+        files.push(file);
     }
-  return found;
+  };
+  await visit('');
+  return files.sort();
 }
 
-function withoutExtension(file: string): string {
-  return file.replace(/\.[cm]?[jt]sx?$/u, '');
+/**
+ * Whether one of the paths `user` quotes is `file`: an import, a type import, a mock in a test. Deleting a file
+ * something names would break it, so any mention counts, whether or not it runs.
+ */
+function namesFile(
+  user: string,
+  quoted: readonly string[],
+  file: string,
+): boolean {
+  const target = file.replace(SOURCE_FILE, '');
+  return quoted.some((text) => {
+    const named = text.replace(SOURCE_FILE, '');
+    return named.startsWith('.')
+      ? path.posix.join(path.posix.dirname(user), named) === target
+      : named === target || named.endsWith(`/${target}`);
+  });
 }

@@ -120,6 +120,37 @@ export default configs;
     expect(removeConfigSection(source, './mail.js')?.sourceText).toBe(ROOT);
   });
 
+  it.each([
+    [
+      'after a comment, before another entry on its line',
+      '// plugins\n  mail, users,\n  // core\n  app,',
+      '// plugins\n  users,\n  // core\n  app,',
+    ],
+    [
+      'before a closing brace on its line',
+      'app, // core\n  mail',
+      'app, // core\n  ',
+    ],
+    [
+      'with a comment of its own',
+      'app,\n  mail, // mailbox settings\n',
+      'app,\n  // mailbox settings\n',
+    ],
+    ['on one line with the others', ' app, mail, users ', ' app, users '],
+  ])(
+    'removes an entry %s without touching the others',
+    (_name, entries, remaining) => {
+      const source = (map: string, extra = '') =>
+        `import { defaultAppConfigs } from '@nocobase/app-server/config';\nimport app from './app.js';\nimport users from './users.js';\n${extra}export default defaultAppConfigs({\n  ${map}});\n`;
+      expect(
+        removeConfigSection(
+          source(entries, "import mail from './mail.js';\n"),
+          './mail.js',
+        )?.sourceText,
+      ).toBe(source(remaining));
+    },
+  );
+
   it('changes nothing when the section is registered', () => {
     const source = added(ROOT);
     expect(addConfigSection(source, 'mail', './mail.js')).toEqual({
@@ -163,6 +194,10 @@ export default configs;
     [
       'a spread that may hide the section',
       "import { defaultAppConfigs } from '@nocobase/app-server/config';\nexport default defaultAppConfigs({ ...sections, app });",
+    ],
+    [
+      'a computed key that may be the section',
+      "import { defaultAppConfigs } from '@nocobase/app-server/config';\nexport default defaultAppConfigs({ ['mail']: app });",
     ],
     [
       'two calls',

@@ -297,6 +297,15 @@ export default class PluginRegister extends AppCommand {
         `${packageName} is registered. Run plugin unregister to keep it preinstalled.`,
       );
     }
+    // Checked before anything is installed: left in place, the section would import a development dependency.
+    if (
+      flags.disabled &&
+      (await planPluginUnregistration({ appRoot, packageName })).configChanged
+    ) {
+      throw pluginError(
+        `The configuration section of ${packageName} is still registered. Run plugin unregister to remove it and keep the plugin preinstalled.`,
+      );
+    }
     // Installation can add a dependency, which by itself enables a Skills-only plugin.
     const wasDependency = Object.hasOwn(
       (await readAppPackage(appRoot)).dependencies ?? {},
@@ -361,13 +370,20 @@ export default class PluginRegister extends AppCommand {
     if (!flags.disabled)
       await this.checkRequiredPlugins(appRoot, packageName, manifest);
 
-    const plan = await planPluginRegistration({
-      appRoot,
-      dependencyRange: await this.dependencyRange(appRoot, packageName),
-      enabled: !flags.disabled,
-      packageName,
-      pluginDirectory: installed.directory,
-    });
+    let plan: PluginRegistrationPlan;
+    try {
+      plan = await planPluginRegistration({
+        appRoot,
+        dependencyRange: await this.dependencyRange(appRoot, packageName),
+        enabled: !flags.disabled,
+        packageName,
+        pluginDirectory: installed.directory,
+      });
+    } catch (error) {
+      // Nothing was registered, so the dependency the install just added goes as well.
+      await installed.restore?.();
+      throw error;
+    }
 
     const configIssue = pluginConfigIssue(packageName, {
       ...(plan.skippedConfig === undefined

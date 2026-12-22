@@ -39,9 +39,11 @@ export {
   findPluginSourceReferences,
 } from './source-references.js';
 export {
+  createConfigReader,
   planConfigRegistration,
   planConfigUnregistration,
   type ConfigFileEdit,
+  type ConfigReader,
   type ConfigRegistration,
   type ConfigUnregistration,
   type RetainedConfigFile,

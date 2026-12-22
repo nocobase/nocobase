@@ -129,7 +129,7 @@ interface ConfigRoot {
 
 /**
  * The file's one `defaultAppConfigs({ ... })` call, or undefined when the file has no such call this module can edit:
- * none or several, an argument that is not an object literal, or a spread that could hide a section.
+ * none or several, an argument that is not an object literal, or a spread or computed key that could hide a section.
  */
 function configRoot(sourceText: string): ConfigRoot | undefined {
   const program = tryParse(sourceText)?.program;
@@ -156,7 +156,7 @@ function configRoot(sourceText: string): ConfigRoot | undefined {
     const [map] = node.arguments;
     if (
       map?.type !== 'ObjectExpression' ||
-      map.properties.some((property) => property.type === 'SpreadElement')
+      map.properties.some((property) => keyOf(property) === undefined)
     )
       return;
     const types =
@@ -200,9 +200,12 @@ function keyOf(node: Node): string | undefined {
 /** The sections a file registers, or undefined when it has no `defaultAppConfigs({ ... })` this module can read. */
 export function listConfigSections(sourceText: string): string[] | undefined {
   if (!sourceText.includes(CONFIG_MAP_CALL)) return undefined;
-  return configRoot(sourceText)?.map.properties.flatMap(
-    (property) => keyOf(property) ?? [],
-  );
+  const root = configRoot(sourceText);
+  return root && sectionsOf(root.map);
+}
+
+function sectionsOf(map: ObjectExpression): string[] {
+  return map.properties.flatMap((property) => keyOf(property) ?? []);
 }
 
 /** The module specifier of the default import a section is bound to, when it is bound to one. */
@@ -346,13 +349,16 @@ function appendMember(
   return edits;
 }
 
-/** The splice that drops a member of a `{ ... }` list together with its separator and the blank before it. */
+/**
+ * The splice that drops a member of a `{ ... }` list together with its separator. A member alone on its line goes with
+ * the line. When something follows on that line, only the member goes: the line break before it may be what ends a
+ * comment, and a comment after it stays on a line of its own instead of moving to the entry before.
+ */
 function dropMember(
   sourceText: string,
   list: ObjectExpression | TSTypeLiteral,
   member: Node,
 ): Splice {
-  const from = sourceText.slice(0, start(member)).trimEnd().length;
   const members: readonly Node[] =
     list.type === 'ObjectExpression' ? list.properties : list.members;
   const next = members[members.indexOf(member) + 1];
@@ -362,7 +368,26 @@ function dropMember(
     next ? start(next) : end(list) - 1,
     ',',
   );
-  return [from, comma < 0 ? end(member) : comma + 1, ''];
+  const to = comma < 0 ? end(member) : comma + 1;
+  const rest = /^[^\S\r\n]*/u.exec(sourceText.slice(to))?.[0].length ?? 0;
+  return /^(?:\r?\n|$)/u.test(sourceText.slice(to + rest))
+    ? [sourceText.slice(0, start(member)).trimEnd().length, to, '']
+    : [start(member), to + rest, ''];
+}
+
+/**
+ * The edited source, or undefined unless it parses and registers exactly the sections it should. The splices are
+ * located with the parser but written as text, so this is what keeps an unforeseen layout from losing a section.
+ */
+function verified(
+  sourceText: string,
+  sections: readonly string[],
+): ConfigSourceEdit | undefined {
+  const actual = listConfigSections(sourceText);
+  return actual?.length === sections.length &&
+    actual.every((section, index) => section === sections[index])
+    ? { changed: true, sourceText }
+    : undefined;
 }
 
 export interface ConfigSourceEdit {
@@ -418,7 +443,7 @@ export function addConfigSection(
         ';',
       ),
     );
-  return { changed: true, sourceText: splice(sourceText, edits) };
+  return verified(splice(sourceText, edits), [...sectionsOf(map), section]);
 }
 
 /**
@@ -472,7 +497,10 @@ export function removeConfigSection(
     dropMember(sourceText, map, property),
     ...(types && type ? [dropMember(sourceText, types, type)] : []),
   ];
-  return { changed: true, sourceText: splice(sourceText, edits) };
+  return verified(
+    splice(sourceText, edits),
+    sectionsOf(map).filter((name) => name !== section),
+  );
 }
 
 /** Whether `name` is read anywhere outside the given nodes. */

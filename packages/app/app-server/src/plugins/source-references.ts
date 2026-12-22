@@ -3,17 +3,20 @@
 // `plugin unregister` and `plugin remove` refuse to drop a plugin the application's code still imports, and the App
 // Foundation plugins page withholds that command in a source checkout; both read the answer here, so they never
 // disagree.
-import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { planConfigUnregistration } from './config-registration.js';
+import {
+  createConfigReader,
+  planConfigUnregistration,
+} from './config-registration.js';
 import {
   PLUGIN_SOURCE_DEFINITIONS,
   removePluginSourceEntry,
   type PluginSourceDefinition,
 } from './source-entries.js';
-import { sourceFiles } from './source-files.js';
 
 /** The directories of an application's own source that can import a plugin. */
 export const APPLICATION_SOURCE_DIRECTORIES: readonly string[] = [
@@ -22,6 +25,9 @@ export const APPLICATION_SOURCE_DIRECTORIES: readonly string[] = [
   'cli',
   'database',
 ];
+
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
+const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist']);
 
 /**
  * For each of `packageNames`, the files below `appRoot`'s source directories that would still import it, or a
@@ -32,8 +38,9 @@ export const APPLICATION_SOURCE_DIRECTORIES: readonly string[] = [
  * JavaScript, and neither is a name inside a comment or a string that is not a module specifier. A package nothing
  * would import is left out of the result.
  *
- * The configuration file `plugin register` created is read the same way: while it still only passes on the plugin's
- * factory, unregistering deletes it, so it does not count. One the application changed, or uses elsewhere, does.
+ * The configuration file `plugin register` created is read the same way: unregistering deletes it while it still only
+ * passes on the plugin's factory, so it does not count. One the application changed, or uses elsewhere, counts even
+ * when all it imports is a type, because it stays wired into `server/config/index.ts`.
  *
  * A composition root the edit cannot read, because it does not pass an array literal to its `define…Plugins()` call,
  * is read as it stands; `plugin unregister` refuses such a file before it checks anything.
@@ -54,8 +61,13 @@ export async function findPluginSourceReferences(
       definition,
     ]),
   );
+  const config = createConfigReader(appRoot);
   for (const packageName of packageNames) {
-    const { edits } = await planConfigUnregistration(appRoot, packageName);
+    const { edits, retained } = await planConfigUnregistration(
+      appRoot,
+      packageName,
+      config,
+    );
     const edited = new Map(
       edits.map((edit) => [path.join(appRoot, edit.path), edit.sourceText]),
     );
@@ -79,6 +91,14 @@ export async function findPluginSourceReferences(
       found.push(path.relative(appRoot, file));
       references.set(packageName, found);
     }
+    const kept = retained
+      .map((item) => path.normalize(item.path))
+      .filter((file) => !references.get(packageName)?.includes(file));
+    if (kept.length > 0)
+      references.set(packageName, [
+        ...(references.get(packageName) ?? []),
+        ...kept,
+      ]);
   }
   return references;
 }
@@ -124,6 +144,26 @@ function retainedSpecifiers(
       : runtimeSpecifiers(definition.fileLabel, text);
   parsed.withoutRegistration.set(packageName, specifiers);
   return specifiers;
+}
+
+async function sourceFiles(root: string): Promise<string[]> {
+  if (!existsSync(root)) return [];
+  const files: string[] = [];
+  const visit = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name)) await visit(file);
+      } else if (
+        entry.isFile() &&
+        SOURCE_FILE.test(entry.name) &&
+        !entry.name.endsWith('.d.ts')
+      )
+        files.push(file);
+    }
+  };
+  await visit(root);
+  return files.sort();
 }
 
 type Node = { readonly type: string } & Record<string, unknown>;

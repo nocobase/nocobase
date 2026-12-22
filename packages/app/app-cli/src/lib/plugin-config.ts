@@ -4,7 +4,7 @@ import type {
   ConfigFileEdit,
   ConfigRegistration,
   SkippedConfigReason,
-} from '@nocobase/app-server/plugins';
+} from '@nocobase/app-server/plugins/config-registration';
 import { CONFIG_ROOT_FILE } from '@nocobase/app-server/plugins/config-entries';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';

@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   findPluginSourceReferences,
   planConfigUnregistration,
+  type RetainedConfigFile,
 } from '@nocobase/app-server/plugins';
 import { CommandError } from '../command/errors.ts';
 import { CONFIG_ROOT_FILE } from '@nocobase/app-server/plugins/config-entries';
@@ -51,15 +52,10 @@ export async function checkRetainedPluginReferences(
     ...blocked
       .slice(0, owners)
       .map((owner) => `Unregister ${owner} first; it requires ${packageName}.`),
-    ...retained
-      .filter((file) => files.delete(file.path))
-      .map(({ path: file, reason, referencedBy = [] }) => {
-        if (file === CONFIG_ROOT_FILE)
-          return `${file} uses ${packageName} directly. Remove its configuration section there, then run the command again.`;
-        return reason === 'referenced'
-          ? `${file} is also used by ${referencedBy.join(', ')}. Remove that use, then run the command again.`
-          : `${file} holds changes of this application, so it is not deleted. Review it, delete it once it is no longer needed, then run the command again; its entry in ${CONFIG_ROOT_FILE} is removed for you.`;
-      }),
+    ...retained.map((item) => {
+      files.delete(item.path);
+      return retainedSuggestion(item);
+    }),
     ...(files.size
       ? [`Remove the imports of ${packageName} from ${[...files].join(', ')}.`]
       : []),
@@ -68,4 +64,19 @@ export async function checkRetainedPluginReferences(
     `Cannot unregister ${packageName}: still referenced by ${blocked.join(', ')}. Nothing was changed.`,
     { code: 'PLUGIN_STILL_REFERENCED', suggestions, details: { blocked } },
   );
+}
+
+function retainedSuggestion({
+  path: file,
+  reason,
+  usedBy = [],
+}: RetainedConfigFile): string {
+  switch (reason) {
+    case 'referenced':
+      return `${file} is also used by ${usedBy.join(', ')}. Remove that use, then run the command again.`;
+    case 'shared':
+      return `${file} also configures ${usedBy.join(', ')}, which stays registered. Change it to use the configuration factory of ${usedBy.join(', ')}, then run the command again.`;
+    default:
+      return `${file} holds changes of this application, so it is not deleted. Review it, delete it once it is no longer needed, then run the command again; its entry in ${CONFIG_ROOT_FILE} is removed for you.`;
+  }
 }
