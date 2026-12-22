@@ -356,10 +356,18 @@ function SettingsBody<TData>({
         className='min-h-0 flex-1 gap-0'
       >
         <div className='px-4'>
-          {/* The line is on the list itself: an application that also underlines its line tabs still shows one. */}
-          <TabsList variant='line' className='w-full justify-start border-b'>
+          {/* The line is on the list itself: an application that also underlines its line tabs still shows one. The open
+              tab's underline sits on it, with or without such a rule. */}
+          <TabsList
+            variant='line'
+            className='w-full justify-start border-b p-0'
+          >
             {TABS.map((tab) => (
-              <TabsTrigger key={tab} value={tab} className='flex-none'>
+              <TabsTrigger
+                key={tab}
+                value={tab}
+                className='h-full flex-none group-data-horizontal/tabs:after:bottom-[-1px]'
+              >
                 {t(`tableViews.drawer.tabs.${tab}`)}
               </TabsTrigger>
             ))}
