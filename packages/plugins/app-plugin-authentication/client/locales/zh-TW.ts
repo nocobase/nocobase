@@ -338,7 +338,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     checkProvider:
       '確認登入頁面顯示「使用 {{name}} 登入」（同時在 authentication({ signInButtons }) 中指定提供者名稱），並確認帳號與安全可以連結和解除連結 {{name}}。',
     testsProvider:
-      '新增登入流程測試，並執行 lint, typecheck, test and build。不需要資料庫遷移。',
+      '新增登入流程測試，並執行 lint、typecheck、test、build。不需要資料庫遷移。',
     configIntro: '可作為起點的設定：',
     config: {
       noImplicitLinking: '不要依電子郵件將登入自動關聯到既有使用者',
@@ -366,7 +366,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       signIn:
         '在登入頁面，當登入回應 twoFactorRedirect 時，要求輸入驗證碼並用 twoFactor.verifyTotp 完成；備用碼則用 twoFactor.verifyBackupCode。',
       tests:
-        '確認帳號與安全顯示兩步驟驗證區塊。新增遷移測試和登入流程測試，並執行 lint, typecheck, test and build。',
+        '確認帳號與安全顯示兩步驟驗證區塊。新增遷移測試和登入流程測試，並執行 lint、typecheck、test、build。',
     },
     passkey: {
       intro:
@@ -378,7 +378,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '在帳號與安全中新增通行金鑰區塊（擴充該頁面，或用 authentication({ accountSecurityComponentLoader }) 取代），讓使用者新增、重新命名和刪除自己的通行金鑰。',
       signIn: '在登入頁面新增「使用通行金鑰登入」（signIn.passkey）。',
       tests:
-        '確認帳號與安全顯示通行金鑰區塊，且登入頁面顯示通行金鑰按鈕。新增遷移測試，並執行 lint, typecheck, test and build。',
+        '確認帳號與安全顯示通行金鑰區塊，且登入頁面顯示通行金鑰按鈕。新增遷移測試，並執行 lint、typecheck、test、build。',
     },
     doneMethod: '完成後，告訴我你修改了哪些檔案，以及部署時需要注意什麼。',
   },

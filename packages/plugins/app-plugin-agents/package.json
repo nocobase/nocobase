@@ -12,7 +12,7 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Agents",
-      "zh-CN": "Agents",
+      "zh-CN": "Agent",
       "zh-TW": "Agent",
       "ja-JP": "エージェント",
       "ko-KR": "에이전트",

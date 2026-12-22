@@ -18,7 +18,7 @@ Read the shared rules, the glossary table and the section for your language; the
 
 - **Keep unchanged**: `{{placeholders}}`, tags, text in backticks, Markdown markers, line breaks, and tokens such as `#label` or `@stage1`. Placeholders may move within the sentence.
 - **Leave in English**: product and brand names (NocoBase, Gmail, DingTalk, Claude Code), standards and formats (API, CLI, MCP, LDAP, OAuth, URL, JSON, Webhook), file names, commands, configuration keys, environment variables, IDs and code. The word around them is translated: “API key” becomes API キー.
-- **Never copy English as a placeholder**: a message left in English on purpose belongs in the checker’s exception list with a reason. “Technical term” alone is not a reason.
+- **Never copy English as a placeholder**: a message left in English on purpose belongs in the checker’s exception list, `scripts/i18n-kept-english.mjs` in the NocoBase source repository, with a reason. “Technical term” alone is not a reason.
 - **One concept, one term**: do not vary a glossary term for style. When two concepts appear together, they must not share a word.
 - **Be brief on controls**: buttons, tabs, columns and badges have little room. Shorten the wording before you abbreviate.
 - **Name the action on the confirming button**: Delete, Revoke, Leave. Avoid a bare “OK” or “Yes”.

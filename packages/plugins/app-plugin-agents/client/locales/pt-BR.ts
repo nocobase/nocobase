@@ -1027,8 +1027,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     took: 'pegou {{duration}}',
     pendingInputs_one: 'Comentário {{count}} aguardando o Agent',
     pendingInputs_other: 'Comentários {{count}} aguardando o Agent',
-    inputDelivered_one: 'Entregue ao Agent',
-    inputDelivered_other: 'Entradas {{count}} entregues ao Agent',
+    inputDelivered_one: 'Entregue ao agente',
+    inputDelivered_other: '{{count}} entradas entregues ao agente',
     tokens: 'Entrada de tokens {{input}}, saída {{output}}',
     kinds: {
       text: 'Agente',
@@ -1045,8 +1045,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     summary_many: 'Criados eventos {{created}} · {{count}}',
     pendingInputs_many: 'Comentários {{count}} aguardando o agente',
-    inputDelivered_many: 'Entradas {{count}} entregues ao agente',
-    inputDelivered_zero: 'Entradas {{count}} entregues ao agente',
+    inputDelivered_many: '{{count}} entradas entregues ao agente',
+    inputDelivered_zero: '{{count}} entrada entregue ao agente',
   },
   failures: {
     runnerUpgrade:

@@ -124,7 +124,7 @@ const zhCN: AppResource = {
 export default zhCN;
 ```
 
-Leaves widen to `string`, so a translation is not tied to the English wording. Plugin and library resources use the complete `LocaleResource` type for all ten supported languages: `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, and `id-ID`. `PartialLocaleResource` remains available for an application that deliberately supplies an incomplete resource; fallback does not count as a completed plugin translation.
+Leaves widen to `string`, so a translation is not tied to the English wording. Plugin and library resources use the complete `LocaleResource` type for all twelve supported languages: `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, `id-ID`, `ko-KR`, and `ru-RU`. `PartialLocaleResource` remains available for an application that deliberately supplies an incomplete resource; fallback does not count as a completed plugin translation.
 
 Keys nest and are addressed with dots:
 
@@ -136,9 +136,9 @@ const enUS: SchedulerResource = {
 t('target.states.ready'); // 'Ready'
 ```
 
-`pnpm i18n:check` checks complete resources, including imported catalogues, interpolation, markup, cardinal plural categories, and lazy loaders. Plugins, example plugins, and libraries must ship all ten languages; application templates keep their own language lists. Use `pnpm i18n:check --strict` to fail on an incomplete resource. An application built from a template runs `pnpm nocobase locales check` to compare the languages its `client/locales/` and `server/locales/` declare.
+`pnpm i18n:check` checks complete resources, including imported catalogues, interpolation, markup, cardinal plural categories, lazy loaders, and English copied into another language. Plugins and libraries must ship all twelve languages; example plugins ship ten, without Korean and Russian, and application templates keep their own language lists. Text kept in English on purpose is listed with its reason in `scripts/i18n-kept-english.mjs`. `pnpm check` runs it as `pnpm i18n:check --strict`, which fails on any problem. An application built from a template runs `pnpm nocobase locales check` to compare the languages its `client/locales/` and `server/locales/` declare.
 
-A plural group declared with `_one` and `_other` may add the other CLDR categories to its complete resource type. For example, French, Spanish, and Brazilian Portuguese need `_many` for quantities such as one million. Translate that form too: without it, i18next can select the English fallback even when `_other` is present. The structural check requires the categories that `Intl.PluralRules` selects for each locale. When a literal English singular such as “searched once” omits the count, French and Brazilian Portuguese also need an explicit `_zero` override: their `one` category includes zero.
+A plural group declared with `_one` and `_other` may add the other CLDR categories to its complete resource type. For example, French, Spanish, and Brazilian Portuguese need `_many` for quantities such as one million. Translate that form too: without it, i18next can select the English fallback even when `_other` is present. The structural check requires the categories that `Intl.PluralRules` selects for each locale. A French or Brazilian Portuguese `_one` without the count, such as “searched once”, also needs an explicit `_zero`: their `one` category includes zero. A Russian `_one` always shows the count, because it is used for 21 and 31 too.
 
 ### Loading
 

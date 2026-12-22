@@ -15,7 +15,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     preparedChunks: '已準備分塊',
     committedChunks: '已提交分塊',
     agentPrompt:
-      '請幫我設定目前 NocoBase 3 應用程式的知識庫索引。\n\n先閱讀應用程式的 AGENTS.md，確認實際可用的索引類型（type）。知識庫目前提供兩種向量資料庫方案：SQLite + sqlite-vec（type 為 sqlite-vec，使用本機 SQLite 檔案）與 PostgreSQL + pgvector（type 為 pgvector，需要資料庫服務並啟用 vector 擴充）。請依部署環境說明可用方案與所需資訊，讓我選擇後再繼續，不要替我決定。\n\n選定後，再詢問必要資訊：SQLite 需確認索引檔案位置；PostgreSQL 需確認連線資訊及 vector 擴充是否已就緒。不要在對話中顯示密碼或 API Key。\n\n先提供預計修改的設定，經我確認後，再寫入應用程式 config.yaml 的 knowledge.indexing，保留其他設定。如果應用程式使用 config.yml，請修改現有檔案，不要另建 config.yaml。\n\n完成後安全檢查設定，說明如何重新啟動應用程式。重新啟動或安裝相依套件前須徵得我同意。最後引導我重新開啟索引設定，啟用索引、選擇執行個體與向量模型並儲存。呼叫付費模型或重建索引前也須向我確認。',
+      '請幫我設定目前 NocoBase 3 應用程式的知識庫索引。\n\n先閱讀應用程式的 AGENTS.md，確認實際可用的索引類型（type）。知識庫目前提供兩種向量資料庫方案：SQLite + sqlite-vec（type 為 sqlite-vec，使用本機 SQLite 檔案）與 PostgreSQL + pgvector（type 為 pgvector，需要資料庫服務並啟用 vector 擴充）。請依部署環境說明可用方案與所需資訊，讓我選擇後再繼續，不要替我決定。\n\n選定後，再詢問必要資訊：SQLite 需確認索引檔案位置；PostgreSQL 需確認連線資訊及 vector 擴充是否已就緒。不要在對話中顯示密碼或 API 金鑰。\n\n先提供預計修改的設定，經我確認後，再寫入應用程式 config.yaml 的 knowledge.indexing，保留其他設定。如果應用程式使用 config.yml，請修改現有檔案，不要另建 config.yaml。\n\n完成後安全檢查設定，說明如何重新啟動應用程式。重新啟動或安裝相依套件前須徵得我同意。最後引導我重新開啟索引設定，啟用索引、選擇執行個體與向量模型並儲存。呼叫付費模型或重建索引前也須向我確認。',
     databases: {
       sqlite: {
         name: 'SQLite 向量資料庫',
@@ -64,9 +64,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     deploymentFile: '索引檔案路徑由部署設定管理，無需在此填寫。',
     errors: {
       configurationChanged:
-        '模型服務或索引執行個體設定已變更，舊索引代無法以新設定繼續重試。請核對設定，必要時使用「重建所有空間」（可能產生向量模型費用）。',
+        '模型服務或索引執行個體設定已變更，先前建立的索引無法以新設定繼續重試。請核對設定，必要時使用「重建所有空間」（可能產生向量模型費用）。',
       modelAuth:
-        '向量模型服務驗證失敗。請檢查該服務的 API Key、存取權限及接入地區。',
+        '向量模型服務驗證失敗。請檢查該服務的 API 金鑰、存取權限及接入地區。',
       modelQuota: '向量模型服務的額度或餘額已用盡，請檢查模型帳號後重試。',
       modelRateLimit: '向量模型服務已限制請求頻率，請稍後重試。',
       modelConfig:

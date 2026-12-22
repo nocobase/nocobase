@@ -1038,8 +1038,8 @@ const frFR: LocaleResource<typeof enUS> = {
     took: 'a pris {{duration}}',
     pendingInputs_one: "Commentaire {{count}} en attente de l'Agent",
     pendingInputs_other: "Commentaires {{count}} en attente de l'Agent",
-    inputDelivered_one: "Remis à l'Agent",
-    inputDelivered_other: "Entrées {{count}} fournies à l'Agent",
+    inputDelivered_one: 'Remis à l’agent',
+    inputDelivered_other: '{{count}} entrées transmises à l’agent',
     tokens: 'Jetons {{input}} entrants, {{output}} sortants',
     kinds: {
       text: 'Agent',
@@ -1056,8 +1056,8 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     summary_many: 'Événements {{created}} · {{count}} créés',
     pendingInputs_many: "Commentaires {{count}} en attente de l'agent",
-    inputDelivered_many: "Entrées {{count}} fournies à l'agent",
-    inputDelivered_zero: "Entrées {{count}} fournies à l'agent",
+    inputDelivered_many: '{{count}} entrées transmises à l’agent',
+    inputDelivered_zero: '{{count}} entrée transmise à l’agent',
   },
   failures: {
     runnerUpgrade:
@@ -1807,7 +1807,7 @@ const frFR: LocaleResource<typeof enUS> = {
       switchedToDefault:
         "Passé à {{name}}, la valeur par défaut du système, jusqu'à ce que {{own}} soit de retour.",
       switchedToOnline:
-        "{{own}} n'a pas de environnement d’exécution pour vous maintenant, donc {{name}} répond jusqu'à ce que {{own}} soit de retour.",
+        '{{own}} n’a actuellement aucun environnement d’exécution pour vous ; {{name}} répond donc jusqu’à ce que {{own}} soit de nouveau disponible.',
       onlineFallbackUnavailable:
         'Le Chat Agent de secours ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.',
       switchedAgent:

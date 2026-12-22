@@ -32,11 +32,11 @@ const deDE: LocaleResource<typeof enUS> = {
     setupTitle: 'Konfigurationsschritte',
     setup: {
       instance:
-        'Öffne die config.yaml und ergänze unter knowledge.indexing eine Instanz mit Name, Typ und lokalem Dateipfad oder Datenbankverbindung.',
+        'Öffnen Sie die config.yaml und ergänzen Sie unter knowledge.indexing eine Instanz mit Name, Typ und lokalem Dateipfad oder Datenbankverbindung.',
       restart:
-        'Speichere die Datei und starte die Anwendung neu, um die Konfiguration zu laden.',
+        'Speichern Sie die Datei und starten Sie die Anwendung neu, um die Konfiguration zu laden.',
       enable:
-        'Öffne die Indexeinstellungen erneut, aktiviere die Indexierung, wähle die neue Instanz und ein Embedding-Modell und speichere.',
+        'Öffnen Sie die Indexeinstellungen erneut, aktivieren Sie die Indexierung, wählen Sie die neue Instanz und ein Embedding-Modell und speichern Sie.',
     },
     agentHandoff:
       'Wenn Sie mit Konfigurationsdateien nicht vertraut sind, kopieren Sie den folgenden Prompt und bitten Sie einen Entwicklungs-Agent um Hilfe.',

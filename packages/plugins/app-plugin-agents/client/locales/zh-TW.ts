@@ -136,7 +136,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     timeout: '請求逾時',
     unreachable: '無法連線到供應商',
     httpStatus: '供應商傳回 HTTP {{status}}',
-    noApiKey: '模型服務沒有設定 API Key',
+    noApiKey: '模型服務沒有設定 API 金鑰',
     baseUrlRequired: '需要填寫 Base URL',
     invalidModelList: '供應商傳回的模型清單不是有效的 JSON',
     badResponse: '無法解析供應商的回應',
@@ -316,7 +316,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     search: '搜尋 Agent',
     pageDescription:
-      'Chat Agent 透過模型服務商的 API Key 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
+      'Chat Agent 透過模型服務商的 API 金鑰 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
     unusable: {
       modelUnavailable:
@@ -335,8 +335,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       coding: '{{tool}} · {{where}}',
       service: '服務商',
       tool: '編碼工具',
-      keySet: 'API Key 已設定',
-      keyMissing: '未設定 API Key',
+      keySet: 'API 金鑰 已設定',
+      keyMissing: '未設定 API 金鑰',
       test: '測試連線',
       testOk: '連線正常',
       testFailed: '連線失敗：{{message}}',
@@ -412,7 +412,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         addTo: '＋ 新增 {{id}} 到 {{title}}',
         count: '（{{n}} 個按 ID 新增）',
       },
-      unavailable: { keyMissing: '未設定 API Key', disabled: '已停用' },
+      unavailable: { keyMissing: '未設定 API 金鑰', disabled: '已停用' },
       why: {
         keyMissing: '缺少 API 金鑰，連上後才能新增下面的模型。',
         disabled: '這個服務已停用，啟用後才能新增下面的模型。',
@@ -426,7 +426,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         detected: '{{title}} 已重新偵測。',
         stillUnavailable: '{{title}} 仍無法使用：{{reason}}。',
         askOwner: '請執行環境的擁有者重新偵測。',
-        keyPlaceholder: '貼上 {{title}} 的 API Key',
+        keyPlaceholder: '貼上 {{title}} 的 API 金鑰',
         saveKey: '儲存並連線',
         connectFailed: '連線失敗：{{message}}。沒有儲存。',
         enable: '啟用',
@@ -459,10 +459,10 @@ const zhTW: LocaleResource<typeof enUS> = {
         addedNoModels:
           '已新增模型服務 {{title}}，沒有找到對話模型，可以按 ID 新增。',
         intro:
-          '還沒有模型服務。Chat Agent 透過模型服務的 API 回答：選擇服務商、填入 API Key，連線後它的對話模型會出現在這個清單裡。',
+          '還沒有模型服務。Chat Agent 透過模型服務的 API 回答：選擇服務商、填入 API 金鑰，連線後它的對話模型會出現在這個清單裡。',
         provider: '服務商',
-        apiKey: 'API Key',
-        keyPlaceholder: '貼上 API Key',
+        apiKey: 'API 金鑰',
+        keyPlaceholder: '貼上 API 金鑰',
         baseUrl: 'Base URL',
         baseUrlHint: '留空則使用 {{url}}。用於代理或私有部署。',
         baseUrlRequired: '服務商 API 的位址，以 http:// 或 https:// 開頭。',
@@ -729,7 +729,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   scopeVariables: {
     title: '變數與機密',
     description:
-      '提供給在這裡工作的每個 Agent。更具體的變數優先：先是工作目錄的，再來是 Agent 自己的。',
+      '提供給在這裡工作的每個 Agent。工作目錄的同名變數會覆寫此處的值，Agent 自己的變數優先順序最高。',
   },
   scopes: { workdir: '工作目錄' },
   subjects: { conversation: '對話', consultation: '諮詢' },
@@ -926,9 +926,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     took: '拿了{{duration}}',
     pendingInputs_one: '{{count}} 評論等待Agent',
     pendingInputs_other: '{{count}} 評論等待Agent',
-    inputDelivered_one: '交付給Agent',
-    inputDelivered_other: '{{count}} 輸入傳遞給Agent',
-    tokens: '{{input}} 代幣輸入，{{output}} 輸出',
+    inputDelivered_one: '已送達 Agent',
+    inputDelivered_other: '{{count}} 則輸入已送達 Agent',
+    tokens: 'Token：輸入 {{input}}，輸出 {{output}}',
     kinds: {
       text: 'Agent',
       thinking: '思考',

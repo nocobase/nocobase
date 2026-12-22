@@ -30,7 +30,7 @@
       "zh-TW": "在交易中發布業務事件，並以冪等方式取用訊息的寄件匣和收件匣",
       "ja-JP": "業務イベントの発行とメッセージの冪等な処理に使うトランザクショナルアウトボックスとインボックス",
       "ko-KR": "비즈니스 이벤트 발행과 메시지의 멱등 처리를 위한 트랜잭셔널 아웃박스 및 인박스",
-      "ru-RU": "Транзакционные очереди исходящих и входящих сообщений для публикации бизнес-событий и идемпотентной обработки сообщений",
+      "ru-RU": "Транзакционные очереди исходящих и входящих сообщений для публикации бизнес-событий и их идемпотентной обработки",
       "de-DE": "Transaktionale Outbox und Inbox, um Geschäftsereignisse zu veröffentlichen und Nachrichten idempotent zu verarbeiten",
       "es-ES": "Bandejas transaccionales de salida y entrada para publicar eventos de negocio y procesar mensajes de forma idempotente",
       "fr-FR": "Boîtes d’envoi et de réception transactionnelles pour publier des événements métier et traiter les messages de façon idempotente",

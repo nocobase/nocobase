@@ -995,8 +995,8 @@ const idID: LocaleResource<typeof enUS> = {
     took: 'mengambil {{duration}}',
     pendingInputs_one: 'Komentar {{count}} menunggu Agent',
     pendingInputs_other: 'Komentar {{count}} menunggu Agent',
-    inputDelivered_one: 'Dikirim ke Agent',
-    inputDelivered_other: 'Input {{count}} dikirim ke Agent',
+    inputDelivered_one: 'Dikirim ke agen',
+    inputDelivered_other: '{{count}} input dikirim ke agen',
     tokens: 'Token {{input}} masuk, {{output}} keluar',
     kinds: {
       text: 'Agen',

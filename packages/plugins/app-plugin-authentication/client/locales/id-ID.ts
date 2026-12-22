@@ -125,9 +125,9 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Email atau nama pengguna dan kata sandi',
       },
       device: {
-        title: 'Masuk lewat command line',
+        title: 'Masuk lewat baris perintah',
         description:
-          'Setujui proses masuk alat command line di browser (/device)',
+          'Setujui proses masuk alat baris perintah di browser (/device)',
       },
       apiKey: {
         title: 'Kunci API',
@@ -363,7 +363,7 @@ const idID: LocaleResource<typeof enUS> = {
     checkProvider:
       'Periksa bahwa halaman masuk menampilkan “Masuk dengan {{name}}” (sebutkan juga penyedianya di authentication({ signInButtons })) dan bahwa Akun dan keamanan dapat menautkan dan memutuskan tautan {{name}}.',
     testsProvider:
-      'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test and build. Tidak perlu migrasi database.',
+      'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test, dan build. Tidak perlu migrasi database.',
     configIntro: 'Konfigurasi sebagai titik awal:',
     config: {
       noImplicitLinking:
@@ -392,7 +392,7 @@ const idID: LocaleResource<typeof enUS> = {
       signIn:
         'Di halaman masuk, saat proses masuk menjawab twoFactorRedirect, minta kodenya dan selesaikan dengan twoFactor.verifyTotp, atau twoFactor.verifyBackupCode untuk kode cadangan.',
       tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Autentikasi dua faktor. Tambahkan pengujian migrasi dan pengujian alur masuk, lalu jalankan lint, typecheck, test and build.',
+        'Pastikan Akun dan keamanan menampilkan bagian Autentikasi dua faktor. Tambahkan pengujian migrasi dan pengujian alur masuk, lalu jalankan lint, typecheck, test, dan build.',
     },
     passkey: {
       intro:
@@ -405,7 +405,7 @@ const idID: LocaleResource<typeof enUS> = {
       signIn:
         'Tambahkan “Masuk dengan passkey” ke halaman masuk (signIn.passkey).',
       tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Passkey dan halaman masuk menampilkan tombol passkey. Tambahkan pengujian migrasi dan jalankan lint, typecheck, test and build.',
+        'Pastikan Akun dan keamanan menampilkan bagian Passkey dan halaman masuk menampilkan tombol passkey. Tambahkan pengujian migrasi dan jalankan lint, typecheck, test, dan build.',
     },
     doneMethod:
       'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan hal apa yang perlu diperhatikan saat deployment.',
@@ -494,14 +494,14 @@ const idID: LocaleResource<typeof enUS> = {
       signOutOthersDescription_other:
         '{{count}} perangkat lain harus masuk lagi. Perangkat ini tetap masuk.',
       loadFailed: 'Tidak dapat memuat perangkat Anda.',
-      commandLine: '{{client}} · command line',
+      commandLine: '{{client}} · baris perintah',
       unknown: 'Perangkat tidak dikenal',
       noAddress: 'Alamat tidak diketahui',
       current: 'Perangkat ini',
       lastUsed: 'Terakhir digunakan {{date}}',
       signOut: 'Keluar',
       signedOut: 'Perangkat berhasil dikeluarkan',
-      note: 'Alat command line yang disetujui lewat /device juga muncul di sini; mengeluarkannya akan mencabut akses masuknya. Kunci API tidak tercantum di sini.',
+      note: 'Alat baris perintah yang disetujui lewat /device juga muncul di sini; mengeluarkannya akan mencabut akses masuknya. Kunci API tidak tercantum di sini.',
     },
     linked: {
       title: 'Akun tertaut',

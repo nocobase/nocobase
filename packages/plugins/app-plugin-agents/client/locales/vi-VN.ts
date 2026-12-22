@@ -991,8 +991,8 @@ const viVN: LocaleResource<typeof enUS> = {
     took: 'lấy {{duration}}',
     pendingInputs_one: '{{count}} bình luận chờ Agent',
     pendingInputs_other: '{{count}} bình luận chờ Agent',
-    inputDelivered_one: 'Giao cho Agent',
-    inputDelivered_other: 'Đầu vào {{count}} được gửi tới Agent',
+    inputDelivered_one: 'Đã gửi tới tác nhân',
+    inputDelivered_other: 'Đã gửi {{count}} đầu vào tới tác nhân',
     tokens: 'Đầu vào mã thông báo {{input}}, đầu ra {{output}}',
     kinds: {
       text: 'Tác nhân',

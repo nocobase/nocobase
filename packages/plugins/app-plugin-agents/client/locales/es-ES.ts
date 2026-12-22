@@ -1032,8 +1032,8 @@ const esES: LocaleResource<typeof enUS> = {
     took: 'tomó {{duration}}',
     pendingInputs_one: 'Comentario {{count}} esperando al Agent',
     pendingInputs_other: 'Comentarios de {{count}} esperando al Agent',
-    inputDelivered_one: 'Entregado al Agent',
-    inputDelivered_other: 'Entradas {{count}} entregadas al Agent',
+    inputDelivered_one: 'Entregado al agente',
+    inputDelivered_other: '{{count}} entradas entregadas al agente',
     tokens: 'Tokens {{input}} adentro, {{output}} afuera',
     kinds: {
       text: 'Agente',
@@ -1050,7 +1050,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     summary_many: 'Eventos {{created}} · {{count}} creados',
     pendingInputs_many: 'Comentarios de {{count}} esperando al agente',
-    inputDelivered_many: 'Entradas {{count}} entregadas al agente',
+    inputDelivered_many: '{{count}} entradas entregadas al agente',
   },
   failures: {
     runnerUpgrade:
@@ -1802,7 +1802,7 @@ const esES: LocaleResource<typeof enUS> = {
       switchedToDefault:
         'Se cambió a {{name}}, el valor predeterminado del sistema, hasta que regrese {{own}}.',
       switchedToOnline:
-        '{{own}} no tiene ningún entorno de ejecución para usted ahora, por lo que {{name}} responde hasta que {{own}} regrese.',
+        '{{own}} no tiene ahora ningún entorno de ejecución para ti, así que {{name}} responde hasta que {{own}} vuelva a estar disponible.',
       onlineFallbackUnavailable:
         'El Chat Agent de reserva no puede responder ({{reason}}). Esta conversación permanece con {{own}} mientras espera un entorno de ejecución.',
       switchedAgent:
