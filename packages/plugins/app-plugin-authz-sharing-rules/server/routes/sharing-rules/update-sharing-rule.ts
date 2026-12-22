@@ -112,7 +112,11 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
           async (transaction) => {
             const bound = transaction ? api.withTransaction(transaction) : api;
             const previous = await requireExisting(bound, key);
-            const rule = await checkRule(host, { ...previous, ...changes });
+            const rule = await checkRule(
+              host,
+              { ...previous, ...changes },
+              transaction,
+            );
             await validateRuleFields(host, rule);
             await assertRuleKeyAvailable(
               (next) => bound.get(next),
