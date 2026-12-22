@@ -110,6 +110,20 @@ const saves = (backend: ReturnType<typeof createTableViewsBackend>) =>
     (call) => call.method === 'PUT' && call.path === 'tableViewSettings',
   );
 
+/** Hides a column in the settings drawer and closes it. */
+const hideColumn = async (
+  user: ReturnType<typeof userEvent.setup>,
+  column: string,
+) => {
+  const drawer = await openSettings(user);
+  await user.click(
+    within(drawer).getByRole('checkbox', { name: `Show ${column}` }),
+  );
+  await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+};
 const settingsButton = () =>
   screen.queryByRole('button', { name: 'Table settings' });
 const spareSource = defineTableSource({
@@ -144,6 +158,11 @@ function ApiList(props: {
 
 /** Renders `ApiLists`; `answer` answers the settings request the shown list is waiting for. */
 async function renderApiLists() {
+  // One person's settings as the server stores them; a held save is stored only when it is released.
+  let personal: TableViewSettings['personal'] = null;
+  const heldSaves: (() => void)[] = [];
+  let holdSaves = false;
+  const saved: TableViewConfig[] = [];
   const waiting: ((settings: TableViewSettings) => void)[] = [];
   const settings = vi.fn(
     () =>
@@ -161,24 +180,47 @@ async function renderApiLists() {
           pageSize: Number(query?.pageSize),
         });
       if (method === 'GET') return { data: await settings() };
-      const { table, config: saved } = json as {
-        table: string;
-        config: TableViewConfig;
+      const body = json as { table: string; config: TableViewConfig };
+      if (holdSaves)
+        await new Promise<void>((resolve) => heldSaves.push(resolve));
+      saved.push(body.config);
+      personal = {
+        id: 'settings',
+        tableKey: body.table,
+        scope: 'personal',
+        ownerId: 'ann',
+        config: body.config,
+        updatedAt: '2026-01-01T00:00:00.000Z',
       };
-      return {
-        data: {
-          id: 'settings',
-          tableKey: table,
-          scope: 'personal',
-          ownerId: 'ann',
-          config: saved,
-          updatedAt: '2026-01-01T00:00:00.000Z',
-        },
-      };
+      return { data: personal };
     }),
   });
   return {
     settings,
+    saved,
+    /** Keep the following saves waiting for `releaseSave`. */
+    holdSaves: () => {
+      holdSaves = true;
+    },
+    releaseSave: async () => {
+      await waitFor(() => expect(heldSaves).toHaveLength(1));
+      await act(async () => heldSaves.shift()!());
+    },
+    /** What the server would answer to a read made now, sent when called. */
+    snapshot: () => {
+      const read = personal;
+      const send = waiting.shift()!;
+      return () =>
+        act(async () =>
+          send({
+            personal: read,
+            tableDefault: null,
+            canCustomize: true,
+            canPublish: false,
+          }),
+        );
+    },
+    waiting,
     answer: async (permissions: { readonly canCustomize: boolean }) => {
       await waitFor(() => expect(waiting).toHaveLength(1));
       await act(async () =>
@@ -599,19 +641,71 @@ describe('table settings', () => {
     const user = userEvent.setup();
     const { answer } = await renderApiLists();
     await answer({ canCustomize: true });
-    const drawer = await openSettings(user);
-    await user.click(
-      within(drawer).getByRole('checkbox', { name: 'Show Status' }),
-    );
-    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await hideColumn(user, 'Status');
     await user.click(screen.getByRole('button', { name: 'Spares' }));
     await answer({ canCustomize: true });
     await user.click(screen.getByRole('button', { name: 'Devices' }));
     // The list's settings are still being read here.
     expect(headers()).toEqual(['Code', 'Name', 'Price', 'Purchased']);
+  });
+
+  it('keeps a change when the list is opened again before it is saved', async () => {
+    const user = userEvent.setup();
+    const lists = await renderApiLists();
+    await lists.answer({ canCustomize: true });
+    lists.holdSaves();
+    await hideColumn(user, 'Status');
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await lists.answer({ canCustomize: true });
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    // The change shows at once, and the settings are read only after it is stored.
+    const kept = ['Code', 'Name', 'Price', 'Purchased'];
+    expect(headers()).toEqual(kept);
+    expect(lists.waiting).toHaveLength(0);
+
+    // Another change made now is stored after the first one and includes it.
+    await hideColumn(user, 'Price');
+    await lists.releaseSave();
+    await lists.releaseSave();
+    expect(
+      lists.saved.map((config) =>
+        config.columns.filter((column) => column.visible).map(({ id }) => id),
+      ),
+    ).toEqual([
+      ['code', 'name', 'price', 'purchasedAt'],
+      ['code', 'name', 'purchasedAt'],
+    ]);
+    await waitFor(() => expect(lists.waiting).toHaveLength(1));
+    await lists.snapshot()();
+    expect(headers()).toEqual(['Code', 'Name', 'Purchased']);
+
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    expect(headers()).toEqual(['Code', 'Name', 'Purchased']);
+  });
+
+  it('ignores settings read before a change that is stored by the time they arrive', async () => {
+    const user = userEvent.setup();
+    const lists = await renderApiLists();
+    await lists.answer({ canCustomize: true });
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await lists.answer({ canCustomize: true });
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    await waitFor(() => expect(lists.waiting).toHaveLength(1));
+    const answerOldSettings = lists.snapshot();
+    await hideColumn(user, 'Status');
+    await waitFor(() => expect(lists.saved).toHaveLength(1));
+    const kept = ['Code', 'Name', 'Price', 'Purchased'];
+    await answerOldSettings();
+    expect(headers()).toEqual(kept);
+
+    // They are read again instead, and the change is still there on the next visit.
+    await waitFor(() => expect(lists.waiting).toHaveLength(1));
+    await lists.snapshot()();
+    expect(headers()).toEqual(kept);
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    expect(headers()).toEqual(kept);
   });
 
   it('completes stored settings against the table as it is now', () => {

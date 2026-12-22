@@ -59,6 +59,12 @@ function: Table settings
     "permission": false
   },
   {
+    "key": "table-settings.return-while-saving",
+    "title": "A person returns to a list while their last change is still being saved",
+    "expected": "The list shows the change at once on returning, and still shows it after the save finishes, on the next visit and after a reload.",
+    "permission": false
+  },
+  {
     "key": "table-settings.leave-resize",
     "title": "A person leaves a list during a column resize",
     "expected": "Returning to the list shows the last saved width even if the person released the pointer after leaving."
