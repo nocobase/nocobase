@@ -174,7 +174,7 @@ const shellZhCN: typeof shellEnUS = {
         askOwner: '请运行环境的所有者重新检测。',
         keyPlaceholder: '粘贴 {{title}} 的 API 密钥',
         saveKey: '保存并连接',
-        connectFailed: '连接失败：{{message}}。没有保存。',
+        connectFailed: '连接失败：{{message}}。当前内容尚未保存。',
         enable: '启用这个服务',
         runOnRuntime: '在运行环境上运行下面的命令，然后重新检测：',
         recheck: '重新检测',
@@ -194,7 +194,7 @@ const shellZhCN: typeof shellEnUS = {
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
       unreachable: {
         title: '无法连接到 {{title}}',
-        hint: '应用服务器没有收到响应，因此还没有验证 API 密钥。请检查服务器的网络、代理或 Base URL 后重试。没有保存。',
+        hint: '应用服务器没有收到响应，因此还没有验证 API 密钥。请检查服务器的网络、代理或 Base URL 后重试。当前内容尚未保存。',
         detail: '详细信息：{{message}}',
       },
       serviceForm: {
@@ -217,7 +217,7 @@ const shellZhCN: typeof shellEnUS = {
         connecting: '正在连接并获取模型…',
         savedAs:
           '保存为「{{title}}」，默认启用。名称和其余设置可在「模型服务」里改。',
-        failed: '连接失败：{{message}}。没有保存。',
+        failed: '连接失败：{{message}}。当前内容尚未保存。',
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },
       runtime: {
