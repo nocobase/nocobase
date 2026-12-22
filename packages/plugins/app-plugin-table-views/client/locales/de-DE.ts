@@ -54,7 +54,6 @@ const deDE: TableViewsResource = {
       title: 'Tabelleneinstellungen',
       description:
         'Gilt nur für Sie. Änderungen gelten sofort und werden automatisch gespeichert.',
-      saving: 'Wird gespeichert…',
       saved: 'Gespeichert',
       tabs: {
         columns: 'Spalten',
@@ -98,7 +97,6 @@ const deDE: TableViewsResource = {
       },
       pageSize: 'Zeilen pro Seite',
       reset: 'Standard wiederherstellen',
-      done: 'Fertig',
       cancel: 'Abbrechen',
       setEveryoneDefault: 'Als Standard für alle festlegen',
       publishTitle: 'Diese Einstellungen als Standard für alle festlegen?',
