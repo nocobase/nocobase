@@ -4642,24 +4642,29 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         ),
       );
       const calls = mail.listManagedMessages.mock.calls.length;
-      await user.type(
+      vi.useFakeTimers();
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Address or @domain' }),
-        'alice',
+        {
+          target: { value: 'alice' },
+        },
       );
       expect(
-        await screen.findByText(
+        screen.getByText(
           'Enter a full email address or @domain. The list is not filtered until it is valid.',
         ),
       ).toBeInTheDocument();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
-      });
+      await act(async () => vi.advanceTimersByTimeAsync(350));
       expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
       // The subject search still applies while the participant waits to be corrected.
-      await user.type(
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Subject keyword' }),
-        'renewal',
+        {
+          target: { value: 'renewal' },
+        },
       );
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      vi.useRealTimers();
       await waitFor(() =>
         expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
           expect.objectContaining({ q: 'renewal' }),
