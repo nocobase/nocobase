@@ -50,8 +50,8 @@ import { SettingsBack } from './components/settings-back.js';
 import {
   ComposedNavigation,
   SettingsNavigation,
-  SettingsSearch,
 } from './components/settings-navigation.js';
+import { SettingsTop } from './components/settings-top.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   RouteSidebarContent,
@@ -353,18 +353,16 @@ function AppLayoutShell({
                 workspace={activeSidebarRoute?.id}
                 // Settings keep the way back and the search or the person's identity in view above their menu.
                 top={
-                  inSettings ? (
+                  inPersonalSettings ? (
                     <>
                       <SettingsBack />
-                      {inPersonalSettings ? (
-                        <PersonalSettingsIdentity />
-                      ) : (
-                        <SettingsSearch
-                          value={settingsQuery}
-                          onChange={setSettingsQuery}
-                        />
-                      )}
+                      <PersonalSettingsIdentity />
                     </>
+                  ) : inSettings ? (
+                    <SettingsTop
+                      query={settingsQuery}
+                      onQueryChange={setSettingsQuery}
+                    />
                   ) : activeSidebarRoute ? (
                     // A route sidebar keeps the way back, then its primary action, above its menu.
                     <>

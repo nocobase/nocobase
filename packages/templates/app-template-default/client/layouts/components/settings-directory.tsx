@@ -10,13 +10,14 @@ import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { SidebarSeparator } from '#components/ui/sidebar';
 
 import { SettingsBack } from './settings-back.js';
-import { SettingsNavigation, SettingsSearch } from './settings-navigation.js';
+import { SettingsNavigation } from './settings-navigation.js';
+import { SettingsTop } from './settings-top.js';
 
 /**
  * A settings area's home on a phone (`/settings`, `/me`), where the sidebar is a closed sheet: the area's menu as the
  * page, so a page's way back to the home lands on the list of pages rather than on the first of them. Like the sheet,
- * it starts with Back to the page the viewer left and, when `searchable`, the settings search, set off from the menu by
- * a line. A viewer who may open nothing in the area sees `empty` under Back instead.
+ * it starts with Back to the page the viewer left and, when `searchable`, the settings search on the same row, set
+ * off from the menu by a line. A viewer who may open nothing in the area sees `empty` under Back instead.
  */
 export function SettingsDirectory({
   title,
@@ -43,10 +44,11 @@ export function SettingsDirectory({
       <PageHeader title={title} />
       <div className='app-navigation -mx-2'>
         <div className='flex flex-col gap-2 p-2'>
-          <SettingsBack />
           {hasPages && searchable ? (
-            <SettingsSearch value={query} onChange={setQuery} />
-          ) : null}
+            <SettingsTop query={query} onQueryChange={setQuery} />
+          ) : (
+            <SettingsBack />
+          )}
         </div>
         {hasPages ? (
           <>
