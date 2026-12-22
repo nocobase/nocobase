@@ -35,6 +35,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     attention: '要確認',
     reset: 'リセット',
   },
+  source: {
+    label: '提供元',
+    all: 'すべての提供元',
+    official: '公式',
+    custom: 'カスタム',
+    'third-party': 'サードパーティ',
+  },
   columns: {
     plugin: 'プラグイン',
     version: 'バージョン',

@@ -35,6 +35,13 @@ const idID: LocaleResource<typeof enUS> = {
     attention: 'Perlu perhatian',
     reset: 'Atur ulang',
   },
+  source: {
+    label: 'Sumber',
+    all: 'Semua sumber',
+    official: 'Resmi',
+    custom: 'Kustom',
+    'third-party': 'Pihak ketiga',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Versi',

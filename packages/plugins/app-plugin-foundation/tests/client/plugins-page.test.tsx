@@ -19,6 +19,7 @@ function view(
     packageName: `@nocobase/app-plugin-${name}`,
     name,
     version: '1.0.0',
+    source: 'official',
     dependencyField: 'dependencies',
     enabled: true,
     state: 'registered',
@@ -226,6 +227,104 @@ describe('plugins page', () => {
       'true',
     );
     expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+  });
+
+  describe('with plugins of its own', () => {
+    const MIXED = [
+      view('mail', { title: 'Mail' }),
+      view('import-export', { title: 'Import', source: 'custom' }),
+      view('global-search', {
+        title: 'Global search',
+        source: 'custom',
+        enabled: false,
+        state: 'preinstalled',
+        dependencyField: 'devDependencies',
+      }),
+      view('reports', { title: 'Reports', source: 'third-party' }),
+    ];
+    const titles = () =>
+      screen
+        .queryAllByRole('listitem')
+        .map((item) => item.dataset.package?.split('app-plugin-')[1]);
+
+    it('marks custom and third-party plugins, and no official one', async () => {
+      await renderPage({ plugins: MIXED });
+
+      expect(
+        within(await findRow('Import')).getByText('Custom'),
+      ).toBeInTheDocument();
+      expect(
+        within(rowOf('Reports')).getByText('Third-party'),
+      ).toBeInTheDocument();
+      expect(rowOf('Mail')).not.toHaveTextContent('Official');
+    });
+
+    it('combines the source with the state and the search', async () => {
+      await renderPage({ plugins: MIXED });
+      await findRow('Mail');
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Source' }));
+      const custom = await screen.findByRole('option', { name: 'Custom 2' });
+      fireEvent.pointerDown(custom);
+      fireEvent.click(custom);
+      await waitFor(() =>
+        expect(titles()).toEqual(['import-export', 'global-search']),
+      );
+      // The state filter counts what it would show from that source.
+      fireEvent.click(screen.getByRole('tab', { name: 'Not enabled 1' }));
+      await waitFor(() => expect(titles()).toEqual(['global-search']));
+      fireEvent.change(screen.getByRole('searchbox'), {
+        target: { value: 'import' },
+      });
+      await waitFor(() => expect(titles()).toEqual([]));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      await waitFor(() => expect(titles()).toHaveLength(4));
+      expect(
+        screen.getByRole('combobox', { name: 'Source' }),
+      ).toHaveTextContent('All sources');
+    });
+
+    it('puts the source beside the state in the phone’s filter sheet', async () => {
+      const { matchMedia } = window;
+      window.matchMedia = ((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      try {
+        await renderPage({ plugins: MIXED });
+        await findRow('Mail');
+        fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+        const sheet = await screen.findByRole('dialog');
+        const source = within(sheet).getByRole('group', { name: 'Source' });
+        fireEvent.click(within(source).getByRole('button', { name: /Custom/ }));
+        fireEvent.click(
+          within(sheet).getByRole('button', { name: /^Not enabled/ }),
+        );
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(titles()).toEqual(['global-search']));
+        expect(
+          await screen.findByRole('button', { name: 'Show (2)' }),
+        ).toBeInTheDocument();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
+    });
+
+    it.each(['official', 'unknown'] as const)(
+      'offers no source filter and no badge when every plugin is %s',
+      async (source) => {
+        await renderPage({
+          plugins: MIXED.map((plugin) => ({ ...plugin, source })),
+        });
+
+        const row = await findRow('Import');
+        expect(screen.queryByRole('combobox', { name: 'Source' })).toBeNull();
+        expect(row).not.toHaveTextContent(/Custom|Official|Unknown/);
+      },
+    );
   });
 
   it('gives the enable command with the plugins it needs first', async () => {

@@ -458,6 +458,401 @@ describe('the whole permissions of an API key', () => {
   });
 });
 
+describe('what a system key may be given', () => {
+  const catalog = {
+    sections: [
+      {
+        name: 'business',
+        title: 'Business',
+        subsections: [
+          {
+            name: 'general',
+            title: 'General',
+            resources: [
+              {
+                type: 'resource',
+                id: 'agents',
+                title: 'Agents',
+                actions: [
+                  { name: 'read.related', title: 'Read own agents' },
+                  { name: 'read.all', title: 'Read all agents' },
+                  { name: 'edit.related', title: 'Manage own agents' },
+                  { name: 'edit.all', title: 'Manage all agents' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'notes',
+                title: 'Notes',
+                actions: [
+                  { name: 'propose.related', title: 'Propose own notes' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'orders',
+                title: 'Orders',
+                actions: [
+                  { name: 'view', title: 'View orders' },
+                  { name: 'edit', title: 'Edit orders' },
+                ],
+                dataScopes: Object.fromEntries(
+                  ['view', 'edit'].map((action) => [
+                    action,
+                    [
+                      {
+                        key: 'orders',
+                        collection: 'orders',
+                        title: 'Orders',
+                        fields: [],
+                        recordAccess: ['allRecords', 'mine'],
+                        defaultValue: 'mine',
+                      },
+                    ],
+                  ]),
+                ),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    recordAccess: [
+      { key: 'allRecords', title: 'All records' },
+      { key: 'mine', title: 'My records' },
+    ],
+    subjectTypes: [],
+    collections: [],
+  };
+  const unrestricted: KeyPermissionCeiling = { unrestricted: true, grants: [] };
+  const holding = (
+    records: { readonly view: readonly string[]; readonly edit: string[] },
+    ...agents: readonly string[]
+  ): KeyPermissionCeiling => ({
+    unrestricted: false,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'agents' },
+        actions: agents.map((action) => ({ action, humanOnly: null })),
+      },
+      {
+        resource: { type: 'resource', id: 'orders' },
+        actions: (['view', 'edit'] as const).map((action) => ({
+          action,
+          humanOnly: null,
+          scopes: { orders: records[action] },
+        })),
+      },
+    ],
+  });
+  const all = { view: ['allRecords'], edit: ['allRecords'] };
+  const own = { view: ['mine'], edit: ['mine'] };
+  // Sees every order, edits only their own.
+  const mixed = { view: ['allRecords'], edit: ['mine'] };
+  async function mount(props: {
+    readonly systemKey: boolean;
+    readonly ceiling: KeyPermissionCeiling;
+    readonly initial?: readonly PermissionGrant[];
+    readonly readOnly?: boolean;
+  }) {
+    const saved: (readonly PermissionGrant[])[] = [];
+    function Host() {
+      const [value, setValue] = useState(props.initial ?? []);
+      return (
+        <KeyPermissionEditor
+          value={value}
+          ceiling={props.ceiling}
+          systemKey={props.systemKey}
+          readOnly={props.readOnly}
+          quick={{ everything: true, readOnly: true }}
+          scopeRecords={({ action, onChange }) => (
+            <button type='button' onClick={() => onChange(['o1'])}>
+              Pick for {action}
+            </button>
+          )}
+          onChange={(next) => {
+            saved.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    await renderSettingsClient(<Host />, {
+      fetch: answerApi(
+        vi.fn(({ path }: { path: string }) =>
+          path === 'authorization/permissionSets/grantableOptions'
+            ? { data: catalog }
+            : { data: { unrestricted: true, permissions: [] } },
+        ),
+      ),
+    });
+    await screen.findByText('Agents');
+    return saved;
+  }
+  const ids = (grants: readonly PermissionGrant[] | undefined) =>
+    (grants ?? []).flatMap((entry) =>
+      entry.actions.map((item) => `${entry.resource.id}/${item.action}`),
+    );
+  const orderScopes = (grants: readonly PermissionGrant[] | undefined) =>
+    Object.fromEntries(
+      (grants ?? [])
+        .filter((entry) => entry.resource.id === 'orders')
+        .flatMap((entry) =>
+          entry.actions.map((item) => [
+            item.action,
+            (item.policy?.scopes as Record<string, unknown> | undefined)
+              ?.orders,
+          ]),
+        ),
+    );
+
+  it.each([
+    ['the header', 'checkbox', 'All operations'],
+    ['a row', 'checkbox', 'All operations on Agents'],
+    ['a quick setting', 'button', 'Everything I can do'],
+  ])(
+    'offers no action counted from a person, and selects none with %s',
+    async (_name, role, name) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling: unrestricted });
+      expect(
+        screen.getByRole('checkbox', { name: 'Manage all agents' }),
+      ).toBeVisible();
+      expect(screen.queryByText('Manage own agents')).not.toBeInTheDocument();
+      // A module with nothing else to offer leaves no empty row.
+      expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+      await user.click(screen.getByRole(role, { name }));
+      expect(ids(saved.at(-1))).toEqual(
+        expect.arrayContaining(['agents/read.all', 'agents/edit.all']),
+      );
+      expect(ids(saved.at(-1)).join()).not.toContain('.related');
+    },
+  );
+
+  it('names only what the giver lacks and a system key could hold as missing', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: holding(all, 'read.related', 'read.all'),
+    });
+    expect(screen.getByText(/Manage all agents/)).toBeVisible();
+    expect(screen.queryByText(/own agents/)).not.toBeInTheDocument();
+  });
+
+  it('still offers a personal key the actions counted from its owner', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: false, ceiling: unrestricted });
+    expect(screen.getByText('Notes')).toBeVisible();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Agents' }),
+    );
+    expect(ids(saved.at(-1))).toContain('agents/edit.related');
+  });
+
+  it('shows a read-only key every action it holds', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      readOnly: true,
+      initial: [
+        {
+          resource: { type: 'resource', id: 'agents' },
+          actions: [{ action: 'edit.related' }],
+        },
+      ],
+    });
+    expect(screen.getByText('Manage own agents')).toBeVisible();
+  });
+
+  it.each([
+    ['every record', unrestricted, 'allRecords', 'allRecords'],
+    ['only records of their own', holding(own, 'read.all'), '', ''],
+    ['more to view than to edit', holding(mixed, 'read.all'), 'allRecords', ''],
+  ])(
+    'gives a newly selected action the scope shown when the giver holds %s',
+    async (_name, ceiling, view, edit) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling });
+      await user.click(
+        screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({ view, edit });
+      // Following View only while it is given the same scope.
+      expect(
+        screen.queryByRole('button', { name: /^Data scope of Edit orders/ })
+          ?.textContent,
+      ).toBe(ceiling === unrestricted ? 'Same as view' : 'Use default rules');
+    },
+  );
+
+  it('still needs the View of another object once an action has a scope of its own', () => {
+    const scope = (follows?: string) => ({
+      key: 'orders',
+      collection: 'orders',
+      fields: [],
+      visible: true,
+      defaultValue: 'allRecords',
+      follows,
+    });
+    const resource = (id: string) => ({ type: 'resource', id });
+    const options = [{ value: 'allRecords', label: 'All records' }];
+    const limited = keyWorkspace(
+      {
+        menus: [],
+        objects: [
+          {
+            id: 'orders',
+            label: 'Orders',
+            actions: [
+              {
+                id: 'orders/view',
+                label: 'View',
+                view: true,
+                scopes: [{ id: 'orders', options }],
+              },
+            ],
+          },
+          {
+            id: 'bills',
+            label: 'Bills',
+            actions: [
+              { id: 'bills/view', label: 'View', view: true },
+              {
+                id: 'bills/send',
+                label: 'Send',
+                scopes: [{ id: 'orders', options, followsView: 'orders/view' }],
+              },
+            ],
+          },
+        ],
+        settings: [],
+        bindings: new Map([
+          [
+            'orders/view',
+            {
+              resource: resource('orders'),
+              action: 'view',
+              view: true,
+              scopes: [scope()],
+            },
+          ],
+          [
+            'bills/view',
+            {
+              resource: resource('bills'),
+              action: 'view',
+              view: true,
+              scopes: [],
+            },
+          ],
+          [
+            'bills/send',
+            {
+              resource: resource('bills'),
+              action: 'send',
+              view: false,
+              scopes: [scope('orders/view')],
+            },
+          ],
+        ]),
+        menuPages: new Map(),
+        menuDefaults: {},
+      },
+      {
+        ceiling: {
+          unrestricted: true,
+          grants: [
+            {
+              resource: resource('bills'),
+              actions: [
+                {
+                  action: 'send',
+                  humanOnly: null,
+                  scopes: { orders: ['mine'] },
+                },
+              ],
+            },
+          ],
+        },
+        systemKey: true,
+        selectedLabel: 'Selected records',
+        shown: undefined,
+        lapsed: new Set(),
+        text: (value) => (typeof value === 'string' ? value : value.key),
+        missing: () => '',
+      },
+    );
+    expect(limited.objects[1]?.actions[1]?.requires).toEqual([
+      'bills/view',
+      'orders/view',
+    ]);
+    expect(limited.bindings.get('bills/send')?.scopes[0]).toMatchObject({
+      follows: undefined,
+      defaultValue: '__none__',
+    });
+  });
+
+  it('chooses records for an action the giver holds less of apart from View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: holding(mixed, 'read.all'),
+    });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    const choose = async (action: string, name: string) => {
+      await user.click(
+        screen.getByRole('button', {
+          name: new RegExp(`^Data scope of ${action} orders`),
+        }),
+      );
+      await user.click(await screen.findByRole('combobox'));
+      if (action === 'Edit')
+        expect(
+          await screen.findByRole('option', { name: 'All records' }),
+        ).toHaveAttribute('aria-disabled', 'true');
+      await user.click(await screen.findByRole('option', { name }));
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Pick for ${action.toLowerCase()}`,
+        }),
+      );
+      await user.keyboard('{Escape}');
+    };
+    const picked = { type: 'records', ids: ['o1'] };
+    await choose('View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: '' });
+    await choose('Edit', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+    // Holding the same records as View, it still shows a scope of its own.
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Selected records');
+  });
+
+  it('gives actions that follow View the records chosen for View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: true, ceiling: unrestricted });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(
+      await screen.findByRole('option', { name: 'Selected records' }),
+    );
+    const none = { type: 'records', ids: [] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: none, edit: none });
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    const picked = { type: 'records', ids: ['o1'] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+  });
+});
+
 describe('the role permission editor', () => {
   const orders: PermissionObject = {
     id: 'resource:orders',

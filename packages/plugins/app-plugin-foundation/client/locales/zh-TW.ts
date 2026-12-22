@@ -32,6 +32,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     attention: '需要注意',
     reset: '重設',
   },
+  source: {
+    label: '來源',
+    all: '全部來源',
+    official: '官方',
+    custom: '自訂',
+    'third-party': '第三方',
+  },
   columns: {
     plugin: '外掛',
     version: '版本',

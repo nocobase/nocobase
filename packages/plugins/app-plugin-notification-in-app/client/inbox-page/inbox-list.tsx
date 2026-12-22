@@ -1,5 +1,11 @@
 import { AlertCircleIcon, InboxIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import {
   Alert,
@@ -7,7 +13,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from '../components/ui/alert.js';
-import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import {
   Empty,
@@ -31,6 +36,7 @@ import {
 import { Skeleton } from '../components/ui/skeleton.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
+import { cn } from 'cn';
 import type { InboxCategoryOption } from './categories.js';
 
 import { useInboxFrameText } from './frame.js';
@@ -51,6 +57,10 @@ export interface InboxListQuery {
   readonly isError: boolean;
   readonly error: unknown;
   readonly hasNextPage: boolean;
+  /** The next page's token, which tells a page that loaded from one that failed. */
+  readonly nextPageToken?: string;
+  /** Whether anything is being read, the next page or the pages shown; the next page then waits to load by itself. */
+  readonly isFetching?: boolean;
   readonly isFetchingNextPage: boolean;
   refetch(): unknown;
   fetchNextPage(): unknown;
@@ -103,10 +113,11 @@ const CATEGORY_VALUE = 'category:';
 
 /**
  * The inbox's list column. At its top, the views as tabs — Pending with the count of what waits on the viewer (the
- * header badge's number), Unread with the unread count, and All — then one type filter beside the `footer` slot: every
+ * header badge's number), Unread with the unread count, and All — and, at the end of the same row, one type filter
+ * beside the `footer` slot: every
  * type, the registry's categories, then the notification categories with their unread counts. The filter is left out
  * while it would offer every type alone. Below, the items in groups: the feeds' sections, each entry category's group with each collection's group after the
- * category it follows, and "load more". To do lists only what still waits; its kind filter offers only the waiting
+ * category it follows; scrolling near the end loads the next page, with "load more" as the fallback. To do lists only what still waits; its kind filter offers only the waiting
  * categories and the collections offered there. A collection selected by the kind filter lists its own records in
  * place of the items. The keyboard hint sits at the bottom.
  */
@@ -133,6 +144,7 @@ export function InboxList({
   idPrefix = 'nocobase-inbox',
 }: InboxListProps): ReactElement {
   const { t } = useInboxFrameText();
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const categories = categoriesOfRegistry(useInboxRegistry());
   const { view, kind } = filter;
   const shown = shownGroups(filter, groups, categories);
@@ -274,7 +286,8 @@ export function InboxList({
         ))}
       </div>
     );
-  else if (empty)
+  // With pages left the list goes on loading instead: what the filter shows may be further down.
+  else if (empty && !query.hasNextPage)
     content =
       kind === 'all' && !filter.category ? (
         <ListEmpty
@@ -315,7 +328,7 @@ export function InboxList({
       );
   else
     content = (
-      <div className='space-y-5'>
+      <div className='space-y-3'>
         {showFeeds ? feeds : null}
         {shown.map(({ category, entries }) => {
           const heading = `${idPrefix}-group-${category.id}`;
@@ -330,7 +343,8 @@ export function InboxList({
                 <section aria-labelledby={heading} className='space-y-1'>
                   <h2
                     id={heading}
-                    className='flex items-center gap-2 px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase'
+                    // Past the card's border, so it lines up with the cards' icons.
+                    className='flex items-center gap-2 px-[calc(var(--spacing)*3+1px)] text-xs font-medium tracking-wider text-muted-foreground uppercase'
                   >
                     {category.title(t)}
                     {/* What still waits, as To do counts it; handled items stay listed in All but are not counted. */}
@@ -361,27 +375,22 @@ export function InboxList({
         })}
         {after(null)}
         {query.hasNextPage ? (
-          <div className='flex justify-center pt-1'>
-            <Button
-              variant='ghost'
-              size='sm'
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              {query.isFetchingNextPage ? (
-                <Spinner data-icon='inline-start' />
-              ) : null}
-              {t('inbox.loadMore', { defaultValue: 'Load more' })}
-            </Button>
-          </div>
+          <LoadMore
+            key={`${view}:${kind}:${filter.category ?? ''}`}
+            query={query}
+            root={scrollerRef}
+            label={t('inbox.loadMore', { defaultValue: 'Load more' })}
+          />
         ) : null}
       </div>
     );
 
   return (
     <>
-      <div className='shrink-0 space-y-2 border-b px-3 py-2.5'>
+      {/* One row; the filter moves below the tabs where long labels leave it no room, such as in German on a phone. */}
+      <div className='flex shrink-0 flex-wrap items-center justify-end gap-x-3 border-b bg-card pr-2 pl-5'>
         <Tabs
+          className='flex-[1_0_auto]'
           value={view}
           onValueChange={(next: InboxView) =>
             onFilter({
@@ -393,7 +402,8 @@ export function InboxList({
         >
           <TabsList
             variant='line'
-            className='w-full'
+            // The row's own border is the one line; the open tab's underline sits on it.
+            className='w-full border-b-0!'
             aria-label={t('inbox.filters', { defaultValue: 'Inbox filters' })}
             data-testid={`${idPrefix}-views`}
           >
@@ -401,21 +411,20 @@ export function InboxList({
               <TabsTrigger key={item.view} value={item.view}>
                 {item.label}
                 {item.count !== undefined ? (
-                  <Badge
-                    data-size='sm'
-                    variant={item.view === 'todo' ? 'outline' : 'secondary'}
-                    className='h-4 px-1.5 tabular-nums'
+                  // As the navigation menu counts: a plain span, since applications restyle every badge.
+                  <span
+                    className='inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-foreground/8 px-1.5 text-xs font-medium text-foreground tabular-nums dark:bg-foreground/15'
                     aria-label={item.countLabel}
                   >
                     {item.count}
-                  </Badge>
+                  </span>
                 ) : null}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
         {showTypeFilter || footer ? (
-          <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex shrink-0 items-center gap-2 py-1'>
             {showTypeFilter ? (
               <Select
                 items={typeOptions}
@@ -433,7 +442,7 @@ export function InboxList({
               >
                 <SelectTrigger
                   size='sm'
-                  className='w-40'
+                  className='w-auto max-w-36 border-transparent text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted'
                   aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
                 >
                   <SelectValue />
@@ -458,7 +467,14 @@ export function InboxList({
                             key={category.key}
                             value={CATEGORY_VALUE + category.key}
                           >
-                            <span className='flex w-full items-center justify-between gap-3'>
+                            <span
+                              className={cn(
+                                'flex flex-1 items-center justify-between gap-3',
+                                // Only the selected option needs the room its check takes.
+                                typeValue !== CATEGORY_VALUE + category.key &&
+                                  '-mr-6',
+                              )}
+                            >
                               <span>{category.label}</span>
                               {category.unread > 0 ? (
                                 <span
@@ -466,7 +482,7 @@ export function InboxList({
                                     count: category.unread,
                                     defaultValue: '{{count}} unread',
                                   })}
-                                  className='text-xs text-muted-foreground tabular-nums'
+                                  className='text-xs text-muted-foreground'
                                 >
                                   {category.unread}
                                 </span>
@@ -479,14 +495,19 @@ export function InboxList({
                   ) : null}
                 </SelectContent>
               </Select>
-            ) : (
-              <span />
-            )}
+            ) : null}
             {footer}
           </div>
         ) : null}
       </div>
-      <div className='min-h-0 flex-1 overflow-y-auto px-2 py-3'>{content}</div>
+      {/* The scrollbar's room is always kept, and counted in the right padding, so the cards sit evenly. On iOS, whose
+          scrollbars take no room, the padding makes up for it. */}
+      <div
+        ref={scrollerRef}
+        className='min-h-0 flex-1 overflow-y-auto py-3 pr-0.5 pl-2 [scrollbar-gutter:stable] supports-[-webkit-touch-callout:none]:pr-2'
+      >
+        {content}
+      </div>
       <p className='hidden shrink-0 items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground lg:flex'>
         <span className='inline-flex items-center gap-1'>
           <Kbd>J</Kbd>
@@ -499,6 +520,60 @@ export function InboxList({
         </span>
       </p>
     </>
+  );
+}
+
+/**
+ * Loads the next page once the list's end comes near, and again after each page until the list is filled or everything
+ * is loaded, whether or not a page adds anything the filter shows. A page that fails is not asked for again by itself:
+ * the button retries it, and loading goes on from there.
+ */
+function LoadMore({
+  query,
+  root,
+  label,
+}: {
+  readonly query: InboxListQuery;
+  readonly root: RefObject<HTMLElement | null>;
+  readonly label: string;
+}): ReactElement {
+  const endRef = useRef<HTMLDivElement>(null);
+  // The page last asked for: still the next one afterwards when it failed.
+  const askedRef = useRef<string | null | undefined>(null);
+  const queryRef = useRef(query);
+  useEffect(() => {
+    queryRef.current = query;
+  });
+  const idle = !query.isFetching && !query.isFetchingNextPage;
+  const next = query.nextPageToken;
+  useEffect(() => {
+    // Observing anew after each page reports the end again when it is still in view.
+    if (!idle || !endRef.current || typeof IntersectionObserver === 'undefined')
+      return;
+    const observer = new IntersectionObserver(
+      (records) => {
+        if (!records.some((record) => record.isIntersecting)) return;
+        if (askedRef.current === next) return;
+        askedRef.current = next;
+        void queryRef.current.fetchNextPage();
+      },
+      { root: root.current, rootMargin: '0px 0px 200px 0px' },
+    );
+    observer.observe(endRef.current);
+    return () => observer.disconnect();
+  }, [idle, next, root]);
+  return (
+    <div ref={endRef} className='flex justify-center pt-1'>
+      <Button
+        variant='ghost'
+        size='sm'
+        disabled={query.isFetchingNextPage}
+        onClick={() => void query.fetchNextPage()}
+      >
+        {query.isFetchingNextPage ? <Spinner data-icon='inline-start' /> : null}
+        {label}
+      </Button>
+    </div>
   );
 }
 

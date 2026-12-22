@@ -181,6 +181,7 @@ export function useInboxActions(): InboxActions {
     queryClient.invalidateQueries({ queryKey: inboxKeys.all });
 
   const mark = useMutation({
+    mutationKey: inboxKeys.mark,
     mutationFn: ({
       id,
       action,

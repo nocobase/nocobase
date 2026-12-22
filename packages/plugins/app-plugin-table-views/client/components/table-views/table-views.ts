@@ -2,6 +2,7 @@ import {
   ApiClientError,
   useApiClient,
   useSubmission,
+  type ApiClient,
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -23,6 +24,7 @@ import { useSearchParams } from 'react-router';
 
 import { toCsv } from '../../lib/csv.js';
 import { TABLE_VIEWS_NS } from '../../locales/namespace.js';
+import { settingsWritesOf, type SettingsWrite } from './settings-writes.js';
 import { TableSettingsToolbar } from './toolbar.js';
 
 import {
@@ -125,46 +127,56 @@ export function listQuery(path: string, request: TableViewRequest): string {
   return `${path}${path.includes('?') ? '&' : '?'}${params.toString()}`;
 }
 
+/** The store of each API client: every list of the application shares it, and so the settings it already read. */
+const apiStores = new WeakMap<ApiClient, TableViewStore>();
+
 /** The application's store, through the signed-in API client. */
 export function useApiTableViewStore(): TableViewStore {
   const api = useApiClient();
-  return useMemo<TableViewStore>(() => {
-    const write = async <T>(
-      path: string,
-      method: 'PUT' | 'DELETE',
-      { key, signal }: TableViewWrite,
-      json?: unknown,
-    ) =>
+  let store = apiStores.get(api);
+  if (!store) {
+    store = createApiTableViewStore(api);
+    apiStores.set(api, store);
+  }
+  return store;
+}
+
+function createApiTableViewStore(api: ApiClient): TableViewStore {
+  const write = async <T>(
+    path: string,
+    method: 'PUT' | 'DELETE',
+    { key, signal }: TableViewWrite,
+    json?: unknown,
+  ) =>
+    (
+      await api.request<{ data: T }>({
+        path,
+        method,
+        headers: { 'Idempotency-Key': key },
+        ...(signal ? { signal } : {}),
+        ...(json === undefined ? {} : { json }),
+      })
+    ).data;
+  const query = (path: string, table: string) =>
+    `${path}?table=${encodeURIComponent(table)}`;
+  return {
+    settings: async (table) =>
       (
-        await api.request<{ data: T }>({
-          path,
-          method,
-          headers: { 'Idempotency-Key': key },
-          ...(signal ? { signal } : {}),
-          ...(json === undefined ? {} : { json }),
+        await api.request<{ data: TableViewSettings }>({
+          path: query('tableViewSettings', table),
         })
-      ).data;
-    const query = (path: string, table: string) =>
-      `${path}?table=${encodeURIComponent(table)}`;
-    return {
-      settings: async (table) =>
-        (
-          await api.request<{ data: TableViewSettings }>({
-            path: query('tableViewSettings', table),
-          })
-        ).data,
-      saveSettings: (table, config, op) =>
-        write('tableViewSettings', 'PUT', op, { table, config }),
-      resetSettings: (table, op) =>
-        write(query('tableViewSettings', table), 'DELETE', op),
-      saveDefault: (table, config, op) =>
-        write('tableViewDefaults', 'PUT', op, { table, config }),
-      resetDefault: (table, op) =>
-        write(query('tableViewDefaults', table), 'DELETE', op),
-      page: (path, request) =>
-        api.request<TableViewPage>({ path: listQuery(path, request) }),
-    };
-  }, [api]);
+      ).data,
+    saveSettings: (table, config, op) =>
+      write('tableViewSettings', 'PUT', op, { table, config }),
+    resetSettings: (table, op) =>
+      write(query('tableViewSettings', table), 'DELETE', op),
+    saveDefault: (table, config, op) =>
+      write('tableViewDefaults', 'PUT', op, { table, config }),
+    resetDefault: (table, op) =>
+      write(query('tableViewDefaults', table), 'DELETE', op),
+    page: (path, request) =>
+      api.request<TableViewPage>({ path: listQuery(path, request) }),
+  };
 }
 
 /** Rows per export request. */
@@ -468,8 +480,27 @@ export function useTableViewsWith<TData>(
   const { t } = useTranslation(TABLE_VIEWS_NS);
   const [params, setParams] = useSearchParams();
   const cacheKey = `${identity}:${source.key}`;
-  const [settings, setSettings] = useState<TableViewSettings | undefined>(() =>
-    settingsCacheOf(store).get(cacheKey),
+  const writes = settingsWritesOf(store, cacheKey);
+  const [settings, setSettings] = useState<TableViewSettings | undefined>(
+    () => {
+      const cached = settingsCacheOf(store).get(cacheKey);
+      const config = writes.config;
+      // A list opened again while its last change is still being stored starts from that change.
+      return cached && config !== undefined
+        ? {
+            ...cached,
+            personal: config && {
+              id: '',
+              tableKey: source.key,
+              scope: 'personal',
+              ownerId: identity,
+              updatedAt: '',
+              ...cached.personal,
+              config,
+            },
+          }
+        : cached;
+    },
   );
   const updateSettings = useCallback(
     (
@@ -478,12 +509,14 @@ export function useTableViewsWith<TData>(
         | ((
             old: TableViewSettings | undefined,
           ) => TableViewSettings | undefined),
-    ) =>
-      setSettings((old) => {
-        const value = typeof next === 'function' ? next(old) : next;
-        if (value) settingsCacheOf(store).set(cacheKey, value);
-        return value;
-      }),
+    ) => {
+      // Written outside the state updater, which never runs for a save answered after the list was left.
+      const cache = settingsCacheOf(store);
+      const value =
+        typeof next === 'function' ? next(cache.get(cacheKey)) : next;
+      if (value) cache.set(cacheKey, value);
+      setSettings(value);
+    },
     [cacheKey, store],
   );
   const [loadError, setLoadError] = useState<unknown>();
@@ -503,20 +536,25 @@ export function useTableViewsWith<TData>(
 
   useEffect(() => {
     let active = true;
-    store.settings(source.key).then(
-      (data) => {
-        if (!active) return;
-        updateSettings(data);
-        setLoadError(undefined);
-      },
-      (error: unknown) => {
-        if (active) setLoadError(error);
-      },
-    );
+    writes
+      .read(
+        () => store.settings(source.key),
+        () => active,
+      )
+      .then(
+        (data) => {
+          if (!active || !data) return;
+          updateSettings(data);
+          setLoadError(undefined);
+        },
+        (error: unknown) => {
+          if (active) setLoadError(error);
+        },
+      );
     return () => {
       active = false;
     };
-  }, [store, source.key, loads, updateSettings]);
+  }, [store, source.key, loads, updateSettings, writes]);
   const reload = useCallback(() => setLoads((value) => value + 1), []);
 
   const tableDefault = settings?.tableDefault;
@@ -569,16 +607,32 @@ export function useTableViewsWith<TData>(
   const queued = useRef<TableViewConfig>(undefined);
   const failed = useRef<TableViewConfig>(undefined);
   const inFlight = useRef(false);
+  // This list's unsaved change, from the edit until nothing is left to save.
+  const unsaved = useRef<SettingsWrite>(undefined);
+  const finishUnsaved = () => {
+    unsaved.current?.finish();
+    unsaved.current = undefined;
+  };
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const flushRef = useRef<() => Promise<void>>(async () => {});
   // The flush reads this render's store and table; refreshed after every render, called only from timers and events.
   const flush = async () => {
-    if (inFlight.current) return;
-    const config = failed.current ?? queued.current;
-    if (!config) return;
+    if (inFlight.current || !(failed.current ?? queued.current)) return;
     inFlight.current = true;
     setSaveState('saving');
+    unsaved.current ??= writes.begin(queued.current ?? failed.current);
+    // An earlier visit to this list may still be saving; this newer change must be stored after it.
+    if (writes.before(unsaved.current).length)
+      await writes.earlier(unsaved.current);
+    const config = failed.current ?? queued.current;
+    if (!config) {
+      inFlight.current = false;
+      finishUnsaved();
+      return;
+    }
     try {
+      // Without a failed save of its own, a key kept here is an earlier visit's, whose settings this save replaces.
+      if (!failed.current) saving.acknowledgeOutcome('not-committed');
       const view = await saving.run(
         { table: source.key, config },
         (key, signal, input) =>
@@ -612,24 +666,31 @@ export function useTableViewsWith<TData>(
       setSaveError(error);
       setSaveState('failed');
       inFlight.current = false;
+      finishUnsaved();
       return;
     }
     inFlight.current = false;
     if (queued.current) void flushRef.current();
+    else finishUnsaved();
   };
+  // `updateParams` changes the URL its render saw; a write that waited its turn needs the one shown by then.
+  const updateParamsRef = useRef(updateParams);
   useEffect(() => {
     flushRef.current = flush;
+    updateParamsRef.current = updateParams;
   });
   // Leaving the table with a change still waiting saves it at once rather than dropping it.
-  useEffect(
-    () => () => {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timer.current === undefined) return;
       clearTimeout(timer.current);
       timer.current = undefined;
       void flushRef.current();
-    },
-    [],
-  );
+    };
+  }, []);
   const retrySave = useCallback(() => void flushRef.current(), []);
 
   const setDraft = useCallback(
@@ -643,6 +704,8 @@ export function useTableViewsWith<TData>(
         updateParams((params) => params.delete('page'));
       if (!canCustomize) return;
       queued.current = next;
+      unsaved.current ??= writes.begin();
+      unsaved.current.config = next;
       // "Saved" describes the newest change only: until it is confirmed the state is "saving".
       setSaveState('saving');
       clearTimeout(timer.current);
@@ -651,47 +714,76 @@ export function useTableViewsWith<TData>(
         void flushRef.current();
       }, SAVE_DELAY_MS);
     },
-    [saved, draft, updateParams, canCustomize],
+    [saved, draft, updateParams, canCustomize, writes],
   );
 
-  const afterReplace = () => {
+  /** Drops a change that has not been sent; one being sent ends on its own. */
+  const cancelQueued = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
     queued.current = undefined;
+    if (!inFlight.current) finishUnsaved();
+  };
+  const afterReplace = () => {
+    cancelQueued();
     failed.current = undefined;
     setLocal(undefined);
     setSaveError(undefined);
     setSaveState('idle');
     setRevision((value) => value + 1);
-    updateParams((params) => params.delete('page'));
+    // The URL belongs to another page once the list was left while this waited its turn.
+    if (mounted.current)
+      updateParamsRef.current((params) => params.delete('page'));
   };
-  const resetToDefault = async () => {
-    const cleared = await resetting.run(
-      { table: source.key },
-      (key, signal, input) => store.resetSettings(input.table, { key, signal }),
-    );
-    if (cleared === undefined) return;
-    updateSettings((old) => (old ? { ...old, personal: null } : old));
-    afterReplace();
+  const resetToDefault = () => {
+    const cancelled = queued.current !== undefined;
+    cancelQueued();
+    return writes.track(async () => {
+      try {
+        // A key kept here may be an earlier visit's reset; answered from its receipt, this one would clear nothing.
+        resetting.acknowledgeOutcome('not-committed');
+        const cleared = await resetting.run(
+          { table: source.key },
+          (key, signal, input) =>
+            store.resetSettings(input.table, { key, signal }),
+        );
+        if (cleared === undefined) return;
+        updateSettings((old) => (old ? { ...old, personal: null } : old));
+        afterReplace();
+      } catch (error) {
+        // The cancelled change will not be saved any more, so the list goes back to what is stored.
+        if (cancelled && !queued.current) {
+          setLocal(undefined);
+          setSaveState('idle');
+        }
+        throw error;
+      }
+    }, null);
   };
-  const setEveryoneDefault = async () => {
-    const view = await publishing.run(
-      { table: source.key, config: storable(draft) },
-      (key, signal, input) =>
-        store.saveDefault(input.table, input.config, { key, signal }),
-    );
-    if (!view) return;
-    updateSettings((old) => (old ? { ...old, tableDefault: view } : old));
+  const setEveryoneDefault = () => {
+    const config = storable(draft);
+    return writes.track(async () => {
+      const view = await publishing.run(
+        { table: source.key, config },
+        (key, signal, input) =>
+          store.saveDefault(input.table, input.config, { key, signal }),
+      );
+      if (!view) return;
+      updateSettings((old) => (old ? { ...old, tableDefault: view } : old));
+    });
   };
-  const restoreOwnDefault = async () => {
-    const removed = await restoring.run(
-      { table: source.key },
-      (key, signal, input) => store.resetDefault(input.table, { key, signal }),
-    );
-    if (removed === undefined) return;
-    updateSettings((old) => (old ? { ...old, tableDefault: null } : old));
-    if (!settings?.personal) afterReplace();
-  };
+  const restoreOwnDefault = () =>
+    writes.track(async () => {
+      const removed = await restoring.run(
+        { table: source.key },
+        (key, signal, input) =>
+          store.resetDefault(input.table, { key, signal }),
+      );
+      if (removed === undefined) return;
+      updateSettings((old) => (old ? { ...old, tableDefault: null } : old));
+      // Read now: a change saved while this waited gives the person settings of their own.
+      if (!settingsCacheOf(store).get(cacheKey)?.personal) afterReplace();
+    });
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<TableSettingsTab>('columns');

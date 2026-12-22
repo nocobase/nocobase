@@ -37,6 +37,13 @@ const ruRU: LocaleResource<typeof enUS> = {
     attention: 'Требуют внимания',
     reset: 'Сбросить',
   },
+  source: {
+    label: 'Источник',
+    all: 'Все источники',
+    official: 'Официальный',
+    custom: 'Собственный',
+    'third-party': 'Сторонний',
+  },
   columns: {
     plugin: 'Плагин',
     version: 'Версия',
