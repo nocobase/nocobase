@@ -293,7 +293,7 @@
     "hono": "catalog:",
     "imapflow": "^2.2.9",
     "mailparser": "^3.9.24",
-    "nodemailer": "^10.1.4",
+    "nodemailer": "^10.6.9",
     "zod": "catalog:"
   },
   "devDependencies": {
