@@ -74,6 +74,30 @@ function oidcEndpointsMissing(
   return !entry.discoveryUrl && (!entry.authorizationUrl || !entry.tokenUrl);
 }
 
+const OIDC_URL_FIELDS = [
+  'discoveryUrl',
+  'authorizationUrl',
+  'tokenUrl',
+  'userInfoUrl',
+] as const;
+
+/** Why a value cannot be an endpoint of an identity provider, or `null`. The browser is sent to some of them. */
+function endpointProblem(value: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  return url?.protocol === 'https:' || url?.protocol === 'http:'
+    ? null
+    : 'must be a complete http or https URL.';
+}
+
+function isTextList(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === 'string' && item.trim() !== '')
+  );
+}
+
+const TEXT_LIST_MESSAGE = 'must be a list of non-empty texts.';
+
 /** The rules a type shares with its configuration variant, so both report the same conflicts. */
 const socialRules: Pick<
   AuthenticatorType<SocialEntry>,
@@ -119,6 +143,10 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
           description:
             'The command-line clients that may ask for a sign-in; nocobase-cli unless set.',
         },
+      },
+      validate(entry, context) {
+        if (Array.isArray(entry.clientIds) && !isTextList(entry.clientIds))
+          context.error('clientIds', TEXT_LIST_MESSAGE);
       },
     }),
     variant({ type: 'bearer' }),
@@ -168,6 +196,15 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
       validate(entry, context) {
         if (oidcEndpointsMissing(entry))
           context.error('discoveryUrl', OIDC_ENDPOINTS_MESSAGE);
+        for (const field of OIDC_URL_FIELDS) {
+          const value: unknown = entry[field];
+          // A value of another type is reported by the field itself.
+          const problem =
+            typeof value === 'string' && value ? endpointProblem(value) : null;
+          if (problem) context.error(field, problem);
+        }
+        if (Array.isArray(entry.scopes) && !isTextList(entry.scopes))
+          context.error('scopes', TEXT_LIST_MESSAGE);
       },
     }),
   ];
@@ -178,20 +215,25 @@ export function registerBuiltinAuthenticators(
 ): void {
   registry.register<UsernameEntry>({
     type: 'username',
-    build: (entry) => ({
-      plugins: [
-        username({
-          displayUsername: entry.displayUsername ?? false,
-        }),
-      ],
-    }),
+    build(entry) {
+      checkTypes(entry, { displayUsername: 'boolean' });
+      return {
+        plugins: [
+          username({ displayUsername: entry.displayUsername ?? false }),
+        ],
+      };
+    },
   });
   registry.register<DeviceEntry>({
     type: 'device-authorization',
     build(entry) {
+      checkTypes(entry, {
+        verificationUri: 'string',
+        expiresIn: 'string',
+        interval: 'string',
+        clientIds: 'texts',
+      });
       const allowed = entry.clientIds ?? ['nocobase-cli'];
-      if (!Array.isArray(allowed))
-        throw new Error('clientIds must be a list of client ids.');
       return {
         plugins: [
           deviceAuthorization({
@@ -213,6 +255,7 @@ export function registerBuiltinAuthenticators(
     identityFields: ['provider', 'clientId'],
     build(entry) {
       requireText(entry, 'provider', 'clientId', 'clientSecret');
+      checkTypes(entry, { tenantId: 'string' });
       checkSignUp(entry.signUp);
       if (!SOCIAL_PROVIDERS.some((provider) => provider === entry.provider))
         throw new Error(
@@ -238,17 +281,22 @@ export function registerBuiltinAuthenticators(
     identityFields: ['discoveryUrl', 'authorizationUrl', 'clientId'],
     build(entry, { name }) {
       requireText(entry, 'clientId', 'clientSecret');
+      checkTypes(entry, {
+        discoveryUrl: 'string',
+        authorizationUrl: 'string',
+        tokenUrl: 'string',
+        userInfoUrl: 'string',
+        scopes: 'texts',
+        pkce: 'boolean',
+      });
       checkSignUp(entry.signUp);
       if (oidcEndpointsMissing(entry)) throw new Error(OIDC_ENDPOINTS_MESSAGE);
       const { discoveryUrl, authorizationUrl, tokenUrl, userInfoUrl } = entry;
-      for (const [field, url] of Object.entries({
-        discoveryUrl,
-        authorizationUrl,
-        tokenUrl,
-        userInfoUrl,
-      }))
-        if (url && !URL.canParse(url))
-          throw new Error(`${field} must be a complete URL.`);
+      for (const field of OIDC_URL_FIELDS) {
+        const value = entry[field];
+        const problem = value ? endpointProblem(value) : null;
+        if (problem) throw new Error(`${field} ${problem}`);
+      }
       return {
         oauth: {
           providerId: name,
@@ -277,6 +325,26 @@ function requireText(
     return typeof value !== 'string' || !value.trim();
   });
   if (missing.length) throw new Error(`${missing.join(', ')} must be set.`);
+}
+
+/**
+ * Refuses an optional setting of the wrong type. The configuration only warns about one, so that a broken entry does not
+ * stop the application, and a value such as `pkce: "false"` would otherwise take effect as its opposite.
+ */
+function checkTypes(
+  entry: AuthenticatorEntry,
+  fields: Readonly<Record<string, 'string' | 'boolean' | 'texts'>>,
+): void {
+  for (const [field, type] of Object.entries(fields)) {
+    const value = entry[field];
+    if (value === undefined || value === null) continue;
+    if (type === 'texts') {
+      if (!isTextList(value)) throw new Error(`${field} ${TEXT_LIST_MESSAGE}`);
+    } else if (typeof value !== type)
+      throw new Error(
+        `${field} must be ${type === 'boolean' ? 'true or false' : 'a text'}.`,
+      );
+  }
 }
 
 /** Read strictly: an unknown value must not fall back to creating users. */

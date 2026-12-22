@@ -181,6 +181,50 @@ describe('compiled authenticators', () => {
     ]);
   });
 
+  it('leaves out an entry with a setting of the wrong type instead of misreading it', () => {
+    const endpoints = {
+      authorizationUrl: 'https://idp.example.com/authorize',
+      tokenUrl: 'https://idp.example.com/token',
+    };
+    const cases: [string, Record<string, unknown>][] = [
+      ['displayUsername', { type: 'username', displayUsername: 'false' }],
+      ['clientIds', { type: 'device-authorization', clientIds: 'my-cli' }],
+      ['clientIds', { type: 'device-authorization', clientIds: ['cli', 1] }],
+      ['expiresIn', { type: 'device-authorization', expiresIn: 600 }],
+      ['tenantId', { ...github, provider: 'microsoft', tenantId: 7 }],
+      ['scopes', { ...okta, scopes: 'openid' }],
+      ['scopes', { ...okta, scopes: ['openid', ''] }],
+      ['pkce', { ...okta, pkce: 'false' }],
+      ['discoveryUrl', { ...okta, discoveryUrl: ['https://idp.example.com'] }],
+      ['discoveryUrl', { ...okta, discoveryUrl: 'file:///etc/passwd' }],
+      ['discoveryUrl', { ...okta, discoveryUrl: 'idp.example.com' }],
+      [
+        'authorizationUrl',
+        { ...okta, ...endpoints, authorizationUrl: 'javascript:alert(1)' },
+      ],
+      ['tokenUrl', { ...okta, ...endpoints, tokenUrl: 'data:,token' }],
+      ['userInfoUrl', { ...okta, userInfoUrl: 'ftp://idp.example.com/me' }],
+    ];
+    for (const [field, entry] of cases) {
+      const { snapshot, merged } = compile({
+        broken: entry,
+        bearer: { type: 'bearer' },
+      });
+      expect(snapshot.entries.get('broken')).toMatchObject({
+        status: 'error',
+        diagnostic: expect.stringMatching(new RegExp(`^${field} must be `)),
+      });
+      expect(merged.plugins?.map(({ id }) => id)).toEqual(['bearer']);
+    }
+    expect(
+      status(
+        compile({
+          local: { ...okta, discoveryUrl: 'http://127.0.0.1:8080/x' },
+        }),
+      ),
+    ).toEqual({ local: 'active' });
+  });
+
   it('keeps the first of two conflicting entries', () => {
     const result = compile({
       bearer: { type: 'bearer' },
@@ -367,6 +411,15 @@ describe('the configuration of authenticators', () => {
       two: { ...github, provider: 'google' },
       three: { ...github, provider: 'google', enabled: false },
       plain: { type: 'plain' },
+      urls: {
+        ...okta,
+        discoveryUrl: 'idp.example.com',
+        authorizationUrl: 'javascript:alert(1)',
+        tokenUrl: 'file:///token',
+        userInfoUrl: 'data:,me',
+        scopes: ['openid', 1],
+      },
+      device: { type: 'device-authorization', clientIds: [''] },
     });
     const issues = (await config.validate()).filter(
       ({ level }) => level === 'error',
@@ -382,6 +435,17 @@ describe('the configuration of authenticators', () => {
       'auth.authenticators.two':
         'Social provider "google" can only be enabled once.',
       'auth.authenticators.plain.appId': 'is required.',
+      ...Object.fromEntries(
+        ['discoveryUrl', 'authorizationUrl', 'tokenUrl', 'userInfoUrl'].map(
+          (field) => [
+            `auth.authenticators.urls.${field}`,
+            'must be a complete http or https URL.',
+          ],
+        ),
+      ),
+      'auth.authenticators.urls.scopes': 'must be a list of non-empty texts.',
+      'auth.authenticators.device.clientIds':
+        'must be a list of non-empty texts.',
     });
     expect(JSON.stringify(issues)).not.toContain(SECRET);
   });
@@ -401,6 +465,9 @@ describe('the configuration of authenticators', () => {
     await set('auth.emailAndPassword.disableSignUp', true);
     await expect(
       set('auth.authenticators.again', { type: 'username' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    await expect(
+      set('auth.authenticators.okta.discoveryUrl', 'javascript:alert(1)'),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
     await set('auth.authenticators.okta.enabled', false);
     expect(config.get('auth.authenticators.okta.enabled')).toBe(false);

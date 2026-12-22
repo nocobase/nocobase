@@ -43,6 +43,7 @@ import { createAuthEndpoint } from 'better-auth/api';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { defineAuthenticatorVariant } from '../../authenticators/conflicts.js';
+import type { AuthenticatorEntry } from '../../authenticators/types.js';
 import { defineAuthConfig } from '../../config.js';
 import authentication from '../../plugin.js';
 import { authenticationSettingsServiceToken } from '../../settings-service.js';
@@ -68,6 +69,18 @@ const ping = (): BetterAuthPlugin => ({
   },
 });
 
+interface PingEntry extends AuthenticatorEntry {
+  readonly refused?: boolean;
+}
+
+/** A plugin that compiles, and that Better Auth fails to start with. */
+const unusable = (): BetterAuthPlugin => ({
+  id: 'ping',
+  get middlewares(): never {
+    throw new Error('Better Auth cannot use this plugin.');
+  },
+});
+
 /** Another plugin's authenticator type, registered at boot wherever the plugin stands in the application's list. */
 class PingProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name = PING;
@@ -78,7 +91,10 @@ class PingProvider extends ServiceProvider<AppPluginApplication> {
     this.app.container.resolve(authenticationToken);
     this.release = this.app.container
       .resolve(authenticatorTypesToken)
-      .register({ type: 'ping', build: () => ({ plugins: [ping()] }) });
+      .register<PingEntry>({
+        type: 'ping',
+        build: ({ refused }) => ({ plugins: [refused ? unusable() : ping()] }),
+      });
     return Promise.resolve();
   }
 
@@ -112,7 +128,12 @@ function testPlugins(directory: string) {
     ping: defineServerPlugin({
       baseDir: baseDir(PING),
       packageName: PING,
-      configVariants: [defineAuthenticatorVariant({ type: 'ping' })],
+      configVariants: [
+        defineAuthenticatorVariant({
+          type: 'ping',
+          fields: { refused: { type: 'boolean', writable: true } },
+        }),
+      ],
       serviceProviders: [PingProvider],
     }),
     deviceCodes: defineServerPlugin({
@@ -425,6 +446,33 @@ describe('authenticators of a running application', () => {
       path: 'auth.authenticators.keycloak',
       source: 'store',
     });
+  });
+
+  it('keeps describing the running sign-in methods when Better Auth refuses a change', async () => {
+    const device = async () =>
+      (
+        await first.app.container
+          .resolve(authenticationSettingsServiceToken)
+          .read()
+      ).methods.find(({ id }) => id === 'device');
+    const code = async () =>
+      (await post(first.app, '/device/code', { client_id: 'another-cli' }))
+        .status;
+    const before = await device();
+    expect(before).toMatchObject({ status: 'enabled' });
+    await save({ 'device.enabled': false, 'ping.refused': true }).catch(
+      () => undefined,
+    );
+    expect(first.config.get('auth.authenticators.device.enabled')).toBe(false);
+    expect(await code()).toBe(200);
+    expect(await pong(first.app)).toBe(200);
+    expect(await device()).toEqual(before);
+
+    await save({ 'ping.refused': false });
+    expect(await code()).toBe(404);
+    expect(await pong(first.app)).toBe(200);
+    expect(await device()).toMatchObject({ status: 'notConfigured' });
+    await save({ 'device.enabled': true });
   });
 
   it('follows a type that is removed and leaves the other methods alone', async () => {

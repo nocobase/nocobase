@@ -103,6 +103,13 @@ export type AuthenticationProviderApplication<
   TConfig extends AuthenticationProviderConfig = AuthenticationProviderConfig,
 > = AppPluginApplication<TConfig>;
 
+/** What Better Auth is built with, and what is true of the running instance once it has accepted that. */
+interface AuthenticationBuild {
+  readonly options: CreateAuthenticationOptions;
+  readonly authenticators: AuthenticatorCompileSnapshot;
+  readonly sender: string;
+}
+
 export class AuthenticationProvider<
   TConfig extends AuthenticationProviderConfig = AuthenticationProviderConfig,
   TApplication extends AuthenticationProviderApplication<TConfig> =
@@ -180,7 +187,19 @@ export class AuthenticationProvider<
     if (!running || !this.liveSender) return;
     const state = JSON.stringify(this.liveSender.refresh());
     if (!force && state === this.builtWith) return;
-    running.reconfigure(this.authenticationOptions(this.app.container));
+    const build = this.prepareBuild(this.app.container);
+    running.reconfigure(build.options);
+    this.commit(build);
+  }
+
+  /**
+   * Records what Better Auth now runs with. Called only after it accepted the options: when it refuses them it keeps
+   * the previous ones, which the recorded state then still describes.
+   */
+  private commit({ authenticators, sender }: AuthenticationBuild): void {
+    this.authenticators = authenticators;
+    this.builtWith = sender;
+    this.reportAuthenticatorProblems(authenticators);
   }
 
   public override register(): void {
@@ -381,7 +400,9 @@ export class AuthenticationProvider<
           'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
         );
     }
-    const auth = createAuthentication(this.authenticationOptions(container));
+    const build = this.prepareBuild(container);
+    const auth = createAuthentication(build.options);
+    this.commit(build);
     const originalAuthHandler = auth.handler.bind(auth);
     auth.handler = (
       request: Request,
@@ -446,12 +467,9 @@ export class AuthenticationProvider<
   }
 
   /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
-  private authenticationOptions(
-    container: ServiceResolver,
-  ): CreateAuthenticationOptions {
+  private prepareBuild(container: ServiceResolver): AuthenticationBuild {
     const sender = this.resetSender();
     const selected = sender.refresh();
-    this.builtWith = JSON.stringify(selected);
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
     const {
@@ -488,9 +506,7 @@ export class AuthenticationProvider<
     const logger = container.has(loggingToken)
       ? container.resolve(loggingToken).getLogger('auth')
       : undefined;
-    this.authenticators = authenticators;
-    this.reportAuthenticatorProblems(authenticators);
-    return {
+    const options: CreateAuthenticationOptions = {
       connection: database?.connection(),
       ...sharedAuthStorage(container),
       // A `username` authenticator that is turned off turns off what is otherwise on by default.
@@ -558,6 +574,7 @@ export class AuthenticationProvider<
         },
       },
     };
+    return { options, authenticators, sender: JSON.stringify(selected) };
   }
 }
 
