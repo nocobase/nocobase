@@ -689,6 +689,7 @@ const koKR: LocaleResource<typeof enUS> = {
       open: '열기',
       readOnly: '이 지식 베이스를 편집할 수 있는 사람이 결정합니다.',
     },
+    breadcrumb: '문서 위치',
   },
   errors: {
     KNOWLEDGE_PROPOSAL_PENDING:
@@ -716,6 +717,21 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_PARENT: '파일 아래에는 항목을 추가할 수 없습니다.',
     KNOWLEDGE_NOT_FAILED:
       '텍스트 추출에 실패한 파일만 다시 추출할 수 있습니다.',
+    INVALID_CONTENT: '본문이 너무 깁니다(최대 200,000자).',
+    INVALID_SUMMARY: '요약이 너무 깁니다(최대 300자).',
+    INVALID_NOTE: '변경 메모가 너무 깁니다(최대 500자).',
+    INVALID_COMMENT: '의견이 너무 깁니다(최대 1,000자).',
+    INVALID_CHUNKING:
+      '제목 수준은 1~3, 길이는 200~8,000자로 지정하고 목표 길이는 상한을 넘지 않게 해 주세요.',
+    UNSUPPORTED_CONTENT_TYPE:
+      '파일을 읽지 못했습니다. 다시 선택한 후 시도해 주세요.',
+    SEMANTIC_SEARCH_UNAVAILABLE:
+      '의미 검색을 사용할 수 없습니다. 인덱스 설정을 확인해 주세요.',
+    INDEXING_DISABLED: '인덱싱이 꺼져 있습니다.',
+    INDEXING_UNAVAILABLE:
+      '인덱싱을 사용할 수 없습니다. 인덱스 설정을 확인해 주세요.',
+    INDEXING_JOBS_UNAVAILABLE:
+      '백그라운드 작업을 사용할 수 없어 인덱싱할 수 없습니다.',
   },
   ui: {
     nav: {

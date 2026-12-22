@@ -73,6 +73,11 @@ const koKR: LocaleResource<typeof enUS> = {
       unavailable: '데모 데이터 없음',
       unavailableHelp:
         '이 애플리케이션에는 데모 데이터 세트가 등록되어 있지 않습니다.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: '작업이 중단되었습니다. 다시 실행해 주세요.',
+        DEMO_DATA_CLEAR_FAILED:
+          '데모 데이터를 모두 지우지 못했습니다. 다시 시도해 완료해 주세요.',
+      },
     },
     visitors: {
       unavailable: '지금 들어갈 수 있는 계정이 없습니다',

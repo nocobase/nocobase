@@ -792,7 +792,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       reveal: 'revelado',
       set: 'definir',
       delete: 'excluído',
-      deliver: 'recebido para uma corrida',
+      deliver: 'recebido para uma execução',
     },
     nameProblems: {
       required: 'Digite um nome.',
@@ -939,7 +939,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   runs: {
     title: 'Registro de execução',
-    empty: 'Ainda não há corridas.',
+    empty: 'Ainda não há execuções.',
     loadFailed: 'Não é possível carregar o log de execução',
     unknownAgent: 'Agente',
     attempt: 'tentativa {{attempt}} de {{max}}',
@@ -956,7 +956,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     noMatch: 'Nenhuma execução corresponde a esses filtros.',
     cancel: 'Parar',
     stopping: 'Parando…',
-    cancelTitle: 'Parar esta corrida?',
+    cancelTitle: 'Parar esta execução?',
     cancelDescription: '{{name}} será parado. O que já mudou fica.',
     cancelRequested: 'Parada solicitada',
     retry: 'Tentar novamente',
@@ -964,7 +964,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     viewBrief: 'Ver prompt completo',
     briefTitle: 'Solicitação completa',
     briefDescription:
-      'O que o Agent foi informado quando esta corrida foi reivindicada pela última vez.',
+      'O que o Agent foi informado quando esta execução foi reivindicada pela última vez.',
     briefOf: 'Tentativa {{attempt}}, reivindicada {{time}}',
     briefUnavailable:
       'Nenhum prompt completo está disponível para esta execução.',
@@ -1045,7 +1045,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   failures: {
     runnerUpgrade:
-      'Interrompido para atualização da máquina de execução; a corrida continuará.',
+      'Interrompido para atualização da máquina de execução; a execução continuará.',
     runnerDiskFull: 'A máquina de execução ficou sem espaço em disco.',
     runnerOfflineBeforeStart:
       'O ambiente de execução ficou off-line antes de iniciar a execução.',
@@ -1054,7 +1054,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     startTimeout: 'O ambiente de execução não iniciou a execução a tempo.',
     cancelled: 'Cancelado.',
     idleTimeout: 'O Agent parou de progredir.',
-    setupFailed: 'A corrida não pôde ser preparada.',
+    setupFailed: 'A execução não pôde ser preparada.',
     cliUnavailable:
       'O ambiente de execução não pôde instalar a CLI do aplicativo.',
     workspaceBusy:
@@ -1323,7 +1323,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'As ferramentas de codificação relatadas. Trabalho para uma ferramenta que está desligada, ou cuja cota está esgotada, não é enviado aqui. Switches e limites são salvos em “Salvar”.',
       version: 'Executor {{version}}',
       runs: 'Execuções recentes',
-      runsEmpty: 'Ainda não há corridas.',
+      runsEmpty: 'Ainda não há execuções.',
       runsTotal: '{{count}} execuções',
       runsPagination: 'Paginação do histórico',
       runsPrevious: 'Anterior',
@@ -1418,7 +1418,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     delete: {
       title: 'Excluir {{name}}?',
       description:
-        'O ambiente de execução revogado é removido da lista. Suas corridas passadas permanecem.',
+        'O ambiente de execução revogado é removido da lista. Suas execuções passadas permanecem.',
       confirm: 'Excluir',
       done: '{{name}} excluído',
     },
@@ -2370,7 +2370,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       subscription: 'Assinatura (não cobrada)',
       subscriptionTag: 'Assinatura',
       subscriptionHint:
-        'Pago por plano mensal: suas corridas não custam nada nos relatórios.',
+        'Pago por plano mensal: suas execuções não custam nada nos relatórios.',
       subscribed: '{{tool}} é cobrado por assinatura.',
       unsubscribed: '{{tool}} é faturado pelos seus preços.',
       seen: 'Modelos vistos em execuções',
@@ -2387,7 +2387,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     attachments: 'Anexos',
     globalMount: 'Anexo global',
     globalMountDescription:
-      'Salva imediatamente. Todas as corridas futuras recebem esta habilidade.',
+      'Salva imediatamente. Todas as execuções futuras recebem esta habilidade.',
     mountSaved: 'Configurações de anexo salvas.',
     mountRetry: 'Não foi possível carregar as configurações. Tentar novamente',
     unavailableTarget: 'Alvo indisponível',
@@ -2547,7 +2547,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       restore: 'Restaurar',
       restoreTitle: 'Restaurar versão {{version}}?',
       restoreDescription:
-        'É salvo novamente como a versão mais recente; os Agents obtêm-no na próxima corrida. Nada se perde: a versão atual fica no histórico.',
+        'É salvo novamente como a versão mais recente; os Agents obtêm-no na próxima execução. Nada se perde: a versão atual fica no histórico.',
       restored: 'Versão {{version}} restaurada como versão {{current}}.',
       binaryFile: '[binário · {{size}} · {{hash}}]',
       executableFile: '[executável]',
@@ -2598,7 +2598,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       missingFeatures: 'Nenhum ambiente de execução suporta {{features}}',
       secretsNotAllowed:
         'Precisa de um ambiente de execução de equipe: {{variables}} é apenas para ambientes de execução de equipe',
-      sameWorkActive: 'Depois da corrida já nele',
+      sameWorkActive: 'Depois da execução já nele',
       concurrencyFull: 'Simultaneidade completa ({{active}}/{{limit}})',
       runnersBusy: 'Os ambientes de execução compatíveis estão cheios',
       toolSlotsFull: 'Slots {{tool}} cheios ({{used}}/{{limit}})',
@@ -2683,7 +2683,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Veja Agents, habilidades e corridas; altere Agents e habilidades, cancele e tente novamente.',
+          'Veja Agents, habilidades e execuções; altere Agents e habilidades, cancele e tente novamente.',
       },
       runners: {
         title: 'Ambientes de execução',

@@ -2,13 +2,11 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAuthFixture } from './support.js';
+import { accountEmail } from '../../account-email.js';
 import { MailExecutions } from '@nocobase/mailer';
 import type { betterAuth } from 'better-auth';
 import * as mailer from '@nocobase/mailer';
-import {
-  defaultPasswordResetEmail,
-  PasswordResetPolicy,
-} from '../../password-reset.js';
+import { PasswordResetPolicy } from '../../password-reset.js';
 import { createAuthMiddleware } from 'better-auth/api';
 
 type Fixture = Awaited<ReturnType<typeof createAuthFixture>>;
@@ -441,8 +439,9 @@ describe('password reset policy', () => {
     },
   );
 
-  it('escapes dynamic HTML while keeping the public non-root reset URL and bilingual text', () => {
-    const message = defaultPasswordResetEmail(
+  it('escapes dynamic HTML while keeping the public non-root reset URL, in the requested language or English', async () => {
+    const message = await accountEmail(
+      'passwordResetEmail',
       {
         user: {
           id: 'synthetic',
@@ -456,12 +455,55 @@ describe('password reset policy', () => {
         url: 'https://public.example.test/main/api/auth/reset-password/synthetic?callbackURL=%2Fmain%2Freset-password&x="test"',
       },
       '<img src=x onerror=alert(1)>',
+      'zh-CN',
     );
     expect(message.html).not.toContain('<img');
     expect(message.html).toContain('&lt;img');
     expect(message.html).toContain('&amp;x=&quot;test&quot;');
-    expect(message.text).toContain('重置密码');
+    expect(message.subject).toContain('重置密码');
+    expect(message.subject).not.toContain('Reset');
     expect(message.text).toContain('https://public.example.test/main/');
+    const fallback = await accountEmail(
+      'passwordResetEmail',
+      { user: { email: 'synthetic@example.test' }, url: 'https://x.test/' },
+      'App',
+      'xx-XX',
+    );
+    expect(fallback.subject).toBe('App — Reset your password');
+  });
+
+  it('writes the built-in emails in the language of the request that caused them', async () => {
+    const send = vi.fn((_message: { subject: string }) =>
+      Promise.resolve({ status: 'accepted' as const, id: 'sent' }),
+    );
+    const fixture = await setup({
+      baseURL: 'https://public.example.test/api/auth',
+      emailAndPassword: { enabled: true, requireEmailVerification: true },
+      passwordReset: { enabled: true },
+      passwordResetServices: { sender: { send } },
+    });
+    const post = (path: string, body: unknown, locale: string) =>
+      fixture.auth.handler(
+        new Request(`https://public.example.test/api/auth/${path}`, {
+          ...json(body),
+          headers: {
+            'content-type': 'application/json',
+            origin: 'https://public.example.test',
+          },
+        }),
+        { locale },
+      );
+    const email = 'alice@example.com';
+    await post(
+      'sign-up/email',
+      { email, name: 'Alice', password: 'original-password' },
+      'ja-JP',
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![0].subject).toContain('メールアドレスの確認');
+    await post('request-password-reset', { email }, 'ru-RU');
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1]![0].subject).toContain('Сброс пароля');
   });
 
   it('does not exceed four custom callbacks when they ignore cancellation', async () => {

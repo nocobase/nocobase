@@ -26,6 +26,7 @@ function register(auth?: AuthConfig, options?: Record<string, unknown>) {
         key === 'api.baseURL' ? 'https://example.com/main/api/' : auth,
     },
     container,
+    runtime: { i18n: { getLocale: () => 'ja-JP' } },
   } as unknown as ClientApplication;
   new AuthenticationServiceProvider(app, {
     packageName: '@nocobase/app-plugin-authentication',
@@ -71,17 +72,24 @@ describe('AuthenticationServiceProvider', () => {
   it('prefers the plugins the application lists and leaves out the types it turns off', () => {
     const own = usernameClient();
     const clientPlugin = vi.fn(() => ({ id: 'example' }));
+    const onRequest = vi.fn();
     const { types, client, pluginIds } = register({
       plugins: [own],
       authenticators: {
         device: { type: 'device-authorization', enabled: false },
         mine: { type: 'example', redirectPath: '/verify' },
       },
-      fetchOptions: { timeout: 1 },
+      fetchOptions: { timeout: 1, onRequest },
     });
     types.register(example(clientPlugin));
     expect(client()).toMatchObject({ fetchOptions: { timeout: 1 } });
     expect(client()).not.toHaveProperty('authenticators');
+    // Requests carry the language of the page, and the application's own hook still runs.
+    const { fetchOptions } = client() as AuthConfig;
+    const request = { headers: new Headers() };
+    void fetchOptions?.onRequest?.(request as never);
+    expect(request.headers.get('accept-language')).toBe('ja-JP');
+    expect(onRequest).toHaveBeenCalledWith(request);
     expect(pluginIds()).toEqual(['username', 'example']);
     expect(client().plugins?.[0]).toBe(own);
     expect(clientPlugin).toHaveBeenCalledWith({

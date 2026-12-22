@@ -29,15 +29,15 @@ const esES: LocaleResource<typeof enUS> = {
         description: 'Los agentes del equipo y las habilidades que utilizan.',
         actions: {
           edit: {
-            title: 'Agents de cambio y habilidades',
+            title: 'Cambiar agentes y habilidades',
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             related:
-              'Agents de cambio y habilidades (Agents que poseen y habilidades que crearon)',
+              'Cambiar agentes y habilidades (agentes propios y habilidades creadas por ellos)',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',
-            all: 'Agents de cambio y habilidades (todos)',
+            all: 'Cambiar agentes y habilidades (todos)',
           },
         },
       },
@@ -94,7 +94,7 @@ const esES: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Ver Agents, habilidades y carreras; cambiar Agents y habilidades, cancelar y reintentar ejecuciones.',
+          'Ver agentes, habilidades y ejecuciones; cambiar agentes y habilidades, cancelar y reintentar ejecuciones.',
       },
       runners: {
         title: 'Entornos de ejecución',

@@ -224,7 +224,7 @@ const deDE: LocaleResource<typeof enUS> = {
       team_other: '{{count}} Teamläufer',
       personal_one: '{{count}} persönlicher Runner online',
       personal_other: '{{count}} persönliche Runner online',
-      both: '{{team}}-Team · {{personal}} persönlich',
+      both: '{{team}} Team · {{personal}} persönlich',
       names: '{{names}}',
       noneOnline: 'Derzeit ist kein Runner online',
       personalOnly: 'Nur für Privatläufer',
@@ -711,7 +711,7 @@ const deDE: LocaleResource<typeof enUS> = {
     rendered: 'Gerendert',
     raw: 'Roh',
     platform:
-      'Plattformregeln und -aufgaben · über {{size}}-Zeichen (Englisch)',
+      'Plattformregeln und -aufgaben · über {{size}} Zeichen (Englisch)',
     platformNote:
       'Plattformregeln werden auf Englisch gesendet; Der Agent antwortet weiterhin in Ihrer Sprache.',
     agentPrompt: 'Agentenaufforderung (von Ihnen geschrieben)',
@@ -794,7 +794,7 @@ const deDE: LocaleResource<typeof enUS> = {
         'Verwenden Sie nur Großbuchstaben, Ziffern und Unterstriche und beginnen Sie nicht mit einer Ziffer.',
       reserved: 'Dieser Name ist reserviert.',
       duplicate:
-        'Eine Variable mit diesem Namen existiert; Bearbeiten Sie es stattdessen.',
+        'Eine Variable mit diesem Namen existiert bereits; bearbeiten Sie stattdessen diese.',
     },
   },
   scopeVariables: {
@@ -884,7 +884,7 @@ const deDE: LocaleResource<typeof enUS> = {
       other: 'Sonstiges',
     },
     pricedNote:
-      'Die Kosten decken {{priced}} der {{total}}-Läufe; Für diese Modelle gibt es noch keinen Preis: {{models}}.',
+      'Die Kosten decken {{priced}} von {{total}} Läufen; für diese Modelle gibt es noch keinen Preis: {{models}}.',
     filters: {
       reset: 'Filter zurücksetzen',
       allTypes: 'Alle Agententypen',
@@ -1016,14 +1016,14 @@ const deDE: LocaleResource<typeof enUS> = {
     expand: 'Alle anzeigen',
     truncated:
       'Kurzfassung: Der vollständige Text war zu lang, um ihn aufzubewahren.',
-    summary_one: 'Erstelltes {{created}} · {{count}}-Ereignis',
-    summary_other: 'Erstellte {{created}} · {{count}}-Ereignisse',
+    summary_one: 'Erstellt {{created}} · {{count}} Ereignis',
+    summary_other: 'Erstellt {{created}} · {{count}} Ereignisse',
     took: 'nahm {{duration}}',
     pendingInputs_one: '{{count}} Kommentar wartet auf den Agent',
     pendingInputs_other: '{{count}} Kommentare warten auf den Agent',
     inputDelivered_one: 'An den Agent geliefert',
-    inputDelivered_other: '{{count}}-Eingaben werden an den Agent übermittelt',
-    tokens: '{{input}}-Tokens rein, {{output}} raus',
+    inputDelivered_other: '{{count}} Eingaben an den Agent übermittelt',
+    tokens: '{{input}} Tokens ein, {{output}} aus',
     kinds: {
       text: 'Agent',
       thinking: 'Denken',
@@ -1119,8 +1119,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Ein Agent mit Kontingent kann weiterhin ausgewählt werden. Die Arbeit wird mit der bestehenden Wartefrist in die Warteschlange gestellt.',
       partial: 'Läuft auf {{available}} · {{blocked}} mit Kontingent',
       workspaceSize: 'Arbeitsbereichsgröße: {{value}}',
-      providers_one: '{{count}}-Anbieter mit Kontingent',
-      providers_other: '{{count}}-Anbieter mit Kontingent',
+      providers_one: '{{count}} Anbieter mit Kontingent',
+      providers_other: '{{count}} Anbieter mit Kontingent',
       models_one: '{{count}} Modell mit Kontingent',
       models_other: '{{count}} Modelle mit Kontingent',
       percent: '{{percent}}%',
@@ -2271,8 +2271,8 @@ const deDE: LocaleResource<typeof enUS> = {
       dimensions: 'Vektorgröße von {{model}}',
       dimensionsPlaceholder: 'Standard',
       counts: {
-        chat: '{{count}}-Chat',
-        embedding: '{{count}}-Einbettung',
+        chat: '{{count}} Chat',
+        embedding: '{{count}} Einbettung',
         rerank: '{{count}} neu eingestuft',
       },
       dimensionsInvalid:
@@ -2420,12 +2420,12 @@ const deDE: LocaleResource<typeof enUS> = {
     defaults: 'Standardfähigkeit von: {{places}}.',
     defaultsSeparator: ', ',
     files: 'Dateien',
-    usage: '{{files}}/{{maxFiles}}-Dateien · {{size}}/{{maxSize}}',
+    usage: '{{files}}/{{maxFiles}} Dateien · {{size}}/{{maxSize}}',
     uploadTooLarge: '{{name}} ist größer als {{max}}.',
     uploadInvalidName:
-      '{{name}} kann hier nicht hinzugefügt werden; Benennen Sie es zuerst um.',
+      '{{name}} kann hier nicht hinzugefügt werden; benennen Sie es zuerst um.',
     skillTooLarge: 'Eine Fertigkeit hält insgesamt höchstens {{max}}.',
-    tooManyFiles: 'Ein Skill enthält höchstens {{max}}-Dateien.',
+    tooManyFiles: 'Ein Skill enthält höchstens {{max}} Dateien.',
     filesTooLarge: 'Größer als {{max}}: {{paths}}.',
     binaryFile: 'Binärdatei, {{size}}. Es kann hier nicht bearbeitet werden.',
     executable: 'Ausführbar',
@@ -2530,7 +2530,7 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Versionen',
       description:
         'Jeder Speichervorgang erstellt eine neue Version; Agents erhalten immer die neueste Version.',
-      current: 'Strom',
+      current: 'Aktuell',
       compare: 'Vergleiche',
       compareTitle: 'Version {{version}} → Version {{current}}',
       compareDescription:

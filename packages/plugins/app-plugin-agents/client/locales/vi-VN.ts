@@ -2296,7 +2296,7 @@ const viVN: LocaleResource<typeof enUS> = {
       noneSeen: 'Chưa có đợt chạy {{tool}} nào báo cáo mẫu máy.',
       rules: 'Quy tắc giá ({{count}})',
       rulesHint:
-        'Quy tắc là ID mẫu hoặc mẫu chẳng hạn như claude-sonnet-4*; trận đấu cụ thể nhất sẽ thắng.',
+        'Quy tắc là ID mô hình hoặc mẫu khớp như claude-sonnet-4*; quy tắc khớp cụ thể nhất được áp dụng.',
       ruleModel: 'Mô hình hoặc mẫu',
       addRule: 'Thêm giá',
       ruleAdded: 'Đã thêm giá {{model}}.',

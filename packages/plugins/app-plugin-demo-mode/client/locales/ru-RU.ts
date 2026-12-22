@@ -72,6 +72,11 @@ const ruRU: LocaleResource<typeof enUS> = {
       failed: 'Последняя операция не завершилась',
       unavailable: 'Демоданных нет',
       unavailableHelp: 'В этом приложении не зарегистрирован набор демоданных.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'Операция была прервана. Запустите её ещё раз.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Не удалось полностью удалить демоданные. Повторите попытку, чтобы завершить удаление.',
+      },
     },
     visitors: {
       unavailable: 'Сейчас нет доступных учётных записей',

@@ -1,13 +1,13 @@
 import type { MailSendView } from '@nocobase/app-server/mailers';
-import { MailExecutions, type EmailMessage } from '@nocobase/mailer';
+import { MailExecutions } from '@nocobase/mailer';
 import type { BetterAuthOptions } from 'better-auth';
 
+import { accountEmail } from './account-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
 type VerificationSender = NonNullable<
   NonNullable<BetterAuthOptions['emailVerification']>['sendVerificationEmail']
 >;
-type VerificationData = Parameters<VerificationSender>[0];
 
 /**
  * Sends the email verification link through the application's mailer, the sender password reset selects, when email
@@ -22,6 +22,7 @@ export class EmailVerificationMail {
   private constructor(
     private readonly sender: MailSendView,
     private readonly appName: string,
+    private readonly requestLocale: () => string | undefined,
     private readonly report?: (category: string) => void,
   ) {}
 
@@ -35,6 +36,7 @@ export class EmailVerificationMail {
       'emailAndPassword' | 'emailVerification' | 'baseURL' | 'appName'
     >,
     sender: MailSendView | undefined,
+    requestLocale: () => string | undefined,
     report?: (category: string) => void,
   ): EmailVerificationMail | undefined {
     if (
@@ -47,15 +49,22 @@ export class EmailVerificationMail {
     return new EmailVerificationMail(
       sender,
       options.appName ?? 'NocoBase',
+      requestLocale,
       report,
     );
   }
 
   /** Returns at once; the email is sent in the background. */
   public send: VerificationSender = async (data) => {
+    const locale = this.requestLocale();
     const execution = this.executions.submit(async (signal) => {
       const result = await this.sender.send(
-        defaultVerificationEmail(data, this.appName),
+        await accountEmail(
+          'emailVerificationEmail',
+          data,
+          this.appName,
+          locale,
+        ),
         { signal },
       );
       if (result.status !== 'accepted') this.report?.(result.error.category);
@@ -80,29 +89,4 @@ export class EmailVerificationMail {
     })();
     return this.closePromise;
   }
-}
-
-/** The verification email, in the same languages and form as the password reset email. */
-export function defaultVerificationEmail(
-  data: VerificationData,
-  appName: string,
-): EmailMessage {
-  const escape = (value: string): string =>
-    value.replace(
-      /[&<>"']/gu,
-      (char) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[char]!,
-    );
-  return {
-    to: data.user.email,
-    subject: `${appName} — Verify your email / 验证邮箱`,
-    text: `Verify your ${appName} email address using this link:\n${data.url}\n\n请通过此链接验证邮箱。若非本人注册，请忽略此邮件。\nIf you did not sign up, ignore this email.`,
-    html: `<p>Verify your ${escape(appName)} email address / 验证邮箱</p><p><a href="${escape(data.url)}">Verify email / 验证邮箱</a></p><p>If you did not sign up, ignore this email. 若非本人注册，请忽略此邮件。</p>`,
-  };
 }

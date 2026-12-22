@@ -695,6 +695,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       open: '開く',
       readOnly: 'この提案は、ナレッジを編集できる人が判断します。',
     },
+    breadcrumb: 'ドキュメントの場所',
   },
   errors: {
     KNOWLEDGE_PROPOSAL_PENDING:
@@ -725,6 +726,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     INVALID_PARENT: 'ファイルの下には何も追加できません。',
     KNOWLEDGE_NOT_FAILED:
       'もう一度抽出できるのは、テキストの抽出に失敗したファイルだけです。',
+    INVALID_CONTENT: '本文が長すぎます（200,000文字以内）。',
+    INVALID_SUMMARY: '概要が長すぎます（300文字以内）。',
+    INVALID_NOTE: '変更メモが長すぎます（500文字以内）。',
+    INVALID_COMMENT: 'コメントが長すぎます（1,000文字以内）。',
+    INVALID_CHUNKING:
+      '見出しの深さは1～3、長さは200～8,000文字で指定し、目標の長さは上限以下にしてください。',
+    UNSUPPORTED_CONTENT_TYPE:
+      'ファイルを読み取れませんでした。もう一度選択してやり直してください。',
+    SEMANTIC_SEARCH_UNAVAILABLE:
+      '意味検索を利用できません。インデックス設定を確認してください。',
+    INDEXING_DISABLED: 'インデックス作成は無効です。',
+    INDEXING_UNAVAILABLE:
+      'インデックス作成を利用できません。インデックス設定を確認してください。',
+    INDEXING_JOBS_UNAVAILABLE:
+      'バックグラウンドジョブを利用できないため、インデックスを作成できません。',
   },
   ui: {
     nav: {

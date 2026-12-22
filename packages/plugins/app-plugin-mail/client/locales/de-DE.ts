@@ -176,7 +176,7 @@ const deDE: LocaleResource<typeof enUS> = {
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
     conversation_one: '{{count}} Nachricht in dieser Unterhaltung',
     conversation_other: '{{count}} Nachrichten in dieser Unterhaltung',
-    subjectCount: '{{count}}-Nachrichten in dieser Konversation',
+    subjectCount: '{{count}} Nachrichten in dieser Konversation',
     attachmentCount_one: '{{count}} Anhang',
     attachmentCount_other: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
@@ -472,7 +472,7 @@ const deDE: LocaleResource<typeof enUS> = {
     accounts: {
       emptyTitle: 'Keine Konten verbunden',
       sync: 'Synchron',
-      syncProgress: '{{messages}}-Nachrichten in {{pages}}-Batches',
+      syncProgress: '{{messages}} Nachrichten in {{pages}} Batches',
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:

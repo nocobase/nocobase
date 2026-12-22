@@ -93,7 +93,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Veja Agents, habilidades e corridas; altere Agents e habilidades, cancele e tente novamente.',
+          'Veja Agents, habilidades e execuções; altere Agents e habilidades, cancele e tente novamente.',
       },
       runners: {
         title: 'Ambientes de execução',

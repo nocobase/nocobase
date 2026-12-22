@@ -628,6 +628,7 @@ const zhCN: KnowledgeClientResource = {
       open: '打开',
       readOnly: '由有编辑权限的人决定。',
     },
+    breadcrumb: '文档位置',
   },
   errors: {
     KNOWLEDGE_PROPOSAL_PENDING:
@@ -650,6 +651,17 @@ const zhCN: KnowledgeClientResource = {
     INVALID_FILE: '请发送一个文件。',
     INVALID_PARENT: '文件下面不能再放内容。',
     KNOWLEDGE_NOT_FAILED: '只有提取失败的文件才能重新提取。',
+    INVALID_CONTENT: '正文过长（最多 200,000 字）。',
+    INVALID_SUMMARY: '摘要过长（最多 300 字）。',
+    INVALID_NOTE: '修改说明过长（最多 500 字）。',
+    INVALID_COMMENT: '意见过长（最多 1,000 字）。',
+    INVALID_CHUNKING:
+      '标题层级须为 1 到 3，长度须为 200 到 8,000 字，且目标长度不能超过上限。',
+    UNSUPPORTED_CONTENT_TYPE: '无法读取该文件，请重新选择后再试。',
+    SEMANTIC_SEARCH_UNAVAILABLE: '语义检索不可用，请检查索引设置。',
+    INDEXING_DISABLED: '索引已关闭。',
+    INDEXING_UNAVAILABLE: '索引不可用，请检查索引设置。',
+    INDEXING_JOBS_UNAVAILABLE: '后台任务不可用，无法建立索引。',
   },
   ui: { nav: { knowledge: '知识库' } },
   common: {

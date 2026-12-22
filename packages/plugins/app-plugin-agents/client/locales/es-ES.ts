@@ -196,7 +196,7 @@ const esES: LocaleResource<typeof enUS> = {
       showDisabled: 'Mostrar deshabilitados',
       hideDisabled: 'Ocultar deshabilitados',
     },
-    filterLabel: 'Mostrar Agents',
+    filterLabel: 'Mostrar agentes',
     filters: {
       all: 'Todos {{count}}',
       enabled: 'Habilitado {{count}}',
@@ -204,9 +204,9 @@ const esES: LocaleResource<typeof enUS> = {
       disabled: 'Deshabilitada',
       enabledOnly: 'Habilitada',
     },
-    loadFailed: 'No se pudieron cargar los Agents',
+    loadFailed: 'No se pudieron cargar los agentes',
     loadMore: 'Cargar más',
-    emptyTitle: 'Aún no hay Agents',
+    emptyTitle: 'Aún no hay agentes',
     noneInFilter: 'Ningún Agent aquí.',
     columns: {
       agent: 'Agente',
@@ -809,7 +809,7 @@ const esES: LocaleResource<typeof enUS> = {
   scopeVariables: {
     title: 'Variables y secretos',
     description:
-      'Entregado a todos los Agents que trabajan aquí. Las variables más específicas (las del directorio de trabajo y luego las del Agent) las superan.',
+      'Entregado a todos los agentes que trabajan aquí. Las variables más específicas (las del directorio de trabajo y luego las del Agent) las superan.',
   },
   scopes: { workdir: 'Directorio de trabajo' },
   subjects: { conversation: 'Conversación', consultation: 'Consulta' },
@@ -900,7 +900,7 @@ const esES: LocaleResource<typeof enUS> = {
       agentType: 'Tipo de agente',
       allGroups: 'Todos: {{group}}',
       agent: 'Agente',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       person: 'Despertado por',
       allPeople: 'Todos',
       range: 'Rango de fechas',
@@ -937,7 +937,7 @@ const esES: LocaleResource<typeof enUS> = {
   defaultSkills: {
     title: 'Habilidades predeterminadas',
     description:
-      'Todos los Agents que trabajan aquí también adquieren estas habilidades.',
+      'Todos los agentes que trabajan aquí también adquieren estas habilidades.',
     save: 'Guardar habilidades',
     saved: 'Habilidades predeterminadas guardadas.',
   },
@@ -954,7 +954,7 @@ const esES: LocaleResource<typeof enUS> = {
     filters: {
       agent: 'Agente',
       status: 'Estado',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       allStatuses: 'Todos los estados',
     },
     noMatch: 'Ninguna ejecución coincide con estos filtros.',
@@ -1049,7 +1049,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   failures: {
     runnerUpgrade:
-      'Interrumpido por actualización de la máquina de ejecución; la carrera continuará.',
+      'Interrumpido por actualización de la máquina de ejecución; la ejecución continuará.',
     runnerDiskFull: 'La máquina de ejecución se quedó sin espacio en disco.',
     runnerOfflineBeforeStart:
       'El entorno de ejecución se desconectó antes de iniciar la ejecución.',
@@ -1186,7 +1186,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     workspaces: {
       paused:
-        'El nuevo trabajo se pausa hasta que se recupere espacio en el disco. Las carreras existentes continúan.',
+        'El nuevo trabajo se pausa hasta que se recupere espacio en el disco. Las ejecuciones existentes continúan.',
       working: 'Tipo: Directorio de trabajo',
       readOnly: 'Tipo: Copia de sólo lectura',
       size: 'Tamaño: {{value}}',
@@ -1242,12 +1242,12 @@ const esES: LocaleResource<typeof enUS> = {
     },
     title: 'Entornos de ejecución',
     description:
-      'Los entornos de ejecución que ejecutan los Agents y las herramientas de codificación que cada uno reportó.',
+      'Los entornos de ejecución que ejecutan los agentes y las herramientas de codificación que cada uno reportó.',
     add: 'Añadir entorno de ejecución',
     loadFailed: 'No se pudieron cargar los entornos de ejecución',
     emptyTitle: 'Aún no hay entornos de ejecución conectados',
     emptyDescription:
-      'Una vez que se conecta un entorno de ejecución, los Agents entornos de ejecución asumen el trabajo allí con sus herramientas de codificación.',
+      'Una vez que se conecta un entorno de ejecución, los Coding Agents ejecutan allí su trabajo con sus herramientas de codificación.',
     noneConnected: 'No hay ningún entorno de ejecución conectado.',
     revokedList_one: '{{count}} revocó el entorno de ejecución',
     revokedList_other: '{{count}} revocó entornos de ejecución',
@@ -1379,7 +1379,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     trust: {
       isolationHint:
-        'Tanto en entornos de ejecución personales como compartidos, ejecuta el runner en una máquina virtual o un entorno aislado: los Agents tienen acceso total y el runner no es un sandbox.',
+        'Tanto en entornos de ejecución personales como compartidos, ejecuta el runner en una máquina virtual o un entorno aislado: los agentes tienen acceso total y el runner no es un sandbox.',
       label: 'Para quién funciona',
       team: 'Equipo',
       teamHint:
@@ -1426,7 +1426,7 @@ const esES: LocaleResource<typeof enUS> = {
     delete: {
       title: '¿Eliminar {{name}}?',
       description:
-        'El entorno de ejecución revocado se elimina de la lista. Sus carreras pasadas permanecen.',
+        'El entorno de ejecución revocado se elimina de la lista. Sus ejecuciones pasadas permanecen.',
       confirm: 'Eliminar',
       done: 'Eliminado {{name}}',
     },
@@ -1461,7 +1461,7 @@ const esES: LocaleResource<typeof enUS> = {
     promptWindows:
       'PRIMERO, determina si te ejecutas dentro de WSL Ubuntu. Si NO estás en WSL Ubuntu, DETENTE: no ejecutes ningún comando de instalación ni de registro. Dile al usuario que ejecute wsl --install en PowerShell, reinicie Windows, abra el Agent dentro de WSL Ubuntu y vuelva a ejecutar esta instrucción. Continúa con los pasos siguientes SOLO dentro de WSL Ubuntu. Instala tanto Node.js como las herramientas de programación dentro de WSL. Si WSL no puede acceder a internet, activa la red en modo espejo.\n\n',
     promptBody:
-      'Configura esta máquina como entorno de ejecución de NocoBase. Usa una máquina virtual o un entorno aislado: los Agents tienen acceso total y el runner no es un sandbox.\n\nComprueba que hay Node.js 24 o posterior y que estas herramientas de programación están instaladas y con sesión iniciada: {{tools}}. Usa sus métodos de instalación oficiales, no paquetes snap.\n\nEjecuta este comando de registro de un solo uso para instalar el runner y la CLI de la aplicación, registrarlo e instalar su servicio en segundo plano:\n{{command}}\n\nResuelve los problemas habituales de configuración: asegúrate de que el PATH del servicio contiene las herramientas de programación (comprueba which codex / which claude en el terminal de instalación y vuelve a ejecutar nocobase-runner service install y reinicia el servicio); configura el proxy necesario para las descargas y para el servicio; resuelve los permisos de instalación global de npm con un prefijo propiedad del usuario o un gestor de versiones de Node, sin sudo npm install.\n\nTermina con nocobase-runner status y confirma la conexión y las herramientas de programación. Indícame los pasos de inicio de sesión o de red que queden por hacer. Trata la credencial de registro como un secreto y no la incluyas en tu informe.',
+      'Configura esta máquina como entorno de ejecución de NocoBase. Usa una máquina virtual o un entorno aislado: los agentes tienen acceso total y el runner no es un sandbox.\n\nComprueba que hay Node.js 24 o posterior y que estas herramientas de programación están instaladas y con sesión iniciada: {{tools}}. Usa sus métodos de instalación oficiales, no paquetes snap.\n\nEjecuta este comando de registro de un solo uso para instalar el runner y la CLI de la aplicación, registrarlo e instalar su servicio en segundo plano:\n{{command}}\n\nResuelve los problemas habituales de configuración: asegúrate de que el PATH del servicio contiene las herramientas de programación (comprueba which codex / which claude en el terminal de instalación y vuelve a ejecutar nocobase-runner service install y reinicia el servicio); configura el proxy necesario para las descargas y para el servicio; resuelve los permisos de instalación global de npm con un prefijo propiedad del usuario o un gestor de versiones de Node, sin sudo npm install.\n\nTermina con nocobase-runner status y confirma la conexión y las herramientas de programación. Indícame los pasos de inicio de sesión o de red que queden por hacer. Trata la credencial de registro como un secreto y no la incluyas en tu informe.',
     title: 'Añadir entorno de ejecución',
     description:
       'Ejecute el siguiente comando en un host que tenga una herramienta de codificación instalada: un servidor, una máquina virtual o su propio dispositivo. Los agentes se ejecutan allí con acceso completo, como el usuario que ejecuta el entorno de ejecución, y pueden leer y cambiar cualquier cosa que el usuario pueda, incluidas las claves SSH y otras credenciales. El entorno de ejecución no es un límite de seguridad: ejecútelo como un usuario dedicado, en un contenedor o en una VM.',
@@ -1837,7 +1837,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     agents: {
       personalOnly: 'Solo entornos de ejecución personales',
-      hint: 'Enumera los Agents habilitados y dice por qué uno no puede responderle ahora. Las respuestas se ejecutan en un entorno de ejecución: la primera respuesta espera a que uno la tome, generalmente unos segundos.',
+      hint: 'Enumera los agentes habilitados y dice por qué uno no puede responderle ahora. Las respuestas se ejecutan en un entorno de ejecución: la primera respuesta espera a que uno la tome, generalmente unos segundos.',
       chooseFor: 'Elige un Agent',
       empty: 'Ningún Agent puedes elegir',
       none: 'Ningún Agent',
@@ -1856,8 +1856,8 @@ const esES: LocaleResource<typeof enUS> = {
       modelHint: 'Elige un modelo en línea con el que chatear.',
       mixedHint:
         'Elige un modelo en línea o un agente de un entorno de ejecución para chatear.',
-      search: 'Buscar modelos o Agents',
-      noResults: 'No hay modelos ni Agents que coincidan',
+      search: 'Buscar modelos o agentes',
+      noResults: 'No hay modelos ni agentes que coincidan',
       switch: 'Agent: {{name}}; elige otro',
       withStatus: '{{name}}, {{status}}',
       chatWith: 'Chatear con',
@@ -2052,7 +2052,7 @@ const esES: LocaleResource<typeof enUS> = {
       active: 'Abiertas',
       archived: 'Archivadas',
       agent: 'Agente',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       source: 'Iniciada desde',
       allSources: 'Cualquier lugar',
       loadFailed: 'No se pudieron cargar las conversaciones',
@@ -2268,7 +2268,7 @@ const esES: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modelos',
       description:
-        'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los Agents, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',
+        'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los agentes, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',
       fetching: 'Obteniendo los modelos del proveedor…',
       fetchFailed: 'El proveedor no lista sus modelos: {{message}}',
       fetch: 'Obtener modelos',
@@ -2402,7 +2402,7 @@ const esES: LocaleResource<typeof enUS> = {
     attachments: 'Adjuntos',
     globalMount: 'Adjunto global',
     globalMountDescription:
-      'Guarda inmediatamente. Todas las carreras futuras reciben esta habilidad.',
+      'Guarda inmediatamente. Todas las ejecuciones futuras reciben esta habilidad.',
     mountSaved: 'Configuración de archivos adjuntos guardada.',
     mountRetry: 'No se pudieron cargar las configuraciones. Reintentar',
     unavailableTarget: 'Objetivo no disponible',
@@ -2419,11 +2419,11 @@ const esES: LocaleResource<typeof enUS> = {
     backToList: 'Volver a habilidades',
     emptyTitle: 'Aún no hay habilidades',
     emptyDescription:
-      'Una vez que agrega una habilidad, los Agents leen su SKILL.md cada vez que una tarea lo requiere.',
+      'Una vez que agrega una habilidad, los agentes leen su SKILL.md cada vez que una tarea lo requiere.',
     emptyReadOnly: 'Pídale a un administrador que añada una habilidad.',
     content: 'SKILL.md',
     contentHint:
-      'El nombre de la portada es el nombre de la carpeta de la habilidad: cambiarlo cambia el nombre de la habilidad. La descripción les dice a los Agents cuándo leerla.',
+      'El nombre de la portada es el nombre de la carpeta de la habilidad: cambiarlo cambia el nombre de la habilidad. La descripción les dice a los agentes cuándo leerla.',
     contentTooLarge: 'SKILL.md es más grande que {{max}}.',
     emptyContent: 'Esta habilidad aún no tiene contenido.',
     created: 'Habilidad creada "{{name}}"',
@@ -2446,7 +2446,7 @@ const esES: LocaleResource<typeof enUS> = {
     conflictDraft:
       'Alguien guardó una nueva versión después de que usted comenzó a editar, por lo que sus cambios no se guardaron. Copie lo que desea conservar, luego cargue la última versión y edítela nuevamente.',
     loadLatest: 'Cargar la última versión',
-    mountedAgents: 'Agents adjuntos',
+    mountedAgents: 'Agentes vinculados',
     noAgents: 'Aún no está vinculado a ningún Agent.',
     defaults: 'Habilidad predeterminada de: {{places}}.',
     defaultsSeparator: ', ',
@@ -2492,8 +2492,8 @@ const esES: LocaleResource<typeof enUS> = {
       name: 'Nombre',
       renameTitle: 'Cambiar el nombre de "{{name}}"',
       conventional: {
-        scripts: 'Código que los Agents pueden ejecutar.',
-        references: 'Los Agents de documentación leen cuando la necesitan.',
+        scripts: 'Código que los agentes pueden ejecutar.',
+        references: 'Documentación que los agentes leen cuando la necesitan.',
         assets: 'Plantillas, imágenes y otros recursos.',
       },
       problems: {
@@ -2555,7 +2555,7 @@ const esES: LocaleResource<typeof enUS> = {
     versions: {
       title: 'Versiones',
       description:
-        'Cada guardado crea una nueva versión; los Agents siempre reciben la versión más reciente.',
+        'Cada guardado crea una nueva versión; los agentes siempre reciben la versión más reciente.',
       current: 'Actual',
       compare: 'Comparar',
       compareTitle: 'Versión {{version}} → versión {{current}}',
@@ -2565,7 +2565,7 @@ const esES: LocaleResource<typeof enUS> = {
       restore: 'Restaurar',
       restoreTitle: '¿Restaurar versión {{version}}?',
       restoreDescription:
-        'Se guarda nuevamente como la versión más nueva; los Agents lo obtienen en su próxima carrera. No se pierde nada: la versión actual permanece en el historial.',
+        'Se guarda nuevamente como la versión más nueva; los agentes la reciben en su próxima ejecución. No se pierde nada: la versión actual permanece en el historial.',
       restored: 'Versión restaurada {{version}} como versión {{current}}.',
       binaryFile: '[binario · {{size}} · {{hash}}]',
       executableFile: '[ejecutable]',
@@ -2636,15 +2636,15 @@ const esES: LocaleResource<typeof enUS> = {
         description: 'Los agentes del equipo y las habilidades que utilizan.',
         actions: {
           edit: {
-            title: 'Agents de cambio y habilidades',
+            title: 'Cambiar agentes y habilidades',
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             related:
-              'Agents de cambio y habilidades (Agents que poseen y habilidades que crearon)',
+              'Cambiar agentes y habilidades (agentes propios y habilidades creadas por ellos)',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',
-            all: 'Agents de cambio y habilidades (todos)',
+            all: 'Cambiar agentes y habilidades (todos)',
           },
         },
       },
@@ -2701,7 +2701,7 @@ const esES: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Ver Agents, habilidades y carreras; cambiar Agents y habilidades, cancelar y reintentar ejecuciones.',
+          'Ver agentes, habilidades y ejecuciones; cambiar agentes y habilidades, cancelar y reintentar ejecuciones.',
       },
       runners: {
         title: 'Entornos de ejecución',

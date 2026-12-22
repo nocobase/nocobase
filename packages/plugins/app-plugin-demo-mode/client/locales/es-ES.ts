@@ -70,6 +70,12 @@ const resource: DemoModeResource = {
       unavailable: 'Sin datos de demostración',
       unavailableHelp:
         'Esta aplicación no registra un conjunto de datos de demostración.',
+      failures: {
+        DEMO_DATA_INTERRUPTED:
+          'La operación se interrumpió. Ejecútala de nuevo.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Los datos de demostración no se borraron por completo. Inténtalo de nuevo para terminar.',
+      },
     },
     visitors: {
       unavailable: 'No hay cuentas disponibles en este momento.',

@@ -69,6 +69,12 @@ const resource: DemoModeResource = {
       unavailable: 'デモデータはありません',
       unavailableHelp:
         'このアプリケーションにはデモ用のデータセットが登録されていません。',
+      failures: {
+        DEMO_DATA_INTERRUPTED:
+          '処理が中断されました。もう一度実行してください。',
+        DEMO_DATA_CLEAR_FAILED:
+          'デモデータを完全に消去できませんでした。もう一度実行して完了してください。',
+      },
     },
     visitors: {
       unavailable: '現在利用できるアカウントはありません',
