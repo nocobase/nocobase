@@ -10,7 +10,6 @@ import {
 } from '@nocobase/app-testing/server';
 import {
   existsSync,
-  readFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
