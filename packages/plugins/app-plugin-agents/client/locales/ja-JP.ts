@@ -309,7 +309,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     search: 'エージェントを検索',
     pageDescription:
-      'Chat Agent は、ユーザーの権限の範囲で質問に答え、業務を処理します。Coding Agent は、コードの変更やテストの実行ができます。',
+      'Chat Agent は権限内で回答や業務処理を行い、Coding Agent はコードの変更やテストを行います。',
     goodAtHint:
       '向いている作業と向いていない作業を書いてください。エージェントを選ぶときの判断材料になります。',
     unusable: {
@@ -642,7 +642,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     teamDefault: {
       label: 'チームの既定エージェント',
-      none: '設定しない（最初に利用できる Chat Agent を使用）',
+      none: '設定しない（最初の Chat Agent を使用）',
       hint: 'メンバーが自分の既定エージェントを選んでいない場合、新しい会話はこのエージェントで始まります。設定できるのは、有効で、すべてのメンバーが会話できるエージェントだけです。',
       saved: 'チームの既定エージェントを保存しました',
       badge: 'チームの既定',
@@ -2319,7 +2319,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     new: 'スキルを作成',
     newTitle: 'スキルを作成',
     newDescription:
-      'SKILL.md を作成します。先頭のメタデータ（front matter）に、スキルの名前と説明を記入してください。ファイルは今でも後からでも追加できます。',
+      'SKILL.md の先頭（front matter）に名前と説明を記入します。ファイルは後からでも追加できます。',
     breadcrumb: 'スキル',
     loadFailed: 'スキルを読み込めませんでした',
     backToList: 'スキル一覧に戻る',
@@ -2750,7 +2750,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'MCP アクセス',
     menu: 'MCP',
     description:
-      'このアプリケーションの業務 API を、標準の MCP プロトコルで外部の AI クライアントに公開します。アカウントの認証、ロールの権限、行レベルのルールが適用されます。',
+      '業務 API を標準の MCP で外部の AI に公開します。認証、ロールの権限、行レベルのルールが適用されます。',
     status: { enabled: '有効', disabled: '無効', readOnly: '読み取り専用' },
     readOnlyAccess:
       'MCP の設定を表示できます。変更するには「設定を管理」権限を申請してください。',

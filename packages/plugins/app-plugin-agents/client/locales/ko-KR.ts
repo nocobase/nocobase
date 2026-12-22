@@ -309,7 +309,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     search: '에이전트 검색',
     pageDescription:
-      'Chat Agent는 사용자의 권한 범위에서 질문에 답하고 업무를 처리합니다. Coding Agent는 코드를 수정하고 테스트를 실행할 수 있습니다.',
+      'Chat Agent는 권한 안에서 답변과 업무를 처리하고, Coding Agent는 코드를 수정하고 테스트합니다.',
     goodAtHint:
       '적합한 작업과 적합하지 않은 작업을 적어 주세요. 에이전트를 선택할 때 참고합니다.',
     unusable: {
@@ -2282,7 +2282,7 @@ const koKR: LocaleResource<typeof enUS> = {
     new: '스킬 만들기',
     newTitle: '스킬 만들기',
     newDescription:
-      'SKILL.md를 작성합니다. 맨 앞의 메타데이터(front matter)에 스킬의 이름과 설명을 적으세요. 파일은 지금 추가하거나 나중에 추가할 수 있습니다.',
+      'SKILL.md 앞부분(front matter)에 이름과 설명을 적으세요. 파일은 나중에 추가해도 됩니다.',
     breadcrumb: '스킬',
     loadFailed: '스킬을 불러오지 못했습니다',
     backToList: '스킬 목록으로 돌아가기',
@@ -2706,7 +2706,7 @@ const koKR: LocaleResource<typeof enUS> = {
     title: 'MCP 액세스',
     menu: 'MCP',
     description:
-      '이 애플리케이션의 업무 API를 표준 MCP 프로토콜로 외부 AI 클라이언트에 공개합니다. 계정 인증, 역할 권한, 행 단위 규칙이 적용됩니다.',
+      '업무 API를 표준 MCP로 외부 AI에 공개합니다. 계정 인증, 역할 권한, 행 단위 규칙이 적용됩니다.',
     status: { enabled: '활성', disabled: '비활성', readOnly: '읽기 전용' },
     readOnlyAccess:
       'MCP 설정을 볼 수 있습니다. 변경하려면 “설정 관리” 권한을 요청하세요.',
