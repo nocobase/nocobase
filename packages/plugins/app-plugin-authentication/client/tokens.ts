@@ -2,6 +2,9 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
+
+import type { ClientAuthenticatorTypeRegistry } from './authenticators.js';
+
 export const authenticationClientToken: ServiceToken<unknown> =
   createServiceToken<unknown>('@nocobase/authentication/client');
 
@@ -19,6 +22,16 @@ export interface AuthenticationClientSettings {
 export const authenticationClientSettingsToken: ServiceToken<AuthenticationClientSettings> =
   createServiceToken<AuthenticationClientSettings>(
     '@nocobase/authentication/client-settings',
+  );
+
+/**
+ * What each authenticator type adds to the browser. A plugin registers its type at boot with
+ * `container.resolve(clientAuthenticatorTypesToken).register({...})`. The application's Better Auth client is created
+ * after every plugin has booted, so the order of `client/plugins.ts` does not matter.
+ */
+export const clientAuthenticatorTypesToken: ServiceToken<ClientAuthenticatorTypeRegistry> =
+  createServiceToken<ClientAuthenticatorTypeRegistry>(
+    '@nocobase/authentication/client/authenticator-types',
   );
 
 /** A permission the signed-in person may hold, in the shape client routes declare in `authz`. */

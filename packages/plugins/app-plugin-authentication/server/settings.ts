@@ -22,6 +22,10 @@ import type {
   SettingValue,
   SignInMethodText,
 } from '../shared/settings.js';
+import type {
+  AuthenticatorCompileSnapshot,
+  CompiledAuthenticator,
+} from './authenticators/compile.js';
 import type { SignInMethodRegistry } from './sign-in-methods.js';
 
 /** What the collector reads. Every value it returns is picked field by field; nothing is spread from configuration. */
@@ -39,6 +43,8 @@ export interface AuthenticationSettingsInput {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly authentication: Auth;
   readonly methods: SignInMethodRegistry;
+  /** The authenticators the running Better Auth was built with, to tell which entry turned a method on. */
+  readonly authenticators?: AuthenticatorCompileSnapshot;
   readonly resetSender: PasswordResetSenderDescription;
   /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
   readonly fallbackSender?: PasswordResetSenderDescription;
@@ -302,6 +308,26 @@ export async function collectAuthenticationSettings(
   const plugin = (id: string): boolean =>
     options.plugins?.some((entry) => Reflect.get(entry, 'id') === id) ?? false;
 
+  /** Where a method is turned on: the authenticator that provides it, or else the `auth` setting code uses. */
+  const originFrom = (
+    path: string,
+    provides: (entry: CompiledAuthenticator) => boolean,
+  ): ConfigOrigin => {
+    const entry = [...(input.authenticators?.entries.values() ?? [])].find(
+      provides,
+    );
+    return originOf(entry ? `auth.authenticators.${entry.name}` : path);
+  };
+  const pluginOrigin = (id: string): ConfigOrigin =>
+    originFrom('auth.plugins', ({ pluginIds }) => pluginIds.includes(id));
+  const providersOrigin = (
+    path: string,
+    configured: readonly ConfiguredProvider[],
+  ): ConfigOrigin =>
+    originFrom(path, ({ providerIds }) =>
+      configured.some(({ id }) => providerIds.includes(id)),
+    );
+
   const methods: AuthenticationSignInMethod[] = [
     {
       id: 'password',
@@ -327,7 +353,7 @@ export async function collectAuthenticationSettings(
         : 'deviceAuthorization()',
       status: plugin('device-authorization') ? 'enabled' : 'notConfigured',
       ...(plugin('device-authorization')
-        ? { origin: originOf('auth.plugins') }
+        ? { origin: pluginOrigin('device-authorization') }
         : {}),
       signInEntry: false,
       providers: [],
@@ -340,7 +366,14 @@ export async function collectAuthenticationSettings(
         ...(method.description ? { description: method.description } : {}),
         ...(method.config ? { config: method.config } : {}),
         status: state.status,
-        ...(state.configPath ? { origin: originOf(state.configPath) } : {}),
+        ...(state.configPath
+          ? {
+              origin:
+                state.configPath === 'auth.authenticators'
+                  ? pluginOrigin(method.id)
+                  : originOf(state.configPath),
+            }
+          : {}),
         signInEntry: method.signInEntry ?? false,
         ...(state.entryLabel ? { entryLabel: state.entryLabel } : {}),
         ...(method.entryTitle ? { entryTitle: method.entryTitle } : {}),
@@ -357,7 +390,9 @@ export async function collectAuthenticationSettings(
       ),
       config: 'genericOAuth()',
       status: providersStatus(oidcProviders),
-      ...(oidcProviders.length ? { origin: originOf('auth.plugins') } : {}),
+      ...(oidcProviders.length
+        ? { origin: providersOrigin('auth.plugins', oidcProviders) }
+        : {}),
       signInEntry: true,
       providers: oidcProviders.map((provider) => provider.id),
       ...incompleteProviders(oidcProviders),
@@ -373,7 +408,7 @@ export async function collectAuthenticationSettings(
       config: 'socialProviders',
       status: providersStatus(socialProviders),
       ...(socialProviders.length
-        ? { origin: originOf('auth.socialProviders') }
+        ? { origin: providersOrigin('auth.socialProviders', socialProviders) }
         : {}),
       signInEntry: true,
       providers: socialProviders.map((provider) => provider.id),
@@ -390,7 +425,7 @@ export async function collectAuthenticationSettings(
       config: 'twoFactor()',
       configNote: text('migration', 'Database migration'),
       status: plugin('two-factor') ? 'enabled' : 'notConfigured',
-      ...(plugin('two-factor') ? { origin: originOf('auth.plugins') } : {}),
+      ...(plugin('two-factor') ? { origin: pluginOrigin('two-factor') } : {}),
       signInEntry: false,
       providers: [],
       guide: 'twoFactor',
@@ -405,7 +440,7 @@ export async function collectAuthenticationSettings(
       config: 'passkey()',
       configNote: text('migration', 'Database migration'),
       status: plugin('passkey') ? 'enabled' : 'notConfigured',
-      ...(plugin('passkey') ? { origin: originOf('auth.plugins') } : {}),
+      ...(plugin('passkey') ? { origin: pluginOrigin('passkey') } : {}),
       signInEntry: true,
       providers: [],
       guide: 'passkey',
@@ -491,7 +526,7 @@ export async function collectAuthenticationSettings(
         ? {
             minLength: numberOr(username.minUsernameLength, 3),
             maxLength: numberOr(username.maxUsernameLength, 30),
-            origin: originOf('auth.plugins'),
+            origin: pluginOrigin('username'),
           }
         : null,
     },

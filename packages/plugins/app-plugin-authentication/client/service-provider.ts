@@ -1,4 +1,8 @@
 import { ServiceProvider } from '@nocobase/service-provider';
+import {
+  deviceAuthorizationClient,
+  usernameClient,
+} from 'better-auth/client/plugins';
 import type { ClientApplication } from '@nocobase/app-client';
 import { resolveAppUrl } from '@nocobase/app-client';
 import type {
@@ -6,14 +10,16 @@ import type {
   ClientServiceProviderContext,
 } from '@nocobase/app-client/plugins';
 
+import { createAuthClient, type AuthConfig } from './auth-client.js';
 import {
-  createAuthClient,
-  type AuthConfig,
-  type AuthClient,
-} from './auth-client.js';
+  clientAuthenticatorPlugins,
+  createClientAuthenticatorTypeRegistry,
+  type ClientAuthenticatorEntry,
+} from './authenticators.js';
 import {
   authenticationClientSettingsToken,
   authenticationClientToken,
+  clientAuthenticatorTypesToken,
 } from './tokens.js';
 
 export class AuthenticationServiceProvider extends ServiceProvider<ClientApplication> {
@@ -27,31 +33,46 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     super(app);
   }
 
-  public override boot(): Promise<void> {
-    const apiBaseURL =
-      this.app.config.get<string>('api.baseURL') ?? resolveAppUrl('/api');
-    const authClient = createAuthClient({
-      baseURL: new URL(
-        `${apiBaseURL.replace(/\/+$/u, '')}/auth`,
-        window.location.origin,
-      ).href,
-      ...this.app.config.get<AuthConfig>('auth'),
-    });
+  public override register(): void {
     const options = (this.context?.options ?? {}) as {
       readonly signInButtons?: readonly string[];
       readonly signInMethods?: readonly string[];
     };
-    this.app.container.singleton(authenticationClientSettingsToken, () => ({
+    const { container } = this.app;
+    container.singleton(authenticationClientSettingsToken, () => ({
       signInButtons: options.signInButtons ?? [],
       ...(options.signInMethods
         ? { signInMethods: options.signInMethods }
         : {}),
     }));
-    this.app.container.singleton(
-      authenticationClientToken,
-      () => authClient as AuthClient,
-    );
-    return Promise.resolve();
+    const types = createClientAuthenticatorTypeRegistry();
+    types.register<
+      ClientAuthenticatorEntry & { readonly displayUsername?: boolean }
+    >({
+      type: 'username',
+      clientPlugin: (entry) =>
+        usernameClient({ displayUsername: entry?.displayUsername ?? false }),
+    });
+    types.register({
+      type: 'device-authorization',
+      clientPlugin: () => deviceAuthorizationClient(),
+    });
+    container.instance(clientAuthenticatorTypesToken, types);
+    // Created when the first page asks for it, once every plugin has booted and registered its types.
+    container.singleton(authenticationClientToken, () => {
+      const { authenticators, plugins, ...config } =
+        this.app.config.get<AuthConfig>('auth') ?? {};
+      const apiBaseURL =
+        this.app.config.get<string>('api.baseURL') ?? resolveAppUrl('/api');
+      return createAuthClient({
+        baseURL: new URL(
+          `${apiBaseURL.replace(/\/+$/u, '')}/auth`,
+          window.location.origin,
+        ).href,
+        ...config,
+        plugins: clientAuthenticatorPlugins(types, plugins, authenticators),
+      }) as unknown;
+    });
   }
 }
 

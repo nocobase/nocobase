@@ -2,9 +2,11 @@ export * from './auth-client.js';
 export {
   authenticationClientToken,
   authenticationPermissionCheckToken,
+  clientAuthenticatorTypesToken,
   type AuthenticationPermissionCheck,
   type AuthenticationPermissionRequirement,
 } from './tokens.js';
+export type * from './authenticators.js';
 export * from './types.js';
 export * from './actions/index.js';
 export { useSignUpAvailable } from './sign-up.js';

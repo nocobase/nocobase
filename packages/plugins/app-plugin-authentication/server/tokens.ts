@@ -6,6 +6,7 @@ import {
 import type { MiddlewareHandler } from 'hono';
 
 import type { Auth } from './auth.js';
+import type { AuthenticatorTypeRegistry } from './authenticators/types.js';
 import type { SignInMethodRegistry } from './sign-in-methods.js';
 import type {
   UserAdministrationService,
@@ -35,6 +36,17 @@ export const beforeUserRemovalToken: ServiceToken<Set<UserRemovalHook>> =
 export const signInMethodsToken: ServiceToken<SignInMethodRegistry> =
   createServiceToken<SignInMethodRegistry>(
     '@nocobase/app/authentication/sign-in-methods',
+  );
+
+/**
+ * The authenticator types, the values of `auth.authenticators.*.type`. A plugin registers its type at boot with
+ * `container.resolve(authenticatorTypesToken).register({...})`, after checking `container.has(authenticatorTypesToken)`,
+ * and removes it at shutdown with the function that returns. Plugins may boot in any order: a type registered after
+ * Better Auth was built applies as soon as it is registered.
+ */
+export const authenticatorTypesToken: ServiceToken<AuthenticatorTypeRegistry> =
+  createServiceToken<AuthenticatorTypeRegistry>(
+    '@nocobase/app/authentication/authenticator-types',
   );
 
 // Authentication is a dependency of Authorization. This optional core binding keeps the dependency one-way.
