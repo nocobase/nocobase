@@ -52,7 +52,6 @@ const idID: TableViewsResource = {
       title: 'Pengaturan tabel',
       description:
         'Hanya berlaku untuk Anda. Perubahan langsung diterapkan dan disimpan otomatis.',
-      saving: 'Menyimpan…',
       saved: 'Tersimpan',
       tabs: {
         columns: 'Kolom',
@@ -95,7 +94,6 @@ const idID: TableViewsResource = {
       },
       pageSize: 'Baris per halaman',
       reset: 'Pulihkan default',
-      done: 'Selesai',
       cancel: 'Batal',
       setEveryoneDefault: 'Tetapkan sebagai default untuk semua',
       publishTitle: 'Jadikan pengaturan ini default untuk semua orang?',

@@ -53,7 +53,6 @@ const ruRU: TableViewsResource = {
       title: 'Настройки таблицы',
       description:
         'Действуют только для вас. Изменения применяются сразу и сохраняются автоматически.',
-      saving: 'Сохранение…',
       saved: 'Сохранено',
       tabs: {
         columns: 'Столбцы',
@@ -98,7 +97,6 @@ const ruRU: TableViewsResource = {
       },
       pageSize: 'Строк на странице',
       reset: 'Восстановить по умолчанию',
-      done: 'Готово',
       cancel: 'Отмена',
       setEveryoneDefault: 'Сделать настройками по умолчанию для всех',
       publishTitle: 'Сделать эти настройки настройками по умолчанию для всех?',

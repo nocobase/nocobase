@@ -53,7 +53,6 @@ const jaJP: TableViewsResource = {
       title: 'テーブル設定',
       description:
         '自分にだけ適用されます。変更はすぐに反映され、自動的に保存されます。',
-      saving: '保存中…',
       saved: '保存しました',
       tabs: {
         columns: '列',
@@ -96,7 +95,6 @@ const jaJP: TableViewsResource = {
       },
       pageSize: '1 ページの行数',
       reset: '既定に戻す',
-      done: '完了',
       cancel: 'キャンセル',
       setEveryoneDefault: '全員の既定に設定',
       publishTitle: 'この設定を全員の既定にしますか？',

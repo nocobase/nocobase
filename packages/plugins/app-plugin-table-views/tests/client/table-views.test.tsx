@@ -97,6 +97,9 @@ const openSettings = async (user: ReturnType<typeof userEvent.setup>) => {
   );
   return screen.findByRole('dialog', { name: 'Table settings' });
 };
+/** The failure toast's Retry. The test host renders toasts beside the open drawer, which hides everything else. */
+const retryButton = () =>
+  screen.findByRole('button', { name: 'Retry', hidden: true });
 const saves = (backend: ReturnType<typeof createTableViewsBackend>) =>
   backend.calls.filter(
     (call) => call.method === 'PUT' && call.path === 'tableViewSettings',
@@ -240,8 +243,10 @@ describe('table settings', () => {
     );
     await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
     await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
-    // "Saved" shows only once the newest change is stored, as one set of settings.
-    expect(await within(drawer).findByText('Saved')).toBeVisible();
+    // The changes are stored as one set of settings.
+    await waitFor(() =>
+      expect(backend.personal()?.config.density).toBe('compact'),
+    );
     const last = backend.personal()!.config;
     expect(last).toMatchObject({
       sort: [{ id: 'code', desc: true }],
@@ -254,11 +259,48 @@ describe('table settings', () => {
       { id: 'price', visible: true },
       { id: 'name', visible: true },
     ]);
-    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+    // Everything is saved already: the drawer only closes, with its × or Esc.
+    expect(
+      within(drawer).queryByRole('button', { name: 'Done' }),
+    ).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
     expect(screen.getByText('Default range: Code is EQ-04')).toBeVisible();
     expect(
       document.querySelector('[data-slot=table-settings-dot]'),
     ).toBeInTheDocument();
+  });
+
+  it('reports saves in one toast, once each, also after the drawer closed', async () => {
+    const user = userEvent.setup();
+    const backend = createTableViewsBackend();
+    const { toasts } = await render(backend);
+    await screen.findByText('EQ-001');
+    const drawer = await openSettings(user);
+    await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
+    expect(toasts()).toEqual([]);
+    await waitFor(() =>
+      expect(toasts()).toMatchObject([{ type: 'success', title: 'Saved' }]),
+    );
+    expect(within(drawer).queryByText('Saved')).not.toBeInTheDocument();
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Comfortable' }),
+    );
+    await waitFor(() => expect(saves(backend)).toHaveLength(2));
+    await waitFor(() => expect(toasts()).toHaveLength(1));
+
+    // Closed before the save is sent: its failure still shows, and Retry stores the change.
+    backend.loseNextResponses(1);
+    await user.click(within(drawer).getByRole('button', { name: 'Standard' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(toasts()).toMatchObject([{ type: 'error' }]));
+    await user.click(await retryButton());
+    const saved = await screen.findByText('Saved');
+    expect(toasts()).toHaveLength(1);
+    // Opening the drawer again does not repeat the last result.
+    await openSettings(user);
+    expect(screen.getByText('Saved')).toBe(saved);
   });
 
   it('keeps a change made after "Saved" when the table is left at once', async () => {
@@ -269,13 +311,10 @@ describe('table settings', () => {
     const drawer = await openSettings(user);
     await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
     await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
-    expect(await within(drawer).findByText('Saved')).toBeVisible();
+    expect(await screen.findByText('Saved')).toBeVisible();
     await user.click(
       within(drawer).getByRole('button', { name: 'Comfortable' }),
     );
-    // The newer change is not saved yet, so the drawer no longer says it is.
-    expect(within(drawer).queryByText('Saved')).not.toBeInTheDocument();
-    expect(within(drawer).getByText('Saving…')).toBeVisible();
     view.unmount();
     await waitFor(() =>
       expect(backend.personal()?.config.density).toBe('comfortable'),
@@ -364,6 +403,21 @@ describe('table settings', () => {
       backend.tableDefault()!.config.columns.find((c) => c.id === 'price'),
     ).toMatchObject({ visible: false });
 
+    await within(drawer).findByRole('button', {
+      name: 'Restore table default',
+    });
+    // One group: the person's own reset first, then what applies to everyone.
+    expect(
+      Array.from(
+        within(drawer).getByRole('button', { name: 'Restore defaults' })
+          .parentElement!.children,
+        (button) => button.textContent,
+      ),
+    ).toEqual([
+      'Restore defaults',
+      'Set as default for everyone',
+      'Restore table default',
+    ]);
     await user.click(
       await within(drawer).findByRole('button', {
         name: 'Restore table default',
@@ -388,6 +442,9 @@ describe('table settings', () => {
         name: 'Set as default for everyone',
       }),
     ).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole('button', { name: 'Restore table default' }),
+    ).not.toBeInTheDocument();
   });
 
   it('retries a save whose answer was lost with the same operation key', async () => {
@@ -399,9 +456,8 @@ describe('table settings', () => {
     await user.click(
       within(drawer).getByRole('checkbox', { name: 'Show Price' }),
     );
-    const retry = await within(drawer).findByRole('button', { name: 'Retry' });
-    await user.click(retry);
-    expect(await within(drawer).findByText('Saved')).toBeVisible();
+    await user.click(await retryButton());
+    expect(await screen.findByText('Saved')).toBeVisible();
     const [first, second] = saves(backend);
     expect(second!.key).toBe(first!.key);
   });
