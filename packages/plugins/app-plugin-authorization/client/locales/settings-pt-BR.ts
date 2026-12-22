@@ -622,14 +622,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sensitive: 'Sensível',
     highRisk: 'Alto risco',
     settingsPageColumn: 'Módulo',
-    settingsEntryColumn: 'Entrar na página',
+    settingsEntryColumn: 'Abrir página',
     settingsActionsColumn: 'Ações',
-    enterPage: 'Entrar na página',
+    enterPage: 'Abrir página',
     searchSettings: 'Pesquisar páginas de configurações ou ações',
     settingsVisible:
       'Páginas que este papel vê em Configurações do sistema: {{pages}}.',
     settingsNoneVisible:
-      'Este papel não vê nenhuma página em Configurações do sistema. Ative “Entrar na página” para mostrar uma.',
+      'Este papel não vê nenhuma página em Configurações do sistema. Ative “Abrir página” para mostrar uma.',
     publicPage: 'Todos',
     searchPages: 'Pesquisar páginas',
     onlyChecked: 'Somente marcadas',

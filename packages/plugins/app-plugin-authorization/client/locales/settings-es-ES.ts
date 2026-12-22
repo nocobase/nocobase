@@ -624,14 +624,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sensitive: 'Sensible',
     highRisk: 'Alto riesgo',
     settingsPageColumn: 'Módulo',
-    settingsEntryColumn: 'Entrar en la página',
+    settingsEntryColumn: 'Abrir página',
     settingsActionsColumn: 'Acciones',
-    enterPage: 'Entrar en la página',
+    enterPage: 'Abrir página',
     searchSettings: 'Buscar páginas de configuración o acciones',
     settingsVisible:
       'Páginas que ve este rol en Configuración del sistema: {{pages}}.',
     settingsNoneVisible:
-      'Este rol no ve ninguna página en Configuración del sistema. Activa «Entrar en la página» para mostrar una.',
+      'Este rol no ve ninguna página en Configuración del sistema. Activa «Abrir página» para mostrar una.',
     publicPage: 'Todos',
     searchPages: 'Buscar páginas',
     onlyChecked: 'Solo marcadas',

@@ -36,7 +36,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     kindBusiness: 'бизнес-операции',
     kindTable: 'таблица данных',
     kindLabel: '{{title}} ({{kind}})',
-    keyFromName: 'Создан из названия правила. Его можно изменить.',
+    keyFromName: 'Создаётся из названия правила. Его можно изменить.',
     keyFromResource: 'Создан из бизнес-объекта. Его можно изменить.',
     noResourcesShort: 'Нет объектов для настройки',
     scopeInvalid:
@@ -628,14 +628,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sensitive: 'Чувствительное',
     highRisk: 'Высокий риск',
     settingsPageColumn: 'Модуль',
-    settingsEntryColumn: 'Вход на страницу',
+    settingsEntryColumn: 'Доступ',
     settingsActionsColumn: 'Действия',
-    enterPage: 'Вход на страницу',
+    enterPage: 'Доступ',
     searchSettings: 'Поиск по страницам настроек или действиям',
     settingsVisible:
       'Страницы, которые эта роль видит в настройках системы: {{pages}}.',
     settingsNoneVisible:
-      'Эта роль не видит страниц в настройках системы. Чтобы открыть страницу, включите «Вход на страницу».',
+      'Эта роль не видит страниц в настройках системы. Чтобы открыть страницу, включите «Доступ».',
     publicPage: 'Доступна всем',
     searchPages: 'Поиск страниц',
     onlyChecked: 'Только отмеченные',
