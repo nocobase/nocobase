@@ -632,6 +632,7 @@ export { MAIL_ACCESS } from '../shared/access.js';
 export { mailAssemblyInfoToken, mailServiceToken } from './tokens.js';
 /** Configuration and public URL resolution used for Mail OAuth. */
 export {
+  resolveMailConfig,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   type MailConfig,

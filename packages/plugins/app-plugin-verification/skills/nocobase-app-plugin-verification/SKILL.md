@@ -13,25 +13,23 @@ Import the API and hooks from `@nocobase/app-plugin-verification/client`. Use th
 
 Set up an SMS notification channel using the Notification Providers Skill; `system-sms` is the conventional name that its environment mapping fills, not a fixed requirement. The channel each flow uses is the one named by `verification.bindPhone.channel` for phone binding and `verification.stepUp.channel` for step-up, and each registered scene names its own `channel`. Use `type: sms`, `service: aliyun` or `service: tencent`, and a template such as `code` with a variable mapped from the message's `code`. Keep provider credentials in private environment mappings. Configure a stable application secrets keyring shared by all instances. Keep the preceding key during rotation until all codes issued under it expire.
 
-Add the verification section to the application's `defaultAppConfigs`:
+`pnpm nocobase plugin register verification` registers the `verification` section in `server/config/verification.ts` and `server/config/index.ts`; run it again in an application that registered the plugin without the section. Set its values in `config.yml`:
 
-```ts
-import { defineVerificationConfig } from '@nocobase/app-plugin-verification/server';
-
-const verification = defineVerificationConfig({
-  defaults: {
-    ttlSeconds: 300,
-    resendSeconds: 60,
-    hourlyLimit: 5,
-    maxAttempts: 5,
-  },
-  ipHourlyLimit: 20,
-  userHourlyLimit: 20,
-  stepUpTtlSeconds: 300,
-  bindPhone: { channel: 'system-sms', template: 'code' },
-  stepUp: { channel: 'system-sms', template: 'code' },
-});
+```yaml
+verification:
+  defaults:
+    ttlSeconds: 300
+    resendSeconds: 60
+    hourlyLimit: 5
+    maxAttempts: 5
+  ipHourlyLimit: 20
+  userHourlyLimit: 20
+  stepUpTtlSeconds: 300
+  bindPhone: { channel: system-sms, template: code }
+  stepUp: { channel: system-sms, template: code }
 ```
+
+To set them in code instead, pass the same object to `defineVerificationConfig()` in `server/config/verification.ts`.
 
 Each reserved scene is enabled when its destination is configured. Code expiry and attempt limits are overridable by scene. A scene may increase the common resend interval or decrease the common hourly number limit. The number limits apply across all SMS scenes and server instances. Anonymous requests use an IP quota, while signed-in requests use a separate quota per person. All sender counters use the configured application cache. Use a shared counter backend such as Redis in multi-instance deployments. Anonymous HTTP requests use the authentication plugin's peer-anchored `auth.advanced.ipAddress` proxy rules. Configure `trustedProxies` and, if needed, `ipAddressHeaders` to recognize your ingress. Forwarded addresses from untrusted peers are ignored. Requests with no peer metadata share a fallback bucket.
 

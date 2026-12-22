@@ -19,21 +19,13 @@ Each sign-in and connection test has an overall deadline (`deadline`, 20 seconds
 
 ## Add it to an application
 
-Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts`:
+Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts` and declares its `ldap` configuration section in `server/config/ldap.ts` and `server/config/index.ts`:
 
 ```bash
 pnpm nocobase plugin register auth-ldap
 ```
 
-Declare its configuration section in `server/config/index.ts`, beside the other sections:
-
-```ts
-import { defineLdapConfig } from '@nocobase/app-plugin-auth-ldap/server';
-
-const ldap = defineLdapConfig();
-// …
-defaultAppConfigs({ /* …, */ ldap });
-```
+An application that registered the plugin before the command added the section gets it by running the command again.
 
 Add the sign-in endpoint to `auth.plugins` in `server/config/auth.ts`, beside `apiKey()`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
 

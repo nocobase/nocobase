@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  appConfigErrors,
   importsSchedulerTokens,
   policyErrors,
+  requiredConfigSections,
 } from '../../scripts/check-plugin-policies.mjs';
 
 const name = '@nocobase/app-plugin-knowledge';
@@ -139,5 +141,84 @@ test('built-in plugins must not import the deprecated scheduler token', () => {
       "import {jobExecutorServiceToken} from '@nocobase/app-server/jobs'",
     ),
     false,
+  );
+});
+
+const appConfig = {
+  namespace: 'knowledge',
+  configFile: 'server/config/knowledge.ts',
+};
+const thin = `import { defineKnowledgeConfig } from '${name}/config';\n\n// Set values in config.yml.\nexport default defineKnowledgeConfig();\n`;
+function checkConfig({ template = thin, ...rest } = {}) {
+  const { files = ['dist', 'templates'], ...options } = rest;
+  // `declared: undefined` stands for a plugin without a declaration.
+  const declared = 'declared' in rest ? rest.declared : appConfig;
+  return appConfigErrors(
+    { name, files, nocobase: { appConfig: declared } },
+    {
+      readTemplate: (file) =>
+        file === 'templates/server/config/knowledge.ts' ? template : undefined,
+      manifestOf: () => ({}),
+      templateSections: new Set(['app']),
+      ...options,
+    },
+  );
+}
+
+test('a configuration template is published and only forwards the plugin factory', () => {
+  assert.deepEqual(checkConfig(), []);
+  assert.deepEqual(
+    checkConfig({ files: ['templates/server/config/knowledge.ts'] }),
+    [],
+  );
+  assert.match(
+    checkConfig({ files: ['dist', 'templates/other'] })[0],
+    /files must publish templates\/server\/config\/knowledge\.ts/,
+  );
+  for (const template of [
+    thin.replace('Config();', 'Config({ jobs: 1 });'),
+    `${thin}console.log(1);\n`,
+    thin.replace(name, './own.js'),
+  ])
+    assert.match(checkConfig({ template })[0], /must only export/);
+  assert.match(
+    checkConfig({
+      declared: { ...appConfig, configFile: 'server/config/other.ts' },
+    })[0],
+    /templates\/server\/config\/other\.ts does not exist/,
+  );
+  assert.match(
+    checkConfig({ declared: { ...appConfig, configFile: 'config.ts' } })[0],
+    /appConfig\.configFile/,
+  );
+});
+
+test('a required section that Default does not register has to be declared', () => {
+  assert.deepEqual(checkConfig({ required: ['app', 'knowledge'] }), []);
+  assert.deepEqual(checkConfig({ declared: undefined, required: ['app'] }), []);
+  assert.match(
+    checkConfig({ required: ['search'] })[0],
+    /names "search", which Default does not register/,
+  );
+  assert.deepEqual(
+    requiredConfigSections(
+      "const a = { requiredConfigSections: ['mail'] }; class P { static readonly requiredConfigSections = ['jobs'] as const; } // requiredConfigSections: ['no']",
+    ),
+    ['mail', 'jobs'],
+  );
+});
+
+test('a plugin only takes over a section the other plugin declares', () => {
+  const declared = { ...appConfig, replaces: '@nocobase/app-plugin-other' };
+  assert.match(
+    checkConfig({ declared })[0],
+    /does not declare the "knowledge"/,
+  );
+  assert.deepEqual(
+    checkConfig({
+      declared,
+      manifestOf: () => ({ nocobase: { appConfig } }),
+    }),
+    [],
   );
 });

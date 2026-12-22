@@ -1,8 +1,6 @@
 import { AppConfig } from '@nocobase/app-server/config';
 import { describe, expect, it } from 'vitest';
 
-import packageMetadata from '../../package.json' with { type: 'json' };
-
 import {
   DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
   DEFAULT_MAIL_OAUTH_RETURN_PATH,
@@ -20,7 +18,7 @@ import {
 } from '../../server/config.js';
 
 describe('mail environment variables', () => {
-  it('are exported as app-level mappings and match what the package advertises', () => {
+  it('are exported as app-level mappings', () => {
     const declared = Object.keys(mailEnvironmentMappings).sort();
     expect(declared).toEqual([
       'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',
@@ -37,9 +35,6 @@ describe('mail environment variables', () => {
       'MAIL_PUSH_WEBHOOK_URL',
       'MAIL_SYNC_BATCH_SIZE',
     ]);
-    expect(
-      [...packageMetadata.nocobase.appConfig.environmentVariables].sort(),
-    ).toEqual(declared);
   });
 });
 

@@ -38,6 +38,12 @@ afterEach(async () => {
   );
 });
 
+const AUDIT_LOG_TEMPLATE = `import { auditLogConfig } from '@nocobase/app-plugin-audit-log/server';
+
+// Set values in config.yml (auditLog).
+export default auditLogConfig;
+`;
+
 async function createAppWithInstalledPlugin({
   client = true,
   server = true,
@@ -46,6 +52,7 @@ async function createAppWithInstalledPlugin({
   pluginName = 'audit-log',
   pluginPolicy,
   deprecatedEntries,
+  appConfig,
 }: {
   client?: boolean;
   server?: boolean;
@@ -54,6 +61,8 @@ async function createAppWithInstalledPlugin({
   pluginName?: string;
   pluginPolicy?: string;
   deprecatedEntries?: string[];
+  /** The section the plugin declares; its template is written beside the manifest. */
+  appConfig?: { namespace: string; configFile: string };
 } = {}): Promise<string> {
   const appRoot = await mkdtemp(
     path.join(os.tmpdir(), 'nb3-register-command-'),
@@ -91,10 +100,13 @@ async function createAppWithInstalledPlugin({
           ...(server ? { './server': './server/index.js' } : {}),
           ...(cli ? { './cli': './cli/index.js' } : {}),
         },
-        ...(pluginPolicy === undefined && deprecatedEntries === undefined
+        ...(pluginPolicy === undefined &&
+        deprecatedEntries === undefined &&
+        appConfig === undefined
           ? {}
           : {
               nocobase: {
+                ...(appConfig === undefined ? {} : { appConfig }),
                 ...(pluginPolicy === undefined ? {} : { pluginPolicy }),
                 ...(deprecatedEntries === undefined
                   ? {}
@@ -106,6 +118,11 @@ async function createAppWithInstalledPlugin({
       2,
     )}\n`,
   );
+  if (appConfig) {
+    const template = path.join(pluginRoot, 'templates', appConfig.configFile);
+    await mkdir(path.dirname(template), { recursive: true });
+    await writeFile(template, AUDIT_LOG_TEMPLATE);
+  }
   if (skills) {
     const skillRoot = path.join(
       pluginRoot,
@@ -1888,4 +1905,302 @@ describe('app plugin register command', () => {
       warnings: [expectedWarning],
     });
   });
+});
+
+describe('a plugin with a configuration section', () => {
+  const configFile = 'server/config/audit-log.ts';
+  const indexFile = 'server/config/index.ts';
+  const index = `import { defaultAppConfigs } from '@nocobase/app-server/config';
+import app from './app.js';
+
+export default defaultAppConfigs({
+  app,
+});
+`;
+
+  async function createApp(root: string | null = index): Promise<string> {
+    const appRoot = await createAppWithInstalledPlugin({
+      appConfig: { namespace: 'auditLog', configFile },
+    });
+    // The application's own Prettier configuration formats what the commands write.
+    await writeFile(path.join(appRoot, '.prettierrc'), '{"singleQuote":true}');
+    if (root !== null) {
+      await mkdir(path.join(appRoot, 'server/config'), { recursive: true });
+      await writeFile(path.join(appRoot, indexFile), root);
+    }
+    return appRoot;
+  }
+
+  async function run(
+    command: string,
+    appRoot: string,
+    ...flags: string[]
+  ): Promise<Record<string, unknown>> {
+    // A failure is reported in the document and through the exit code, which is this process's own.
+    const previousExitCode = process.exitCode;
+    try {
+      const { stdout } = await runCommand(config, `plugin:${command}`, [
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--no-install',
+        '--json',
+        ...flags,
+      ]);
+      return JSON.parse(stdout) as Record<string, unknown>;
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  }
+
+  const read = (appRoot: string, file: string) =>
+    readFile(path.join(appRoot, file), 'utf8');
+
+  it.each(['unregister', 'remove'])(
+    'registers the section and restores the application on %s',
+    async (command) => {
+      const appRoot = await createApp();
+      const preview = await run('register', appRoot, '--dry-run');
+      expect(preview).toMatchObject({
+        status: 'success-noop',
+        result: {
+          plan: { configChanged: true, configFiles: [configFile, indexFile] },
+        },
+      });
+      expect(JSON.stringify(preview)).not.toContain('auditLogConfig');
+      expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+
+      expect(await run('register', appRoot)).toMatchObject({
+        status: 'success',
+        result: { plan: { configSection: 'auditLog' } },
+      });
+      expect(await read(appRoot, configFile)).toBe(AUDIT_LOG_TEMPLATE);
+      expect(await read(appRoot, indexFile)).toBe(
+        index
+          .replace(
+            "'./app.js';",
+            "'./app.js';\nimport auditLog from './audit-log.js';",
+          )
+          .replace('  app,', '  app,\n  auditLog,'),
+      );
+      expect(await run('register', appRoot)).toMatchObject({
+        status: 'success-noop',
+      });
+
+      expect(await run(command, appRoot, '--dry-run')).toMatchObject({
+        status: 'success-noop',
+        result: { plan: { configFiles: [indexFile, configFile] } },
+      });
+      expect(existsSync(path.join(appRoot, configFile))).toBe(true);
+      expect(await run(command, appRoot)).toMatchObject({ status: 'success' });
+      expect(await read(appRoot, indexFile)).toBe(index);
+      expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+    },
+  );
+
+  it('adds a section that is missing from a registered plugin', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    await writeFile(path.join(appRoot, indexFile), index);
+    await rm(path.join(appRoot, configFile));
+    expect(await run('register', appRoot)).toMatchObject({
+      status: 'success',
+      result: { plan: { serverPluginsChanged: false, configChanged: true } },
+    });
+    expect(await read(appRoot, indexFile)).toContain('auditLog,');
+  });
+
+  it('refuses --disabled while the section of a removed registration is left', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    await rm(path.join(appRoot, 'server/plugins.ts'));
+    await rm(path.join(appRoot, 'client/plugins.ts'));
+    const manifest = await read(appRoot, 'package.json');
+    expect(await run('register', appRoot, '--disabled')).toMatchObject({
+      ok: false,
+      error: {
+        code: 'PLUGIN_CONFIG_STILL_REGISTERED',
+        suggestions: [
+          {
+            run: {
+              args: [
+                'nocobase',
+                'plugin',
+                'unregister',
+                '@nocobase/app-plugin-audit-log',
+                '--dir',
+                appRoot,
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(await read(appRoot, 'package.json')).toBe(manifest);
+    expect(await run('unregister', appRoot)).toMatchObject({
+      status: 'success',
+    });
+    expect(await read(appRoot, indexFile)).toBe(index);
+  });
+
+  it('reports a changed file that is all that is left of the plugin', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    await writeFile(
+      path.join(appRoot, configFile),
+      `${AUDIT_LOG_TEMPLATE}export const extra = 1;\n`,
+    );
+    for (const side of ['client', 'server'])
+      await rm(path.join(appRoot, side, 'plugins.ts'));
+    const manifest = JSON.parse(await read(appRoot, 'package.json')) as {
+      dependencies?: object;
+    };
+    const { dependencies, ...others } = manifest;
+    await writeFile(
+      path.join(appRoot, 'package.json'),
+      JSON.stringify({ ...others, devDependencies: dependencies }),
+    );
+    expect(await run('unregister', appRoot)).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_STILL_REFERENCED' },
+    });
+    // Without a declared dependency `plugin remove` is the command suggested, so it reports the file as well.
+    await writeFile(path.join(appRoot, 'package.json'), JSON.stringify(others));
+    expect(await run('remove', appRoot)).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_STILL_REFERENCED' },
+    });
+    expect(
+      existsSync(
+        path.join(appRoot, '.agents/skills/nocobase-app-plugin-audit-log'),
+      ),
+    ).toBe(true);
+    expect(await run('register', appRoot, '--disabled')).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_CONFIG_STILL_REGISTERED' },
+    });
+  });
+
+  it('unregisters as planned when the package manager installs another template', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    // Stands in for a package manager that moves the plugin to a version with another comment in its template.
+    const bin = path.join(appRoot, 'bin');
+    await mkdir(bin);
+    await writeFile(
+      path.join(bin, 'pnpm'),
+      `#!/bin/sh\necho '// Another version.\nexport default 1;' > "${path.join(appRoot, 'node_modules/@nocobase/app-plugin-audit-log/templates', configFile)}"\n`,
+    );
+    await chmod(path.join(bin, 'pnpm'), 0o755);
+    vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
+    try {
+      await runCommand(config, 'plugin:unregister', [
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--json',
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(
+      await read(
+        appRoot,
+        'node_modules/@nocobase/app-plugin-audit-log/templates/' + configFile,
+      ),
+    ).toContain('Another version');
+    expect(await read(appRoot, indexFile)).toBe(index);
+    expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+  });
+
+  it('adds no section with --disabled', async () => {
+    const appRoot = await createApp();
+    expect(await run('register', appRoot, '--disabled')).toMatchObject({
+      status: 'success',
+      result: { plan: { configChanged: false, skippedConfig: 'disabled' } },
+    });
+    expect(await read(appRoot, indexFile)).toBe(index);
+  });
+
+  it.each([
+    ['missing', null],
+    ['written in another form', 'export default combine(sections);\n'],
+  ])(
+    'registers the plugin and says what to add when the root is %s',
+    async (_name, root) => {
+      const appRoot = await createApp(root);
+      const expected = {
+        status: 'partial-success',
+        result: {
+          issues: [
+            {
+              code: 'PLUGIN_CONFIG_NOT_REGISTERED',
+              suggestions: [
+                { message: expect.stringContaining(AUDIT_LOG_TEMPLATE) },
+                {
+                  message: expect.stringContaining(
+                    "import auditLog from './audit-log.js';",
+                  ),
+                },
+                { message: expect.stringContaining('config check') },
+              ],
+            },
+          ],
+        },
+      };
+      expect(await run('register', appRoot)).toMatchObject(expected);
+      expect(await read(appRoot, 'server/plugins.ts')).toContain('auditLog');
+      expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+      // Asking again, as config check suggests, repeats what is left to do.
+      expect(await run('register', appRoot)).toMatchObject(expected);
+    },
+  );
+
+  it('changes nothing when the name is bound to something else', async () => {
+    const appRoot = await createApp(`${index}\nconst auditLog = 1;\n`);
+    expect(await run('register', appRoot)).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_CONFIG_CONFLICT' },
+    });
+    expect(existsSync(path.join(appRoot, 'server/plugins.ts'))).toBe(false);
+    expect(existsSync(path.join(appRoot, configFile))).toBe(false);
+  });
+
+  it.each(['unregister', 'remove'])(
+    'refuses to %s while the file holds changes, until it is deleted',
+    async (command) => {
+      const appRoot = await createApp();
+      await run('register', appRoot);
+      const own = `${AUDIT_LOG_TEMPLATE}export const retention = 30;\n`;
+      await writeFile(path.join(appRoot, configFile), own);
+      const before = await Promise.all(
+        [indexFile, 'server/plugins.ts', 'package.json'].map((file) =>
+          read(appRoot, file),
+        ),
+      );
+
+      expect(await run(command, appRoot)).toMatchObject({
+        ok: false,
+        error: {
+          code: 'PLUGIN_STILL_REFERENCED',
+          message: expect.stringContaining(configFile),
+          suggestions: [
+            { message: expect.stringContaining(`${configFile} holds changes`) },
+          ],
+        },
+      });
+      expect(await read(appRoot, configFile)).toBe(own);
+      expect(
+        await Promise.all(
+          [indexFile, 'server/plugins.ts', 'package.json'].map((file) =>
+            read(appRoot, file),
+          ),
+        ),
+      ).toEqual(before);
+
+      await rm(path.join(appRoot, configFile));
+      expect(await run(command, appRoot)).toMatchObject({ status: 'success' });
+      expect(await read(appRoot, indexFile)).toBe(index);
+    },
+  );
 });

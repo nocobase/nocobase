@@ -18,6 +18,10 @@
       "en-US": "Document spaces, search and review",
       "zh-CN": "文档空间、搜索和审阅"
     },
+    "appConfig": {
+      "namespace": "knowledge",
+      "configFile": "server/config/knowledge.ts"
+    },
     "ejectable": {
       "client": {
         "knowledge": "client/pages/knowledge-page.tsx"
@@ -136,6 +140,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "docs",
     "README.md",
     "!dist/client/**/*.js",
@@ -209,7 +214,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.templates.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

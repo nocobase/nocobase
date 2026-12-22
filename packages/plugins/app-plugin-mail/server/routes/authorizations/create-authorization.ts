@@ -11,7 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import {
-  type MailConfig,
+  resolveMailConfig,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   mailServiceToken,
@@ -64,7 +64,7 @@ const mailCreateAuthorization: AppApiRouteContribution<AppPluginApplication> =
           identity.publicOrigin,
           new URL(context.req.url).origin,
         );
-        const configuredMail = config.get<MailConfig>('mail')!;
+        const configuredMail = resolveMailConfig(config.get('mail'));
         const redirectUri = resolveMailOAuthCallbackUrl(
           configuredMail.oauthCallbackUrl,
           origin,
