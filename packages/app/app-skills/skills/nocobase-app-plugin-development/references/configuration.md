@@ -18,11 +18,49 @@ Publish the factory through a documented package export, such as `@example/app-p
 
 For application-owned Concurrency, Jobs and Queue sections, follow the [strict backend configuration and migration guide](backends-configuration.md). Named entries belong under `backends`; validation must inspect the merged user configuration, not only new factory defaults.
 
+## Let `plugin register` add the section
+
+Declare the section in the plugin's `package.json` and ship a template of the application's file, so `pnpm nocobase plugin register` registers the factory and `plugin unregister` removes it again:
+
+```json
+{
+  "files": ["dist", "templates"],
+  "nocobase": {
+    "appConfig": {
+      "namespace": "readingList",
+      "configFile": "server/config/reading-list.ts"
+    }
+  }
+}
+```
+
+`namespace` is the section's name, and `configFile` the file the command creates in the application, directly under `server/config/`. The template lives at the same path below `templates/`, here `templates/server/config/reading-list.ts`:
+
+```ts
+import {
+  defineReadingListConfig,
+  type ReadingListConfig,
+} from '@example/app-plugin-reading-list/config';
+import type { AppConfigFactory } from '@nocobase/app-server/config';
+
+// Set values in config.yml (readingList).
+const readingList: AppConfigFactory<ReadingListConfig> =
+  defineReadingListConfig();
+
+export default readingList;
+```
+
+Keep it this thin: it exports the plugin's own factory by default, called without arguments, with a comment of a line or two at most. Defaults, validation, field metadata and environment mappings stay in the factory, because an application keeps its copy when the plugin is updated. A file that still equals the template apart from formatting, or that only passes on the factory without a comment, is deleted when the plugin is unregistered; anything else belongs to the application and is kept. Add a `tsconfig.templates.json` that extends the package's `tsconfig.json` with `noEmit` and includes `templates/**/*.ts`, and run it in the `typecheck` script; do not add the directory to the build.
+
+A plugin that extends a section another plugin declares, such as a commercial edition whose factory adds fields, declares the same `namespace` with `"replaces": "<package>"`. Registering it puts its template in place of the other plugin's unchanged file, and unregistering it gives that file back while the other plugin stays registered. A file the application changed is kept and reported instead.
+
+Still resolve the section defensively in the plugin, with defaults for a section that is absent: an application may not have registered it yet. In the source repository `pnpm plugins:check` validates the declaration and the template, and requires a declaration for every `requiredConfigSections` entry the Default template does not register.
+
 ## Register the factory in the application
 
-Declare `requiredConfigSections: ['readingList']` on `defineServerPlugin()` when the plugin needs its factory. A ServiceProvider class can also declare `static readonly requiredConfigSections = ['readingList']`. Run `pnpm nocobase config check --json` to find missing registrations before startup. A `config-section-missing` finding names the plugin and section. Register the factory in `server/config/index.ts` even if the deployment already supplies values for that section.
+Declare `requiredConfigSections: ['readingList']` on `defineServerPlugin()` when the plugin needs its factory. A ServiceProvider class can also declare `static readonly requiredConfigSections = ['readingList']`. Run `pnpm nocobase config check --json` to find missing registrations before startup. A `config-section-missing` finding names the plugin and section. When the plugin declares `nocobase.appConfig`, the finding suggests running `plugin register` again, which adds the section. Register the factory even if the deployment already supplies values for that section.
 
-Add the section to the application's existing `defaultAppConfigs()` map and register the Server plugin separately. The complete fixture's [runtime](../assets/testing-example/tests/fixtures/app/server/runtime.ts) shows both steps together with authentication, authorization and database prerequisites. In a generated application, preserve its other sections and its normal configuration-file loading:
+`plugin register` adds a section the plugin declares. For any other, add it to the application's existing `defaultAppConfigs()` map and register the Server plugin separately. The complete fixture's [runtime](../assets/testing-example/tests/fixtures/app/server/runtime.ts) shows both steps together with authentication, authorization and database prerequisites. In a generated application, preserve its other sections and its normal configuration-file loading:
 
 ```ts
 // App server/config/reading-list.ts

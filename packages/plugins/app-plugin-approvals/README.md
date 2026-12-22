@@ -32,7 +32,7 @@ In its server provider’s boot phase, an extension may register its own kind wi
 
 ## Delivering approvals from Git
 
-In an application with the package installed, run `pnpm nocobase plugin register approvals`, then verify the package is in `dependencies` and registered in `server/plugins.ts`, `client/plugins.ts` and `cli/plugins.ts`. The CLI registration adds the build command. Without it a build can succeed while omitting the approvals.
+In an application with the package installed, run `pnpm nocobase plugin register approvals`, then verify the package is in `dependencies` and registered in `server/plugins.ts`, `client/plugins.ts` and `cli/plugins.ts`, and its configuration section in `server/config/index.ts`. The CLI registration adds the build command. Without it a build can succeed while omitting the approvals.
 
 Keep each approval in `approvals/<key>/`. Check the directory with `pnpm nocobase approvals check approvals/<key> --offline`, repeat without `--offline` against the development database and run `pnpm nocobase approvals test approvals/<key>`. Commit the reviewed files and follow [Verify a Git delivery](skills/nocobase-app-plugin-approvals/references/delivery.md). Run `sh .agents/skills/nocobase-app-plugin-approvals/scripts/verify-build.sh` from the clean checkout to build and verify the extracted archive with `approvals verify`. Deploy only the archive produced by a successful build. A failed check can leave partial output and an older archive on disk. Compare the Git SHA and the definition hash in `dist/approvals/manifest.json` with `origin.commit` and `hash` in `approvals versions list <key> --json`. Without Git metadata the commit is omitted. Uncommitted edits do not change the recorded SHA.
 
@@ -89,15 +89,7 @@ approvals:
   #   packages: [dayjs, react-number-format] # npm packages step pages may import, installed in the application's dependencies
 ```
 
-Register the section in the application's `server/config/index.ts` so `pnpm nocobase config check` knows it, `pnpm nocobase config set approvals.<item>=<value>` writes it and `pnpm nocobase config variables` lists the `APPROVALS_*` variables. Without it those commands report `approvals` as a section nothing reads, although the plugin reads it:
-
-```ts
-import { defineApprovalsConfig } from '@nocobase/app-plugin-approvals/server';
-
-const approvals: ReturnType<typeof defineApprovalsConfig> =
-  defineApprovalsConfig();
-// Add `approvals: ReturnType<typeof approvals>` to the type of defaultAppConfigs and `approvals` to its sections.
-```
+`pnpm nocobase plugin register approvals` registers the section: it creates `server/config/approvals.ts` and adds `approvals` to `server/config/index.ts`. Run it again in an application that registered the plugin without the section. `pnpm nocobase config check` then knows it, `pnpm nocobase config set approvals.<item>=<value>` writes it and `pnpm nocobase config variables` lists the `APPROVALS_*` variables. Without it those commands report `approvals` as a section nothing reads, although the plugin reads it.
 
 `config check` and `config set` then refuse any value that would stop the application from starting, reading the `APPROVALS_*` variables the same way, with their types listed by `config variables`. An `APPROVALS_*` variable that is set but empty or blank is refused rather than replacing the item in `config.yml` or falling back to the default, which could quietly select `env.json` instead of the production people file or turn a disabled import back on. Remove the variable to use `config.yml`, or give it a value. The application refuses to start either way. The offline commands check it only once the section is registered: then `config check` fails and `config set` refuses every write until the variable is removed or filled. Without the registration those commands know neither the section nor its variables, so `config check` only warns that nothing reads `approvals` and `config set` writes without checking it; register the section in every application that uses the plugin.
 

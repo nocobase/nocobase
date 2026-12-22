@@ -2,12 +2,18 @@
 //
 // The same explicit edits happen wherever an application lives: the manifest gains a dependency,
 // while the client and server composition roots gain imports and entries for the
-// surfaces the package exports. Only plugin lookup and the recorded dependency range differ between this repository
+// surfaces the package exports, and a plugin that declares a configuration section gains its file under
+// `server/config/`. Only plugin lookup and the recorded dependency range differ between this repository
 // and a generated application, so those are parameters and everything else is shared.
 //
 // The plan/apply split exists so `--dry-run` reports exactly what a real run would write, and so a caller that has to
 // roll back knows which files to snapshot before writing.
-import type { PluginRegistrationSurface } from '@nocobase/app-server/plugins';
+import {
+  planConfigRegistration,
+  planConfigUnregistration,
+  type ConfigRegistration,
+  type PluginRegistrationSurface,
+} from '@nocobase/app-server/plugins';
 import { isPluginPackageName } from './plugin-package-name.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -27,6 +33,11 @@ import {
   writeCliPlugins,
 } from './cli-plugins.ts';
 import {
+  applyPluginConfigPlan,
+  pluginConfigPlan,
+  type PluginConfigPlan,
+} from './plugin-config.ts';
+import {
   createServerPluginsEditor,
   formatServerPlugins,
   readServerPlugins,
@@ -42,7 +53,7 @@ const PACKAGE_SCOPE = '@nocobase/';
 const PLUGIN_PREFIX = `${PACKAGE_SCOPE}app-plugin-`;
 const SHORT_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
-export interface PluginRegistrationPlan {
+export interface PluginRegistrationPlan extends PluginConfigPlan {
   /** Whether anything would change; a re-registration of an unchanged plugin is a no-op. */
   readonly changed: boolean;
   readonly cliPluginsChanged: boolean;
@@ -69,9 +80,17 @@ export interface PluginRegistrationPlan {
   readonly skippedServerEntry?: 'disabled' | 'no-server-entry' | 'deprecated';
   /** Why the CLI entry was skipped, for commands that report it. */
   readonly skippedCliEntry?: 'disabled' | 'no-cli-entry' | 'deprecated';
+  /** Why no configuration section was added, for commands that report it. */
+  readonly skippedConfig?: ConfigRegistration['skipped'];
+  /** The configuration section the plugin declares. */
+  readonly configSection?: string;
+  /** The file that registers it, or that would. */
+  readonly configFile?: string;
+  /** The template to register by hand, when the section could not be added. */
+  readonly configTemplateText?: string;
 }
 
-export interface PluginUnregistrationPlan {
+export interface PluginUnregistrationPlan extends PluginConfigPlan {
   readonly changed: boolean;
   readonly cliPluginsChanged: boolean;
   readonly cliPluginsPath: string;
@@ -277,8 +296,27 @@ export async function planPluginRegistration({
       ? await planCliAddition(appRoot, packageName)
       : { changed: false, filePath: cliPluginsPath(appRoot) };
 
+  const config: ConfigRegistration = enabled
+    ? await planConfigRegistration(appRoot, packageName, pluginDirectory)
+    : { edits: [], skipped: 'disabled' };
+  const configPlan = await pluginConfigPlan(appRoot, config.edits);
+
   return {
-    changed: manifestChanged || client.changed || server.changed || cli.changed,
+    ...configPlan,
+    ...(config.skipped === undefined ? {} : { skippedConfig: config.skipped }),
+    ...(config.section === undefined ? {} : { configSection: config.section }),
+    ...(config.configFile === undefined
+      ? {}
+      : { configFile: config.configFile }),
+    ...(config.templateText === undefined
+      ? {}
+      : { configTemplateText: config.templateText }),
+    changed:
+      manifestChanged ||
+      client.changed ||
+      server.changed ||
+      cli.changed ||
+      configPlan.configChanged,
     cliPluginsChanged: cli.changed,
     cliPluginsPath: cli.filePath,
     ...(cli.sourceText === undefined ? {} : { cliPluginsText: cli.sourceText }),
@@ -341,7 +379,11 @@ export async function planPluginUnregistration({
   if (cli.changed) {
     removedFrom.push('cli/plugins.ts');
   }
+  const config = await planConfigUnregistration(appRoot, packageName);
+  const configPlan = await pluginConfigPlan(appRoot, config.edits);
+  removedFrom.push(...configPlan.configFiles);
   const compositionRoots = new Set([
+    ...configPlan.configFiles,
     'client/plugins.ts',
     'server/plugins.ts',
     'cli/plugins.ts',
@@ -351,6 +393,7 @@ export async function planPluginUnregistration({
   );
 
   return {
+    ...configPlan,
     changed: removedFrom.length > 0,
     cliPluginsChanged: cli.changed,
     cliPluginsPath: cli.filePath,
@@ -392,6 +435,7 @@ export async function applyPluginRegistration(
   if (plan.cliPluginsText !== undefined) {
     await writeCliPlugins(appRoot, plan.cliPluginsText);
   }
+  await applyPluginConfigPlan(appRoot, plan);
 }
 
 /** Deletes a plugin's synchronized skill directories and ownership records. */

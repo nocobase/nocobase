@@ -3,16 +3,17 @@
 // `plugin unregister` and `plugin remove` refuse to drop a plugin the application's code still imports, and the App
 // Foundation plugins page withholds that command in a source checkout; both read the answer here, so they never
 // disagree.
-import { existsSync } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { planConfigUnregistration } from './config-registration.js';
 import {
   PLUGIN_SOURCE_DEFINITIONS,
   removePluginSourceEntry,
   type PluginSourceDefinition,
 } from './source-entries.js';
+import { sourceFiles } from './source-files.js';
 
 /** The directories of an application's own source that can import a plugin. */
 export const APPLICATION_SOURCE_DIRECTORIES: readonly string[] = [
@@ -22,9 +23,6 @@ export const APPLICATION_SOURCE_DIRECTORIES: readonly string[] = [
   'database',
 ];
 
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
-const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist']);
-
 /**
  * For each of `packageNames`, the files below `appRoot`'s source directories that would still import it, or a
  * subpath of it, at runtime once its registration were removed, relative to `appRoot`. The removal is simulated in
@@ -33,6 +31,9 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist']);
  * import in any other file. Type-only imports and exports are not counted, since they disappear from the emitted
  * JavaScript, and neither is a name inside a comment or a string that is not a module specifier. A package nothing
  * would import is left out of the result.
+ *
+ * The configuration file `plugin register` created is read the same way: while it still only passes on the plugin's
+ * factory, unregistering deletes it, so it does not count. One the application changed, or uses elsewhere, does.
  *
  * A composition root the edit cannot read, because it does not pass an array literal to its `define…Plugins()` call,
  * is read as it stands; `plugin unregister` refuses such a file before it checks anything.
@@ -54,8 +55,13 @@ export async function findPluginSourceReferences(
     ]),
   );
   for (const packageName of packageNames) {
-    for (const { file, source } of files) {
-      if (!source.includes(packageName)) continue;
+    const { edits } = await planConfigUnregistration(appRoot, packageName);
+    const edited = new Map(
+      edits.map((edit) => [path.join(appRoot, edit.path), edit.sourceText]),
+    );
+    for (const { file, source: original } of files) {
+      const source = edited.has(file) ? edited.get(file) : original;
+      if (!source?.includes(packageName)) continue;
       const parsed = parsedFile(file, source);
       const root = roots.get(file);
       const specifiers = root
@@ -118,26 +124,6 @@ function retainedSpecifiers(
       : runtimeSpecifiers(definition.fileLabel, text);
   parsed.withoutRegistration.set(packageName, specifiers);
   return specifiers;
-}
-
-async function sourceFiles(root: string): Promise<string[]> {
-  if (!existsSync(root)) return [];
-  const files: string[] = [];
-  const visit = async (directory: string): Promise<void> => {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name)) await visit(file);
-      } else if (
-        entry.isFile() &&
-        SOURCE_FILE.test(entry.name) &&
-        !entry.name.endsWith('.d.ts')
-      )
-        files.push(file);
-    }
-  };
-  await visit(root);
-  return files.sort();
 }
 
 type Node = { readonly type: string } & Record<string, unknown>;

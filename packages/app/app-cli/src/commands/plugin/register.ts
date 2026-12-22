@@ -15,6 +15,7 @@ import {
   installedPluginDirectory,
   installedPluginVersion,
 } from '../../lib/plugin-install.ts';
+import { pluginConfigIssue } from '../../lib/plugin-config.ts';
 import {
   applyPluginRegistration,
   planPluginRegistration,
@@ -50,6 +51,8 @@ export interface PluginRegisterNoopResult {
   readonly packageName: string;
   readonly checked: readonly string[];
   readonly notChecked: readonly string[];
+  /** Present, with status `partial-success`, when its configuration section still has to be registered by hand. */
+  readonly issues?: readonly PluginCommandIssue[];
 }
 
 /**
@@ -72,7 +75,8 @@ export interface PluginRegisterSkillsSkipped {
 
 /**
  * What a registration did, or with `mode: 'dry-run'` would do. Status `partial-success` when a composition root has to
- * be edited by hand, or when the registration stands but its Skills could not be copied (`issues`).
+ * be edited by hand, or when the registration stands but its configuration section could not be added or its Skills
+ * could not be copied (`issues`).
  */
 export interface PluginRegisterPlanResult {
   readonly mode: 'dry-run' | 'register';
@@ -140,7 +144,7 @@ export default class PluginRegister extends AppCommand {
   static override summary =
     'Install a plugin and wire it into this application.';
   static override description =
-    'Installs a plugin, registers its exported client, server and CLI contributions, and synchronizes its Skills. Use --disabled to preinstall it as a development dependency with its Skills.';
+    'Installs a plugin, registers its exported client, server and CLI contributions and its configuration section, and synchronizes its Skills. Use --disabled to preinstall it as a development dependency with its Skills.';
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %> audit-log',
@@ -365,10 +369,23 @@ export default class PluginRegister extends AppCommand {
       pluginDirectory: installed.directory,
     });
 
+    const configIssue = pluginConfigIssue(packageName, {
+      ...(plan.skippedConfig === undefined
+        ? {}
+        : { skipped: plan.skippedConfig }),
+      section: plan.configSection,
+      configFile: plan.configFile,
+      templateText: plan.configTemplateText,
+    });
+    const configIssues = configIssue ? [pluginCommandIssue(configIssue)] : [];
+
     // The package manager may have just enabled a Skills-only plugin by adding the dependency.
     if (!plan.changed && !flags.disabled && wasDependency) {
-      this.setStatus('success-noop');
+      this.setStatus(
+        configIssue && !dryRun ? 'partial-success' : 'success-noop',
+      );
       this.log(`${packageName} is already registered.`);
+      if (configIssue) this.warnConfigIssue(configIssue);
       return {
         appRoot,
         packageName,
@@ -377,8 +394,10 @@ export default class PluginRegister extends AppCommand {
           'client/plugins.ts',
           'server/plugins.ts',
           'cli/plugins.ts',
+          ...(plan.configSection === undefined ? [] : ['server/config']),
         ],
         notChecked: ['skills-content', 'runtime-behavior'],
+        ...(configIssues.length ? { issues: configIssues } : {}),
       };
     }
     const skillsPlan = flags['no-skills']
@@ -396,6 +415,7 @@ export default class PluginRegister extends AppCommand {
       // A dry run reports the plan without writing it.
       this.setStatus('success-noop');
       this.log(this.describe(plan, appRoot, true));
+      if (configIssue) this.warnConfigIssue(configIssue);
       return {
         mode: 'dry-run',
         appRoot,
@@ -403,16 +423,22 @@ export default class PluginRegister extends AppCommand {
         plan: pluginPlanForJson(plan),
         skills: skillsPlan ?? skipped,
         commands: installed.commands,
+        ...(configIssues.length ? { issues: configIssues } : {}),
       };
     }
 
     await applyPluginRegistration(appRoot, plan);
     this.log(this.describe(plan, appRoot, false));
+    if (configIssue) {
+      this.warnConfigIssue(configIssue);
+      this.setStatus('partial-success');
+    }
     const registered = {
       mode: 'register',
       appRoot,
       packageName,
       plan: pluginPlanForJson(plan),
+      ...(configIssues.length ? { issues: configIssues } : {}),
     } as const;
 
     if (skillsPlan === undefined) {
@@ -431,8 +457,17 @@ export default class PluginRegister extends AppCommand {
         `${packageName} was registered, but its skills were not copied: ${reason}`,
       );
       this.setStatus('partial-success');
-      return { ...registered, issues: [pluginCommandIssue(error)] };
+      return {
+        ...registered,
+        issues: [...configIssues, pluginCommandIssue(error)],
+      };
     }
+  }
+
+  /** Says what to register by hand, with the code to add, which a warning's wrapped lines would break up. */
+  private warnConfigIssue(issue: CommandError): void {
+    this.warn(issue.message);
+    for (const { message } of issue.commandSuggestions) this.log(message);
   }
 
   /**
@@ -645,6 +680,19 @@ export default class PluginRegister extends AppCommand {
     ] as const) {
       if (skipped === 'deprecated')
         lines.push(`  ${file}: skipped, this plugin's entry is deprecated`);
+    }
+    for (const file of plan.configFiles) {
+      lines.push(`  ${file}: "${plan.configSection}" configuration section`);
+    }
+    if (plan.skippedConfig === 'section-exists') {
+      lines.push(
+        `  server/config: skipped, the application already registers the "${plan.configSection}" configuration section`,
+      );
+    }
+    if (plan.skippedConfig === 'no-template') {
+      lines.push(
+        `  server/config: skipped, this version of the plugin ships no template for its "${plan.configSection}" configuration section; register it as the plugin's README describes`,
+      );
     }
     return lines.join('\n');
   }

@@ -23,16 +23,9 @@ import demoMode from '@nocobase/app-plugin-demo-mode/client';
 // defineClientPlugins([..., demoMode()])
 ```
 
-Register the configuration factory in the application's existing `defaultAppConfigs()` map as well as registering the Server plugin:
+`pnpm nocobase plugin register demo-mode` writes these entries and registers the configuration factory: it creates `server/config/demo-mode.ts` and adds `demoMode` to the `defaultAppConfigs()` map of `server/config/index.ts`. Run it again in an application that registered the plugin without the section.
 
-```ts
-import { defineDemoModeConfig } from '@nocobase/app-plugin-demo-mode/config';
-
-// Add to the existing map; retain every other application section.
-defaultAppConfigs({ demoMode: defineDemoModeConfig() });
-```
-
-The factory declares defaults, validation and environment mappings. The runtime resolves them from the owning application's environment: environment values override configuration-file values, which override defaults. There is no process-global fallback in the plugin. Registration of the Server plugin alone does not register the configuration factory. Restart after changing deployment configuration.
+The factory declares defaults, validation and environment mappings. The runtime resolves them from the owning application's environment: environment values override configuration-file values, which override defaults. There is no process-global fallback in the plugin. An entry in `server/plugins.ts` alone does not register the configuration factory. Restart after changing deployment configuration.
 
 The plugin is off until the deployment switches it on:
 

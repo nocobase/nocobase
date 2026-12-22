@@ -10,7 +10,7 @@ import { Hono, type Context } from 'hono';
 import { getRequestTranslator } from '@nocobase/i18n/server';
 
 import {
-  type MailConfig,
+  resolveMailConfig,
   resolveMailOAuthCallbackPath,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
@@ -32,7 +32,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
   defineRootRoutes(({ config, container, publicBasePath }) => {
     const router = new Hono();
     const mail = container.resolve(mailServiceToken);
-    const mailConfig = config.get<MailConfig>('mail')!;
+    const mailConfig = resolveMailConfig(config.get('mail'));
     const callbackPath = resolveMailOAuthCallbackPath(
       mailConfig.oauthCallbackUrl,
       publicBasePath,
@@ -64,7 +64,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
       // The binding is single-use whatever the outcome.
       clearMailOAuthBrowserBindingCookie(context, state, {
         callbackUrl: resolveMailOAuthCallbackUrl(
-          config.get<MailConfig>('mail')!.oauthCallbackUrl,
+          resolveMailConfig(config.get('mail')).oauthCallbackUrl,
           origin,
           publicBasePath,
         ),
@@ -85,7 +85,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
         });
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            config.get<MailConfig>('mail')!.oauthReturnUrl,
+            resolveMailConfig(config.get('mail')).oauthReturnUrl,
             requestOrigin,
             publicBasePath,
             'success',
@@ -95,7 +95,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
       } catch {
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            config.get<MailConfig>('mail')!.oauthReturnUrl,
+            resolveMailConfig(config.get('mail')).oauthReturnUrl,
             requestOrigin,
             publicBasePath,
             'failure',

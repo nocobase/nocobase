@@ -6,9 +6,9 @@ The plugin is separate from notification delivery. Use the notification provider
 
 ## Built-in providers
 
-Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application and register its application configuration. Administrators then add providers on System settings › Communications › Mailboxes, which saves them in the configuration store of `@nocobase/app-plugin-config` and applies them at once. A deployment may instead write stable provider instances under `mail.providers` as the starting point: administrators can still change and disable those on the page, which saves the changes over them without editing the file.
+Gmail, Microsoft 365, and generic IMAP/SMTP providers are registered automatically. Register `mail` in the application. Administrators then add providers on System settings › Communications › Mailboxes, which saves them in the configuration store of `@nocobase/app-plugin-config` and applies them at once. A deployment may instead write stable provider instances under `mail.providers` as the starting point: administrators can still change and disable those on the page, which saves the changes over them without editing the file.
 
-`pnpm nocobase plugin register mail` adds the dependency, Client/Server composition entries, and the Mail Skill. It does not edit the application-owned configuration composition. Add the configuration explicitly:
+`pnpm nocobase plugin register mail` adds the dependency, the Client/Server composition entries, the Mail Skill and the configuration section: it creates `server/config/mail.ts` and adds `mail` to `server/config/index.ts`. The file only passes on the plugin's `mailConfig`:
 
 ```ts
 // server/config/mail.ts
@@ -17,14 +17,7 @@ import { mailConfig } from '@nocobase/app-plugin-mail/server';
 export default mailConfig;
 ```
 
-```ts
-// server/config/index.ts
-import mail from './mail.js';
-
-// Add `mail: ReturnType<typeof mail>;` to the default config type and `mail,` to defaultAppConfigs({ ... }).
-```
-
-Register that factory under the `mail` key in the application's `defaultAppConfigs()` composition. The plugin uses built-in defaults when the namespace is absent, but no external Mail provider is available until the application configures one. Keep provider credentials written there in private server configuration. `mailConfig` declares all thirteen `MAIL_*` overrides as section-relative environment rules; composing it makes them effective and discoverable with `pnpm nocobase config env`. The legacy `mailEnvironmentMappings` export retains fully prefixed paths for application-level environment providers; do not pass it as a section's `env`.
+An application registered before the command did this gets the section by running it again. `plugin unregister mail` removes both again; a `server/config/mail.ts` the application changed is kept, and the command names it instead of unregistering. While the section is not registered Mail still starts with its built-in defaults, but no external Mail provider can be added and the `MAIL_*` variables have no effect; `pnpm nocobase config check` reports it. Keep provider credentials written in configuration private. `mailConfig` declares all thirteen `MAIL_*` overrides as section-relative environment rules; composing it makes them effective and discoverable with `pnpm nocobase config env`. The legacy `mailEnvironmentMappings` export retains fully prefixed paths for application-level environment providers; do not pass it as a section's `env`.
 
 For Gmail, `mail.providers.<name>.quota` can override per-user and per-project quota pacing using the allocation shown in Google Cloud; otherwise the plugin uses conservative defaults with headroom. Account creation requires an initial-sync date, and the account screen defaults it to one calendar month ago. Direct initial-sync requests must also provide a date boundary. See the Mail Skill references for configuration and quota details.
 

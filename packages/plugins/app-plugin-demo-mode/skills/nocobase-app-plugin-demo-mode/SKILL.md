@@ -86,34 +86,8 @@ A new demo database starts with only the initial administrator, created on first
 
 Complete these steps in order, preserving existing registrations and configuration sections:
 
-1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
-2. **Register the configuration section.** Without it, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section is read. Follow the application's one-file-per-section layout: create `server/config/demo-mode.ts`,
-
-   ```ts
-   import type { AppConfigFactory } from '@nocobase/app-server/config';
-   import {
-     defineDemoModeConfig,
-     type DemoModeConfig,
-   } from '@nocobase/app-plugin-demo-mode/config';
-
-   const demoMode: AppConfigFactory<DemoModeConfig> = defineDemoModeConfig();
-
-   export default demoMode;
-   ```
-
-   then add it to `server/config/index.ts` in both places the other sections appear, keeping the existing entries:
-
-   ```ts
-   import demoMode from './demo-mode.js';
-
-   const defaultConfigs: AppConfigFactory<{
-     // ...existing sections
-     demoMode: ReturnType<typeof demoMode>;
-   }> = defaultAppConfigs({
-     // ...existing sections
-     demoMode,
-   });
-   ```
+1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and the configuration section, and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
+2. **Confirm the configuration section.** The same command creates `server/config/demo-mode.ts` and adds `demoMode` to `server/config/index.ts`; without the section, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section of `config.yml` is read. Run it again when an application registered the plugin without the section. When it reports `PLUGIN_CONFIG_NOT_REGISTERED`, add the file and the entry it prints by hand.
 
 3. **Switch it on.** Set `NOCOBASE_DEMO_MODE=true` in this deployment's environment (its process environment or environment file), or set it in this deployment's `config.yml`:
 

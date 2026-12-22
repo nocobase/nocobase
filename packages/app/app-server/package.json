@@ -74,6 +74,10 @@
       "types": "./src/plugins/index.ts",
       "import": "./src/plugins/index.ts"
     },
+    "./plugins/config-entries": {
+      "types": "./src/plugins/config-entries.ts",
+      "import": "./src/plugins/config-entries.ts"
+    },
     "./plugins/source-entries": {
       "types": "./src/plugins/source-entries.ts",
       "import": "./src/plugins/source-entries.ts"
@@ -191,6 +195,10 @@
       "./plugins": {
         "types": "./dist/plugins/index.d.ts",
         "import": "./dist/plugins/index.js"
+      },
+      "./plugins/config-entries": {
+        "types": "./dist/plugins/config-entries.d.ts",
+        "import": "./dist/plugins/config-entries.js"
       },
       "./plugins/source-entries": {
         "types": "./dist/plugins/source-entries.d.ts",

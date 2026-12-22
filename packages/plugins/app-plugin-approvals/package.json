@@ -12,6 +12,10 @@
       "en-US": "Approvals with their own form fields: versioned definitions, an approval center and repository delivery.",
       "zh-CN": "发起和处理审批：带版本的审批定义、审批中心与仓库编排交付。"
     },
+    "appConfig": {
+      "namespace": "approvals",
+      "configFile": "server/config/approvals.ts"
+    },
     "ejectable": {
       "client": {
         "approvals": "client/pages/center/layout.tsx",
@@ -188,6 +192,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map",
     "README.md",
@@ -280,7 +285,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.templates.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

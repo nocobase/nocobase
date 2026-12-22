@@ -225,7 +225,7 @@ export abstract class PluginRemovalCommand extends AppCommand {
 export default class PluginRemove extends PluginRemovalCommand {
   static override summary = 'Remove a plugin from this application.';
   static override description =
-    'Undoes what register did: drops the imports and entries from the client and server composition roots, removes the dependency, deletes installed skills, and uninstalls the package.';
+    'Undoes what register did: drops the imports and entries from the client and server composition roots, deletes the configuration file it created unless the application changed it, removes the dependency, deletes installed skills, and uninstalls the package.';
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %> audit-log',

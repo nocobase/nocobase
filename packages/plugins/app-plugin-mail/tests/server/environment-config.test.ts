@@ -20,7 +20,6 @@ import {
   mailEnvironmentMappings,
   resolveMailConfig,
 } from '../../server/config.js';
-import packageMetadata from '../../package.json' with { type: 'json' };
 
 const environment = {
   MAIL_OAUTH_CALLBACK_URL: '/mail/oauth/callback',
@@ -236,9 +235,6 @@ describe('Mail section environment integration', () => {
       },
     });
     expect(config.get('mail.mail')).toBeUndefined();
-    expect(Object.keys(mailVariables(config)).sort()).toEqual(
-      [...packageMetadata.nocobase.appConfig.environmentVariables].sort(),
-    );
     expect(mailVariables(config)).toEqual(
       Object.fromEntries(
         Object.entries(mailEnvironmentMappings).map(([name, mapping]) => [

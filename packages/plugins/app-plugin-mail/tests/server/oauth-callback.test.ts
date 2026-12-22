@@ -162,6 +162,21 @@ describe('Mail OAuth callback route', () => {
     );
   });
 
+  it('uses the built-in addresses while the application registers no mail section', async () => {
+    const router = await createRouter(service(), null);
+
+    // The default callback path answers, and a refused authorization returns to the default page.
+    expect((await router.request('/mail/oauth/callback')).status).toBe(400);
+    const response = await router.request(
+      '/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      '/test/mailboxes/accounts?mailAuthorization=failure',
+    );
+  });
+
   it('uses the configured callback path', async () => {
     const completeAuthorization = vi.fn<MailService['completeAuthorization']>(
       async () => ({
@@ -266,7 +281,8 @@ function bound(
 
 async function createRouter(
   mail: MailService,
-  oauthCallbackUrl: string = DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
+  /** `null` leaves the `mail` section unregistered. */
+  oauthCallbackUrl: string | null = DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
   oauthReturnUrl?: string,
   publicBasePath: string = '/test',
   signedInUserId?: string | Error,
@@ -283,7 +299,12 @@ async function createRouter(
   const contribution = await mailOAuthCallbackRoutes.createRouter({
     appName: 'test',
     publicBasePath,
-    config: { get: () => ({ oauthCallbackUrl, oauthReturnUrl }) },
+    config: {
+      get: () =>
+        oauthCallbackUrl === null
+          ? undefined
+          : { oauthCallbackUrl, oauthReturnUrl },
+    },
     paths: createAppPaths({ rootDir: '/missing' }),
     router: new Hono(),
     container,

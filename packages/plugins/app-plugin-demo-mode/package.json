@@ -18,6 +18,10 @@
       "en-US": "Sample data and a guided demo of the application",
       "zh-CN": "示例数据和应用演示"
     },
+    "appConfig": {
+      "namespace": "demoMode",
+      "configFile": "server/config/demo-mode.ts"
+    },
     "ejectable": {
       "client": {
         "demo-sign-in": "client/pages/demo-sign-in.tsx"
@@ -140,6 +144,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "README.md",
     "skills",
     "!dist/client/**/*.js",
@@ -243,7 +248,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/tsconfig.json && tsc -p tsconfig.templates.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

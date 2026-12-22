@@ -183,7 +183,7 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 
 | Command                                | What it does                                                |
 | -------------------------------------- | ----------------------------------------------------------- |
-| `pnpm nocobase plugin register <name>` | Install a plugin and wire it into the client and server     |
+| `pnpm nocobase plugin register <name>` | Install a plugin, wire it into the client and server, and add the configuration section it declares |
 | `pnpm nocobase plugin remove <name>`   | Remove a plugin and its wiring                              |
 | `pnpm nocobase plugin update [name]`   | Upgrade one or all registered plugins and re-sync skills    |
 | `pnpm nocobase plugin inspect <name>`  | Report a plugin's registration state; read-only             |
