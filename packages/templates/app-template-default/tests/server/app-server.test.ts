@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
 import authConfig from '../../server/config/auth.js';
@@ -8,6 +9,8 @@ import {
   type TestAppConfig,
 } from '@nocobase/app-testing/server';
 import {
+  existsSync,
+  readFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -1934,3 +1937,72 @@ function readRuntimeConfig(html: string): {
     public?: Record<string, unknown>;
   };
 }
+
+describe('isolated application test data', () => {
+  const password = randomUUID();
+  const start = (
+    storage: string,
+    mode?: string,
+    origin = 'http://127.0.0.1:18275',
+  ) =>
+    createStandaloneServer({
+      viteDevUrl: false,
+      env: {
+        APP_STORAGE_DIR: storage,
+        APP_PUBLIC_ORIGIN: origin,
+        APP_SERVER_PORT: '18275',
+        INITIAL_ADMIN_EMAIL: 'admin@example.test',
+        INITIAL_ADMIN_PASSWORD: password,
+        AUTH_SECRET: randomUUID(),
+        DB_MIGRATIONS_AUTO_RUN: 'true',
+        ...(mode ? { APP_TEST_DATA: mode } : {}),
+      },
+    });
+  it('leaves ordinary startup alone and rejects a nonlocal origin before seeding', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-fixtures-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const server = await start(storage);
+    await server.close();
+    await expect(
+      start(storage, 'quality', 'https://example.test'),
+    ).rejects.toThrow(/loopback/);
+    expect(existsSync(path.join(storage, 'quality', 'manifest.json'))).toBe(
+      false,
+    );
+    const db = new DatabaseSync(path.join(storage, 'database.sqlite'), {
+      readOnly: true,
+    });
+    try {
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('reopens the quality dataset without duplicating users or exposing credentials', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'template-fixtures-'));
+    tempDirs.push(root);
+    const storage = path.join(root, 'test-quality');
+    const manifest = path.join(storage, 'quality', 'manifest.json');
+    await (await start(storage, 'quality')).close();
+    const original = readFileSync(manifest, 'utf8');
+    expect(original).not.toContain(password);
+    expect(JSON.parse(original)).toMatchObject({
+      counts: { user: 4 },
+      authentication: { password: { secretEnv: 'INITIAL_ADMIN_PASSWORD' } },
+    });
+    await (await start(storage, 'quality')).close();
+    expect(readFileSync(manifest, 'utf8')).toBe(original);
+    const db = new DatabaseSync(path.join(storage, 'database.sqlite'));
+    try {
+      expect(db.prepare('SELECT count(*) AS n FROM user').get()?.n).toBe(5);
+      db.exec("UPDATE user SET id='other' WHERE id='quality-record'");
+    } finally {
+      db.close();
+    }
+    await expect(start(storage, 'quality')).rejects.toThrow(
+      /empty business tables/,
+    );
+  });
+});

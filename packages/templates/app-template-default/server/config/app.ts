@@ -13,6 +13,7 @@ import {
 
 const app: AppConfigFactory<AppIdentityConfig> = defineAppConfig({
   env: {
+    APP_TEST_DATA: envString('testData', { required: false }),
     APP_PUBLIC_ORIGIN: envString('publicOrigin', {
       description:
         'The origin browsers reach the application at, such as https://apps.example.com, for callbacks and redirects.',
