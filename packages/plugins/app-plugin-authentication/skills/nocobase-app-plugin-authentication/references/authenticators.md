@@ -46,7 +46,7 @@ pnpm nocobase config set auth.authenticators.device.enabled=false --target store
 pnpm nocobase config check
 ```
 
-Creating an entry in the store writes the whole object at `auth.authenticators.<name>`; afterwards its fields are written one by one. A name is up to 32 lowercase letters, digits and hyphens, starts with a letter, and is not `credential`. A `clientSecret` is declared secret, so it is masked when read and is never sent to the browser; no part of `authenticators` may be listed in `public`.
+Creating an entry in the store writes the whole object, with `config set --json-value 'auth.authenticators.<name>={"type":"social",…}'`; afterwards its fields are written one by one. A name is up to 32 lowercase letters, digits and hyphens, starts with a letter, and is not `credential`. A `clientSecret` is declared secret, so it is masked when read and is never sent to the browser; no part of `authenticators` may be listed in `public`.
 
 | `type`                 | Several entries              | Fields                                                                                                                                                                         |
 | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
