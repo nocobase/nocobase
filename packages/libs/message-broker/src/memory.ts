@@ -153,36 +153,51 @@ class SubscriptionQueue {
     const key = this.binding.ordered ? entry.message.key : undefined;
     if (key !== undefined) this.busyKeys.add(key);
     const task = (async () => {
-      const outcome = await deliver(copyMessage(entry.message), {
-        attempt: entry.attempt,
-      });
-      if (outcome.kind === 'retry') {
-        entry.attempt += 1;
-        // An ordered key stays busy while its message waits, so later messages with the key cannot overtake it.
-        const requeue = () => {
-          if (key !== undefined) this.busyKeys.delete(key);
-          this.pending.unshift(entry);
-          this.pump();
-        };
-        if (outcome.delay > 0) {
-          const timer = setTimeout(() => {
-            this.timers.delete(timer);
+      let retrying = false;
+      try {
+        const outcome = await deliver(copyMessage(entry.message), {
+          attempt: entry.attempt,
+        });
+        if (outcome.kind === 'retry') {
+          entry.attempt += 1;
+          // An ordered key stays busy while its message waits, so later messages with the key cannot overtake it.
+          const requeue = () => {
+            if (key !== undefined) this.busyKeys.delete(key);
+            this.pending.unshift(entry);
+            this.pump();
+          };
+          if (outcome.delay > 0) {
+            const timer = setTimeout(
+              () => {
+                this.timers.delete(timer);
+                requeue();
+              },
+              Math.min(outcome.delay, 2147483647),
+            );
+            timer.unref();
+            retrying = true;
+            this.timers.add(timer);
+          } else {
             requeue();
-          }, outcome.delay);
-          this.timers.add(timer);
-        } else {
-          requeue();
+          }
+          return;
         }
-        return;
-      }
-      if (outcome.kind === 'deadLetter') {
+        if (outcome.kind === 'deadLetter') {
+          this.deadLetters.push({
+            message: entry.message,
+            reason: outcome.reason,
+            attempts: entry.attempt,
+          });
+        }
+      } catch {
         this.deadLetters.push({
           message: entry.message,
-          reason: outcome.reason,
+          reason: 'Message delivery failed.',
           attempts: entry.attempt,
         });
+      } finally {
+        if (!retrying && key !== undefined) this.busyKeys.delete(key);
       }
-      if (key !== undefined) this.busyKeys.delete(key);
     })();
     this.running.add(task);
     void task.finally(() => {
