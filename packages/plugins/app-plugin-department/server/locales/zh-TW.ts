@@ -19,7 +19,7 @@ const zhTW: DepartmentServerResource = {
     USER_NOT_ELIGIBLE: '此帳號無法加入部門。',
     MEMBER_DISPOSITION_REQUIRED: '請為每位成員選擇去向。',
     MEMBERS_CHANGED: '成員已變更，請重新整理後再繼續。',
-    REPORTING_CYCLE: '這項變更會造成循環的隸屬關係。',
+    REPORTING_CYCLE: '這項變更會導致匯報關係形成循環。',
     BODY_TOO_LARGE: '請求超過 4 MB。',
     LOCK_TIMEOUT: '其他人正在變更部門，請稍後再試。',
     TOO_MANY_DEPARTMENT_OPTIONS:

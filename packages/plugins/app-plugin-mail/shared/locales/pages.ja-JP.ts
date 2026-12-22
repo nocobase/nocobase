@@ -57,7 +57,7 @@ const pagesJaJP: MailPagesResource = {
     accounts: {
       title: 'メール設定',
       description:
-        'メールボックスを接続すると、メールを送受信できます。チームメールボックスの表示権限を持つメンバーは、未送信の下書きを除き、あなたの同期済みメールを閲覧できます。処理権限を持つメンバーは、既読・未読やスターの変更、アーカイブに加え、API 経由での移動や削除もできます。',
+        'メールボックスを接続すると、メールを送受信できます。チームメールボックスの表示権限を持つメンバーは、未送信の下書きを除き、同期済みのメールを閲覧できます。処理権限を持つメンバーは、既読・未読やスターの変更、アーカイブに加え、API 経由での移動や削除もできます。',
       reauthorizationNotice:
         '認証の有効期限が切れたアカウント：{{addresses}}。同じプロバイダーで再接続するまで、メールの同期と送信はできません。',
       reauthorize: '再接続',
@@ -87,8 +87,8 @@ const pagesJaJP: MailPagesResource = {
       subject: '件名',
       recipients: '宛先',
       recipientCount: '宛先',
-      bulk: '一斉送信',
-      bulkCount: '{{count}}人（一斉送信）',
+      bulk: '個別送信',
+      bulkCount: '{{count}}人（個別送信）',
       showRecipients: '宛先を表示',
       hideRecipients: '宛先を隠す',
       scheduled: '予約済み',
@@ -193,9 +193,9 @@ const pagesJaJP: MailPagesResource = {
       },
       alerts: {
         reauthorization_one:
-          'アカウント{{count}}件で再認証が必要です。メンバーが再接続するまで、メールの同期と送信はできません',
+          'アカウント{{count}}件で再認証が必要です。メンバーが再接続するまで、メールの同期と送信はできません。',
         reauthorization_other:
-          'アカウント{{count}}件で再認証が必要です。メンバーが再接続するまで、メールの同期と送信はできません',
+          'アカウント{{count}}件で再認証が必要です。メンバーが再接続するまで、メールの同期と送信はできません。',
         syncFailures_one: '過去24時間に同期が{{count}}回失敗しました',
         syncFailures_other: '過去24時間に同期が{{count}}回失敗しました',
         sendFailures_one: '過去24時間にメール{{count}}件の送信に失敗しました',
@@ -254,9 +254,9 @@ const pagesJaJP: MailPagesResource = {
         disableDescription_other:
           '接続済みのアカウント{{count}}件の同期と送信は、再び有効にするまで停止します。',
         inUseDescription_one:
-          '接続中のアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
+          '接続済みのアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
         inUseDescription_other:
-          '接続中のアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
+          '接続済みのアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
       },
       provider: {
         title: 'プロバイダーの設定',
@@ -271,7 +271,7 @@ const pagesJaJP: MailPagesResource = {
         copyKey: '設定キーをコピー',
         sentCopyServer: 'メールサーバーが保存',
         sentCopyClient: 'アプリケーションが「{{folder}}」に保存',
-        noPushTopic: '未設定。同期間隔ごとに新着メールを確認します',
+        noPushTopic: '未設定。同期間隔ごとに新着メールを確認します。',
         quotaPerUser_one: 'ユーザーごとに1分あたり{{count}}ユニット',
         quotaPerUser_other: 'ユーザーごとに1分あたり{{count}}ユニット',
         quotaPerProject_one: 'プロジェクトごとに1分あたり{{count}}ユニット',
@@ -316,9 +316,9 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の OAuth リダイレクト URL を、承認済みのリダイレクト URI に登録します。',
           step3:
-            '下の例のように、クライアント ID とクライアントシークレットを config.yml に書き、アプリケーションを再起動します。config.yml はサーバー上の非公開ファイルです。リポジトリにはコミットしないでください。',
+            '下の例のように、クライアント ID とクライアントシークレットを config.yml に記述し、アプリケーションを再起動します。config.yml はサーバー上の非公開ファイルです。リポジトリにはコミットしないでください。',
           prompt:
-            'この NocoBase 3 アプリケーションに、メールプロバイダーとして Gmail を追加してください：\n- config.yml の mail.providers に type: gmail のインスタンス gmail を追加する\n- clientId と clientSecret の値を config.yml に書く。サーバー上の非公開ファイルなので、リポジトリには絶対にコミットしない。このアプリケーションがサーバー設定を別の方法で管理している場合は、その方法で値を渡す\n- Google Cloud Console に登録する OAuth リダイレクト URL を教える：{{callbackUrl}}\n- リアルタイムのプッシュを使う場合に、pushTopicName と mail.pushWebhookUrl をどう設定するか説明する\n変更後、設定が起動時の検証を通ることを確認してください。',
+            'この NocoBase 3 アプリケーションに、メールプロバイダーとして Gmail を追加してください：\n- config.yml の mail.providers に type: gmail のインスタンス gmail を追加する\n- clientId と clientSecret の値を config.yml に書く。サーバー上の非公開ファイルなので、リポジトリには絶対にコミットしない。このアプリケーションがサーバー設定を別の方法で管理している場合は、その方法で値を渡す\n- Google Cloud Console に登録する OAuth リダイレクト URL を提示する：{{callbackUrl}}\n- リアルタイムのプッシュを使う場合に、pushTopicName と mail.pushWebhookUrl をどう設定するか説明する\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
         microsoft: {
           step1:
@@ -326,9 +326,9 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の OAuth リダイレクト URL をリダイレクト URI に登録し、クライアントシークレットを作成します。',
           step3:
-            '下の例のように、アプリケーション（クライアント）ID とクライアントシークレットを config.yml に書き、アプリケーションを再起動します。config.yml はサーバー上の非公開ファイルです。リポジトリにはコミットしないでください。',
+            '下の例のように、アプリケーション（クライアント）ID とクライアントシークレットを config.yml に記述し、アプリケーションを再起動します。config.yml はサーバー上の非公開ファイルです。リポジトリにはコミットしないでください。',
           prompt:
-            'この NocoBase 3 アプリケーションに、メールプロバイダーとして Microsoft 365 を追加してください：\n- config.yml の mail.providers に type: microsoft のインスタンス microsoft を追加する\n- clientId と clientSecret の値を config.yml に書く。サーバー上の非公開ファイルなので、リポジトリには絶対にコミットしない。このアプリケーションがサーバー設定を別の方法で管理している場合は、その方法で値を渡す\n- tenant には common、organizations、または自社のディレクトリ（テナント）ID を設定する\n- Microsoft Entra に登録する OAuth リダイレクト URL を教える：{{callbackUrl}}\n変更後、設定が起動時の検証を通ることを確認してください。',
+            'この NocoBase 3 アプリケーションに、メールプロバイダーとして Microsoft 365 を追加してください：\n- config.yml の mail.providers に type: microsoft のインスタンス microsoft を追加する\n- clientId と clientSecret の値を config.yml に書く。サーバー上の非公開ファイルなので、リポジトリには絶対にコミットしない。このアプリケーションがサーバー設定を別の方法で管理している場合は、その方法で値を渡す\n- tenant には common、organizations、または自社のディレクトリ（テナント）ID を設定する\n- Microsoft Entra に登録する OAuth リダイレクト URL を提示する：{{callbackUrl}}\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
         runtime: {
           step1:
@@ -375,12 +375,12 @@ const pagesJaJP: MailPagesResource = {
         accountFilter: 'アカウント：{{address}}',
         removeAccountFilter: 'アカウントのフィルターを解除',
         asOf: '{{time}}時点（ページを移動しても固定）',
-        empty: 'この期間の記録はありません',
+        empty: 'この期間のログはありません',
         keep: '戻る',
         retrySyncTitle: 'この同期を再試行しますか？',
         retrySyncDescription:
           'このメンバーのアカウントで新しい同期を開始します。',
-        retrySyncDone: '同期を再開しました。',
+        retrySyncDone: '新しい同期を開始しました。',
         cancelSyncTitle: 'この同期をキャンセルしますか？',
         cancelSyncDescription:
           '同期を停止します。取り込み済みのメールは残り、次回の自動同期で続きから再開します。',
@@ -392,7 +392,7 @@ const pagesJaJP: MailPagesResource = {
         retryUnknownDescription:
           '1回目の送信をプロバイダーが受け付けたか確認できないため、宛先に同じメールが2通届く可能性があります。',
         retrySend: '再送信',
-        retrySendDone: 'メールを再送信の待ち行列に追加しました。',
+        retrySendDone: 'メールを再送信待ちに追加しました。',
         cancelSendTitle: 'この送信をキャンセルしますか？',
         cancelSendDescription:
           'メールは送信されません。メンバーは引き続き送信ログで確認できます。',
@@ -401,7 +401,7 @@ const pagesJaJP: MailPagesResource = {
       },
       runtime: {
         groups: {
-          sync: '同期と記録',
+          sync: '同期とログ',
           oauth: 'Gmail と Microsoft 365 の接続',
           push: '新着メールの即時受信',
         },
@@ -411,7 +411,7 @@ const pagesJaJP: MailPagesResource = {
         syncBatchSize: '1回に同期するメール数',
         syncBatchSizeEffect:
           '1回に取得するメールの件数です。プロバイダーがリクエストを制限する場合は減らしてください。',
-        logRetention: '記録の保存期間',
+        logRetention: 'ログの保存期間',
         logRetentionEffect:
           '同期ログと送信ログを保存する期間です。0にすると無期限に保存します。メールが削除されることはありません。',
         oauthCallbackUrl: 'OAuth リダイレクト URL',

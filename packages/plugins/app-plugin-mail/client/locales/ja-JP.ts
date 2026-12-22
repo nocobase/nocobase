@@ -76,9 +76,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     imapSourceRequired:
       'このメールを移動または削除するには、先に元のフォルダーを開いてください。',
     imapTrashMissing:
-      'このアカウントにはゴミ箱フォルダーがありません。お使いのメールソフトで操作してください。',
+      'このアカウントにはゴミ箱フォルダーがありません。お使いのメールアプリで操作してください。',
     deleteUnsupported:
-      'このアカウントではメールを削除できません。お使いのメールソフトで操作してください。',
+      'このアカウントではメールを削除できません。お使いのメールアプリで操作してください。',
     imapScheduled:
       'この下書きを削除するには、先に送信予約をキャンセルしてください。',
     invalidRecipient:
@@ -112,11 +112,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     uploadImage: '画像をアップロード',
     invalidImageType: 'PNG、JPEG、GIF、WebP の画像を選択してください。',
     inlineImagesFailed:
-      '一部の画像は添付できず、本文に埋め込んだままになっています。メールソフトによっては表示されません。',
+      '一部の画像は添付できず、本文に埋め込んだままになっています。メールアプリによっては表示されません。',
     previousPage: '前のページ',
     nextPage: '次のページ',
     submissionUnknown:
-      '送信結果を確認できませんでした。もう一度送信する前に、メールサービスのメールボックスで送信済みかどうかを確認してください。',
+      '送信結果を確認できませんでした。もう一度送信する前に、ご利用のメールサービスで送信済みかどうかを確認してください。',
     submissionPartial:
       '次の宛先はプロバイダーに拒否されました：{{recipients}}。ほかの宛先への送信は受け付けられています。拒否されたアドレスだけに再送信してください。',
     submissionFailed:
@@ -354,7 +354,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       slate: 'グレー',
       red: '赤',
       orange: 'オレンジ',
-      amber: '琥珀色',
+      amber: 'アンバー',
       green: '緑',
       sky: '空色',
       blue: '青',
@@ -448,7 +448,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       chooseAccountType: 'アカウントの種類を選択',
       emptyTitle: 'メールプロバイダーが設定されていません',
       emptyDescription:
-        'Gmail、Microsoft、または IMAP/SMTP のプロバイダーを設定するよう、管理者に依頼してください。',
+        'Gmail、Microsoft 365、または IMAP / SMTP のプロバイダーを設定するよう、管理者に依頼してください。',
       connect: 'アカウントを接続',
       connecting: '接続中…',
       connected: '{{count}}件接続済み',
@@ -474,11 +474,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       deactivating: '無効にしています…',
       activate: '有効にする',
       remove: 'アカウントを削除',
-      removalFailed: '削除できませんでした。自動で再試行しています',
+      removalFailed: '削除できませんでした。自動で再試行しています。',
       removing: '削除中…',
       removeTitle: 'メールアカウントを削除しますか？',
       removeDescription:
-        'このアプリケーションに保存されている同期済みのメール、フォルダー、署名、同期の記録、認証情報を削除します。メールサービス側のメールは削除されません。',
+        'このアプリケーションに保存されている同期済みのメール、フォルダー、署名、同期ログ、認証情報を削除します。メールサービス側のメールは削除されません。',
       removeCancel: 'キャンセル',
       removeConfirm: 'アカウントを削除',
     },
@@ -497,7 +497,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       signaturePlaceholder: '送信メールの末尾に追加する署名',
       saving: '保存中…',
       save: '署名を保存',
-      name: '署名の名前',
+      name: '署名名',
       add: '署名を追加',
       default: '既定',
       clearDefault: '既定を解除',
@@ -543,7 +543,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     signatureManagementTitle: '署名の管理',
     signatureManagementDescription:
       '接続済みのアカウントごとに署名を管理します。',
-    bulkSend: { tooManyRecipients: '一斉送信の宛先は100件までです。' },
+    bulkSend: { tooManyRecipients: '個別送信の宛先は100件までです。' },
     account: 'アカウント',
   },
   capabilities: {
@@ -565,7 +565,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       reauthorizationRequired: '再認証が必要',
       suspended: '無効',
       revoked: '認証取り消し済み',
-      removalFailed: '削除できませんでした。自動で再試行しています',
+      removalFailed: '削除できませんでした。自動で再試行しています。',
       removing: '削除中',
     },
     sync: {
@@ -616,7 +616,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     authentication:
       'メールアカウントの認証が無効か、有効期限が切れています。アカウントを再接続してから、もう一度お試しください。',
     configuration:
-      'メールプロバイダーの設定が不足しているか、正しくありません。アカウント設定の確認をメール管理者に依頼してください。',
+      'メールプロバイダーの設定が不足しているか、正しくありません。プロバイダー設定の確認をメール管理者に依頼してください。',
     recipient:
       'メールプロバイダーが一部の宛先を拒否しました。アドレスと受信ポリシーを確認してください。',
     content:

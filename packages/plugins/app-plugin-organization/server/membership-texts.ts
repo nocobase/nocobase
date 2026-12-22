@@ -253,8 +253,8 @@ const texts: Readonly<Record<string, MembershipTexts>> = {
     head: (path, isHead) =>
       `${isHead ? '부서장으로 지정' : '부서장 지정 해제'}: ${path}`,
     headReplaced: (department, person) =>
-      `“${department}”의 현재 부서장 “${person}” 구성원은 일반 구성원이 됩니다`,
-    noHead: (department) => `“${department}” 부서에 부서장이 없게 됩니다`,
+      `“${department}” 부서의 현재 부서장인 “${person}” 구성원이 일반 구성원이 됩니다`,
+    noHead: (department) => `“${department}” 부서의 부서장이 공석이 됩니다`,
     noDepartment: (person) =>
       `“${person}” 구성원은 모든 부서에서 제외되어 “부서 없음”에 표시됩니다`,
     transfer: (person, from, to, previousMain) =>
@@ -274,7 +274,7 @@ const texts: Readonly<Record<string, MembershipTexts>> = {
     head: (path, isHead) =>
       `${isHead ? 'Назначение руководителем' : 'Снятие с должности руководителя'}: ${path}`,
     headReplaced: (department, person) =>
-      `Нынешний руководитель отдела «${department}» станет обычным сотрудником: ${person}`,
+      `Текущий руководитель отдела «${department}» (${person}) станет обычным сотрудником`,
     noHead: (department) => `Отдел «${department}» останется без руководителя`,
     noDepartment: (person) =>
       `${person}: сотрудник не будет состоять ни в одном отделе и появится в списке «Без отдела»`,

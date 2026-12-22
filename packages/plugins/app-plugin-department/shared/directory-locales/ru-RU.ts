@@ -14,8 +14,8 @@ const ruRU: DirectoryResource = {
   userScopes: {
     members: 'Сотрудники отдела',
     leaders: 'Руководители отдела',
-    subjectLeaders: 'Руководители основного отдела исходного пользователя',
-    subjectSuperiors: 'Вышестоящие руководители исходного пользователя',
+    subjectLeaders: 'Руководители основного отдела указанного пользователя',
+    subjectSuperiors: 'Вышестоящие руководители указанного пользователя',
   },
   choose: 'Выбрать отделы',
   noDepartmentOptions: 'Отделы не найдены',

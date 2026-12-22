@@ -9,7 +9,7 @@ const zhCN: DepartmentServerResource = {
     INVALID_INPUT: '请检查提交的字段。',
     DEPARTMENT_NAME_TAKEN: '同一上级下已有同名部门。',
     DEPARTMENT_NAME_INVALID: '部门名称不能包含「/」。',
-    DEPARTMENT_HAS_CHILDREN: '先移走或删除下级部门。',
+    DEPARTMENT_HAS_CHILDREN: '请先移走或删除下级部门。',
     DEPARTMENT_PARENT_INVALID: '不能把上级设为本部门或下级部门。',
     ASSIGNMENT_DUPLICATED: '此人已在该部门。',
     PRIMARY_DEPARTMENT_REQUIRED: '需要且只能有一个主部门。',

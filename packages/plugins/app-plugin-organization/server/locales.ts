@@ -180,7 +180,7 @@ const summaries: Readonly<Record<string, OrganizationSummaries>> = {
     setMain: (name, person) =>
       `Đặt “${name}” làm phòng ban chính của ${person}`,
     removeUser: (person) =>
-      `Xóa tài khoản ${person} và đưa khỏi tất cả phòng ban`,
+      `Xóa tài khoản ${person} và đưa ra khỏi tất cả phòng ban`,
   },
   'id-ID': {
     createDepartment: (name) => `Buat departemen “${name}”`,

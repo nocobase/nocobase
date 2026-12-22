@@ -46,7 +46,7 @@ const koKR: DepartmentClientResource = {
     membersAdded: '구성원 {{count}}명을 추가했습니다',
   },
   empty: {
-    noDepartments: '등록된 부서가 없습니다. 부서를 추가해 주세요',
+    noDepartments: '등록된 부서가 없습니다. 부서를 추가해 주세요.',
     allAssigned: '모든 사용자가 부서에 소속되어 있습니다',
     noMembers: '소속된 구성원이 없습니다',
     noJobTitles: '등록된 직책이 없습니다',
@@ -122,7 +122,8 @@ const koKR: DepartmentClientResource = {
     leaders: '부서장',
     leadersHint:
       '부서장을 여러 명 지정할 수 있습니다. 다른 부서의 구성원을 지정하면 저장할 때 이 부서에도 추가됩니다.',
-    leaderOutsideHint: '이 부서에 없는 부서장은 저장할 때 이 부서에 추가됩니다',
+    leaderOutsideHint:
+      '이 부서에 소속되지 않은 구성원을 부서장으로 지정하면 저장할 때 이 부서에 추가됩니다',
     pickerDisabledSelf: '이 부서나 하위 부서는 선택할 수 없습니다',
   },
   remove: {
@@ -133,7 +134,7 @@ const koKR: DepartmentClientResource = {
     members: '구성원 이동({{count}}명)',
     summary: '총 {{count}}명, 개별 지정 {{exceptions}}명',
     setAll: '전체에 적용',
-    setSelected: '선택한 구성원에 적용',
+    setSelected: '선택한 구성원에게 적용',
     selectAll: '불러온 구성원 모두 선택',
     choose: '이동할 부서 선택…',
     targetOf: '“{{name}}” 구성원이 이동할 부서',
@@ -151,7 +152,7 @@ const koKR: DepartmentClientResource = {
       '이 부서의 레코드는 읽기 전용으로 유지되며, 부서 데이터 범위로는 더 이상 볼 수 없습니다.',
     confirmTitle: '“{{name}}” 부서를 삭제하시겠습니까?',
     confirm: '삭제하면 되돌릴 수 없습니다.',
-    loadMoreFailed: '구성원을 더 불러오지 못했습니다. 다시 시도해 주세요',
+    loadMoreFailed: '구성원을 더 불러오지 못했습니다. 다시 시도해 주세요.',
     membersFailed: '이 부서의 구성원을 불러오지 못했습니다',
   },
   addMembers: {
@@ -231,7 +232,7 @@ const koKR: DepartmentClientResource = {
     moreOf: '“{{name}}” 추가 메뉴',
     inUse: '이미 사용된 직책은 비활성화만 할 수 있습니다',
     inUseDetail:
-      '현재 또는 과거에 구성원에게 지정된 직책이므로 삭제할 수 없습니다. 대신 비활성화해 주세요',
+      '현재 또는 과거에 구성원에게 지정된 직책이므로 삭제할 수 없습니다. 대신 비활성화해 주세요.',
     renameHint: '이 직책을 맡은 모든 구성원에게 새 이름이 표시됩니다.',
     deleteConfirm: '“{{name}}” 직책을 삭제하시겠습니까?',
     deleteHint: '한 번도 지정된 적이 없는 직책입니다.',
@@ -273,18 +274,18 @@ const koKR: DepartmentClientResource = {
     MEMBER_DISPOSITION_REQUIRED:
       '남은 {{count}}명이 이동할 부서를 선택해 주세요',
     MEMBERS_CHANGED:
-      '구성원이 변경되었습니다. 이동할 부서를 다시 확인해 주세요',
+      '부서 구성원이 변경되었습니다. 이동할 부서를 다시 확인해 주세요.',
     REPORTING_CYCLE: '보고 관계가 순환됩니다: {{chain}}',
     LOCK_TIMEOUT:
-      '다른 사용자가 부서를 변경하고 있습니다. 잠시 후 다시 시도해 주세요',
+      '다른 사용자가 부서를 변경하고 있습니다. 잠시 후 다시 시도해 주세요.',
     REFERENCED_RESOURCE_NOT_FOUND:
-      '변경에 필요한 항목이 더 이상 없습니다. 새로 고친 후 다시 시도해 주세요',
-    sessionEnded: '세션이 만료되었습니다. 다시 로그인해 주세요',
+      '변경에 필요한 항목이 더 이상 없습니다. 새로 고친 후 다시 시도해 주세요.',
+    sessionEnded: '세션이 만료되었습니다. 다시 로그인해 주세요.',
     denied: '이 기능을 사용할 권한이 없습니다',
     notFound: '더 이상 존재하지 않는 항목입니다',
-    conflict: '그사이 내용이 변경되었습니다. 새로 고친 후 다시 시도해 주세요',
+    conflict: '그사이 내용이 변경되었습니다. 새로 고친 후 다시 시도해 주세요.',
     invalid: '요청이 올바르지 않습니다',
-    failed: '문제가 발생했습니다. 다시 시도해 주세요',
+    failed: '문제가 발생했습니다. 다시 시도해 주세요.',
   },
   select: {
     title: '부서 선택',

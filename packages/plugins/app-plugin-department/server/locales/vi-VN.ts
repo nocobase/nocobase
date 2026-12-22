@@ -17,7 +17,7 @@ const viVN: DepartmentServerResource = {
     ASSIGNMENT_DUPLICATED: 'Người này đã thuộc phòng ban này.',
     PRIMARY_DEPARTMENT_REQUIRED: 'Hãy chọn đúng một phòng ban chính.',
     JOB_TITLE_NAME_TAKEN: 'Chức vụ này đã tồn tại.',
-    JOB_TITLE_DISABLED: 'Hãy chọn một chức vụ đang bật.',
+    JOB_TITLE_DISABLED: 'Hãy chọn một chức vụ đã bật.',
     JOB_TITLE_IN_USE: 'Chức vụ này đã được sử dụng. Bạn chỉ có thể tắt.',
     USER_NOT_ELIGIBLE: 'Không thể thêm tài khoản này vào phòng ban.',
     MEMBER_DISPOSITION_REQUIRED: 'Hãy chọn nơi chuyển đến cho từng thành viên.',

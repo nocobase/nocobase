@@ -45,7 +45,7 @@ const jaJP: OrganizationClientResource = {
       description:
         'まずルート部署を作成します。その後、下位部署の追加、メンバーの割り当て、責任者の設定ができます。',
       readOnly:
-        '組織はまだ作成されていません。組織を管理している管理者に作成を依頼してください。',
+        '組織はまだ作成されていません。組織の管理者に作成を依頼してください。',
     },
     createChild: '下位部署を追加',
     createChildDescription: '新しい部署は「{{parent}}」の下に追加されます。',
@@ -57,7 +57,7 @@ const jaJP: OrganizationClientResource = {
     label: '組織の設定',
     members:
       '組織はまだ作成されていません。部署を作成すると、メンバーを割り当てられます。',
-    action: '部署に移動',
+    action: '部署ページを開く',
   },
   details: {
     title: '部署の詳細',
@@ -128,9 +128,9 @@ const jaJP: OrganizationClientResource = {
     addTitle: '「{{name}}」にメンバーを追加',
     addDescription:
       '「{{name}}」に追加する人を選択してください。すでに所属している人は追加されません。',
-    searchPeople: '名前、ユーザー名、メールアドレスで検索',
+    searchPeople: '氏名、ユーザー名、メールアドレスで検索',
     people: 'メンバー',
-    chosen: '選択した人',
+    chosen: '選択したメンバー',
     unchoose: '「{{name}}」を選択から外す',
     noPeople: '一致するメンバーはいません',
     alreadyMember: 'この部署に所属済み',
@@ -234,7 +234,7 @@ const jaJP: OrganizationClientResource = {
     includeDescendants: '下位部署を含める',
     clear: 'クリア',
     clearSelection: '選択を解除',
-    selectedCount: '選択中：{{n}}',
+    selectedCount: '選択中：{{n}}件',
     loading: '部署を読み込み中…',
     empty: '利用できる部署はありません',
     noMatches: '一致する部署はありません',

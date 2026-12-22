@@ -10,7 +10,7 @@ const koKR: LocaleResource<typeof enUS> = {
     originalTooLarge: '원본 메일이 다운로드 제한 크기인 40 MiB를 초과합니다.',
     operationUnsupported: '이 계정에서는 사용할 수 없는 메일 기능입니다.',
     connectionAuthenticationFailed:
-      '{{protocol}} 인증에 실패했습니다. 로그인 이름과 비밀번호 또는 앱 비밀번호를 확인해 주세요.',
+      '{{protocol}} 인증에 실패했습니다. 사용자 이름과 비밀번호 또는 앱 비밀번호를 확인해 주세요.',
     connectionHostNotFound:
       '{{protocol}} 호스트를 찾을 수 없습니다. 서버의 호스트 이름을 확인해 주세요.',
     connectionConnectionRefused:
@@ -20,7 +20,7 @@ const koKR: LocaleResource<typeof enUS> = {
     connectionCertificateInvalid:
       '{{protocol}} 인증서를 확인하지 못했습니다. 인증서와 호스트 이름을 확인해 주세요.',
     connectionTlsFailed:
-      '{{protocol}} TLS 협상에 실패했습니다. SSL/STARTTLS 설정과 포트를 확인해 주세요.',
+      '{{protocol}} TLS 핸드셰이크에 실패했습니다. SSL/STARTTLS 설정과 포트를 확인해 주세요.',
     connectionConnectionFailed:
       '{{protocol}} 연결에 실패했습니다. 서버와 네트워크 설정을 확인해 주세요.',
     connectionHostNotAllowed:
@@ -40,12 +40,12 @@ const koKR: LocaleResource<typeof enUS> = {
     imapMoveOutcomeUnknown:
       '이동이 완료되지 않았거나 결과를 알 수 없습니다. 메일함을 확인한 다음 다시 시도해 주세요.',
     invalidRecipient:
-      '보내기 전에 받는 사람의 이메일 주소와 표시 이름을 바르게 고쳐 주세요.',
+      '보내기 전에 받는 사람의 이메일 주소와 표시 이름을 올바르게 수정해 주세요.',
     accessDenied: '메일을 사용할 권한이 필요합니다.',
     idempotencyConflict: '이 멱등성 키는 이미 다른 요청에 사용되었습니다.',
     invalidRequest: '메일 요청이 올바르지 않습니다.',
     accountCredentialsInvalid:
-      '메일함 인증에 실패했습니다. 로그인 이름과 비밀번호 또는 인증 코드를 확인하고 IMAP/SMTP가 켜져 있는지 확인해 주세요. Gmail 등 일부 서비스에는 앱 비밀번호가 필요할 수 있습니다.',
+      '메일함 인증에 실패했습니다. 사용자 이름과 비밀번호 또는 인증 코드가 맞는지, IMAP/SMTP가 활성화되어 있는지 확인해 주세요. Gmail 등 일부 서비스에는 앱 비밀번호가 필요할 수 있습니다.',
     requestFailed: '메일 요청을 처리하지 못했습니다.',
     providerRateLimited:
       '메일 서비스에 요청이 너무 많습니다. 나중에 다시 시도해 주세요.',
@@ -60,7 +60,7 @@ const koKR: LocaleResource<typeof enUS> = {
     settingsStoreDisabled:
       '이 애플리케이션에는 설정 저장소가 없어 config.yml에서만 설정을 변경할 수 있습니다.',
     settingsSecretKeys:
-      '여기에 비밀 값을 저장하려면 먼저 config.yml에 secrets.keys를 설정해 주세요.',
+      '여기에 시크릿 값을 저장하려면 먼저 config.yml에 secrets.keys를 설정해 주세요.',
     settingsRejected:
       '설정이 적용되지 않았습니다. 값을 확인한 다음 다시 시도해 주세요.',
     providerNameTaken: '이미 사용 중인 이름입니다.',

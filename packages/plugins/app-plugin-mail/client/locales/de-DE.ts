@@ -628,7 +628,7 @@ const deDE: LocaleResource<typeof enUS> = {
     authentication:
       'Die Autorisierung des E-Mail-Kontos ist ungültig oder abgelaufen. Verbinden Sie das Konto erneut und versuchen Sie es erneut.',
     configuration:
-      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Kontoeinstellungen zu überprüfen.',
+      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Anbietereinstellungen zu überprüfen.',
     recipient:
       'Der E-Mail-Anbieter hat einen oder mehrere Empfänger abgelehnt. Überprüfen Sie die Adressen und Empfängerrichtlinien.',
     content:

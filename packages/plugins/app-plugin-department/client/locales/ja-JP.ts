@@ -58,7 +58,7 @@ const jaJP: DepartmentClientResource = {
     membersAdded: 'メンバーを{{count}}人追加しました',
   },
   empty: {
-    noDepartments: '部署はまだありません。追加してください',
+    noDepartments: '部署はまだありません。追加してください。',
     allAssigned: '全員がいずれかの部署に所属しています',
     noMembers: 'メンバーはまだいません',
     noJobTitles: '役職はまだありません',
@@ -169,7 +169,7 @@ const jaJP: DepartmentClientResource = {
     confirmTitle: '「{{name}}」を削除しますか？',
     confirm: '削除すると元に戻せません。',
     loadMoreFailed:
-      'メンバーをさらに読み込めませんでした。もう一度お試しください',
+      'メンバーをさらに読み込めませんでした。もう一度お試しください。',
     membersFailed: 'この部署のメンバーを読み込めませんでした',
   },
   addMembers: {
@@ -179,7 +179,7 @@ const jaJP: DepartmentClientResource = {
     department: '部署',
     people: 'メンバー',
     peoplePlaceholder: 'メンバーを選択（複数選択可）…',
-    hint: '下の一覧で、メンバーごとに役職と責任者かどうかを設定してください。',
+    hint: '下の一覧で、メンバーごとに役職を設定し、責任者を指定してください。',
     rows: '追加するメンバー',
     jobTitleOf: '「{{name}}」の役職',
     leaderOf: '「{{name}}」を責任者にする',
@@ -209,7 +209,7 @@ const jaJP: DepartmentClientResource = {
     addDepartment: '所属部署を追加',
     noDepartments: 'どの部署にも所属していません。',
     removedAll:
-      'すべての部署を外しました。保存すると、この人は未所属になります。',
+      'すべての部署を外しました。保存すると、このメンバーは未所属になります。',
     primary: '主所属',
     leader: '責任者',
     departmentOf: '部署「{{name}}」',
@@ -245,7 +245,7 @@ const jaJP: DepartmentClientResource = {
     noHolders: '現在この役職の人はいません',
     noHoldersUsed: '現在は該当者なし · 使用履歴あり',
     current: '現在この役職の人',
-    enabledHint: '有効：メンバーに新しく割り当てられます。',
+    enabledHint: '有効：メンバーに新しく割り当てることができます。',
     disabledHint:
       '無効：割り当て済みのメンバーはそのままですが、新しく割り当てることはできません。',
     disable: '無効にする',
@@ -260,8 +260,8 @@ const jaJP: DepartmentClientResource = {
     moreOf: '「{{name}}」のその他の操作',
     inUse: '一度使用された役職は、無効化のみ可能です',
     inUseDetail:
-      '現在または過去にメンバーに割り当てられているため、削除できません。代わりに無効にしてください',
-    renameHint: 'この役職のメンバー全員に、新しい名前が表示されます。',
+      '現在または過去にメンバーに割り当てられているため、削除できません。代わりに無効にしてください。',
+    renameHint: 'この役職のすべてのメンバーに、新しい役職名が反映されます。',
     deleteConfirm: '役職「{{name}}」を削除しますか？',
     deleteHint: 'この役職は、まだ誰にも割り当てられていません。',
     deleteAction: '役職を削除',
@@ -301,19 +301,19 @@ const jaJP: DepartmentClientResource = {
     USER_NOT_ELIGIBLE: '選択した人の中に、部署に追加できない人がいます',
     MEMBER_DISPOSITION_REQUIRED: '残り{{count}}人の異動先を選択してください',
     MEMBERS_CHANGED:
-      'メンバーが変更されました。異動先をもう一度確認してください',
+      '部署のメンバーが変更されました。異動先をもう一度確認してください。',
     REPORTING_CYCLE: '上司と部下の関係が循環してしまいます：{{chain}}',
     LOCK_TIMEOUT:
-      'ほかのユーザーが部署を変更しています。しばらくしてからもう一度お試しください',
+      'ほかのユーザーが部署を変更しています。しばらくしてからもう一度お試しください。',
     REFERENCED_RESOURCE_NOT_FOUND:
-      '変更に必要な項目が見つかりません。再読み込みしてからもう一度お試しください',
-    sessionEnded: 'セッションが終了しました。再度サインインしてください',
+      '変更に必要な項目が見つかりません。再読み込みしてからもう一度お試しください。',
+    sessionEnded: 'セッションが終了しました。再度サインインしてください。',
     denied: 'この操作を行う権限がありません',
     notFound: 'この項目はもう存在しません',
     conflict:
-      '操作中に内容が変更されました。再読み込みしてからもう一度お試しください',
+      '操作中に内容が変更されました。再読み込みしてからもう一度お試しください。',
     invalid: 'リクエストが正しくありません',
-    failed: '問題が発生しました。もう一度お試しください',
+    failed: '問題が発生しました。もう一度お試しください。',
   },
   select: {
     title: '部署を選択',
@@ -337,7 +337,7 @@ const jaJP: DepartmentClientResource = {
   },
   peoplePicker: {
     title: 'メンバーを選択',
-    search: '名前またはユーザー名で検索',
+    search: '氏名またはユーザー名で検索',
     all: '全員',
     unassigned: '未所属',
     groups: 'メンバーのグループ',

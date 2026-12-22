@@ -5,13 +5,13 @@ const pagesZhTW: MailPagesResource = {
     mail: '信箱',
     mailTeam: '團隊信箱',
     mailAccounts: '郵件設定',
-    mailAccountsDescription: '連線你的信箱，管理簽名、模板和標籤。',
+    mailAccountsDescription: '連結您的信箱，管理簽名、模板和標籤。',
     mailSettings: '信箱',
     mailAdministration: '信箱管理',
     mailSettingsDescription: '郵件提供者、各帳號狀態、同步日誌和傳送日誌。',
   },
   access: {
-    denied: '你沒有查看這些郵件資料的權限。',
+    denied: '您沒有查看這些郵件資料的權限。',
     workspace: {
       title: '信箱',
       actions: { use: '使用信箱', send: '傳送郵件' },
@@ -55,9 +55,9 @@ const pagesZhTW: MailPagesResource = {
     accounts: {
       title: '郵件設定',
       description:
-        '連線你的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀你已同步的郵件，未寄出的草稿除外。擁有處理權限的成員還可以變更已讀狀態和星號、封存郵件，並可透過 API 移動或刪除郵件。',
+        '連結您的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀您已同步的郵件，未寄出的草稿除外。擁有處理權限的成員還可以變更已讀狀態和星號、封存郵件，並可透過 API 移動或刪除郵件。',
       reauthorizationNotice:
-        '{{addresses}} 的授權已不再有效，在你以同一提供者重新連線之前，不會同步或傳送郵件。',
+        '{{addresses}} 的授權已不再有效，在您以同一提供者重新連線之前，不會同步或傳送郵件。',
       reauthorize: '重新連線',
       tabs: {
         accounts: '帳號',
@@ -443,7 +443,7 @@ const pagesZhTW: MailPagesResource = {
         cancel: '取消',
         keepSecret: '保持不變',
         conflict:
-          '設定剛被其他人修改過，已重新載入；請再次儲存以套用你的修改。',
+          '設定剛被其他人修改過，已重新載入；請再次儲存以套用您的修改。',
         typeFixed: '新增後無法變更類型。',
         advanced: '進階',
         port: '連接埠',

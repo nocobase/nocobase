@@ -55,7 +55,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Не удалось связаться с почтовым сервисом. Повторите попытку позже.',
     reauthorizationRequired:
       'Чтобы пользоваться этой почтовой учётной записью, подключите её заново.',
-    syncRunNotFound: 'Запуск синхронизации почты не найден.',
+    syncRunNotFound: 'Запись о синхронизации почты не найдена.',
     messageNotFound: 'Письмо не найдено.',
     authorizationStateRequired:
       'Не передан параметр состояния авторизации почты.',

@@ -18,7 +18,7 @@ const zhTW: DepartmentClientResource = {
   },
   access: {
     deniedTitle: '沒有權限',
-    denied: '你沒有查看部門的權限，請聯系管理員開通。',
+    denied: '您沒有查看部門的權限，請聯系管理員開通。',
   },
   notFound: {
     title: '頁面不存在',
@@ -262,7 +262,7 @@ const zhTW: DepartmentClientResource = {
     noMatches: '沒有匹配的職位',
     clearFilters: '清除條件',
     createInline: '新建職位「{{name}}」',
-    existingChosen: '「{{name}}」已存在，已為你選中',
+    existingChosen: '「{{name}}」已存在，已為您選中',
   },
   validation: {
     nameRequired: '請輸入名稱',
@@ -288,7 +288,7 @@ const zhTW: DepartmentClientResource = {
     LOCK_TIMEOUT: '其他人正在修改部門，請稍後重試',
     REFERENCED_RESOURCE_NOT_FOUND: '這次修改引用的內容已不存在，請刷新後重試',
     sessionEnded: '登錄已失效，請重新登錄',
-    denied: '你沒有權限執行此操作',
+    denied: '您沒有權限執行此操作',
     notFound: '該內容已不存在',
     conflict: '內容已被修改，請刷新後重試',
     invalid: '請求無效',
@@ -323,7 +323,7 @@ const zhTW: DepartmentClientResource = {
     alreadyIn: '已在該部門',
     disabled: '已停用',
     noDepartment: '未加入部門',
-    forbidden: '你沒有檢視人員的權限。',
+    forbidden: '您沒有檢視人員的權限。',
     departmentGone: '該部門已無法使用，已改為顯示全部人員。',
     loadMore: '載入更多',
     noMatch: '沒有符合的人員',

@@ -14,7 +14,7 @@ const idID: DepartmentServerResource = {
       'Pindahkan atau hapus subdepartemen terlebih dahulu.',
     DEPARTMENT_PARENT_INVALID:
       'Departemen tidak dapat berada di bawah dirinya sendiri atau subdepartemennya.',
-    ASSIGNMENT_DUPLICATED: 'Orang ini sudah termasuk dalam departemen ini.',
+    ASSIGNMENT_DUPLICATED: 'Orang ini sudah tergabung dalam departemen ini.',
     PRIMARY_DEPARTMENT_REQUIRED: 'Pilih tepat satu departemen utama.',
     JOB_TITLE_NAME_TAKEN: 'Jabatan ini sudah ada.',
     JOB_TITLE_DISABLED: 'Pilih jabatan yang aktif.',
@@ -23,10 +23,10 @@ const idID: DepartmentServerResource = {
     USER_NOT_ELIGIBLE: 'Akun ini tidak dapat ditambahkan ke departemen.',
     MEMBER_DISPOSITION_REQUIRED: 'Pilih tujuan untuk setiap anggota.',
     MEMBERS_CHANGED: 'Anggota telah berubah. Muat ulang sebelum melanjutkan.',
-    REPORTING_CYCLE: 'Perubahan ini akan membuat hubungan pelaporan berputar.',
+    REPORTING_CYCLE: 'Perubahan ini akan membuat jalur pelaporan melingkar.',
     BODY_TOO_LARGE: 'Permintaan melebihi 4 MB.',
     LOCK_TIMEOUT:
-      'Orang lain sedang mengubah departemen. Coba lagi sebentar lagi.',
+      'Orang lain sedang mengubah departemen. Coba beberapa saat lagi.',
     TOO_MANY_DEPARTMENT_OPTIONS:
       'Lebih dari 2.000 departemen cocok. Persempit pencarian Anda, lalu coba lagi.',
   },

@@ -12,7 +12,7 @@ const jaJP: DepartmentServerResource = {
     DEPARTMENT_HAS_CHILDREN: '先に下位部署を移動または削除してください。',
     DEPARTMENT_PARENT_INVALID:
       'この部署やその下位部署を上位部署には指定できません。',
-    ASSIGNMENT_DUPLICATED: 'この人はすでにこの部署に所属しています。',
+    ASSIGNMENT_DUPLICATED: 'このメンバーはすでにこの部署に所属しています。',
     PRIMARY_DEPARTMENT_REQUIRED: '主所属は1つだけ指定してください。',
     JOB_TITLE_NAME_TAKEN: 'この役職はすでにあります。',
     JOB_TITLE_DISABLED: '有効な役職を選択してください。',

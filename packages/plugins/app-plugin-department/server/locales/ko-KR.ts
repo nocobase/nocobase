@@ -6,7 +6,7 @@ const koKR: DepartmentServerResource = {
   errors: {
     NOT_FOUND: '레코드를 찾을 수 없습니다.',
     REFERENCED_RESOURCE_NOT_FOUND: '참조하는 레코드가 없습니다.',
-    INVALID_INPUT: '입력한 필드를 확인해 주세요.',
+    INVALID_INPUT: '입력한 값을 확인해 주세요.',
     DEPARTMENT_NAME_TAKEN: '같은 상위 부서에 이름이 같은 부서가 이미 있습니다.',
     DEPARTMENT_NAME_INVALID: '부서 이름에는 “/”를 사용할 수 없습니다.',
     DEPARTMENT_HAS_CHILDREN: '먼저 하위 부서를 이동하거나 삭제해 주세요.',
@@ -18,8 +18,9 @@ const koKR: DepartmentServerResource = {
     JOB_TITLE_DISABLED: '활성 상태인 직책을 선택해 주세요.',
     JOB_TITLE_IN_USE: '이미 사용된 직책은 비활성화만 할 수 있습니다.',
     USER_NOT_ELIGIBLE: '부서에 추가할 수 없는 계정입니다.',
-    MEMBER_DISPOSITION_REQUIRED: '모든 구성원의 이동할 부서를 선택해 주세요.',
-    MEMBERS_CHANGED: '구성원이 변경되었습니다. 새로 고친 후 계속해 주세요.',
+    MEMBER_DISPOSITION_REQUIRED: '모든 구성원이 이동할 부서를 선택해 주세요.',
+    MEMBERS_CHANGED:
+      '부서 구성원이 변경되었습니다. 새로 고친 후 계속해 주세요.',
     REPORTING_CYCLE: '이렇게 변경하면 보고 관계가 순환됩니다.',
     BODY_TOO_LARGE: '요청 크기가 4 MB를 초과했습니다.',
     LOCK_TIMEOUT:

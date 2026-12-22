@@ -61,9 +61,9 @@ const jaJP: ConfigClientResource = {
     },
     basics: { title: '基本情報' },
     brand: {
-      hint: '画像をアップロードするか、HTTPS のアドレスまたはローカルパスを入力してください。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
+      hint: '画像をアップロードするか、HTTPS のURLまたはローカルパスを入力してください。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
       hintNoUploads:
-        'HTTPS のアドレスまたはローカルパスを入力してください。アップロードには、既定のファイルストレージディスクが必要です。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
+        'HTTPS のURLまたはローカルパスを入力してください。アップロードには、既定のファイルストレージディスクが必要です。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
       darkPreview: '暗い背景でのプレビュー',
       watermarkBuiltin: '既定：NocoBase',
       watermarkNone: '空欄：透かしなし',
@@ -76,8 +76,8 @@ const jaJP: ConfigClientResource = {
       image: {
         upload: 'アップロード',
         invalid:
-          'ローカルパスは /logo.svg のように / で始めてください。https:// のリンクも使用できます',
-        failed: '画像を読み込めませんでした。アドレスを確認してください。',
+          'ローカルパスは /logo.svg のように / で始めてください。https:// の URL も使用できます。',
+        failed: '画像を読み込めませんでした。URL を確認してください。',
         type: 'PNG、JPEG、WebP、SVG、ICO の画像を使用してください。',
         size: '画像のサイズは 2 MB 以下にしてください。',
         uploadFailed:
@@ -119,16 +119,16 @@ const jaJP: ConfigClientResource = {
       sidebars: {
         sidebar: { title: '画面の端に固定' },
         floating: { title: 'フローティング' },
-        inset: { title: '本文を枠で区切る' },
+        inset: { title: 'コンテンツ領域を枠で囲む' },
       },
       entry: 'システム設定の表示場所',
       entries: {
         sidebar: { title: 'サイドバーの左下' },
-        header: { title: 'ヘッダーのアイコン画像の横' },
+        header: { title: 'ヘッダーのアバターの横' },
         none: {
           title: '非表示',
           description:
-            '非表示にする前に、システム設定のアドレスを控えておいてください。',
+            '非表示にする前に、システム設定の URL を控えておいてください。',
         },
       },
       openModes: { page: 'ページ', dialog: 'ダイアログ' },

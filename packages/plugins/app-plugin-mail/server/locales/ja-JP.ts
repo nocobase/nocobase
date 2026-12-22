@@ -55,7 +55,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       'メールサービスに接続できませんでした。しばらくしてからもう一度お試しください。',
     reauthorizationRequired:
       'このメールアカウントを使用するには、再接続してください。',
-    syncRunNotFound: 'メールの同期記録が見つかりません。',
+    syncRunNotFound: 'メールの同期ログが見つかりません。',
     messageNotFound: 'メールが見つかりません。',
     authorizationStateRequired: 'メールの認証状態の情報が必要です。',
     settingsChanged:

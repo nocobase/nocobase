@@ -76,7 +76,7 @@ const pagesKoKR: MailPagesResource = {
       accountMember: '계정 · 구성원',
       mode: '방식',
       initial: '첫 동기화',
-      incremental: '변경분 동기화',
+      incremental: '변경 사항 동기화',
       result: '결과',
       allResults: '모든 결과',
       detail: '상세 정보',
@@ -137,7 +137,7 @@ const pagesKoKR: MailPagesResource = {
       unread: '읽지 않음',
       title: '팀 메일함',
       description:
-        '업무 인계나 규정 준수 확인을 위해 구성원이 동기화한 메일을 봅니다. 메일을 열어도 읽음으로 표시되지 않으며 답장할 수 없습니다.',
+        '업무 인수인계나 규정 준수 확인을 위해 구성원이 동기화한 메일을 봅니다. 메일을 열어도 읽음으로 표시되지 않으며 답장할 수 없습니다.',
       account: '계정',
       allAccounts: '모든 계정',
       participant: '주소 또는 @도메인',
@@ -192,9 +192,9 @@ const pagesKoKR: MailPagesResource = {
       },
       alerts: {
         reauthorization_one:
-          '계정 {{count}}개를 재인증해야 합니다. 구성원이 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다',
+          '계정 {{count}}개를 재인증해야 합니다. 구성원이 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다.',
         reauthorization_other:
-          '계정 {{count}}개를 재인증해야 합니다. 구성원이 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다',
+          '계정 {{count}}개를 재인증해야 합니다. 구성원이 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다.',
         syncFailures_one: '최근 24시간 동안 동기화에 {{count}}회 실패했습니다',
         syncFailures_other:
           '최근 24시간 동안 동기화에 {{count}}회 실패했습니다',
@@ -387,7 +387,7 @@ const pagesKoKR: MailPagesResource = {
         cancelSyncDone: '동기화를 취소했습니다.',
         retrySendTitle: '이 메일을 다시 보내시겠습니까?',
         retrySendDescription:
-          '이 구성원의 계정에서 제공업체로 메일을 다시 전달합니다.',
+          '이 구성원의 계정에서 제공업체로 메일을 다시 전송합니다.',
         retryUnknownDescription:
           '첫 번째 전송을 제공업체가 접수했는지 알 수 없어, 받는 사람에게 같은 메일이 두 번 갈 수 있습니다.',
         retrySend: '다시 보내기',

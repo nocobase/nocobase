@@ -26,7 +26,7 @@ const koKR: OrganizationClientResource = {
     expand: '“{{name}}” 펼치기',
     collapse: '“{{name}}” 접기',
     dropHint: '놓으면 “{{name}}” 부서가 “{{target}}” 아래로 이동합니다.',
-    dragHint: '부서를 다른 부서 위로 끌어다 놓으면 그 아래로 이동합니다.',
+    dragHint: '부서를 다른 부서에 끌어다 놓으면 하위 부서로 이동합니다.',
   },
   departments: {
     title: '부서',
@@ -38,7 +38,7 @@ const koKR: OrganizationClientResource = {
       description:
         '먼저 최상위 부서를 만드세요. 그런 다음 하위 부서를 추가하고 구성원과 부서장을 지정할 수 있습니다.',
       readOnly:
-        '조직이 아직 구성되지 않았습니다. 조직을 관리하는 관리자에게 요청해 주세요.',
+        '조직이 아직 구성되지 않았습니다. 조직 관리자에게 구성을 요청해 주세요.',
     },
     createChild: '하위 부서 추가',
     createChildDescription: '새 부서는 “{{parent}}” 아래에 추가됩니다.',
@@ -73,7 +73,7 @@ const koKR: OrganizationClientResource = {
       HAS_CHILDREN:
         '하위 부서가 있습니다. 하위 부서를 이동하거나 삭제한 다음 이 부서를 삭제해 주세요.',
       HAS_MEMBERS:
-        '소속된 구성원이 있습니다. 구성원 페이지에서 구성원을 제외한 다음 이 부서를 삭제해 주세요.',
+        '소속된 구성원이 있습니다. “구성원” 페이지에서 모두 제외한 다음 이 부서를 삭제해 주세요.',
       HAS_DELETED_ACCOUNTS:
         '삭제된 계정의 소속 정보가 남아 있어 이 부서를 삭제할 수 없습니다.',
     },
@@ -81,8 +81,7 @@ const koKR: OrganizationClientResource = {
   move: {
     blocked: {
       ROOT_DEPARTMENT_LOCKED: '최상위 부서는 이동할 수 없습니다.',
-      INVALID_PARENT:
-        '부서를 자신이나 자신의 하위 부서 아래로 이동할 수 없습니다.',
+      INVALID_PARENT: '이 부서나 하위 부서 아래로 이동할 수 없습니다.',
       DEPARTMENT_NAME_TAKEN:
         '이동할 위치에 같은 이름의 하위 부서가 이미 있습니다.',
       SAME_PARENT: '부서가 이미 그 위치에 있습니다.',
@@ -148,7 +147,7 @@ const koKR: OrganizationClientResource = {
     pick: '“{{name}}” 선택',
     pickPage: '이 페이지의 모든 구성원 선택',
     moreHint:
-      '전체 {{total}}명 중 {{count}}명을 표시하고 있습니다. 검색하여 목록을 좁혀 보세요.',
+      '전체 {{total}}명 중 {{count}}명을 표시하고 있습니다. 검색하여 범위를 좁혀 보세요.',
     joinsMain: '{{name}}: 주 소속 부서로 추가',
     joinsOther: '{{name}}: 다른 소속 부서로 추가(주 소속은 그대로 유지)',
   },
@@ -172,8 +171,7 @@ const koKR: OrganizationClientResource = {
     ROOT_DEPARTMENT_EXISTS: '조직에 이미 최상위 부서가 있습니다.',
     ROOT_DEPARTMENT_LOCKED: '최상위 부서는 이동하거나 삭제할 수 없습니다.',
     DEPARTMENT_NAME_TAKEN: '같은 상위 부서에 이름이 같은 부서가 이미 있습니다.',
-    INVALID_PARENT:
-      '부서를 자신이나 자신의 하위 부서 아래로 이동할 수 없습니다.',
+    INVALID_PARENT: '이 부서나 하위 부서 아래로 이동할 수 없습니다.',
     INVALID_DEPARTMENT_NAME: '이름을 1~100자로 입력해 주세요.',
     DEPARTMENT_NOT_EMPTY:
       '구성원과 하위 부서를 모두 제거한 다음 이 부서를 삭제해 주세요.',
@@ -187,7 +185,7 @@ const koKR: OrganizationClientResource = {
     VALIDATION_FAILED: '조직 규칙에 맞지 않는 변경입니다:',
   },
   changes: {
-    after: '저장하면:',
+    after: '저장 시 변경 사항:',
     chooseDepartment: '부서 선택…',
     edit: '소속 변경',
     editFor: '“{{name}}” 구성원의 소속 변경',

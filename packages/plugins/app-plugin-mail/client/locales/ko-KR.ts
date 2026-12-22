@@ -92,7 +92,7 @@ const koKR: LocaleResource<typeof enUS> = {
     sentContent: '메일 내용',
     deleteImage: '이미지 삭제',
     scheduledSaved:
-      '전송이 예약되었습니다. 임시 보관함에서 확인하거나 취소할 수 있습니다.',
+      '전송이 예약되었습니다. 임시보관함에서 확인하거나 취소할 수 있습니다.',
     scheduledCancelFailed:
       '이미 전송이 시작되었거나 상태가 바뀌었습니다. 새로 고침하여 전송 상태를 확인해 주세요.',
     scheduledPending: '전송 예약됨',
@@ -100,7 +100,7 @@ const koKR: LocaleResource<typeof enUS> = {
     cancelScheduled: '예약 전송 취소',
     cancelScheduledEdit: '예약 취소하고 편집',
     reviewDeliveryBeforeSending:
-      '전송 결과를 확인하고, 이미 접수된 받는 사람을 제외한 다음 다시 보내세요.',
+      '전송 결과를 확인하고, 이미 전송이 접수된 받는 사람을 제외한 다음 다시 보내 주세요.',
     deliveryReviewed: '전송 결과를 확인하고 받는 사람을 수정했습니다',
     resizeImage: '이미지 크기 조절',
     bodyUnavailable: '메일 본문을 표시할 수 없습니다.',
@@ -117,7 +117,7 @@ const koKR: LocaleResource<typeof enUS> = {
     submissionUnknown:
       '전송 결과를 확인하지 못했습니다. 다시 보내기 전에 메일 서비스의 메일함에서 전송 여부를 확인해 주세요.',
     submissionPartial:
-      '제공업체가 다음 받는 사람에게 보내기를 거부했습니다: {{recipients}}. 나머지 받는 사람의 전송 요청은 접수되었습니다. 거부된 주소로만 다시 보내 주세요.',
+      '제공업체가 다음 받는 사람으로의 전송을 거부했습니다: {{recipients}}. 나머지 받는 사람의 전송 요청은 접수되었습니다. 거부된 주소로만 다시 보내 주세요.',
     submissionFailed:
       '일부 또는 모든 메일을 보내지 못했습니다. 다시 시도하기 전에 전송 결과를 확인해 주세요.',
     keepEditing: '계속 편집',
@@ -145,9 +145,9 @@ const koKR: LocaleResource<typeof enUS> = {
     defaultFolders: {
       inbox: '받은편지함',
       sent: '보낸편지함',
-      drafts: '임시 보관함',
+      drafts: '임시보관함',
       trash: '휴지통',
-      junk: '스팸',
+      junk: '스팸함',
       archive: '보관',
     },
     systemFolders: {
@@ -209,8 +209,8 @@ const koKR: LocaleResource<typeof enUS> = {
     bcc: '숨은참조',
     showCc: '참조',
     showBcc: '숨은참조',
-    from: '보내는 주소',
-    noSenders: '사용할 수 있는 보내는 주소가 없습니다',
+    from: '발신 주소',
+    noSenders: '사용할 수 있는 발신 주소가 없습니다',
     collapseRecipients: '받는 사람 접기',
     expandRecipients: '받는 사람 펼치기',
     subject: '제목',
@@ -249,7 +249,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     scheduledAt: '보내는 시간',
     scheduledTime: '시간',
-    scheduledAtPast: '현재보다 이후의 시간을 선택해 주세요.',
+    scheduledAtPast: '현재 이후의 시간을 선택해 주세요.',
     scheduleSendToggle: '예약 전송',
     scheduledAtRequired: '보내는 시간을 선택해 주세요.',
     cancel: '취소',
@@ -334,7 +334,7 @@ const koKR: LocaleResource<typeof enUS> = {
     namePlaceholder: '예: 고객',
     color: '색상',
     colorOption: '{{color}} 선택',
-    preview: '미리보기',
+    preview: '미리 보기',
     previewName: '라벨 이름',
     add: '라벨 추가',
     save: '라벨 저장',
@@ -351,7 +351,7 @@ const koKR: LocaleResource<typeof enUS> = {
       slate: '회색',
       red: '빨간색',
       orange: '주황색',
-      amber: '호박색',
+      amber: '앰버',
       green: '초록색',
       sky: '하늘색',
       blue: '파란색',
@@ -390,7 +390,7 @@ const koKR: LocaleResource<typeof enUS> = {
     eyebrow: '커뮤니케이션',
     loading: '메일 설정을 불러오는 중…',
     authorizationSuccess:
-      '계정이 연결되었습니다. 동기화할 폴더를 선택하면 메일을 가져오기 시작합니다. 첫 동기화에는 시간이 걸릴 수 있으며, 진행 상황은 ‘활동’에서 확인할 수 있습니다.',
+      '계정이 연결되었습니다. 동기화할 폴더를 선택하면 메일을 가져오기 시작합니다. 첫 동기화에는 시간이 걸릴 수 있으며, 진행 상황은 “활동”에서 확인할 수 있습니다.',
     authorizationFailure:
       '메일 계정을 연결하지 못했습니다. 다시 시도해 주세요.',
     initialSync: {
@@ -439,7 +439,7 @@ const koKR: LocaleResource<typeof enUS> = {
     providers: {
       title: '메일함 연결',
       description:
-        '계정 유형을 선택한 다음 인증하거나 메일함 로그인 정보를 입력하세요. 연결 후 동기화할 폴더를 선택하면 첫 동기화 시작일부터 받은 메일을 가져옵니다. 메일 수와 네트워크 상태에 따라 첫 동기화에 시간이 걸릴 수 있습니다. 진행 상황은 ‘활동’에서 확인하세요.',
+        '계정 유형을 선택한 다음 인증하거나 메일함 로그인 정보를 입력하세요. 연결 후 동기화할 폴더를 선택하면 첫 동기화 시작일부터 받은 메일을 가져옵니다. 메일 수와 네트워크 상태에 따라 첫 동기화에 시간이 걸릴 수 있습니다. 진행 상황은 “활동”에서 확인하세요.',
       accountType: '계정 유형',
       chooseAccountType: '계정 유형 선택',
       emptyTitle: '설정된 메일 제공업체가 없습니다',
@@ -464,7 +464,7 @@ const koKR: LocaleResource<typeof enUS> = {
       deactivate: '비활성화',
       deactivateTitle: '메일 계정을 비활성화하시겠습니까?',
       deactivateDescription:
-        '이 계정의 메일 동기화와 전송이 중지되고 메일함에서 숨겨집니다. 동기화된 메일은 팀 메일함에서 계속 볼 수 있습니다. 계정은 나중에 다시 활성화할 수 있습니다.',
+        '이 계정은 메일 동기화와 전송이 중지되며 메일함에서 숨겨집니다. 동기화된 메일은 팀 메일함에서 계속 볼 수 있습니다. 계정은 나중에 다시 활성화할 수 있습니다.',
       deactivateCancel: '취소',
       deactivateConfirm: '계정 비활성화',
       deactivating: '비활성화 중…',
@@ -522,7 +522,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '메일 계정을 연결하고 관리하며 메일 동기화 시작일을 설정합니다.',
     connectedAccountsTitle: '연결된 계정',
     connectedAccountsEmptyDescription:
-      '‘계정 연결’을 선택하여 첫 메일함을 연결하세요.',
+      '“계정 연결”을 선택하여 첫 메일함을 연결하세요.',
     associateAccount: '계정 연결',
     templateManagement: '템플릿',
     labelManagement: '라벨',
@@ -546,7 +546,7 @@ const koKR: LocaleResource<typeof enUS> = {
   capabilities: {
     receive: '받기',
     send: '보내기',
-    incrementalSync: '변경분 동기화',
+    incrementalSync: '변경 사항 동기화',
     pushNotifications: '푸시 알림',
     folders: '폴더',
     labels: '제공업체 라벨',
@@ -576,8 +576,8 @@ const koKR: LocaleResource<typeof enUS> = {
     syncPhase: {
       preparing: '준비 중',
       history: '이전 메일 동기화 중',
-      catchUp: '최신 메일 따라잡는 중',
-      incremental: '변경분 동기화 중',
+      catchUp: '최신 메일 동기화 중',
+      incremental: '변경 사항 동기화 중',
       completed: '완료',
     },
     submission: {
@@ -613,7 +613,7 @@ const koKR: LocaleResource<typeof enUS> = {
     authentication:
       '메일 계정의 인증이 유효하지 않거나 만료되었습니다. 계정을 다시 연결한 후 다시 시도해 주세요.',
     configuration:
-      '메일 제공업체 설정이 완료되지 않았거나 올바르지 않습니다. 메일 관리자에게 계정 설정 확인을 요청해 주세요.',
+      '메일 제공업체 설정이 완료되지 않았거나 올바르지 않습니다. 메일 관리자에게 제공업체 설정 확인을 요청해 주세요.',
     recipient:
       '메일 제공업체가 일부 받는 사람을 거부했습니다. 주소와 수신 정책을 확인해 주세요.',
     content:

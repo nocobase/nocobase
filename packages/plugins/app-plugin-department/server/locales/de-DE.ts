@@ -25,7 +25,7 @@ const deDE: DepartmentServerResource = {
     MEMBERS_CHANGED:
       'Die Mitglieder haben sich geändert. Aktualisieren Sie, bevor Sie fortfahren.',
     REPORTING_CYCLE:
-      'Durch diese Änderung würde ein Kreis in der Berichtslinie entstehen.',
+      'Durch diese Änderung würde eine Schleife in der Berichtslinie entstehen.',
     BODY_TOO_LARGE: 'Die Anfrage ist größer als 4 MB.',
     LOCK_TIMEOUT:
       'Eine andere Person ändert gerade die Abteilungen. Versuchen Sie es gleich noch einmal.',

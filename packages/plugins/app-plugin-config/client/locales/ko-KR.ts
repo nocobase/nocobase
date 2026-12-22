@@ -76,7 +76,7 @@ const koKR: ConfigClientResource = {
       image: {
         upload: '업로드',
         invalid:
-          '로컬 경로는 /logo.svg처럼 /로 시작해야 합니다. 또는 https:// 링크를 사용하세요',
+          '로컬 경로는 /logo.svg처럼 /로 시작해야 하며, https:// 링크도 사용할 수 있습니다.',
         failed: '이미지를 불러오지 못했습니다. 주소를 확인해 주세요.',
         type: 'PNG, JPEG, WebP, SVG 또는 ICO 이미지를 사용해 주세요.',
         size: '이미지는 최대 2 MB까지 사용할 수 있습니다.',
@@ -96,7 +96,7 @@ const koKR: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: '개인 설정이 이 기본값보다 우선합니다.',
+      hint: '개인 설정이 이 기본값보다 우선 적용됩니다.',
       preferences: '개인 설정으로 이동',
       title: '색상 모드 및 테마',
       scheme: '기본 색상 모드',
@@ -118,7 +118,7 @@ const koKR: ConfigClientResource = {
       sidebars: {
         sidebar: { title: '가장자리에 고정' },
         floating: { title: '플로팅' },
-        inset: { title: '본문 분리형' },
+        inset: { title: '콘텐츠 영역 분리형' },
       },
       entry: '시스템 설정 메뉴 위치',
       entries: {

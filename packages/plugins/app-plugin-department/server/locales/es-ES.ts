@@ -17,7 +17,7 @@ const esES: DepartmentServerResource = {
     ASSIGNMENT_DUPLICATED: 'Esta persona ya pertenece a este departamento.',
     PRIMARY_DEPARTMENT_REQUIRED: 'Elige un único departamento principal.',
     JOB_TITLE_NAME_TAKEN: 'Este puesto ya existe.',
-    JOB_TITLE_DISABLED: 'Elige un puesto activado.',
+    JOB_TITLE_DISABLED: 'Elige un puesto habilitado.',
     JOB_TITLE_IN_USE:
       'Este puesto ya se ha utilizado. Solo puedes desactivarlo.',
     USER_NOT_ELIGIBLE: 'Esta cuenta no se puede añadir a un departamento.',

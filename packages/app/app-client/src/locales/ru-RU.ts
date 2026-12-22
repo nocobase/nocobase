@@ -4,7 +4,7 @@ export default {
       application: 'Приложение и внешний вид',
       account: 'Учётные записи и права',
       automation: 'Процессы и автоматизация',
-      messages: 'Общение',
+      messages: 'Коммуникации',
       ai: 'ИИ',
       data: 'Данные и файлы',
       system: 'Система',
