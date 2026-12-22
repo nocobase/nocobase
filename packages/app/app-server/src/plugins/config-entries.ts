@@ -370,6 +370,9 @@ function dropMember(
   );
   const to = comma < 0 ? end(member) : comma + 1;
   const rest = /^[^\S\r\n]*/u.exec(sourceText.slice(to))?.[0].length ?? 0;
+  // A comment may stand between a member and its comma.
+  const comment = comma < 0 ? '' : sourceText.slice(end(member), comma).trim();
+  if (comment) return [start(member), to + rest, `${comment}\n`];
   return /^(?:\r?\n|$)/u.test(sourceText.slice(to + rest))
     ? [sourceText.slice(0, start(member)).trimEnd().length, to, '']
     : [start(member), to + rest, ''];

@@ -118,7 +118,11 @@ export function createConfigReader(appRoot: string): ConfigReader {
             async (file) =>
               [
                 file,
-                quotedPaths(await readFile(path.join(appRoot, file), 'utf8')),
+                quotedPaths(
+                  (await unlessUnreadable(
+                    readFile(path.join(appRoot, file), 'utf8'),
+                  )) ?? '',
+                ),
               ] as const,
           ),
         ),
@@ -503,31 +507,63 @@ function importsPackage(source: string, packageName: string): boolean {
 }
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
-/** Dependencies, build output and what a running application writes; hidden directories are left out as well. */
-const SKIPPED_DIRECTORIES = new Set([
-  'coverage',
-  'dist',
-  'node_modules',
-  'storage',
+const DEPENDENCIES_AND_OUTPUT = new Set(['dist', 'node_modules']);
+/** What a running application and its tests write at the root; below it, these are names like any other. */
+const ROOT_DATA_DIRECTORIES = new Set(['coverage', 'storage']);
+/** The directories an application's own sources live in, followed when one is a link. */
+const LINKED_DIRECTORIES = new Set([
+  'cli',
+  'client',
+  'database',
+  'scripts',
+  'server',
+  'tests',
 ]);
 
 /** Every source of the application, its tests, scripts and root-level configuration included. */
 async function applicationFiles(appRoot: string): Promise<string[]> {
   const files: string[] = [];
   const visit = async (directory: string): Promise<void> => {
-    for (const entry of await readdir(path.join(appRoot, directory), {
-      withFileTypes: true,
-    })) {
-      const file = path.posix.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!entry.name.startsWith('.') && !SKIPPED_DIRECTORIES.has(entry.name))
+    const atRoot = directory === '';
+    const entries = await unlessUnreadable(
+      readdir(path.join(appRoot, directory), { withFileTypes: true }),
+    );
+    for (const entry of entries ?? []) {
+      const { name } = entry;
+      const file = path.posix.join(directory, name);
+      const linked =
+        atRoot && entry.isSymbolicLink() && LINKED_DIRECTORIES.has(name);
+      if (entry.isDirectory() || linked) {
+        if (
+          !name.startsWith('.') &&
+          !DEPENDENCIES_AND_OUTPUT.has(name) &&
+          !(atRoot && ROOT_DATA_DIRECTORIES.has(name))
+        )
           await visit(file);
-      } else if (entry.isFile() && SOURCE_FILE.test(entry.name))
-        files.push(file);
+      } else if (entry.isFile() && SOURCE_FILE.test(name)) files.push(file);
     }
   };
   await visit('');
   return files.sort();
+}
+
+/**
+ * Leaves out what this process may not read or what is gone by now, such as a database's directory that a container
+ * mounts at the root. The directories that run with the application are read by `findPluginSourceReferences` as well,
+ * which fails for them.
+ */
+async function unlessUnreadable<T>(read: Promise<T>): Promise<T | undefined> {
+  try {
+    return await read;
+  } catch (error) {
+    if (
+      ['EACCES', 'ENOENT', 'ENOTDIR', 'EPERM'].includes(
+        (error as NodeJS.ErrnoException).code ?? '',
+      )
+    )
+      return undefined;
+    throw error;
+  }
 }
 
 /**

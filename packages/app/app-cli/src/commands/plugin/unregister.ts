@@ -1,3 +1,4 @@
+import { planConfigUnregistration } from '@nocobase/app-server/plugins/config-registration';
 import { AppCommand } from '../../context.ts';
 import PluginRemove from './remove.ts';
 import {
@@ -42,6 +43,11 @@ export default class PluginUnregister extends AppCommand {
         retainRange,
       });
       if (!plan.changed) {
+        // A changed configuration file may be all that is left of the plugin; saying nothing would hide it.
+        if (
+          (await planConfigUnregistration(appRoot, packageName)).retained.length
+        )
+          await checkRetainedPluginReferences(appRoot, plan);
         this.setStatus('success-noop');
         return { appRoot, packageName, changed: false };
       }

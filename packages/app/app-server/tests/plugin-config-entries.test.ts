@@ -137,6 +137,7 @@ export default configs;
       'app,\n  // mailbox settings\n',
     ],
     ['on one line with the others', ' app, mail, users ', ' app, users '],
+    ['with a comment before its comma', 'mail /* s */, app', '/* s */\napp'],
   ])(
     'removes an entry %s without touching the others',
     (_name, entries, remaining) => {

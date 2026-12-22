@@ -2018,13 +2018,49 @@ export default defaultAppConfigs({
     const manifest = await read(appRoot, 'package.json');
     expect(await run('register', appRoot, '--disabled')).toMatchObject({
       ok: false,
-      error: { message: expect.stringContaining('Run plugin unregister') },
+      error: {
+        code: 'PLUGIN_CONFIG_STILL_REGISTERED',
+        suggestions: [
+          {
+            run: {
+              args: expect.arrayContaining(['unregister']) as unknown,
+            },
+          },
+        ],
+      },
     });
     expect(await read(appRoot, 'package.json')).toBe(manifest);
     expect(await run('unregister', appRoot)).toMatchObject({
       status: 'success',
     });
     expect(await read(appRoot, indexFile)).toBe(index);
+  });
+
+  it('reports a changed file that is all that is left of the plugin', async () => {
+    const appRoot = await createApp();
+    await run('register', appRoot);
+    await writeFile(
+      path.join(appRoot, configFile),
+      `${AUDIT_LOG_TEMPLATE}export const extra = 1;\n`,
+    );
+    for (const side of ['client', 'server'])
+      await rm(path.join(appRoot, side, 'plugins.ts'));
+    const manifest = JSON.parse(await read(appRoot, 'package.json')) as {
+      dependencies?: object;
+    };
+    const { dependencies, ...others } = manifest;
+    await writeFile(
+      path.join(appRoot, 'package.json'),
+      JSON.stringify({ ...others, devDependencies: dependencies }),
+    );
+    expect(await run('unregister', appRoot)).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_STILL_REFERENCED' },
+    });
+    expect(await run('register', appRoot, '--disabled')).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_CONFIG_STILL_REGISTERED' },
+    });
   });
 
   it('unregisters as planned when the package manager installs another template', async () => {

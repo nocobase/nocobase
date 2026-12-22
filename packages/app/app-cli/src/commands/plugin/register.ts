@@ -15,6 +15,7 @@ import {
   installedPluginDirectory,
   installedPluginVersion,
 } from '../../lib/plugin-install.ts';
+import { planConfigUnregistration } from '@nocobase/app-server/plugins/config-registration';
 import { pluginConfigIssue } from '../../lib/plugin-config.ts';
 import {
   applyPluginRegistration,
@@ -297,15 +298,8 @@ export default class PluginRegister extends AppCommand {
         `${packageName} is registered. Run plugin unregister to keep it preinstalled.`,
       );
     }
-    // Checked before anything is installed: left in place, the section would import a development dependency.
-    if (
-      flags.disabled &&
-      (await planPluginUnregistration({ appRoot, packageName })).configChanged
-    ) {
-      throw pluginError(
-        `The configuration section of ${packageName} is still registered. Run plugin unregister to remove it and keep the plugin preinstalled.`,
-      );
-    }
+    if (flags.disabled)
+      await this.checkConfigUnregistered(appRoot, packageName);
     // Installation can add a dependency, which by itself enables a Skills-only plugin.
     const wasDependency = Object.hasOwn(
       (await readAppPackage(appRoot)).dependencies ?? {},
@@ -478,6 +472,42 @@ export default class PluginRegister extends AppCommand {
         issues: [...configIssues, pluginCommandIssue(error)],
       };
     }
+  }
+
+  /**
+   * Refuses to preinstall a plugin whose configuration section is still wired, before anything is installed: left in
+   * place, the section would import a development dependency.
+   */
+  private async checkConfigUnregistered(
+    appRoot: string,
+    packageName: string,
+  ): Promise<void> {
+    const { edits, retained } = await planConfigUnregistration(
+      appRoot,
+      packageName,
+    );
+    if (edits.length === 0 && retained.length === 0) return;
+    // `plugin unregister` keeps a declared dependency; without one there is nothing for it to keep.
+    const command =
+      (await declaredDependencyRange(appRoot, packageName)) === undefined
+        ? ['remove', packageName, '--no-install']
+        : ['unregister', packageName];
+    const files = [...edits, ...retained].map((item) => item.path).join(', ');
+    throw new CommandError(
+      `The configuration section of ${packageName} is still registered in ${files}. Nothing was changed.`,
+      {
+        code: 'PLUGIN_CONFIG_STILL_REGISTERED',
+        suggestions: [
+          {
+            message: `Run plugin ${command[0]} to remove it, then run this command again.`,
+            run: {
+              command: 'pnpm',
+              args: ['nocobase', 'plugin', ...command],
+            },
+          },
+        ],
+      },
+    );
   }
 
   /** Says what to register by hand, with the code to add, which a warning's wrapped lines would break up. */

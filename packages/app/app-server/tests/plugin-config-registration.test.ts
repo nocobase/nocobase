@@ -1,6 +1,15 @@
 // @vitest-environment node
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -260,6 +269,7 @@ describe('planConfigUnregistration', () => {
     ['server/types.d.ts', "type Mail = typeof import('./config/mail');"],
     ['shared/mail.ts', "import mail from '../server/config/mail.js';"],
     ['vite.config.ts', "import mail from './server/config/mail.ts';"],
+    ['server/storage/mail.ts', "import mail from '../config/mail.js';"],
   ])('keeps a file %s uses', async (file, source) => {
     const root = await registered({ ...mail, [file]: `${source}\n` }, MAIL);
     await expectRetained(root, MAIL, [
@@ -283,6 +293,39 @@ describe('planConfigUnregistration', () => {
       },
     ]);
   });
+
+  it('finds a use below a linked source directory', async () => {
+    const root = await registered(
+      { ...mail, 'server/providers/mail.ts': "import '../config/mail.js';\n" },
+      MAIL,
+    );
+    await rename(path.join(root, 'server'), path.join(root, '.server'));
+    await symlink('.server', path.join(root, 'server'), 'dir');
+    expect((await planConfigUnregistration(root, MAIL)).retained).toEqual([
+      {
+        path: 'server/config/mail.ts',
+        reason: 'referenced',
+        usedBy: ['server/providers/mail.ts'],
+      },
+    ]);
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'ignores a directory at the root it may not read',
+    async () => {
+      const root = await registered(mail, MAIL);
+      const data = path.join(root, 'data');
+      await mkdir(data);
+      await chmod(data, 0);
+      try {
+        expect((await planConfigUnregistration(root, MAIL)).edits).toHaveLength(
+          2,
+        );
+      } finally {
+        await chmod(data, 0o700);
+      }
+    },
+  );
 
   it('keeps a file the root names in another spelling', async () => {
     const root = await registered(mail, MAIL);
