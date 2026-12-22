@@ -55,6 +55,7 @@ import {
 } from './registry.js';
 import {
   inboxSourceKeys,
+  useCompletePending,
   useInboxNotices,
   useInboxPending,
   useInboxWaiting,
@@ -200,14 +201,20 @@ export function useInboxPage({
     Object.values(waitingCounts).reduce((sum, count) => sum + count, 0) +
     feedCount;
   const visible = shownEntries(filter, groups, categories);
-  // Pending needs no more pages once it lists as many items as the source counts, so an empty one never reads the whole
-  // inbox.
+  // Pending needs no more pages once it lists as many items as wait, so an empty one does not read the whole inbox. That
+  // takes a complete count: while a source gives none, its items may still be on a later page.
+  const pendingCategories = entryCategories(categoriesOf('todo', categories));
+  const pendingCounts = useCompletePending(
+    source,
+    pendingCategories,
+    view === 'todo',
+  );
   const pendingListed =
     view === 'todo' &&
-    entryCategories(categoriesOf(view, categories)).every(
-      ({ id }) =>
+    pendingCategories.every(
+      ({ id }, index) =>
         (groups[id] ?? []).filter((entry) => !isSettled(entry)).length >=
-        (pending.data?.[id] ?? Infinity),
+        (pendingCounts[index] ?? Infinity),
     );
 
   function replaceParams(next: URLSearchParams): void {

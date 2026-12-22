@@ -25,6 +25,11 @@ function: Reading and browsing inbox messages
     "expected": "After choosing Earlier, the list shows the older messages without pressing Load more, even when the newest messages all arrived today."
   },
   {
+    "key": "notifications-inbox.pending-older",
+    "title": "A recipient finds every pending item in an application whose sources do not all count theirs",
+    "expected": "Pending also lists the waiting items that sit behind many newer messages, and Load more stays available until every message has been checked."
+  },
+  {
     "key": "notifications-inbox.popover-open-failed",
     "title": "A recipient opens a message from the top bar while it cannot be marked read",
     "expected": "The message is shown and stays unread, and an error toast says the request failed."

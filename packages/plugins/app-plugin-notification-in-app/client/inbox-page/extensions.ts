@@ -125,6 +125,7 @@ export function combineInboxSources(
   };
   const noticeKinds = sources.map(sourceNoticeKinds);
   return {
+    sources,
     ...(noticeKinds.includes(undefined)
       ? {}
       : {

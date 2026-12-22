@@ -13,12 +13,14 @@ import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import {
   keepPreviousData,
+  queryOptions,
+  useQueries,
   useQuery,
   type QueryKey,
   type UseQueryResult,
 } from '@tanstack/react-query';
 
-import type { InboxEntry, InboxNotice } from './model.js';
+import type { InboxEntry, InboxEntryCategory, InboxNotice } from './model.js';
 
 /** What a source's calls receive: the application's API client and the query's abort signal. */
 export interface InboxSourceRequest {
@@ -42,7 +44,10 @@ export interface InboxSource {
     subject: string | undefined,
     request: InboxSourceRequest,
   ) => Promise<readonly InboxEntry[]>;
-  /** How many items wait on the viewer, by category id, such as `{ decision: 3 }`. */
+  /**
+   * How many items wait on the viewer, by category id, such as `{ decision: 3 }`. Give 0 when none does: a category left
+   * out reads as not counted, and Pending then looks for its items through every page.
+   */
   readonly pending?: (
     request: InboxSourceRequest,
   ) => Promise<Readonly<Record<string, number>>>;
@@ -53,6 +58,8 @@ export interface InboxSource {
   readonly noticeKinds?: readonly string[];
   /** Realtime topics whose events refresh the inbox, besides the in-app plugin's own. */
   readonly refreshTopics?: readonly string[];
+  /** The sources it combines, when it stands for several; `combineInboxSources` sets it. */
+  readonly sources?: readonly InboxSource[];
 }
 
 /** The in-app items alone: nothing waits, and every item reads as a notification. */
@@ -117,16 +124,52 @@ export function useInboxWaiting(
   });
 }
 
+function pendingQuery(source: InboxSource, api: ApiClient) {
+  return queryOptions({
+    queryKey: inboxSourceKeys(source).pending,
+    queryFn: ({ signal }): Promise<Readonly<Record<string, number>>> =>
+      source.pending?.({ api, signal }) ?? Promise.resolve({}),
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
 /** How many items wait on the viewer per category, as `source` counts them. */
 export function useInboxPending(
   source: InboxSource,
 ): UseQueryResult<Readonly<Record<string, number>>> {
   const api = useApiClient();
-  return useQuery({
-    queryKey: inboxSourceKeys(source).pending,
-    queryFn: ({ signal }) =>
-      source.pending?.({ api, signal }) ?? Promise.resolve({}),
-    retry: false,
-    staleTime: 30_000,
+  return useQuery(pendingQuery(source, api));
+}
+
+/**
+ * How many items wait on the viewer in each of `categories`, or undefined where the count is not known to be complete:
+ * every source that may give the category's items has to count it. The combined `pending` cannot tell, since it adds up
+ * the counts it got and leaves out a source that gives none or fails.
+ */
+export function useCompletePending(
+  source: InboxSource,
+  categories: readonly InboxEntryCategory[],
+  enabled: boolean,
+): readonly (number | undefined)[] {
+  const api = useApiClient();
+  const sources = source.sources ?? [source];
+  const answers = useQueries({
+    queries: sources.map((one) => ({ ...pendingQuery(one, api), enabled })),
+  });
+  return categories.map(({ id, noticeKind }) => {
+    const counts = sources.flatMap((one, index) => {
+      const kinds = sourceNoticeKinds(one);
+      const gives =
+        !kinds ||
+        (kinds.length > 0 &&
+          (noticeKind === undefined || kinds.includes(noticeKind)));
+      if (!gives) return [];
+      const answer = answers[index];
+      return [answer?.isError ? undefined : answer?.data?.[id]];
+    });
+    return counts.length > 0 && !counts.includes(undefined)
+      ? counts.reduce<number>((sum, count) => sum + (count ?? 0), 0)
+      : undefined;
   });
 }

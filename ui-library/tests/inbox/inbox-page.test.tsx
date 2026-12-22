@@ -12,6 +12,8 @@ import { StampIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The real combination of several sources, which the block takes from the plugin.
+import { combineInboxSources } from '../../../packages/plugins/app-plugin-notification-in-app/client/inbox-page/extensions';
 import { InboxLayout, InboxPage } from '../../registry/inbox/inbox/inbox-page';
 import {
   defineInboxRenderer,
@@ -217,6 +219,67 @@ describe('the inbox page', () => {
       await screen.findByRole('button', { name: 'Load more' }),
     ).toBeInTheDocument();
   });
+
+  it.each<[string, Partial<InboxSource>, boolean]>([
+    ['counts nothing itself', {}, true],
+    [
+      'counts another category only',
+      { pending: () => Promise.resolve({ other: 0 }) },
+      true,
+    ],
+    [
+      'fails to count',
+      { pending: () => Promise.reject(new Error('offline')) },
+      true,
+    ],
+    ['counts none', { pending: () => Promise.resolve({ decision: 0 }) }, false],
+    ['never gives decisions', { noticeKinds: ['info'] }, false],
+  ])(
+    'stops Pending at the count of one source only if the other is complete: it %s',
+    async (_name, other, goesOn) => {
+      const counted: InboxSource = {
+        id: 'counted',
+        notices: (ids) =>
+          Promise.resolve(ids.includes('n-a') ? [notice('a')] : []),
+        pending: () => Promise.resolve({ decision: 1 }),
+      };
+      const source = combineInboxSources([
+        counted,
+        {
+          id: 'other',
+          notices: (ids) =>
+            Promise.resolve(
+              goesOn && ids.includes('n-later') ? [notice('later')] : [],
+            ),
+          ...other,
+        },
+      ]);
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const page = (): ReactElement => (
+        <Frame path='/inbox?view=todo' client={client}>
+          <InboxPage source={source} />
+        </Frame>
+      );
+      plugin.items = [item('a')];
+      plugin.hasNextPage = true;
+      const { rerender } = render(page());
+      expect((await screen.findAllByText('Title a')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      const more = screen.queryByRole('button', { name: 'Load more' });
+      if (!goesOn) {
+        expect(more).toBeNull();
+        return;
+      }
+      expect(more).toBeInTheDocument();
+      // The next page holds what the other source waits for.
+      plugin.items = [...plugin.items, item('later')];
+      plugin.hasNextPage = false;
+      rerender(page());
+      expect(await screen.findByText('Title later')).toBeInTheDocument();
+    },
+  );
 
   it('offers decisions in the type filter only while a source may give them', async () => {
     const user = userEvent.setup();
