@@ -551,7 +551,7 @@ describe('standalone settings layout root', () => {
 
     const isMac = /Mac|iPhone|iPad/.test(window.navigator.platform || '');
     const shortcutEvent = new KeyboardEvent('keydown', {
-      key: 'f',
+      key: 'k',
       ctrlKey: !isMac,
       metaKey: isMac,
       bubbles: true,
