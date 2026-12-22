@@ -128,7 +128,6 @@ const esES: DepartmentClientResource = {
     leaderTag: 'Responsable',
     disabledTag: 'Deshabilitado',
     concurrentTag: 'Adicional',
-    alsoIn: 'También: {{department}}',
     columns: {
       name: 'Nombre',
       username: 'Usuario',

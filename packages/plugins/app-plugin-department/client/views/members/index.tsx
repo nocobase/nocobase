@@ -495,45 +495,29 @@ export function MembersView(): ReactElement {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => {
-          // The toolbar already names the selected department, so a direct member's row lists only the others. A member
-          // of a sub-department keeps the departments inside the scope.
-          const here =
-            selection.kind === 'department'
-              ? row.assignments.find(
-                  (item) => item.departmentId === selection.id,
-                )
-              : undefined;
-          const listed = here ? [] : row.assignments;
-          const alsoInScope = here
-            ? row.assignments.filter((item) => item !== here)
-            : [];
-          const others = [...alsoInScope, ...row.otherAssignments];
-          // Every job title inside the scope, the selected department's first.
-          const titled = here ? [here, ...alsoInScope] : row.assignments;
-          return (
-            <TableRow key={row.user.id} className='align-top'>
-              <TableCell>
-                <span className='inline-flex items-center gap-2'>
-                  {row.user.name}
-                  {leaderHere(row) ? (
-                    <StatusBadge tone='info'>
-                      {t('members.leaderTag')}
-                    </StatusBadge>
-                  ) : null}
-                  {row.user.disabled ? (
-                    <StatusBadge>{t('members.disabledTag')}</StatusBadge>
-                  ) : null}
-                </span>
-              </TableCell>
-              <TableCell>{row.user.username}</TableCell>
-              <TableCell className='whitespace-normal'>
-                {row.assignments.length === 0 ? (
-                  <span className='text-muted-foreground'>
-                    {t('people.noDepartment')}
-                  </span>
+        {rows.map((row) => (
+          <TableRow key={row.user.id} className='align-top'>
+            <TableCell>
+              <span className='inline-flex items-center gap-2'>
+                {row.user.name}
+                {leaderHere(row) ? (
+                  <StatusBadge tone='info'>
+                    {t('members.leaderTag')}
+                  </StatusBadge>
                 ) : null}
-                {listed.map((item, position) => (
+                {row.user.disabled ? (
+                  <StatusBadge>{t('members.disabledTag')}</StatusBadge>
+                ) : null}
+              </span>
+            </TableCell>
+            <TableCell>{row.user.username}</TableCell>
+            <TableCell className='whitespace-normal'>
+              {row.assignments.length === 0 ? (
+                <span className='text-muted-foreground'>
+                  {t('people.noDepartment')}
+                </span>
+              ) : (
+                row.assignments.map((item, position) => (
                   // ui-component-exception: lines of one cell, one per assignment
                   <div
                     key={item.id}
@@ -541,52 +525,44 @@ export function MembersView(): ReactElement {
                   >
                     {breakable(item.departmentPath)}
                   </div>
-                ))}
-                {others.map((item) => (
-                  // ui-component-exception: lines of one cell, one per assignment
-                  <div key={item.id}>
-                    {breakable(
-                      t('members.alsoIn', { department: item.departmentPath }),
-                    )}
-                  </div>
-                ))}
-              </TableCell>
-              <TableCell className='whitespace-normal'>
-                {titled.map((item, position) => (
-                  // ui-component-exception: lines of one cell, one per assignment
-                  <div
-                    key={item.id}
-                    // A usual title keeps one line however long the paths beside it are; only a long one wraps.
-                    className={cn(
-                      'w-max max-w-48',
-                      position > 0 && 'text-muted-foreground',
-                    )}
-                  >
-                    {item.jobTitleName ?? '—'}
-                    {item.jobTitleName && !item.jobTitleEnabled ? (
-                      <span className='ms-1 text-xs text-muted-foreground'>
-                        ({t('jobTitle.disabledSuffix')})
-                      </span>
-                    ) : null}
-                  </div>
-                ))}
-              </TableCell>
-              <TableCell className='text-end'>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  aria-label={t(
-                    access.manage ? 'members.editOf' : 'members.viewOf',
-                    { name: row.user.name },
+                ))
+              )}
+            </TableCell>
+            <TableCell className='whitespace-normal'>
+              {row.assignments.map((item, position) => (
+                // ui-component-exception: lines of one cell, one per assignment
+                <div
+                  key={item.id}
+                  // A usual title keeps one line however long the paths beside it are; only a long one wraps.
+                  className={cn(
+                    'w-max max-w-48',
+                    position > 0 && 'text-muted-foreground',
                   )}
-                  onClick={() => editMember(row)}
                 >
-                  {access.manage ? t('common.edit') : t('common.view')}
-                </Button>
-              </TableCell>
-            </TableRow>
-          );
-        })}
+                  {item.jobTitleName ?? '—'}
+                  {item.jobTitleName && !item.jobTitleEnabled ? (
+                    <span className='ms-1 text-xs text-muted-foreground'>
+                      ({t('jobTitle.disabledSuffix')})
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </TableCell>
+            <TableCell className='text-end'>
+              <Button
+                variant='ghost'
+                size='sm'
+                aria-label={t(
+                  access.manage ? 'members.editOf' : 'members.viewOf',
+                  { name: row.user.name },
+                )}
+                onClick={() => editMember(row)}
+              >
+                {access.manage ? t('common.edit') : t('common.view')}
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   );

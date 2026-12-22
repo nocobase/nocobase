@@ -129,7 +129,6 @@ const ptBR: DepartmentClientResource = {
     leaderTag: 'Responsável',
     disabledTag: 'Desativado',
     concurrentTag: 'Adicional',
-    alsoIn: 'Também: {{department}}',
     columns: {
       name: 'Nome',
       username: 'Usuário',

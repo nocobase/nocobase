@@ -122,7 +122,6 @@ const zhTW: DepartmentClientResource = {
     leaderTag: '負責人',
     disabledTag: '已停用',
     concurrentTag: '兼任',
-    alsoIn: '兼：{{department}}',
     columns: {
       name: '姓名',
       username: '帳號',

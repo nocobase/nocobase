@@ -128,7 +128,6 @@ const frFR: DepartmentClientResource = {
     leaderTag: 'Responsable',
     disabledTag: 'Désactivé',
     concurrentTag: 'Secondaire',
-    alsoIn: 'Aussi : {{department}}',
     columns: {
       name: 'Nom',
       username: 'Identifiant',

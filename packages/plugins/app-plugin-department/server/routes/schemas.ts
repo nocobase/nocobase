@@ -86,15 +86,16 @@ const candidate = person.extend({
   jobTitleName: z.string().nullable(),
   inDepartment: z.boolean().optional(),
 });
-const assignmentView = assignment.extend({
-  id,
-  departmentPath: z.string(),
-  jobTitleName: z.string().nullable(),
-  jobTitleEnabled: z.boolean().nullable(),
-});
 const member = z.object({
   user: person,
-  assignments: z.array(assignmentView),
+  assignments: z.array(
+    assignment.extend({
+      id,
+      departmentPath: z.string(),
+      jobTitleName: z.string().nullable(),
+      jobTitleEnabled: z.boolean().nullable(),
+    }),
+  ),
 });
 const department = z.object({
   id,
@@ -275,15 +276,7 @@ export const output: Record<Operation, z.ZodType | null> = {
   }),
   GetMember: editor,
   GetDepartment: department,
-  ListMembers: member.extend({
-    assignments: z.array(assignmentView).meta({
-      description:
-        'Assignments inside the requested department scope; every assignment without one.',
-    }),
-    otherAssignments: z.array(assignmentView).meta({
-      description: 'Assignments outside the requested department scope.',
-    }),
-  }),
+  ListMembers: member,
   ListPeople: candidate,
   ListJobTitles: jobTitle.extend({
     activeCount: z.number(),
