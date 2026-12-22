@@ -103,9 +103,11 @@ export function readDatabaseInventory(
       inventory.external.push(connection);
       continue;
     }
+    // The SQLite driver prefers the database alias after per-field environment overrides.
     const declared =
-      (main ? lookup.DB_FILENAME : undefined) ??
+      (main ? lookup.DB_DATABASE : undefined) ??
       config.database ??
+      (main ? lookup.DB_FILENAME : undefined) ??
       config.filename;
     if (typeof declared !== 'string' || declared === '') {
       inventory.unresolved.push(connection);

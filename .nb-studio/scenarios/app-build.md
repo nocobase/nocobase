@@ -61,8 +61,8 @@ function: Application deployment builds
   },
   {
     "key": "app-build.sqlite-override",
-    "title": "An operator restores an upgrade backup after overriding the SQLite filename",
-    "expected": "The restored records appear in the selected database and the original configured file stays untouched."
+    "title": "An operator restores an upgrade backup with competing SQLite file settings",
+    "expected": "The restored records appear in the same file the application opened, with DB_DATABASE taking precedence over database, then DB_FILENAME and finally filename. Other files stay untouched."
   }
 ]
 ```

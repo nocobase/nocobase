@@ -294,6 +294,28 @@ describe('backup and restore', () => {
     ]);
   });
 
+  it.each([
+    [undefined, 'database.sqlite'],
+    ['selected.db', 'selected.db'],
+  ])(
+    'uses the runtime SQLite file with a database alias and DB_DATABASE=%s',
+    async (database, expected) => {
+      const layout = layoutOf(root);
+      await writeConfig(
+        layout,
+        'database: {connections: {main: {dialect: sqlite, database: database.sqlite}, extra: {dialect: sqlite, database: extra.db}}}',
+      );
+      const inventory = readDatabaseInventory(layout, {
+        DB_DATABASE: database,
+        DB_FILENAME: 'new.db',
+      });
+      expect(inventory.sqlite).toEqual([
+        { connection: 'main', file: path.join(layout.storageDir, expected) },
+        { connection: 'extra', file: path.join(layout.storageDir, 'extra.db') },
+      ]);
+    },
+  );
+
   it('finds every SQLite database config.yml declares, resolved against the storage directory', async () => {
     const layout = layoutOf(root);
     await writeConfig(
