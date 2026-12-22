@@ -28,6 +28,11 @@ export {
   type AuthenticationProviderConfig,
 } from './providers/authentication.js';
 export * from './tokens.js';
+export type * from './authenticators/types.js';
+export {
+  defineAuthenticatorVariant,
+  type AuthenticatorVariantDefinition,
+} from './authenticators/conflicts.js';
 export * from './user-administration.js';
 export type {
   DirectoryPerson,

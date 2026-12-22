@@ -110,6 +110,8 @@ import { normalizeNotificationChannelAliases } from './channel-type.js';
 import { redactConnection } from './credentials.js';
 import {
   AppConfigInvalidError,
+  isBlockingIssue,
+  toleratedIssues,
   collectPublicConfig,
   listPublicPaths,
   validateConfigSections,
@@ -655,7 +657,9 @@ export class AppConfig {
       desired: this.redact(candidate.desired.raw()),
       issues: [
         ...candidate.warnings,
-        ...(await this.validateTransition(candidate, diff)),
+        ...(await this.refusableIssues(
+          await this.validateTransition(candidate, diff),
+        )),
       ],
       applied: diff.applied,
       pendingRestart: diff.pendingRestart,
@@ -900,8 +904,8 @@ export class AppConfig {
       if (this.attached) return;
       const snapshot = store ? await this.readStore(store) : emptyStore;
       const candidate = this.compose(this.candidate.sources, snapshot);
-      const issues = await this.validateCandidate(candidate);
-      this.issues = issues.filter((issue) => issue.level === 'error');
+      const issues = toleratedIssues(await this.validateCandidate(candidate));
+      this.issues = issues.filter(isBlockingIssue);
       if (this.issues.length && !allowInvalid)
         throw new AppConfigInvalidError(issues);
       const startupWarnings: AppConfigWarning[] = [];
@@ -1545,7 +1549,9 @@ export class AppConfig {
       ),
     });
     const preview = this.diff(proposed);
-    const issues = await this.validateTransition(proposed, preview);
+    const issues = await this.refusableIssues(
+      await this.validateTransition(proposed, preview),
+    );
     if (issues.some((issue) => issue.level === 'error'))
       throw new AppConfigInvalidError(issues);
     const changed = requested
@@ -2018,7 +2024,7 @@ export class AppConfig {
   ): Promise<readonly ConfigIssue[]> {
     const issues = await this.validateCandidate(candidate);
     if (
-      issues.some((issue) => issue.level === 'error') ||
+      issues.some(isBlockingIssue) ||
       diff.applied.length === 0 ||
       (diff.pendingRestart.length === 0 && diff.pendingRestartAll.length === 0)
     ) {
@@ -2035,14 +2041,35 @@ export class AppConfig {
     ];
   }
 
+  /** A change may not break an isolated entry, but one that is already broken does not refuse other changes. */
+  private async refusableIssues(
+    issues: readonly ConfigIssue[],
+  ): Promise<readonly ConfigIssue[]> {
+    if (!issues.some((issue) => issue.isolated)) return issues;
+    const key = (issue: ConfigIssue): string =>
+      JSON.stringify([issue.path, issue.message]);
+    const known = new Set(
+      (await this.validateCandidate(this.candidate))
+        .filter((issue) => issue.isolated)
+        .map(key),
+    );
+    return issues.flatMap((issue) =>
+      issue.isolated && known.has(key(issue))
+        ? toleratedIssues([issue])
+        : [issue],
+    );
+  }
+
   private async reconcile(
     sources: LoadedConfigSources,
     snapshot: ConfigStoreSnapshot,
   ): Promise<ConfigDiff & AppConfigReloadResult> {
     const candidate = this.compose(sources, snapshot);
     const diff = this.diff(candidate);
-    const issues = await this.validateTransition(candidate, diff);
-    this.issues = issues.filter((issue) => issue.level === 'error');
+    const issues = toleratedIssues(
+      await this.validateTransition(candidate, diff),
+    );
+    this.issues = issues.filter(isBlockingIssue);
     this.warnings = [...candidate.warnings, ...warningsOf(issues)];
     this.reportWarnings(this.warnings);
     // A refused snapshot never becomes the base for later default merges or previews. Its revision is still reported,

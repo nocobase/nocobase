@@ -796,7 +796,11 @@ describe('app server', () => {
 
   it('serves Users and API Keys with the application authentication and permissions', async () => {
     const app = trackCloseable(
-      await createInstalledStandaloneServer({ viteDevUrl: false }),
+      await createInstalledStandaloneServer({
+        viteDevUrl: false,
+        // The key below follows its administrator, which the key rules refuse by default.
+        config: { apiKeys: { allowSameAsMe: true } },
+      }),
     );
     const baseUrl = `http://localhost${app.application.publicBasePath}`;
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);

@@ -25,6 +25,7 @@ import {
   collectAuthenticationSettings,
   configuredProviders,
 } from './settings.js';
+import type { AuthenticatorCompileSnapshot } from './authenticators/compile.js';
 import type { SignInMethodRegistry } from './sign-in-methods.js';
 
 /** What `GET /api/authentication/settings` and `GET /api/authentication/providers` answer. */
@@ -42,6 +43,8 @@ export const authenticationSettingsServiceToken: ServiceToken<AuthenticationSett
   );
 
 export interface AuthenticationSettingsServiceOptions {
+  /** The authenticators the running Better Auth was built with. */
+  readonly authenticators?: () => AuthenticatorCompileSnapshot | undefined;
   readonly config: AppConfigAccessor;
   readonly authentication: () => Auth;
   readonly methods: SignInMethodRegistry;
@@ -78,6 +81,7 @@ export function createAuthenticationSettingsService(
         ...settingsEnvironment(options.config, options.environment),
         authentication: options.authentication(),
         methods: options.methods,
+        authenticators: options.authenticators?.(),
         resetSender:
           typeof options.resetSender === 'function'
             ? options.resetSender()

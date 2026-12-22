@@ -27,7 +27,7 @@ pnpm nocobase plugin register auth-ldap
 
 An application that registered the plugin before the command added the section gets it by running the command again.
 
-Add the sign-in endpoint to `auth.plugins` in `server/config/auth.ts`, beside `apiKey()`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
+Add the sign-in endpoint to `plugins` in `server/config/auth.ts`, beside the application's `authenticators`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
 
 ```ts
 import { ldap } from '@nocobase/app-plugin-auth-ldap/server';

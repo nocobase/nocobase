@@ -2,6 +2,11 @@ import {
   assertMailerReference,
   type MailersConfig,
 } from '@nocobase/app-server/mailers/config';
+import {
+  AUTHENTICATOR_NAME_PATTERN,
+  RESERVED_AUTHENTICATOR_NAMES,
+} from './authenticators/compile.js';
+import type { AuthenticatorEntry } from './authenticators/types.js';
 import { authEmailIssues, type AuthEmailConfig } from './email-config.js';
 import { configuredResetOrigin } from './public-origin.js';
 export type { AuthEmailConfig } from './email-config.js';
@@ -20,6 +25,13 @@ import {
 export type AuthConfig = import('better-auth').BetterAuthOptions & {
   readonly email?: AuthEmailConfig;
   readonly passwordReset?: import('./password-reset.js').PasswordResetConfig;
+  /**
+   * The sign-in methods the configuration turns on, by name: plain data that `config.yml`, the configuration store and
+   * environment variables can change while the application runs. Each entry's `type` is one a plugin registered with
+   * `authenticatorTypesToken`. They are turned into Better Auth options and never passed to it as they are; `plugins`
+   * and `socialProviders` set in code win over an authenticator of the same id.
+   */
+  readonly authenticators?: Readonly<Record<string, AuthenticatorEntry>>;
 };
 
 /**
@@ -403,13 +415,15 @@ export function defineAuthConfig(
       (path) =>
         path === 'email' ||
         path.startsWith('email.') ||
+        path === 'authenticators' ||
+        path.startsWith('authenticators.') ||
         path === 'passwordReset' ||
         path === 'passwordReset.mailer' ||
         path.startsWith('passwordReset.mailer.'),
     )
   )
     throw new Error(
-      'Authentication email configuration must remain private. Remove email and password-reset mailer fields from public configuration.',
+      'Authentication email configuration and authenticators must remain private. Remove email, password-reset mailer and authenticator fields from public configuration.',
     );
   const extra =
     definition.validate === undefined
@@ -418,15 +432,30 @@ export function defineAuthConfig(
         ? (definition.validate as readonly ConfigValidator<AuthConfig>[])
         : [definition.validate as ConfigValidator<AuthConfig>];
   return defineAppConfig<AuthConfig>({
-    writable: AUTH_EDITABLE_PATHS,
+    writable: [...AUTH_EDITABLE_PATHS, 'authenticators.*.type'],
     // Better Auth is built once at startup; the provider builds it again when one of the settings the page edits
     // changes, so those apply at once and everything else waits for a restart.
     apply: {
       '*': 'restart',
       ...Object.fromEntries(AUTH_EDITABLE_PATHS.map((path) => [path, 'live'])),
+      'authenticators.**': 'live',
     },
     liveMode: 'subscribe',
     ...definition,
+    dynamicEntries: {
+      'authenticators.*': {
+        keyPattern: AUTHENTICATOR_NAME_PATTERN,
+        reserved: RESERVED_AUTHENTICATOR_NAMES,
+        // An authenticator that cannot be used is left out; the application still starts and people still sign in.
+        isolated: true,
+      },
+      ...definition.dynamicEntries,
+    },
+    variants: {
+      // Every type adds its own fields through its plugin's `configVariants`.
+      'authenticators.*': { by: 'type', fields: {} },
+      ...definition.variants,
+    },
     fields: {
       'emailAndPassword.disableSignUp': { type: 'boolean' },
       'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },

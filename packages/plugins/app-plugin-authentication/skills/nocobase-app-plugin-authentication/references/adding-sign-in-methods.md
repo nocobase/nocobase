@@ -6,16 +6,16 @@ whatever schema, UI, and tests that method needs.
 
 ## Choose the mechanism first
 
-| The identity source is                                         | Use                                                                                                            |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| A platform Better Auth supports natively (GitHub, Google, ...) | `socialProviders` in `server/config/auth.ts`                                                                   |
-| Any standard OAuth 2.0 or OIDC server                          | Better Auth's `genericOAuth` plugin                                                                            |
-| Magic link, email OTP, passkey, two-factor, ...                | The matching official Better Auth plugin                                                                       |
-| An LDAP directory or Microsoft Active Directory                | The NocoBase LDAP plugin (`nocobase-app-plugin-auth-ldap`)                                                     |
-| CLI or device login through the browser                        | `deviceAuthorization()` with `bearer()` ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli)) |
-| Long-lived credentials for scripts and integrations            | The NocoBase API Keys plugin (`nocobase-app-plugin-api-keys`)                                                  |
-| A signed-in user calling an ordinary business API              | Not authentication: a route with `auth.required()`                                                             |
-| A proprietary ticket, signature, or enterprise protocol        | [A custom Better Auth plugin](custom-better-auth-plugin.md)                                                    |
+| The identity source is                                         | Use                                                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A platform Better Auth supports natively (GitHub, Google, ...) | A `type: social` entry of [`auth.authenticators`](authenticators.md)                                                                        |
+| Any standard OAuth 2.0 or OIDC server                          | A `type: oidc` entry of [`auth.authenticators`](authenticators.md); `genericOAuth()` in code when it needs a callback such as `getUserInfo` |
+| Magic link, email OTP, passkey, two-factor, ...                | The matching official Better Auth plugin                                                                                                    |
+| An LDAP directory or Microsoft Active Directory                | The NocoBase LDAP plugin (`nocobase-app-plugin-auth-ldap`)                                                                                  |
+| CLI or device login through the browser                        | The `device-authorization` and `bearer` authenticators ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli))               |
+| Long-lived credentials for scripts and integrations            | The NocoBase API Keys plugin (`nocobase-app-plugin-api-keys`)                                                                               |
+| A signed-in user calling an ordinary business API              | Not authentication: a route with `auth.required()`                                                                                          |
+| A proprietary ticket, signature, or enterprise protocol        | [A custom Better Auth plugin](custom-better-auth-plugin.md)                                                                                 |
 
 Work down the table and stop at the first row that fits. Confirm against the
 installed Better Auth version, not from memory: read the version in the
@@ -49,6 +49,8 @@ account-takeover risk that only a product owner may accept.
 
 ### 1. Configuration and secrets
 
+For an authenticator, map the secret with `env` as [authenticators](authenticators.md#configure) shows and skip step 2's code: a missing setting leaves out that entry alone and `pnpm nocobase config check` reports it. The rest of this step and step 2 are for a provider or plugin configured in code.
+
 Read the provider's settings in `server/config/auth.ts` or a sibling file the
 config imports, and fail fast when a required value is missing:
 
@@ -70,12 +72,12 @@ import {
   defineAuthConfig,
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
-import { genericOAuth, username } from 'better-auth/plugins';
+import { genericOAuth } from 'better-auth/plugins';
 
 const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
   defaults: {
+    // Keep the application's `authenticators` here.
     plugins: [
-      username({ displayUsername: false }),
       genericOAuth({
         config: [
           { providerId: 'acme', clientId, clientSecret, discoveryUrl: '...' },
@@ -96,13 +98,13 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
 export default auth;
 ```
 
-Keep the existing `username` plugin and the template's other plugins (`apiKey()`, `deviceAuthorization()`, `bearer()`) in the array; the plugin prepends `username` only when absent. A provider that is configured without a required setting, such as a client id or secret that came from an unset environment variable, or a `genericOAuth()` entry without `discoveryUrl` or `authorizationUrl`, is reported on System settings › Authentication as incomplete, named with the settings it lacks (`incompleteProviders` in `GET /api/authentication/settings`); fail fast as in step 1 so it never starts that way. Keep `defineAuthConfig` rather than a plain `defineAppConfig`: it adds the plugin's validation, environment mappings and the public fields the sign-in pages read, and `defaults` may also be a function of the runtime. Every endpoint the provider or plugin adds is served under `/api/auth/*` at once; do not write a Hono route for it.
+Keep the application's `authenticators` and whatever `plugins` already holds. An entry in code wins over an authenticator with the same id, and `username` needs no entry in code: the plugin adds it unless an authenticator turns it off. A provider that is configured without a required setting, such as a client id or secret that came from an unset environment variable, or a `genericOAuth()` entry without `discoveryUrl` or `authorizationUrl`, is reported on System settings › Authentication as incomplete, named with the settings it lacks (`incompleteProviders` in `GET /api/authentication/settings`); fail fast as in step 1 so it never starts that way. Keep `defineAuthConfig` rather than a plain `defineAppConfig`: it adds the plugin's validation, environment mappings and the public fields the sign-in pages read, and `defaults` may also be a function of the runtime. Every endpoint the provider or plugin adds is served under `/api/auth/*` at once; do not write a Hono route for it.
 
 Add a client counterpart to `client/config/auth.ts` only when the plugin has one, so the browser client gains its typed methods. `socialProviders` and `genericOAuth()` have none: in Better Auth 1.7.21 `genericOAuth()` registers each provider as a social provider served by the core `/sign-in/social` and `/callback/:id` endpoints, so the browser starts it with `client.signIn.social({ provider })` and needs no client plugin.
 
 ### 3. Schema
 
-`socialProviders` and `genericOAuth` use the existing `account` table: `providerId` is the provider, `accountId` the external subject, `userId` the NocoBase user. Nothing to migrate.
+`social` and `oidc` authenticators, `socialProviders` and `genericOAuth` use the existing `account` table: `providerId` is the provider, `accountId` the external subject, `userId` the NocoBase user. Nothing to migrate.
 
 Every other Better Auth plugin has to be checked before it is enabled, because configuring it changes nothing in the database. [Enabling an official Better Auth plugin](better-auth-plugins.md#schema) says how to find its schema in the installed version and write the one application migration it needs.
 
@@ -118,7 +120,7 @@ await client.signIn.social({
   provider: 'github',
   callbackURL: resolveAppUrl('/'),
 });
-// A genericOAuth() provider, by its providerId.
+// An `oidc` authenticator by its name, or a genericOAuth() provider by its providerId.
 await client.signIn.social({
   provider: 'acme',
   callbackURL: resolveAppUrl('/'),

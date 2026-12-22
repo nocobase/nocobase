@@ -20,6 +20,8 @@ const test = createAppTest({
   config: {
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    // The key below follows its administrator, which the key rules refuse by default.
+    apiKeys: { allowSameAsMe: true },
   },
 });
 
