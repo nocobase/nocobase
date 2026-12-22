@@ -23,6 +23,11 @@ function: CLI packaging and distribution
     "key": "cli-distribution.mount-manifest",
     "title": "A developer publishes only the CLI distribution manifest",
     "expected": "At the configured distribution path, an authorized caller can retrieve the manifest and receives 404 for the unmounted archive endpoints."
+  },
+  {
+    "key": "cli-distribution.custom-path",
+    "title": "An operator installs the CLI in a directory containing quotation marks",
+    "expected": "The installation record opens as valid JSON and names the chosen directory and command link."
   }
 ]
 ```

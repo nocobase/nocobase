@@ -33,6 +33,8 @@ const zhCN: UsersResource = {
     view: '视图',
   },
   formFeedback: {
+    required: '请填写此字段。',
+    invalidValue: '请检查此值。',
     denied: '当前权限无法提交此表单。已保留您的输入。',
     failed: '保存失败，已保留您的输入，请重试。',
     field: '此字段的值未通过校验，请检查并修改后重试。',

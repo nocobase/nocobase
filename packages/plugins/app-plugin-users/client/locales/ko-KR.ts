@@ -35,6 +35,8 @@ const koKR: LocaleResource<typeof enUS> = {
     view: '보기',
   },
   formFeedback: {
+    required: '이 필드를 입력하세요.',
+    invalidValue: '이 값을 확인하세요.',
     denied:
       '현재 권한으로는 이 양식을 제출할 수 없습니다. 입력한 내용은 유지됩니다.',
     failed: '저장할 수 없습니다. 입력한 내용은 유지됩니다. 다시 시도하세요.',

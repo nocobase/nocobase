@@ -563,12 +563,16 @@ export function DataTable<TData, TValue = unknown>({
   };
   const frozen = 'z-10 bg-background';
   const lastFrozen = frozenColumns.at(-1);
+  const cancelResize = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelResize.current?.(), []);
   const startResize = (id: string, event: ReactPointerEvent<HTMLElement>) => {
     const setWidth = views?.setColumnWidth;
     const cell = event.currentTarget.closest('th');
     if (!setWidth || !cell) return;
     event.preventDefault();
     event.stopPropagation();
+    cancelResize.current?.();
+    setDragging(undefined);
     const startX = event.clientX;
     const startWidth = cell.offsetWidth;
     let width = startWidth;
@@ -581,13 +585,18 @@ export function DataTable<TData, TValue = unknown>({
       );
       setDragging({ id, width });
     };
-    const end = () => {
+    const cleanup = () => {
+      cancelResize.current = undefined;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+    };
+    const end = () => {
+      cleanup();
       setDragging(undefined);
       if (width !== startWidth) setWidth(id, width);
     };
+    cancelResize.current = cleanup;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);

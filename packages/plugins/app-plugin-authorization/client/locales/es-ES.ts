@@ -9,6 +9,11 @@ const esES: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'Rellene este campo.',
+    invalidValue: 'Compruebe este valor.',
+  },
   settings: {
     ...settings,
     members: {

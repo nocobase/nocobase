@@ -173,6 +173,12 @@ function: Personal and system API keys
     "key": "api-keys.key-rules-cli",
     "title": "An operator inspects and changes key rules from the command line",
     "expected": "pnpm nocobase config list shows the four apiKeys rules with their sources, config get explains where a rule comes from, config set apiKeys.idleDisableDays=60 --target store changes what Key rules shows after a reload, and config check warns about the former apiKeys.maxScopedKeyDays name."
+  },
+  {
+    "key": "api-keys.idle-members",
+    "title": "An administrator finds member keys that have been idle for a month",
+    "expected": "The results exclude keys issued or rotated within the last month, even when their last request was older.",
+    "permission": true
   }
 ]
 ```

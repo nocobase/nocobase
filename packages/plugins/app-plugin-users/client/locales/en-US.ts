@@ -32,6 +32,8 @@ const messages = {
     view: 'View',
   },
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     denied:
       'You cannot submit this form with your current access. Your input has been kept.',
     failed: 'Unable to save. Your input has been kept. Try again.',

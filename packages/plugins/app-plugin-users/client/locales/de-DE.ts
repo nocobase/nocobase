@@ -35,6 +35,8 @@ const deDE: LocaleResource<typeof enUS> = {
     view: 'Ansicht',
   },
   formFeedback: {
+    required: 'Füllen Sie dieses Feld aus.',
+    invalidValue: 'Überprüfen Sie diesen Wert.',
     denied:
       'Mit Ihren aktuellen Berechtigungen können Sie dieses Formular nicht absenden. Ihre Eingaben bleiben erhalten.',
     failed:

@@ -270,6 +270,11 @@ function: User management
     "key": "users.required-marks-invite",
     "title": "An administrator sees which field an invitation requires",
     "expected": "In Invite users, Email addresses shows a red asterisk and assistive technology announces the field as required without reading the asterisk. The role selectors have no asterisk and are not announced as required."
+  },
+  {
+    "key": "users.validation-language",
+    "title": "An administrator corrects invalid user details in the interface language",
+    "expected": "Required and invalid fields show guidance in the interface language even when the browser uses another language."
   }
 ]
 ```

@@ -135,6 +135,11 @@ function: Knowledge spaces and documents
     "title": "An administrator retries an unsuccessful indexing run",
     "expected": "The failed document is scheduled for another indexing attempt.",
     "permission": true
+  },
+  {
+    "key": "knowledge.resume-chunking",
+    "title": "An administrator resumes a space update after a document could not be processed",
+    "expected": "The space stays marked for reprocessing until a restart successfully processes the remaining document."
   }
 ]
 ```

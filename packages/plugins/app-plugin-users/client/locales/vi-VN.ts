@@ -35,6 +35,8 @@ const viVN: LocaleResource<typeof enUS> = {
     view: 'Hiển thị',
   },
   formFeedback: {
+    required: 'Hãy điền vào trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
     denied:
       'Bạn không thể gửi biểu mẫu này với quyền truy cập hiện tại. Dữ liệu bạn nhập đã được giữ lại.',
     failed: 'Không thể lưu. Dữ liệu bạn nhập đã được giữ lại. Hãy thử lại.',

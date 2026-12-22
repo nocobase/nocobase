@@ -35,6 +35,8 @@ const esES: LocaleResource<typeof enUS> = {
     view: 'Vista',
   },
   formFeedback: {
+    required: 'Rellene este campo.',
+    invalidValue: 'Compruebe este valor.',
     denied:
       'No puede enviar este formulario con su acceso actual. Se han conservado sus datos.',
     failed:
