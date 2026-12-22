@@ -2087,7 +2087,7 @@ const deDE: LocaleResource<typeof enUS> = {
       expand: 'Alles anzeigen',
       truncated: 'Gekürzt: Der vollständige Text war zu lang zum Speichern.',
       events: 'Ausführungsprotokoll',
-      inputDelivered: 'An den Agent übermittelte Eingaben: {{count}}',
+      inputDelivered: 'An den Agenten übermittelte Eingaben: {{count}}',
       tokens: '{{input}} Token Eingabe, {{output}} Ausgabe',
       kinds: {
         text: 'Agent',

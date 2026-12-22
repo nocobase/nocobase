@@ -342,7 +342,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     search: 'Rechercher des agents',
     pageDescription:
-      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations de l’utilisateur. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
+      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations de l’utilisateur. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
     goodAtHint:
       'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
     unusable: {
@@ -1824,8 +1824,7 @@ const frFR: LocaleResource<typeof enUS> = {
       question: 'Question',
       answer: 'Réponse',
       steps: 'Ses étapes',
-      usage:
-        '{{input}} jetons en entrée et {{output}} jetons en sortie utilisés.',
+      usage: 'Jetons utilisés : {{input}} en entrée, {{output}} en sortie.',
       state: {
         running: 'Réponse en cours…',
         completed: 'Répondu',
@@ -2123,7 +2122,7 @@ const frFR: LocaleResource<typeof enUS> = {
         'Tronqué : le texte complet était trop long pour être conservé.',
       events: 'Transcription de l’exécution',
       inputDelivered: 'Entrées transmises à l’agent : {{count}}',
-      tokens: '{{input}} jetons en entrée, {{output}} en sortie',
+      tokens: 'Jetons : {{input}} en entrée, {{output}} en sortie',
       kinds: {
         text: 'Agent',
         thinking: 'Réflexion',

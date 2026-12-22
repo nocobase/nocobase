@@ -44,6 +44,7 @@ This section applies to messages chosen by a number, whose keys end in `_one`, `
 - Russian `_other` is for fractions: 1,5 дня.
 - Other variables stay exactly as they are and select no plural form. “Disabled automatically after {{days}} idle days” receives only `days`: do not rename it to `{{count}}`. Avoid agreement with a colon: «Ключ отключён автоматически. Дней без использования: {{days}}».
 - The key decides, not the text. `transcript.inputDelivered_one` / `_other` is a plural key. `chat.transcript.inputDelivered` also contains `{{count}}` but its number is filled in later, so it has one form that must suit every number.
+- A sentence with two separate numbers cannot take its plural from one of them. Put the unit before both: “Jetons : {{input}} en entrée, {{output}} en sortie”, not “{{input}} jetons en entrée”, which reads wrong for 0 and 1.
 - A colon form does not replace the plural keys: when a key has plural forms, supply all of them even if their text is the same.
 
 ### Sentences built from parts

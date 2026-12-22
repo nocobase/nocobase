@@ -341,7 +341,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     search: 'Buscar agentes',
     pageDescription:
-      'Un Chat Agent se conecta con la clave API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos del usuario. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
+      'Un Chat Agent se conecta con la clave de API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos del usuario. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
     goodAtHint:
       'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
     unusable: {
@@ -365,7 +365,7 @@ const esES: LocaleResource<typeof enUS> = {
       service: 'Proveedor',
       tool: 'Herramienta de programación',
       keySet: 'Clave API configurada',
-      keyMissing: 'Sin clave API',
+      keyMissing: 'Sin clave de API',
       test: 'Probar conexión',
       testOk: 'La conexión funciona',
       testFailed: 'Error de conexión: {{message}}',
@@ -453,7 +453,7 @@ const esES: LocaleResource<typeof enUS> = {
         addTo: '+ Añadir {{id}} a {{title}}',
         count: ' ({{n}} por ID)',
       },
-      unavailable: { keyMissing: 'Sin clave API', disabled: 'Desactivado' },
+      unavailable: { keyMissing: 'Sin clave de API', disabled: 'Desactivado' },
       why: {
         keyMissing:
           'Falta la clave de API: conéctelo para añadir los modelos de abajo.',
@@ -474,7 +474,7 @@ const esES: LocaleResource<typeof enUS> = {
         stillUnavailable: '{{title}} todavía no se puede usar: {{reason}}.',
         askOwner:
           'Pida al propietario del entorno de ejecución que vuelva a detectar.',
-        keyPlaceholder: 'Pega la clave API de {{title}}',
+        keyPlaceholder: 'Pega la clave de API de {{title}}',
         saveKey: 'Guardar y conectar',
         connectFailed: 'Error de conexión: {{message}}. No se guardó nada.',
         enable: 'Activar',
@@ -514,10 +514,10 @@ const esES: LocaleResource<typeof enUS> = {
         addedNoModels:
           'Servicio de modelos {{title}} añadido. No se encontraron modelos de chat. Añade uno por ID.',
         intro:
-          'Aún no hay servicios de modelos. Un Chat Agent responde a través de la API de un servicio de modelos: elige un proveedor y pega su clave API; sus modelos de chat aparecerán en esta lista en cuanto se conecte.',
+          'Aún no hay servicios de modelos. Un Chat Agent responde a través de la API de un servicio de modelos: elige un proveedor y pega su clave de API; sus modelos de chat aparecerán en esta lista en cuanto se conecte.',
         provider: 'Proveedor',
         apiKey: 'Clave API',
-        keyPlaceholder: 'Pega la clave API',
+        keyPlaceholder: 'Pega la clave de API',
         baseUrl: 'Base URL',
         baseUrlHint:
           'Déjalo vacío para usar {{url}}. Para un proxy o un despliegue privado.',
@@ -2231,7 +2231,7 @@ const esES: LocaleResource<typeof enUS> = {
     status: {
       on: 'Activado',
       off: 'Desactivado',
-      noKey: 'Sin clave API',
+      noKey: 'Sin clave de API',
       noModels: 'Ningún modelo activado',
     },
     service: {
@@ -2255,7 +2255,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     connection: {
       apiKey: 'Clave de API',
-      keyPlaceholder: 'Pegue la clave API',
+      keyPlaceholder: 'Pegue la clave de API',
       baseUrl: 'URL base',
       baseUrlHint:
         'Vacío utiliza el valor predeterminado del proveedor, {{url}}.',
@@ -2699,7 +2699,7 @@ const esES: LocaleResource<typeof enUS> = {
       servicesManage:
         'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
       cliUse:
-        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
+        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves de API no pueden emitir tokens de descarga.',
       mcpManage:
         'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
     },

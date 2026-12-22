@@ -342,7 +342,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       testFailed: '連線失敗：{{message}}',
       readOnly: '來源不能變更；要用別的模型，請新增一個新的 Agent。',
       runners: '執行環境',
-      chatSubtitle: '使用 {{service}} API，不需要執行環境',
+      chatSubtitle: '模型由 {{service}} 提供，不需要執行環境',
       codingSubtitle: '由執行環境上的 {{tool}} 提供',
     },
     effortModelDefault: '模型預設',
@@ -961,7 +961,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     sessionUnavailable: '無法恢復原程式設計工具工作階段。',
     toolRateLimit: '程式設計工具受到速率限制。',
     toolNetwork: '程式設計工具無法存取其服務。',
-    toolProcess: '程式設計工具意外退出。',
+    toolProcess: '程式設計工具意外結束。',
     contextOverflow: '對話超過模型的上下文上限。',
     delegatedQueueTimeout: '委託佇列逾時；退縮的',
     queuedExpired: '沒有執行環境及時執行。',
@@ -1327,7 +1327,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     tokenOnce:
       '此指令攜帶「{{trust}}」執行環境的一次性憑證。它有效一次，直到{{time}}。',
     after:
-      '幾秒鐘之內，執行環境就會出現在列表中，其中包含它找到的每個程式設計工具...',
+      '幾秒鐘內，執行環境就會出現在清單中，並列出偵測到的所有程式設計工具…',
     tokenTools: '程式設計工具：{{tools}}。',
     tools: '程式設計工具',
     toolsHint:
@@ -2459,15 +2459,15 @@ const zhTW: LocaleResource<typeof enUS> = {
     effort: {
       title: '推理強度',
       description:
-        '您發起的對話裡 Agent 的思考程度，對話裡另選的除外。程式設計工具不支援該程度的 Agent 使用它自己的預設值。',
-      label: '我的思考程度',
+        '設定您預設的推理強度，個別對話可以另選。程式設計工具不支援該強度時，Agent 會使用自己的預設值。',
+      label: '我的推理強度',
       default: '各 Agent 的預設',
-      saved: '已儲存思考程度',
+      saved: '已儲存推理強度',
     },
     runner: {
       label: '執行環境偏好',
       description:
-        '您的 Coding Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
+        '新的執行優先使用哪一類執行環境。該類執行環境忙碌或無法使用時，會嘗試改用另一類。',
       auto: '自動',
       personal: '優先我的執行環境',
       team: '優先團隊執行環境',

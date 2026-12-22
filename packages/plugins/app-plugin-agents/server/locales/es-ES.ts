@@ -86,7 +86,7 @@ const esES: LocaleResource<typeof enUS> = {
       servicesManage:
         'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
       cliUse:
-        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
+        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves de API no pueden emitir tokens de descarga.',
       mcpManage:
         'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
     },

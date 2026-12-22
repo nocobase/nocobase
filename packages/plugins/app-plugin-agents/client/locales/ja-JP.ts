@@ -335,7 +335,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     search: 'エージェントを検索',
     pageDescription:
-      'Chat Agent は権限内で回答や業務処理を行い、Coding Agent はコードの変更やテストを行います。',
+      'Chat Agent はユーザーの権限内で回答や業務処理を行い、Coding Agent はコードの変更やテストを行います。',
     goodAtHint:
       '向いている作業と向いていない作業を書いてください。エージェントを選ぶときの判断材料になります。',
     unusable: {

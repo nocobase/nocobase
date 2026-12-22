@@ -345,7 +345,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     search: 'Поиск агентов',
     pageDescription:
-      'Chat Agent отвечает и решает задачи в пределах прав, Coding Agent меняет код и тестирует.',
+      'Chat Agent отвечает и решает задачи в пределах прав пользователя, Coding Agent меняет код и тестирует.',
     goodAtHint:
       'Опишите, для каких задач агент подходит, а для каких нет: по этому тексту выбирают агента.',
     unusable: {

@@ -332,7 +332,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     search: '에이전트 검색',
     pageDescription:
-      'Chat Agent는 권한 안에서 답변과 업무를 처리하고, Coding Agent는 코드를 수정하고 테스트합니다.',
+      'Chat Agent는 사용자 권한 안에서 답변과 업무를 처리하고, Coding Agent는 코드를 수정하고 테스트합니다.',
     goodAtHint:
       '적합한 작업과 적합하지 않은 작업을 적어 주세요. 에이전트를 선택할 때 참고합니다.',
     unusable: {
