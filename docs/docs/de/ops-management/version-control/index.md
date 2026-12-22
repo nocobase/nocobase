@@ -33,7 +33,9 @@ Diese Versionen erscheinen in der Versionsliste. Wenn spätere Änderungen nicht
 
 Nach dem Aktivieren des Plugins erscheint in der oberen Leiste das Menü 「Version control」. Darüber kannst du direkt eine Version erstellen oder zur Versionsliste wechseln.
 
-Du kannst die Plugin-Seite auch über 「System settings / Version control」 öffnen. Das Standard-Tastenkürzel zum Erstellen einer Version ist `Ctrl + K` und kann im Einstellungs-Tab geändert werden.
+Du kannst die Plugin-Seite auch über 「System settings / Version control」 öffnen. Das Standard-Tastenkürzel zum Erstellen einer Version ist `Ctrl + Alt + V` (unter macOS `⌘ + ⌥ + V`) und kann im Einstellungs-Tab geändert werden.
+
+Beim Upgrade wird ein gespeichertes `Ctrl + K` durch das neue Standard-Tastenkürzel ersetzt. Andere eigene Tastenkürzel bleiben erhalten.
 
 ![Version control Menü](https://static-docs.nocobase.com/20260611112317.png)
 
@@ -71,13 +73,15 @@ Nach einem Klick auf 「Restore」 wechselt die Anwendung für kurze Zeit in den
 
 Im Tab 「Settings」 steuerst du Aufbewahrung und Inhalt jeder Version.
 
-![](https://static-docs.nocobase.com/20260526220720.png)
+![Einstellungen der Versionsverwaltung mit dem Standard-Tastenkürzel und den reservierten Tastenkürzeln](./version-control-settings.png)
 
 Die Einstellungen umfassen:
 
 - `Versions to keep`: maximale Anzahl gespeicherter Versionen. Ältere Versionen werden automatisch gelöscht, sobald das Limit überschritten ist
-- `Shortcut: create version`: Tastenkürzel zum Erstellen einer Version. Mit `Ctrl + Buchstabe` festlegen, mit `Backspace` löschen
+- `Shortcut: create version` — Drücke `Ctrl` (unter macOS `⌘`) und einen Buchstaben. Du kannst zusätzlich `Alt` (unter macOS `⌥`) gedrückt halten. Mit `Backspace` stellst du das Standard-Tastenkürzel wieder her
 - `User collections`: auswählen, welche Daten aus benutzererstellten Sammlungen in gespeicherte Versionen aufgenommen werden sollen
+
+`Ctrl + F` (unter macOS `⌘ + F`) ist für die Suche auf der aktuellen Seite reserviert, `Ctrl + K` (unter macOS `⌘ + K`) für die Suche in den Einstellungen. Du kannst diese beiden Tastenkürzel nicht zum Erstellen einer Version festlegen.
 
 :::tip
 
