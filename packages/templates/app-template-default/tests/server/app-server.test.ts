@@ -2139,8 +2139,9 @@ describe('isolated application test data', () => {
     expect(original).not.toContain(password);
     const { bindings, missing } = JSON.parse(original);
     checkRoutes(bindings.values, missing);
+    // Each comes from a plugin the application may have enabled; without it the manifest says what is missing.
     for (const name of ['accountId', 'docId', 'documentId'])
-      expect(missing[name]).toBeTruthy();
+      expect(bindings.values[name] ?? missing[name]).toBeTruthy();
     expect(JSON.parse(original)).toMatchObject({
       counts: { user: 4 },
       authentication: { password: { secretEnv: 'INITIAL_ADMIN_PASSWORD' } },
