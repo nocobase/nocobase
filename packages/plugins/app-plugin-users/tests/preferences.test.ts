@@ -269,7 +269,10 @@ describe('user preferences', () => {
       },
       required: () => async (context, next) => {
         if (!signedIn) return context.json({ code: 'UNAUTHORIZED' }, 401);
-        context.set('auth', { user: { id: signedIn } } as never);
+        context.set('auth', {
+          user: { id: signedIn },
+          session: { token: 'session-token' },
+        } as never);
         await next();
       },
     } as Auth);
@@ -288,12 +291,26 @@ describe('user preferences', () => {
       router: {} as AppPluginApplication['router'],
       container,
     });
-    const send = (method: string, path: string, body?: unknown) =>
+    const send = (
+      method: string,
+      path: string,
+      body?: unknown,
+      headers: Record<string, string> = {},
+    ) =>
       router.request(`/users/me/preferences${path}`, {
         method,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...headers },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+
+    // A session whose token is what a header carries came from an API key, whichever header the application reads.
+    const asKey = await send('GET', '', undefined, {
+      'x-custom-key': 'session-token',
+    });
+    expect(asKey.status).toBe(403);
+    expect(await asKey.json()).toMatchObject({
+      error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+    });
 
     expect((await send('PUT', '/theme.mode', { value: 'dark' })).status).toBe(
       200,
