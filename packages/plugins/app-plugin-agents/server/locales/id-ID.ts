@@ -19,8 +19,8 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Tim agen',
-    businessSection: 'Tim agen',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Agen dan keterampilan',
@@ -70,17 +70,14 @@ const idID: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agen',
         runners: 'Lingkungan runtime',
-        prices: 'Harga model',
+        prices: 'Penggunaan',
         services: 'Layanan model',
         skills: 'Keterampilan',
-        mcp: 'Server MCP',
+        mcp: 'Akses MCP',
       },
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
-    actions: {
-      read: 'Lihat',
-      manage: 'Kelola',
-    },
+    actions: { read: 'Lihat', manage: 'Kelola' },
     humanOnly: {
       servicesManage:
         'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
@@ -100,8 +97,9 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Lihat runner dan token pendaftaran; mengelola runner.',
       },
       prices: {
-        title: 'Harga model',
-        description: 'Lihat model harga perkiraan biaya; ubah mereka.',
+        title: 'Penggunaan',
+        description:
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya; ubah harga.',
       },
       services: {
         title: 'Layanan model',

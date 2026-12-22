@@ -20,8 +20,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Equipe de agentes',
-    businessSection: 'Equipe de agentes',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agentes e habilidades',
@@ -70,20 +70,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agentes',
         runners: 'Ambientes de execução',
-        prices: 'Preços dos modelos',
+        prices: 'Uso',
         services: 'Serviços modelo',
         skills: 'Habilidades',
-        mcp: 'Servidor MCP',
+        mcp: 'Acesso MCP',
       },
     },
     mcpSettings: {
       read: 'Ver configurações',
       manage: 'Gerenciar configurações',
     },
-    actions: {
-      read: 'Visualizar',
-      manage: 'Gerenciar',
-    },
+    actions: { read: 'Visualizar', manage: 'Gerenciar' },
     humanOnly: {
       servicesManage:
         'Gerenciar serviços de modelos grava chaves de provedores; só uma pessoa pode fazer isso.',
@@ -104,9 +101,9 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Veja ambientes de execução e tokens de registro; gerenciar ambientes de execução.',
       },
       prices: {
-        title: 'Preços dos modelos',
+        title: 'Uso',
         description:
-          'Veja os preços do modelo a partir dos quais os custos são estimados; mude-os.',
+          'Ver o uso de todas as execuções e os preços dos modelos usados para estimar os custos; alterar os preços.',
       },
       services: {
         title: 'Serviços modelo',

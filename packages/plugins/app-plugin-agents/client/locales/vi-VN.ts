@@ -1,10 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
-import panelEnUS from './panel.en-US.js';
-import { withPluralForms } from './plural-forms.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
@@ -96,9 +92,7 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     secretKept: 'Set — để trống để giữ nó',
   },
-  status: {
-    loading: 'Đang tải',
-  },
+  status: { loading: 'Đang tải' },
   unsavedChanges: {
     description: 'Nội dung bạn nhập chưa được gửi và sẽ bị mất.',
     discard: 'Loại bỏ',
@@ -406,10 +400,7 @@ const viVN: LocaleResource<typeof enUS> = {
         addTo: '+ Thêm {{id}} vào {{title}}',
         count: ' ({{n}} theo ID)',
       },
-      unavailable: {
-        keyMissing: 'Chưa có khóa API',
-        disabled: 'Đã tắt',
-      },
+      unavailable: { keyMissing: 'Chưa có khóa API', disabled: 'Đã tắt' },
       why: {
         keyMissing: 'Thiếu khóa API: kết nối để thêm các mô hình bên dưới.',
         disabled: 'Dịch vụ này đang tắt: bật để thêm các mô hình bên dưới.',
@@ -751,13 +742,8 @@ const viVN: LocaleResource<typeof enUS> = {
     description:
       'Trao cho mọi Agent làm việc ở đây. Các biến cụ thể hơn (của thư mục làm việc, sau đó của Agent) sẽ vượt qua được những biến này.',
   },
-  scopes: {
-    workdir: 'Thư mục làm việc',
-  },
-  subjects: {
-    conversation: 'Cuộc trò chuyện',
-    consultation: 'Tư vấn',
-  },
+  scopes: { workdir: 'Thư mục làm việc' },
+  subjects: { conversation: 'Cuộc trò chuyện', consultation: 'Tư vấn' },
   usage: {
     refreshFailed:
       'Không thể làm mới mức sử dụng. Số liệu bên dưới là từ lần tải thành công gần nhất.',
@@ -935,11 +921,7 @@ const viVN: LocaleResource<typeof enUS> = {
       cancelled: 'Đã hủy',
       cancelling: 'Dừng lại',
     },
-    trigger: {
-      retry: 'Thử lại',
-      message: 'Tin nhắn',
-      consultation: 'Tư vấn',
-    },
+    trigger: { retry: 'Thử lại', message: 'Tin nhắn', consultation: 'Tư vấn' },
     activity: {
       queued: '{{name}} đã được xếp hàng',
       dispatched: '{{name}} đang bắt đầu',
@@ -1031,7 +1013,6 @@ const viVN: LocaleResource<typeof enUS> = {
       ceilingInvalid: 'Nhập phần trăm nguyên từ 1 đến 100 hoặc để trống.',
       ceilingPaused:
         'Một cửa sổ hạn mức đã chạm ngưỡng; công việc mới liên quan chờ đặt lại hoặc thay đổi ngưỡng.',
-
       workspaceStatus: {
         active: 'Công việc vẫn tiếp tục',
         ended: 'Đã kết thúc · cho phép dọn dẹp',
@@ -1408,11 +1389,7 @@ const viVN: LocaleResource<typeof enUS> = {
     tokenToolSlots: 'Mỗi công cụ mã hóa: {{limits}}.',
     connected: '{{name}} được kết nối.',
     done: 'Hoàn thành',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: 'Xem thêm', less: 'Thu gọn' },
@@ -1458,21 +1435,124 @@ const viVN: LocaleResource<typeof enUS> = {
         ultra: 'Siêu cao',
       },
     },
-    // Not translated yet: the English wording.
     process: {
-      ...withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+      separator: ' · ',
+      plan: 'Kế hoạch {{done}}/{{total}}',
+      inProgress: 'Đang thực hiện…',
+      thinking: 'Đang suy nghĩ…',
+      failed_one: '{{count}} thất bại',
+      failed_other: '{{count}} thất bại',
+      counts: {
+        think_one: 'Suy nghĩ {{count}} lần',
+        think_other: 'Suy nghĩ {{count}} lần',
+        execute_one: 'Đã chạy {{count}} lệnh',
+        execute_other: 'Đã chạy {{count}} lệnh',
+        read_one: 'Đã đọc {{count}} tệp',
+        read_other: 'Đã đọc {{count}} tệp',
+        skill_one: 'Đã đọc {{count}} kỹ năng',
+        skill_other: 'Đã đọc {{count}} kỹ năng',
+        edit_one: 'Đã sửa {{count}} tệp',
+        edit_other: 'Đã sửa {{count}} tệp',
+        search_one: 'Đã tìm {{count}} lần',
+        search_other: 'Đã tìm {{count}} lần',
+        fetch_one: 'Đã truy cập {{count}} trang',
+        fetch_other: 'Đã truy cập {{count}} trang',
+        other_one: 'Đã dùng {{count}} công cụ',
+        other_other: 'Đã dùng {{count}} công cụ',
+      },
+      kinds: {
+        think: 'Suy nghĩ',
+        execute: 'Chạy',
+        read: 'Đọc',
+        skill: 'Kỹ năng',
+        edit: 'Chỉnh sửa',
+        search: 'Tìm kiếm',
+        fetch: 'Truy cập',
+        other: 'Công cụ',
+      },
+      actions: {
+        write: 'Ghi',
+        create: 'Tạo',
+        delete: 'Xóa',
+        move: 'Di chuyển',
+      },
+      status: {
+        running: 'Đang chạy',
+        stopped: 'Đã dừng',
+        interrupted: 'Bị gián đoạn',
+        noOutput: 'Không có đầu ra',
+        exitCode: 'Mã thoát {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} dòng',
+        lines_other: '{{count}} dòng',
+        results_one: '{{count}} kết quả',
+        results_other: '{{count}} kết quả',
+      },
       output: {
-        ...panelEnUS.chat.process.output,
         full: 'Xem toàn bộ đầu ra',
         hideFull: 'Ẩn toàn bộ đầu ra',
         truncated: 'Đầu ra vượt quá 64 KB và đã bị cắt bớt.',
         unavailable: 'Không thể đọc đầu ra đã lưu.',
         loading: 'Đang tải đầu ra đã lưu…',
+        omitted: '… đã lược bỏ {{count}} dòng phía trước',
+        tail: '{{total}} dòng · hiển thị {{shown}} dòng cuối',
+      },
+      input: 'Đầu vào',
+      result: 'Kết quả',
+      subAgent: {
+        title: 'Tác nhân con · {{task}}',
+        untitled: 'Tác nhân con',
+        running: 'Đang làm việc…',
+        done: 'Hoàn tất',
+        failed: 'Thất bại',
+        interrupted: 'Bị gián đoạn',
+        steps_one: '{{count}} bước',
+        steps_other: '{{count}} bước',
+      },
+      turn: {
+        cancelled: 'Đã dừng',
+        failed: 'Thất bại',
+        seconds_one: 'Mất {{count}} giây',
+        seconds_other: 'Mất {{count}} giây',
+        minutes: 'Mất {{minutes}} phút {{seconds}} giây',
+        input: 'Đầu vào {{count}}',
+        cached: 'Bộ nhớ đệm {{count}}',
+        output: 'Đầu ra {{count}}',
+      },
+      phase: {
+        waiting: 'Đang chờ môi trường chạy nhận tác vụ…',
+        preparing: 'Đang chuẩn bị không gian làm việc…',
+        starting: 'Đang khởi động tác nhân…',
+        thinking: 'Đang suy nghĩ…',
+      },
+      stages: {
+        waiting: 'Môi trường chạy nhận tác vụ',
+        preparing: 'Chuẩn bị không gian làm việc',
+        starting: 'Khởi động tác nhân',
+        thinking: 'Suy nghĩ',
       },
     },
-    review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
-    queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
-    code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
+    review: {
+      waiting: 'Đang chờ bạn phê duyệt · {{action}}',
+      actions: {
+        execute: 'Chạy lệnh',
+        edit: 'Thay đổi tệp',
+        read: 'Đọc tệp',
+        other: 'Dùng {{tool}}',
+      },
+      approved: 'Bạn đã phê duyệt',
+      denied: 'Bạn đã từ chối',
+      reason: 'Lý do: {{reason}}',
+    },
+    queue: {
+      queued: 'Đang xếp hàng · xử lý sau lượt này',
+      withdrawn: 'Đã thu hồi',
+      unanswered: 'Chưa trả lời: lượt đã kết thúc trước',
+      withdraw: 'Thu hồi',
+      taken: 'Tác nhân đã nhận tin nhắn',
+    },
+    code: { copy: 'Sao chép', copied: 'Đã sao chép' },
     failure: {
       stepLimit:
         'Lượt này đã tạm dừng ở giới hạn {{limit}} bước. Cuộc trò chuyện và kết quả công cụ vẫn được giữ lại.',
@@ -1633,17 +1713,14 @@ const viVN: LocaleResource<typeof enUS> = {
       thinking: 'Đang suy nghĩ…',
       reading: 'Nhìn vào {{subject}}',
       working: 'Đang làm việc trên {{subject}}',
-      ...{
-        count_one: '{{count}} bước',
-        count_other: '{{count}} bước',
-      },
+      count_one: '{{count}} bước',
+      count_other: '{{count}} bước',
       title: 'Các bước',
       waiting: 'Đang chờ môi trường thực thi nhận việc…',
       starting: 'Đang bắt đầu…',
       started: 'Agent đang trả lời.',
       finished: 'Agent đã trả lời xong.',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: 'Chỉ dành cho vận động viên chạy bộ cá nhân',
       hint: 'Liệt kê các Agents được kích hoạt và cho biết lý do tại sao hiện tại người ta không thể trả lời bạn. Các câu trả lời chạy theo trình tự: câu trả lời đầu tiên đợi một người nhận, thường là vài giây.',
@@ -1967,9 +2044,9 @@ const viVN: LocaleResource<typeof enUS> = {
     saved: 'Đã lưu Agent trò chuyện mặc định',
   },
   models: {
-    title: 'Mô hình',
+    title: 'Dịch vụ mô hình',
     description:
-      'Các dịch vụ mô hình mà Chat Agent gọi và các mô hình mỗi dịch vụ cung cấp: mô hình trò chuyện cho Chat Agent, mô hình nhúng và xếp hạng lại để tìm kiếm.',
+      'Quản lý các mô hình trò chuyện, embedding, xếp hạng lại và các dịch vụ cung cấp chúng.',
   },
   defaultModel: {
     title: 'Mô hình trò chuyện mặc định',
@@ -2022,7 +2099,7 @@ const viVN: LocaleResource<typeof enUS> = {
     status: {
       on: 'Bật',
       off: 'Tắt',
-      noKey: 'Không có phím API',
+      noKey: 'Không có khóa API',
       noModels: 'Không có mô hình trên',
     },
     service: {
@@ -2045,8 +2122,8 @@ const viVN: LocaleResource<typeof enUS> = {
       deleted: '{{title}} đã bị xóa.',
     },
     connection: {
-      apiKey: 'Phím API',
-      keyPlaceholder: 'Dán phím API',
+      apiKey: 'Khóa API',
+      keyPlaceholder: 'Dán khóa API',
       baseUrl: 'URL cơ sở',
       baseUrlHint: 'Empty sử dụng mặc định của nhà cung cấp, {{url}}.',
       baseUrlRequired: 'Địa chỉ API của nhà cung cấp.',
@@ -2075,11 +2152,7 @@ const viVN: LocaleResource<typeof enUS> = {
       add: 'Thêm mô hình',
       addPlaceholder: 'ID mẫu',
       kind: '{{model}} dùng để làm gì',
-      kinds: {
-        chat: 'Trò chuyện',
-        embedding: 'Nhúng',
-        rerank: 'Sắp xếp lại',
-      },
+      kinds: { chat: 'Trò chuyện', embedding: 'Nhúng', rerank: 'Sắp xếp lại' },
       test: 'Kiểm tra {{model}}',
       testOk: 'Đã trả lời là {{kind}}.',
       testFailed: 'Không trả lời: {{message}}',
@@ -2203,7 +2276,7 @@ const viVN: LocaleResource<typeof enUS> = {
     noAttachments: 'Không đính kèm ở đâu cả.',
     title: 'Kỹ năng',
     description:
-      'Hướng dẫn có thể tái sử dụng với các tệp hỗ trợ. Đính kèm các giá trị mặc định của nhóm trên toàn cầu hoặc vào một dự án hoặc thư mục làm việc.',
+      'Quản lý kỹ năng và đặt kỹ năng mặc định cho toàn cục, dự án hoặc thư mục làm việc.',
     new: 'Kỹ năng mới',
     newTitle: 'Kỹ năng mới',
     newDescription:
@@ -2416,8 +2489,8 @@ const viVN: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: 'Nhóm tác nhân',
-    businessSection: 'Nhóm tác nhân',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Đại lý và kỹ năng',
@@ -2466,17 +2539,14 @@ const viVN: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
-        prices: 'Giá mẫu',
+        prices: 'Mức sử dụng',
         services: 'Dịch vụ kiểu mẫu',
         skills: 'Kỹ năng',
-        mcp: 'Máy chủ MCP',
+        mcp: 'Truy cập MCP',
       },
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
-    actions: {
-      read: 'Xem',
-      manage: 'Quản lý',
-    },
+    actions: { read: 'Xem', manage: 'Quản lý' },
     humanOnly: {
       servicesManage:
         'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
@@ -2497,9 +2567,9 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem môi trường chạy và mã thông báo đăng ký; quản lý môi trường chạy.',
       },
       prices: {
-        title: 'Giá mẫu',
+        title: 'Mức sử dụng',
         description:
-          'Xem mô hình giá chi phí được ước tính từ; thay đổi chúng.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí; thay đổi giá.',
       },
       services: {
         title: 'Dịch vụ kiểu mẫu',
@@ -2588,20 +2658,157 @@ const viVN: LocaleResource<typeof enUS> = {
     page: 'Trang {{page}}/{{pages}}',
     total: 'Tổng {{count}}',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: 'Dùng {{appName}} trong tác nhân',
+    dialogTitle: 'Dùng {{appName}} trong tác nhân',
+    dialogDescription:
+      'Cài đặt CLI {{bin}} để tác nhân lập trình trên máy của bạn (Claude Code, Codex, T3 Code, v.v.) truy cập {{appName}} trong phạm vi quyền của bạn.',
+    unavailableDescription:
+      'Phiên bản cài đặt này chưa có gói CLI {{bin}} để phân phối.',
+    unavailableTitle: 'Chưa tạo gói CLI của ứng dụng',
+    unavailableHint:
+      'Chạy lệnh build bên dưới để tạo gói CLI {{bin}} dùng chung trong storage/runners/dist (hoặc liên kết cục bộ khi phát triển). Bản build production tự động chạy lệnh này.',
+    buildUniversalLabel: 'Tạo gói CLI cục bộ để phân phối',
+    linkLocalLabel: 'Hoặc liên kết CLI cục bộ để phát triển',
+    prerequisites:
+      'Cần Node.js 24 trở lên. Token tải xuống tạm thời có hiệu lực trong 30 phút (tối đa {{maxDownloads}} lượt tải).',
+    regenerateToken: 'Tạo lại token',
+    mintingToken: 'Đang tạo token tải xuống tạm thời…',
+    tokenError: 'Không thể tạo token tải xuống CLI.',
+    tabs: { agent: 'Prompt cho tác nhân', manual: 'Thiết lập thủ công' },
+    agentTabHint:
+      'Dán prompt này vào Claude Code, Codex hoặc T3 Code để cài đặt, liên kết kỹ năng và đăng nhập:',
+    promptIntro:
+      'Hãy thiết lập CLI của {{appName}} (`{{bin}}`) trên máy này để làm việc với {{appName}} tại {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Kiểm tra xem đã cài Node.js 24 trở lên chưa (trên Windows, chạy trong WSL).',
+      install:
+        'Cài đặt CLI bằng token tải xuống ngắn hạn này (coi token là bí mật và không nhắc lại trong câu trả lời):\n{{installCommand}}',
+      skills: 'Cài đặt các kỹ năng CLI đi kèm bằng `{{bin}} skills install`.',
+      login:
+        'Chạy `{{loginCommand}}` rồi gửi cho tôi liên kết xác minh và mã để tôi phê duyệt trong trình duyệt.',
+      verify:
+        'Cuối cùng, chạy `{{bin}} whoami` và `{{bin}} --help` để xác nhận kết nối.',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: 'Trên Windows, hãy chạy các lệnh này trong WSL Ubuntu.',
+    steps: {
+      install: 'Cài đặt CLI',
+      login: 'Đăng nhập qua trình duyệt',
+      apiKeyHint:
+        'Trong môi trường không có màn hình hoặc CI, bạn cũng có thể xác thực bằng khóa API ({{prefix}}_API_KEY):',
+      skills: 'Cài đặt kỹ năng tác nhân đi kèm',
+      verify: 'Kiểm tra phiên đăng nhập và xem danh sách lệnh',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'Truy cập MCP',
+    menu: 'MCP',
+    description:
+      'Cung cấp API nghiệp vụ của ứng dụng này cho máy khách AI bên ngoài qua giao thức chuẩn MCP. Xác thực tài khoản, quyền của vai trò và quy tắc theo dòng vẫn được áp dụng.',
+    status: { enabled: 'Đã bật', disabled: 'Đã tắt', readOnly: 'Chỉ đọc' },
     readOnlyAccess:
       'Bạn có quyền “Xem cấu hình”. Để thay đổi cấu hình MCP, bạn cần quyền “Quản lý cấu hình”.',
+    storeDisabled:
+      'Kho cấu hình đang tắt nên các thiết lập này lấy từ cấu hình triển khai và không thể thay đổi tại đây.',
+    loadFailed: 'Không thể tải cấu hình truy cập MCP',
+    enable: {
+      title: 'Bật truy cập MCP',
+      description:
+        'Khi đang tắt, điểm cuối {{path}} trả về 404. Bạn có thể chọn các mô-đun bên dưới trước khi bật.',
+    },
+    readOnly: {
+      title: 'Chỉ cho phép thao tác đọc',
+      description:
+        'Khi bật, máy khách MCP chỉ có thể đọc dữ liệu, không thể ghi hoặc thay đổi trạng thái.',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'Điểm cuối MCP',
       description:
         'Kết nối bằng khóa API. Thành viên và khóa giới hạn đều cần quyền “Sử dụng MCP” trong nhóm quyền nghiệp vụ.',
+      copy: 'Sao chép điểm cuối',
+      copied: 'Đã sao chép điểm cuối',
+      guide: 'Hướng dẫn thiết lập',
+    },
+    metaTools: 'Công cụ siêu dữ liệu tích hợp:',
+    excludedNote:
+      'Những thao tác chỉ con người được thực hiện hoặc không được gọi từ dòng lệnh sẽ không bao giờ được cung cấp qua MCP.',
+    modules: {
+      title: 'Phạm vi mở mô-đun',
+      description:
+        'Chọn các mô-đun được mở. Một thao tác chỉ khả dụng khi cả người gọi và khóa API đều có quyền.',
+      open: 'Đã mở {{open}}/{{total}} mô-đun',
+      readOnlyBanner:
+        'Đang bật “Chỉ cho phép thao tác đọc”: số thao tác của từng mô-đun bên dưới không gồm thao tác ghi.',
+      search: 'Tìm mô-đun theo tên hoặc ID…',
+      clearSearch: 'Xóa tìm kiếm',
+      business: 'Mô-đun nghiệp vụ',
+      system: 'Mô-đun hệ thống và quản trị',
+      groupOpen: 'Đã mở {{open}}/{{total}}',
+      blocked: 'Đã chặn',
+      actionCount: '{{count}} thao tác khả dụng',
+      viewActions: 'Xem thao tác',
+      hideActions: 'Ẩn thao tác',
+      noMatch: 'Không có mô-đun phù hợp.',
+      empty: 'Chưa có mô-đun nào cung cấp thao tác.',
+      read: 'ĐỌC',
+      write: 'GHI',
+    },
+    securityHint:
+      'Mẹo bảo mật: để giới hạn thêm một máy khách bên ngoài (ví dụ chỉ xem phiếu, không được sửa), hãy cấp cho máy khách đó một khóa giới hạn với quyền tối thiểu trong mục “Khóa API”.',
+    unsaved: {
+      badge: 'Chưa lưu',
+      message: 'Cấu hình truy cập MCP có thay đổi chưa lưu',
+      reset: 'Đặt lại',
+      save: 'Lưu',
+      saved: 'Đã lưu; thay đổi có hiệu lực ngay.',
+      conflict:
+        'Người khác vừa thay đổi cấu hình. Cấu hình mới nhất đang được hiển thị; hãy thực hiện lại thay đổi của bạn.',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: 'Dùng trong máy khách MCP',
+      title: 'Dùng {{appName}} trong máy khách MCP',
+      description:
+        'Kết nối ứng dụng này với máy khách AI bên ngoài bằng khóa API của bạn; máy khách chỉ truy cập được những gì vai trò của bạn và phạm vi của khóa cho phép.',
+      disabledTitle: 'Chưa bật truy cập MCP',
+      disabledDescription:
+        'Ứng dụng này chưa bật truy cập MCP. Sau khi bật, máy khách bên ngoài có thể kết nối qua điểm cuối Streamable HTTP tiêu chuẩn.',
+      later: 'Để sau',
+      enableNow: 'Bật truy cập MCP ngay',
+      enabled: 'Đã bật truy cập MCP',
+      step1: 'Điểm cuối MCP',
+      readOnlyBadge: 'Chỉ cho phép lệnh gọi đọc',
+      step2: 'Chuẩn bị khóa API',
       step2Hint:
         'Tạo khóa API giới hạn chỉ có quyền “Sử dụng MCP” và các thao tác máy khách cần.',
+      manageKeys: 'Quản lý khóa API',
+      step3: 'Cấu hình máy khách',
+      copySnippet: 'Sao chép cấu hình',
+      snippetCopied: 'Đã sao chép cấu hình',
+      copyPrompt: 'Sao chép prompt',
+      promptCopied: 'Đã sao chép prompt',
+      tools: 'Công cụ dùng được sau khi kết nối:',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Prompt dùng chung',
+      },
+      snippets: {
+        claudeCodeCli: '# Cách 1: thêm từ dòng lệnh (khuyên dùng)',
+        claudeCodeFile: '# Cách 2: ghi vào .mcp.json của dự án',
+        cursor:
+          '// Ghi vào .cursor/mcp.json (dự án) hoặc ~/.cursor/mcp.json (toàn cục)',
+        keyEnv: '# Lưu khóa API trong biến môi trường {{env}}',
+        codexCli: '# Cách 1: thêm từ dòng lệnh',
+        codexFile: '# Cách 2: ghi vào ~/.codex/config.toml',
+        opencodeFile:
+          '# Ghi vào opencode.json (dự án) hoặc ~/.config/opencode/opencode.json (toàn cục)',
+        prompt:
+          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+      },
     },
   },
 };

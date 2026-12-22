@@ -21,8 +21,8 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Équipe d’agents',
-    businessSection: 'Équipe d’agents',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agents et compétences',
@@ -73,20 +73,17 @@ const frFR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
-        prices: 'Tarifs des modèles',
+        prices: 'Utilisation',
         services: 'Services modèles',
         skills: 'Compétences',
-        mcp: 'Serveur MCP',
+        mcp: 'Accès MCP',
       },
     },
     mcpSettings: {
       read: 'Voir les paramètres',
       manage: 'Gérer les paramètres',
     },
-    actions: {
-      read: 'Afficher',
-      manage: 'Gérer',
-    },
+    actions: { read: 'Afficher', manage: 'Gérer' },
     humanOnly: {
       servicesManage:
         'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
@@ -107,9 +104,9 @@ const frFR: LocaleResource<typeof enUS> = {
           "Voir environnements d’exécution et jetons d'inscription ; gérer les environnements d’exécution.",
       },
       prices: {
-        title: 'Tarifs des modèles',
+        title: 'Utilisation',
         description:
-          'Voir le modèle de prix à partir duquel les coûts sont estimés ; changez-les.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts ; modifier les tarifs.',
       },
       services: {
         title: 'Services modèles',

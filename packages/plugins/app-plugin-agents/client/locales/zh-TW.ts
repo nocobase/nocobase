@@ -1,8 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   openAgentSettings: '前往 Agent 設定',
@@ -62,7 +60,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     explanation: '講解與方案',
     undo: '復原',
   },
-
   actions: {
     back: '返回',
     cancel: '取消',
@@ -91,9 +88,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '重試',
     secretKept: '設定 — 留空以保留',
   },
-  status: {
-    loading: '載入中',
-  },
+  status: { loading: '載入中' },
   unsavedChanges: {
     description: '您輸入的內容尚未提交，將會遺失。',
     discard: '丟棄',
@@ -386,10 +381,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         addTo: '＋ 新增 {{id}} 到 {{title}}',
         count: '（{{n}} 個按 ID 新增）',
       },
-      unavailable: {
-        keyMissing: '未設定 API Key',
-        disabled: '已停用',
-      },
+      unavailable: { keyMissing: '未設定 API Key', disabled: '已停用' },
       why: {
         keyMissing: '缺少 API 金鑰，連上後才能新增下面的模型。',
         disabled: '這個服務已停用，啟用後才能新增下面的模型。',
@@ -702,13 +694,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     description:
       '發給在這裡工作的每一位Agent。更具體的變數（工作目錄，然後是Agent的）勝過這些。',
   },
-  scopes: {
-    workdir: '工作目錄',
-  },
-  subjects: {
-    conversation: '對話',
-    consultation: '諮詢',
-  },
+  scopes: { workdir: '工作目錄' },
+  subjects: { conversation: '對話', consultation: '諮詢' },
   usage: {
     refreshFailed: '用量重新整理失敗，下方仍是上次成功載入的資料。',
     legacyChat: {
@@ -716,11 +703,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       description:
         '這些紀錄產生於 Chat Agent 對話計入上方執行之前，只能按日期和模型查看，無法區分 Agent、使用者或對話。',
       turns: '輪次',
-      origins: {
-        panel: '對話面板',
-        scope: '應用程式助理',
-        entry: '其他入口',
-      },
+      origins: { panel: '對話面板', scope: '應用程式助理', entry: '其他入口' },
     },
     export: {
       label: '匯出',
@@ -759,11 +742,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       model: '模型',
       calls: '通話',
       units: '物品',
-      purposes: {
-        embedding: '嵌入',
-        rerank: '重新排名',
-        text: '文字生成',
-      },
+      purposes: { embedding: '嵌入', rerank: '重新排名', text: '文字生成' },
     },
     title: '使用量',
     description:
@@ -882,11 +861,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       cancelled: '已取消',
       cancelling: '停止',
     },
-    trigger: {
-      retry: '重試',
-      message: '留言',
-      consultation: '諮詢',
-    },
+    trigger: { retry: '重試', message: '留言', consultation: '諮詢' },
     activity: {
       queued: '{{name}} 已排隊',
       dispatched: '{{name}} 正在啟動',
@@ -971,7 +946,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       ceilingSave: '套用',
       ceilingInvalid: '請輸入 1 至 100 的整數百分比，或留空。',
       ceilingPaused: '某額度視窗已達門檻，受影響的新工作等待重設或調整上限。',
-
       workspaceStatus: {
         active: '工作仍在繼續',
         ended: '已結束 · 允許清理',
@@ -1329,11 +1303,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     tokenToolSlots: '每個編碼工具：{{limits}}。',
     connected: '{{name}} 已連線。',
     done: '已完成',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: '展開', less: '收合' },
@@ -1411,12 +1381,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         fetch: '造訪',
         other: '工具',
       },
-      actions: {
-        write: '寫入',
-        create: '新增',
-        delete: '刪除',
-        move: '移動',
-      },
+      actions: { write: '寫入', create: '新增', delete: '刪除', move: '移動' },
       status: {
         running: '執行中',
         stopped: '已中止',
@@ -1527,10 +1492,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       sendAgain:
         '重試不一定會再次把這則訊息交給 Agent。請重新傳送以繼續，或查看執行記錄。',
     },
-    code: {
-      copy: '複製',
-      copied: '已複製',
-    },
+    code: { copy: '複製', copied: '已複製' },
     thinking: {
       levels: {
         'provider-default': '預設',
@@ -1635,17 +1597,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       thinking: '思考…',
       reading: '看著{{subject}}',
       working: '正在 {{subject}} 上工作',
-      ...{
-        count_one: '{{count}} 個步驟',
-        count_other: '{{count}} 個步驟',
-      },
+      count_one: '{{count}} 個步驟',
+      count_other: '{{count}} 個步驟',
       title: '步驟',
       waiting: '正在等執行環境接手…',
       starting: '正在開始…',
       started: 'Agent 正在回覆。',
       finished: 'Agent 回覆完成。',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: '僅限個人執行環境',
       hint: '列出已啟用的Agents並說明為什麼現在無法回答您。答案在執行環境身上跑：第一個回覆等待一個人接受，通常是幾秒鐘。',
@@ -1958,9 +1917,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     saved: '已儲存預設聊天Agent',
   },
   models: {
-    title: '模型',
-    description:
-      'Chat Agent 呼叫的模型服務，以及每個服務提供的模型：對話模型供 Chat Agent 使用，向量模型和重新排序模型供搜尋使用。',
+    title: '模型服務',
+    description: '管理對話、向量和重新排序模型，以及提供這些模型的服務。',
   },
   defaultModel: {
     title: '預設聊天模式',
@@ -1992,11 +1950,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '無法核對哪些模型已有 Agent；儲存時會略過已有 Agent 的模型。',
     },
     list: '模特兒服務',
-    columns: {
-      name: '名稱',
-      provider: '提供者型別',
-      status: '狀態',
-    },
+    columns: { name: '名稱', provider: '提供者型別', status: '狀態' },
     loadFailed: '無法載入模型服務',
     empty: {
       title: '尚無模型服務',
@@ -2012,7 +1966,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     status: {
       on: '開啟',
       off: '關閉',
-      noKey: '無 API 鑰匙',
+      noKey: '未設定 API 金鑰',
       noModels: '沒有型號',
     },
     service: {
@@ -2034,7 +1988,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       deleted: '{{title}} 已刪除。',
     },
     connection: {
-      apiKey: 'API 鑰匙',
+      apiKey: 'API 金鑰',
       keyPlaceholder: '貼上API金鑰',
       baseUrl: '基底 URL',
       baseUrlHint: '空使用提供者的預設值 {{url}}。',
@@ -2062,11 +2016,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       add: '新增型號',
       addPlaceholder: '型號 ID',
       kind: '{{model}} 的用途',
-      kinds: {
-        chat: '聊天',
-        embedding: '嵌入',
-        rerank: '重新排名',
-      },
+      kinds: { chat: '聊天', embedding: '嵌入', rerank: '重新排名' },
       test: '測試{{model}}',
       testOk: '回答為{{kind}}。',
       testFailed: '未回答：{{message}}',
@@ -2101,11 +2051,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     search: '搜尋名稱、位址或供應商',
   },
   prices: {
-    kinds: {
-      chat: '對話',
-      embedding: 'Embedding',
-      rerank: 'Rerank',
-    },
+    kinds: { chat: '對話', embedding: 'Embedding', rerank: 'Rerank' },
     service: {
       disabled: '已停用',
       deleted: '已刪除',
@@ -2182,8 +2128,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     unavailableTarget: '目標不可用',
     noAttachments: '未附著在任何地方。',
     title: '技能',
-    description:
-      '可重複使用的說明和支援檔案。將團隊預設值全域附加到專案或工作目錄。',
+    description: '管理技能，並設定全域、專案或工作目錄的預設技能。',
     new: '新技能',
     newTitle: '新技能',
     newDescription:
@@ -2380,8 +2325,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: '代理團隊',
-    businessSection: '代理團隊',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: '代理與技能',
@@ -2426,17 +2371,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       agents: {
         agents: '代理',
         runners: '執行環境',
-        prices: '型號價格',
+        prices: '用量',
         services: '模特兒服務',
         skills: '技能',
         mcp: 'MCP 存取',
       },
     },
     mcpSettings: { read: '檢視設定', manage: '管理設定' },
-    actions: {
-      read: '檢視',
-      manage: '管理',
-    },
+    actions: { read: '檢視', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
       cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
@@ -2454,8 +2396,9 @@ const zhTW: LocaleResource<typeof enUS> = {
         description: '檢視執行環境和註冊令牌；管理執行環境。',
       },
       prices: {
-        title: '型號價格',
-        description: '檢視模型價格成本估算：改變他們。',
+        title: '用量',
+        description:
+          '檢視所有執行的用量，以及用來估算費用的模型價格；修改價格。',
       },
       services: {
         title: '模特兒服務',
@@ -2541,19 +2484,149 @@ const zhTW: LocaleResource<typeof enUS> = {
     page: '第 {{page}} / {{pages}} 頁',
     total: '共 {{count}} 項',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: '在代理中使用 {{appName}}',
+    dialogTitle: '在代理中使用 {{appName}}',
+    dialogDescription:
+      '安裝 {{bin}} CLI，讓本機的程式開發代理（Claude Code、Codex、T3 Code 等）在你的權限範圍內操作 {{appName}}。',
+    unavailableDescription: '目前的執行個體還沒有可發佈的 {{bin}} CLI 套件。',
+    unavailableTitle: '尚未產生應用 CLI 套件',
+    unavailableHint:
+      '執行下方的建置命令，即可在 storage/runners/dist 產生通用的 {{bin}} CLI 套件（開發時也可在本機直接連結）。正式環境建置會自動執行。',
+    buildUniversalLabel: '在本機產生可發佈的 CLI 套件',
+    linkLocalLabel: '或在本機開發環境中直接連結 CLI',
+    prerequisites:
+      '需要 Node.js 24 以上版本。臨時下載權杖 30 分鐘內有效（最多下載 {{maxDownloads}} 次）。',
+    regenerateToken: '重新產生權杖',
+    mintingToken: '正在產生臨時下載權杖…',
+    tokenError: '無法產生 CLI 下載權杖。',
+    tabs: { agent: '傳給代理', manual: '手動安裝' },
+    agentTabHint:
+      '將以下提示詞貼到 Claude Code、Codex 或 T3 Code，即可自動完成安裝、匯入技能與登入：',
+    promptIntro:
+      '請在這台電腦上安裝並設定 {{appName}} 的 CLI（`{{bin}}`），以便操作 {{serverUrl}} 上的 {{appName}}。',
+    promptSteps: {
+      checkNode:
+        '先確認已安裝 Node.js 24 以上版本（Windows 請在 WSL 中執行）。',
+      install:
+        '使用以下臨時下載權杖安裝 CLI（請將權杖視為機密，不要在回覆中重複）：\n{{installCommand}}',
+      skills: '執行 `{{bin}} skills install` 安裝內建的 CLI 技能。',
+      login:
+        '執行 `{{loginCommand}}`，把驗證連結和驗證碼傳給我，讓我在瀏覽器中確認。',
+      verify: '最後執行 `{{bin}} whoami` 和 `{{bin}} --help`，確認連線正常。',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: '在 Windows 上，請於 WSL Ubuntu 中執行以下命令。',
+    steps: {
+      install: '安裝 CLI',
+      login: '透過瀏覽器登入',
+      apiKeyHint:
+        '在無圖形介面或 CI 環境中，也可以改用 API 金鑰驗證（{{prefix}}_API_KEY）：',
+      skills: '安裝內建的代理技能',
+      verify: '驗證登入並檢視可用命令',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'MCP 存取',
+    menu: 'MCP',
+    description:
+      '透過標準 MCP 協定，將目前應用的業務介面安全開放給外部 AI 用戶端，並統一受帳號驗證、角色權限與資料列規則約束。',
+    status: { enabled: '已啟用', disabled: '未啟用', readOnly: '唯讀' },
     readOnlyAccess:
       '你有「檢視設定」權限。若要修改 MCP 設定，請申請「管理設定」權限。',
+    storeDisabled: '設定儲存未開啟，這些設定來自部署設定，無法在此修改。',
+    loadFailed: '無法載入 MCP 存取設定',
+    enable: {
+      title: '啟用 MCP 存取',
+      description:
+        '關閉時，{{path}} 端點不對外提供服務（回傳 404）；你可以先在下方選好開放的模組再開啟。',
+    },
+    readOnly: {
+      title: '僅允許唯讀操作',
+      description: '開啟後，MCP 用戶端只能讀取資料，無法寫入或變更狀態。',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'MCP 端點',
       description:
         '使用 API 金鑰連線。成員和受限金鑰都需要業務權限中的「使用 MCP」。',
+      copy: '複製端點位址',
+      copied: '已複製端點位址',
+      guide: '連線說明',
+    },
+    metaTools: '內建元工具：',
+    excludedNote: '僅限本人執行或禁止命令列呼叫的操作，不會透過 MCP 開放。',
+    modules: {
+      title: '模組開放範圍',
+      description:
+        '依模組設定開放範圍。呼叫者和 API 金鑰都有權限的操作才可使用。',
+      open: '已開放 {{open}} / {{total}} 個模組',
+      readOnlyBanner:
+        '目前已開啟「僅允許唯讀操作」，下方各模組的操作數已排除寫入操作。',
+      search: '搜尋模組名稱或 ID…',
+      clearSearch: '清除搜尋',
+      business: '業務模組',
+      system: '系統與管理模組',
+      groupOpen: '已開放 {{open}} / {{total}}',
+      blocked: '已封鎖',
+      actionCount: '{{count}} 個可用操作',
+      viewActions: '檢視操作',
+      hideActions: '收合操作',
+      noMatch: '找不到符合的模組。',
+      empty: '尚無提供操作的模組。',
+      read: '讀取',
+      write: '寫入',
+    },
+    securityHint:
+      '安全提示：若要進一步限制某個外部用戶端（例如只能檢視工單、不能修改），請在「API 金鑰」中簽發最小權限的受限金鑰。',
+    unsaved: {
+      badge: '未儲存',
+      message: 'MCP 存取設定有未儲存的變更',
+      reset: '重設',
+      save: '儲存',
+      saved: '已儲存，立即生效。',
+      conflict: '其他人剛修改了設定，已顯示最新設定，請重新修改。',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: '在 MCP 用戶端中使用',
+      title: '在 MCP 用戶端中使用 {{appName}}',
+      description:
+        '使用你的 API 金鑰將目前應用連接到外部 AI 用戶端，可存取範圍受你的角色權限與金鑰範圍約束。',
+      disabledTitle: 'MCP 存取尚未啟用',
+      disabledDescription:
+        '目前應用尚未開啟 MCP 存取。開啟後，外部用戶端即可透過標準 Streamable HTTP 端點連線。',
+      later: '稍後再說',
+      enableNow: '立即啟用 MCP 存取',
+      enabled: '已啟用 MCP 存取',
+      step1: 'MCP 端點',
+      readOnlyBadge: '僅允許唯讀呼叫',
+      step2: '準備 API 金鑰',
       step2Hint: '建立受限 API 金鑰，僅勾選「使用 MCP」和用戶端所需的操作。',
+      manageKeys: '管理 API 金鑰',
+      step3: '用戶端設定',
+      copySnippet: '複製設定',
+      snippetCopied: '已複製設定',
+      copyPrompt: '複製提示詞',
+      promptCopied: '已複製提示詞',
+      tools: '連線後可用的工具：',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: '通用提示詞',
+      },
+      snippets: {
+        claudeCodeCli: '# 方式一：用命令列直接新增（建議）',
+        claudeCodeFile: '# 方式二：寫入專案的 .mcp.json',
+        cursor: '// 寫入 .cursor/mcp.json（專案）或 ~/.cursor/mcp.json（全域）',
+        keyEnv: '# 將 API 金鑰放在環境變數 {{env}} 中',
+        codexCli: '# 方式一：用命令列直接新增',
+        codexFile: '# 方式二：寫入 ~/.codex/config.toml',
+        opencodeFile:
+          '# 寫入 opencode.json（專案）或 ~/.config/opencode/opencode.json（全域）',
+        prompt:
+          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+      },
     },
   },
 };

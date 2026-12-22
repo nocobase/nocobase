@@ -20,8 +20,8 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Nhóm tác nhân',
-    businessSection: 'Nhóm tác nhân',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Đại lý và kỹ năng',
@@ -70,17 +70,14 @@ const viVN: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
-        prices: 'Giá mẫu',
+        prices: 'Mức sử dụng',
         services: 'Dịch vụ kiểu mẫu',
         skills: 'Kỹ năng',
-        mcp: 'Máy chủ MCP',
+        mcp: 'Truy cập MCP',
       },
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
-    actions: {
-      read: 'Xem',
-      manage: 'Quản lý',
-    },
+    actions: { read: 'Xem', manage: 'Quản lý' },
     humanOnly: {
       servicesManage:
         'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
@@ -101,9 +98,9 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem môi trường chạy và mã thông báo đăng ký; quản lý môi trường chạy.',
       },
       prices: {
-        title: 'Giá mẫu',
+        title: 'Mức sử dụng',
         description:
-          'Xem mô hình giá chi phí được ước tính từ; thay đổi chúng.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí; thay đổi giá.',
       },
       services: {
         title: 'Dịch vụ kiểu mẫu',

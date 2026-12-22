@@ -1,10 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
-import panelEnUS from './panel.en-US.js';
-import { withPluralForms } from './plural-forms.js';
 
 const idID: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Buka pengaturan agen',
@@ -96,9 +92,7 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     secretKept: 'Set — biarkan kosong untuk menyimpannya',
   },
-  status: {
-    loading: 'Memuat',
-  },
+  status: { loading: 'Memuat' },
   unsavedChanges: {
     description: 'Apa yang Anda masukkan belum dikirimkan dan akan hilang.',
     discard: 'Buang',
@@ -407,10 +401,7 @@ const idID: LocaleResource<typeof enUS> = {
         addTo: '+ Tambah {{id}} ke {{title}}',
         count: ' ({{n}} berdasarkan ID)',
       },
-      unavailable: {
-        keyMissing: 'Tidak ada kunci API',
-        disabled: 'Dimatikan',
-      },
+      unavailable: { keyMissing: 'Tidak ada kunci API', disabled: 'Dimatikan' },
       why: {
         keyMissing:
           'Kunci API belum ada: hubungkan untuk menambahkan model di bawah.',
@@ -748,13 +739,8 @@ const idID: LocaleResource<typeof enUS> = {
     description:
       'Diberikan kepada setiap Agent yang bekerja di sini. Variabel yang lebih spesifik (direktori kerja, kemudian Agent) menang atas hal ini.',
   },
-  scopes: {
-    workdir: 'Direktori kerja',
-  },
-  subjects: {
-    conversation: 'Percakapan',
-    consultation: 'Konsultasi',
-  },
+  scopes: { workdir: 'Direktori kerja' },
+  subjects: { conversation: 'Percakapan', consultation: 'Konsultasi' },
   usage: {
     refreshFailed:
       'Tidak dapat memperbarui penggunaan. Angka di bawah berasal dari pemuatan terakhir yang berhasil.',
@@ -1031,7 +1017,6 @@ const idID: LocaleResource<typeof enUS> = {
       ceilingInvalid: 'Masukkan persentase bulat 1 hingga 100, atau kosongkan.',
       ceilingPaused:
         'Satu jendela kuota mencapai batas; pekerjaan baru terkait menunggu reset atau perubahan batas.',
-
       workspaceStatus: {
         active: 'Pekerjaan berlanjut',
         ended: 'Berakhir · pembersihan diperbolehkan',
@@ -1410,11 +1395,7 @@ const idID: LocaleResource<typeof enUS> = {
     tokenToolSlots: 'Per alat pengkodean: {{limits}}.',
     connected: '{{name}} terhubung.',
     done: 'Selesai',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
@@ -1460,21 +1441,124 @@ const idID: LocaleResource<typeof enUS> = {
         ultra: 'Ultra',
       },
     },
-    // Not translated yet: the English wording.
     process: {
-      ...withPluralForms(panelEnUS.chat.process, 'id-ID'),
+      separator: ' · ',
+      plan: 'Rencana {{done}}/{{total}}',
+      inProgress: 'Sedang berjalan…',
+      thinking: 'Berpikir…',
+      failed_one: '{{count}} gagal',
+      failed_other: '{{count}} gagal',
+      counts: {
+        think_one: 'Berpikir {{count}} kali',
+        think_other: 'Berpikir {{count}} kali',
+        execute_one: '{{count}} perintah dijalankan',
+        execute_other: '{{count}} perintah dijalankan',
+        read_one: '{{count}} file dibaca',
+        read_other: '{{count}} file dibaca',
+        skill_one: '{{count}} keterampilan dibaca',
+        skill_other: '{{count}} keterampilan dibaca',
+        edit_one: '{{count}} file diedit',
+        edit_other: '{{count}} file diedit',
+        search_one: '{{count}} pencarian',
+        search_other: '{{count}} pencarian',
+        fetch_one: '{{count}} halaman diambil',
+        fetch_other: '{{count}} halaman diambil',
+        other_one: '{{count}} alat digunakan',
+        other_other: '{{count}} alat digunakan',
+      },
+      kinds: {
+        think: 'Berpikir',
+        execute: 'Jalankan',
+        read: 'Baca',
+        skill: 'Keterampilan',
+        edit: 'Edit',
+        search: 'Cari',
+        fetch: 'Ambil',
+        other: 'Alat',
+      },
+      actions: {
+        write: 'Tulis',
+        create: 'Buat',
+        delete: 'Hapus',
+        move: 'Pindahkan',
+      },
+      status: {
+        running: 'Berjalan',
+        stopped: 'Dihentikan',
+        interrupted: 'Terputus',
+        noOutput: 'Tidak ada keluaran',
+        exitCode: 'Kode keluar {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} baris',
+        lines_other: '{{count}} baris',
+        results_one: '{{count}} hasil',
+        results_other: '{{count}} hasil',
+      },
       output: {
-        ...panelEnUS.chat.process.output,
         full: 'Lihat keluaran lengkap',
         hideFull: 'Sembunyikan keluaran lengkap',
         truncated: 'Keluaran melebihi 64 KB dan telah dipotong.',
         unavailable: 'Keluaran tersimpan tidak dapat dibaca.',
         loading: 'Memuat keluaran tersimpan…',
+        omitted: '… {{count}} baris sebelumnya dilewati',
+        tail: '{{total}} baris · menampilkan {{shown}} terakhir',
+      },
+      input: 'Masukan',
+      result: 'Hasil',
+      subAgent: {
+        title: 'Subagen · {{task}}',
+        untitled: 'Subagen',
+        running: 'Sedang bekerja…',
+        done: 'Selesai',
+        failed: 'Gagal',
+        interrupted: 'Terputus',
+        steps_one: '{{count}} langkah',
+        steps_other: '{{count}} langkah',
+      },
+      turn: {
+        cancelled: 'Dihentikan',
+        failed: 'Gagal',
+        seconds_one: 'Memakan waktu {{count}} detik',
+        seconds_other: 'Memakan waktu {{count}} detik',
+        minutes: 'Memakan waktu {{minutes}} mnt {{seconds}} dtk',
+        input: 'Masukan {{count}}',
+        cached: 'Cache {{count}}',
+        output: 'Keluaran {{count}}',
+      },
+      phase: {
+        waiting: 'Menunggu lingkungan runtime mengambil tugas ini…',
+        preparing: 'Menyiapkan ruang kerja…',
+        starting: 'Memulai agen…',
+        thinking: 'Berpikir…',
+      },
+      stages: {
+        waiting: 'Runtime mengambil tugas',
+        preparing: 'Siapkan ruang kerja',
+        starting: 'Mulai agen',
+        thinking: 'Berpikir',
       },
     },
-    review: withPluralForms(panelEnUS.chat.review, 'id-ID'),
-    queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
-    code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
+    review: {
+      waiting: 'Menunggu persetujuan Anda · {{action}}',
+      actions: {
+        execute: 'Jalankan perintah',
+        edit: 'Ubah file',
+        read: 'Baca file',
+        other: 'Gunakan {{tool}}',
+      },
+      approved: 'Anda menyetujui',
+      denied: 'Anda menolak',
+      reason: 'Alasan: {{reason}}',
+    },
+    queue: {
+      queued: 'Dalam antrean · ditangani setelah giliran ini',
+      withdrawn: 'Ditarik',
+      unanswered: 'Tidak dijawab: giliran berakhir lebih dulu',
+      withdraw: 'Tarik',
+      taken: 'Agen sudah menerimanya',
+    },
+    code: { copy: 'Salin', copied: 'Disalin' },
     failure: {
       stepLimit:
         'Giliran ini dijeda pada batas {{limit}} langkah. Percakapan dan hasil alat tetap tersimpan.',
@@ -1635,17 +1719,14 @@ const idID: LocaleResource<typeof enUS> = {
       thinking: 'Berpikir…',
       reading: 'Melihat {{subject}}',
       working: 'Sedang mengerjakan {{subject}}',
-      ...{
-        count_one: '{{count}} langkah',
-        count_other: '{{count}} langkah',
-      },
+      count_one: '{{count}} langkah',
+      count_other: '{{count}} langkah',
       title: 'Langkah',
       waiting: 'Menunggu lingkungan eksekusi mengambil pekerjaan ini…',
       starting: 'Memulai…',
       started: 'Agent sedang membalas.',
       finished: 'Agent selesai membalas.',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: 'Hanya runner pribadi',
       hint: 'Mencantumkan Agent yang diaktifkan dan menjelaskan mengapa seseorang tidak dapat menjawab Anda sekarang. Jawaban dijalankan pada runner: balasan pertama menunggu seseorang untuk mengambilnya, biasanya beberapa detik.',
@@ -1970,9 +2051,9 @@ const idID: LocaleResource<typeof enUS> = {
     saved: 'Agent obrolan default disimpan',
   },
   models: {
-    title: 'Model',
+    title: 'Layanan model',
     description:
-      'Layanan model yang dipanggil Chat Agent, dan model yang ditawarkan masing-masing: model obrolan untuk Chat Agent, model penyematan dan peringkat ulang untuk pencarian.',
+      'Kelola model chat, embedding, dan rerank beserta layanan yang menyediakannya.',
   },
   defaultModel: {
     title: 'Model obrolan default',
@@ -2004,11 +2085,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Tidak dapat memeriksa model mana yang sudah punya agen; saat menyimpan, model tersebut dilewati.',
     },
     list: 'Layanan model',
-    columns: {
-      name: 'Nama',
-      provider: 'Jenis penyedia',
-      status: 'Status',
-    },
+    columns: { name: 'Nama', provider: 'Jenis penyedia', status: 'Status' },
     loadFailed: 'Tidak dapat memuat layanan model',
     empty: {
       title: 'Belum ada layanan model',
@@ -2207,7 +2284,7 @@ const idID: LocaleResource<typeof enUS> = {
     noAttachments: 'Tidak terikat dimanapun.',
     title: 'Keterampilan',
     description:
-      'Instruksi yang dapat digunakan kembali dengan file pendukung. Lampirkan default tim secara global atau ke proyek atau direktori kerja.',
+      'Kelola keterampilan dan atur keterampilan default secara global, per proyek, atau per direktori kerja.',
     new: 'Keterampilan baru',
     newTitle: 'Keterampilan baru',
     newDescription:
@@ -2421,8 +2498,8 @@ const idID: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: 'Tim agen',
-    businessSection: 'Tim agen',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Agen dan keterampilan',
@@ -2472,17 +2549,14 @@ const idID: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agen',
         runners: 'Lingkungan runtime',
-        prices: 'Harga model',
+        prices: 'Penggunaan',
         services: 'Layanan model',
         skills: 'Keterampilan',
-        mcp: 'Server MCP',
+        mcp: 'Akses MCP',
       },
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
-    actions: {
-      read: 'Lihat',
-      manage: 'Kelola',
-    },
+    actions: { read: 'Lihat', manage: 'Kelola' },
     humanOnly: {
       servicesManage:
         'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
@@ -2502,8 +2576,9 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Lihat runner dan token pendaftaran; mengelola runner.',
       },
       prices: {
-        title: 'Harga model',
-        description: 'Lihat model harga perkiraan biaya; ubah mereka.',
+        title: 'Penggunaan',
+        description:
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya; ubah harga.',
       },
       services: {
         title: 'Layanan model',
@@ -2591,20 +2666,157 @@ const idID: LocaleResource<typeof enUS> = {
     page: 'Halaman {{page}} dari {{pages}}',
     total: 'Total {{count}}',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: 'Gunakan {{appName}} di agen',
+    dialogTitle: 'Gunakan {{appName}} di agen',
+    dialogDescription:
+      'Pasang CLI {{bin}} agar agen pengodean lokal Anda (Claude Code, Codex, T3 Code, dll.) dapat mengakses {{appName}} dengan izin Anda.',
+    unavailableDescription:
+      'Belum ada paket CLI {{bin}} yang dapat didistribusikan di instans ini.',
+    unavailableTitle: 'Paket CLI aplikasi belum dibuat',
+    unavailableHint:
+      'Jalankan perintah build di bawah untuk membuat paket CLI {{bin}} universal di storage/runners/dist (atau tautkan secara lokal selama pengembangan). Build produksi menjalankannya secara otomatis.',
+    buildUniversalLabel: 'Buat paket CLI lokal yang dapat didistribusikan',
+    linkLocalLabel: 'Atau tautkan CLI secara lokal untuk pengembangan',
+    prerequisites:
+      'Memerlukan Node.js 24 atau lebih baru. Token unduhan sementara berlaku 30 menit (maksimal {{maxDownloads}} unduhan).',
+    regenerateToken: 'Buat ulang token',
+    mintingToken: 'Membuat token unduhan sementara…',
+    tokenError: 'Tidak dapat membuat token unduhan CLI.',
+    tabs: { agent: 'Prompt untuk agen', manual: 'Penyiapan manual' },
+    agentTabHint:
+      'Tempel prompt ini ke Claude Code, Codex, atau T3 Code untuk memasang CLI, menautkan keterampilan, dan masuk:',
+    promptIntro:
+      'Siapkan CLI {{appName}} (`{{bin}}`) di mesin ini agar kamu dapat bekerja dengan {{appName}} di {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Periksa apakah Node.js 24 atau lebih baru sudah terpasang (di Windows, jalankan di dalam WSL).',
+      install:
+        'Pasang CLI dengan token unduhan berumur pendek ini (perlakukan token sebagai rahasia dan jangan ulangi dalam balasanmu):\n{{installCommand}}',
+      skills: 'Pasang keterampilan bawaan CLI dengan `{{bin}} skills install`.',
+      login:
+        'Jalankan `{{loginCommand}}` lalu berikan tautan verifikasi dan kode agar saya dapat menyetujuinya di browser.',
+      verify:
+        'Akhiri dengan `{{bin}} whoami` dan `{{bin}} --help` untuk memastikan koneksi.',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: 'Di Windows, jalankan perintah ini di dalam WSL Ubuntu.',
+    steps: {
+      install: 'Pasang CLI',
+      login: 'Masuk melalui browser',
+      apiKeyHint:
+        'Di lingkungan tanpa layar atau CI, Anda juga dapat mengautentikasi dengan kunci API ({{prefix}}_API_KEY):',
+      skills: 'Pasang keterampilan agen bawaan',
+      verify: 'Verifikasi sesi dan lihat daftar perintah',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'Akses MCP',
+    menu: 'MCP',
+    description:
+      'Membuka API bisnis aplikasi ini untuk klien AI eksternal melalui protokol standar MCP. Autentikasi akun, izin peran, dan aturan tingkat baris tetap berlaku.',
+    status: { enabled: 'Aktif', disabled: 'Nonaktif', readOnly: 'Hanya baca' },
     readOnlyAccess:
       'Anda memiliki izin “Lihat pengaturan”. Untuk mengubah konfigurasi MCP, Anda memerlukan izin “Kelola pengaturan”.',
+    storeDisabled:
+      'Penyimpanan konfigurasi tidak aktif, jadi pengaturan ini berasal dari konfigurasi deployment dan tidak dapat diubah di sini.',
+    loadFailed: 'Tidak dapat memuat pengaturan akses MCP',
+    enable: {
+      title: 'Aktifkan akses MCP',
+      description:
+        'Selama nonaktif, endpoint {{path}} menjawab 404. Anda dapat memilih modul di bawah sebelum mengaktifkannya.',
+    },
+    readOnly: {
+      title: 'Hanya operasi baca',
+      description:
+        'Jika aktif, klien MCP hanya dapat membaca data; klien tidak dapat menulis atau mengubah status.',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'Endpoint MCP',
       description:
         'Hubungkan dengan kunci API. Anggota dan kunci terbatas memerlukan izin bisnis “Gunakan MCP”.',
+      copy: 'Salin endpoint',
+      copied: 'Endpoint disalin',
+      guide: 'Panduan penyiapan',
+    },
+    metaTools: 'Meta-alat bawaan:',
+    excludedNote:
+      'Tindakan yang hanya boleh dilakukan oleh orang, atau tidak boleh dipanggil dari baris perintah, tidak pernah tersedia melalui MCP.',
+    modules: {
+      title: 'Akses modul',
+      description:
+        'Tentukan modul mana yang dibuka. Sebuah tindakan hanya tersedia jika pemanggil dan kunci API sama-sama memiliki izin.',
+      open: '{{open}} dari {{total}} modul dibuka',
+      readOnlyBanner:
+        '“Hanya operasi baca” aktif: jumlah tindakan setiap modul di bawah tidak menyertakan tindakan tulis.',
+      search: 'Cari modul berdasarkan nama atau ID…',
+      clearSearch: 'Hapus pencarian',
+      business: 'Modul bisnis',
+      system: 'Modul sistem dan administrasi',
+      groupOpen: '{{open}} dari {{total}} dibuka',
+      blocked: 'Diblokir',
+      actionCount: '{{count}} tersedia',
+      viewActions: 'Lihat tindakan',
+      hideActions: 'Sembunyikan tindakan',
+      noMatch: 'Tidak ada modul yang cocok.',
+      empty: 'Belum ada modul yang menyediakan tindakan.',
+      read: 'BACA',
+      write: 'TULIS',
+    },
+    securityHint:
+      'Tips keamanan: untuk membatasi satu klien eksternal lebih lanjut (misalnya boleh melihat tiket tetapi tidak mengubahnya), terbitkan kunci API terbatas dengan izin minimum di bagian “Kunci API”.',
+    unsaved: {
+      badge: 'Belum disimpan',
+      message: 'Pengaturan akses MCP memiliki perubahan yang belum disimpan',
+      reset: 'Atur ulang',
+      save: 'Simpan',
+      saved: 'Tersimpan; perubahan langsung berlaku.',
+      conflict:
+        'Orang lain baru saja mengubah konfigurasi. Pengaturan terbaru sudah ditampilkan; lakukan perubahan Anda lagi.',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: 'Gunakan di klien MCP',
+      title: 'Gunakan {{appName}} di klien MCP',
+      description:
+        'Hubungkan aplikasi ini ke klien AI eksternal dengan kunci API Anda; klien hanya dapat mengakses hal yang diizinkan oleh peran Anda dan cakupan kunci.',
+      disabledTitle: 'Akses MCP belum diaktifkan',
+      disabledDescription:
+        'Aplikasi ini belum mengaktifkan akses MCP. Setelah aktif, klien eksternal dapat terhubung melalui endpoint standar Streamable HTTP.',
+      later: 'Nanti',
+      enableNow: 'Aktifkan akses MCP sekarang',
+      enabled: 'Akses MCP diaktifkan',
+      step1: 'Endpoint MCP',
+      readOnlyBadge: 'Hanya panggilan baca',
+      step2: 'Siapkan kunci API',
       step2Hint:
         'Buat kunci API terbatas hanya dengan izin “Gunakan MCP” dan tindakan yang diperlukan klien.',
+      manageKeys: 'Kelola kunci API',
+      step3: 'Konfigurasi klien',
+      copySnippet: 'Salin konfigurasi',
+      snippetCopied: 'Konfigurasi disalin',
+      copyPrompt: 'Salin prompt',
+      promptCopied: 'Prompt disalin',
+      tools: 'Alat yang tersedia setelah terhubung:',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Prompt umum',
+      },
+      snippets: {
+        claudeCodeCli: '# Opsi 1: tambahkan dari baris perintah (disarankan)',
+        claudeCodeFile: '# Opsi 2: tulis ke .mcp.json proyek',
+        cursor:
+          '// Tulis ke .cursor/mcp.json (proyek) atau ~/.cursor/mcp.json (global)',
+        keyEnv: '# Simpan kunci API di variabel lingkungan {{env}}',
+        codexCli: '# Opsi 1: tambahkan dari baris perintah',
+        codexFile: '# Opsi 2: tulis ke ~/.codex/config.toml',
+        opencodeFile:
+          '# Tulis ke opencode.json (proyek) atau ~/.config/opencode/opencode.json (global)',
+        prompt:
+          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+      },
     },
   },
 };

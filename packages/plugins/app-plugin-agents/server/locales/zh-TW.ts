@@ -18,8 +18,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: '代理團隊',
-    businessSection: '代理團隊',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: '代理與技能',
@@ -64,17 +64,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       agents: {
         agents: '代理',
         runners: '執行環境',
-        prices: '型號價格',
+        prices: '用量',
         services: '模特兒服務',
         skills: '技能',
         mcp: 'MCP 存取',
       },
     },
     mcpSettings: { read: '檢視設定', manage: '管理設定' },
-    actions: {
-      read: '檢視',
-      manage: '管理',
-    },
+    actions: { read: '檢視', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
       cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
@@ -92,8 +89,9 @@ const zhTW: LocaleResource<typeof enUS> = {
         description: '檢視執行環境和註冊令牌；管理執行環境。',
       },
       prices: {
-        title: '型號價格',
-        description: '檢視模型價格成本估算：改變他們。',
+        title: '用量',
+        description:
+          '檢視所有執行的用量，以及用來估算費用的模型價格；修改價格。',
       },
       services: {
         title: '模特兒服務',

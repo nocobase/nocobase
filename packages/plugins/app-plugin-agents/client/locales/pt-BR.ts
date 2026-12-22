@@ -1,10 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
-import panelEnUS from './panel.en-US.js';
-import { withPluralForms } from './plural-forms.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir configurações de agentes',
@@ -97,9 +93,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     secretKept: 'Definir — deixe em branco para mantê-lo',
   },
-  status: {
-    loading: 'Carregando',
-  },
+  status: { loading: 'Carregando' },
   unsavedChanges: {
     description: 'O que você digitou não foi enviado e será perdido.',
     discard: 'Descartar',
@@ -420,10 +414,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         addTo: '+ Adicionar {{id}} a {{title}}',
         count: ' ({{n}} por ID)',
       },
-      unavailable: {
-        keyMissing: 'Sem chave de API',
-        disabled: 'Desligado',
-      },
+      unavailable: { keyMissing: 'Sem chave de API', disabled: 'Desligado' },
       why: {
         keyMissing:
           'Falta a chave de API: conecte-o para adicionar os modelos abaixo.',
@@ -780,13 +771,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     description:
       'Dado a todos os Agents que trabalham aqui. Variáveis ​​mais específicas (de um diretório de trabalho e depois do Agent) prevalecem sobre elas.',
   },
-  scopes: {
-    workdir: 'Diretório de trabalho',
-  },
-  subjects: {
-    conversation: 'Conversa',
-    consultation: 'Consulta',
-  },
+  scopes: { workdir: 'Diretório de trabalho' },
+  subjects: { conversation: 'Conversa', consultation: 'Consulta' },
   usage: {
     refreshFailed:
       'Não foi possível atualizar o uso. Os números abaixo são do último carregamento bem-sucedido.',
@@ -1074,7 +1060,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Insira uma porcentagem inteira de 1 a 100 ou deixe em branco.',
       ceilingPaused:
         'Uma janela atingiu o limite; novos trabalhos afetados aguardam a redefinição ou alteração do limite.',
-
       workspaceStatus: {
         active: 'O trabalho continua',
         ended: 'Finalizado · limpeza permitida',
@@ -1458,11 +1443,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     tokenToolSlots: 'Por ferramenta de codificação: {{limits}}.',
     connected: '{{name}} está conectado.',
     done: 'Concluído',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: 'Mostrar mais', less: 'Mostrar menos' },
@@ -1508,21 +1489,137 @@ const ptBR: LocaleResource<typeof enUS> = {
         ultra: 'Ultra',
       },
     },
-    // Not translated yet: the English wording.
     process: {
-      ...withPluralForms(panelEnUS.chat.process, 'pt-BR'),
+      separator: ' · ',
+      plan: 'Plano {{done}}/{{total}}',
+      inProgress: 'Em andamento…',
+      thinking: 'Pensando…',
+      failed_one: '{{count}} com falha',
+      failed_other: '{{count}} com falha',
+      failed_many: '{{count}} com falha',
+      counts: {
+        think_one: 'Pensou {{count}} vez',
+        think_other: 'Pensou {{count}} vezes',
+        think_many: 'Pensou {{count}} vezes',
+        execute_one: '{{count}} comando executado',
+        execute_other: '{{count}} comandos executados',
+        execute_many: '{{count}} comandos executados',
+        read_one: '{{count}} arquivo lido',
+        read_other: '{{count}} arquivos lidos',
+        read_many: '{{count}} arquivos lidos',
+        skill_one: '{{count}} habilidade lida',
+        skill_other: '{{count}} habilidades lidas',
+        skill_many: '{{count}} habilidades lidas',
+        edit_one: '{{count}} arquivo editado',
+        edit_other: '{{count}} arquivos editados',
+        edit_many: '{{count}} arquivos editados',
+        search_one: '{{count}} pesquisa',
+        search_other: '{{count}} pesquisas',
+        search_many: '{{count}} pesquisas',
+        fetch_one: '{{count}} página acessada',
+        fetch_other: '{{count}} páginas acessadas',
+        fetch_many: '{{count}} páginas acessadas',
+        other_one: '{{count}} ferramenta usada',
+        other_other: '{{count}} ferramentas usadas',
+        other_many: '{{count}} ferramentas usadas',
+      },
+      kinds: {
+        think: 'Pensar',
+        execute: 'Executar',
+        read: 'Ler',
+        skill: 'Habilidade',
+        edit: 'Editar',
+        search: 'Pesquisar',
+        fetch: 'Acessar',
+        other: 'Ferramenta',
+      },
+      actions: {
+        write: 'Gravar',
+        create: 'Criar',
+        delete: 'Excluir',
+        move: 'Mover',
+      },
+      status: {
+        running: 'Em execução',
+        stopped: 'Interrompido',
+        interrupted: 'Interrompido inesperadamente',
+        noOutput: 'Sem saída',
+        exitCode: 'Código de saída {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} linha',
+        lines_other: '{{count}} linhas',
+        lines_many: '{{count}} linhas',
+        results_one: '{{count}} resultado',
+        results_other: '{{count}} resultados',
+        results_many: '{{count}} resultados',
+      },
       output: {
-        ...panelEnUS.chat.process.output,
         full: 'Ver saída completa',
         hideFull: 'Ocultar saída completa',
         truncated: 'A saída excedeu 64 KB e foi truncada.',
         unavailable: 'Não foi possível ler a saída salva.',
         loading: 'Carregando a saída salva…',
+        omitted: '… {{count}} linhas anteriores omitidas',
+        tail: '{{total}} linhas · exibindo as últimas {{shown}}',
+      },
+      input: 'Entrada',
+      result: 'Resultado',
+      subAgent: {
+        title: 'Subagente · {{task}}',
+        untitled: 'Subagente',
+        running: 'Trabalhando…',
+        done: 'Concluído',
+        failed: 'Falhou',
+        interrupted: 'Interrompido',
+        steps_one: '{{count}} etapa',
+        steps_other: '{{count}} etapas',
+        steps_many: '{{count}} etapas',
+      },
+      turn: {
+        cancelled: 'Interrompido',
+        failed: 'Falhou',
+        seconds_one: 'Levou {{count}} segundo',
+        seconds_other: 'Levou {{count}} segundos',
+        seconds_many: 'Levou {{count}} segundos',
+        minutes: 'Levou {{minutes}} min {{seconds}} s',
+        input: 'Entrada {{count}}',
+        cached: 'Cache {{count}}',
+        output: 'Saída {{count}}',
+      },
+      phase: {
+        waiting: 'Aguardando um ambiente de execução assumir a tarefa…',
+        preparing: 'Preparando o espaço de trabalho…',
+        starting: 'Iniciando o agente…',
+        thinking: 'Pensando…',
+      },
+      stages: {
+        waiting: 'Ambiente assume a tarefa',
+        preparing: 'Preparar espaço de trabalho',
+        starting: 'Iniciar agente',
+        thinking: 'Pensar',
       },
     },
-    review: withPluralForms(panelEnUS.chat.review, 'pt-BR'),
-    queue: withPluralForms(panelEnUS.chat.queue, 'pt-BR'),
-    code: withPluralForms(panelEnUS.chat.code, 'pt-BR'),
+    review: {
+      waiting: 'Aguardando sua aprovação · {{action}}',
+      actions: {
+        execute: 'Executar um comando',
+        edit: 'Alterar um arquivo',
+        read: 'Ler um arquivo',
+        other: 'Usar {{tool}}',
+      },
+      approved: 'Aprovado por você',
+      denied: 'Negado por você',
+      reason: 'Motivo: {{reason}}',
+    },
+    queue: {
+      queued: 'Na fila · será tratada após este turno',
+      withdrawn: 'Retirada',
+      unanswered: 'Sem resposta: o turno terminou antes',
+      withdraw: 'Retirar',
+      taken: 'O agente já recebeu a mensagem',
+    },
+    code: { copy: 'Copiar', copied: 'Copiado' },
     failure: {
       stepLimit:
         'Este turno foi pausado no limite de {{limit}} etapas. A conversa e os resultados das ferramentas foram mantidos.',
@@ -1685,18 +1782,15 @@ const ptBR: LocaleResource<typeof enUS> = {
       thinking: 'Pensando…',
       reading: 'Olhando para {{subject}}',
       working: 'Trabalhando em {{subject}}',
-      ...{
-        count_one: '{{count}} etapa',
-        count_other: '{{count}} etapas',
-        count_many: '{{count}} etapas',
-      },
+      count_one: '{{count}} etapa',
+      count_other: '{{count}} etapas',
+      count_many: '{{count}} etapas',
       title: 'Etapas',
       waiting: 'Aguardando um ambiente de execução assumir o trabalho…',
       starting: 'Iniciando…',
       started: 'O Agent está respondendo.',
       finished: 'O Agent terminou de responder.',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: 'Somente ambientes de execução pessoais',
       hint: 'Lista os Agents habilitados e diz por que nenhum deles pode responder agora. As respostas são executadas em um ambiente de execução: a primeira resposta espera que alguém a responda, geralmente alguns segundos.',
@@ -2029,9 +2123,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     saved: 'Agent de chat padrão salvo',
   },
   models: {
-    title: 'Modelos',
+    title: 'Serviços de modelos',
     description:
-      'Os serviços de modelos que os Chat Agents chamam e os modelos que cada um oferece: modelos de chat para Chat Agents, modelos de incorporação e reclassificação para pesquisa.',
+      'Gerencie os modelos de chat, embedding e reclassificação e os serviços que os oferecem.',
   },
   defaultModel: {
     title: 'Modelo de bate-papo padrão',
@@ -2067,11 +2161,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Não foi possível verificar quais já têm um agente; ao salvar, eles são ignorados.',
     },
     list: 'Serviços modelo',
-    columns: {
-      name: 'Nome',
-      provider: 'Tipo de provedor',
-      status: 'Status',
-    },
+    columns: { name: 'Nome', provider: 'Tipo de provedor', status: 'Status' },
     loadFailed: 'Não foi possível carregar os serviços do modelo',
     empty: {
       title: 'Nenhum serviço modelo ainda',
@@ -2111,7 +2201,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       deleted: '{{title}} excluído.',
     },
     connection: {
-      apiKey: 'Chave API',
+      apiKey: 'Chave de API',
       keyPlaceholder: 'Cole a chave API',
       baseUrl: 'URL base',
       baseUrlHint: 'Vazio usa o padrão do provedor, {{url}}.',
@@ -2180,11 +2270,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     search: 'Pesquisar por nome, host ou provedor',
   },
   prices: {
-    kinds: {
-      chat: 'Chat',
-      embedding: 'Embedding',
-      rerank: 'Reclassificação',
-    },
+    kinds: { chat: 'Chat', embedding: 'Embedding', rerank: 'Reclassificação' },
     service: {
       disabled: 'Desativado',
       deleted: 'Excluído',
@@ -2272,7 +2358,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     noAttachments: 'Não anexado em lugar nenhum.',
     title: 'Habilidades',
     description:
-      'Instruções reutilizáveis com arquivos de suporte. Anexe padrões de equipe globalmente ou a um projeto ou diretório de trabalho.',
+      'Gerencie as habilidades e defina as padrão de forma global, por projeto ou por diretório de trabalho.',
     new: 'Nova habilidade',
     newTitle: 'Nova habilidade',
     newDescription:
@@ -2488,8 +2574,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: 'Equipe de agentes',
-    businessSection: 'Equipe de agentes',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agentes e habilidades',
@@ -2538,20 +2624,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agentes',
         runners: 'Ambientes de execução',
-        prices: 'Preços dos modelos',
+        prices: 'Uso',
         services: 'Serviços modelo',
         skills: 'Habilidades',
-        mcp: 'Servidor MCP',
+        mcp: 'Acesso MCP',
       },
     },
     mcpSettings: {
       read: 'Ver configurações',
       manage: 'Gerenciar configurações',
     },
-    actions: {
-      read: 'Visualizar',
-      manage: 'Gerenciar',
-    },
+    actions: { read: 'Visualizar', manage: 'Gerenciar' },
     humanOnly: {
       servicesManage:
         'Gerenciar serviços de modelos grava chaves de provedores; só uma pessoa pode fazer isso.',
@@ -2572,9 +2655,9 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Veja ambientes de execução e tokens de registro; gerenciar ambientes de execução.',
       },
       prices: {
-        title: 'Preços dos modelos',
+        title: 'Uso',
         description:
-          'Veja os preços do modelo a partir dos quais os custos são estimados; mude-os.',
+          'Ver o uso de todas as execuções e os preços dos modelos usados para estimar os custos; alterar os preços.',
       },
       services: {
         title: 'Serviços modelo',
@@ -2663,20 +2746,163 @@ const ptBR: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} de {{pages}}',
     total: '{{count}} no total',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: 'Usar {{appName}} em um agente',
+    dialogTitle: 'Usar {{appName}} em um agente',
+    dialogDescription:
+      'Instale a CLI {{bin}} para que seu agente de programação local (Claude Code, Codex, T3 Code etc.) acesse {{appName}} com as suas permissões.',
+    unavailableDescription:
+      'Ainda não há um pacote distribuível da CLI {{bin}} nesta instância.',
+    unavailableTitle: 'O pacote da CLI do aplicativo ainda não foi gerado',
+    unavailableHint:
+      'Execute o comando de build abaixo para gerar o pacote universal da CLI {{bin}} em storage/runners/dist (ou vincule-o localmente durante o desenvolvimento). Os builds de produção fazem isso automaticamente.',
+    buildUniversalLabel: 'Gerar localmente um pacote distribuível da CLI',
+    linkLocalLabel: 'Ou vincular a CLI localmente para desenvolvimento',
+    prerequisites:
+      'Requer Node.js 24 ou superior. O token de download temporário vale por 30 minutos (até {{maxDownloads}} downloads).',
+    regenerateToken: 'Gerar novo token',
+    mintingToken: 'Gerando o token de download temporário…',
+    tokenError: 'Não foi possível gerar o token de download da CLI.',
+    tabs: { agent: 'Prompt para o agente', manual: 'Configuração manual' },
+    agentTabHint:
+      'Cole este prompt no Claude Code, Codex ou T3 Code para instalar a CLI, vincular as habilidades e entrar:',
+    promptIntro:
+      'Configure a CLI do {{appName}} (`{{bin}}`) nesta máquina para trabalhar com o {{appName}} em {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Verifique se o Node.js 24 ou superior está instalado (no Windows, execute dentro do WSL).',
+      install:
+        'Instale a CLI com este token de download de curta duração (trate o token como segredo e não o repita na resposta):\n{{installCommand}}',
+      skills:
+        'Instale as habilidades incluídas na CLI com `{{bin}} skills install`.',
+      login:
+        'Execute `{{loginCommand}}` e me passe o link de verificação e o código para eu aprovar no navegador.',
+      verify:
+        'Termine com `{{bin}} whoami` e `{{bin}} --help` para confirmar a conexão.',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: 'No Windows, execute estes comandos dentro do WSL Ubuntu.',
+    steps: {
+      install: 'Instale a CLI',
+      login: 'Entre pelo navegador',
+      apiKeyHint:
+        'Em ambientes sem interface ou de CI, você também pode autenticar com uma chave de API ({{prefix}}_API_KEY):',
+      skills: 'Instale as habilidades de agente incluídas',
+      verify: 'Verifique a sessão e liste os comandos',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'Acesso MCP',
+    menu: 'MCP',
+    description:
+      'Disponibiliza as APIs de negócio deste aplicativo para clientes de IA externos pelo protocolo padrão MCP. A autenticação da conta, as permissões da função e as regras por linha continuam valendo.',
+    status: {
+      enabled: 'Ativado',
+      disabled: 'Desativado',
+      readOnly: 'Somente leitura',
+    },
     readOnlyAccess:
       'Você tem a permissão “Ver configurações”. Para alterar a configuração do MCP, é preciso ter “Gerenciar configurações”.',
+    storeDisabled:
+      'O armazenamento de configurações está desativado; por isso, estas configurações vêm da implantação e não podem ser alteradas aqui.',
+    loadFailed: 'Não foi possível carregar as configurações de acesso MCP',
+    enable: {
+      title: 'Ativar o acesso MCP',
+      description:
+        'Enquanto estiver desativado, o endpoint {{path}} responde com 404. Você pode escolher os módulos abaixo antes de ativar.',
+    },
+    readOnly: {
+      title: 'Somente operações de leitura',
+      description:
+        'Quando ativado, os clientes MCP só podem ler dados; não podem gravar nem alterar estados.',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'Endpoint MCP',
       description:
         'Conecte-se com uma chave de API. Membros e chaves restritas precisam da permissão de negócio “Usar MCP”.',
+      copy: 'Copiar endpoint',
+      copied: 'Endpoint copiado',
+      guide: 'Guia de configuração',
+    },
+    metaTools: 'Metaferramentas integradas:',
+    excludedNote:
+      'As ações que só uma pessoa pode realizar, ou que a linha de comando não pode chamar, nunca são oferecidas pelo MCP.',
+    modules: {
+      title: 'Acesso aos módulos',
+      description:
+        'Defina quais módulos estão abertos. Uma ação só fica disponível quando quem chama e a chave de API têm permissão.',
+      open: '{{open}} de {{total}} módulos abertos',
+      readOnlyBanner:
+        '“Somente operações de leitura” está ativado: o número de ações de cada módulo abaixo não inclui as de gravação.',
+      search: 'Pesquisar módulos por nome ou ID…',
+      clearSearch: 'Limpar pesquisa',
+      business: 'Módulos de negócio',
+      system: 'Módulos de sistema e administração',
+      groupOpen: '{{open}} de {{total}} abertos',
+      blocked: 'Bloqueado',
+      actionCount: '{{count}} disponíveis',
+      viewActions: 'Ver ações',
+      hideActions: 'Ocultar ações',
+      noMatch: 'Nenhum módulo corresponde.',
+      empty: 'Nenhum módulo oferece ações ainda.',
+      read: 'LEITURA',
+      write: 'GRAVAÇÃO',
+    },
+    securityHint:
+      'Dica de segurança: para restringir ainda mais um cliente externo (por exemplo, ver tickets, mas não alterá-los), emita para ele, em “Chaves de API”, uma chave restrita com o mínimo de permissões.',
+    unsaved: {
+      badge: 'Não salvo',
+      message: 'As configurações de acesso MCP têm alterações não salvas',
+      reset: 'Redefinir',
+      save: 'Salvar',
+      saved: 'Salvo; a alteração já está em vigor.',
+      conflict:
+        'Outra pessoa alterou a configuração enquanto isso. As configurações mais recentes estão sendo exibidas; faça sua alteração novamente.',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: 'Usar em um cliente MCP',
+      title: 'Usar {{appName}} em um cliente MCP',
+      description:
+        'Conecte este aplicativo a um cliente de IA externo com sua chave de API; ele só acessa o que as permissões da sua função e o escopo da chave permitem.',
+      disabledTitle: 'O acesso MCP não está ativado',
+      disabledDescription:
+        'Este aplicativo ainda não ativou o acesso MCP. Depois de ativado, clientes externos se conectam pelo endpoint padrão Streamable HTTP.',
+      later: 'Mais tarde',
+      enableNow: 'Ativar o acesso MCP agora',
+      enabled: 'Acesso MCP ativado',
+      step1: 'Endpoint MCP',
+      readOnlyBadge: 'Somente chamadas de leitura',
+      step2: 'Prepare uma chave de API',
       step2Hint:
         'Crie uma chave de API restrita com “Usar MCP” e apenas as ações necessárias para o cliente.',
+      manageKeys: 'Gerenciar chaves de API',
+      step3: 'Configuração do cliente',
+      copySnippet: 'Copiar configuração',
+      snippetCopied: 'Configuração copiada',
+      copyPrompt: 'Copiar prompt',
+      promptCopied: 'Prompt copiado',
+      tools: 'Ferramentas disponíveis após a conexão:',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Prompt genérico',
+      },
+      snippets: {
+        claudeCodeCli:
+          '# Opção 1: adicionar pela linha de comando (recomendado)',
+        claudeCodeFile: '# Opção 2: gravar no .mcp.json do projeto',
+        cursor:
+          '// Grave em .cursor/mcp.json (projeto) ou ~/.cursor/mcp.json (global)',
+        keyEnv: '# Guarde a chave de API na variável de ambiente {{env}}',
+        codexCli: '# Opção 1: adicionar pela linha de comando',
+        codexFile: '# Opção 2: gravar em ~/.codex/config.toml',
+        opencodeFile:
+          '# Grave em opencode.json (projeto) ou ~/.config/opencode/opencode.json (global)',
+        prompt:
+          'Add this NocoBase application as an MCP server in your user-level (personal) configuration, so you can use its tools:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, stateless; no OAuth)\n- URL: {{url}}\n- Authentication: every request sends the header "Authorization: Bearer {{key}}"\n\nSteps:\n1. Follow your own documentation for adding a remote MCP server and write the configuration above to your user-level configuration file, never to a file in a shared project or repository. Keep {{key}} exactly as written.\n2. Tell me the full path of the file you changed, the field that holds the header, and that I should replace {{key}} there with my own API key.\n3. Never ask me for the API key in the chat, and never print or repeat it.\n4. Wait until I tell you I have filled it in. Then reload the configuration if your client needs it, connect and list the server\'s tools to confirm it works: you should see list_modules, list_actions and invoke_action.',
+      },
     },
   },
 };

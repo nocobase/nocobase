@@ -21,8 +21,8 @@ const esES: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Equipo de agentes',
-    businessSection: 'Equipo de agentes',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agentes y habilidades',
@@ -71,20 +71,17 @@ const esES: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agentes',
         runners: 'Entornos de ejecución',
-        prices: 'Precios de los modelos',
+        prices: 'Uso',
         services: 'Servicios modelo',
         skills: 'Habilidades',
-        mcp: 'Servidor MCP',
+        mcp: 'Acceso MCP',
       },
     },
     mcpSettings: {
       read: 'Ver configuración',
       manage: 'Administrar configuración',
     },
-    actions: {
-      read: 'Ver',
-      manage: 'Administrar',
-    },
+    actions: { read: 'Ver', manage: 'Administrar' },
     humanOnly: {
       servicesManage:
         'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
@@ -105,9 +102,9 @@ const esES: LocaleResource<typeof enUS> = {
           'Ver entornos de ejecución y tokens de registro; gestionar entornos de ejecución.',
       },
       prices: {
-        title: 'Precios de los modelos',
+        title: 'Uso',
         description:
-          'Véase el modelo a partir del cual se estiman los precios; cambiarlos.',
+          'Ver el uso de todas las ejecuciones y los precios de los modelos con los que se estiman los costes; cambiar los precios.',
       },
       services: {
         title: 'Servicios modelo',
