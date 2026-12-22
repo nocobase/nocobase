@@ -147,19 +147,17 @@ export function ConfigurationHealth({
                 )}
               </span>
             )}
-            <code className='text-xs break-all text-muted-foreground'>
-              {[
-                ...(grant.resource
-                  ? [
-                      `${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''}`,
-                    ]
-                  : []),
-                // The sentence above says all there is to an operation that is gone; the others name a detail.
-                ...(grant.code === 'UNKNOWN_ACTION'
-                  ? []
-                  : [grantProblemText(grant.problem, grant.reason, t)]),
-              ].join(' · ')}
-            </code>
+            {/* The sentence above says all there is to an operation that is gone; the others name a detail. */}
+            {grant.code !== 'UNKNOWN_ACTION' && (
+              <span className='text-xs break-words text-muted-foreground'>
+                {grantProblemText(grant.problem, grant.reason, t)}
+              </span>
+            )}
+            {grant.resource && (
+              <code className='text-xs break-all text-muted-foreground'>
+                {`${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''}`}
+              </code>
+            )}
           </li>
         ))}
       </HealthSection>
