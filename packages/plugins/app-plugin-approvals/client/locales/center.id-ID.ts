@@ -272,7 +272,7 @@ const centerIdID: LocaleResource<typeof center> = {
     current: 'Langkah saat ini',
     record: 'Catatan bisnis',
     submitted: 'Dikirim',
-    ended: 'Berakhir',
+    ended: 'Selesai',
   },
   done: 'Berhasil: {{action}}',
   op: {

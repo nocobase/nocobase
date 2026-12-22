@@ -12,7 +12,7 @@ const esES: ApprovalFlowsResource = {
     search: 'Buscar aprobaciones',
     noMatches: 'Ninguna aprobación coincide',
     subjects: 'Aprobaciones en {{name}}',
-    summary: 'Página {{page}} de {{pages}}, {{total}} solicitudes',
+    summary: 'Página {{page}} de {{pages}}, solicitudes: {{total}}',
   }),
   ...accessEsES,
   ...notificationsEsES,

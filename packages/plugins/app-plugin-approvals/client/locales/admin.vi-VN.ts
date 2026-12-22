@@ -22,7 +22,7 @@ const adminViVN: LocaleResource<typeof admin> = {
     deniedHint: 'Thẻ Quy trình cần quyền “Xem quy trình phê duyệt”.',
     flowSwitch: 'Bật {{name}}',
     all: 'Tất cả',
-    search: 'Tìm theo tên, khóa hoặc mô tả',
+    search: 'Tìm theo tên, mã hoặc mô tả',
     failed: 'Không tải được danh sách phê duyệt',
     empty: 'Chưa có phê duyệt nào',
     emptyHint: 'Tạo phê duyệt, xác định các trường và bật một phiên bản.',
@@ -170,19 +170,19 @@ const adminViVN: LocaleResource<typeof admin> = {
     viewField: 'Xem {{name}}',
     customFormFields: 'Tất cả trường trong mô hình ({{count}})',
     editorHint: 'Đặt ràng buộc dữ liệu, nhãn và cách hiển thị của trường này.',
-    key: 'Khóa trường',
+    key: 'Mã trường',
     type: 'Kiểu JSON Schema',
     anyType: 'Mọi kiểu JSON',
     inferredWidget: 'Tự động ({{widget}})',
     columns: 'Cột của bảng con',
-    columnName: 'Khóa cột',
+    columnName: 'Mã cột',
     addColumn: 'Thêm cột',
     enumValues: 'Giá trị được phép (mảng JSON)',
     optionText: 'Nhãn cho {{value}}',
     translations: 'Nhãn và bản dịch',
     translationFilled: 'Đã điền {{filled}}/{{total}}',
     badKey:
-      'Nhập khóa duy nhất, tối đa 63 ký tự gồm chữ cái, chữ số và dấu gạch dưới, bắt đầu bằng chữ cái.',
+      'Nhập mã duy nhất, tối đa 63 ký tự gồm chữ cái, chữ số và dấu gạch dưới, bắt đầu bằng chữ cái.',
     badJson:
       'Nhập giá trị mặc định JSON hợp lệ và một mảng JSON không rỗng cho các giá trị được phép.',
     closeTitle: 'Đóng {{name}} mà không lưu?',
@@ -209,12 +209,12 @@ const adminViVN: LocaleResource<typeof admin> = {
     toTranslate_one: 'Chưa dịch {{count}}',
     toTranslate_other: 'Chưa dịch {{count}}',
     reviewHint_one:
-      'Tên hoặc thành phần nhập của {{count}} trường được suy ra từ khóa; hãy xác nhận để chốt.',
+      'Tên hoặc thành phần nhập của {{count}} trường được suy ra từ mã trường; hãy xác nhận để chốt.',
     reviewHint_other:
-      'Tên hoặc thành phần nhập của {{count}} trường được suy ra từ khóa; hãy xác nhận để chốt.',
+      'Tên hoặc thành phần nhập của {{count}} trường được suy ra từ mã trường; hãy xác nhận để chốt.',
     agent: 'Hoàn thiện bằng tác nhân',
     agentAsk:
-      'Hãy hoàn thiện cách hiển thị trường của phê duyệt này: viết tên và nội dung tùy chọn bằng từng ngôn ngữ cho các trường cần xác nhận hoặc cần dịch, đồng thời chọn thành phần nhập theo ý nghĩa của từng trường.',
+      'Hãy hoàn thiện cách hiển thị trường của phê duyệt này: viết tên và nhãn lựa chọn bằng từng ngôn ngữ cho các trường cần xác nhận hoặc cần dịch, đồng thời chọn thành phần nhập theo ý nghĩa của từng trường.',
     confirmAll: 'Xác nhận tất cả',
     review: 'Cần xác nhận',
     missingCount_one: 'Thiếu {{count}} ngôn ngữ',
@@ -230,11 +230,11 @@ const adminViVN: LocaleResource<typeof admin> = {
     footnote: 'Chọn một trường để sửa cách hiển thị hoặc bản dịch.',
     names: 'Tên',
     sourceHint: {
-      locale: 'Từ khóa ngôn ngữ {{key}}.',
+      locale: 'Lấy từ mã ngôn ngữ {{key}}.',
       collection: 'Từ tiêu đề trường của bảng; tên nhập tại đây sẽ thay thế.',
       comment:
         'Từ chú thích cột trong cơ sở dữ liệu; tên nhập tại đây sẽ thay thế.',
-      name: 'Suy ra từ khóa trường {{name}}; hãy xác nhận hoặc viết lại.',
+      name: 'Suy ra từ mã trường {{name}}; hãy xác nhận hoặc viết lại.',
     },
     source: {
       locale: 'Tệp ngôn ngữ',
@@ -266,10 +266,10 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Chỉ gồm các thành phần nhập mà trường {{type}} dùng được; mục đầu tiên là kết quả suy ra.',
     decimals: 'Số chữ số thập phân',
     currency: 'Đơn vị tiền tệ',
-    options: 'Nội dung tùy chọn',
+    options: 'Nhãn lựa chọn',
     value: 'Giá trị',
     optionsHint:
-      'Được ghi vào khóa ngôn ngữ {{key}}; tùy chọn chưa có nội dung sẽ hiển thị giá trị.',
+      'Được ghi vào mã ngôn ngữ {{key}}; lựa chọn chưa có nhãn sẽ hiển thị giá trị.',
     help: 'Văn bản trợ giúp',
     helpHint: 'Hiển thị dưới ô nhập khi trường có thể điền.',
     preview: 'Xem trước',
@@ -437,7 +437,7 @@ const adminViVN: LocaleResource<typeof admin> = {
     },
     deleteConfirm:
       'Nếu thư mục phê duyệt vẫn còn trong Git, hệ thống sẽ nhập lại khi khởi động lần tới. Các phiên bản và cài đặt của nó sẽ bị xóa. Nhập {{key}} để xác nhận.',
-    deleteTyped: 'Khóa của phê duyệt',
+    deleteTyped: 'Mã của phê duyệt',
     deleted: 'Đã xóa phê duyệt',
     collectionRefresh: 'Làm mới các trường',
     collectionStructure:
@@ -445,7 +445,7 @@ const adminViVN: LocaleResource<typeof admin> = {
   },
   review: {
     switch: 'Chuyển phiên bản',
-    conflictBadge: 'Xem lại xung đột khi di chuyển',
+    conflictBadge: 'Xem lại xung đột di trú dữ liệu',
     problemReason: {
       summaryTooMany:
         'Phần tóm tắt có {{count}} trường; thẻ phê duyệt chỉ hiển thị {{max}} trường đầu tiên.',
@@ -553,11 +553,11 @@ const adminViVN: LocaleResource<typeof admin> = {
         status: 'Trạng thái phê duyệt',
       },
       approval: {
-        key: 'Khóa của phê duyệt',
+        key: 'Mã của phê duyệt',
         name: 'Tên phê duyệt',
       },
       node: {
-        key: 'Khóa bước',
+        key: 'Mã bước',
         name: 'Tên bước',
       },
       applicant: {

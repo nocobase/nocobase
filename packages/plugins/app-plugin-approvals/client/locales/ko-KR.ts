@@ -17,7 +17,7 @@ const koKR: ApprovalFlowsResource = {
   ...accessKoKR,
   ...notificationsKoKR,
   delivery: {
-    pending: '활성화한 적 없음',
+    pending: '활성화 이력 없음',
     unpublished: 'V{{no}} 게시 안 됨',
   },
   nav: {

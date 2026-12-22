@@ -13,8 +13,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
     refKey: 'Définir la clé de référence',
   },
   status: {
-    enabled: 'Activé',
-    disabled: 'Désactivé',
+    enabled: 'Activée',
+    disabled: 'Désactivée',
   },
   list: {
     open: 'Ouvrir',
@@ -621,7 +621,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     sampleComment: 'Merci de vérifier les détails.',
     invalid: 'Vérifiez {{file}} dans la vue du code.',
     missingTranslation:
-      'Pas encore de traduction en {{language}}. Les destinataires qui lisent le {{language}} reçoivent le texte en {{source}} affiché ici ; modifiez-le pour le traduire.',
+      'Pas encore de traduction en {{language}}. Les destinataires dont la langue est {{language}} reçoivent le texte en {{source}} affiché ici ; modifiez-le pour le traduire.',
     inheritedFile:
       'Les valeurs par défaut de l’approbation héritent des modèles de l’application.',
     recipients: {

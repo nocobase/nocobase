@@ -32,7 +32,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     status: '현재 상태',
     draftVersion: 'V{{no}} 초안',
     subtitle:
-      '결재 프로세스를 설계하고 버전을 관리하며, 멈춘 결재를 해결합니다',
+      '결재 프로세스를 설계하고 버전을 관리하며, 진행이 멈춘 결재를 처리합니다',
     version: '버전',
     unpublishedHint: '버전을 활성화해야 기안할 수 있습니다',
     draftPending_one: '초안 버전 {{count}}개',
@@ -260,7 +260,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
       json: 'JSON 편집기',
       file: '단일 파일 업로드',
       files: '여러 파일 업로드',
-      subtable: '행 테이블',
+      subtable: '하위 테이블',
     },
     widgetHint:
       '{{type}} 필드에 사용할 수 있는 입력 방식만 표시됩니다. 첫 번째가 추정된 방식입니다.',
@@ -391,7 +391,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     fieldCount_one: '필드 {{count}}개',
     fieldCount_other: '필드 {{count}}개',
     exportHint:
-      '결재 정의를 담은 zip 파일입니다. 현재 환경의 담당자 정보는 포함되지 않습니다.',
+      '결재 정의를 담은 ZIP 파일입니다. 현재 환경의 담당자 정보는 포함되지 않습니다.',
     exportCurrent: 'V{{no}}(사용 중)',
     deleteBlocked_one:
       '결재 문서가 {{count}}건 있어 삭제할 수 없습니다. 대신 비활성화하세요.',
@@ -432,7 +432,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
       go: '설정하기',
     },
     deleteConfirm:
-      '결재 프로세스 디렉터리가 Git에 남아 있으면 다음에 시작할 때 다시 가져옵니다. 모든 버전과 설정이 삭제됩니다. 계속하려면 {{key}} 키를 입력하세요.',
+      '이 결재 프로세스의 모든 버전과 설정이 삭제됩니다. 단, 결재 프로세스 디렉터리가 Git에 남아 있으면 다음에 시작할 때 다시 가져옵니다. 계속하려면 {{key}} 키를 입력하세요.',
     deleteTyped: '결재 프로세스 키',
     deleted: '결재 프로세스를 삭제했습니다',
     collectionRefresh: '필드 새로 고침',
@@ -526,7 +526,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     useApprovalChannels: '결재 프로세스의 채널 설정 사용',
     template: '알림 템플릿',
     customTemplate: '사용자 지정',
-    approvalTemplate: '결재 템플릿',
+    approvalTemplate: '결재 프로세스 템플릿',
     copyTo: '다른 채널로 복사',
     builtin: '기본 제공 템플릿',
     originHint:
@@ -582,8 +582,8 @@ const adminKoKR: LocaleResource<typeof admin> = {
     sampleNode: '단계: {{node}}',
     plainTextEmail: '일반 텍스트 이메일',
     sampleRef: '번호 {{ref}}',
-    emailChannelNote: '실제 모양은 이메일 채널에 따라 다릅니다',
-    sample: '예시 신청서',
+    emailChannelNote: '실제 표시 형식은 이메일 채널에 따라 다릅니다',
+    sample: '예시 문서',
     samplePerson: '김민수',
     sampleComment: '세부 내용을 확인해 주세요.',
     invalid: '코드 보기에서 {{file}} 파일을 확인하세요.',

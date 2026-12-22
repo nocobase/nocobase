@@ -276,7 +276,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     current: 'Aktueller Schritt',
     record: 'Geschäftsdatensatz',
     submitted: 'Eingereicht',
-    ended: 'Beendet',
+    ended: 'Abgeschlossen',
   },
   done: 'Ausgeführt: {{action}}',
   op: {
@@ -392,7 +392,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'Der Agent kann die aktive Version nicht bearbeiten. Kopieren Sie sie, wechseln Sie die Version oder deaktivieren Sie die Genehmigung.',
     VERSION_FROZEN:
-      'Diese Version ist eingefroren. Kopieren Sie sie, um sie weiter zu bearbeiten.',
+      'Diese Version ist gesperrt. Erstellen Sie eine Kopie, um sie weiter zu bearbeiten.',
     rebuildApproval:
       'Stellen Sie diesen Genehmigungsablauf im Repository wieder her und erstellen Sie die Anwendung neu, bevor Sie diese Version aktivieren.',
     DEFINITION_INVALID:

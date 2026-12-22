@@ -350,7 +350,7 @@ const centerRuRU: LocaleResource<typeof center> = {
   picker: {
     namesakeNotice:
       'Есть ещё один активный пользователь с именем {{name}}. Прежде чем продолжить, убедитесь, что выбран нужный человек.',
-    namesakeTag: 'Есть тёзка',
+    namesakeTag: 'Полный тёзка',
     typeToSearch: 'Введите имя для поиска',
     selectAll: 'Добавить все записи',
     scopeChanged:

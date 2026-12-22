@@ -43,7 +43,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   listHint: 'Veja juntas as pessoas e as permissões de campo de cada etapa',
   counts: '{{handling}} etapas de tratamento, {{branches}} condições',
   systemSteps:
-    'Devolvida ao solicitante, a solicitação entra em “Revisar” e recomeça do início ao ser reenviada; rejeitada, ela termina imediatamente. As etapas do sistema têm permissões de campos próprias.',
+    'Devolvida ao solicitante, a solicitação entra em “Ajustar” e recomeça do início ao ser reenviada; rejeitada, ela termina imediatamente. As etapas do sistema têm permissões de campos próprias.',
   settings: {
     rules: 'Regras da aprovação inteira',
     withdraw: 'Retirada',
@@ -68,7 +68,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
     reject: 'Permitir rejeitar',
     rejectHint: 'Uma aprovação rejeitada termina.',
     return: 'Permitir devolver',
-    returnHint: 'Devolver para alteração',
+    returnHint: 'Devolver para ajustes',
     return_applicant: 'Para o solicitante',
     return_previous: 'Para a etapa de tratamento anterior',
     return_visited: 'Para qualquer etapa já percorrida',

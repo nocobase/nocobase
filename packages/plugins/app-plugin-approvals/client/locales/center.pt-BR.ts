@@ -142,7 +142,7 @@ const centerPtBR: LocaleResource<typeof center> = {
   },
   taskStatus: {
     waiting: 'aguardando',
-    pending: 'precisa agir',
+    pending: 'pendente',
     unassigned: 'sem pessoa designada',
     approved: 'aprovou',
     rejected: 'rejeitou',
@@ -199,7 +199,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     end: 'Fim',
     ccTo: 'cópia para {{people}}',
     applicant: 'Solicitante',
-    editing: 'Em alteração',
+    editing: 'Em ajuste',
     editingHint: 'Aguardando o solicitante ajustar e reenviar',
   },
   wait: {
@@ -235,7 +235,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     handle: 'Sua ação',
     handleHint:
       'Você é a pessoa designada em “{{node}}”. Os campos editáveis são os que esta etapa preenche ou altera.',
-    resubmit: 'Alterar e reenviar',
+    resubmit: 'Ajustar e reenviar',
     returnedBy: '{{name}} devolveu: {{comment}}',
     content: 'Conteúdo',
     myTask: 'Minha tarefa',

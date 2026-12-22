@@ -11,7 +11,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     zoomReset: 'Réinitialiser le zoom',
     fit: 'Ajuster',
     applicant: 'Demandeur',
-    initiators: 'Qui peut lancer :',
+    initiators: 'Qui peut la lancer :',
     ccTo: 'Envoyé à',
     approvers: 'Approbateurs',
     handlers: 'Personnes chargées',

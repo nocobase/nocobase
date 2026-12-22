@@ -12,7 +12,7 @@ const frFR: ApprovalFlowsResource = {
     search: 'Rechercher une approbation',
     noMatches: 'Aucune approbation correspondante',
     subjects: 'Approbations de {{name}}',
-    summary: 'Page {{page}} sur {{pages}}, {{total}} approbations',
+    summary: 'Page {{page}} sur {{pages}}, demandes : {{total}}',
   }),
   ...accessFrFR,
   ...notificationsFrFR,

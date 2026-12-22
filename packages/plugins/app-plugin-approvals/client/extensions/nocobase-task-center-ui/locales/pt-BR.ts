@@ -24,14 +24,14 @@ const ptBR: TaskCenterUiLocale = {
     },
     time: {
       received: 'Recebida {{time}}',
-      closed: 'Encerrada {{time}}',
+      closed: 'Concluída {{time}}',
     },
     selection: {
       select: 'Selecionar “{{name}}”',
       lockedTask:
-        '“{{name}}” não está disponível: {{type}} está em seleção, e só é possível selecionar juntas tarefas do mesmo tipo',
+        '“{{name}}” não está disponível: há tarefas de {{type}} selecionadas; só é possível selecionar tarefas do mesmo tipo ao mesmo tempo',
       otherType:
-        '{{type}} está em seleção; só é possível selecionar juntas tarefas do mesmo tipo',
+        'Há tarefas de {{type}} selecionadas; só é possível selecionar tarefas do mesmo tipo ao mesmo tempo',
       unsupportedTask: '“{{name}}” não tem ações em lote',
       unsupported: 'Tarefas deste tipo são tratadas uma a uma',
     },

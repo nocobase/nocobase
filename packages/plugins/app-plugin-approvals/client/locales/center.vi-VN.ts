@@ -32,7 +32,7 @@ const centerViVN: LocaleResource<typeof center> = {
     done: 'Các yêu cầu bạn đã phê duyệt, từ chối, trả lại hoặc hoàn thành sẽ xuất hiện ở đây.',
     mine: 'Các yêu cầu bạn gửi và bản nháp của bạn sẽ xuất hiện ở đây.',
     cc: 'Các yêu cầu được đồng gửi cho bạn sẽ xuất hiện ở đây.',
-    filtered: 'Hãy thử phê duyệt khác hoặc xóa tìm kiếm.',
+    filtered: 'Hãy thử chọn loại phê duyệt khác hoặc xóa tìm kiếm.',
   },
   statusTabs: {
     unread: 'Chưa đọc',
@@ -350,7 +350,7 @@ const centerViVN: LocaleResource<typeof center> = {
     useNewValues: 'Dùng giá trị bản ghi mới',
     recordsFailed: 'Không thể tải bản ghi.',
     chooseRecord: 'Chọn bản ghi',
-    recordKey: 'Khóa bản ghi',
+    recordKey: 'Mã bản ghi',
     findRecord: 'Tìm',
     noRecords: 'Không tìm thấy bản ghi',
     search: 'Tìm theo tên',
@@ -391,7 +391,7 @@ const centerViVN: LocaleResource<typeof center> = {
     HAS_DOCUMENTS:
       'Không thể xóa phiên bản này vì đang có yêu cầu phê duyệt sử dụng.',
     DRAFT_HAS_CONFLICTS:
-      'Xem và xác nhận các xung đột khi di chuyển trong phần chẩn đoán của phiên bản.',
+      'Xem và xác nhận các xung đột di trú dữ liệu (migration) trong phần chẩn đoán của phiên bản.',
     DOCUMENT_CHANGED:
       'Yêu cầu phê duyệt đã được cập nhật. Hãy làm mới trước khi tiếp tục.',
     DOCUMENT_NOT_FOUND: 'Yêu cầu phê duyệt không tồn tại hoặc đã bị xóa.',
@@ -416,7 +416,7 @@ const centerViVN: LocaleResource<typeof center> = {
     FIELD_NOT_WRITABLE:
       'Có trường đã sửa nhưng không được phép sửa ở bước này.',
     FIELD_REQUIRED: 'Hãy điền tất cả các trường bắt buộc.',
-    INVALID_RETURN_TARGET: 'Không thể trả lại bước đã chọn.',
+    INVALID_RETURN_TARGET: 'Không thể trả lại về bước đã chọn.',
     INVALID_ASSIGNEE: 'Không thể giao cho người dùng đã chọn.',
     ASSIGNEE_LIMIT: 'Mỗi bước có tối đa 500 người xử lý.',
     ASSIGNEE_UNAVAILABLE: 'Người dùng đã chọn hiện không khả dụng.',

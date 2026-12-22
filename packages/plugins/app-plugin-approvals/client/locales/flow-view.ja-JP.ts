@@ -46,7 +46,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
   modes: {
     any: 'いずれか1人',
     all: '全員',
-    seq: '全員が順番に承認',
+    seq: '全員が順番に対応',
   },
   tags: {
     draft: '下書き保存可',
@@ -65,7 +65,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
   notifications: {
     title: '通知',
     description:
-      '誰に何を通知するかと、使用するチャネルを確認できます。チャネルは、アプリケーションで設定されている場合に使われます。',
+      '通知の対象と内容、使用するチャネルを確認できます。アプリケーションで設定済みのチャネルが使用されます。',
     event: 'イベント',
     recipients: '受信者',
     channels: 'チャネル',

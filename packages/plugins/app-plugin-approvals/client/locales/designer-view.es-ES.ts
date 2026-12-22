@@ -42,7 +42,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   listHint: 'Consulta juntas las personas y los permisos de campo de cada paso',
   counts: '{{handling}} pasos de gestión, {{branches}} condiciones',
   systemSteps:
-    'Si se devuelve al solicitante, la solicitud pasa a «Revisar» y vuelve a empezar desde el principio al reenviarla; si se rechaza, termina de inmediato. Los pasos del sistema tienen sus propios permisos de campo.',
+    'Si se devuelve al solicitante, la solicitud pasa a «Corregir» y vuelve a empezar desde el principio al reenviarla; si se rechaza, termina de inmediato. Los pasos del sistema tienen sus propios permisos de campo.',
   settings: {
     rules: 'Reglas de toda la aprobación',
     withdraw: 'Retirar',

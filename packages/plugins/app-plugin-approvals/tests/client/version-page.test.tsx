@@ -644,7 +644,7 @@ describe('community version page', () => {
     ).toBeVisible();
     for (const [language, sample, person] of [
       ['ja-JP', '申請のサンプル', '佐藤'],
-      ['ko-KR', '예시 신청서', '김민수'],
+      ['ko-KR', '예시 문서', '김민수'],
       ['ru-RU', 'Пример заявки', 'Алексей'],
     ] as const) {
       fireEvent.click(screen.getByRole('button', { name: 'Language' }));

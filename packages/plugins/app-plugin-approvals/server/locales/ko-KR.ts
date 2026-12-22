@@ -22,7 +22,7 @@ const koKR: ApprovalFlowsResource = {
     FIELD_OUT_OF_SCOPE: '선택할 수 있는 범위의 활성 사용자를 선택해 주세요.',
     UNAVAILABLE: '연결된 레코드가 없거나 볼 권한이 없습니다.',
     NOT_WRITABLE: '여기서는 이 필드를 변경할 수 없습니다.',
-    COLUMNS_UNREADABLE: '이 필드에 필요한 열 중 볼 권한이 없는 열이 있습니다.',
+    COLUMNS_UNREADABLE: '이 필드에 필요한 일부 열을 볼 권한이 없습니다.',
   },
 };
 

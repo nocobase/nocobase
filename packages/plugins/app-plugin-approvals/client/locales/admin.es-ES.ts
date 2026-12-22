@@ -618,7 +618,7 @@ const adminEsES: LocaleResource<typeof admin> = {
     sampleComment: 'Revisa los detalles.',
     invalid: 'Revisa {{file}} en la vista de código.',
     missingTranslation:
-      'Aún no hay traducción al {{language}}. Quienes leen {{language}} reciben el texto en {{source}} que se muestra aquí; edítalo para traducirlo.',
+      'Aún no hay traducción para {{language}}. Quienes usan {{language}} reciben el texto en {{source}} que se muestra aquí; edítalo para traducirlo.',
     inheritedFile:
       'Los valores predeterminados de la aprobación heredan las plantillas de la aplicación.',
     recipients: {

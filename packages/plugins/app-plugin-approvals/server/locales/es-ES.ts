@@ -8,8 +8,8 @@ const esES: ApprovalFlowsResource = {
   validation: {
     MAX_LENGTH: 'Introduce como máximo {{limit}} caracteres.',
     MIN_LENGTH: 'Introduce al menos {{limit}} caracteres.',
-    MAXIMUM: 'Introduce un valor no mayor que {{limit}}.',
-    MINIMUM: 'Introduce un valor no menor que {{limit}}.',
+    MAXIMUM: 'Introduce un valor menor o igual que {{limit}}.',
+    MINIMUM: 'Introduce un valor mayor o igual que {{limit}}.',
     EXCLUSIVE_MAXIMUM: 'Introduce un valor menor que {{limit}}.',
     EXCLUSIVE_MINIMUM: 'Introduce un valor mayor que {{limit}}.',
     MAX_ITEMS: 'Elige como máximo {{limit}} elementos.',

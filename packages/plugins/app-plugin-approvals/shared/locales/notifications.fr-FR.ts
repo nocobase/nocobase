@@ -13,7 +13,7 @@ const notificationsFrFR: LocaleResource<typeof notificationsEnUS> = {
     },
     cc: {
       name: 'Copies d’approbation',
-      trigger: 'Une demande d’approbation vous est mise en copie.',
+      trigger: 'Vous êtes mis en copie d’une demande d’approbation.',
     },
     result: {
       name: 'Résultats d’approbation',

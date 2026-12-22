@@ -41,7 +41,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     publishedSame: 'Dibuat {{time}}',
     uiBrokenLong: 'Antarmuka kustom gagal dimuat',
     missingPeopleLong:
-      'V{{no}} belum lengkap orangnya dan tidak dapat diaktifkan',
+      'Penanggung jawab pada V{{no}} belum lengkap sehingga tidak dapat diaktifkan',
     noInitiators: 'Tidak ada yang dapat memulai',
     noMatches: 'Tidak ada persetujuan yang cocok',
     clearFilters: 'Hapus filter',
@@ -368,7 +368,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     enabledNoVersion:
       'Aktifkan versi yang sudah ditinjau untuk membuka pengajuan.',
     record: 'Catatan',
-    current: 'Pengajuan baru memakai',
+    current: 'Versi untuk pengajuan baru',
     versions: 'Versi',
     inFlight: 'Pengajuan yang sedang berjalan',
     danger: 'Ekspor dan hapus',
@@ -420,7 +420,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     documents: {
       inFlight: 'Sedang berjalan',
       returned: 'Dikembalikan',
-      finished: 'Berakhir',
+      finished: 'Selesai',
     },
     setup: {
       title_one: '{{count}} langkah lagi sebelum dapat digunakan',
@@ -444,7 +444,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     deleted: 'Persetujuan telah dihapus',
     collectionRefresh: 'Muat ulang bidang',
     collectionStructure:
-      'Tabel ini hanya dapat dibaca di sini: tidak ada kolom yang ditambah, dihapus, atau diubah. Tambahkan bidang di pengelolaan data, lalu muat ulang bidang di sini.',
+      'Tabel ini hanya dapat dibaca di sini: kolom tidak dapat ditambah, dihapus, atau diubah. Tambahkan bidang di pengelolaan data, lalu muat ulang bidang di sini.',
   },
   review: {
     switch: 'Ganti versi',
@@ -485,7 +485,7 @@ const adminIdID: LocaleResource<typeof admin> = {
       label: 'Urutan',
       waiting: 'Paling lama menunggu',
       submitted: 'Terakhir dikirim',
-      ended: 'Terakhir berakhir',
+      ended: 'Terbaru selesai',
     },
     filters: 'Filter',
     resetFilters: 'Atur ulang',
@@ -494,14 +494,14 @@ const adminIdID: LocaleResource<typeof admin> = {
       document: 'Pengajuan',
       applicant: 'Pemohon',
       where: 'Langkah saat ini / ditangani oleh',
-      result: 'Berakhir',
+      result: 'Selesai',
       waited: 'Lama menunggu',
       version: 'Versi',
       status: 'Status',
     },
     submittedAt: 'dikirim {{time}}',
-    submittedBy: '{{name}} mengirim {{time}}',
-    endedAt: 'Berakhir {{time}}',
+    submittedBy: 'Dikirim oleh {{name}}, {{time}}',
+    endedAt: 'Selesai {{time}}',
     returnedNode: 'Kembali ke pemohon',
     noAssignee: 'Tidak ditemukan siapa pun',
     footer_one: '{{count}} pengajuan; buka baris untuk menindaklanjutinya',

@@ -83,9 +83,9 @@ const centerJaJP: LocaleResource<typeof center> = {
       '申請 #{{id}} の状態は「{{status}}」です。その後に編集した内容は、このページに残っています。',
     restoreRow: '行を元に戻す',
     rowState: {
-      added: '追加',
-      modified: '変更',
-      removed: '削除',
+      added: '追加済み',
+      modified: '変更済み',
+      removed: '削除済み',
     },
     rowActions: '行の操作',
     rowField: '{{row}}行目の{{name}}',
@@ -132,7 +132,7 @@ const centerJaJP: LocaleResource<typeof center> = {
   mode: {
     any: 'いずれか1人',
     all: '全員',
-    seq: '全員が順番に承認',
+    seq: '全員が順番に対応',
   },
   auto: {
     label: '自動',
@@ -170,9 +170,9 @@ const centerJaJP: LocaleResource<typeof center> = {
     cancel: '申請を取り消し',
     terminate: '強制終了',
     cc: 'CC を送信',
-    read: '既読に変更',
-    unread: '未読に変更',
-    branch: '分岐に進行',
+    read: '既読に設定',
+    unread: '未読に設定',
+    branch: '分岐へ進む',
     emptyBranch: '空の分岐をスキップ',
   },
   steps: {
@@ -269,7 +269,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     submitted: '提出日時',
     ended: '終了日時',
   },
-  done: '完了：{{action}}',
+  done: '「{{action}}」を実行しました',
   op: {
     approve: {
       title: '承認',
@@ -393,7 +393,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     HAS_DOCUMENTS:
       'このバージョンを使用している申請があるため、削除できません。',
     DRAFT_HAS_CONFLICTS:
-      'このバージョンの診断結果で移行時の競合を確認し、確認済みにしてください。',
+      'このバージョンの診断結果で移行時の競合をチェックし、確認済みにしてください。',
     DOCUMENT_CHANGED:
       '申請が更新されています。続ける前に再読み込みしてください。',
     DOCUMENT_NOT_FOUND: '申請が存在しないか、削除されています。',

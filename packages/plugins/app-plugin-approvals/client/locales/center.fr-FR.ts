@@ -19,7 +19,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     pending: 'Aucune demande ne vous attend',
     done: 'Vous n’avez encore traité aucune demande',
     mine: 'Vous n’avez encore lancé aucune demande',
-    cc: 'Aucune demande ne vous a été mise en copie',
+    cc: 'Vous n’avez été mis en copie d’aucune demande',
   },
   filters: {
     search: 'Rechercher par titre ou numéro',
@@ -31,7 +31,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     pending: 'Les demandes s’affichent ici dès qu’elles vous parviennent.',
     done: 'Les demandes que vous avez approuvées, refusées, renvoyées ou traitées s’affichent ici.',
     mine: 'Vos demandes soumises et vos brouillons s’affichent ici.',
-    cc: 'Les demandes qui vous sont mises en copie s’affichent ici.',
+    cc: 'Les demandes pour lesquelles vous êtes en copie s’affichent ici.',
     filtered: 'Essayez une autre approbation ou effacez la recherche.',
   },
   statusTabs: {

@@ -12,7 +12,7 @@ const deDE: ApprovalFlowsResource = {
     search: 'Genehmigungen suchen',
     noMatches: 'Keine passende Genehmigung',
     subjects: 'Genehmigungen in {{name}}',
-    summary: 'Seite {{page}} von {{pages}}, {{total}} Anträge',
+    summary: 'Seite {{page}} von {{pages}}, Anträge: {{total}}',
   }),
   ...accessDeDE,
   ...notificationsDeDE,

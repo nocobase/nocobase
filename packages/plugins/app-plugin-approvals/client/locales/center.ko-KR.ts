@@ -268,7 +268,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     submitted: '제출일',
     ended: '종료일',
   },
-  done: '“{{action}}” 처리가 완료되었습니다',
+  done: '“{{action}}” 작업을 완료했습니다',
   op: {
     approve: {
       title: '승인',

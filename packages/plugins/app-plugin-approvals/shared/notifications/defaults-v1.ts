@@ -60,14 +60,16 @@ export const titlesV1 = {
   },
   'fr-FR': {
     todo: '{{approval.name}} : « {{document.title}} » vous attend',
-    cc: '{{approval.name}} : « {{document.title}} » vous a été mis en copie',
-    approved: 'Votre {{approval.name}} « {{document.title}} » a été approuvé',
-    rejected: 'Votre {{approval.name}} « {{document.title}} » a été refusé',
+    cc: '{{approval.name}} : vous êtes en copie de « {{document.title}} »',
+    approved:
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été approuvée',
+    rejected:
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été refusée',
     returned:
-      'Votre {{approval.name}} « {{document.title}} » vous a été renvoyé',
+      'Votre demande « {{document.title}} » ({{approval.name}}) vous a été renvoyée',
 
     terminated:
-      'Votre {{approval.name}} « {{document.title}} » a été interrompu',
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été interrompue',
   },
   'id-ID': {
     todo: '{{approval.name}}: “{{document.title}}” menunggu Anda',
@@ -113,7 +115,8 @@ export const titlesV1 = {
     cc: '{{approval.name}}: вам отправлена копия «{{document.title}}»',
     approved: '{{approval.name}}: заявка «{{document.title}}» согласована',
     rejected: '{{approval.name}}: заявка «{{document.title}}» отклонена',
-    returned: '{{approval.name}}: заявка «{{document.title}}» возвращена вам',
+    returned:
+      '{{approval.name}}: заявка «{{document.title}}» возвращена на доработку',
     terminated:
       '{{approval.name}}: заявка «{{document.title}}» принудительно завершена',
   },
@@ -152,17 +155,17 @@ export const bodiesV1: Readonly<
       '你提交的{{approval.name}}「{{document.title}}」已被管理员终止，可前往查看原因。',
   },
   'zh-TW': {
-    todo: '「{{document.title}}」目前在「{{node.name}}」關卡，請儘快查看並處理。',
-    cc: '「{{document.title}}」在「{{node.name}}」關卡以副本傳送給您，請知悉。',
+    todo: '「{{document.title}}」目前在「{{node.name}}」關卡，請儘快檢視並處理。',
+    cc: '「{{document.title}}」在「{{node.name}}」關卡以副本傳送給您，請參閱。',
     approved:
-      '您提交的{{approval.name}}「{{document.title}}」已全部核准，可前往查看詳情。',
+      '您提交的{{approval.name}}「{{document.title}}」已全部核准，可前往檢視詳細資料。',
     rejected:
-      '您提交的{{approval.name}}「{{document.title}}」已被駁回，請查看簽核意見與詳情。',
+      '您提交的{{approval.name}}「{{document.title}}」已被駁回，請檢視簽核意見與詳細資料。',
     returned:
-      '您提交的{{approval.name}}「{{document.title}}」已被退回，請查看意見並修改後重新提交。',
+      '您提交的{{approval.name}}「{{document.title}}」已被退回，請檢視意見並修改後重新提交。',
 
     terminated:
-      '您提交的{{approval.name}}「{{document.title}}」已被管理員終止，可前往查看原因。',
+      '您提交的{{approval.name}}「{{document.title}}」已被管理員終止，可前往檢視原因。',
   },
   'ja-JP': {
     todo: '「{{document.title}}」が「{{node.name}}」ステップで対応待ちです。内容を確認して対応してください。',
@@ -174,7 +177,7 @@ export const bodiesV1: Readonly<
     returned:
       '提出した{{approval.name}}「{{document.title}}」が差し戻されました。コメントを確認し、修正して再提出してください。',
     terminated:
-      '提出した{{approval.name}}「{{document.title}}」が管理者によって強制終了されました。申請を開くと理由を確認できます。',
+      '提出した{{approval.name}}「{{document.title}}」を管理者が強制終了しました。申請を開くと理由を確認できます。',
   },
   'de-DE': {
     todo: '„{{document.title}}“ befindet sich im Schritt „{{node.name}}“ und wartet auf Ihre Bearbeitung.',
@@ -204,16 +207,16 @@ export const bodiesV1: Readonly<
   },
   'fr-FR': {
     todo: '« {{document.title}} » est à l’étape « {{node.name}} » et attend votre action.',
-    cc: '« {{document.title}} » vous a été mis en copie à l’étape « {{node.name}} » pour information.',
+    cc: 'Vous êtes en copie de « {{document.title}} » à l’étape « {{node.name}} », pour information.',
     approved:
-      'Votre {{approval.name}} « {{document.title}} » a été approuvé. Ouvrez-le pour voir les détails.',
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été approuvée. Ouvrez-la pour voir les détails.',
     rejected:
-      'Votre {{approval.name}} « {{document.title}} » a été refusé. Ouvrez-le pour voir les commentaires et les détails.',
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été refusée. Ouvrez-la pour voir les commentaires et les détails.',
     returned:
-      'Votre {{approval.name}} « {{document.title}} » vous a été renvoyé pour modification. Ouvrez-le pour consulter les commentaires et le soumettre à nouveau.',
+      'Votre demande « {{document.title}} » ({{approval.name}}) vous a été renvoyée pour modification. Ouvrez-la pour consulter les commentaires et la soumettre à nouveau.',
 
     terminated:
-      'Votre {{approval.name}} « {{document.title}} » a été interrompu par un administrateur. Ouvrez-le pour voir la raison.',
+      'Votre demande « {{document.title}} » ({{approval.name}}) a été interrompue par un administrateur. Ouvrez-la pour en voir le motif.',
   },
   'id-ID': {
     todo: '“{{document.title}}” berada di langkah “{{node.name}}” dan menunggu tindakan Anda.',
@@ -256,7 +259,7 @@ export const bodiesV1: Readonly<
   },
   'ko-KR': {
     todo: '“{{document.title}}” 문서가 “{{node.name}}” 단계에서 처리를 기다리고 있습니다. 확인 후 처리해 주세요.',
-    cc: '“{{node.name}}” 단계에서 “{{document.title}}” 문서의 참조자로 지정되었습니다. 업무에 참고하시기 바랍니다.',
+    cc: '“{{node.name}}” 단계에서 “{{document.title}}” 문서의 참조자로 지정되었습니다. 업무에 참고하세요.',
     approved:
       '기안하신 {{approval.name}} “{{document.title}}” 문서가 승인되었습니다. 문서를 열어 자세한 내용을 확인하세요.',
     rejected:

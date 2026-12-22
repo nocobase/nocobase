@@ -12,7 +12,7 @@ const ptBR: ApprovalFlowsResource = {
     search: 'Pesquisar aprovações',
     noMatches: 'Nenhuma aprovação encontrada',
     subjects: 'Aprovações de {{name}}',
-    summary: 'Página {{page}} de {{pages}}, {{total}} aprovações',
+    summary: 'Página {{page}} de {{pages}}, aprovações: {{total}}',
   }),
   ...accessPtBR,
   ...notificationsPtBR,

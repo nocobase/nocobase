@@ -71,8 +71,8 @@ const centerZhTW: LocaleResource<typeof center> = {
     reviewCurrent: '無法驗證原本的內容，請核對目前的簽核。',
     uncertain: '這次操作可能已經成功。請確認狀態，或以原本的內容重試。',
     check: '確認狀態',
-    retrySubmit: '重試原本的提交',
-    retrySave: '重試原本的儲存',
+    retrySubmit: '以原本的內容重新提交',
+    retrySave: '以原本的內容重新儲存',
     noReceipt: '目前還沒有結果，請再次確認後再發起新申請。',
     restore: '請恢復原本的內容後重試，或確認狀態。',
     reviewDraft: '儲存變更前，請先核對已儲存的草稿。',
@@ -323,7 +323,7 @@ const centerZhTW: LocaleResource<typeof center> = {
   },
   picker: {
     namesakeNotice:
-      '另有一位使用中的人員也叫「{{name}}」，請確認選對人後再繼續。',
+      '另有其他啟用中的使用者也名為「{{name}}」，請確認選擇正確的人員後再繼續。',
     namesakeTag: '同名',
     typeToSearch: '輸入姓名搜尋',
     selectAll: '加入所有記錄',

@@ -5,7 +5,7 @@ import type accessEnUS from './access.en-US.js';
 const accessFrFR: LocaleResource<typeof accessEnUS> = {
   access: {
     retainedAction:
-      'Ne prend effet qu’avec Approvals Pro. Elle est conservée pour que les rôles qui l’ont reçue pendant qu’Approvals Pro était installé se chargent encore ; désactivez-la si vous ne réinstallerez pas Approvals Pro.',
+      'Ne prend effet qu’avec Approvals Pro. Elle est conservée pour que les rôles qui l’ont reçue pendant qu’Approvals Pro était installé se chargent encore ; désactivez-la si vous ne réinstallez pas Approvals Pro.',
     businesses: {
       flows: {
         title: 'Circuits d’approbation',

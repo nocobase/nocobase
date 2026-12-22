@@ -206,9 +206,9 @@ const adminZhTW: LocaleResource<typeof admin> = {
       '{{count}} 個欄位的名稱或輸入元件是依識別碼推斷的，請確認後定案。',
     reviewHint_other:
       '{{count}} 個欄位的名稱或輸入元件是依識別碼推斷的，請確認後定案。',
-    agent: '由 Agent 補全',
+    agent: '由 Agent 補齊',
     agentAsk:
-      '請補全此簽核的欄位顯示：為待確認或待翻譯的欄位撰寫各語言的名稱與選項文字，並依各欄位的含義選擇輸入元件。',
+      '請補齊此簽核的欄位顯示：為待確認或待翻譯的欄位撰寫各語言的名稱與選項文字，並依各欄位的涵義選擇輸入元件。',
     confirmAll: '全部確認',
     review: '待確認',
     missingCount_one: '缺少 {{count}} 種語言',
@@ -353,12 +353,12 @@ const adminZhTW: LocaleResource<typeof admin> = {
     export: '匯出套件',
     exportDraft: '草稿',
     exportAction: '匯出',
-    delete: '刪除簽核',
+    delete: '刪除簽核流程',
     deleteHint: '只有沒有任何簽核的流程才能刪除；已有簽核的流程只能停用。',
-    deleteTitle: '要刪除此簽核嗎？',
+    deleteTitle: '要刪除此簽核流程嗎？',
     changed: '草稿中已變更',
     categoryPlaceholder: '例如：財務',
-    descriptionPlaceholder: '此簽核的用途，會顯示給發起的人',
+    descriptionPlaceholder: '此簽核的用途，會顯示給申請人',
     noDescription: '沒有說明',
     preview: '在簽核中心的「發起簽核」下',
     previewCategory: '顯示在「{{category}}」分組中',
@@ -409,12 +409,12 @@ const adminZhTW: LocaleResource<typeof admin> = {
       go: '前往',
     },
     deleteConfirm:
-      '如果簽核目錄仍在 Git 中，下次啟動時會再次匯入。它的所有版本與設定都會刪除。請輸入 {{key}} 以確認。',
+      '如果簽核目錄仍在 Git 中，下次啟動時會再次匯入。該簽核流程的所有版本與設定都會刪除。請輸入 {{key}} 以確認。',
     deleteTyped: '簽核識別碼',
     deleted: '簽核已刪除',
     collectionRefresh: '重新整理欄位',
     collectionStructure:
-      '此處的資料表為唯讀，不會新增、移除或變更任何欄。請在資料管理中新增欄位，再回到此處重新整理欄位。',
+      '此處的資料表為唯讀，不會新增、移除或變更任何欄位。請在資料管理中新增欄位，再回到此處重新整理欄位。',
   },
   review: {
     switch: '切換版本',
@@ -558,7 +558,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
     sample: '範例申請',
     samplePerson: '小林',
     sampleComment: '請核對詳細資料。',
-    invalid: '請在程式碼檢視中檢視 {{file}}。',
+    invalid: '請在程式碼檢視中開啟 {{file}}。',
     missingTranslation:
       '尚無 {{language}} 譯文。使用 {{language}} 的收件者會收到這裡顯示的 {{source}} 文案；修改即可補上譯文。',
     inheritedFile: '簽核層級的設定繼承應用程式預設通知範本。',

@@ -374,7 +374,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     exportAction: 'エクスポート',
     delete: '承認フローを削除',
     deleteHint:
-      '削除できるのは、申請が1件もない承認フローだけです。申請がある場合は、無効にすることだけができます。',
+      '削除できるのは、申請が1件もない承認フローだけです。申請がある場合は、無効化のみ可能です。',
     deleteTitle: 'この承認フローを削除しますか？',
     changed: '下書きに変更あり',
     categoryPlaceholder: '例：経理',
@@ -435,7 +435,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
       go: '設定へ',
     },
     deleteConfirm:
-      '承認フローのディレクトリが Git に残っている場合、次回の起動時に再びインポートされます。バージョンと設定はすべて削除されます。確認のため {{key}} と入力してください。',
+      'この承認フローのバージョンと設定はすべて削除されます。ただし、承認フローのディレクトリが Git に残っている場合は、次回の起動時に再びインポートされます。確認のため {{key}} と入力してください。',
     deleteTyped: '承認フローのキー',
     deleted: '承認フローを削除しました',
     collectionRefresh: '項目を再読み込み',
@@ -613,7 +613,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
       todo: 'タスクが対応できる状態になったら、担当者に通知します。',
       unassigned:
         'タスクに担当者の指定が必要になったら、承認の管理者に通知します。',
-      cc: 'CC が送られたら、CC 先に通知します。',
+      cc: '申請が CC で届いたら、CC 先に通知します。',
       approved: '申請が承認されたら、申請者に通知します。',
       rejected: '申請が却下されたら、申請者に通知します。',
       returned: '申請が差し戻されたら、申請者に通知します。',
