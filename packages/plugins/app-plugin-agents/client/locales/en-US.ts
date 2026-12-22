@@ -140,9 +140,32 @@ const pages = {
       NO_CHAT_AGENT: 'There is no Chat Agent you may use.',
       SERVICE_UNAVAILABLE:
         'This model service does not exist or is turned off.',
+      NO_CHAT_MODEL: 'No enabled chat model is configured.',
+      SKILL_ARCHIVE_INVALID: 'This file is not a zip archive that can be read.',
+      SKILL_FILE_MISSING:
+        'The archive has no SKILL.md at its root or in its only top folder.',
+      SKILL_TOO_LARGE: 'The skill is over the total size limit.',
+      SKILL_TOO_MANY_FILES: 'The skill has too many files.',
+      tooLarge: 'A file in the skill is over the size limit.',
     },
     AGENT_TEAM_DEFAULT:
       'This agent is the team default Agent. Choose another team default above first.',
+  },
+  modelChecks: {
+    timeout: 'the request timed out',
+    unreachable: 'the provider could not be reached',
+    httpStatus: 'the provider answered HTTP {{status}}',
+    noApiKey: 'the service has no API key',
+    baseUrlRequired: 'the provider needs a base URL',
+    invalidModelList: 'the provider’s model list is not valid JSON',
+    badResponse: 'the provider’s answer could not be read',
+    noVector: 'the model returned no vector',
+    wrongDimensions:
+      'the model returned vectors of {{size}} dimensions, not {{dimensions}}',
+    providerUnavailable:
+      'the provider “{{provider}}” is not available: its plugin is not installed or enabled',
+    kindUnsupported: '{{provider}} does not offer this kind of model',
+    unexpected: 'unknown reason',
   },
   command: {
     copy: 'Copy',

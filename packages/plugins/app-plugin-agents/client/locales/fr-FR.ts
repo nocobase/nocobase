@@ -130,9 +130,33 @@ const frFR: LocaleResource<typeof enUS> = {
       NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
       SERVICE_UNAVAILABLE:
         'Ce service de modèles n’existe pas ou est désactivé.',
+      NO_CHAT_MODEL: 'Aucun modèle de chat activé n’est configuré.',
+      SKILL_ARCHIVE_INVALID: 'Ce fichier n’est pas une archive ZIP lisible.',
+      SKILL_FILE_MISSING:
+        'L’archive ne contient pas de SKILL.md à sa racine ni dans son unique dossier principal.',
+      SKILL_TOO_LARGE: 'La compétence dépasse la taille totale autorisée.',
+      SKILL_TOO_MANY_FILES: 'La compétence contient trop de fichiers.',
+      tooLarge: 'Un fichier de la compétence dépasse la taille autorisée.',
     },
     AGENT_TEAM_DEFAULT:
       'Cet agent est l’Agent par défaut de l’équipe. Choisissez d’abord un autre agent par défaut ci-dessus.',
+  },
+  modelChecks: {
+    timeout: 'le délai d’attente est dépassé',
+    unreachable: 'impossible de joindre le fournisseur',
+    httpStatus: 'le fournisseur a répondu HTTP {{status}}',
+    noApiKey: 'le service n’a pas de clé API',
+    baseUrlRequired: 'le fournisseur a besoin d’une URL de base',
+    invalidModelList:
+      'la liste de modèles du fournisseur n’est pas un JSON valide',
+    badResponse: 'la réponse du fournisseur est illisible',
+    noVector: 'le modèle n’a renvoyé aucun vecteur',
+    wrongDimensions:
+      'le modèle a renvoyé des vecteurs de {{size}} dimensions au lieu de {{dimensions}}',
+    providerUnavailable:
+      'le fournisseur « {{provider}} » n’est pas disponible : son plugin n’est pas installé ou activé',
+    kindUnsupported: '{{provider}} ne propose pas ce type de modèle',
+    unexpected: 'raison inconnue',
   },
   command: {
     copy: 'Commande de copie',
@@ -225,16 +249,16 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     enable: {
       reportedBy_one:
-        'Rapporté par le environnement d’exécution {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
       reportedBy_other:
-        'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
       noRunnerNow:
         "Aucun environnement d’exécution qui l'a n'est en ligne actuellement.",
       effortHint: 'Le niveau auquel l’agent exécute le travail.',
       personalOnly:
         'Seuls des environnements personnels l’ont : il ne prend que le travail lancé par leurs propriétaires.',
       reportedBy_many:
-        'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
     },
     edit: {
       title: 'Modifier {{name}}',
@@ -418,7 +442,7 @@ const frFR: LocaleResource<typeof enUS> = {
         empty: 'Saisissez un ID de modèle.',
         added: '{{title}} a déjà ce modèle, ajouté comme {{agent}}.',
         listed: '{{title}} a déjà ce modèle ; il est coché dans la liste.',
-        done: '{{id}} ajouté à {{title}} et coché.',
+        done: '{{id}} sélectionné pour {{title}}. Il sera ajouté au service lorsque vous ajouterez l’agent.',
         tag: 'Ajouté par ID',
         remove: 'Retirer',
         onSubmit:
@@ -485,7 +509,7 @@ const frFR: LocaleResource<typeof enUS> = {
         byIdHint:
           'Une courte question est posée au modèle avec cette clé ; rien n’est enregistré s’il ne répond pas.',
         addedNoModels:
-          'Service de modèles {{title}} ajouté : aucun modèle récupéré. Ajoutez-les par ID.',
+          'Service de modèles {{title}} ajouté. Aucun modèle de chat trouvé. Ajoutez-en un par ID.',
         intro:
           'Aucun service de modèles pour l’instant. Un Chat Agent répond via l’API d’un service de modèles : choisissez un fournisseur et collez sa clé API ; ses modèles de chat apparaissent dans cette liste dès la connexion établie.',
         provider: 'Fournisseur',
@@ -666,7 +690,7 @@ const frFR: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agent par défaut de l’équipe',
       none: 'Aucun (le premier Chat Agent disponible)',
-      hint: 'Les nouvelles conversations lui sont adressées, sauf si la personne a choisi son propre agent par défaut. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
+      hint: 'Les nouvelles conversations utilisent cet agent en l’absence de sélection actuelle ou mémorisée et d’agent par défaut personnel. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
       saved: 'Agent par défaut de l’équipe enregistré',
       badge: 'Par défaut de l’équipe',
       stale: 'N’est plus éligible',
@@ -1583,7 +1607,7 @@ const frFR: LocaleResource<typeof enUS> = {
         truncated: 'La sortie a dépassé 64 Ko et a été tronquée.',
         unavailable: 'Impossible de lire la sortie enregistrée.',
         loading: 'Chargement de la sortie enregistrée…',
-        omitted: '… {{count}} lignes précédentes omises',
+        omitted: '… Lignes précédentes omises : {{count}}',
         tail: '{{total}} lignes · les {{shown}} dernières affichées',
       },
       input: 'Entrée',
@@ -2877,16 +2901,16 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Accès aux modules',
       description:
         'Choisissez les modules ouverts. Une action n’est disponible que si l’appelant et la clé API en ont tous deux l’autorisation.',
-      open: '{{open}} modules ouverts sur {{total}}',
+      open: 'Modules ouverts : {{open}} / {{total}}',
       readOnlyBanner:
         '« Lecture seule uniquement » est activé : le nombre d’actions de chaque module ci-dessous n’inclut pas les écritures.',
       search: 'Rechercher un module par nom ou ID…',
       clearSearch: 'Effacer la recherche',
       business: 'Modules métier',
       system: 'Modules système et d’administration',
-      groupOpen: '{{open}} ouverts sur {{total}}',
+      groupOpen: 'Ouverts : {{open}} / {{total}}',
       blocked: 'Bloqué',
-      actionCount: '{{count}} disponibles',
+      actionCount: 'Disponibles : {{count}}',
       viewActions: 'Afficher les actions',
       hideActions: 'Masquer les actions',
       noMatch: 'Aucun module ne correspond.',

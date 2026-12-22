@@ -186,14 +186,16 @@ export function useServiceAgentsReport(): (
         added: chatAgents.added,
         existing: chatAgents.existing,
         // A refusal reads as its reason's wording where there is one; anything else as a failure to retry.
-        failed: chatAgents.failed.map(({ model, reason, message }) => ({
+        failed: chatAgents.failed.map(({ model, reason }) => ({
           model,
           reason:
             reason === 'UNEXPECTED' || !reason
               ? t('common.requestFailed')
               : TRANSLATED_DETAILS.has(reason)
                 ? t(`errors.details.${reason}`)
-                : t(`errors.${reason}`, { defaultValue: message }),
+                : t(`errors.${reason}`, {
+                    defaultValue: t('common.requestFailed'),
+                  }),
         })),
       },
       false,

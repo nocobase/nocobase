@@ -146,7 +146,7 @@ const shellZhCN: typeof shellEnUS = {
         empty: '请填写模型 ID。',
         added: '{{title}} 已有这个模型，已添加为 {{agent}}。',
         listed: '{{title}} 已有这个模型，已在列表里为你勾选。',
-        done: '已在 {{title}} 下加入 {{id}} 并勾选',
+        done: '已在 {{title}} 下选中 {{id}}，添加 Agent 时会一并加入该模型服务。',
         tag: '按 ID 添加',
         remove: '移除',
         onSubmit: '提交时加入 {{title}} 的模型并建 Agent',
@@ -198,7 +198,7 @@ const shellZhCN: typeof shellEnUS = {
         connectById: '用这个模型连接',
         byIdHint: '用这个密钥向该模型发一个简短问题，回答成功才保存。',
         addedNoModels:
-          '已添加模型服务 {{title}}，没有获取到模型，可以按 ID 添加',
+          '已添加模型服务 {{title}}，没有找到对话模型，可以按 ID 添加。',
         intro:
           '还没有模型服务。选服务商、填 API 密钥，连上后它的对话模型会出现在下面。',
         provider: '服务商',
@@ -354,7 +354,7 @@ const shellZhCN: typeof shellEnUS = {
     teamDefault: {
       label: '团队默认 Agent',
       none: '不设置（自动取首个可用 Chat Agent）',
-      hint: '成员没有选择自己的默认 Agent 时，新对话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
+      hint: '新对话没有本次或上次的选择，也没有设置个人默认时，使用这个 Agent。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
       saved: '已保存团队默认 Agent',
       badge: '团队默认',
       stale: '已不符合条件',

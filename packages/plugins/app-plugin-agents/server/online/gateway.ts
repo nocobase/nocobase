@@ -39,10 +39,13 @@ import {
   type SystemModelMessage,
   type ToolSet,
 } from 'ai';
+import { STATUS_CODES } from 'node:http';
 
 import {
   type ModelCatalog,
+  MODEL_PROVIDERS,
   type ModelCheck,
+  type ModelCheckFailure,
   type ModelKind,
   type ModelRef,
   type ReasoningLevel,
@@ -64,9 +67,11 @@ import {
 } from './search/results.js';
 import { WEB_SEARCH_LIMITS } from '../../shared/web-search.js';
 import type { ModelUsageRecorder } from '../core/reports/model-usage.js';
+import { CheckFailedError } from './check-failure.js';
 import { modelProviderOf } from './provider-registry.js';
 import {
   embeddingModel,
+  httpStatusText,
   languageModel,
   RERANK_METADATA_KEY,
   rerankingModel,
@@ -308,9 +313,14 @@ export type CheckResult = ModelCheck & { readonly code?: ModelErrorCode };
 export const answered = ({
   ok,
   message,
+  failure,
   looksLike,
-}: CheckResult): ModelCheck =>
-  looksLike === undefined ? { ok, message } : { ok, message, looksLike };
+}: CheckResult): ModelCheck => ({
+  ok,
+  message,
+  ...(failure === undefined ? {} : { failure }),
+  ...(looksLike === undefined ? {} : { looksLike }),
+});
 
 /** How long a check may take. */
 export const CHECK_TIMEOUT_MS = 20_000;
@@ -403,6 +413,71 @@ export function classify(error: unknown, signal?: AbortSignal): ModelError {
   )
     return of('network');
   return of('unknown');
+}
+
+/**
+ * The failure of a check or a model list as this application names it; undefined when the provider said why, whose
+ * words are then shown as they are.
+ */
+export function checkFailureOf(
+  error: unknown,
+  provider: string,
+): ModelCheckFailure | undefined {
+  if (error instanceof CheckFailedError) return error.failure;
+  if (error instanceof ModelError && error.cause !== undefined)
+    return checkFailureOf(error.cause, provider);
+  if (RetryError.isInstance(error) && error.lastError !== undefined)
+    return checkFailureOf(error.lastError, provider);
+  if (LoadAPIKeyError.isInstance(error)) return { reason: 'noApiKey' };
+  if (APICallError.isInstance(error)) {
+    const status = error.statusCode;
+    if (status === undefined) return { reason: 'unreachable' };
+    // Answered, but not with what the request asks for.
+    if (status < 400) return { reason: 'badResponse' };
+    // The SDK gives the status line when the provider gave no reason.
+    return ['', STATUS_CODES[status], httpStatusText(status)].includes(
+      error.message.trim(),
+    )
+      ? { reason: 'httpStatus', status }
+      : undefined;
+  }
+  if (isRecord(error) && text(error.name) === 'TimeoutError')
+    return { reason: 'timeout' };
+  if (classify(error).code === 'network') return { reason: 'unreachable' };
+  // Another plugin's provider words its own errors; anything else here is the SDK's or this server's.
+  return MODEL_PROVIDERS.some((builtIn) => builtIn.name === provider)
+    ? { reason: 'unexpected' }
+    : undefined;
+}
+
+/** A `ModelError` this application words itself. */
+const named = (
+  code: ModelErrorCode,
+  message: string,
+  failure: ModelCheckFailure,
+): ModelError =>
+  new ModelError(code, message, {
+    cause: new CheckFailedError(message, failure),
+  });
+
+/** What a check that threw answers. */
+function failedCheck(
+  error: unknown,
+  signal: AbortSignal,
+  provider: string,
+): CheckResult {
+  const failure = signal.aborted
+    ? named('network', 'The model did not answer in time.', {
+        reason: 'timeout',
+      })
+    : classify(error);
+  const reason = checkFailureOf(failure, provider);
+  return {
+    ok: false,
+    message: failure.message.slice(0, MESSAGE_MAX),
+    ...(reason ? { failure: reason } : {}),
+    code: failure.code,
+  };
 }
 
 /** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
@@ -603,7 +678,9 @@ export async function checkModel(
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   try {
     if (!connection.apiKey && modelProviderOf(connection.provider)?.keyRequired)
-      throw new ModelError('auth', 'The service has no API key.');
+      throw named('auth', 'The service has no API key.', {
+        reason: 'noApiKey',
+      });
     await generateText({
       model: languageModel(connection, model),
       prompt: 'Answer with one word: ok.',
@@ -612,14 +689,7 @@ export async function checkModel(
     });
     return { ok: true, message: null };
   } catch (error) {
-    const failure = signal.aborted
-      ? new ModelError('network', 'The model did not answer in time.')
-      : classify(error);
-    return {
-      ok: false,
-      message: failure.message.slice(0, MESSAGE_MAX),
-      code: failure.code,
-    };
+    return failedCheck(error, signal, connection.provider);
   }
 }
 
@@ -640,11 +710,14 @@ export async function checkEmbedding(
     });
     const size = embeddings[0]?.length ?? 0;
     if (size === 0)
-      throw new ModelError('badResponse', 'The model answered no vector.');
+      throw named('badResponse', 'The model answered no vector.', {
+        reason: 'noVector',
+      });
     if (dimensions && size !== dimensions)
-      throw new ModelError(
+      throw named(
         'badResponse',
         `The model answered vectors of ${size} dimensions, not ${dimensions}.`,
+        { reason: 'wrongDimensions', size, dimensions },
       );
   });
 }
@@ -672,18 +745,13 @@ async function checked(
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   try {
     if (!connection.apiKey && modelProviderOf(connection.provider)?.keyRequired)
-      throw new ModelError('auth', 'The service has no API key.');
+      throw named('auth', 'The service has no API key.', {
+        reason: 'noApiKey',
+      });
     await attempt(signal);
     return { ok: true, message: null };
   } catch (error) {
-    const failure = signal.aborted
-      ? new ModelError('network', 'The model did not answer in time.')
-      : classify(error);
-    return {
-      ok: false,
-      message: failure.message.slice(0, MESSAGE_MAX),
-      code: failure.code,
-    };
+    return failedCheck(error, signal, connection.provider);
   }
 }
 

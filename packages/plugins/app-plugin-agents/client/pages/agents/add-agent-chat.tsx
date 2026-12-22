@@ -25,7 +25,13 @@ import {
 import { Input } from '../../components/ui/input.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { errorText, useNotify } from '../../hooks/use-notify.js';
+import {
+  errorText,
+  failureReason,
+  ModelAnswerError,
+  modelFailureText,
+  useNotify,
+} from '../../hooks/use-notify.js';
 import {
   baseUrlOf,
   newServiceTitle,
@@ -34,11 +40,8 @@ import {
 import { useModelProviders } from '../../online/use-model-providers.js';
 import type { SourceEvents } from './add-agent-sources.js';
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 /** The provider would not list its models with the connection given: maybe the key, maybe no list to give. */
-class ListingFailed extends Error {}
+class ListingFailed extends ModelAnswerError {}
 
 /** A service without an API key: paste one, kept only once the provider answers with it. */
 export function SaveKey({
@@ -59,7 +62,7 @@ export function SaveKey({
         service: service.name,
         apiKey: key.trim(),
       });
-      if (!answer.ok) throw new Error(answer.message);
+      if (!answer.ok) throw new ModelAnswerError(answer);
       await api.updateService(service.name, { apiKey: key.trim() });
       queryClient.setQueryData(
         agentsKeys.providerModels(service.name),
@@ -104,7 +107,7 @@ export function SaveKey({
       {save.isError ? (
         <p role='alert' className='w-full text-xs text-destructive'>
           {t('agents.add.fix.connectFailed', {
-            message: errorText(t, save.error, messageOf(save.error)),
+            message: failureReason(t, save.error),
           })}
         </p>
       ) : null}
@@ -146,7 +149,7 @@ export function EnableService({
       </Button>
       {enable.isError ? (
         <p role='alert' className='w-full text-xs text-destructive'>
-          {errorText(t, enable.error, messageOf(enable.error))}
+          {errorText(t, enable.error, t('common.requestFailed'))}
         </p>
       ) : null}
     </div>
@@ -190,7 +193,7 @@ export function ServiceForm({
         baseUrl,
         apiKey: key.trim() || null,
       });
-      if (!answer.ok) throw new ListingFailed(answer.message);
+      if (!answer.ok) throw new ListingFailed(answer);
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -236,7 +239,7 @@ export function ServiceForm({
         kind: 'chat',
         dimensions: null,
       });
-      if (!check.ok) throw new Error(check.message ?? '');
+      if (!check.ok) throw new ModelAnswerError(check);
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -337,7 +340,7 @@ export function ServiceForm({
         {connect.isError ? (
           <FieldError data-testid='add-agent-service-error'>
             {t('agents.add.serviceForm.failed', {
-              message: errorText(t, connect.error, messageOf(connect.error)),
+              message: failureReason(t, connect.error),
             })}
           </FieldError>
         ) : null}
@@ -378,11 +381,7 @@ export function ServiceForm({
           {connectById.isError ? (
             <FieldError data-testid='add-agent-service-by-id-error'>
               {t('agents.add.serviceForm.failed', {
-                message: errorText(
-                  t,
-                  connectById.error,
-                  messageOf(connectById.error),
-                ),
+                message: failureReason(t, connectById.error),
               })}
             </FieldError>
           ) : (
@@ -490,7 +489,9 @@ export function TestConnection({
       else
         notify.error(
           undefined,
-          t('agents.add.connectionFailed', { message: check.message ?? '' }),
+          t('agents.add.connectionFailed', {
+            message: modelFailureText(t, check),
+          }),
         );
     },
     onError: (error) => notify.error(error),

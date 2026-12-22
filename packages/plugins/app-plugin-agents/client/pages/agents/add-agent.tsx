@@ -363,7 +363,7 @@ function AddFlow({
             ? t('agents.add.notOfferedNow')
             : reason instanceof ServiceManageRequired
               ? t('agents.add.serviceManageRequired')
-              : errorText(t, reason, '')
+              : errorText(t, reason, t('common.requestFailed'))
         }`.trim(),
       );
     } finally {

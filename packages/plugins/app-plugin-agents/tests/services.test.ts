@@ -2,7 +2,10 @@
  * The model services (`agModelServices`): managed through the services and the admin routes behind `agents.services`,
  * keys sealed and never answered, with a local OpenAI-compatible server standing in for the provider.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createAgents } from '../server/composition.js';
@@ -244,6 +247,72 @@ describe('model services', () => {
         model: 'mock-model',
       }),
     ).toEqual({ ok: false, message: 'Incorrect API key.' });
+  });
+
+  it('names why a check or a list failed when the provider gave no words for it', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    let answer: { status: number; body: string } = { status: 503, body: '' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status).end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const at = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      apiKey: 'test-key',
+    };
+    const both = async () => [
+      ((await services.models(at)) as { failure?: unknown }).failure,
+      (await services.check({ ...at, model: 'm' })).failure,
+    ];
+    try {
+      const status = { reason: 'httpStatus', status: 503 };
+      expect(await both()).toEqual([status, status]);
+      answer = { status: 200, body: '<html>Sign in</html>' };
+      expect(await both()).toEqual([
+        { reason: 'invalidModelList' },
+        { reason: 'badResponse' },
+      ]);
+      // A timeout is one only when the time ran out.
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() =>
+          AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')),
+        );
+      expect(await both()).toEqual([
+        { reason: 'timeout' },
+        { reason: 'timeout' },
+      ]);
+      timeout.mockRestore();
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await both()).toEqual([
+      { reason: 'unreachable' },
+      { reason: 'unreachable' },
+    ]);
+    expect(
+      (await services.check({ provider: 'openai', apiKey: null, model: 'm' }))
+        .failure,
+    ).toEqual({ reason: 'noApiKey' });
+    expect(
+      await services.models({ provider: 'openai-compatible', apiKey: 'k' }),
+    ).toMatchObject({ failure: { reason: 'baseUrlRequired' } });
+    expect(
+      await services.check({
+        service: (await services.create(local())).name,
+        model: 'mock-embed',
+        kind: 'embedding',
+        dimensions: 6,
+        apiKey: 'test-key',
+        provider: 'anthropic',
+      }),
+    ).toMatchObject({
+      failure: { reason: 'kindUnsupported', provider: 'Anthropic' },
+    });
   });
 
   it('says a model looks like another kind when it answers as that kind instead', async () => {

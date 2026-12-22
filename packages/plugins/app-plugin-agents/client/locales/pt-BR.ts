@@ -130,9 +130,32 @@ const ptBR: LocaleResource<typeof enUS> = {
       NO_CHAT_AGENT: 'Não há nenhum Chat Agent que você possa usar.',
       SERVICE_UNAVAILABLE:
         'Este serviço de modelos não existe ou está desativado.',
+      NO_CHAT_MODEL: 'Nenhum modelo de chat ativo está configurado.',
+      SKILL_ARCHIVE_INVALID: 'Este arquivo não é um ZIP que possa ser lido.',
+      SKILL_FILE_MISSING:
+        'O arquivo ZIP não tem SKILL.md na raiz nem na única pasta superior.',
+      SKILL_TOO_LARGE: 'A habilidade excede o tamanho total permitido.',
+      SKILL_TOO_MANY_FILES: 'A habilidade tem arquivos demais.',
+      tooLarge: 'Um arquivo da habilidade excede o tamanho permitido.',
     },
     AGENT_TEAM_DEFAULT:
       'Este agente é o Agent padrão da equipe. Escolha outro padrão acima primeiro.',
+  },
+  modelChecks: {
+    timeout: 'o tempo de espera se esgotou',
+    unreachable: 'não foi possível conectar ao provedor',
+    httpStatus: 'o provedor respondeu HTTP {{status}}',
+    noApiKey: 'o serviço não tem chave de API',
+    baseUrlRequired: 'o provedor precisa de uma URL base',
+    invalidModelList: 'a lista de modelos do provedor não é um JSON válido',
+    badResponse: 'não foi possível ler a resposta do provedor',
+    noVector: 'o modelo não retornou nenhum vetor',
+    wrongDimensions:
+      'o modelo retornou vetores de {{size}} dimensões, não de {{dimensions}}',
+    providerUnavailable:
+      'o provedor “{{provider}}” não está disponível: o plugin dele não está instalado ou ativado',
+    kindUnsupported: '{{provider}} não oferece modelos deste tipo',
+    unexpected: 'motivo desconhecido',
   },
   command: {
     copy: 'Copiar comando',
@@ -225,15 +248,15 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     enable: {
       reportedBy_one:
-        'Relatado pelo ambiente de execução {{count}} online: {{names}}.',
+        'Ambientes online que o informaram ({{count}}): {{names}}.',
       reportedBy_other:
-        'Relatado por ambientes de execução {{count}} online: {{names}}.',
+        'Ambientes online que o informaram ({{count}}): {{names}}.',
       noRunnerNow: 'Nenhum ambiente de execução que o tenha está online agora.',
       effortHint: 'O nível com que o agente executa o trabalho.',
       personalOnly:
         'Só ambientes pessoais o têm: ele só aceita trabalho iniciado pelos donos desses ambientes.',
       reportedBy_many:
-        'Relatado por ambientes de execução {{count}} online: {{names}}.',
+        'Ambientes online que o informaram ({{count}}): {{names}}.',
     },
     edit: {
       title: 'Editar {{name}}',
@@ -417,7 +440,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         empty: 'Informe um ID de modelo.',
         added: '{{title}} já tem este modelo, adicionado como {{agent}}.',
         listed: '{{title}} já tem este modelo; ele está marcado na lista.',
-        done: '{{id}} adicionado a {{title}} e marcado.',
+        done: '{{id}} selecionado para {{title}}. Ele será adicionado ao serviço quando você adicionar o agente.',
         tag: 'Adicionado por ID',
         remove: 'Remover',
         onSubmit: 'Entra nos modelos de {{title}} com um agente ao adicionar',
@@ -481,7 +504,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         byIdHint:
           'O modelo recebe uma pergunta curta com esta chave; nada é salvo se ele não responder.',
         addedNoModels:
-          'Serviço de modelos {{title}} adicionado: nenhum modelo obtido. Adicione-os por ID.',
+          'Serviço de modelos {{title}} adicionado. Nenhum modelo de chat encontrado. Adicione um por ID.',
         intro:
           'Ainda não há serviço de modelos. Um Chat Agent responde pela API de um serviço de modelos: escolha um provedor e cole a chave de API; os modelos de chat dele aparecem nesta lista assim que ele se conectar.',
         provider: 'Provedor',
@@ -658,7 +681,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agente padrão da equipe',
       none: 'Nenhum (o primeiro Chat Agent disponível)',
-      hint: 'Novas conversas usam este agente, a menos que a pessoa escolha seu próprio agente padrão. Apenas um agente ativo com o qual todos os membros possam conversar pode ser o padrão da equipe.',
+      hint: 'Novas conversas usam este agente quando não há seleção atual ou lembrada nem agente padrão pessoal. Apenas um agente ativo com o qual todos os membros possam conversar pode ser o padrão da equipe.',
       saved: 'Agente padrão da equipe salvo',
       badge: 'Padrão da equipe',
       stale: 'Não atende mais aos requisitos',
@@ -1573,7 +1596,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         truncated: 'A saída excedeu 64 KB e foi truncada.',
         unavailable: 'Não foi possível ler a saída salva.',
         loading: 'Carregando a saída salva…',
-        omitted: '… {{count}} linhas anteriores omitidas',
+        omitted: '… Linhas anteriores omitidas: {{count}}',
         tail: '{{total}} linhas · exibindo as últimas {{shown}}',
       },
       input: 'Entrada',
@@ -2844,16 +2867,16 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Acesso aos módulos',
       description:
         'Defina quais módulos estão abertos. Uma ação só fica disponível quando quem chama e a chave de API têm permissão.',
-      open: '{{open}} de {{total}} módulos abertos',
+      open: 'Módulos abertos: {{open}} / {{total}}',
       readOnlyBanner:
         '“Somente operações de leitura” está ativado: o número de ações de cada módulo abaixo não inclui as de gravação.',
       search: 'Pesquisar módulos por nome ou ID…',
       clearSearch: 'Limpar pesquisa',
       business: 'Módulos de negócio',
       system: 'Módulos de sistema e administração',
-      groupOpen: '{{open}} de {{total}} abertos',
+      groupOpen: 'Abertos: {{open}} / {{total}}',
       blocked: 'Bloqueado',
-      actionCount: '{{count}} disponíveis',
+      actionCount: 'Disponíveis: {{count}}',
       viewActions: 'Ver ações',
       hideActions: 'Ocultar ações',
       noMatch: 'Nenhum módulo corresponde.',

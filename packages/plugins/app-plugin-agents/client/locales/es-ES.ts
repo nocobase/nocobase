@@ -130,9 +130,32 @@ const esES: LocaleResource<typeof enUS> = {
       NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
       SERVICE_UNAVAILABLE:
         'Este servicio de modelos no existe o está desactivado.',
+      NO_CHAT_MODEL: 'No hay ningún modelo de chat habilitado configurado.',
+      SKILL_ARCHIVE_INVALID: 'Este archivo no es un ZIP que se pueda leer.',
+      SKILL_FILE_MISSING:
+        'El archivo ZIP no tiene SKILL.md en su raíz ni en su única carpeta superior.',
+      SKILL_TOO_LARGE: 'La habilidad supera el tamaño total permitido.',
+      SKILL_TOO_MANY_FILES: 'La habilidad tiene demasiados archivos.',
+      tooLarge: 'Un archivo de la habilidad supera el tamaño permitido.',
     },
     AGENT_TEAM_DEFAULT:
       'Este agente es el Agent predeterminado del equipo. Elige primero otro predeterminado arriba.',
+  },
+  modelChecks: {
+    timeout: 'se agotó el tiempo de espera',
+    unreachable: 'no se pudo conectar con el proveedor',
+    httpStatus: 'el proveedor respondió HTTP {{status}}',
+    noApiKey: 'el servicio no tiene clave de API',
+    baseUrlRequired: 'el proveedor necesita una URL base',
+    invalidModelList: 'la lista de modelos del proveedor no es JSON válido',
+    badResponse: 'no se pudo leer la respuesta del proveedor',
+    noVector: 'el modelo no devolvió ningún vector',
+    wrongDimensions:
+      'el modelo devolvió vectores de {{size}} dimensiones, no de {{dimensions}}',
+    providerUnavailable:
+      'el proveedor «{{provider}}» no está disponible: su plugin no está instalado o activado',
+    kindUnsupported: '{{provider}} no ofrece modelos de este tipo',
+    unexpected: 'motivo desconocido',
   },
   command: {
     copy: 'Comando de copia',
@@ -225,16 +248,16 @@ const esES: LocaleResource<typeof enUS> = {
     },
     enable: {
       reportedBy_one:
-        'Reportado por el entorno de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
       reportedBy_other:
-        'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
       noRunnerNow:
         'Ningún entorno de ejecución que lo tenga está en línea ahora.',
       effortHint: 'El nivel con el que el agente realiza el trabajo.',
       personalOnly:
         'Solo lo tienen entornos personales: solo acepta trabajo que inician sus propietarios.',
       reportedBy_many:
-        'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
     },
     edit: {
       title: 'Editar {{name}}',
@@ -420,7 +443,7 @@ const esES: LocaleResource<typeof enUS> = {
         empty: 'Escribe un ID de modelo.',
         added: '{{title}} ya tiene este modelo, añadido como {{agent}}.',
         listed: '{{title}} ya tiene este modelo; está marcado en la lista.',
-        done: 'Se añadió {{id}} a {{title}} y se marcó.',
+        done: 'Se seleccionó {{id}} para {{title}}. Se añadirá al servicio cuando añadas el agente.',
         tag: 'Añadido por ID',
         remove: 'Quitar',
         onSubmit: 'Se une a los modelos de {{title}} con un agente al añadir',
@@ -484,7 +507,7 @@ const esES: LocaleResource<typeof enUS> = {
         byIdHint:
           'Se hace una pregunta corta al modelo con esta clave; no se guarda nada si no responde.',
         addedNoModels:
-          'Servicio de modelos {{title}} añadido: no se obtuvieron modelos. Añádelos por ID.',
+          'Servicio de modelos {{title}} añadido. No se encontraron modelos de chat. Añade uno por ID.',
         intro:
           'Aún no hay servicios de modelos. Un Chat Agent responde a través de la API de un servicio de modelos: elige un proveedor y pega su clave API; sus modelos de chat aparecerán en esta lista en cuanto se conecte.',
         provider: 'Proveedor',
@@ -661,7 +684,7 @@ const esES: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agente predeterminado del equipo',
       none: 'Ninguno (el primer Chat Agent disponible)',
-      hint: 'Recibe las conversaciones nuevas de quienes no han elegido un agente predeterminado. Debe estar habilitado y todos los miembros deben poder chatear con él.',
+      hint: 'Las conversaciones nuevas usan este agente si no hay una selección actual o recordada ni un agente predeterminado personal. Debe estar habilitado y todos los miembros deben poder chatear con él.',
       saved: 'Se ha guardado el agente predeterminado del equipo',
       badge: 'Predeterminado del equipo',
       stale: 'Ya no cumple los requisitos',
@@ -1581,7 +1604,7 @@ const esES: LocaleResource<typeof enUS> = {
         truncated: 'La salida superó los 64 KB y se truncó.',
         unavailable: 'No se pudo leer la salida guardada.',
         loading: 'Cargando la salida guardada…',
-        omitted: '… {{count}} líneas anteriores omitidas',
+        omitted: '… Líneas anteriores omitidas: {{count}}',
         tail: '{{total}} líneas · se muestran las últimas {{shown}}',
       },
       input: 'Entrada',
@@ -2862,16 +2885,16 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Acceso a módulos',
       description:
         'Define qué módulos están abiertos. Una acción solo está disponible si tanto quien llama como la clave de API tienen permiso.',
-      open: '{{open}} de {{total}} módulos abiertos',
+      open: 'Módulos abiertos: {{open}} / {{total}}',
       readOnlyBanner:
         '«Solo operaciones de lectura» está activado: el número de acciones de cada módulo no incluye las de escritura.',
       search: 'Buscar módulos por nombre o ID…',
       clearSearch: 'Borrar búsqueda',
       business: 'Módulos de negocio',
       system: 'Módulos de sistema y administración',
-      groupOpen: '{{open}} de {{total}} abiertos',
+      groupOpen: 'Abiertos: {{open}} / {{total}}',
       blocked: 'Bloqueado',
-      actionCount: '{{count}} disponibles',
+      actionCount: 'Disponibles: {{count}}',
       viewActions: 'Ver acciones',
       hideActions: 'Ocultar acciones',
       noMatch: 'Ningún módulo coincide.',

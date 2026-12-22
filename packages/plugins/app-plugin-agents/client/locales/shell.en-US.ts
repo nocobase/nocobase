@@ -158,7 +158,7 @@ const shellEnUS = {
         empty: 'Enter a model ID.',
         added: '{{title}} already has this model, added as {{agent}}.',
         listed: '{{title}} already has this model; it is checked in the list.',
-        done: 'Added {{id}} to {{title}} and checked it.',
+        done: 'Selected {{id}} for {{title}}. It will be added to the service when you add the agent.',
         tag: 'Added by ID',
         remove: 'Remove',
         onSubmit: 'Joins the models of {{title}} with an agent when you add',
@@ -219,7 +219,7 @@ const shellEnUS = {
         byIdHint:
           'The model is asked a short question with this key; nothing is saved unless it answers.',
         addedNoModels:
-          'Model service {{title}} added: no models fetched. Add them by ID.',
+          'Model service {{title}} added. No chat models were found. Add a chat model by ID.',
         intro:
           'No model service yet. Choose a provider and enter its API key; once it connects, its chat models appear below.',
         provider: 'Provider',
@@ -382,7 +382,7 @@ const shellEnUS = {
     teamDefault: {
       label: 'Team default Agent',
       none: 'None (the first available Chat Agent)',
-      hint: 'New conversations go to it unless a person chose a default of their own. Only an enabled agent all members may chat with can be the team default.',
+      hint: 'New chats use this agent if there is no current or remembered selection and no personal default. Only an enabled agent all members may chat with can be the team default.',
       saved: 'Team default Agent saved',
       badge: 'Team default',
       stale: 'No longer eligible',

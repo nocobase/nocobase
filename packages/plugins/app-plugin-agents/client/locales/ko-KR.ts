@@ -129,9 +129,32 @@ const koKR: LocaleResource<typeof enUS> = {
       MODEL_UNAVAILABLE: '이 모델을 사용할 수 없습니다.',
       NO_CHAT_AGENT: '사용할 수 있는 Chat Agent가 없습니다.',
       SERVICE_UNAVAILABLE: '이 모델 서비스가 없거나 꺼져 있습니다.',
+      NO_CHAT_MODEL: '활성화된 채팅 모델이 설정되어 있지 않습니다.',
+      SKILL_ARCHIVE_INVALID: '읽을 수 있는 ZIP 압축 파일이 아닙니다.',
+      SKILL_FILE_MISSING:
+        '압축 파일의 루트나 유일한 최상위 폴더에 SKILL.md가 없습니다.',
+      SKILL_TOO_LARGE: '스킬의 전체 크기가 제한을 초과했습니다.',
+      SKILL_TOO_MANY_FILES: '스킬의 파일 수가 제한을 초과했습니다.',
+      tooLarge: '스킬에 크기 제한을 초과한 파일이 있습니다.',
     },
     AGENT_TEAM_DEFAULT:
       '이 에이전트는 팀 기본 에이전트입니다. 먼저 위에서 다른 팀 기본 에이전트를 선택해 주세요.',
+  },
+  modelChecks: {
+    timeout: '응답 시간이 초과되었습니다',
+    unreachable: '제공업체에 연결할 수 없습니다',
+    httpStatus: '제공업체가 HTTP {{status}} 응답을 반환했습니다',
+    noApiKey: '모델 서비스에 API 키가 설정되어 있지 않습니다',
+    baseUrlRequired: '기본 URL을 입력해 주세요',
+    invalidModelList: '제공업체의 모델 목록이 JSON 형식이 아닙니다',
+    badResponse: '제공업체의 응답을 읽을 수 없습니다',
+    noVector: '모델이 벡터를 반환하지 않았습니다',
+    wrongDimensions:
+      '모델이 반환한 벡터는 {{size}}차원으로, 지정한 {{dimensions}}차원과 다릅니다',
+    providerUnavailable:
+      '제공업체 “{{provider}}”를 사용할 수 없습니다(제공하는 플러그인이 설치되지 않았거나 꺼져 있음)',
+    kindUnsupported: '{{provider}}에서는 이 종류의 모델을 제공하지 않습니다',
+    unexpected: '알 수 없는 원인',
   },
   command: {
     copy: '복사',
@@ -405,7 +428,7 @@ const koKR: LocaleResource<typeof enUS> = {
           '“{{title}}”에 이미 있는 모델이며, “{{agent}}” 에이전트로 추가되어 있습니다.',
         listed:
           '“{{title}}”에 이미 있는 모델입니다. 목록에서 선택해 두었습니다.',
-        done: '{{id}} 모델을 “{{title}}”에 추가하고 선택했습니다.',
+        done: '“{{title}}”에서 {{id}} 모델을 선택했습니다. 에이전트를 추가하면 모델도 서비스에 추가됩니다.',
         tag: 'ID로 추가됨',
         remove: '제거',
         onSubmit:
@@ -469,7 +492,7 @@ const koKR: LocaleResource<typeof enUS> = {
         byIdHint:
           '이 키로 모델에 짧은 질문을 보내고, 응답이 있을 때만 저장합니다.',
         addedNoModels:
-          '모델 서비스 “{{title}}”를 추가했지만 모델을 가져오지 못했습니다. ID로 추가하세요.',
+          '모델 서비스 “{{title}}”를 추가했습니다. 채팅 모델을 찾지 못했습니다. ID로 채팅 모델을 추가해 주세요.',
         intro:
           '모델 서비스가 없습니다. 제공업체를 선택하고 API 키를 입력하세요. 연결되면 채팅 모델이 아래에 표시됩니다.',
         provider: '제공업체',
@@ -636,7 +659,7 @@ const koKR: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: '팀 기본 에이전트',
       none: '지정 안 함(사용 가능한 첫 번째 Chat Agent)',
-      hint: '구성원이 자신의 기본 에이전트를 선택하지 않은 경우, 새 대화는 이 에이전트로 시작됩니다. 전체 구성원이 대화할 수 있는 활성 에이전트만 지정할 수 있습니다.',
+      hint: '새 대화에서 현재 선택한 에이전트, 이전 선택, 개인 기본값이 모두 없을 때 사용합니다. 모든 구성원이 대화할 수 있는 활성 에이전트만 지정할 수 있습니다.',
       saved: '팀 기본 에이전트를 저장했습니다',
       badge: '팀 기본',
       stale: '더 이상 조건에 맞지 않음',

@@ -122,9 +122,30 @@ const zhTW: LocaleResource<typeof enUS> = {
       MODEL_UNAVAILABLE: '這個模型無法使用。',
       NO_CHAT_AGENT: '沒有你可以使用的 Chat Agent。',
       SERVICE_UNAVAILABLE: '這個模型服務不存在或已停用。',
+      NO_CHAT_MODEL: '沒有設定已啟用的對話模型。',
+      SKILL_ARCHIVE_INVALID: '這個檔案不是可讀取的 zip 壓縮檔。',
+      SKILL_FILE_MISSING: '壓縮檔的根目錄或唯一的頂層資料夾裡沒有 SKILL.md。',
+      SKILL_TOO_LARGE: '技能的總大小超過上限。',
+      SKILL_TOO_MANY_FILES: '技能的檔案數量超過上限。',
+      tooLarge: '技能中有檔案超過大小上限。',
     },
     AGENT_TEAM_DEFAULT:
       '這個 Agent 是團隊預設 Agent，請先在上方選擇其他團隊預設 Agent。',
+  },
+  modelChecks: {
+    timeout: '請求逾時',
+    unreachable: '無法連線到供應商',
+    httpStatus: '供應商傳回 HTTP {{status}}',
+    noApiKey: '模型服務沒有設定 API Key',
+    baseUrlRequired: '需要填寫 Base URL',
+    invalidModelList: '供應商傳回的模型清單不是有效的 JSON',
+    badResponse: '無法解析供應商的回應',
+    noVector: '模型沒有傳回向量',
+    wrongDimensions: '模型傳回的向量是 {{size}} 維，不是 {{dimensions}} 維',
+    providerUnavailable:
+      '供應商「{{provider}}」無法使用：提供它的外掛未安裝或未啟用',
+    kindUnsupported: '{{provider}} 不提供這類模型',
+    unexpected: '原因不明',
   },
   command: {
     copy: '複製指令',
@@ -213,8 +234,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       ultra: '超',
     },
     enable: {
-      reportedBy_one: '{{count}} 執行環境線上報道：{{names}}。',
-      reportedBy_other: '{{count}} 執行環境線上檢舉：{{names}}。',
+      reportedBy_one: '由 {{count}} 個線上執行環境回報：{{names}}。',
+      reportedBy_other: '由 {{count}} 個線上執行環境回報：{{names}}。',
       noRunnerNow: '目前沒有擁有它的執行環境線上。',
       effortHint: 'Agent 執行任務時使用的推理強度。',
       personalOnly:
@@ -382,7 +403,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         empty: '請填寫模型 ID。',
         added: '{{title}} 已有這個模型，已新增為 {{agent}}。',
         listed: '{{title}} 已有這個模型，已在清單裡為你勾選。',
-        done: '已在 {{title}} 下加入 {{id}} 並勾選',
+        done: '已在 {{title}} 下選取 {{id}}，新增 Agent 時會一併加入該模型服務。',
         tag: '按 ID 新增',
         remove: '移除',
         onSubmit: '提交時加入 {{title}} 的模型並建立 Agent',
@@ -430,7 +451,8 @@ const zhTW: LocaleResource<typeof enUS> = {
         byIdLabel: '服務商不提供模型清單？用模型 ID 連線',
         connectById: '用這個模型連線',
         byIdHint: '用這個金鑰向該模型發一個簡短問題，回答成功才儲存。',
-        addedNoModels: '已新增模型服務 {{title}}，沒有取得模型，可以按 ID 新增',
+        addedNoModels:
+          '已新增模型服務 {{title}}，沒有找到對話模型，可以按 ID 新增。',
         intro:
           '還沒有模型服務。Chat Agent 透過模型服務的 API 回答：選擇服務商、填入 API Key，連線後它的對話模型會出現在這個清單裡。',
         provider: '服務商',
@@ -586,7 +608,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: '團隊預設 Agent',
       none: '不設定（自動使用第一個可用的 Chat Agent）',
-      hint: '成員沒有選擇自己的預設 Agent 時，新會話交給它。只有已啟用、所有成員都能對話的 Agent 可以作為團隊預設。',
+      hint: '新會話沒有本次或上次的選擇，也沒有設定個人預設時，使用這個 Agent。只有已啟用、所有成員都能對話的 Agent 可以作為團隊預設。',
       saved: '已儲存團隊預設 Agent',
       badge: '團隊預設',
       stale: '已不符合條件',

@@ -128,9 +128,33 @@ const viVN: LocaleResource<typeof enUS> = {
       MODEL_UNAVAILABLE: 'Mô hình này không khả dụng.',
       NO_CHAT_AGENT: 'Không có Chat Agent nào bạn có thể dùng.',
       SERVICE_UNAVAILABLE: 'Dịch vụ mô hình này không tồn tại hoặc đang tắt.',
+      NO_CHAT_MODEL: 'Chưa cấu hình mô hình trò chuyện nào đang bật.',
+      SKILL_ARCHIVE_INVALID: 'Tệp này không phải tệp ZIP đọc được.',
+      SKILL_FILE_MISSING:
+        'Tệp nén không có SKILL.md ở thư mục gốc hoặc trong thư mục cấp cao nhất duy nhất.',
+      SKILL_TOO_LARGE: 'Tổng kích thước của kỹ năng vượt quá giới hạn.',
+      SKILL_TOO_MANY_FILES: 'Kỹ năng có quá nhiều tệp.',
+      tooLarge: 'Một tệp trong kỹ năng vượt quá giới hạn kích thước.',
     },
     AGENT_TEAM_DEFAULT:
       'Agent này là Agent mặc định của nhóm. Hãy chọn Agent mặc định khác ở trên trước.',
+  },
+  modelChecks: {
+    timeout: 'đã hết thời gian chờ phản hồi',
+    unreachable: 'không kết nối được với nhà cung cấp',
+    httpStatus: 'nhà cung cấp trả về HTTP {{status}}',
+    noApiKey: 'dịch vụ chưa có khóa API',
+    baseUrlRequired: 'nhà cung cấp cần URL cơ sở',
+    invalidModelList:
+      'danh sách mô hình của nhà cung cấp không phải JSON hợp lệ',
+    badResponse: 'không đọc được phản hồi của nhà cung cấp',
+    noVector: 'mô hình không trả về vectơ nào',
+    wrongDimensions:
+      'mô hình trả về vectơ {{size}} chiều, không phải {{dimensions}}',
+    providerUnavailable:
+      'nhà cung cấp “{{provider}}” không khả dụng: plugin của nhà cung cấp chưa được cài hoặc chưa bật',
+    kindUnsupported: '{{provider}} không cung cấp loại mô hình này',
+    unexpected: 'không rõ nguyên nhân',
   },
   command: {
     copy: 'Lệnh sao chép',
@@ -219,9 +243,10 @@ const viVN: LocaleResource<typeof enUS> = {
       ultra: 'Cực',
     },
     enable: {
-      reportedBy_one: 'Á hậu {{count}} tường thuật trực tuyến: {{names}}.',
+      reportedBy_one:
+        'Môi trường chạy trực tuyến có mô hình này ({{count}}): {{names}}.',
       reportedBy_other:
-        'Báo cáo của các vận động viên {{count}} trực tuyến: {{names}}.',
+        'Môi trường chạy trực tuyến có mô hình này ({{count}}): {{names}}.',
       noRunnerNow: 'Hiện tại không có môi trường chạy nào có nó trực tuyến.',
       effortHint: 'Mức suy luận Agent dùng khi làm việc.',
       personalOnly:
@@ -402,7 +427,7 @@ const viVN: LocaleResource<typeof enUS> = {
         empty: 'Hãy nhập ID mô hình.',
         added: '{{title}} đã có mô hình này, đã thêm thành {{agent}}.',
         listed: '{{title}} đã có mô hình này; nó đã được chọn trong danh sách.',
-        done: 'Đã thêm {{id}} vào {{title}} và chọn nó.',
+        done: 'Đã chọn {{id}} cho {{title}}. Mô hình sẽ được thêm vào dịch vụ khi bạn thêm tác tử.',
         tag: 'Thêm theo ID',
         remove: 'Gỡ',
         onSubmit: 'Vào danh sách mô hình của {{title}} kèm một Agent khi thêm',
@@ -462,7 +487,7 @@ const viVN: LocaleResource<typeof enUS> = {
         byIdHint:
           'Mô hình được hỏi một câu ngắn bằng khóa này; không lưu gì nếu nó không trả lời.',
         addedNoModels:
-          'Đã thêm dịch vụ mô hình {{title}}: không lấy được mô hình. Có thể thêm theo ID.',
+          'Đã thêm dịch vụ mô hình {{title}}. Không tìm thấy mô hình trò chuyện. Hãy thêm một mô hình trò chuyện theo ID.',
         intro:
           'Chưa có dịch vụ mô hình. Chat Agent trả lời thông qua API của một dịch vụ mô hình: chọn nhà cung cấp và dán khóa API, các mô hình trò chuyện của nó sẽ xuất hiện trong danh sách này khi kết nối xong.',
         provider: 'Nhà cung cấp',
@@ -630,7 +655,7 @@ const viVN: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Tác tử mặc định của nhóm',
       none: 'Không đặt (Chat Agent khả dụng đầu tiên)',
-      hint: 'Cuộc trò chuyện mới sẽ dùng tác tử này trừ khi người dùng đã chọn tác tử mặc định riêng. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
+      hint: 'Cuộc trò chuyện mới dùng tác tử này khi không có lựa chọn hiện tại hay lựa chọn đã ghi nhớ và cũng không có mặc định cá nhân. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
       saved: 'Đã lưu tác tử mặc định của nhóm',
       badge: 'Mặc định của nhóm',
       stale: 'Không còn đủ điều kiện',
@@ -1185,7 +1210,7 @@ const viVN: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Giới hạn cho mỗi công cụ mã hóa',
       hint: 'Cần bao nhiêu lần chạy mỗi công cụ mã hóa cùng một lúc, chẳng hạn như ít hơn đối với một công cụ có đăng ký cho phép ít phiên hơn. Để trống một ô để chỉ giới hạn nó bằng các lần chạy đồng thời.',
-      none: 'Không',
+      none: 'Không giới hạn',
       invalid: 'Nhập các số nguyên từ 1 đến 64 hoặc để trống.',
       inputLabel: 'Chạy {{tool}} cùng một lúc',
       overTotal:

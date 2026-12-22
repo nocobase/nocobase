@@ -131,9 +131,33 @@ const jaJP: LocaleResource<typeof enUS> = {
       NO_CHAT_AGENT: '利用できる Chat Agent がありません。',
       SERVICE_UNAVAILABLE:
         'このモデルサービスは存在しないか、オフになっています。',
+      NO_CHAT_MODEL: '有効なチャットモデルが設定されていません。',
+      SKILL_ARCHIVE_INVALID:
+        'このファイルは読み取り可能な ZIP アーカイブではありません。',
+      SKILL_FILE_MISSING:
+        'アーカイブのルート、または唯一の最上位フォルダーに SKILL.md がありません。',
+      SKILL_TOO_LARGE: 'スキルの合計サイズが上限を超えています。',
+      SKILL_TOO_MANY_FILES: 'スキルのファイル数が上限を超えています。',
+      tooLarge: 'スキルに、サイズの上限を超えるファイルがあります。',
     },
     AGENT_TEAM_DEFAULT:
       'このエージェントはチームの既定エージェントです。先に上の欄で別のエージェントを選択してください。',
+  },
+  modelChecks: {
+    timeout: '応答がタイムアウトしました',
+    unreachable: 'プロバイダーに接続できません',
+    httpStatus: 'プロバイダーが HTTP {{status}} を返しました',
+    noApiKey: 'モデルサービスに API キーが設定されていません',
+    baseUrlRequired: 'ベース URL を入力してください',
+    invalidModelList: 'プロバイダーのモデル一覧が JSON 形式ではありません',
+    badResponse: 'プロバイダーの応答を読み取れませんでした',
+    noVector: 'モデルからベクトルが返されませんでした',
+    wrongDimensions:
+      'モデルが返したベクトルは{{size}}次元で、指定の{{dimensions}}次元と一致しません',
+    providerUnavailable:
+      'プロバイダー「{{provider}}」は利用できません（提供元のプラグインが未導入または無効です）',
+    kindUnsupported: '{{provider}} はこの種類のモデルを提供していません',
+    unexpected: '原因不明',
   },
   command: {
     copy: 'コピー',
@@ -406,7 +430,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         added:
           'このモデルは「{{title}}」にあり、「{{agent}}」として追加済みです。',
         listed: 'このモデルは「{{title}}」にあります。一覧で選択しました。',
-        done: '{{id}} を「{{title}}」に追加し、選択しました。',
+        done: '「{{title}}」で {{id}} を選択しました。エージェントを追加すると、モデルもサービスに追加されます。',
         tag: 'ID で追加',
         remove: '外す',
         onSubmit:
@@ -471,7 +495,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         byIdHint:
           'このキーでモデルに短い質問を送り、応答があった場合だけ保存します。',
         addedNoModels:
-          'モデルサービス「{{title}}」を追加しましたが、モデルを取得できませんでした。ID で追加してください。',
+          'モデルサービス「{{title}}」を追加しました。チャットモデルが見つかりませんでした。ID で追加してください。',
         intro:
           'モデルサービスはまだありません。プロバイダーを選択して API キーを入力してください。接続すると、チャットモデルが下に表示されます。',
         provider: 'プロバイダー',
@@ -642,8 +666,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     teamDefault: {
       label: 'チームの既定エージェント',
-      none: '設定しない（最初の Chat Agent を使用）',
-      hint: 'メンバーが自分の既定エージェントを選んでいない場合、新しい会話はこのエージェントで始まります。設定できるのは、有効で、すべてのメンバーが会話できるエージェントだけです。',
+      none: '指定なし（利用可能な最初の Chat Agent）',
+      hint: '新しい会話で今回も前回も選択がなく、個人の既定も未設定の場合に使います。有効で全員が会話できるエージェントだけを指定できます。',
       saved: 'チームの既定エージェントを保存しました',
       badge: 'チームの既定',
       stale: '条件を満たさなくなりました',

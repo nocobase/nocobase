@@ -128,9 +128,32 @@ const idID: LocaleResource<typeof enUS> = {
       MODEL_UNAVAILABLE: 'Model ini tidak tersedia.',
       NO_CHAT_AGENT: 'Tidak ada Chat Agent yang dapat Anda gunakan.',
       SERVICE_UNAVAILABLE: 'Layanan model ini tidak ada atau dinonaktifkan.',
+      NO_CHAT_MODEL: 'Belum ada model chat aktif yang dikonfigurasi.',
+      SKILL_ARCHIVE_INVALID: 'Berkas ini bukan arsip ZIP yang dapat dibaca.',
+      SKILL_FILE_MISSING:
+        'Arsip tidak memiliki SKILL.md di akar atau di satu-satunya folder teratasnya.',
+      SKILL_TOO_LARGE: 'Ukuran total skill melebihi batas.',
+      SKILL_TOO_MANY_FILES: 'Skill memiliki terlalu banyak berkas.',
+      tooLarge: 'Ada berkas dalam skill yang melebihi batas ukuran.',
     },
     AGENT_TEAM_DEFAULT:
       'Agen ini adalah Agent default tim. Pilih default tim lain di atas terlebih dahulu.',
+  },
+  modelChecks: {
+    timeout: 'waktu permintaan habis',
+    unreachable: 'penyedia tidak dapat dihubungi',
+    httpStatus: 'penyedia menjawab HTTP {{status}}',
+    noApiKey: 'layanan ini tidak memiliki kunci API',
+    baseUrlRequired: 'penyedia memerlukan URL dasar',
+    invalidModelList: 'daftar model dari penyedia bukan JSON yang valid',
+    badResponse: 'jawaban penyedia tidak dapat dibaca',
+    noVector: 'model tidak mengembalikan vektor',
+    wrongDimensions:
+      'model mengembalikan vektor {{size}} dimensi, bukan {{dimensions}}',
+    providerUnavailable:
+      'penyedia “{{provider}}” tidak tersedia: plugin-nya tidak terpasang atau tidak aktif',
+    kindUnsupported: '{{provider}} tidak menyediakan jenis model ini',
+    unexpected: 'alasan tidak diketahui',
   },
   command: {
     copy: 'Salin perintah',
@@ -219,8 +242,10 @@ const idID: LocaleResource<typeof enUS> = {
       ultra: 'Sangat',
     },
     enable: {
-      reportedBy_one: 'Dilaporkan oleh runner {{count}} online: {{names}}.',
-      reportedBy_other: 'Dilaporkan oleh runner online {{count}}: {{names}}.',
+      reportedBy_one:
+        'Runner online yang melaporkannya ({{count}}): {{names}}.',
+      reportedBy_other:
+        'Runner online yang melaporkannya ({{count}}): {{names}}.',
       noRunnerNow: 'Tidak ada runner yang memilikinya yang online sekarang.',
       effortHint: 'Tingkat yang dipakai agen saat bekerja.',
       personalOnly:
@@ -402,7 +427,7 @@ const idID: LocaleResource<typeof enUS> = {
           '{{title}} sudah punya model ini, ditambahkan sebagai {{agent}}.',
         listed:
           '{{title}} sudah punya model ini; model itu dicentang di daftar.',
-        done: '{{id}} ditambahkan ke {{title}} dan dicentang.',
+        done: '{{id}} dipilih untuk {{title}}. Model ini akan ditambahkan ke layanan saat Anda menambahkan agen.',
         tag: 'Ditambah berdasarkan ID',
         remove: 'Hapus',
         onSubmit: 'Masuk ke model {{title}} beserta agen saat ditambahkan',
@@ -462,7 +487,7 @@ const idID: LocaleResource<typeof enUS> = {
         byIdHint:
           'Model diberi pertanyaan singkat dengan kunci ini; tidak ada yang disimpan jika tidak menjawab.',
         addedNoModels:
-          'Layanan model {{title}} ditambahkan: tidak ada model yang diambil. Tambahkan berdasarkan ID.',
+          'Layanan model {{title}} ditambahkan. Tidak ada model chat yang ditemukan. Tambahkan model chat berdasarkan ID.',
         intro:
           'Belum ada layanan model. Chat Agent menjawab melalui API layanan model: pilih penyedia dan tempel kunci API-nya, lalu model chat-nya muncul di daftar ini setelah terhubung.',
         provider: 'Penyedia',
@@ -626,7 +651,7 @@ const idID: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agen bawaan tim',
       none: 'Tidak ada (Chat Agent pertama yang tersedia)',
-      hint: 'Percakapan baru dimulai dengan agen ini kecuali pengguna memilih agen bawaannya sendiri. Hanya agen aktif yang dapat diajak mengobrol oleh semua anggota yang dapat menjadi agen bawaan tim.',
+      hint: 'Percakapan baru memakai agen ini jika tidak ada pilihan saat ini atau pilihan sebelumnya, dan tidak ada agen bawaan pribadi. Hanya agen aktif yang dapat diajak mengobrol oleh semua anggota yang dapat menjadi agen bawaan tim.',
       saved: 'Agen bawaan tim disimpan',
       badge: 'Default tim',
       stale: 'Tidak lagi memenuhi syarat',
@@ -1189,7 +1214,7 @@ const idID: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Batasan per alat pengkodean',
       hint: 'Berapa banyak proses setiap alat pengkodean yang diperlukan sekaligus, misalnya lebih sedikit untuk alat yang langganannya memungkinkan sesi lebih sedikit. Biarkan satu kosong untuk mengikatnya dengan proses bersamaan saja.',
-      none: 'Tanpa',
+      none: 'Tanpa batas',
       invalid: 'Masukkan bilangan bulat dari 1 sampai 64, atau biarkan kosong.',
       inputLabel: 'Menjalankan {{tool}} sekaligus',
       overTotal:

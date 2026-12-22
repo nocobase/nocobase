@@ -132,9 +132,32 @@ const deDE: LocaleResource<typeof enUS> = {
       NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
       SERVICE_UNAVAILABLE:
         'Dieser Modelldienst existiert nicht oder ist ausgeschaltet.',
+      NO_CHAT_MODEL: 'Es ist kein aktives Chatmodell eingerichtet.',
+      SKILL_ARCHIVE_INVALID: 'Diese Datei ist kein lesbares ZIP-Archiv.',
+      SKILL_FILE_MISSING:
+        'Das Archiv enthält weder im Stammverzeichnis noch im einzigen obersten Ordner eine SKILL.md.',
+      SKILL_TOO_LARGE: 'Der Skill überschreitet die zulässige Gesamtgröße.',
+      SKILL_TOO_MANY_FILES: 'Der Skill enthält zu viele Dateien.',
+      tooLarge: 'Eine Datei im Skill überschreitet die zulässige Größe.',
     },
     AGENT_TEAM_DEFAULT:
       'Dieser Agent ist der Team-Standard-Agent. Wählen Sie zuerst oben einen anderen Team-Standard.',
+  },
+  modelChecks: {
+    timeout: 'Zeitüberschreitung bei der Anfrage',
+    unreachable: 'Der Anbieter ist nicht erreichbar',
+    httpStatus: 'Der Anbieter hat mit HTTP {{status}} geantwortet',
+    noApiKey: 'Für den Dienst ist kein API-Schlüssel festgelegt',
+    baseUrlRequired: 'Der Anbieter benötigt eine Basis-URL',
+    invalidModelList: 'Die Modellliste des Anbieters ist kein gültiges JSON',
+    badResponse: 'Die Antwort des Anbieters konnte nicht gelesen werden',
+    noVector: 'Das Modell hat keinen Vektor zurückgegeben',
+    wrongDimensions:
+      'Das Modell hat Vektoren mit {{size}} statt {{dimensions}} Dimensionen zurückgegeben',
+    providerUnavailable:
+      'Der Anbieter „{{provider}}“ ist nicht verfügbar: Sein Plugin ist nicht installiert oder nicht aktiviert',
+    kindUnsupported: '{{provider}} bietet keine Modelle dieser Art an',
+    unexpected: 'Unbekannter Grund',
   },
   command: {
     copy: 'Kopierbefehl',
@@ -224,8 +247,9 @@ const deDE: LocaleResource<typeof enUS> = {
       ultra: 'Ultra',
     },
     enable: {
-      reportedBy_one: 'Von {{count}}-Runner online gemeldet: {{names}}.',
-      reportedBy_other: 'Von {{count}}-Runnern online gemeldet: {{names}}.',
+      reportedBy_one: 'Online-Runner mit diesem Modell ({{count}}): {{names}}.',
+      reportedBy_other:
+        'Online-Runner mit diesem Modell ({{count}}): {{names}}.',
       noRunnerNow: 'Kein Runner, der es hat, ist jetzt online.',
       effortHint: 'Die Stufe, mit der der Agent Arbeit ausführt.',
       personalOnly:
@@ -411,7 +435,7 @@ const deDE: LocaleResource<typeof enUS> = {
           '{{title}} hat dieses Modell bereits, hinzugefügt als {{agent}}.',
         listed:
           '{{title}} hat dieses Modell bereits; es ist in der Liste ausgewählt.',
-        done: '{{id}} zu {{title}} hinzugefügt und ausgewählt.',
+        done: '{{id}} für {{title}} ausgewählt. Das Modell wird dem Dienst hinzugefügt, sobald Sie den Agenten hinzufügen.',
         tag: 'Per ID hinzugefügt',
         remove: 'Entfernen',
         onSubmit:
@@ -478,7 +502,7 @@ const deDE: LocaleResource<typeof enUS> = {
         byIdHint:
           'Das Modell bekommt mit diesem Schlüssel eine kurze Frage; gespeichert wird nur, wenn es antwortet.',
         addedNoModels:
-          'Modelldienst {{title}} hinzugefügt: keine Modelle abgerufen. Fügen Sie sie per ID hinzu.',
+          'Modelldienst {{title}} hinzugefügt. Es wurden keine Chatmodelle gefunden. Fügen Sie ein Chatmodell per ID hinzu.',
         intro:
           'Noch kein Modelldienst. Ein Chat Agent antwortet über die API eines Modelldienstes: Wählen Sie einen Anbieter und fügen Sie seinen API-Schlüssel ein; sobald die Verbindung steht, erscheinen seine Chat-Modelle in dieser Liste.',
         provider: 'Anbieter',
@@ -648,7 +672,7 @@ const deDE: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Standardagent des Teams',
       none: 'Keiner (der erste verfügbare Chat Agent)',
-      hint: 'Neue Gespräche beginnen mit diesem Agenten, sofern kein persönlicher Standard festgelegt wurde. Als Teamstandard sind nur aktive Agenten zulässig, mit denen alle Mitglieder chatten dürfen.',
+      hint: 'Neue Gespräche nutzen diesen Agenten, wenn weder eine aktuelle oder gemerkte Auswahl noch ein persönlicher Standard vorliegt. Als Teamstandard sind nur aktive Agenten zulässig, mit denen alle Mitglieder chatten dürfen.',
       saved: 'Standardagent des Teams gespeichert',
       badge: 'Team-Standard',
       stale: 'Nicht mehr zulässig',
@@ -1557,7 +1581,7 @@ const deDE: LocaleResource<typeof enUS> = {
         truncated: 'Die Ausgabe überschritt 64 KB und wurde gekürzt.',
         unavailable: 'Die gespeicherte Ausgabe konnte nicht gelesen werden.',
         loading: 'Gespeicherte Ausgabe wird geladen…',
-        omitted: '… {{count}} frühere Zeilen ausgelassen',
+        omitted: '… Ausgelassene Zeilen am Anfang: {{count}}',
         tail: '{{total}} Zeilen · die letzten {{shown}} werden angezeigt',
       },
       input: 'Eingabe',
@@ -2834,14 +2858,14 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Modulzugriff',
       description:
         'Legen Sie fest, welche Module geöffnet sind. Eine Aktion ist nur verfügbar, wenn sowohl der Aufrufer als auch der API-Schlüssel die Berechtigung haben.',
-      open: '{{open}} von {{total}} Modulen geöffnet',
+      open: 'Freigegebene Module: {{open}} / {{total}}',
       readOnlyBanner:
         '„Nur Lesevorgänge“ ist aktiviert: Schreibaktionen sind in der Anzahl je Modul unten nicht enthalten.',
       search: 'Module nach Name oder ID suchen…',
       clearSearch: 'Suche löschen',
       business: 'Geschäftsmodule',
       system: 'System- und Verwaltungsmodule',
-      groupOpen: '{{open}} von {{total}} geöffnet',
+      groupOpen: 'Freigegeben: {{open}} / {{total}}',
       blocked: 'Gesperrt',
       actionCount: '{{count}} verfügbar',
       viewActions: 'Aktionen anzeigen',
