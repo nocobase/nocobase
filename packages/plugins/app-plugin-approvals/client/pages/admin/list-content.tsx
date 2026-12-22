@@ -241,7 +241,9 @@ function Issues({
     const path = designerPath(flow.key, v.no, 'flow');
     items.push(
       <Tag key={v.id} tone='danger' href={path} onNavigate={() => onGo(path)}>
-        V{v.no}, {t('admin.review.conflictBadge')}
+        V{v.no}
+        {t('center.flow.separator')}
+        {t('admin.review.conflictBadge')}
       </Tag>,
     );
   }

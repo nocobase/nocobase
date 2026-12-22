@@ -93,7 +93,12 @@ export function createMessageRenderer(
       text,
     );
     return formatShownValue(
-      (k) => (k === 'center.values.yes' ? labels.values.yes : labels.values.no),
+      (k) =>
+        k === 'center.people.separator'
+          ? ', '
+          : k === 'center.values.yes'
+            ? labels.values.yes
+            : labels.values.no,
       {
         interface: info.type,
         widget: display.widget,
