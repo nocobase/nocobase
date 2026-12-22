@@ -673,8 +673,10 @@ describe('notification settings page', () => {
       within(guide)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Email', 'Feishu group', 'Retry policy']);
-    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
+    ).toEqual(['Email', 'Feishu group bot', 'Retry policy']);
+    fireEvent.click(
+      within(guide).getByRole('tab', { name: 'Feishu group bot' }),
+    );
     expect(within(guide).getByText(/FEISHU_WEBHOOK_SECRET/u)).toBeVisible();
     expect(within(guide).getAllByRole('button', { name: 'Copy' })).toHaveLength(
       2,
@@ -915,6 +917,45 @@ describe('notification settings page', () => {
         path: 'notifications/channels/deploy',
         json: { revision: '4', restore: true },
       }),
+    );
+  });
+
+  it('links an issue to another page of the application, and names a type by its registered label', async () => {
+    const issue = (path: string) => ({
+      message: 'Sign-in is off. Turn it on under {{link}}.',
+      blocksTest: false,
+      link: { text: `Authentication ${path}`, path },
+    });
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          name: 'staff-chat',
+          type: 'contoso-chat',
+          channelType: 'contoso-chat',
+          typeLabel: 'Contoso Chat',
+          issues: [
+            issue('/settings/authentication'),
+            issue('//evil.example/phish'),
+          ],
+        }),
+      ],
+      [],
+    );
+    expect(await screen.findByText('Contoso Chat')).toBeVisible();
+    fireEvent.click(
+      within(await openMenu('staff-chat')).getByRole('menuitem', {
+        name: 'View',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/settings/authentication']);
+    expect(dialog).toHaveTextContent(
+      'Turn it on under Authentication //evil.example/phish.',
     );
   });
 

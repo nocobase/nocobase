@@ -9,6 +9,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Feishu グループボット',
     dingtalkWebhook: 'DingTalk グループボット',
+    wecomWebhook: 'WeCom グループボット',
     sms: 'SMS',
   },
   summary: {

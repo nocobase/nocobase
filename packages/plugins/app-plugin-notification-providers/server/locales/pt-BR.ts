@@ -9,6 +9,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot de grupo do Feishu',
     dingtalkWebhook: 'Bot de grupo do DingTalk',
+    wecomWebhook: 'Bot de grupo do WeCom',
     sms: 'SMS',
   },
   summary: {

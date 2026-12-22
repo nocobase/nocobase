@@ -9,6 +9,7 @@ const deDE: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Feishu-Gruppenbot',
     dingtalkWebhook: 'DingTalk-Gruppenbot',
+    wecomWebhook: 'WeCom-Gruppenbot',
     sms: 'SMS',
   },
   summary: {

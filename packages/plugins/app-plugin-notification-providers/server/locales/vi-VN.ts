@@ -9,6 +9,7 @@ const viVN: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot nhóm Feishu',
     dingtalkWebhook: 'Bot nhóm DingTalk',
+    wecomWebhook: 'Bot nhóm WeCom',
     sms: 'SMS',
   },
   summary: {

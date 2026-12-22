@@ -9,6 +9,7 @@ const frFR: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot de groupe Feishu',
     dingtalkWebhook: 'Bot de groupe DingTalk',
+    wecomWebhook: 'Bot de groupe WeCom',
     sms: 'SMS',
   },
   summary: {

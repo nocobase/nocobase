@@ -9,6 +9,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: '飛書群組機器人',
     dingtalkWebhook: '釘釘群組機器人',
+    wecomWebhook: '企業微信群組機器人',
     sms: '簡訊',
   },
   summary: {

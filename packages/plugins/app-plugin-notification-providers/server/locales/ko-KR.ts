@@ -9,6 +9,7 @@ const koKR: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Feishu 그룹 봇',
     dingtalkWebhook: 'DingTalk 그룹 봇',
+    wecomWebhook: 'WeCom 그룹 봇',
     sms: 'SMS',
   },
   summary: {
