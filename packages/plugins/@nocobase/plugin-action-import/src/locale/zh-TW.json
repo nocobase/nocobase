@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "另一匯入任務正在執行，請稍後重試。",
   "can not find value": "找不到對應值",
   "import-error": "匯入第 {{rowIndex}} 行失敗，行資料：{{rowData}}, 原因：{{causeMessage}}",
+  "import-rows-error": "匯入第 {{rowIndex}} 至 {{endRowIndex}} 行失敗，原因：{{causeMessage}}",
   "password is empty": "密碼為空",
   "{{successCount}} records have been successfully imported": "已成功匯入 {{successCount}} 條資料",
   "Import failed": "匯入 failed"
