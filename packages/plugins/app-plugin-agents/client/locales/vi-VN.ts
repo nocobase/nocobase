@@ -117,6 +117,18 @@ const viVN: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Một số giá trị không hợp lệ.',
     SECRETS_KEY_MISSING:
       'Các biến không thể được lưu hoặc hiển thị: máy chủ không có khóa bí mật. Yêu cầu quản trị viên đặt các khóa bí mật trong cấu hình ứng dụng.',
+    details: {
+      AGENT_EXISTS: 'Mô hình này đã có tác nhân.',
+      AGENT_CHAT_LIMITED:
+        'Tác nhân mặc định của nhóm phải là tác nhân mà mọi người đều có thể trò chuyện.',
+      AGENT_MANAGED: 'Không thể thực hiện thao tác này với tác nhân này.',
+      CHAT_AGENT_UNAVAILABLE: 'Chat Agent này không khả dụng.',
+      EFFORT_UNSUPPORTED:
+        'Tác nhân này không hỗ trợ mức suy luận đã chọn. Hãy chọn mức khác.',
+      MODEL_UNAVAILABLE: 'Mô hình này không khả dụng.',
+      NO_CHAT_AGENT: 'Không có Chat Agent nào bạn có thể dùng.',
+      SERVICE_UNAVAILABLE: 'Dịch vụ mô hình này không tồn tại hoặc đang tắt.',
+    },
     AGENT_TEAM_DEFAULT:
       'Agent này là Agent mặc định của nhóm. Hãy chọn Agent mặc định khác ở trên trước.',
   },

@@ -18,7 +18,7 @@ const zhTW: DepartmentClientResource = {
   },
   access: {
     deniedTitle: '沒有權限',
-    denied: '您沒有查看部門的權限，請聯系管理員開通。',
+    denied: '您沒有檢視部門的權限，請聯絡管理員開啟權限。',
   },
   notFound: {
     title: '頁面不存在',

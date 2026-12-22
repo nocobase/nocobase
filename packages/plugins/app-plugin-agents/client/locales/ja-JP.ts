@@ -119,6 +119,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '入力内容に正しくない値があります。',
     SECRETS_KEY_MISSING:
       'サーバーにシークレット暗号化キーがないため、変数を保存または表示できません。アプリケーションの設定で secrets.keys を設定するよう、管理者に依頼してください。',
+    details: {
+      AGENT_EXISTS: 'このモデルのエージェントはすでにあります。',
+      AGENT_CHAT_LIMITED:
+        'チームの既定エージェントには、すべてのユーザーが利用できるエージェントを選択してください。',
+      AGENT_MANAGED: 'このエージェントでは、この操作を行えません。',
+      CHAT_AGENT_UNAVAILABLE: 'この Chat Agent は利用できません。',
+      EFFORT_UNSUPPORTED:
+        'このエージェントは選択した推論レベルに対応していません。別のレベルを選択してください。',
+      MODEL_UNAVAILABLE: 'このモデルは利用できません。',
+      NO_CHAT_AGENT: '利用できる Chat Agent がありません。',
+      SERVICE_UNAVAILABLE:
+        'このモデルサービスは存在しないか、オフになっています。',
+    },
     AGENT_TEAM_DEFAULT:
       'このエージェントはチームの既定エージェントです。先に上の欄で別のエージェントを選択してください。',
   },

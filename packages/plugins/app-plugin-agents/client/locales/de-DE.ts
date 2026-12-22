@@ -120,6 +120,19 @@ const deDE: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Einige Werte sind ungültig.',
     SECRETS_KEY_MISSING:
       'Variablen können nicht gespeichert oder angezeigt werden: Der Server verfügt über keinen geheimen Schlüssel. Bitten Sie einen Administrator, „secrets.keys“ in der Anwendungskonfiguration festzulegen.',
+    details: {
+      AGENT_EXISTS: 'Für dieses Modell gibt es bereits einen Agenten.',
+      AGENT_CHAT_LIMITED:
+        'Der Standard-Agent des Teams muss für alle zugänglich sein.',
+      AGENT_MANAGED: 'Diese Aktion ist für diesen Agenten nicht verfügbar.',
+      CHAT_AGENT_UNAVAILABLE: 'Dieser Chat Agent ist nicht verfügbar.',
+      EFFORT_UNSUPPORTED:
+        'Dieser Agent unterstützt die gewählte Denkintensität nicht. Wählen Sie eine andere.',
+      MODEL_UNAVAILABLE: 'Dieses Modell ist nicht verfügbar.',
+      NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
+      SERVICE_UNAVAILABLE:
+        'Dieser Modelldienst existiert nicht oder ist ausgeschaltet.',
+    },
     AGENT_TEAM_DEFAULT:
       'Dieser Agent ist der Team-Standard-Agent. Wählen Sie zuerst oben einen anderen Team-Standard.',
   },

@@ -18,7 +18,7 @@ import type {
 import { agentsKeys } from '../api/keys.js';
 import { Button } from '../components/ui/button.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
-import { errorText } from '../hooks/use-notify.js';
+import { errorText, TRANSLATED_DETAILS } from '../hooks/use-notify.js';
 
 interface Outcome {
   readonly added: readonly string[];
@@ -191,7 +191,9 @@ export function useServiceAgentsReport(): (
           reason:
             reason === 'UNEXPECTED' || !reason
               ? t('common.requestFailed')
-              : t(`errors.${reason}`, { defaultValue: message }),
+              : TRANSLATED_DETAILS.has(reason)
+                ? t(`errors.details.${reason}`)
+                : t(`errors.${reason}`, { defaultValue: message }),
         })),
       },
       false,

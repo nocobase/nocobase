@@ -157,7 +157,7 @@ const viVN: DepartmentClientResource = {
     choose: 'Chọn nơi chuyển đến…',
     targetOf: 'Nơi chuyển của {{name}}',
     thisDepartment: 'Phòng ban sắp bị xóa',
-    leave: 'Chỉ đưa khỏi phòng ban này',
+    leave: 'Chỉ đưa ra khỏi phòng ban này',
     noMembers: 'Phòng ban này không có thành viên',
     loadMore: 'Tải thêm ({{shown}}/{{total}})',
     moveHint:

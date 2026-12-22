@@ -27,6 +27,18 @@ export function useNotify(): Notify {
   );
 }
 
+/** The refusals (`metadata.reason`) `errors.details` words; the server's own message is English only. */
+export const TRANSLATED_DETAILS: ReadonlySet<string> = new Set([
+  'AGENT_EXISTS',
+  'AGENT_CHAT_LIMITED',
+  'AGENT_MANAGED',
+  'CHAT_AGENT_UNAVAILABLE',
+  'EFFORT_UNSUPPORTED',
+  'MODEL_UNAVAILABLE',
+  'NO_CHAT_AGENT',
+  'SERVICE_UNAVAILABLE',
+]);
+
 export function errorText(
   t: (key: string, options?: Record<string, unknown>) => string,
   error: unknown,
@@ -41,6 +53,8 @@ export function errorText(
     return t('errors.boundRunnerIncompatible');
   // The team default Agent cannot be deleted or limited to roles until another is chosen.
   if (detail === 'AGENT_TEAM_DEFAULT') return t('errors.AGENT_TEAM_DEFAULT');
+  if (typeof detail === 'string' && TRANSLATED_DETAILS.has(detail))
+    return t(`errors.details.${detail}`);
   if (error.reason)
     return t(`errors.${error.reason}`, {
       defaultValue: error.message || fallback,

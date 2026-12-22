@@ -118,6 +118,19 @@ const frFR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Certaines valeurs ne sont pas valides.',
     SECRETS_KEY_MISSING:
       "Les variables ne peuvent pas être enregistrées ou affichées : le serveur n'a pas de clé secrète. Demandez à un administrateur de définir secrets.keys dans la configuration de l'application.",
+    details: {
+      AGENT_EXISTS: 'Ce modèle a déjà un agent.',
+      AGENT_CHAT_LIMITED:
+        'L’agent par défaut de l’équipe doit être accessible à tous.',
+      AGENT_MANAGED: 'Cette action n’est pas disponible pour cet agent.',
+      CHAT_AGENT_UNAVAILABLE: 'Ce Chat Agent n’est pas disponible.',
+      EFFORT_UNSUPPORTED:
+        'Cet agent ne prend pas en charge l’effort de raisonnement choisi. Choisissez-en un autre.',
+      MODEL_UNAVAILABLE: 'Ce modèle n’est pas disponible.',
+      NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
+      SERVICE_UNAVAILABLE:
+        'Ce service de modèles n’existe pas ou est désactivé.',
+    },
     AGENT_TEAM_DEFAULT:
       'Cet agent est l’Agent par défaut de l’équipe. Choisissez d’abord un autre agent par défaut ci-dessus.',
   },

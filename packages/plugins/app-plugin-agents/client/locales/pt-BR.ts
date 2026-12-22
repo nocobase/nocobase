@@ -118,6 +118,19 @@ const ptBR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Alguns valores não são válidos.',
     SECRETS_KEY_MISSING:
       'Variáveis ​​não podem ser salvas ou mostradas: o servidor não possui chave secreta. Peça a um administrador para definir secrets.keys na configuração do aplicativo.',
+    details: {
+      AGENT_EXISTS: 'Este modelo já tem um agente.',
+      AGENT_CHAT_LIMITED:
+        'O agente padrão da equipe precisa estar disponível para todos.',
+      AGENT_MANAGED: 'Esta ação não está disponível para este agente.',
+      CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent não está disponível.',
+      EFFORT_UNSUPPORTED:
+        'Este agente não aceita o esforço de raciocínio escolhido. Escolha outro.',
+      MODEL_UNAVAILABLE: 'Este modelo não está disponível.',
+      NO_CHAT_AGENT: 'Não há nenhum Chat Agent que você possa usar.',
+      SERVICE_UNAVAILABLE:
+        'Este serviço de modelos não existe ou está desativado.',
+    },
     AGENT_TEAM_DEFAULT:
       'Este agente é o Agent padrão da equipe. Escolha outro padrão acima primeiro.',
   },

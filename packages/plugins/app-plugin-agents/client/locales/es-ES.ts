@@ -118,6 +118,19 @@ const esES: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Algunos valores no son válidos.',
     SECRETS_KEY_MISSING:
       'Las variables no se pueden guardar ni mostrar: el servidor no tiene clave secreta. Pídale a un administrador que configure secrets.keys en la configuración de la aplicación.',
+    details: {
+      AGENT_EXISTS: 'Este modelo ya tiene un agente.',
+      AGENT_CHAT_LIMITED:
+        'El agente predeterminado del equipo debe estar disponible para todos.',
+      AGENT_MANAGED: 'Esta acción no está disponible para este agente.',
+      CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent no está disponible.',
+      EFFORT_UNSUPPORTED:
+        'Este agente no admite el esfuerzo de razonamiento elegido. Elige otro.',
+      MODEL_UNAVAILABLE: 'Este modelo no está disponible.',
+      NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
+      SERVICE_UNAVAILABLE:
+        'Este servicio de modelos no existe o está desactivado.',
+    },
     AGENT_TEAM_DEFAULT:
       'Este agente es el Agent predeterminado del equipo. Elige primero otro predeterminado arriba.',
   },

@@ -113,6 +113,16 @@ const zhTW: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '某些值無效。',
     SECRETS_KEY_MISSING:
       '無法儲存或顯示變數：伺服器沒有金鑰。要求管理員在應用程式設定中設定secrets.keys。',
+    details: {
+      AGENT_EXISTS: '這個模型已有代理。',
+      AGENT_CHAT_LIMITED: '團隊預設代理必須是所有人都可以對話的代理。',
+      AGENT_MANAGED: '這個代理不支援此操作。',
+      CHAT_AGENT_UNAVAILABLE: '這個 Chat Agent 無法使用。',
+      EFFORT_UNSUPPORTED: '這個代理不支援所選的推理強度，請選擇其他選項。',
+      MODEL_UNAVAILABLE: '這個模型無法使用。',
+      NO_CHAT_AGENT: '沒有你可以使用的 Chat Agent。',
+      SERVICE_UNAVAILABLE: '這個模型服務不存在或已停用。',
+    },
     AGENT_TEAM_DEFAULT:
       '這個 Agent 是團隊預設 Agent，請先在上方選擇其他團隊預設 Agent。',
   },

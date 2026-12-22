@@ -118,6 +118,18 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '올바르지 않은 값이 있습니다.',
     SECRETS_KEY_MISSING:
       '서버에 비밀 값 암호화 키가 없어 변수를 저장하거나 볼 수 없습니다. 애플리케이션 설정에서 secrets.keys를 지정하도록 관리자에게 요청해 주세요.',
+    details: {
+      AGENT_EXISTS: '이 모델의 에이전트가 이미 있습니다.',
+      AGENT_CHAT_LIMITED:
+        '팀 기본 에이전트는 모든 사용자가 대화할 수 있는 에이전트여야 합니다.',
+      AGENT_MANAGED: '이 에이전트에서는 이 작업을 할 수 없습니다.',
+      CHAT_AGENT_UNAVAILABLE: '이 Chat Agent를 사용할 수 없습니다.',
+      EFFORT_UNSUPPORTED:
+        '이 에이전트는 선택한 추론 수준을 지원하지 않습니다. 다른 수준을 선택해 주세요.',
+      MODEL_UNAVAILABLE: '이 모델을 사용할 수 없습니다.',
+      NO_CHAT_AGENT: '사용할 수 있는 Chat Agent가 없습니다.',
+      SERVICE_UNAVAILABLE: '이 모델 서비스가 없거나 꺼져 있습니다.',
+    },
     AGENT_TEAM_DEFAULT:
       '이 에이전트는 팀 기본 에이전트입니다. 먼저 위에서 다른 팀 기본 에이전트를 선택해 주세요.',
   },

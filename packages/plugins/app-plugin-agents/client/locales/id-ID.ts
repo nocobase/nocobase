@@ -118,6 +118,17 @@ const idID: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Beberapa nilai tidak valid.',
     SECRETS_KEY_MISSING:
       'Variabel tidak dapat disimpan atau ditampilkan: server tidak memiliki kunci rahasia. Minta administrator untuk mengatur rahasia.kunci dalam konfigurasi aplikasi.',
+    details: {
+      AGENT_EXISTS: 'Model ini sudah memiliki agen.',
+      AGENT_CHAT_LIMITED: 'Agen default tim harus dapat digunakan semua orang.',
+      AGENT_MANAGED: 'Tindakan ini tidak tersedia untuk agen ini.',
+      CHAT_AGENT_UNAVAILABLE: 'Chat Agent ini tidak tersedia.',
+      EFFORT_UNSUPPORTED:
+        'Agen ini tidak mendukung tingkat penalaran yang dipilih. Pilih yang lain.',
+      MODEL_UNAVAILABLE: 'Model ini tidak tersedia.',
+      NO_CHAT_AGENT: 'Tidak ada Chat Agent yang dapat Anda gunakan.',
+      SERVICE_UNAVAILABLE: 'Layanan model ini tidak ada atau dinonaktifkan.',
+    },
     AGENT_TEAM_DEFAULT:
       'Agen ini adalah Agent default tim. Pilih default tim lain di atas terlebih dahulu.',
   },

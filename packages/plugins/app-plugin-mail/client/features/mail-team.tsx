@@ -379,7 +379,9 @@ export function MailTeamView({
   ];
 
   return (
-    <PageContainer className='h-full overflow-y-auto'>
+    // The description says what opening a member's mail does, so a phone shows all of it instead of PageHeader's two
+    // lines.
+    <PageContainer className='h-full overflow-y-auto [&>header>p]:line-clamp-none'>
       <PageHeader
         actions={headerActions}
         title={t('pages.team.title', { defaultValue: 'Team mailboxes' })}

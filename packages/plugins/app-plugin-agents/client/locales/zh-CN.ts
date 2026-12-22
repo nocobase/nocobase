@@ -123,6 +123,16 @@ const zhCN: AgentsResource = {
     INVALID_INPUT: '部分内容无效。',
     SECRETS_KEY_MISSING:
       '无法保存或查看变量：服务器未配置密钥。请联系管理员在应用配置中设置 secrets.keys。',
+    details: {
+      AGENT_EXISTS: '这个模型已有 Agent。',
+      AGENT_CHAT_LIMITED: '团队默认 Agent 必须是所有人都可以对话的 Agent。',
+      AGENT_MANAGED: '这个 Agent 不支持此操作。',
+      CHAT_AGENT_UNAVAILABLE: '这个 Chat Agent 不可用。',
+      EFFORT_UNSUPPORTED: '这个 Agent 不支持所选的思考程度，请选择其他选项。',
+      MODEL_UNAVAILABLE: '这个模型不可用。',
+      NO_CHAT_AGENT: '没有你可以使用的 Chat Agent。',
+      SERVICE_UNAVAILABLE: '这个模型服务不存在或已停用。',
+    },
     AGENT_TEAM_DEFAULT:
       '这个 Agent 是团队默认 Agent，请先在上方选择其他团队默认 Agent。',
   },
