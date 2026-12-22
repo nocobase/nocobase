@@ -124,7 +124,7 @@ const frFR: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} : {{settings}} manquant',
       migration: 'Migration de base de données',
       noteRedeploy:
-        'Activer une méthode de connexion demande de modifier le code ou la configuration puis de redéployer ; les méthodes qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent aussi une migration de la base de données.',
+        'Les méthodes du fichier de configuration ou du code se modifient à cet endroit et demandent un redéploiement ; celles qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent aussi une migration de la base de données.',
       noteUsers:
         "Désactivez un utilisateur, réinitialisez son mot de passe ou révoquez ses sessions depuis le menu d'actions de sa ligne dans Utilisateurs.",
       password: {
@@ -462,6 +462,91 @@ const frFR: LocaleResource<typeof enUS> = {
     deployDescription:
       'Définissez {{prefix}}_CLIENT_ID et {{prefix}}_CLIENT_SECRET dans le déploiement et redéployez. Sous Méthodes de connexion, la ligne affiche Activé, et la page de connexion affiche « Se connecter avec {{name}} ».',
     back: 'Retour',
+  },
+  authenticatorUi: {
+    title: 'Méthodes configurées',
+    add: 'Ajouter',
+    empty: 'Aucune méthode pour le moment.',
+    listFailed: 'Impossible de charger les méthodes.',
+    loadFailed: 'Impossible de charger cette partie de la page.',
+    edit: 'Modifier',
+    editNamed: 'Modifier {{name}}',
+    view: 'Voir',
+    viewNamed: 'Voir {{name}}',
+    close: 'Fermer',
+    copy: 'Copier {{name}}',
+    copied: 'Copié',
+    copyFailed:
+      'Copie impossible. Sélectionnez le texte et copiez-le vous-même.',
+    usedBy: 'Utilisée par {{names}}',
+    columns: {
+      name: 'Nom',
+      type: 'Type',
+      status: 'État',
+      source: 'Origine',
+      accounts: 'Comptes liés',
+    },
+    status: {
+      active: 'Activée',
+      disabled: 'Désactivée',
+      error: 'Non utilisée',
+    },
+    signIn: {
+      failed: 'Connexion impossible. Veuillez réessayer.',
+      notLinked:
+        'Ce compte n’est pas encore lié à un utilisateur. Connectez-vous autrement, puis liez-le dans Compte et sécurité.',
+      signUpDisabled:
+        'Aucun utilisateur ne correspond à ce compte. Demandez l’accès à un administrateur.',
+      cancelled: 'La connexion a été annulée.',
+    },
+    form: {
+      addTitle: 'Ajouter une méthode',
+      editTitle: 'Modifier {{name}}',
+      viewTitle: '{{name}}',
+      addDescription:
+        'Elle est utilisée dès l’enregistrement, sans redémarrage.',
+      nameHint:
+        'Lettres minuscules, chiffres et tirets, en commençant par une lettre. Non modifiable ensuite.',
+      enabled: 'Activée',
+      callbackUrl: 'URL de rappel',
+      callbackHint:
+        'Enregistrez cette adresse auprès du fournisseur d’identité.',
+      locked: 'Défini par le déploiement, donc non modifiable ici.',
+      onePerLine: 'Saisissez-en un par ligne.',
+      choose: 'Choisir',
+      keepSecret: 'Enregistré. Laissez vide pour le conserver.',
+      test: 'Tester la connexion',
+      testPassed: 'La connexion fonctionne.',
+      testFailed: 'Impossible de tester la connexion. Veuillez réessayer.',
+      saved: '{{name}} a été enregistrée',
+      saveFailed: 'Impossible d’enregistrer la méthode. Veuillez réessayer.',
+      errors: {
+        required: 'Remplissez ce champ.',
+        name: 'Utilisez au plus 32 lettres minuscules, chiffres et tirets, en commençant par une lettre.',
+        nameTaken: 'Ce nom est déjà utilisé.',
+      },
+    },
+    delete: {
+      title: 'Supprimer {{name}} ?',
+      description: 'Plus personne ne pourra se connecter avec cette méthode.',
+      linked:
+        '{{total}} comptes liés ne pourront plus se connecter avec cette méthode.',
+      action: 'Supprimer',
+      done: '{{name}} a été supprimée',
+    },
+    restore: {
+      title: 'Restaurer {{name}} ?',
+      description:
+        'Les paramètres enregistrés ici sont retirés, et ceux du déploiement s’appliquent de nouveau.',
+      action: 'Restaurer les paramètres du déploiement',
+      done: '{{name}} a été restaurée',
+    },
+    identityChange: {
+      title: 'Changer la façon de reconnaître les comptes ?',
+      description:
+        '{{name}} a {{total}} comptes liés. Après ce changement, le fournisseur peut identifier ces personnes autrement, et elles risquent de ne plus pouvoir se connecter.',
+      action: 'Changer quand même',
+    },
   },
   account: {
     title: 'Compte et sécurité',

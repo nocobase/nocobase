@@ -103,7 +103,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
       noteRedeploy:
-        '開啟某種登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',
+        '來自設定檔或程式碼的方式需要在原處修改並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',
       noteUsers:
         '停用使用者、重設密碼或撤銷登入狀態，可在使用者頁面中該使用者所在列的操作選單進行。',
       password: {
@@ -414,6 +414,84 @@ const zhTW: LocaleResource<typeof enUS> = {
     deployDescription:
       '在部署環境中設定 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 並重新部署。在登入方式中，該列顯示為已開啟，登入頁面會顯示「使用 {{name}} 登入」。',
     back: '返回',
+  },
+  authenticatorUi: {
+    title: '驗證器',
+    add: '新增',
+    empty: '還沒有驗證器。',
+    listFailed: '無法載入驗證器。',
+    loadFailed: '無法載入頁面的這個部分。',
+    edit: '編輯',
+    editNamed: '編輯 {{name}}',
+    view: '檢視',
+    viewNamed: '檢視 {{name}}',
+    close: '關閉',
+    copy: '複製{{name}}',
+    copied: '已複製',
+    copyFailed: '複製失敗，請選取文字手動複製。',
+    usedBy: '使用者：{{names}}',
+    columns: {
+      name: '名稱',
+      type: '類型',
+      status: '狀態',
+      source: '來源',
+      accounts: '已綁定帳號',
+    },
+    status: {
+      active: '已開啟',
+      disabled: '已關閉',
+      error: '未生效',
+    },
+    signIn: {
+      failed: '登入失敗，請重試。',
+      notLinked:
+        '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全性」中綁定。',
+      signUpDisabled: '這個帳號沒有對應的使用者，請聯絡管理員開通。',
+      cancelled: '已取消登入。',
+    },
+    form: {
+      addTitle: '新增驗證器',
+      editTitle: '編輯 {{name}}',
+      viewTitle: '{{name}}',
+      addDescription: '儲存後立即生效，無需重新啟動。',
+      nameHint: '小寫字母、數字和連字號，以字母開頭。之後不能修改。',
+      enabled: '啟用',
+      callbackUrl: '回呼網址',
+      callbackHint: '請在身分提供者處登記這個網址。',
+      locked: '由部署設定決定，不能在此修改。',
+      onePerLine: '每行填寫一項。',
+      choose: '請選擇',
+      keepSecret: '已儲存，留空則保持不變。',
+      test: '測試連線',
+      testPassed: '連線正常。',
+      testFailed: '無法測試連線，請重試。',
+      saved: '已儲存 {{name}}',
+      saveFailed: '無法儲存驗證器，請重試。',
+      errors: {
+        required: '請填寫此項。',
+        name: '最多 32 個小寫字母、數字和連字號，以字母開頭。',
+        nameTaken: '這個名稱已被使用。',
+      },
+    },
+    delete: {
+      title: '刪除 {{name}}？',
+      description: '刪除後不能再用它登入。',
+      linked: '{{total}} 個已綁定帳號將不能再用它登入。',
+      action: '刪除',
+      done: '已刪除 {{name}}',
+    },
+    restore: {
+      title: '還原 {{name}}？',
+      description: '在此儲存的設定會被移除，重新使用部署設定。',
+      action: '還原部署設定',
+      done: '已還原 {{name}}',
+    },
+    identityChange: {
+      title: '變更帳號的識別方式？',
+      description:
+        '{{name}} 有 {{total}} 個已綁定帳號。變更後，提供者可能以不同的識別碼識別這些人，他們可能無法再登入。',
+      action: '仍要變更',
+    },
   },
   account: {
     title: '帳號與安全',

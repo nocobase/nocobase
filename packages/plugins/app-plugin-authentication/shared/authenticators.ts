@@ -107,6 +107,13 @@ export type AuthenticatorTestOutcome =
   | { readonly ok: true; readonly message?: string }
   | { readonly ok: false; readonly code: string; readonly message: string };
 
+/** An authenticator in use, as a signed-in person may read it. */
+export interface ActiveAuthenticatorView {
+  readonly name: string;
+  readonly type: string;
+  readonly label: string;
+}
+
 /** An entry of the sign-in page besides the password form, as anybody may read it. */
 export interface SignInEntryView {
   readonly name: string;

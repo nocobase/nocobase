@@ -121,7 +121,7 @@ const deDE: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
       noteRedeploy:
-        'Um eine Anmeldemethode einzuschalten, ändern Sie Code oder Konfiguration und stellen neu bereit; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',
+        'Methoden aus der Konfigurationsdatei oder dem Code werden dort geändert und brauchen eine neue Bereitstellung; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',
       noteUsers:
         'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
@@ -455,6 +455,93 @@ const deDE: LocaleResource<typeof enUS> = {
     deployDescription:
       'Setzen Sie {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET in der Bereitstellung und stellen Sie erneut bereit. Unter „Anmeldemethoden“ zeigt die Zeile „An“, und die Anmeldeseite zeigt „Mit {{name}} anmelden“.',
     back: 'Zurück',
+  },
+  authenticatorUi: {
+    title: 'Konfigurierte Anmeldemethoden',
+    add: 'Hinzufügen',
+    empty: 'Noch keine Anmeldemethoden.',
+    listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
+    loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
+    edit: 'Bearbeiten',
+    editNamed: '{{name}} bearbeiten',
+    view: 'Ansehen',
+    viewNamed: '{{name}} ansehen',
+    close: 'Schließen',
+    copy: '{{name}} kopieren',
+    copied: 'Kopiert',
+    copyFailed:
+      'Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn selbst.',
+    usedBy: 'Verwendet von {{names}}',
+    columns: {
+      name: 'Name',
+      type: 'Typ',
+      status: 'Status',
+      source: 'Quelle',
+      accounts: 'Verknüpfte Konten',
+    },
+    status: {
+      active: 'Ein',
+      disabled: 'Aus',
+      error: 'Nicht in Verwendung',
+    },
+    signIn: {
+      failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
+      notLinked:
+        'Dieses Konto ist noch mit keinem Benutzer verknüpft. Melden Sie sich anders an und verknüpfen Sie es unter „Konto und Sicherheit“.',
+      signUpDisabled:
+        'Zu diesem Konto gehört kein Benutzer. Bitten Sie einen Administrator um Zugang.',
+      cancelled: 'Die Anmeldung wurde abgebrochen.',
+    },
+    form: {
+      addTitle: 'Anmeldemethode hinzufügen',
+      editTitle: '{{name}} bearbeiten',
+      viewTitle: '{{name}}',
+      addDescription:
+        'Sie wird nach dem Speichern sofort verwendet, ohne Neustart.',
+      nameHint:
+        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Später nicht mehr änderbar.',
+      enabled: 'Eingeschaltet',
+      callbackUrl: 'Callback-URL',
+      callbackHint: 'Registrieren Sie diese Adresse beim Identitätsanbieter.',
+      locked:
+        'Wird durch die Bereitstellung festgelegt und kann hier nicht geändert werden.',
+      onePerLine: 'Ein Eintrag pro Zeile.',
+      choose: 'Auswählen',
+      keepSecret: 'Gespeichert. Leer lassen, um den Wert zu behalten.',
+      test: 'Verbindung testen',
+      testPassed: 'Die Verbindung funktioniert.',
+      testFailed:
+        'Die Verbindung konnte nicht getestet werden. Bitte versuchen Sie es erneut.',
+      saved: '{{name}} wurde gespeichert',
+      saveFailed:
+        'Die Anmeldemethode konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      errors: {
+        required: 'Füllen Sie dieses Feld aus.',
+        name: 'Höchstens 32 Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.',
+        nameTaken: 'Dieser Name ist bereits vergeben.',
+      },
+    },
+    delete: {
+      title: '{{name}} löschen?',
+      description: 'Damit kann sich niemand mehr anmelden.',
+      linked:
+        '{{total}} verknüpfte Konten können sich damit nicht mehr anmelden.',
+      action: 'Löschen',
+      done: '{{name}} wurde gelöscht',
+    },
+    restore: {
+      title: '{{name}} wiederherstellen?',
+      description:
+        'Die hier gespeicherten Einstellungen werden entfernt, und die der Bereitstellung gelten wieder.',
+      action: 'Bereitgestellte Einstellungen wiederherstellen',
+      done: '{{name}} wurde wiederhergestellt',
+    },
+    identityChange: {
+      title: 'Erkennung der Konten ändern?',
+      description:
+        '{{name}} hat {{total}} verknüpfte Konten. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
+      action: 'Trotzdem ändern',
+    },
   },
   account: {
     title: 'Konto und Sicherheit',

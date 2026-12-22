@@ -397,7 +397,7 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
         { id: 'acme-sso', name: 'acme-sso', type: 'oidc' },
         { id: 'github', name: 'GitHub', type: 'social' },
       ],
-      meta: { total: 2 },
+      meta: { total: 2, authenticators: [] },
     });
   });
 

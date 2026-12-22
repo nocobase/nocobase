@@ -18,8 +18,10 @@ import {
 import { isAppPath } from '../app-path.js';
 import { usePermission } from '../permissions.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
+import { AuthenticatorsPanel } from './authenticators-panel.js';
 import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
+  useSignInEntries,
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
   type InvitationSenderDescription,
@@ -150,18 +152,27 @@ function methodText(
 /** Shows the configured sign-in methods and their guides. */
 export function MethodsTab({
   settings,
-}: {
-  readonly settings: AuthenticationSettings;
-}): ReactElement {
+  onReload = () => undefined,
+}: Pick<SettingsTabProps, 'settings' | 'onReload'>): ReactElement {
   const { t } = useAuthenticationTranslation();
   const { locale } = useLocale();
   const page = settings.signInPage;
   const declared = useService(authenticationClientSettingsToken);
+  const signIn = useSignInEntries();
   const providers = providerEntries(
     settings.methods,
     declared.signInButtons,
     declared.signInMethods,
+    signIn.data?.map(({ name, provider }) => provider ?? name),
   );
+  const providerNames = (ids: readonly string[]): string =>
+    ids
+      .map(
+        (id) =>
+          signIn.data?.find(({ name, provider }) => (provider ?? name) === id)
+            ?.label ?? id,
+      )
+      .join(', ');
   const entryName = (method: AuthenticationSignInMethod): string =>
     signInEntryName(method.entryLabel, locale) ??
     methodText(t, method.entryTitle ?? method.title);
@@ -257,6 +268,18 @@ export function MethodsTab({
           </TableBody>
         </Table>
       </div>
+      {settings.app ? (
+        <AuthenticatorsPanel
+          authBase={
+            settings.app.authBaseUrl ??
+            `${window.location.origin}${settings.app.authBasePath}`
+          }
+          onChanged={() => {
+            onReload();
+            signIn.refetch();
+          }}
+        />
+      ) : null}
       <SettingsCard title={t('settings.signInPage.title')}>
         <div
           className='flex flex-wrap gap-2 px-4 py-3'
@@ -284,14 +307,14 @@ export function MethodsTab({
           {providers.shown.length ? (
             <Entry on>
               {t('settings.signInPage.providers', {
-                names: providers.shown.join(', '),
+                names: providerNames(providers.shown),
               })}
             </Entry>
           ) : null}
           {providers.withoutButton.length ? (
             <Entry on={false} note={t('settings.signInPage.noButton')}>
               {t('settings.signInPage.providers', {
-                names: providers.withoutButton.join(', '),
+                names: providerNames(providers.withoutButton),
               })}
             </Entry>
           ) : null}

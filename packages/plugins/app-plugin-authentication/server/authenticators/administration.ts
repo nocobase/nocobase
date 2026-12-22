@@ -16,6 +16,7 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 
 import type {
+  ActiveAuthenticatorView,
   AuthenticatorChange,
   AuthenticatorCreateInput,
   AuthenticatorFieldView,
@@ -108,6 +109,8 @@ export interface AuthenticatorAdministration {
   admitTest(text: RequestText, userId: string): Promise<void>;
   /** The entries of the sign-in page. */
   signIn(text: RequestText): readonly SignInEntryView[];
+  /** The authenticators in use, whether or not they have an entry on the sign-in page. */
+  active(text: RequestText): readonly ActiveAuthenticatorView[];
 }
 
 export const authenticatorAdministrationToken: ServiceToken<AuthenticatorAdministration> =
@@ -585,6 +588,18 @@ export function createAuthenticatorAdministration(
       } finally {
         clearTimeout(timer);
       }
+    },
+
+    active(text) {
+      const { entries, publicSignIn } = options.running().snapshot;
+      const shown = new Map(publicSignIn.map((entry) => [entry.name, entry]));
+      return [...entries.values()]
+        .filter(({ status }) => status === 'active')
+        .map(({ name, type }) => ({
+          name,
+          type,
+          label: text(shown.get(name)?.label ?? types.get(type)?.label ?? name),
+        }));
     },
 
     signIn(text) {

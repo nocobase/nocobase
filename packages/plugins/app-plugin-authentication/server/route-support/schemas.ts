@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ActiveAuthenticatorView } from '../../shared/authenticators.js';
 import type {
   AuthenticationSettings,
   AuthenticationSettingsChange,
@@ -250,9 +251,15 @@ export const AuthenticationProviderSchema: z.ZodObject<{
     description: 'A single sign-on or social provider a person can link.',
   });
 
-export const AuthenticationProvidersMetaSchema: z.ZodObject<{
-  total: z.ZodNumber;
-}> = z.object({ total: z.number().int() });
+export const AuthenticationProvidersMetaSchema: z.ZodType<{
+  readonly total: number;
+  readonly authenticators: readonly ActiveAuthenticatorView[];
+}> = z.object({
+  total: z.number().int(),
+  authenticators: z
+    .array(z.object({ name: z.string(), type: z.string(), label: z.string() }))
+    .meta({ description: 'The authenticators in use, of every type.' }),
+});
 
 const wholeNumber = ({
   min,

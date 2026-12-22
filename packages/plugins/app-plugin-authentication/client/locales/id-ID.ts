@@ -116,7 +116,7 @@ const idID: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
       noteRedeploy:
-        'Mengaktifkan metode masuk berarti mengubah kode atau konfigurasi lalu menerapkan ulang; metode yang butuh tabel baru (autentikasi dua faktor, passkey) juga butuh migrasi basis data.',
+        'Metode dari berkas konfigurasi atau kode diubah di sana dan perlu diterapkan ulang; metode yang butuh tabel baru (autentikasi dua faktor, passkey) juga butuh migrasi basis data.',
       noteUsers:
         'Nonaktifkan pengguna, reset kata sandi, atau cabut sesinya dari menu tindakan pada barisnya di Pengguna.',
       password: {
@@ -445,6 +445,88 @@ const idID: LocaleResource<typeof enUS> = {
     deployDescription:
       'Atur {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET di deployment lalu deploy ulang. Di Cara masuk, barisnya menampilkan Aktif, dan halaman masuk menampilkan “Masuk dengan {{name}}”.',
     back: 'Kembali',
+  },
+  authenticatorUi: {
+    title: 'Metode yang dikonfigurasi',
+    add: 'Tambah',
+    empty: 'Belum ada metode.',
+    listFailed: 'Tidak dapat memuat metode.',
+    loadFailed: 'Bagian halaman ini tidak dapat dimuat.',
+    edit: 'Edit',
+    editNamed: 'Edit {{name}}',
+    view: 'Lihat',
+    viewNamed: 'Lihat {{name}}',
+    close: 'Tutup',
+    copy: 'Salin {{name}}',
+    copied: 'Disalin',
+    copyFailed: 'Tidak dapat menyalin. Pilih teks lalu salin sendiri.',
+    usedBy: 'Dipakai oleh {{names}}',
+    columns: {
+      name: 'Nama',
+      type: 'Jenis',
+      status: 'Status',
+      source: 'Sumber',
+      accounts: 'Akun tertaut',
+    },
+    status: {
+      active: 'Aktif',
+      disabled: 'Nonaktif',
+      error: 'Tidak dipakai',
+    },
+    signIn: {
+      failed: 'Tidak dapat masuk. Coba lagi.',
+      notLinked:
+        'Akun ini belum ditautkan ke pengguna. Masuk dengan cara lain, lalu tautkan di Akun & keamanan.',
+      signUpDisabled:
+        'Tidak ada pengguna untuk akun ini. Minta akses kepada administrator.',
+      cancelled: 'Proses masuk dibatalkan.',
+    },
+    form: {
+      addTitle: 'Tambah metode',
+      editTitle: 'Edit {{name}}',
+      viewTitle: '{{name}}',
+      addDescription: 'Langsung dipakai setelah disimpan, tanpa memulai ulang.',
+      nameHint:
+        'Huruf kecil, angka, dan tanda hubung, diawali huruf. Tidak dapat diubah nanti.',
+      enabled: 'Aktif',
+      callbackUrl: 'URL callback',
+      callbackHint: 'Daftarkan alamat ini di penyedia identitas.',
+      locked: 'Ditetapkan oleh deployment, jadi tidak dapat diubah di sini.',
+      onePerLine: 'Isi satu per baris.',
+      choose: 'Pilih',
+      keepSecret: 'Tersimpan. Kosongkan untuk mempertahankannya.',
+      test: 'Uji koneksi',
+      testPassed: 'Koneksi berfungsi.',
+      testFailed: 'Koneksi tidak dapat diuji. Coba lagi.',
+      saved: '{{name}} disimpan',
+      saveFailed: 'Tidak dapat menyimpan metode. Coba lagi.',
+      errors: {
+        required: 'Isi kolom ini.',
+        name: 'Gunakan maksimal 32 huruf kecil, angka, dan tanda hubung, diawali huruf.',
+        nameTaken: 'Nama ini sudah dipakai.',
+      },
+    },
+    delete: {
+      title: 'Hapus {{name}}?',
+      description: 'Tidak ada lagi yang dapat masuk dengan metode ini.',
+      linked:
+        '{{total}} akun tertaut tidak dapat lagi masuk dengan metode ini.',
+      action: 'Hapus',
+      done: '{{name}} dihapus',
+    },
+    restore: {
+      title: 'Pulihkan {{name}}?',
+      description:
+        'Pengaturan yang disimpan di sini dihapus, dan pengaturan deployment dipakai kembali.',
+      action: 'Pulihkan pengaturan deployment',
+      done: '{{name}} dipulihkan',
+    },
+    identityChange: {
+      title: 'Ubah cara mengenali akun?',
+      description:
+        '{{name}} memiliki {{total}} akun tertaut. Setelah perubahan ini, penyedia mungkin mengenali orang-orang ini secara berbeda dan mereka mungkin tidak dapat masuk lagi.',
+      action: 'Tetap ubah',
+    },
   },
   account: {
     title: 'Akun dan keamanan',

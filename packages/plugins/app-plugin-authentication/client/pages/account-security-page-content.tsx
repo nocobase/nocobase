@@ -16,16 +16,6 @@ import {
 } from 'react';
 import { useAuthenticationErrorResolver } from '../actions/errors.js';
 import type { AuthClient } from '../auth-client.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../components/ui/alert-dialog.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -49,6 +39,7 @@ import {
   passwordSignInKnownOn,
 } from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
+import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import {
   needsFreshSignIn,
@@ -103,46 +94,6 @@ function ListPending({
     <div className='flex justify-center py-6' aria-busy>
       <Spinner />
     </div>
-  );
-}
-
-/** Asks before an action the person cannot undo from this page. */
-function ConfirmDialog({
-  open,
-  title,
-  description,
-  action,
-  onCancel,
-  onConfirm,
-}: {
-  readonly open: boolean;
-  readonly title: ReactNode;
-  readonly description: ReactNode;
-  readonly action: ReactNode;
-  readonly onCancel: () => void;
-  readonly onConfirm: () => void;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) onCancel();
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('account.cancel')}</AlertDialogCancel>
-          <AlertDialogAction variant='destructive' onClick={onConfirm}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

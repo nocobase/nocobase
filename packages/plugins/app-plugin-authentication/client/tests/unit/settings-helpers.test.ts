@@ -160,6 +160,21 @@ describe('providerEntries', () => {
     });
   });
 
+  it('leaves it to what the server offers the sign-in page while the application declares no buttons', () => {
+    expect(providerEntries(methods, undefined, undefined, [])).toMatchObject({
+      shown: [],
+      withoutButton: ['github'],
+    });
+    expect(
+      providerEntries(methods, undefined, undefined, ['github']),
+    ).toMatchObject({ shown: ['github'], withoutButton: [] });
+    // A declared list keeps its meaning, and nothing is called missing before the offer is read.
+    expect(providerEntries(methods, [], undefined, ['github']).shown).toEqual(
+      [],
+    );
+    expect(providerEntries(methods).withoutButton).toEqual([]);
+  });
+
   it('counts an enabled method another plugin adds with a sign-in entry, and no built-in method', () => {
     const added = (
       id: string,

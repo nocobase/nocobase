@@ -438,9 +438,11 @@ export function registerBuiltinAuthenticators(
         const problem = value ? endpointProblem(value) : null;
         if (problem) throw new Error(`${field} ${problem}`);
       }
+      const label = entry.label?.trim() || titleOf(name);
       return {
         oauth: {
           providerId: name,
+          name: label,
           clientId: entry.clientId,
           clientSecret: entry.clientSecret,
           ...(discoveryUrl ? { discoveryUrl } : {}),
@@ -456,7 +458,7 @@ export function registerBuiltinAuthenticators(
         },
         publicSignIn: {
           provider: name,
-          label: entry.label?.trim() || titleOf(name),
+          label,
         },
       };
     },

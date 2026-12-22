@@ -837,6 +837,24 @@ describe('authenticators of a running application', () => {
       });
       expect(location.pathname).toBe('/done');
       expect(await whoIs(session)).toBe('grace@example.com');
+      // The account page then names it and finds the panels of the types in use.
+      const linkable = (await (
+        await first.app.fetch(
+          new Request(`${ORIGIN}/api/authentication/providers`, {
+            headers: { cookie: session },
+          }),
+        )
+      ).json()) as { data: unknown[]; meta: { authenticators: unknown[] } };
+      expect(linkable.data).toContainEqual({
+        id: 'staff',
+        name: 'Staff sign-in',
+        type: 'oidc',
+      });
+      expect(linkable.meta.authenticators).toContainEqual({
+        name: 'staff',
+        type: 'oidc',
+        label: 'Staff sign-in',
+      });
       expect((await list()).entries.staff.linkedAccountCount).toBe(1);
 
       // The same person, when the endpoints are written down instead of discovered.

@@ -118,7 +118,7 @@ const viVN: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
       noteRedeploy:
-        'Bật một phương thức đăng nhập cần sửa mã hoặc cấu hình rồi triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',
+        'Các phương thức từ tệp cấu hình hoặc mã được sửa tại đó và cần triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',
       noteUsers:
         'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
@@ -446,6 +446,88 @@ const viVN: LocaleResource<typeof enUS> = {
     deployDescription:
       'Đặt {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET trong bản triển khai rồi triển khai lại. Trong Cách đăng nhập, dòng này hiển thị Bật, và trang đăng nhập hiển thị “Đăng nhập bằng {{name}}”.',
     back: 'Quay lại',
+  },
+  authenticatorUi: {
+    title: 'Phương thức đã cấu hình',
+    add: 'Thêm',
+    empty: 'Chưa có phương thức nào.',
+    listFailed: 'Không thể tải các phương thức.',
+    loadFailed: 'Không thể tải phần này của trang.',
+    edit: 'Sửa',
+    editNamed: 'Sửa {{name}}',
+    view: 'Xem',
+    viewNamed: 'Xem {{name}}',
+    close: 'Đóng',
+    copy: 'Sao chép {{name}}',
+    copied: 'Đã sao chép',
+    copyFailed: 'Không thể sao chép. Hãy chọn văn bản và tự sao chép.',
+    usedBy: 'Được dùng bởi {{names}}',
+    columns: {
+      name: 'Tên',
+      type: 'Loại',
+      status: 'Trạng thái',
+      source: 'Nguồn',
+      accounts: 'Tài khoản đã liên kết',
+    },
+    status: {
+      active: 'Bật',
+      disabled: 'Tắt',
+      error: 'Chưa được dùng',
+    },
+    signIn: {
+      failed: 'Không thể đăng nhập. Vui lòng thử lại.',
+      notLinked:
+        'Tài khoản này chưa được liên kết với người dùng. Hãy đăng nhập bằng cách khác rồi liên kết trong Tài khoản và bảo mật.',
+      signUpDisabled:
+        'Không có người dùng nào ứng với tài khoản này. Hãy yêu cầu quản trị viên cấp quyền.',
+      cancelled: 'Đã hủy đăng nhập.',
+    },
+    form: {
+      addTitle: 'Thêm phương thức',
+      editTitle: 'Sửa {{name}}',
+      viewTitle: '{{name}}',
+      addDescription: 'Được dùng ngay sau khi lưu, không cần khởi động lại.',
+      nameHint:
+        'Chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái. Không thể đổi về sau.',
+      enabled: 'Bật',
+      callbackUrl: 'URL gọi lại',
+      callbackHint: 'Đăng ký địa chỉ này với nhà cung cấp danh tính.',
+      locked: 'Do cấu hình triển khai quy định nên không thể đổi ở đây.',
+      onePerLine: 'Mỗi dòng một mục.',
+      choose: 'Chọn',
+      keepSecret: 'Đã lưu. Để trống để giữ nguyên.',
+      test: 'Kiểm tra kết nối',
+      testPassed: 'Kết nối hoạt động.',
+      testFailed: 'Không thể kiểm tra kết nối. Vui lòng thử lại.',
+      saved: 'Đã lưu {{name}}',
+      saveFailed: 'Không thể lưu phương thức. Vui lòng thử lại.',
+      errors: {
+        required: 'Hãy điền mục này.',
+        name: 'Dùng tối đa 32 chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái.',
+        nameTaken: 'Tên này đã được dùng.',
+      },
+    },
+    delete: {
+      title: 'Xóa {{name}}?',
+      description: 'Không ai có thể đăng nhập bằng phương thức này nữa.',
+      linked:
+        '{{total}} tài khoản đã liên kết sẽ không thể đăng nhập bằng phương thức này nữa.',
+      action: 'Xóa',
+      done: 'Đã xóa {{name}}',
+    },
+    restore: {
+      title: 'Khôi phục {{name}}?',
+      description:
+        'Các cài đặt lưu tại đây sẽ bị gỡ và cài đặt triển khai được dùng lại.',
+      action: 'Khôi phục cài đặt triển khai',
+      done: 'Đã khôi phục {{name}}',
+    },
+    identityChange: {
+      title: 'Thay đổi cách nhận diện tài khoản?',
+      description:
+        '{{name}} có {{total}} tài khoản đã liên kết. Sau thay đổi này, nhà cung cấp có thể nhận diện những người này theo cách khác và họ có thể không đăng nhập được nữa.',
+      action: 'Vẫn thay đổi',
+    },
   },
   account: {
     title: 'Tài khoản và bảo mật',
