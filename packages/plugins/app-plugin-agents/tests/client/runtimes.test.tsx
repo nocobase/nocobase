@@ -1961,9 +1961,7 @@ describe('runtimes page', () => {
     ];
     renderPage(<RuntimesPage />);
     await screen.findByTestId('runner-r3');
-    fireEvent.change(screen.getByTestId('runtimes-search'), {
-      target: { value: 'linux' },
-    });
+    await userEvent.type(screen.getByTestId('runtimes-search'), 'linux');
     expect(screen.queryByTestId('runner-r1')).toBeNull();
     expect(screen.getByTestId('runner-r3')).toBeInTheDocument();
     await userEvent.clear(screen.getByTestId('runtimes-search'));
@@ -2285,18 +2283,14 @@ describe('runtimes page', () => {
   it('shows the revoked runtimes a search matches without saying nothing matches', async () => {
     renderPage(<RuntimesPage />);
     await screen.findByTestId('runner-r1');
-    fireEvent.change(screen.getByTestId('runtimes-search'), {
-      target: { value: 'old-box' },
-    });
+    await userEvent.type(screen.getByTestId('runtimes-search'), 'old-box');
     await waitFor(() => expect(screen.queryByTestId('runner-r1')).toBeNull());
     expect(screen.queryByTestId('runtimes-no-match')).toBeNull();
     expect(
       screen.getByText('runtimes.revokedList(count=1)'),
     ).toBeInTheDocument();
     await userEvent.clear(screen.getByTestId('runtimes-search'));
-    fireEvent.change(screen.getByTestId('runtimes-search'), {
-      target: { value: 'nothing-here' },
-    });
+    await userEvent.type(screen.getByTestId('runtimes-search'), 'nothing-here');
     expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
   });
 });
