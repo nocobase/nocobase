@@ -53,7 +53,7 @@ describe('failure wording', () => {
       'ru-RU',
       /запрос/u,
       'провайдер вернул HTTP 502',
-      'Нет настроенных и включённых моделей для чата.',
+      'Нет настроенной и включённой модели чата.',
     ],
   ] as const)(
     'keeps the server’s English out of %s, and the provider’s words as they are',

@@ -887,7 +887,7 @@ function KeyFigures({
               {figure.value}
             </span>
             {figure.note ? (
-              <span className='truncate text-xs text-muted-foreground'>
+              <span className='text-xs text-muted-foreground'>
                 {figure.note}
               </span>
             ) : null}
