@@ -70,9 +70,13 @@ function narrowSlot(
   };
 }
 
+/** An action on the records related to whoever takes it, which the server refuses a system key: it has no person. */
+const personRelated = (action: string): boolean => action.endsWith('.related');
+
 /**
  * The workspace's objects and settings pages limited to what may be shown, with the actions marked, and the actions only
- * a person may take, which no key holds, by object.
+ * a person may take, which no key holds, by object. `bindings` are the workspace's, with a system key's narrowed scope
+ * defaults, so an action turned on is stored with the default the table shows.
  */
 export function keyWorkspace(
   workspace: PermissionWorkspace,
@@ -90,6 +94,7 @@ export function keyWorkspace(
   readonly objects: readonly PermissionObject[];
   readonly settings: readonly PermissionSettingsPage[];
   readonly hidden: readonly KeyHiddenObject[];
+  readonly bindings: PermissionWorkspace['bindings'];
 } {
   const held = new Map<string, KeyPermissionCeilingAction>();
   for (const grant of options.ceiling?.grants ?? [])
@@ -114,6 +119,7 @@ export function keyWorkspace(
         const base = stripScopes(action);
         return [options.lapsed.has(key) ? { ...base, lapsed: true } : base];
       }
+      if (options.systemKey && personRelated(binding.action)) return [];
       const entry = held.get(key);
       if (!entry && !options.ceiling?.unrestricted) {
         missing.push(action.label);
@@ -186,7 +192,37 @@ export function keyWorkspace(
     objects,
     settings,
     hidden: [],
+    bindings:
+      options.systemKey && !options.shown
+        ? withDefaults(workspace.bindings, [
+            ...objects,
+            ...settings.flatMap((page) => page.objects),
+          ])
+        : workspace.bindings,
   };
+}
+
+/** The bindings with each scope's default replaced by the one its slot among `objects` shows. */
+function withDefaults(
+  bindings: PermissionWorkspace['bindings'],
+  objects: readonly PermissionObject[],
+): PermissionWorkspace['bindings'] {
+  const next = new Map(bindings);
+  for (const action of objects.flatMap((object) => object.actions)) {
+    const binding = bindings.get(action.id);
+    if (!binding || !action.scopes) continue;
+    const defaults = new Map(
+      action.scopes.map((slot) => [slot.id, slot.defaultValue]),
+    );
+    next.set(action.id, {
+      ...binding,
+      scopes: binding.scopes.map((scope) => ({
+        ...scope,
+        defaultValue: defaults.get(scope.key) ?? scope.defaultValue,
+      })),
+    });
+  }
+  return next;
 }
 
 function partitionConfigurable<T>(

@@ -458,6 +458,245 @@ describe('the whole permissions of an API key', () => {
   });
 });
 
+describe('what a system key may be given', () => {
+  const catalog = {
+    sections: [
+      {
+        name: 'business',
+        title: 'Business',
+        subsections: [
+          {
+            name: 'general',
+            title: 'General',
+            resources: [
+              {
+                type: 'resource',
+                id: 'agents',
+                title: 'Agents',
+                actions: [
+                  { name: 'read.related', title: 'Read own agents' },
+                  { name: 'read.all', title: 'Read all agents' },
+                  { name: 'edit.related', title: 'Manage own agents' },
+                  { name: 'edit.all', title: 'Manage all agents' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'notes',
+                title: 'Notes',
+                actions: [
+                  { name: 'propose.related', title: 'Propose own notes' },
+                ],
+              },
+              {
+                type: 'resource',
+                id: 'orders',
+                title: 'Orders',
+                actions: [
+                  { name: 'view', title: 'View orders' },
+                  { name: 'edit', title: 'Edit orders' },
+                ],
+                dataScopes: Object.fromEntries(
+                  ['view', 'edit'].map((action) => [
+                    action,
+                    [
+                      {
+                        key: 'orders',
+                        collection: 'orders',
+                        title: 'Orders',
+                        fields: [],
+                        recordAccess: ['allRecords', 'mine'],
+                        defaultValue: 'mine',
+                      },
+                    ],
+                  ]),
+                ),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    recordAccess: [
+      { key: 'allRecords', title: 'All records' },
+      { key: 'mine', title: 'My records' },
+    ],
+    subjectTypes: [],
+    collections: [],
+  };
+  const unrestricted: KeyPermissionCeiling = { unrestricted: true, grants: [] };
+  const holding = (
+    records: readonly string[],
+    ...agents: readonly string[]
+  ): KeyPermissionCeiling => ({
+    unrestricted: false,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'agents' },
+        actions: agents.map((action) => ({ action, humanOnly: null })),
+      },
+      {
+        resource: { type: 'resource', id: 'orders' },
+        actions: ['view', 'edit'].map((action) => ({
+          action,
+          humanOnly: null,
+          scopes: { orders: records },
+        })),
+      },
+    ],
+  });
+  async function mount(props: {
+    readonly systemKey: boolean;
+    readonly ceiling: KeyPermissionCeiling;
+    readonly initial?: readonly PermissionGrant[];
+    readonly readOnly?: boolean;
+  }) {
+    const saved: (readonly PermissionGrant[])[] = [];
+    function Host() {
+      const [value, setValue] = useState(props.initial ?? []);
+      return (
+        <KeyPermissionEditor
+          value={value}
+          ceiling={props.ceiling}
+          systemKey={props.systemKey}
+          readOnly={props.readOnly}
+          quick={{ everything: true, readOnly: true }}
+          scopeRecords={({ action, onChange }) => (
+            <button type='button' onClick={() => onChange(['o1'])}>
+              Pick for {action}
+            </button>
+          )}
+          onChange={(next) => {
+            saved.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    await renderSettingsClient(<Host />, {
+      fetch: answerApi(
+        vi.fn(({ path }: { path: string }) =>
+          path === 'authorization/permissionSets/grantableOptions'
+            ? { data: catalog }
+            : { data: { unrestricted: true, permissions: [] } },
+        ),
+      ),
+    });
+    await screen.findByText('Agents');
+    return saved;
+  }
+  const ids = (grants: readonly PermissionGrant[] | undefined) =>
+    (grants ?? []).flatMap((entry) =>
+      entry.actions.map((item) => `${entry.resource.id}/${item.action}`),
+    );
+  const orderScopes = (grants: readonly PermissionGrant[] | undefined) =>
+    Object.fromEntries(
+      (grants ?? [])
+        .filter((entry) => entry.resource.id === 'orders')
+        .flatMap((entry) =>
+          entry.actions.map((item) => [
+            item.action,
+            (item.policy?.scopes as Record<string, unknown> | undefined)
+              ?.orders,
+          ]),
+        ),
+    );
+
+  it.each([
+    ['the header', 'checkbox', 'All operations'],
+    ['a row', 'checkbox', 'All operations on Agents'],
+    ['a quick setting', 'button', 'Everything I can do'],
+  ])(
+    'offers no action counted from a person, and selects none with %s',
+    async (_name, role, name) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling: unrestricted });
+      expect(
+        screen.getByRole('checkbox', { name: 'Manage all agents' }),
+      ).toBeVisible();
+      expect(screen.queryByText('Manage own agents')).not.toBeInTheDocument();
+      // A module with nothing else to offer leaves no empty row.
+      expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+      await user.click(screen.getByRole(role, { name }));
+      expect(ids(saved.at(-1))).toEqual(
+        expect.arrayContaining(['agents/read.all', 'agents/edit.all']),
+      );
+      expect(ids(saved.at(-1)).join()).not.toContain('.related');
+    },
+  );
+
+  it('names only what the giver lacks and a system key could hold as missing', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: holding(['allRecords'], 'read.related', 'read.all'),
+    });
+    expect(screen.getByText(/Manage all agents/)).toBeVisible();
+    expect(screen.queryByText(/own agents/)).not.toBeInTheDocument();
+  });
+
+  it('still offers a personal key the actions counted from its owner', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: false, ceiling: unrestricted });
+    expect(screen.getByText('Notes')).toBeVisible();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Agents' }),
+    );
+    expect(ids(saved.at(-1))).toContain('agents/edit.related');
+  });
+
+  it('shows a read-only key every action it holds', async () => {
+    await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      readOnly: true,
+      initial: [
+        {
+          resource: { type: 'resource', id: 'agents' },
+          actions: [{ action: 'edit.related' }],
+        },
+      ],
+    });
+    expect(screen.getByText('Manage own agents')).toBeVisible();
+  });
+
+  it.each([
+    ['every record', unrestricted, 'allRecords'],
+    ['only records of their own', holding(['mine'], 'read.all'), ''],
+  ])(
+    'gives a newly selected action the scope shown when the giver holds %s',
+    async (_name, ceiling, scope) => {
+      const user = userEvent.setup();
+      const saved = await mount({ systemKey: true, ceiling });
+      await user.click(
+        screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({ view: scope, edit: scope });
+    },
+  );
+
+  it('gives actions that follow View the records chosen for View', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({ systemKey: true, ceiling: unrestricted });
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Orders' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(
+      await screen.findByRole('option', { name: 'Selected records' }),
+    );
+    const none = { type: 'records', ids: [] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: none, edit: none });
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    const picked = { type: 'records', ids: ['o1'] };
+    expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
+  });
+});
+
 describe('the role permission editor', () => {
   const orders: PermissionObject = {
     id: 'resource:orders',

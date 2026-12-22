@@ -54,6 +54,7 @@ import {
   draftFromGrants,
   filterKey,
   grantsFromDraft,
+  type PermissionWorkspace,
 } from './permissions-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
 import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
@@ -201,6 +202,27 @@ function chosenIds(value: unknown): readonly string[] | undefined {
   return type === 'records' && Array.isArray(ids)
     ? ids.filter((id): id is string => typeof id === 'string')
     : undefined;
+}
+
+/** The stored data scope value choosing these records. */
+const recordsOf = (ids: readonly string[] | undefined) => ({
+  type: 'records',
+  ids: [...(ids ?? [])],
+});
+
+/** Where the records chosen for the View an action's scope follows are kept. */
+function viewKey(
+  workspace: PermissionWorkspace,
+  id: string,
+  scope: string,
+): string {
+  const view = workspace.bindings
+    .get(id)
+    ?.scopes.find((item) => item.key === scope)?.follows;
+  const leader = view
+    ? workspace.bindings.get(view)?.scopes[0]?.key
+    : undefined;
+  return view && leader ? filterKey(view, leader) : filterKey(id, scope);
 }
 
 /** The stored data scope value of an action's scope among grants. */
@@ -384,6 +406,8 @@ function KeyPermissionTable({
           storedScope(shownGrants, binding.resource, binding.action, scope.key),
         );
         if (!ids) continue;
+        // The same records as the View it follows: it keeps following, so choosing others for View reaches it too.
+        if (systemKey && !readOnly && !entry.scopes?.[scope.key]) continue;
         chosen[filterKey(id, scope.key)] = ids;
         grants[id] = {
           ...grants[id],
@@ -392,16 +416,22 @@ function KeyPermissionTable({
       }
     }
     return { ...read, draft: { ...read.draft, grants }, chosen };
-  }, [workspace, shownGrants]);
-  /** Grants for a draft, with every scope set to "Selected records" stored as the records chosen. */
+  }, [workspace, shownGrants, systemKey, readOnly]);
+  /**
+   * Grants for a draft, with every scope set to "Selected records", or following a View set to it, stored as the
+   * records chosen.
+   */
   const grantsOf = useCallback(
     (
       next: PermissionValue,
       chosen: Readonly<Record<string, readonly string[]>>,
       base: readonly PermissionGrant[] = value,
     ): readonly PermissionGrant[] => {
-      if (!workspace || !draft) return value;
-      const grants = grantsFromDraft(next, draft.filters, base, workspace);
+      if (!workspace || !limited || !draft) return value;
+      const grants = grantsFromDraft(next, draft.filters, base, {
+        ...workspace,
+        bindings: limited.bindings,
+      });
       return grants.map((grant) => ({
         ...grant,
         actions: grant.actions.map((entry) => {
@@ -440,19 +470,23 @@ function KeyPermissionTable({
               };
           }
           const scopes: unknown = entry.policy?.scopes;
-          if (!id || !picked || !scopes || typeof scopes !== 'object')
+          if (
+            !id ||
+            (!picked && !systemKey) ||
+            !scopes ||
+            typeof scopes !== 'object'
+          )
             return entry;
           const replaced = Object.fromEntries(
             Object.entries(scopes as Record<string, unknown>).map(
-              ([key, stored]) => [
-                key,
-                picked[key] === SELECTED_RECORDS
-                  ? {
-                      type: 'records',
-                      ids: [...(chosen[filterKey(id, key)] ?? [])],
-                    }
-                  : stored,
-              ],
+              ([key, stored]) => {
+                if (picked?.[key] === SELECTED_RECORDS)
+                  return [key, recordsOf(chosen[filterKey(id, key)])];
+                // Copied from the View it follows, whose chosen records are kept under that View.
+                if (systemKey && stored === SELECTED_RECORDS)
+                  return [key, recordsOf(chosen[viewKey(workspace, id, key)])];
+                return [key, stored];
+              },
             ),
           );
           return {
@@ -462,7 +496,7 @@ function KeyPermissionTable({
         }),
       }));
     },
-    [workspace, draft, value, ceiling],
+    [workspace, limited, draft, value, ceiling, systemKey],
   );
   const withRecords = useCallback(
     (objects: readonly PermissionObject[]): readonly PermissionObject[] =>

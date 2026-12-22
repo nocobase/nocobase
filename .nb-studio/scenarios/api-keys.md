@@ -80,6 +80,11 @@ function: Personal and system API keys
     "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
   },
   {
+    "key": "api-keys.system-key-select-all",
+    "title": "An administrator gives a system key every business operation at once",
+    "expected": "On New system key and in an existing key's Permissions, Business operations offers no action limited to related records, such as managing only one's own agents, while the matching action on all records stays. After selecting everything from the table header, or only the Agents and skills row, the key is created or saved without an error and its details show the selected actions. New personal key still offers the related-records actions."
+  },
+  {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
     "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users as fully checked rather than partly, and no warning about assigning roles appears."
