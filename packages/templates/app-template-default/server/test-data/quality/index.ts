@@ -2,6 +2,7 @@ import { hashPassword } from 'better-auth/crypto';
 import type { Application } from '@nocobase/app-server/application';
 import serverPlugins from '../../plugins.js';
 import { dates, type Fixtures } from '../fixtures.js';
+import { department, assign } from '../departments.js';
 import { inbox } from '../inbox.js';
 import { optionalModules } from './modules.js';
 
@@ -15,12 +16,21 @@ export async function quality(
   );
   const id = 'quality-record';
   const name = 'Protected directory example';
-  data.values.userId = id;
+  const departmentId = department(data, 1);
+  Object.assign(data.values, { userId: id, departmentId });
   data.add(
     'user',
-    { id, name, email: 'record@example.test', username: 'qrecord', ...dates },
-    { id },
+    {
+      id,
+      name,
+      email: 'record@example.test',
+      username: 'qrecord',
+      department_id: departmentId,
+      ...dates,
+    },
+    { id, departmentId },
   );
+  assign(data, id, departmentId);
   data.protected.push({
     entity: 'user',
     id,
@@ -38,6 +48,7 @@ export async function quality(
       name: 'Fixture ' + key,
       email,
       username: 'q' + key,
+      department_id: null,
       ...dates,
     };
     data.add('user', user, { id: userId });

@@ -1,19 +1,15 @@
 import { dates, type Fixtures } from '../fixtures.js';
 
+import { department, assign } from '../departments.js';
 import { inbox } from '../inbox.js';
 export function performanceData(data: Fixtures) {
   let seed = 1367;
-  for (let n = 1; n <= 100; n++) {
-    const id = String(700000 + n);
-    data.add(
-      'departments',
-      { id, name: 'Department ' + n, sort: n, ...dates },
-      { id },
-    );
-  }
+  const departments = Array.from({ length: 100 }, (_, index) =>
+    department(data, index + 1),
+  );
   for (let n = 1; n <= 10000; n++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const departmentId = String(700001 + (seed % 100));
+    const departmentId = departments[seed % departments.length];
     const id = 'perf-' + n;
     data.add(
       'user',
@@ -27,12 +23,8 @@ export function performanceData(data: Fixtures) {
       },
       { id, departmentId },
     );
+    assign(data, id, departmentId);
     if (n === 1) Object.assign(data.values, { userId: id, departmentId });
   }
   for (let n = 1; n <= 50000; n++) inbox(data, data.admin, n);
-  data.values.page = 'members';
-  data.missing.jobTitleId = 'No job title is assigned in this baseline.';
-  data.missing.actionKey = 'Choose an installed department action.';
-  data.missing.agentId = 'Register a runnable agent to open its settings.';
-  data.missing.skillId = 'Install a versioned skill first.';
 }

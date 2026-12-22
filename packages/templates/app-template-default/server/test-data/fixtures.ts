@@ -4,7 +4,7 @@ export const dates = {
   created_at: '2026-01-01T00:00:00.000',
   updated_at: '2026-01-01T00:00:00.000',
 };
-type Row = { id: string | number } & Record<string, string | number>;
+type Row = { id: string | number } & Record<string, string | number | null>;
 type Identity = {
   id: string;
   key: string;
@@ -39,8 +39,20 @@ export class Fixtures {
   readonly initializedAt: string;
   readonly identities: Identity[] = [];
   readonly protected: ProtectedRecord[] = [];
-  readonly values: Record<string, string | number> = {};
+  readonly values: Record<string, string | number> = {
+    key: 'root',
+    page: 'members',
+  };
   readonly missing: Record<string, string> = {
+    '/settings/default-access/:key/edit':
+      'Create a default access rule and use its key instead of the role key.',
+    keyId: 'Create an API key for the signed-in test user.',
+    identityId: 'Configure an API key identity and use its ID.',
+    conversationId: 'Start a conversation with an available agent.',
+    jobTitleId: 'Create a job title in the department directory.',
+    actionKey: 'Choose an installed department action.',
+    agentId: 'Register a runnable agent to open its settings.',
+    skillId: 'Install a versioned skill first.',
     token: 'Create a fresh invitation for each redemption.',
   };
   readonly entities: Record<string, Row[]> = {};
