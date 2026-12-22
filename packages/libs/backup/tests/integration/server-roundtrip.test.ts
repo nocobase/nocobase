@@ -616,6 +616,31 @@ exec ${shell(client)} "$@"`,
     60_000,
   );
 
+  it.runIf(mysqlTls)(
+    'requires explicit key retrieval for a fresh MySQL account without TLS',
+    async () => {
+      if (connection.dialect !== 'mysql') throw new Error('Expected MySQL');
+      const username = name + '_cold';
+      const password = randomBytes(16).toString('hex');
+      const account = `'${username}'@'%'`;
+      await query(
+        `CREATE USER ${account} IDENTIFIED WITH caching_sha2_password BY '${password}'`,
+      );
+      try {
+        await query(`GRANT SELECT ON ${name}.* TO ${account}`);
+        const cold = { ...connection, username, password, tls: undefined };
+        await expect(assertBackupDatabasesIdle([cold])).rejects.toMatchObject({
+          code: 'RESTORE_SESSION_CHECK_FAILED',
+        });
+        await assertBackupDatabasesIdle([
+          { ...cold, allowPublicKeyRetrieval: true },
+        ]);
+      } finally {
+        await query(`DROP USER ${account}`);
+      }
+    },
+  );
+
   it('fails and cleans the entire backup when the second export is denied', async () => {
     const account = name + '_reader';
     const mysqlAccount = `'${account}'@'%'`;

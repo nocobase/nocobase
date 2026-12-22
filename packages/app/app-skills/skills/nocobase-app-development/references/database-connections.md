@@ -177,6 +177,14 @@ When adding a driver dependency, also run `pnpm build` to verify deployment pack
 
 ## Troubleshooting and type details
 
+### MySQL 8 authentication after an upgrade
+
+With `caching_sha2_password`, a connection that works while the server caches authentication can fail with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` on first login or after MySQL restarts. The driver disables public key retrieval over an unencrypted connection by default. Check a fresh login as well as backup and restore before deploying.
+
+Prefer TLS with server certificate verification. Set `database.connections.main.ssl` to `true` for a trusted certificate. When using a private CA, configure the database driver's CA and set `backup.connections.main.tls` with `mode: verify-full` and the corresponding `caFile`. Replace `main` with the connection name.
+
+If TLS is unavailable, only on a trusted network, explicitly set `database.connections.main.driverOptions.allowPublicKeyRetrieval: true`. The MySQL backup and restore clients also honor this setting. Retrieving the key without authenticating the server exposes the connection to key substitution. Do not enable it on untrusted networks.
+
 ### Missing driver package
 
 An official dialect without its package reports the connection name and an installation command such as `pnpm add @nocobase/db-postgres`. Install it in `dependencies`; no source registration is needed. Unknown dialects require an explicit custom driver. Errors inside an installed package retain their original cause and must not be treated as missing-driver errors.

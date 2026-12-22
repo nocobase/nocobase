@@ -181,13 +181,19 @@ function connectionConfig(
       };
       if (source.dialect === 'kingbase')
         return { ...server, dialect: 'kingbase', schema };
-      return source.dialect === 'postgres'
-        ? { ...server, dialect: 'postgres', ...(tenant ? { schema } : {}) }
-        : {
-            ...server,
-            dialect: 'mysql',
-            socketPath: text(source, 'socketPath'),
-          };
+      if (source.dialect === 'postgres')
+        return {
+          ...server,
+          dialect: 'postgres',
+          ...(tenant ? { schema } : {}),
+        };
+      const retrieval = source.driverOptions?.allowPublicKeyRetrieval;
+      return {
+        ...server,
+        dialect: 'mysql',
+        socketPath: text(source, 'socketPath'),
+        allowPublicKeyRetrieval: retrieval === true || retrieval === 'true',
+      };
     }
     throw new BackupError(
       'BACKUP_INVALID_TARGET',
