@@ -1649,6 +1649,41 @@ export function PermissionEditor({
     const first = page.objects[0];
     return first ? (viewActionOf(first) ?? first.actions[0]) : undefined;
   };
+  /**
+   * A change together with the settings pages its actions open (`autoOpen`), each with what opening it turns on. The
+   * pages are reported, and undone, with the other actions the change turned on.
+   */
+  const withAutoOpenedPages = (
+    before: PermissionGrants,
+    change: PermissionChange,
+  ): PermissionChange => {
+    const ids = settings.flatMap((page) => {
+      const entry = page.autoOpen?.length ? entryOf(page) : undefined;
+      const turnedOn = page.objects.some(
+        (object) =>
+          page.autoOpen?.includes(object.id) &&
+          object.actions.some(
+            (action) => change.grants[action.id] && !before[action.id],
+          ),
+      );
+      return entry && turnedOn && !change.grants[entry.id]
+        ? [entry.id, ...(page.defaults ?? [])]
+        : [];
+    });
+    if (!ids.length) return change;
+    const opened = enableDefaults(allObjects, change.grants, ids);
+    const actions = opened.added.map(
+      (added) => findAction(allObjects, added)?.action.label ?? added,
+    );
+    return {
+      grants: opened.grants,
+      notices: [
+        ...change.notices,
+        ...opened.notices,
+        ...(actions.length ? [{ kind: 'auto-enabled' as const, actions }] : []),
+      ],
+    };
+  };
   // Objects are grouped only while the application names more than one group; then the ungrouped ones form Other.
   const grouped =
     new Set(objects.flatMap((object) => (object.group ? [object.group] : [])))
@@ -1783,12 +1818,17 @@ export function PermissionEditor({
     setFlash(undefined);
     onChange(next);
   };
-  const commit = (change: PermissionChange, extra?: readonly string[]): void =>
+  const commit = (
+    change: PermissionChange,
+    extra?: readonly string[],
+  ): void => {
+    const next = withAutoOpenedPages(value.grants, change);
     commitValue(
-      { menus: value.menus, grants: change.grants },
-      change.notices,
+      { menus: value.menus, grants: next.grants },
+      next.notices,
       extra,
     );
+  };
   const undo = (previous: PermissionValue): void => {
     if (readOnly) return;
     setShown({ value, expected: previous });
@@ -1807,11 +1847,9 @@ export function PermissionEditor({
             .filter(Boolean)
             .join(' '),
           apply: (draft) => {
-            const change = setActionEnabled(
-              allObjects,
+            const change = withAutoOpenedPages(
               draft.grants,
-              action.id,
-              true,
+              setActionEnabled(allObjects, draft.grants, action.id, true),
             );
             return {
               value: { menus: draft.menus, grants: change.grants },

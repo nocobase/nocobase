@@ -762,6 +762,8 @@ export function permissionWorkspace(
   const settingsByPage = new Map<string, CatalogResource[]>();
   /** Resources a page lists only for reference: they work without the page. */
   const unlinkedByPage = new Map<string, Set<string>>();
+  /** Resources whose actions open the page as they are turned on. */
+  const autoOpenByPage = new Map<string, Set<string>>();
   for (const resource of catalog.values()) {
     if (resource.type !== 'resource' || resource.surface !== 'settings')
       continue;
@@ -774,6 +776,11 @@ export function permissionWorkspace(
         const unlinked = unlinkedByPage.get(page) ?? new Set<string>();
         unlinked.add(resourceKey(resource));
         unlinkedByPage.set(page, unlinked);
+      }
+      if (typeof link !== 'string' && link.autoOpen) {
+        const autoOpen = autoOpenByPage.get(page) ?? new Set<string>();
+        autoOpen.add(resourceKey(resource));
+        autoOpenByPage.set(page, autoOpen);
       }
     }
   }
@@ -840,6 +847,9 @@ export function permissionWorkspace(
       const unlinked = pages.flatMap((page) => [
         ...(unlinkedByPage.get(page) ?? []),
       ]);
+      const autoOpen = pages.flatMap((page) => [
+        ...(autoOpenByPage.get(page) ?? []),
+      ]);
       // The actions opening this page turns on, as each declares with `defaultFor`.
       const defaults = objectsUsed.flatMap((object) =>
         object.actions.flatMap((action) => {
@@ -870,6 +880,7 @@ export function permissionWorkspace(
         code: first.path,
         objects: objectsUsed,
         ...(unlinked.length ? { unlinked } : {}),
+        ...(autoOpen.length ? { autoOpen } : {}),
         ...(defaults.length ? { defaults } : {}),
       });
     }

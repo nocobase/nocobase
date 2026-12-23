@@ -102,7 +102,7 @@ function: Community approval management
   {
     "key": "approvals.community-role-review",
     "title": "An administrator reviews the approval permissions about to be added to a role",
-    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. After turning on Manage approval flows for an empty role, confirming the high-risk notice and choosing Open the page in the same row, Review changes lists exactly three additions (Allow access, View approval flows and Manage approval flows) and counts one high-risk permission.",
+    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. For an empty role, canceling the high-risk notice of Manage approval flows changes nothing. Turning on Manage approval flows alone and confirming the notice also turns on View approval flows and Enter page, and Review changes lists exactly three additions (Allow access, View approval flows and Manage approval flows) and counts one high-risk permission.",
     "permission": true
   },
   {

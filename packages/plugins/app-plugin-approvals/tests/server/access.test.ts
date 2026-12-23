@@ -49,7 +49,7 @@ describe('approval business actions', () => {
     const defined: {
       id: string;
       surface?: string;
-      usedOn: string[];
+      usedOn: (string | { page: string; autoOpen?: boolean })[];
       legacyAliases: { type: string; id: string }[];
       actions: Record<
         string,
@@ -75,7 +75,12 @@ describe('approval business actions', () => {
     for (const { id, legacyAliases, surface, usedOn } of defined) {
       expect(legacyAliases).toEqual([{ type: RESOURCE_TYPE, id }]);
       expect(surface).toBe('settings');
-      expect(usedOn).toEqual(['settings.approvals']);
+      // Only a flow action opens the page by itself in the role editor.
+      expect(usedOn).toEqual([
+        id === 'approvalFlows.flows'
+          ? { page: 'settings.approvals', autoOpen: true }
+          : 'settings.approvals',
+      ]);
     }
     // Opening the page in the role editor turns on viewing flows, and nothing else.
     expect(

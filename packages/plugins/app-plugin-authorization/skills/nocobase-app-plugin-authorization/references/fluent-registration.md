@@ -37,7 +37,7 @@ authz.resources.define({
 });
 ```
 
-Supply translations for titles, descriptions and reasons, including `en-US` and `zh-CN`. Register every allowed record-access key for the bound collection. Use `recordsIOwn` only with a matching ownership field. `requires` references other actions on the same resource and must be acyclic. `defaultFor` suggests companion actions for named pages. `usedOn` associates cards with real page IDs. Use `{ page: 'settings.apiKeys', linkPage: false }` for display-only grouping or omit `usedOn` for a standalone capability. These hints grant no rights.
+Supply translations for titles, descriptions and reasons, including `en-US` and `zh-CN`. Register every allowed record-access key for the bound collection. Use `recordsIOwn` only with a matching ownership field. `requires` references other actions on the same resource and must be acyclic. `defaultFor` suggests companion actions for named pages. `usedOn` associates cards with real page IDs. Use `{ page: 'settings.apiKeys', linkPage: false }` for display-only grouping or omit `usedOn` for a standalone capability. Use `{ page: 'settings.example', autoOpen: true }` when the actions are of no use without their settings page: turning one on in the role editor then opens the page too, while other cards only offer to open it. These hints grant no rights.
 
 ## Choose the binding
 
