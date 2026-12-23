@@ -37,20 +37,6 @@ export function useLabel(): (kind: DemoLabelKind, id: string) => string {
   return (kind, id) => label?.(kind, id) ?? id;
 }
 
-/** A language's own name, such as 简体中文 for zh-CN. */
-export function languageName(language: string): string {
-  if (language === 'zh-CN') return '简体中文';
-  if (language === 'en-US') return 'English';
-  try {
-    return (
-      new Intl.DisplayNames([language], { type: 'language' }).of(language) ??
-      language
-    );
-  } catch {
-    return language;
-  }
-}
-
 /** A sentence for a failed request: the known reasons first, then the server's own translated message. */
 export function useErrorText(): (error: unknown) => string {
   const t = useT();

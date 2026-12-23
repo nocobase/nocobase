@@ -2,6 +2,7 @@ export { resolveLocalesContribution } from './contribution.js';
 export {
   describeLocale,
   getLocaleDirection,
+  getLocaleDisplayName,
   getLocaleLabel,
   parseAcceptLanguage,
   resolveSupportedLocale,

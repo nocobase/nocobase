@@ -1,4 +1,5 @@
 import { useToaster } from '@nocobase/app-client';
+import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
 import { LockIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -29,11 +30,7 @@ import {
   ToneBadge,
 } from '../settings/shared.js';
 import { failureMessage, useNotificationText } from '../text.js';
-import {
-  languageName,
-  listLanguages,
-  pickPreviewLocale,
-} from '../template-language.js';
+import { listLanguages, pickPreviewLocale } from '../template-language.js';
 import {
   savedDraft,
   unknownVariables,
@@ -762,7 +759,9 @@ function KindDetail({
       setSaving(false);
     }
   };
-  const names = detail?.locales.map((code) => languageName(code, language));
+  const names = detail?.locales.map((code) =>
+    getLocaleDisplayName(code, language),
+  );
   const policies = detail?.policies?.filter(
     ({ policy }) => policy !== 'sender',
   );
@@ -928,7 +927,7 @@ function KindDetail({
                       label={t('templates.language')}
                       value={locale}
                       options={detail.locales}
-                      display={(code) => languageName(code, language)}
+                      display={(code) => getLocaleDisplayName(code, language)}
                       disabled={saving}
                       onChange={(value) => switchTemplate({ locale: value })}
                     />
@@ -1105,7 +1104,7 @@ function KindDetail({
                 </strong>
               ) : null}
               {t('templates.restoreDescription', {
-                language: languageName(locale, language),
+                language: getLocaleDisplayName(locale, language),
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

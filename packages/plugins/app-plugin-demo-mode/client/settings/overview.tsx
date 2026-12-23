@@ -1,4 +1,5 @@
 import { copyText, useToaster } from '@nocobase/app-client';
+import { getLocaleLabel } from '@nocobase/i18n';
 import { useLocale } from '@nocobase/i18n/client';
 import { Check, Copy, DatabaseZap, ExternalLink } from 'lucide-react';
 import {
@@ -33,12 +34,7 @@ import {
 import { Progress } from '../components/ui/progress.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import type { DemoDataControls } from '../demo-data.js';
-import {
-  DemoSettingsContext,
-  languageName,
-  useLabel,
-  useT,
-} from './context.js';
+import { DemoSettingsContext, useLabel, useT } from './context.js';
 import { ErrorAlert } from './shared.js';
 
 function StateBadge({
@@ -116,13 +112,13 @@ export function DataCard({
         <CardDescription>
           {resetting
             ? t('data.resettingSummary', {
-                language: languageName(
+                language: getLocaleLabel(
                   status.language ?? status.languages[0] ?? '—',
                 ),
               })
             : status.present && status.language
               ? t('data.presentSummary', {
-                  language: languageName(status.language),
+                  language: getLocaleLabel(status.language),
                   time: status.finishedAt
                     ? new Date(status.finishedAt).toLocaleString(
                         locale || undefined,

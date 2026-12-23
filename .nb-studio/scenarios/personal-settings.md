@@ -36,7 +36,7 @@ function: Personal settings
   {
     "key": "personal-settings.language",
     "title": "A user changes their display language",
-    "expected": "The interface switches to the selected language, another open tab follows it, and it persists when the user reloads and signs in again."
+    "expected": "The language list shows each language by its own full name, such as 简体中文, 繁體中文 and Bahasa Indonesia, without a region. The interface switches to the selected language, another open tab follows it, and it persists when the user reloads and signs in again."
   },
   {
     "key": "personal-settings.language-japanese",
