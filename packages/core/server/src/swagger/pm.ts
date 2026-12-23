@@ -192,58 +192,6 @@ export const pmComponents = {
       description: 'Queued successfully.',
       example: 'ok',
     },
-    PMInstallOrUpdatePayload: {
-      type: 'object',
-      description: 'JSON payload for installing or updating a plugin from npm or a compressed package URL.',
-      properties: {
-        packageName: {
-          type: 'string',
-          description: 'Plugin package name.',
-        },
-        version: {
-          type: 'string',
-          description: 'Target plugin version.',
-        },
-        registry: {
-          type: 'string',
-          description: 'Custom npm registry URL.',
-        },
-        authToken: {
-          type: 'string',
-          description: 'Authentication token used when accessing a private registry.',
-        },
-        compressedFileUrl: {
-          type: 'string',
-          description: 'Remote compressed package URL.',
-        },
-      },
-      additionalProperties: true,
-    },
-    PMUploadPayload: {
-      type: 'object',
-      description: 'Multipart payload for uploading a plugin package file.',
-      properties: {
-        packageName: {
-          type: 'string',
-          description: 'Plugin package name. Required when updating from an uploaded file.',
-        },
-        version: {
-          type: 'string',
-        },
-        registry: {
-          type: 'string',
-        },
-        authToken: {
-          type: 'string',
-        },
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'Compressed plugin package file.',
-        },
-      },
-      additionalProperties: true,
-    },
   },
 } as const;
 
@@ -325,57 +273,6 @@ export default {
   //     },
   //   },
   // },
-  '/pm:add': {
-    post: {
-      tags: ['pm'],
-      summary: 'Install a plugin',
-      description:
-        'Queue a plugin installation from npm, a remote compressed package URL, or an uploaded package file.',
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              $ref: '#/components/schemas/PMInstallOrUpdatePayload',
-            },
-          },
-          'multipart/form-data': {
-            schema: {
-              $ref: '#/components/schemas/PMUploadPayload',
-            },
-          },
-        },
-      },
-      responses: {
-        200: pluginOperationResponse,
-      },
-    },
-  },
-  '/pm:update': {
-    post: {
-      tags: ['pm'],
-      summary: 'Update a plugin',
-      description: 'Queue a plugin update from npm, a remote compressed package URL, or an uploaded package file.',
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: {
-              $ref: '#/components/schemas/PMInstallOrUpdatePayload',
-            },
-          },
-          'multipart/form-data': {
-            schema: {
-              $ref: '#/components/schemas/PMUploadPayload',
-            },
-          },
-        },
-      },
-      responses: {
-        200: pluginOperationResponse,
-      },
-    },
-  },
   '/pm:enable': {
     post: {
       tags: ['pm'],
