@@ -402,7 +402,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
-    'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+    'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
   onlyEnabled: 'Only show enabled',
   sameAsView: (scope) => `Same as view (${scope})`,
   sameAsObjectView: (object, scope) => `Same as ${object} view (${scope})`,

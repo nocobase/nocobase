@@ -4,11 +4,11 @@ const ruRU: AuditLocaleResource = {
   audit: {
     operations: {
       createOne: 'Создать запись',
-      updateOne: 'Обновить запись',
+      updateOne: 'Изменить запись',
       deleteOne: 'Удалить запись',
       config: {
-        update: 'Обновить конфигурацию',
-        restart: 'Перезапустить для применения конфигурации',
+        update: 'Изменить настройки',
+        restart: 'Перезапустить, чтобы применить настройки',
       },
     },
   },

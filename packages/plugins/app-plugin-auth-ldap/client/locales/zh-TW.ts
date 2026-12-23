@@ -17,7 +17,7 @@ const zhTW: AuthLdapResource = {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',
     LDAP_UNAVAILABLE: '無法連線目錄服務。請稍後再試或聯絡管理員。',
     LDAP_USER_NOT_PROVISIONED:
-      '你的目錄帳號沒有此應用程式的存取權限，請聯絡管理員。',
+      '您的目錄帳號沒有此應用程式的存取權限，請聯絡管理員。',
     LDAP_ACCOUNT_CONFLICT: '已有使用相同電子郵件的帳號，請聯絡管理員進行連結。',
     LDAP_SIGN_IN_REFUSED: '此次登入遭拒，請聯絡管理員。',
   },
@@ -89,7 +89,7 @@ const zhTW: AuthLdapResource = {
     test: {
       title: '測試連線',
       description:
-        '使用上方的設定連線並登入服務帳號。輸入使用者名稱可同時查找該使用者，並列出其所屬的群組及這些群組授予的權限集。不會傳送密碼，也不會登入任何人。',
+        '使用上方的設定連線；若已設定服務帳號，會使用該帳號的憑證。輸入使用者名稱可同時查找該使用者，並列出其所屬的群組及這些群組授予的權限集。不會傳送該使用者的密碼，也不會以該使用者的身分登入。',
       username: '使用者名稱（選填）',
       run: '測試',
       running: '正在測試…',
@@ -111,7 +111,7 @@ const zhTW: AuthLdapResource = {
         skipped: '略過',
       },
       noPermission:
-        '測試連線需要 LDAP 目錄的「測試連線」權限，你的角色沒有該權限。',
+        '測試連線需要 LDAP 目錄的「測試連線」權限，您的角色沒有該權限。',
       groupsTitle: '該使用者所屬的群組及其授予的權限集',
       noSets: '無權限集',
     },

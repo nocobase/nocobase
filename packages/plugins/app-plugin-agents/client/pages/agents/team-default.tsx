@@ -112,7 +112,7 @@ export function TeamDefaultBar({
         >
           <SelectTrigger
             id='agents-team-default-select'
-            className='w-full sm:w-64'
+            className='w-full sm:w-fit sm:max-w-sm sm:min-w-64'
             data-testid='agents-team-default-select'
           >
             <SelectValue />

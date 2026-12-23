@@ -1,4 +1,5 @@
 import { copyText, useToaster } from '@nocobase/app-client';
+import { useLocale } from '@nocobase/i18n/client';
 import { Check, Copy, DatabaseZap, ExternalLink } from 'lucide-react';
 import {
   useContext,
@@ -65,6 +66,7 @@ export function DataCard({
   readonly demo: Pick<DemoDataControls, 'status' | 'error'>;
 }): ReactElement {
   const t = useT();
+  const { locale } = useLocale();
   const label = useLabel();
   const { onDataChange } = useContext(DemoSettingsContext);
   const { status } = demo;
@@ -122,7 +124,9 @@ export function DataCard({
               ? t('data.presentSummary', {
                   language: languageName(status.language),
                   time: status.finishedAt
-                    ? new Date(status.finishedAt).toLocaleString()
+                    ? new Date(status.finishedAt).toLocaleString(
+                        locale || undefined,
+                      )
                     : '—',
                 })
               : t('data.absentSummary')}
@@ -155,7 +159,13 @@ export function DataCard({
         {status.failure ? (
           <Alert variant='destructive'>
             <AlertTitle>{t('data.failed')}</AlertTitle>
-            <AlertDescription>{status.failure.message}</AlertDescription>
+            <AlertDescription>
+              {status.failure.code
+                ? t(`data.failures.${status.failure.code}`, {
+                    defaultValue: status.failure.message,
+                  })
+                : status.failure.message}
+            </AlertDescription>
           </Alert>
         ) : null}
         {demo.error ? <ErrorAlert error={demo.error} /> : null}
@@ -167,7 +177,7 @@ export function DataCard({
                   {label('count', key)}
                 </dt>
                 <dd className='mt-1 text-xl font-semibold tabular-nums'>
-                  {value.toLocaleString()}
+                  {value.toLocaleString(locale || undefined)}
                 </dd>
               </div>
             ))}

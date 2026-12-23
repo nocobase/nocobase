@@ -430,8 +430,9 @@ function DocPath({
   readonly onOpen: (docId: string) => void;
   readonly onHome: () => void;
 }): ReactElement {
+  const { t } = useTranslation(ACCESS_NAMESPACE);
   return (
-    <Breadcrumb className='min-w-0'>
+    <Breadcrumb aria-label={t('knowledge.breadcrumb')} className='min-w-0'>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink render={<button type='button' onClick={onHome} />}>

@@ -1,20 +1,17 @@
 import optionMessages from '../../locales/ja-JP.js';
-import type { LocaleResource } from '@nocobase/i18n';
-
-import type enUS from './en-US.js';
 import components from './components-ja-JP.js';
+import type { AuthorizationResource } from './en-US.js';
 import settings from './settings-ja-JP.js';
 
-const jaJP: LocaleResource<typeof enUS> = {
+const jaJP: AuthorizationResource = {
   ...components,
   settings,
+  audit: optionMessages.audit,
+  options: optionMessages.options,
+  sections: optionMessages.sections,
   permissionSets: {
-    builtIn: {
-      root: 'システム管理者',
-      member: 'メンバー',
-    },
+    builtIn: { root: 'システム管理者', member: 'メンバー' },
   },
-  ...optionMessages,
 };
 
 export default jaJP;

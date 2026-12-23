@@ -40,7 +40,7 @@ export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
     approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
     approvalFlowsListRoles: 'approvalFlows.flows/view',
     approvalFlowsListVersions: 'approvalFlows.flows/view',
-    approvalFlowsActivateVersion: 'approvalFlows.flows/manage',
+    approvalFlowsEnableVersion: 'approvalFlows.flows/manage',
     approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
     approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
     approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
@@ -62,6 +62,61 @@ export const OPERATION_ALTERNATIVES: Readonly<
   ],
 };
 
+const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
+  approvalFlowsListFlows: {
+    command: 'approvals list',
+    columns: ['key', 'name', 'category'],
+  },
+  approvalFlowsGetFlow: { command: 'approvals get' },
+  approvalFlowsPatchSettings: {
+    command: 'approvals settings update',
+    bodyFile: 'file',
+  },
+  approvalFlowsDeleteFlow: {
+    command: 'approvals delete',
+    confirm: 'Delete this approval?',
+  },
+  approvalFlowsListVersions: {
+    command: 'approvals versions list',
+    columns: ['no', 'source', 'state', 'current', 'createdAt'],
+  },
+  approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsEnableVersion: {
+    command: 'approvals versions enable',
+    confirm:
+      'Enable this approval version? Submissions open by default. Use --no-enable-flow to preserve the current submission setting.',
+  },
+  approvalFlowsEditVersionEnv: {
+    command: 'approvals versions env set',
+    bodyFile: 'file',
+  },
+  approvalFlowsDeleteVersion: {
+    command: 'approvals versions delete',
+    confirm: 'Delete this approval version?',
+  },
+  approvalFlowsListDeliveries: {
+    command: 'approvals deliveries list',
+    columns: ['channel', 'reference', 'outcome', 'versionNo', 'createdAt'],
+  },
+  approvalFlowsListDocuments: {
+    command: 'approvals documents list',
+    columns: ['id', 'title', 'status', 'currentNodeName'],
+  },
+  approvalFlowsGetDocument: { command: 'approvals documents get' },
+  approvalFlowsListDocumentEvents: {
+    command: 'approvals documents events list',
+    columns: ['id', 'action', 'nodeName', 'at'],
+  },
+  approvalFlowsTerminateDocument: {
+    command: 'approvals documents terminate',
+    confirm: 'Terminate this approval document?',
+  },
+  approvalFlowsListPeople: {
+    command: 'approvals people list',
+    columns: ['id', 'nickname', 'username', 'email'],
+  },
+};
+
 /**
  * How an operation is declared without an extension's own metadata: by the business action it needs. An extension's
  * `routeMetadata` calls it for the operations it does not change.
@@ -72,7 +127,13 @@ export function communityRouteMetadata(operationId: string): {
 } {
   const requiresAny = OPERATION_ALTERNATIVES[operationId];
   if (requiresAny)
-    return { security: credentialRouteSecurity, 'x-cli': { requiresAny } };
+    return {
+      security: credentialRouteSecurity,
+      'x-cli': {
+        ...(COMMANDS[operationId] ?? { hidden: true }),
+        requiresAny,
+      },
+    };
   const action = OPERATION_ACTIONS[operationId];
   if (!action)
     return {
@@ -82,7 +143,11 @@ export function communityRouteMetadata(operationId: string): {
   const requiresAll = IMPLIED_KEYS[action];
   return {
     security: credentialRouteSecurity,
-    'x-cli': { action, ...(requiresAll ? { requiresAll } : {}) },
+    'x-cli': {
+      ...(COMMANDS[operationId] ?? { hidden: true }),
+      action,
+      ...(requiresAll ? { requiresAll } : {}),
+    },
   };
 }
 

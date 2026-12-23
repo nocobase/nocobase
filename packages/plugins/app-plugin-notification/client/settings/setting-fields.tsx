@@ -16,6 +16,18 @@ import { Switch } from '../components/ui/switch.js';
 import { useNotificationText } from '../text.js';
 import { generateP256PrivateKey, type SettingDraft } from './setting-values.js';
 
+/** Units that follow the number typed before them; the unit the server sends fits only a plural. */
+const COUNTED_UNITS: Readonly<Record<string, string>> = {
+  'notification.retry.maxAttempts': 'settings.runtime.attempts',
+  'notification.retry.intervalMs': 'settings.runtime.seconds',
+};
+
+/** The number a field holds, or 0 while it is empty or not a number, for choosing a plural form. */
+function numberOf(value: string): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 /** One choice of an `OptionSelect`. */
 export interface SelectOption {
   readonly value: string;
@@ -159,7 +171,7 @@ export function SettingInput({
           onChange={(event) => onChange({ ...limit, max: event.target.value })}
         />
         <span className='text-muted-foreground'>
-          {t('settings.runtime.requestsPer')}
+          {t('settings.runtime.requestsPer', { count: numberOf(limit.max) })}
         </span>
         <Input
           {...common}
@@ -174,7 +186,9 @@ export function SettingInput({
           }
         />
         <span className='text-muted-foreground'>
-          {t('settings.runtime.seconds')}
+          {t('settings.runtime.seconds', {
+            count: numberOf(limit.windowSeconds),
+          })}
         </span>
       </span>
     );
@@ -193,7 +207,11 @@ export function SettingInput({
           onChange={(event) => onChange(event.target.value)}
         />
         {field.unit ? (
-          <span className='text-muted-foreground'>{field.unit}</span>
+          <span className='text-muted-foreground'>
+            {Object.hasOwn(COUNTED_UNITS, field.key)
+              ? t(COUNTED_UNITS[field.key], { count: numberOf(text) })
+              : field.unit}
+          </span>
         ) : null}
       </span>
     );

@@ -92,13 +92,14 @@ export function MailAccountsSettingsView<TExtra extends string>({
       : undefined;
 
   return (
-    <PageContainer className='h-full overflow-y-auto'>
+    // The description says who can read the user's mail, so a phone shows all of it instead of PageHeader's two lines.
+    <PageContainer className='h-full overflow-y-auto [&>header>p]:line-clamp-none'>
       <PageHeader
         actions={headerActions}
         title={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         description={t('pages.accounts.description', {
           defaultValue:
-            'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
+            'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
         })}
       />
       <MailPageTabs

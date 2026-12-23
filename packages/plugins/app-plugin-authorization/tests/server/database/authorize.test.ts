@@ -699,6 +699,7 @@ describe('database resource authorization', () => {
           code: 'UNRESTRICTED_ACCESS',
           message: 'Unrestricted access allows orders.read',
           plugin: 'database',
+          details: { resource, action: 'read' },
         },
       ],
     });

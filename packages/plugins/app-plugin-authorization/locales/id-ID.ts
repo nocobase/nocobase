@@ -13,10 +13,10 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   sections: {
-    pages: 'Izin halaman',
+    pages: 'Akses halaman',
     page: 'Halaman',
-    business: 'Izin usaha',
-    administration: 'Administrasi',
+    business: 'Operasi bisnis',
+    administration: 'Sistem dan alat',
     other: 'Lainnya',
   },
   options: {
@@ -28,10 +28,10 @@ const idID: LocaleResource<typeof enUS> = {
       delete: 'Hapus',
       assign: 'Tetapkan anggota',
     },
-    defaultAndSharing: 'Gunakan cakupan data default',
+    defaultAndSharing: 'Gunakan cakupan data bawaan',
     actions: {
-      assign: 'Kelola tugas',
-      configure: 'Konfigurasi',
+      assign: 'Kelola penetapan',
+      configure: 'Atur',
       read: 'Baca',
       create: 'Buat',
       update: 'Perbarui',
@@ -47,21 +47,21 @@ const idID: LocaleResource<typeof enUS> = {
         'Izinkan akses ke setiap halaman, termasuk halaman yang ditambahkan nanti.',
     },
     settings: {
-      'permission-sets': 'Kumpulan izin',
-      'authentication-settings': 'Masuk dan autentikasi',
+      'permission-sets': 'Set izin',
+      'authentication-settings': 'Autentikasi',
     },
     subjectTypes: {
-      authenticated: 'Semua pengguna yang masuk',
+      authenticated: 'Semua pengguna yang sudah masuk',
       authenticatedDescription:
         'Berlaku untuk setiap pengguna dengan sesi masuk yang valid.',
       user: 'Pengguna',
     },
     recordAccessPolicies: {
-      allRecords: 'Semua Catatan',
-      recordsIOwn: 'Catatan yang Saya Miliki',
-      recordsICreated: 'Catatan yang Saya Buat',
-      customFilter: 'Filter Khusus',
-      customFilterHint: 'Pilih rekaman dengan kondisi filter khusus.',
+      allRecords: 'Semua catatan',
+      recordsIOwn: 'Catatan yang menjadi tanggung jawab saya',
+      recordsICreated: 'Catatan yang saya buat',
+      customFilter: 'Filter khusus',
+      customFilterHint: 'Pilih catatan dengan kondisi filter khusus.',
     },
   },
 };

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
 
+import { TABLE_VIEWS_NS } from '../../locales/namespace.js';
 import { Button } from './button.js';
 import { XIcon } from 'lucide-react';
 
@@ -59,7 +60,7 @@ function SheetContent({
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }): React.JSX.Element {
-  const { t } = useTranslation();
+  const { t } = useTranslation(TABLE_VIEWS_NS);
   return (
     <SheetPortal>
       <SheetOverlay forceRender />
@@ -85,7 +86,7 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className='sr-only'>{t('actions.close')}</span>
+            <span className='sr-only'>{t('tableViews.drawer.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

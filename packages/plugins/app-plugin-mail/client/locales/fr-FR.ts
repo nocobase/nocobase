@@ -635,7 +635,7 @@ const frFR: LocaleResource<typeof enUS> = {
     authentication:
       "L'autorisation du compte de messagerie est invalide ou a expiré. Reconnectez le compte et réessayez.",
     configuration:
-      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du compte.",
+      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du fournisseur.",
     recipient:
       'Le fournisseur de messagerie a rejeté un ou plusieurs destinataires. Vérifiez les adresses et la politique des destinataires.',
     content:

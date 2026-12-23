@@ -109,9 +109,11 @@ import {
 } from '../../shared/conversations.js';
 import type { I18nText } from '../../shared/i18n.js';
 import {
+  MODEL_CHECK_REASONS,
   MODEL_KINDS,
   type DefaultModels,
   type ModelCheck,
+  type ModelCheckFailure,
   type ModelKind,
   type ModelService,
   type ModelProviderOption,
@@ -2090,6 +2092,28 @@ export const ModelCatalogServiceSchema: z.ZodType<ModelService> = z.object({
   models: z.array(modelOption),
 });
 
+const modelCheckFailure: z.ZodType<ModelCheckFailure> = z
+  .object({
+    reason: z.enum(MODEL_CHECK_REASONS),
+    status: z.number().int().optional().meta({
+      description: 'For `httpStatus`: the status the provider answered with.',
+    }),
+    provider: z.string().optional().meta({
+      description:
+        'For `providerUnavailable` and `kindUnsupported`: the provider.',
+    }),
+    size: z.number().int().optional().meta({
+      description: 'For `wrongDimensions`: the size of the vectors answered.',
+    }),
+    dimensions: z.number().int().optional().meta({
+      description: 'For `wrongDimensions`: the size asked for.',
+    }),
+  })
+  .meta({
+    description:
+      'Why it failed, when the provider gave no words of its own; absent when `message` is the provider’s.',
+  });
+
 const connectionFailure = z.enum(['auth', 'network']).meta({
   description:
     "Why the request failed, when known: `auth`, the provider refused the API key; `network`, the application's server got no answer from the provider.",
@@ -2099,6 +2123,7 @@ export const ModelCheckSchema: z.ZodType<ModelCheck> = z
   .object({
     ok: z.boolean(),
     message: z.string().nullable(),
+    failure: modelCheckFailure.optional(),
     looksLike: modelKind.nullable().optional().meta({
       description:
         'When the model did not answer as the kind it was checked as but did as another kind its provider serves, that kind.',
@@ -2216,6 +2241,7 @@ export const ProviderModelsSchema: z.ZodType<ProviderModels> =
     z.object({
       ok: z.literal(false),
       message: z.string(),
+      failure: modelCheckFailure.optional(),
       reason: connectionFailure.optional(),
     }),
   ]);

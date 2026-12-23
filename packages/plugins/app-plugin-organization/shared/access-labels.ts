@@ -35,9 +35,9 @@ export const accessLabels: Readonly<Record<string, AccessLabels>> = {
     myDepartments: '自分の部署',
     myDepartmentsHint:
       '自分が担当するレコードと所属部署のレコードを表示します。',
-    myDepartmentsAndBelow: '自分の部署と配下の部署',
+    myDepartmentsAndBelow: '自分の部署と下位部署',
     myDepartmentsAndBelowHint:
-      '自分が担当するレコードと、所属部署および配下のすべての部署のレコードを表示します。',
+      '自分が担当するレコードと、所属部署およびそのすべての下位部署のレコードを表示します。',
   },
   'es-ES': {
     department: 'Departamento',
@@ -96,17 +96,18 @@ export const accessLabels: Readonly<Record<string, AccessLabels>> = {
     department: 'Отдел',
     myDepartments: 'Мои отделы',
     myDepartmentsHint:
-      'Показывать записи, за которые вы отвечаете, и записи ваших отделов.',
+      'Доступны записи, за которые вы отвечаете, и записи ваших отделов.',
     myDepartmentsAndBelow: 'Мои отделы и подотделы',
     myDepartmentsAndBelowHint:
-      'Показывать записи, за которые вы отвечаете, и записи ваших отделов и всех их подотделов.',
+      'Доступны записи, за которые вы отвечаете, и записи ваших отделов и всех их подотделов.',
   },
   'ko-KR': {
     department: '부서',
     myDepartments: '내 부서',
-    myDepartmentsHint: '내가 담당하는 레코드와 내 부서의 레코드를 봅니다.',
+    myDepartmentsHint:
+      '내가 담당하는 레코드와 내 부서의 레코드를 볼 수 있습니다.',
     myDepartmentsAndBelow: '내 부서 및 하위 부서',
     myDepartmentsAndBelowHint:
-      '내가 담당하는 레코드와 내 부서 및 모든 하위 부서의 레코드를 봅니다.',
+      '내가 담당하는 레코드와 내 부서 및 모든 하위 부서의 레코드를 볼 수 있습니다.',
   },
 };

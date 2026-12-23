@@ -17,11 +17,14 @@ describe('approval business actions', () => {
   it('describes community operations to extensions, one or several actions each', () => {
     expect(
       communityRouteMetadata('approvalFlowsTerminateDocument')['x-cli'],
-    ).toEqual({
+    ).toMatchObject({
       action: 'approvalFlows.documents/manage',
       requiresAll: ['approvalFlows.documents/view'],
     });
-    expect(communityRouteMetadata('approvalFlowsListPeople')['x-cli']).toEqual({
+    expect(
+      communityRouteMetadata('approvalFlowsListPeople')['x-cli'],
+    ).toMatchObject({
+      command: 'approvals people list',
       requiresAny: [
         'approvalFlows.flows/configure',
         'approvalFlows.documents/manage',

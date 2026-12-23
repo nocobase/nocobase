@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Cakupan Data Default',
+  resourceTitle: 'Akses bawaan',
 };
 
 export default idID;

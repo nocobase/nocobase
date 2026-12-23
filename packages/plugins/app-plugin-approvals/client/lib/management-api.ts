@@ -148,7 +148,7 @@ export function managementApi(client: ApiClient): ManagementApi {
     activate: (key, no, revision, enableFlow, reviewedTest) =>
       data(
         client.request<{ data: ApprovalVersionView }>({
-          path: flowPath(key, `/versions/${no}/activate`),
+          path: flowPath(key, `/versions/${no}/enable`),
           json: { revision, enableFlow, reviewedTest },
           method: 'POST',
         }),

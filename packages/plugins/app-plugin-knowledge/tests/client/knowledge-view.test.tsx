@@ -989,7 +989,7 @@ describe('the knowledge view', () => {
     const tree = await screen.findByRole('tree', { name: 'Acme' });
     expect(
       within(tree).getByRole('img', {
-        name: 'Restricted: only the people listed may access it',
+        name: 'Restricted: only the people listed and the space’s managers may access it',
       }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId('knowledge-restricted')).toHaveTextContent(

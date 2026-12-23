@@ -17,14 +17,14 @@ const idID: ApprovalFlowsResource = {
     PATTERN: 'Format nilai tidak sesuai.',
     ENUM: 'Pilih salah satu opsi yang tersedia.',
     TYPE: 'Jenis nilai tidak sesuai.',
-    REQUIRED: 'Kolom ini wajib diisi.',
+    REQUIRED: 'Bidang ini wajib diisi.',
     INVALID: 'Masukkan nilai yang valid.',
     FIELD_OUT_OF_SCOPE: 'Pilih pengguna aktif dalam cakupan yang diizinkan.',
     UNAVAILABLE:
-      'Rekaman terkait tidak tersedia atau Anda tidak dapat membacanya.',
-    NOT_WRITABLE: 'Kolom ini tidak dapat diubah di sini.',
+      'Catatan terkait tidak tersedia atau Anda tidak dapat membacanya.',
+    NOT_WRITABLE: 'Bidang ini tidak dapat diubah di sini.',
     COLUMNS_UNREADABLE:
-      'Anda tidak dapat membaca semua kolom yang dibutuhkan kolom ini.',
+      'Anda tidak dapat membaca semua kolom yang dibutuhkan bidang ini.',
   },
 };
 

@@ -1,7 +1,7 @@
 /**
  * The management pages' fields around the shared pickers (`DepartmentPickerDialog`, `DepartmentPeoplePicker`, with
  * their public props only). What only these pages decide — which departments cannot be chosen and why, "No parent
- * department", "Leave the organization" as a destination, the names shown in a field — lives here, so swapping the
+ * department", "Remove from this department only" as a destination, the names shown in a field — lives here, so swapping the
  * stand-ins for the shared components changes nothing below.
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -207,7 +207,7 @@ export function TargetField({
         departments={departments.data}
         failed={!!departments.error}
         onRetry={departments.reload}
-        // "Leave the organization" is the dialog's no-department row; it shows checked only when chosen.
+        // "Remove from this department only" is the dialog's no-department row; it shows checked only when chosen.
         value={
           departmentId ? [departmentId] : value === 'leave' ? [] : ['$none']
         }

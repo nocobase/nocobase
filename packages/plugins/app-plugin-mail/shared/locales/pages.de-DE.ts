@@ -21,10 +21,12 @@ const pagesDeDE: MailPagesResource = {
     section: 'Postfächer',
     team: {
       title: 'Team-Postfächer',
-      description: 'Synchronisierte E-Mails der Mitglieder, nur lesend.',
+      description:
+        'Synchronisierte E-Mails der Mitglieder, ohne nicht gesendete Entwürfe.',
       actions: {
         view: 'Anzeigen',
-        process: 'Bearbeiten (als gelesen markieren, markieren, archivieren)',
+        process:
+          'Bearbeiten (Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen)',
       },
     },
     settings: {
@@ -56,7 +58,7 @@ const pagesDeDE: MailPagesResource = {
     accounts: {
       title: 'E-Mail-Einstellungen',
       description:
-        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
+        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Mitglieder, die Team-Postfächer anzeigen dürfen, können Ihre synchronisierten E-Mails lesen, nicht jedoch nicht gesendete Entwürfe. Mitglieder, die sie bearbeiten dürfen, können außerdem den Lesestatus und Markierungen ändern, E-Mails archivieren und sie über die API verschieben oder löschen.',
       reauthorizationNotice:
         'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
       reauthorize: 'Neu verbinden',
@@ -115,7 +117,7 @@ const pagesDeDE: MailPagesResource = {
       confirmArchive_one: '{{count}} Nachricht archivieren?',
       confirmArchive_other: '{{count}} Nachrichten archivieren?',
       confirmDescription:
-        'Dies ändert die Postfächer der Mitglieder und bei der nächsten Synchronisierung auch ihre E-Mail-Anbieter.',
+        'Dies ändert die Postfächer der Mitglieder. Die Änderungen werden sofort an ihre E-Mail-Anbieter gesendet.',
       confirmMarkRead_one: '{{count}} Nachricht als gelesen markieren?',
       confirmMarkRead_other: '{{count}} Nachrichten als gelesen markieren?',
       download: '{{name}} herunterladen',

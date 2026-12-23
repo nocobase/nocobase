@@ -1,13 +1,15 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type notificationsEnUS from './notifications.en-US.js';
 
-const notificationsIdID: typeof notificationsEnUS = {
+const notificationsIdID: LocaleResource<typeof notificationsEnUS> = {
   noticeKinds: {
     contributor: 'Persetujuan',
     category: 'Persetujuan',
     todo: {
       name: 'Tugas persetujuan',
       trigger:
-        'Ada pengajuan yang menunggu Anda, seseorang mengingatkan Anda, atau tugas memerlukan penanggung jawab.',
+        'Ada pengajuan yang menunggu Anda atau tugas yang memerlukan penanggung jawab.',
     },
     cc: {
       name: 'Tembusan persetujuan',
@@ -21,16 +23,16 @@ const notificationsIdID: typeof notificationsEnUS = {
     recipients:
       'Penanggung jawab, penerima tembusan, atau pemohon; administrator untuk tugas tanpa penanggung jawab.',
     businessRule:
-      'Setiap tugas atau hasil diberitahukan satu kali melalui kanal yang dipilih administrator persetujuan.',
-    languagePolicy: 'Dikirim dalam bahasa pilihan setiap penerima.',
+      'Setiap tugas atau hasil diberitahukan satu kali melalui saluran yang dipilih administrator persetujuan.',
+    languagePolicy:
+      'Setiap penerima menerima notifikasi dalam bahasa pilihannya.',
     variables: {
-      title: 'Apa yang terjadi',
+      title: 'Ringkasan peristiwa',
       body: 'Isi notifikasi',
     },
   },
   audit: {
     operations: {
-      retryExternalSync: 'Coba ulang sinkronisasi persetujuan eksternal',
       executeAction: 'Jalankan tindakan persetujuan khusus',
       terminate: 'Hentikan pengajuan persetujuan',
       handover: 'Serahkan tugas persetujuan',
@@ -44,6 +46,7 @@ const notificationsIdID: typeof notificationsEnUS = {
       settings: 'Ubah pengaturan alur persetujuan',
       versionEnv: 'Tetapkan orang pada versi persetujuan',
       importPackages: 'Impor paket persetujuan',
+      retryExternalSync: 'Coba ulang sinkronisasi persetujuan eksternal',
     },
   },
 };
