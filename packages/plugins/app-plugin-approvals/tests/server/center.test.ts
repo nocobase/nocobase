@@ -1830,6 +1830,18 @@ test('every approval center route is declared in the API document', async ({
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
   const document = await app.container.resolve(apiDocsToken).getDocument();
   expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+  expect(document.components?.schemas?.ApprovalFlowsVersion).toMatchObject({
+    properties: {
+      inFlight: {
+        description: 'Running and returned documents locked to this version.',
+      },
+    },
+  });
+  expect(
+    document.components?.schemas?.ApprovalFlowsVersionDetail,
+  ).toMatchObject({
+    properties: { inFlight: { type: 'integer' }, files: { type: 'object' } },
+  });
   const paths = Object.entries(document.paths ?? {}).filter(([path]) =>
     path.startsWith('/api/approvalFlows'),
   );
