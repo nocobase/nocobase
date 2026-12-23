@@ -21,48 +21,61 @@
   <a href="./README.md">English</a> | Español | <a href="./README.fr-FR.md">Français</a> | <a href="./README.de-DE.md">Deutsch</a> | <a href="./README.pt-BR.md">Português</a> | <a href="./README.ru-RU.md">Русский</a> | <a href="./README.id-ID.md">Bahasa Indonesia</a> | <a href="./README.vi-VN.md">Tiếng Việt</a> | <a href="./README.zh-CN.md">简体中文</a> | <a href="./README.zh-TW.md">繁體中文</a> | <a href="./README.ja-JP.md">日本語</a> | <a href="./README.ko-KR.md">한국어</a>
 </p>
 
-**IA + NocoBase. Crea sistemas empresariales confiables.**
+**Crea con IA. Sobre NocoBase.**
 
-NocoBase es la plataforma de código abierto para que las empresas creen y operen sistemas empresariales con IA. Las personas definen necesidades y toman decisiones; los agentes escriben código y ejecutan; NocoBase mantiene los sistemas confiables y el proceso bajo control.
+NocoBase es la base de código abierto para crear software empresarial con IA. Incluye más de 30 funciones empresariales listas para usar —como autenticación, permisos, organización y aprobaciones— para que los agentes de programación construyan sobre módulos probados y entreguen más rápido y con mayor fiabilidad.
 
-Este repositorio contiene el código fuente de **NocoBase Core**, la base de aplicaciones de código abierto diseñada para el desarrollo con IA. Cada nueva aplicación se inicializa con más de 30 componentes base listos para usar, una arquitectura coherente y capacidades de IA integradas, para que los agentes de programación se centren en tu lógica de negocio y los sistemas publicados funcionen de forma independiente.
+https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
 
-https://github.com/user-attachments/assets/c255f45c-9645-4bd4-aa41-9e6412000eab
-
-[Sitio web](https://www.nocobase.com/es-ES/) · [Resumen de Core](https://www.nocobase.com/es-ES/core/) · [Documentación](https://docs.nocobase.com/) · [Inicio rápido](#inicio-rápido) · [Studio](https://www.nocobase.com/es-ES/studio/) · [Apps de código abierto](https://www.nocobase.com/es-ES/solutions/) · [Comunidad](https://forum.nocobase.com/)
+[Sitio web](https://www.nocobase.com/es-ES/) · [Funciones](https://www.nocobase.com/es-ES/features/) · [Documentación](https://docs.nocobase.com/) · [Inicio rápido](#inicio-rápido) · [NocoBase Studio](https://www.nocobase.com/es-ES/studio/) · [Apps open source](https://www.nocobase.com/es-ES/solutions/) · [Ediciones y precios](https://www.nocobase.com/es-ES/pricing/) · [Comunidad](https://forum.nocobase.com/)
 
 > ¿Buscas la plataforma no-code NocoBase 2? Consulta la [rama `2.0`](https://github.com/nocobase/nocobase/tree/2.0) y [nocode.nocobase.com](https://nocode.nocobase.com/).
 
-## Por qué NocoBase Core
+## Por qué empezar sobre NocoBase
 
-**La IA escribe código rápido. Crear sistemas empresariales confiables sigue siendo difícil.**
+**La IA programa rápido. ¿Por qué rehacer la base cada vez?**
 
-Incluso cuando tu equipo ya desarrolla con Claude Code, Codex, Cursor, OpenCode o Antigravity, convertir la generación rápida de código en sistemas empresariales de producción tropieza con tres problemas de ingeniería recurrentes:
+- **Es difícil crear bien las funciones comunes desde cero**
 
-- **Reconstruir módulos base desde cero**
+  La autenticación, los permisos granulares, las aprobaciones y las estructuras organizativas están llenos de casos límite. Construirlos bien con IA junto con sus interfaces de administración —y verificar que no queden fallos ocultos— cuesta mucho trabajo. NocoBase los ofrece como una base open source con mantenimiento continuo para que tus agentes se centren en la lógica de negocio.
 
-  Los permisos, la autenticación, los motores de flujos de trabajo, las aprobaciones y el almacenamiento de archivos son complejos, están llenos de casos límite y resultan costosos de verificar cuando la IA los genera desde cero para cada proyecto. **NocoBase Core** ofrece y mantiene más de 30 componentes base probados y listos para usar, para que los agentes de programación solo escriban tu lógica de negocio y las pruebas se centren en tus propias funcionalidades.
+- **La arquitectura cambia con las personas y los modelos**
 
-- **La arquitectura se desvía sin control**
+  Cada desarrollador y cada modelo escribe código a su manera. Tras varias rondas de cambios, el proyecto pierde coherencia y cuesta probarlo o traspasarlo. NocoBase aporta una estructura unificada, convenciones en `AGENTS.md` y skills sincronizadas con cada versión para mantener la arquitectura alineada a largo plazo.
 
-  Cambia de desarrollador, de modelo o incluso de sesión, y la IA tiende a improvisar de forma distinta cada vez, lo que hace el código más difícil de mantener con el tiempo. **NocoBase Core** incluye una estructura de proyecto única, reglas de arquitectura en `AGENTS.md` y Skills de desarrollo versionadas que se sincronizan con cada actualización, manteniendo tu sistema coherente durante años.
+- **Las soluciones provisionales se quedan pequeñas**
 
-- **Los asistentes de IA generales quedan fuera de los sistemas empresariales**
+  Cuando una aplicación crece hacia varios departamentos, varias apps o múltiples clientes, una arquitectura improvisada rara vez aguanta el ritmo. NocoBase incluye extracción selectiva de código por página o API (`eject`), además de multiportal, multiaplicación, multitenencia y alta disponibilidad, para evolucionar sin empezar de cero.
 
-  Los asistentes de IA independientes no pueden leer datos empresariales en vivo de forma segura, carecen de alcances de permisos y registros de auditoría, y solo pueden responder preguntas en lugar de realizar trabajo operativo. **NocoBase Core** incluye servicios de modelos, orquestación de agentes de negocio y una base de conocimiento de IA versionada, para que los agentes de negocio trabajen dentro de tu aplicación 24/7 bajo los permisos de su titular y pidan confirmación humana en acciones clave.
+Todo tu código de negocio vive en tu propio repositorio Git. Una vez desplegada, cada aplicación funciona de forma independiente, sin depender de tus herramientas de programación con IA ni de Studio.
 
-El código fuente de tu negocio permanece en tu propio repositorio Git, y las aplicaciones publicadas se ejecutan de forma independiente sin dependencia de la plataforma.
+## Más de 30 funciones empresariales listas para usar
+
+| Área | Capacidades integradas |
+| --- | --- |
+| **Identidad y acceso** | [Autenticación](https://www.nocobase.com/es-ES/features/authentication/) (OIDC, acceso social, LDAP, 2FA, passkeys, claves API), [Permisos](https://www.nocobase.com/es-ES/features/permissions/) (página, acción, fila y campo), [Organización](https://www.nocobase.com/es-ES/features/organization/), [Registros de auditoría](https://www.nocobase.com/es-ES/features/audit/) |
+| **Flujos y colaboración** | [Aprobaciones](https://www.nocobase.com/es-ES/features/approvals/) (flujos como código y diseñador visual, votación, delegación, revisión previa con agentes), [Ciclos de vida de registros](https://www.nocobase.com/es-ES/features/lifecycles/), [Notificaciones](https://www.nocobase.com/es-ES/features/notifications/) (en la app, correo, SMS, Feishu, DingTalk, Web Push), [Correo](https://www.nocobase.com/es-ES/features/mail/) |
+| **Datos y archivos** | [Base de datos](https://www.nocobase.com/es-ES/features/database/) (múltiples conexiones, migraciones versionadas y reversión), [Almacenamiento de archivos](https://www.nocobase.com/es-ES/features/storage/) (local y S3/OSS, vista previa en navegador, permisos por registro), [Impresión de plantillas](https://www.nocobase.com/es-ES/features/printing/) (Word / Excel / PowerPoint) |
+| **IA** | [Agentes de negocio](https://www.nocobase.com/es-ES/features/agents/) (modelos en la nube y locales, permisos heredados, confirmación humana), [Base de conocimiento](https://www.nocobase.com/es-ES/features/knowledge/) (versiones y revisiones, búsqueda de texto completo y semántica, citas) |
+| **Desarrollo y extensibilidad** | [Código listo para agentes](https://www.nocobase.com/es-ES/features/agent-ready/) (estructura común, convenciones, skills y CLI), [Plugins y eject](https://www.nocobase.com/es-ES/features/plugins/) (`eject` por página o API), [Tareas y mensajería](https://www.nocobase.com/es-ES/features/jobs/) (tareas programadas, colas persistentes, mensajería transaccional) |
+| **Multiaplicación y operaciones** | [Despliegue y actualizaciones](https://www.nocobase.com/es-ES/features/deployment/) (actualizaciones estandarizadas y reversión automática), [Multiportal y multiaplicación](https://www.nocobase.com/es-ES/features/multi-app/), [Multitenencia](https://www.nocobase.com/es-ES/features/multi-tenant/), [Alta disponibilidad](https://www.nocobase.com/es-ES/features/high-availability/) |
+
+**Sin ataduras a herramientas de programación, modelos ni bases de datos:**
+
+- **Agentes de programación**: Claude Code, Codex, OpenCode, Cursor y más de 20 opciones
+- **Modelos**: Claude, GPT, Gemini, DeepSeek, Qwen, Kimi, GLM, Ollama (local) y cualquier API compatible con OpenAI
+- **Bases de datos**: PostgreSQL, MySQL, SQL Server, Oracle, SQLite, además de Dameng, KingbaseES y OceanBase
 
 ## Inicio rápido
 
-Requiere Node.js 24+ y pnpm 11. En Windows, utiliza WSL. Los pasos siguientes usan SQLite de forma predeterminada, por lo que no se necesita un servidor de base de datos independiente.
+Requiere **Node.js 24+**, **pnpm 11.11+** y Git. En Windows, utiliza WSL (Ubuntu). Los pasos siguientes arrancan con SQLite, sin necesidad de instalar un servidor de base de datos aparte.
 
 ### 1. Crea e inicia una aplicación
 
-**Con un agente de programación (recomendado):** Abre Claude Code, Codex, Cursor, OpenCode, Antigravity o cualquier agente de programación en un directorio vacío y envía:
+**Con un agente de programación (recomendado):** Abre Claude Code, Codex, Cursor, OpenCode o cualquier agente en un directorio vacío y envía:
 
 ```text
-Lee https://docs.nocobase.com/getting-started/develop-your-first-app/ y crea una aplicación local de NocoBase 3 en este directorio vacío usando la plantilla predeterminada y SQLite. Iníciala y comparte la URL local y las credenciales iniciales de inicio de sesión.
+Read https://docs.nocobase.com/manual/start/create-and-start/ and create a local NocoBase 3 app in this empty directory using the default template and SQLite. Start it and share the local URL and initial sign-in credentials.
 ```
 
 <details>
@@ -78,133 +91,75 @@ pnpm dev
 
 </details>
 
-### 2. Inicia sesión
+### 2. Inicia sesión y crea tu primera función de negocio
 
-Abre la URL `Local:` que devuelva tu agente de programación o imprima `pnpm dev` (por ejemplo, `http://127.0.0.1:13000/main/`) e inicia sesión con la cuenta de administrador predeterminada: usuario `nocobase`, contraseña `admin123`.
+Abre la URL que devuelva tu agente o `pnpm dev` (por ejemplo, `http://127.0.0.1:13000/main/`, manteniendo el `/main/` final) e inicia sesión con la cuenta de administrador por defecto: usuario `nocobase`, contraseña `admin123`.
 
-Tras iniciar sesión, la página de inicio muestra los componentes base integrados de Core junto con prompts iniciales listos para copiar:
-
-![Página de inicio de NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
-
-Abre **System settings** en la barra lateral inferior izquierda para explorar las capacidades integradas listas para usar, incluidos usuarios y permisos por rol, métodos de inicio de sesión, flujos de trabajo, notificaciones, servicios de modelos de IA, almacenamiento de archivos, explorador de base de datos y plugins:
-
-<table>
-  <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Roles y permisos"><br>
-      <sub><b>Roles y permisos</b>: reglas de acceso a páginas, acciones y datos</sub>
-    </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Autenticación"><br>
-      <sub><b>Autenticación</b>: contraseña, inicio de sesión por CLI, claves API, OIDC SSO, 2FA, passkeys</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Servicios de modelos"><br>
-      <sub><b>Servicios de modelos</b>: modelos en la nube y locales bajo una misma interfaz</sub>
-    </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugins"><br>
-      <sub><b>Plugins</b>: capacidades modulares activadas y gestionadas mediante CLI</sub>
-    </td>
-  </tr>
-</table>
-
-### 3. Crea tu primera funcionalidad de negocio
-
-En el directorio raíz de la aplicación, envía un requisito de negocio a tu agente de programación:
+Después, desde el directorio raíz del proyecto, envía un requisito de negocio a tu agente de programación:
 
 ```text
-Crea una gestión de clientes. Los clientes tienen nombre, datos de contacto, notas, comercial asignado, próxima fecha de seguimiento y estado (prospecto, en progreso o ganado).
+Crea la gestión de clientes. Cada cliente tiene nombre, datos de contacto, notas, comercial asignado, fecha del próximo seguimiento y estado (potencial, en curso o ganado).
 Los usuarios pueden crear, ver, editar y eliminar clientes, buscar por nombre y filtrar por estado.
-Los gerentes de ventas gestionan todos los clientes; los comerciales solo pueden ver los clientes asignados a ellos y actualizar su estado; los usuarios de solo lectura pueden ver todos los clientes sin modificarlos.
+Los jefes de ventas gestionan todos los clientes; los comerciales solo ven los clientes asignados a ellos y pueden actualizar su estado; los usuarios de solo lectura pueden ver todos los clientes sin modificarlos.
 ```
 
-Describe solo las reglas de negocio. Tu agente de programación usa las Skills sincronizadas de Core para crear migraciones de base de datos, rutas de API, permisos basados en roles, páginas de interfaz, localización y pruebas sobre una arquitectura coherente.
+Solo describe las reglas de negocio. El agente utilizará las skills integradas del proyecto para generar migraciones, rutas API, permisos, páginas y pruebas sobre una misma arquitectura. Consulta la [guía de inicio rápido](https://docs.nocobase.com/manual/start/create-and-start/) para otras bases de datos y despliegue en producción (Docker / PM2).
 
-Consulta la [guía de inicio rápido](https://docs.nocobase.com/getting-started/develop-your-first-app/) para PostgreSQL, MySQL, SQL Server, Oracle y el despliegue en producción con Docker o PM2.
+## Stack técnico y estructura del proyecto
 
-## Comparativa de NocoBase Core
+NocoBase se apoya en un stack TypeScript estándar y conocido, sin lenguajes propietarios ni metadatos cerrados:
 
-| Dimensión                              | Solo herramientas de programación (vibe coding)                                                         | Plataformas low-code tradicionales                                                                     | NocoBase Core + herramientas de programación                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| **Módulos base**                       | La IA reconstruye permisos, autenticación, flujos de trabajo y aprobaciones desde cero en cada proyecto | Módulos preconstruidos ligados a una configuración propietaria en tiempo de ejecución                  | Más de 30 componentes base de código abierto probados, listos para usar y mantenidos continuamente                  |
-| **Arquitectura a lo largo del tiempo** | La estructura se desvía cuando cambian desarrolladores, modelos o sesiones                              | Limitada por esquemas predefinidos y restricciones de extensión                                        | Una estructura de proyecto única, estándares en `AGENTS.md` y Skills versionadas incluidas en Core                  |
-| **Límite de capacidades**              | Alto, pero la carga de ingeniería crece rápido en sistemas complejos                                    | Obliga a recurrir a soluciones temporales para reglas de negocio, interfaces o integraciones profundas | Código fuente TypeScript estándar sin límites propietarios                                                          |
-| **Propiedad del código y ejecución**   | Eres dueño del código fuente                                                                            | Depende de metadatos propietarios y del entorno de ejecución de la plataforma                          | El código fuente de negocio permanece en tu repositorio Git y se ejecuta de forma independiente tras la publicación |
-| **Operación diaria con IA**            | Exige programar a mano la integración de modelos, permisos de agentes y registros de auditoría          | Produce software convencional operado manualmente por personas                                         | Servicios de modelos integrados, agentes de negocio con permisos del titular y base de conocimiento de IA           |
+- **Backend**: Node.js 24+, TypeScript, Hono, Better Auth, `@nocobase/db` (capa de datos y migraciones versionadas sobre Knex)
+- **Frontend**: React, Vite, Tailwind CSS, Base UI / shadcn (`ui-library`), TanStack Table / Query, React Router, React Hook Form, ECharts, TipTap, React Flow
+- **Calidad y despliegue**: Vitest, Playwright, Oxlint, Prettier, Docker, PM2, `@nocobase/app-installer`
 
-## Qué incluye Core
-
-Cada aplicación inicializada viene con componentes base listos para usar, respaldados por paquetes modulares y plugins de este repositorio:
-
-| Área                                                | Componentes base incluidos                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Usuarios y acceso**                               | Inicio de sesión y sesiones (contraseña, restablecimientos, OIDC, SSO empresarial, 2FA, passkeys, inicio de sesión por dispositivo en CLI mediante Better Auth), gestión de usuarios, RBAC para páginas y acciones, reglas de acceso a datos (alcance predeterminado, reglas de compartición, reglas de restricción), claves API y códigos de verificación de un solo uso       |
-| **Datos y archivos**                                | Modelos de datos y migraciones (`@nocobase/db`) en SQLite, PostgreSQL, MySQL, SQL Server y Oracle, explorador de base de datos de solo lectura, almacenamiento de archivos con cargas/vista previa/ACL, impresión con plantillas de Office, extracción local de texto de documentos y copia de seguridad y restauración de bases de datos y archivos                            |
-| **Flujos de trabajo y automatización**              | Ciclos de vida declarativos de registros y aprobaciones en varios pasos con historial completo de auditoría, tareas programadas, colas persistentes y tareas recurrentes (en proceso o BullMQ), broker de mensajes transaccional (outbox/inbox) y bloqueos de concurrencia                                                                                                      |
-| **Mensajería y tiempo real**                        | Motor de notificaciones con registros de entrega, bandeja de entrada autenticada en la aplicación, canales integrados (SMTP, Resend, Feishu, DingTalk), Web Push en navegador, sincronización reanudable y envío de correo, y canales WebSocket autorizados en tiempo real                                                                                                      |
-| **IA integrada**                                    | Servicios unificados de modelos en la nube o locales, orquestación de agentes de negocio e historial de ejecuciones bajo permisos del titular, base de conocimiento de IA en Markdown versionada con búsqueda y propuestas, y sesiones con Agent Client Protocol (ACP)                                                                                                          |
-| **Interfaz, operación y experiencia de desarrollo** | Framework de páginas reutilizable y biblioteca de componentes de interfaz (tablas de datos, diagramas de flujo, texto enriquecido, gráficos, temas claro/oscuro), internacionalización (i18n) multilingüe, cifrado y rotación versionada de secretos con AES-256-GCM, registro de auditoría de solicitudes, caché, modo demo y compilaciones, despliegues y reversiones por CLI |
-
-<details>
-<summary>Explora la estructura del repositorio</summary>
-
-| Directorio            | Contenido                                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/app/`       | Entorno de ejecución de la aplicación (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                        |
-| `packages/plugins/`   | Plugins de funcionalidades del producto (autenticación, autorización, usuarios, archivos, notificaciones, correo, planificador, agentes, conocimiento, lanzamientos y más)                      |
-| `packages/libs/`      | Bibliotecas independientes (`db` + 5 dialectos SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` y más) |
-| `packages/templates/` | Plantilla inicial ejecutable generada por `create-app` (`app-template-default`)                                                                                                                 |
-| `packages/examples/`  | Plugins de referencia legibles que demuestran componentes individuales de Core                                                                                                                  |
-| `packages/tools/`     | Herramientas de scaffolding, pruebas, despliegue y compilación (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                    |
-| `ui-library/`         | Registro compartido de componentes React basado en Tailwind CSS y Base UI / shadcn                                                                                                              |
-| `skills/`             | Skills globales para agentes (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                               |
-
-</details>
-
-## Arquitectura y stack tecnológico
-
-Core se apoya en un stack TypeScript estándar y ampliamente conocido, sin lenguajes propietarios ni dependencia de metadatos:
-
-- **Backend**: Node.js 24+, TypeScript, Hono, Better Auth, `@nocobase/db` (capa de consultas y migraciones basada en Knex para SQLite, PostgreSQL, MySQL, SQL Server y Oracle)
-- **Frontend**: React, Vite, Tailwind CSS, Base UI / shadcn (`ui-library`), TanStack Table y Query, React Router, React Hook Form, ECharts, TipTap, React Flow
-- **Calidad y despliegue**: Vitest, Playwright, Oxlint, Prettier, Docker, PM2 y `@nocobase/app-installer`
-
-Cada aplicación generada parte de una estructura limpia por la que tanto personas como agentes de programación pueden navegar de inmediato:
+Cada aplicación generada nace con una estructura clara para que tanto personas como agentes puedan orientarse al instante:
 
 ```text
 my-app/
-├── AGENTS.md                 # Reglas de arquitectura del proyecto cargadas por los agentes de programación
-├── .agents/skills/           # Skills versionadas de Core para desarrollo, plugins, actualizaciones y despliegue
-├── client/                   # Páginas React, componentes, traducciones y tema
-├── server/                   # Rutas API en Hono, lógica de negocio y plugins
-├── database/                 # Migraciones de esquema y datos iniciales (historial inmutable)
+├── AGENTS.md                 # Reglas de arquitectura y desarrollo que cargan los agentes
+├── .agents/skills/           # Skills sincronizadas por versión para desarrollo, plugins, actualizaciones y despliegue
+├── client/                   # Páginas React, componentes, idiomas y tema
+├── server/                   # Rutas API con Hono, lógica de negocio y plugins
+├── database/                 # Migraciones de esquema y seeds (historial inmutable)
 ├── cli/                      # Comandos CLI propios de la aplicación
-└── tests/                    # Pruebas unitarias, de permisos de API y de navegador con Playwright
+└── tests/                    # Pruebas unitarias, de permisos API y de navegador con Playwright
 ```
 
-Cuando se publica una nueva versión de Core, `pnpm nocobase skills sync` actualiza las Skills incluidas y la Skill `nocobase-app-upgrade` integra las actualizaciones de plantilla sin sobrescribir tu código de negocio ni las migraciones ya ejecutadas.
+Cuando sale una nueva versión, `pnpm nocobase skills sync` actualiza las skills incluidas e integra las mejoras de plantilla sin sobrescribir tu código de negocio ni las migraciones ya ejecutadas.
 
-## Ir más allá con NocoBase
+<details>
+<summary>Explorar la estructura del repositorio</summary>
 
-Puedes empezar directamente con Core y operar tus aplicaciones empresariales en producción por su cuenta. Cuando estés listo para escalar entre equipos o partir de una aplicación terminada, el resto de la plataforma NocoBase encaja sin fricción:
+| Directorio | Contenido |
+| --- | --- |
+| `packages/app/` | Entorno de ejecución (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
+| `packages/plugins/` | Plugins de producto (autenticación, autorización, organización, aprobaciones, archivos, notificaciones, correo, tareas, agentes, conocimiento, lanzamientos, etc.) |
+| `packages/libs/` | Bibliotecas independientes (`db` y dialectos SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, etc.) |
+| `packages/templates/` | Plantilla inicial generada por `create-app` (`app-template-default`) |
+| `packages/examples/` | Plugins de referencia que muestran cómo usar cada capacidad integrada |
+| `packages/tools/` | Herramientas de creación, pruebas, instalación y compilación (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
+| `ui-library/` | Biblioteca compartida de componentes React basada en Tailwind CSS y Base UI / shadcn |
+| `skills/` | Skills globales para agentes (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
 
-- **[NocoBase Studio](https://www.nocobase.com/es-ES/studio/)** (entorno de desarrollo en equipo)
+</details>
 
-  Cuando los proyectos se multiplican y necesitas colaboración en equipo, gobernanza y controles de calidad automatizados, Studio reúne Claude Code, Codex, OpenCode y otras herramientas de programación de equipos personales y servidores en un solo equipo de agentes que trabaja 24/7. Los usuarios de negocio y los responsables técnicos envían solicitudes, inspeccionan entornos de prueba en vivo y aprueban despliegues desde escritorio o móvil. Studio Community Edition es gratuita para empezar, y las aplicaciones Core publicadas se ejecutan de forma independiente sin Studio en la ruta de solicitudes.
+## NocoBase Studio y apps open source
 
-- **[NocoBase Solution](https://www.nocobase.com/es-ES/solutions/)** (aplicaciones empresariales de código abierto)
+Puedes desarrollar, desplegar y operar sistemas en producción de forma totalmente independiente solo con NocoBase. Cuando quieras ir más allá, se integra con:
 
-  Una línea de aplicaciones empresariales gratuitas y de código abierto construidas sobre Core, que incluye NocoCRM, NocoITAM y NocoReach. Los agentes de negocio se encargan de la ejecución rutinaria y las personas toman las decisiones clave. Instálalas y úsalas listas para funcionar, o personalízalas con tus propias herramientas de programación o en Studio.
+- **[NocoBase Studio](https://www.nocobase.com/es-ES/studio/)** — Plataforma empresarial de desarrollo y entrega de apps con IA, desplegada de forma centralizada y completamente opcional. TI configura una vez entornos, permisos, estándares de calidad y políticas de publicación para que cada departamento pida cambios en lenguaje cotidiano desde ordenador o móvil, valide vistas previas reales y publique automáticamente al aprobar. Las herramientas de programación trabajan en paralelo 24/7 con pruebas automáticas y revisiones entre modelos; incluso si desactivas Studio, las apps desplegadas siguen funcionando por su cuenta. Ver [instalar Studio](https://docs.nocobase.com/studio/setup/).
+- **[NocoBase Apps](https://www.nocobase.com/es-ES/solutions/)** — Aplicaciones empresariales de código abierto con IA, listas para usar y personalizables con tus herramientas de programación o con Studio:
+  - [NocoCRM](https://www.nocobase.com/es-ES/solution-crm/) (ventas y clientes)
+  - [NocoITAM](https://www.nocobase.com/es-ES/solution-itam/) (gestión de activos de TI)
+  - [NocoSupport](https://www.nocobase.com/es-ES/solution-support/) (soporte y tickets)
+  - [NocoReach](https://www.nocobase.com/solution-reach/) (contenido y crecimiento)
 
-## Comunidad, contribuciones y licencia
+## Ediciones, comunidad y licencia
 
-- Haz preguntas y comparte patrones en el [foro de la comunidad](https://forum.nocobase.com/).
-- Informa de errores reproducibles y solicita mejoras en [GitHub Issues](https://github.com/nocobase/nocobase/issues).
-- Lee la [documentación](https://docs.nocobase.com/) para consultar guías de configuración, referencias de capacidades y tutoriales.
+NocoBase Community es gratuito y de código abierto bajo el [Acuerdo de Licencia de NocoBase](./LICENSE.txt), sin límite de usuarios ni aplicaciones, listo para sistemas internos en producción y entregas a clientes. Cuando necesites aprobaciones visuales, acceso empresarial, multitenencia, alta disponibilidad o soporte oficial, Professional y Enterprise ofrecen licencias perpetuas de pago único. Consulta [Ediciones y precios](https://www.nocobase.com/es-ES/pricing/) y [Licencia](https://www.nocobase.com/license/).
 
-Las contribuciones son bienvenidas. Antes de realizar cambios en este repositorio, lee [AGENTS.md](./AGENTS.md) y las instrucciones de desarrollo relevantes para tu cambio.
-
-NocoBase Core es gratuito y de código abierto bajo el [Acuerdo de Licencia de NocoBase](./LICENSE.txt), listo para producción y entrega a clientes. Consulta [Ediciones y precios](https://www.nocobase.com/es-ES/pricing/) y [Licencia](https://www.nocobase.com/es-ES/license/) para ver los detalles de las ediciones Community, Professional y Enterprise.
+- **Documentación**: [docs.nocobase.com](https://docs.nocobase.com/)
+- **Foro de la comunidad**: [forum.nocobase.com](https://forum.nocobase.com/)
+- **Errores y sugerencias**: [GitHub Issues](https://github.com/nocobase/nocobase/issues)
+- **Contribuciones**: Lee [AGENTS.md](./AGENTS.md) antes de hacer cambios en este repositorio
