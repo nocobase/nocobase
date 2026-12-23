@@ -25,7 +25,7 @@
 
 NocoBase — открытый фундамент для разработки бизнес-приложений с ИИ. Более 30 встроенных корпоративных модулей — аутентификация, права доступа, структура компании, согласования и многое другое — позволяют кодинг-агентам опираться на проверенную основу и быстрее выпускать надёжные системы.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Сайт](https://www.nocobase.com/ru-RU/) · [Возможности](https://www.nocobase.com/ru-RU/features/) · [Документация](https://docs.nocobase.com/) · [Быстрый старт](#быстрый-старт) · [NocoBase Studio](https://www.nocobase.com/ru-RU/studio/) · [Открытые приложения](https://www.nocobase.com/ru-RU/solutions/) · [Редакции и цены](https://www.nocobase.com/ru-RU/pricing/) · [Сообщество](https://forum.nocobase.com/)
 

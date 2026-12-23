@@ -25,7 +25,7 @@
 
 NocoBase ist das Open-Source-Fundament für Unternehmenssoftware mit KI. Mit über 30 sofort nutzbaren Enterprise-Funktionen wie Authentifizierung, Berechtigungen, Organisationsstruktur und Freigaben bauen Coding-Agenten direkt auf bewährten Modulen auf – für schnellere und zuverlässigere Ergebnisse.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Website](https://www.nocobase.com/de-DE/) · [Funktionen](https://www.nocobase.com/de-DE/features/) · [Dokumentation](https://docs.nocobase.com/) · [Schnellstart](#schnellstart) · [NocoBase Studio](https://www.nocobase.com/de-DE/studio/) · [Open-Source-Apps](https://www.nocobase.com/de-DE/solutions/) · [Editionen & Preise](https://www.nocobase.com/de-DE/pricing/) · [Community](https://forum.nocobase.com/)
 

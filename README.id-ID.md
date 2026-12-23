@@ -25,7 +25,7 @@
 
 NocoBase adalah fondasi sumber terbuka untuk membangun perangkat lunak bisnis dengan AI. Dengan lebih dari 30 fitur enterprise siap pakai — termasuk autentikasi, izin akses, struktur organisasi, dan persetujuan — agen coding dapat langsung membangun di atas modul yang teruji sehingga pengiriman lebih cepat dan sistem lebih andal.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Situs Web](https://www.nocobase.com/id-ID/) · [Fitur](https://www.nocobase.com/id-ID/features/) · [Dokumentasi](https://docs.nocobase.com/) · [Mulai Cepat](#mulai-cepat) · [NocoBase Studio](https://www.nocobase.com/id-ID/studio/) · [Aplikasi Open Source](https://www.nocobase.com/id-ID/solutions/) · [Edisi & Harga](https://www.nocobase.com/id-ID/pricing/) · [Komunitas](https://forum.nocobase.com/)
 
