@@ -7,7 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { FlowContextProvider, FlowEngine } from '@nocobase/flow-engine';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestKeyField } from '../components/RequestKeyField';
@@ -144,15 +145,40 @@ describe('custom request components', () => {
     });
   });
 
+  const { url, headers, params, data } = customRequestUiSchema;
+  const header = headers.items.properties.space.properties.value;
+  const parameter = params.items.properties.space.properties.value;
+
   it('restricts environment variables to plain text only in the request URL', () => {
-    const { url, headers, params, data } = customRequestUiSchema;
     expect(url).toHaveProperty('x-component-props.plainTextEnvOnly', true);
-    for (const field of [
-      headers.items.properties.space.properties.value,
-      params.items.properties.space.properties.value,
-      data,
-    ]) {
+    for (const field of [header, parameter, data]) {
       expect(field).not.toHaveProperty('x-component-props.plainTextEnvOnly', true);
     }
+  });
+
+  it.each([
+    { field: header, paths: ['$env', 'API_KEY'], prefix: 'Bearer ', expected: 'Bearer {{ $env.API_KEY }}' },
+    { field: parameter, paths: ['$env', 'PARAM'], expected: '{{ $env.PARAM }}' },
+    { field: data, paths: ['$env', 'BODY'], expected: '{{ $env.BODY }}' },
+    { field: data, paths: ['popup', 'record', 'id'], expected: '{{ ctx.popup.record.id }}' },
+  ])('inserts $expected when picking a request variable', async ({ field, paths, prefix, expected }) => {
+    const Input = field['x-component'];
+    const onChange = vi.fn();
+    render(
+      <FlowContextProvider context={new FlowEngine().context}>
+        <Input
+          {...field['x-component-props']}
+          metaTree={[{ name: paths[paths.length - 1], title: 'Test variable', type: 'string', paths }]}
+          value={prefix}
+          onChange={onChange}
+        />
+      </FlowContextProvider>,
+    );
+
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox');
+    input.setSelectionRange(input.value.length, input.value.length);
+    fireEvent.click(screen.getByRole('button', { name: 'x' }));
+    fireEvent.click(await screen.findByText('Test variable'));
+    expect(onChange).toHaveBeenCalledWith(expected);
   });
 });
