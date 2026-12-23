@@ -1,5 +1,11 @@
 # @nocobase/db
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 3900b4a: Fix type checking of ranked relation queries in downstream applications using TypeScript 7.1.2.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes
