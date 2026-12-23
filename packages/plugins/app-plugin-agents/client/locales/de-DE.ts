@@ -2532,6 +2532,36 @@ const deDE: LocaleResource<typeof enUS> = {
       updated: 'Aktualisiert',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Von der App',
+      available: 'Neue Version verfügbar',
+      follows:
+        'Gehört zu {{app}} {{version}} und wird mit der App aktualisiert.',
+      changed:
+        'Gehört zu {{app}}. Hier geändert und wird daher nicht mehr automatisch aktualisiert.',
+      offerTitle:
+        '{{app}} {{version}} enthält eine neue Version dieser Fähigkeit',
+      offerDescription:
+        'Diese Fähigkeit wurde hier geändert und daher nicht automatisch aktualisiert. Vergleichen Sie beide und aktualisieren Sie dann oder behalten Sie Ihre Version.',
+      offerRestored:
+        'Diese Fähigkeit entspricht wieder der Version aus {{app}} und wird daher beim nächsten Start von {{app}} aktualisiert. Vergleichen Sie beide, um jetzt zu aktualisieren.',
+      nameTaken:
+        'Eine andere Fähigkeit heißt inzwischen {{name}}, und dieses Update stellt genau diesen Namen wieder her. Benennen Sie die andere Fähigkeit um oder löschen Sie sie und aktualisieren Sie dann erneut, oder behalten Sie Ihre Version.',
+      compare: 'Vergleichen',
+      keep: 'Meine Version behalten',
+      update: 'Auf {{version}} aktualisieren',
+      compareTitle: 'Aktuelle Version → {{app}} {{version}}',
+      compareDescription:
+        'Entfallende Zeilen in Rot, neue Zeilen in Grün. Die aktuelle Version bleibt im Verlauf.',
+      updated: 'Auf die Version aus {{app}} {{version}} aktualisiert.',
+      kept: 'Ihre Version wurde behalten. Eine neuere Version aus {{app}} wird hier angezeigt.',
+      stale:
+        'Die Fähigkeit oder ihre neue Version wurde inzwischen geändert. Vergleichen Sie erneut.',
+      added: 'Hinzugefügt mit {{app}} {{version}}',
+      updatedNote: 'Aktualisiert mit {{app}} {{version}}',
+      deleteHint:
+        'Sie gehört zu {{app}} und wird durch spätere Updates nicht erneut hinzugefügt.',
+    },
     versions: {
       title: 'Versionen',
       description:

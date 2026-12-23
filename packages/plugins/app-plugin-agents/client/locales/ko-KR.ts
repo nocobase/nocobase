@@ -2453,6 +2453,33 @@ const koKR: LocaleResource<typeof enUS> = {
       updated: '업데이트 시간',
       global: '전체',
     },
+    shipped: {
+      tag: '앱 기본 제공',
+      available: '새 버전 사용 가능',
+      follows: '{{app}} {{version}}에서 제공하며 앱과 함께 업데이트됩니다.',
+      changed:
+        '{{app}}에서 제공합니다. 여기서 변경되어 더 이상 자동으로 업데이트되지 않습니다.',
+      offerTitle: '{{app}} {{version}}에 이 스킬의 새 버전이 있습니다',
+      offerDescription:
+        '이 스킬은 여기서 변경되어 자동으로 업데이트되지 않았습니다. 비교한 뒤 업데이트하거나 내 버전을 유지하세요.',
+      offerRestored:
+        '이 스킬은 {{app}}에서 제공한 버전으로 돌아왔으므로 {{app}}이(가) 다음에 시작될 때 자동으로 업데이트됩니다. 비교한 뒤 지금 업데이트할 수도 있습니다.',
+      nameTaken:
+        '업데이트하면 이름이 {{name}}(으)로 돌아가지만 다른 스킬이 이미 이 이름을 사용하고 있습니다. 해당 스킬의 이름을 바꾸거나 삭제한 뒤 다시 업데이트하거나 내 버전을 유지하세요.',
+      compare: '비교',
+      keep: '내 버전 유지',
+      update: '{{version}}(으)로 업데이트',
+      compareTitle: '현재 버전 → {{app}} {{version}}',
+      compareDescription:
+        '업데이트로 삭제되는 줄은 빨간색, 추가되는 줄은 초록색입니다. 현재 버전은 기록에 남습니다.',
+      updated: '{{app}} {{version}}에서 제공하는 버전으로 업데이트했습니다.',
+      kept: '내 버전을 유지했습니다. {{app}}에 더 새로운 버전이 나오면 여기에 표시됩니다.',
+      stale: '스킬 또는 새 버전이 그사이 변경되었습니다. 다시 비교하세요.',
+      added: '{{app}} {{version}}에서 추가됨',
+      updatedNote: '{{app}} {{version}}에서 업데이트됨',
+      deleteHint:
+        '{{app}}에서 제공하는 스킬이며, 삭제하면 이후 업데이트에서도 다시 추가되지 않습니다.',
+    },
     versions: {
       title: '버전',
       description:

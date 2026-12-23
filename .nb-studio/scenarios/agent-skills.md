@@ -80,6 +80,33 @@ function: Agent skills
     "permission": true
   },
   {
+    "key": "agent-skills.shipped-update",
+    "title": "An application upgrade updates an unchanged app-provided skill",
+    "expected": "After the upgraded application starts, the skill tagged App-provided shows the new content as its current version, and its history says Updated with the application's name and version."
+  },
+  {
+    "key": "agent-skills.shipped-keep-changes",
+    "title": "An administrator's changes to app-provided skills survive an application upgrade",
+    "expected": "After the upgrade, an edited skill keeps its content and shows New version available, a renamed one keeps its name, and a deleted one is still missing from the Skills list."
+  },
+  {
+    "key": "agent-skills.shipped-take",
+    "title": "An administrator takes the application's newer version of a skill they changed",
+    "expected": "After comparing the two versions and choosing Update, the application's content is the current version, New version available is gone, and the changed version stays in the history. If another skill now has the name the update restores, nothing changes and the page says to rename or delete that skill first.",
+    "permission": true
+  },
+  {
+    "key": "agent-skills.shipped-rolling-upgrade",
+    "title": "App-provided skills keep the newer content when an older instance starts again",
+    "expected": "After an instance of the older application version starts beside or after the upgraded one, unchanged skills still show the newer content, and changed ones still offer the newer version."
+  },
+  {
+    "key": "agent-skills.shipped-dismiss",
+    "title": "An administrator keeps their own version of an app-provided skill",
+    "expected": "After Keep my version, the skill's content is unchanged and New version available disappears, until a later application release changes the skill again.",
+    "permission": true
+  },
+  {
     "key": "agent-skills.create-failure",
     "title": "An administrator's new skill cannot be saved",
     "expected": "When creating fails, for example because the server is unreachable, the reason stays above the editor in the interface language and the draft is kept; Create tries again and clears it."

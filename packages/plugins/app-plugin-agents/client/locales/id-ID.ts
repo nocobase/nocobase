@@ -2469,6 +2469,34 @@ const idID: LocaleResource<typeof enUS> = {
       updated: 'Diperbarui',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Bawaan aplikasi',
+      available: 'Versi baru tersedia',
+      follows:
+        'Disertakan dengan {{app}} {{version}} dan diperbarui bersama aplikasi.',
+      changed:
+        'Disertakan dengan {{app}}. Keterampilan ini telah diubah di sini sehingga tidak lagi diperbarui otomatis.',
+      offerTitle: '{{app}} {{version}} memiliki versi baru keterampilan ini',
+      offerDescription:
+        'Keterampilan ini telah diubah di sini sehingga tidak diperbarui otomatis. Bandingkan keduanya, lalu perbarui atau pertahankan versi Anda.',
+      offerRestored:
+        'Keterampilan ini telah kembali ke versi dari {{app}}, sehingga akan diperbarui saat {{app}} dimulai lagi. Bandingkan keduanya untuk memperbarui sekarang.',
+      nameTaken:
+        'Keterampilan lain kini bernama {{name}}, nama yang dipulihkan oleh pembaruan ini. Ubah nama atau hapus keterampilan itu, lalu perbarui lagi, atau pertahankan versi Anda.',
+      compare: 'Bandingkan',
+      keep: 'Pertahankan versi saya',
+      update: 'Perbarui ke {{version}}',
+      compareTitle: 'Versi saat ini → {{app}} {{version}}',
+      compareDescription:
+        'Baris yang dihapus berwarna merah, baris yang ditambahkan berwarna hijau. Versi saat ini tetap ada di riwayat.',
+      updated: 'Diperbarui ke versi dari {{app}} {{version}}.',
+      kept: 'Versi Anda dipertahankan. Jika {{app}} memiliki versi yang lebih baru, pemberitahuannya muncul di sini.',
+      stale: 'Keterampilan atau versi barunya telah berubah. Bandingkan lagi.',
+      added: 'Ditambahkan bersama {{app}} {{version}}',
+      updatedNote: 'Diperbarui bersama {{app}} {{version}}',
+      deleteHint:
+        'Keterampilan ini disertakan dengan {{app}} dan pembaruan berikutnya tidak menambahkannya lagi.',
+    },
     versions: {
       title: 'Versi',
       description:
