@@ -470,7 +470,7 @@ const agentChatZhCN: AgentChatLocale = {
     agents: {
       models: '模型',
       defaultModel: '默认模型',
-      runnerAgents: 'Agents',
+      runnerAgents: 'Agent',
       modelPlaceholder: '选择模型',
       modelSwitch: '模型：{{name}} · {{service}}；选择模型或 Agent',
       modelOnlySwitch: '模型：{{name}} · {{service}}；选择模型',

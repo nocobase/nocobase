@@ -622,7 +622,7 @@ const ownEnUS = {
     authentication:
       'The mail account authorization is invalid or expired. Reconnect the account and try again.',
     configuration:
-      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the account settings.',
+      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the provider settings.',
     recipient:
       'The mail provider rejected one or more recipients. Check the addresses and recipient policy.',
     content:

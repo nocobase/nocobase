@@ -640,7 +640,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     authentication:
       'A autorização da conta de e-mail é inválida ou expirou. Reconecte a conta e tente novamente.',
     configuration:
-      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações da conta.',
+      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações do provedor.',
     recipient:
       'O provedor de correio rejeitou um ou mais destinatários. Verifique os endereços e a política de destinatários.',
     content:

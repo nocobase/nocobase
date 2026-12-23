@@ -6,11 +6,31 @@
     "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Approvals",
-      "zh-CN": "审批"
+      "zh-CN": "审批",
+      "zh-TW": "簽核",
+      "ja-JP": "承認",
+      "ko-KR": "결재",
+      "ru-RU": "Согласование",
+      "de-DE": "Genehmigungen",
+      "es-ES": "Aprobaciones",
+      "fr-FR": "Approbations",
+      "pt-BR": "Aprovações",
+      "id-ID": "Persetujuan",
+      "vi-VN": "Phê duyệt"
     },
     "description": {
       "en-US": "Approvals with their own form fields: versioned definitions, an approval center and repository delivery.",
-      "zh-CN": "发起和处理审批：带版本的审批定义、审批中心与仓库编排交付。"
+      "zh-CN": "发起和处理审批：带版本的审批定义、审批中心与仓库编排交付。",
+      "zh-TW": "支援自訂表單欄位的簽核流程，提供版本管理、簽核中心及透過儲存庫交付的功能",
+      "ja-JP": "独自のフォーム項目を持つ承認。承認フローのバージョン管理、承認センター、リポジトリからの反映に対応",
+      "ko-KR": "자체 양식 필드를 갖춘 결재. 결재 흐름 버전 관리, 결재 센터, 저장소를 통한 배포 지원",
+      "ru-RU": "Согласование с настраиваемыми полями форм: версии процессов, центр согласования и поставка из репозитория",
+      "de-DE": "Genehmigungen mit eigenen Formularfeldern: versionierte Definitionen, Genehmigungscenter und Bereitstellung aus dem Repository",
+      "es-ES": "Aprobaciones con sus propios campos de formulario: definiciones con versiones, centro de aprobaciones y entrega desde el repositorio",
+      "fr-FR": "Approbations avec leurs propres champs de formulaire : définitions versionnées, centre d’approbation et livraison depuis le dépôt",
+      "pt-BR": "Aprovações com campos de formulário próprios: definições com versões, central de aprovações e entrega pelo repositório",
+      "id-ID": "Persetujuan dengan kolom formulir sendiri: definisi berversi, pusat persetujuan, dan penerapan dari repositori",
+      "vi-VN": "Phê duyệt với các trường biểu mẫu riêng: định nghĩa có phiên bản, trung tâm phê duyệt và triển khai từ kho mã"
     },
     "appConfig": {
       "namespace": "approvals",
@@ -73,7 +93,7 @@
         "approvalFlowsListVersions": "server/routes/management/list-versions.ts",
         "approvalFlowsGetVersion": "server/routes/management/get-version.ts",
         "approvalFlowsDeleteVersion": "server/routes/management/delete-version.ts",
-        "approvalFlowsActivateVersion": "server/routes/management/activate-version.ts",
+        "approvalFlowsEnableVersion": "server/routes/management/enable-version.ts",
         "approvalFlowsGetSettings": "server/routes/management/get-settings.ts",
         "approvalFlowsPatchSettings": "server/routes/management/patch-settings.ts",
         "approvalFlowsListInitiators": "server/routes/management/list-initiators.ts",
@@ -82,7 +102,7 @@
       }
     }
   },
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

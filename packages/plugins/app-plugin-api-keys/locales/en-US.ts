@@ -1,6 +1,9 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
+  authenticator: {
+    label: 'API key',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Create a personal API key',

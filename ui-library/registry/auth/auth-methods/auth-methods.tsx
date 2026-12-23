@@ -104,13 +104,15 @@ export interface AuthSsoButtonsProps {
 
 /**
  * One full-width outline button per provider. From three providers on, the group becomes a grid of icon buttons, each
- * named by its provider; a provider without an icon keeps its text.
+ * named by its provider, provided that every one of them has an icon.
  */
 export function AuthSsoButtons({
   continueWith = defaultAuthMethodsLabels.continueWith,
   providers,
 }: AuthSsoButtonsProps): ReactElement {
-  const compact = providers.length >= 3;
+  const compact =
+    providers.length >= 3 &&
+    providers.every((provider) => Boolean(provider.icon));
   return (
     <div
       className={cn(
@@ -120,7 +122,6 @@ export function AuthSsoButtons({
     >
       {providers.map((provider) => {
         const text = continueWith.replace('{provider}', provider.label);
-        const iconOnly = compact && Boolean(provider.icon);
         const content = (
           <>
             {provider.icon ? (
@@ -128,10 +129,10 @@ export function AuthSsoButtons({
                 {provider.icon}
               </span>
             ) : null}
-            {iconOnly ? null : <span className='truncate'>{text}</span>}
+            {compact ? null : <span className='truncate'>{text}</span>}
           </>
         );
-        const name = iconOnly ? text : undefined;
+        const name = compact ? text : undefined;
         // A provider that signs in by navigation is a link, styled as the button it sits beside.
         if (provider.href && !provider.disabled) {
           return (

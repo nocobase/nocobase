@@ -16,6 +16,8 @@ import {
   ApprovalDisplay,
   BasicInformationLayout,
   documentFieldTitle,
+  fieldInterface,
+  type ApprovalDisplayField,
 } from '../../designer/index.js';
 import {
   readDocumentModel,
@@ -23,10 +25,7 @@ import {
   type FieldPermissions,
   type Flow,
 } from '../../../shared/definition.js';
-import type {
-  ApprovalCollectionField,
-  ApprovalVersionDetail,
-} from '../../../shared/management-views.js';
+import type { ApprovalVersionDetail } from '../../../shared/management-views.js';
 
 const LOCALE_FILE = /^locales\/([^/]+)\.json$/;
 
@@ -145,13 +144,14 @@ export function VersionBasicTab({
   const { t } = useApprovalFlowsTranslation();
   const { files } = version;
   const fields = useMemo(
-    (): ApprovalCollectionField[] =>
+    (): ApprovalDisplayField[] =>
       (readDocumentModel(files['model.json'])?.fields ?? [])
         .filter((field) => typeof field?.name === 'string')
         .map((field) => ({
           name: field.name,
           title: documentFieldTitle(text, field),
           type: field.type,
+          kind: fieldInterface(field),
           relation: field.type === 'json' || !!field.target,
           system: false,
         })),

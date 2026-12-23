@@ -623,7 +623,7 @@ const viVN: LocaleResource<typeof enUS> = {
     authentication:
       'Ủy quyền tài khoản thư không hợp lệ hoặc đã hết hạn. Hãy kết nối lại tài khoản và thử lại.',
     configuration:
-      'Cấu hình nhà cung cấp thư không đầy đủ hoặc không hợp lệ. Yêu cầu quản trị viên thư kiểm tra cài đặt tài khoản.',
+      'Cấu hình nhà cung cấp thư không đầy đủ hoặc không hợp lệ. Yêu cầu quản trị viên thư kiểm tra cài đặt nhà cung cấp.',
     recipient:
       'Nhà cung cấp thư đã từ chối một hoặc nhiều người nhận. Kiểm tra địa chỉ và chính sách người nhận.',
     content:

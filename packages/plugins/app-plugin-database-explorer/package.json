@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Database",
-      "zh-CN": "数据库"
+      "zh-CN": "数据库",
+      "zh-TW": "資料庫",
+      "ja-JP": "データベース",
+      "ko-KR": "데이터베이스",
+      "ru-RU": "База данных",
+      "de-DE": "Datenbank",
+      "es-ES": "Base de datos",
+      "fr-FR": "Base de données",
+      "pt-BR": "Banco de dados",
+      "id-ID": "Database",
+      "vi-VN": "Cơ sở dữ liệu"
     },
     "description": {
       "en-US": "Browse database connections, table structures, indexes and constraints read-only",
-      "zh-CN": "只读浏览数据库连接、表结构、索引与约束"
+      "zh-CN": "只读浏览数据库连接、表结构、索引与约束",
+      "zh-TW": "以唯讀方式瀏覽資料庫連線、資料表結構、索引與條件約束",
+      "ja-JP": "データベース接続、テーブル構造、インデックス、制約を読み取り専用で閲覧",
+      "ko-KR": "데이터베이스 연결, 테이블 구조, 인덱스, 제약 조건을 읽기 전용으로 탐색",
+      "ru-RU": "Просмотр подключений, структуры таблиц, индексов и ограничений без возможности изменения",
+      "de-DE": "Datenbankverbindungen, Tabellenstrukturen, Indizes und Constraints schreibgeschützt ansehen",
+      "es-ES": "Explora en modo de solo lectura conexiones, estructura de tablas, índices y restricciones",
+      "fr-FR": "Parcourir en lecture seule les connexions, la structure des tables, les index et les contraintes",
+      "pt-BR": "Consulte conexões, estrutura das tabelas, índices e restrições somente para leitura",
+      "id-ID": "Telusuri koneksi database, struktur tabel, indeks, dan batasan dalam mode hanya baca",
+      "vi-VN": "Xem kết nối, cấu trúc bảng, chỉ mục và ràng buộc ở chế độ chỉ đọc"
     },
     "ejectable": {
       "server": {

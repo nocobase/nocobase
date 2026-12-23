@@ -1,6 +1,6 @@
 import auditLabels from '../../locales/en-US.js';
 const messages = {
-  resourceTitle: 'Default Data Scope',
+  resourceTitle: 'Default access',
 };
 
 const enUS: typeof messages & typeof auditLabels = {

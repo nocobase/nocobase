@@ -10,7 +10,7 @@ const jaJP: WebPushServerResource = {
   'summary.proxy': 'プロキシ',
   'settings.title': 'ブラウザープッシュ',
   'issues.placeholderContact':
-    'プッシュの連絡先がまだ example.com のままです。{{link}}で、確認している mailto: アドレスまたは https:// URL を設定してください。',
+    'プッシュの連絡先がまだ example.com のままです。{{link}}で、受信確認できる mailto: アドレスまたは https:// URL を設定してください。',
 };
 
 export default jaJP;

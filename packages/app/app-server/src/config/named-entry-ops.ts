@@ -77,6 +77,32 @@ export function unredactedDeploymentLayer(
 }
 
 /**
+ * The entries of a group as they would be once `plan` is saved, by name, to check a change before writing it. For
+ * server-side use only. This includes credentials and must never be sent to a client.
+ */
+export function previewNamedEntries(
+  config: AppConfigAccessor,
+  groupPath: string,
+  plan: Pick<NamedEntryChangePlan, 'changes'>,
+): ConfigMap {
+  const layers = config.layers!({ redacted: false });
+  const store = new Config({}, layers.store);
+  for (const change of plan.changes) {
+    store.delete(change.path);
+    if (change.op === 'set') store.set(change.path, change.value);
+  }
+  const entries = configValueAt(
+    mergedConfig(
+      new Config({}, baseline(layers)),
+      store.raw(),
+      layers.env ?? {},
+    ).raw(),
+    groupPath,
+  );
+  return isConfigMapping(entries) ? entries : {};
+}
+
+/**
  * The `provider` leaf `normalizeNotificationChannelAliases` derives from a channel's `type` exists in no source, so it
  * would read as a code default and make a channel saved in the store look like part of the deployment.
  */

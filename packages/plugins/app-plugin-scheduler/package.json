@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-scheduler",
   "displayName": "Scheduler App Plugin",
   "description": "Scheduler App Plugin.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -15,11 +15,31 @@
     ],
     "title": {
       "en-US": "Scheduled jobs",
-      "zh-CN": "定时任务"
+      "zh-CN": "定时任务",
+      "zh-TW": "排程任務",
+      "ja-JP": "スケジュールタスク",
+      "ko-KR": "예약 작업",
+      "ru-RU": "Задачи по расписанию",
+      "de-DE": "Zeitpläne",
+      "es-ES": "Programaciones",
+      "fr-FR": "Planifications",
+      "pt-BR": "Agendamentos",
+      "id-ID": "Jadwal",
+      "vi-VN": "Lịch chạy"
     },
     "description": {
       "en-US": "Jobs that run on a schedule",
-      "zh-CN": "按时间运行的任务"
+      "zh-CN": "按时间运行的任务",
+      "zh-TW": "依排程執行的任務",
+      "ja-JP": "スケジュールに従って実行されるタスク",
+      "ko-KR": "일정에 따라 실행되는 작업",
+      "ru-RU": "Задачи, которые выполняются по расписанию",
+      "de-DE": "Aufgaben, die nach Zeitplan laufen",
+      "es-ES": "Tareas que se ejecutan según una programación",
+      "fr-FR": "Tâches exécutées selon une planification",
+      "pt-BR": "Tarefas executadas conforme um agendamento",
+      "id-ID": "Tugas yang berjalan sesuai jadwal",
+      "vi-VN": "Tác vụ chạy theo lịch"
     },
     "ejectable": {
       "client": {

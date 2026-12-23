@@ -19,10 +19,10 @@ const pagesZhCN: MailPagesResource = {
     section: '邮箱',
     team: {
       title: '团队邮箱',
-      description: '成员已同步的邮件，只读。',
+      description: '成员已同步的邮件，不含未发送的草稿。',
       actions: {
         view: '查看',
-        process: '处理（标记已读、星标、归档）',
+        process: '处理（标记已读或未读、星标、归档，以及通过 API 移动或删除）',
       },
     },
     settings: {
@@ -53,7 +53,7 @@ const pagesZhCN: MailPagesResource = {
     accounts: {
       title: '邮箱设置',
       description:
-        '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你的邮件；拥有处理权限的成员还可以将其标记已读、星标或归档。',
+        '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你已同步的邮件，未发送的草稿除外。拥有处理权限的成员还可以更改已读状态和星标、归档邮件，并可通过 API 移动或删除邮件。',
       reauthorizationNotice:
         '{{addresses}} 的授权已失效，在你使用同一服务商重新连接之前，不会同步或发送邮件。',
       reauthorize: '重新连接',
@@ -111,8 +111,7 @@ const pagesZhCN: MailPagesResource = {
       clearSelection: '取消选择',
       confirmArchive_one: '归档 {{count}} 封邮件？',
       confirmArchive_other: '归档 {{count}} 封邮件？',
-      confirmDescription:
-        '这会更改成员自己的邮箱，并在下次同步时同步到其邮件服务商。',
+      confirmDescription: '这会更改成员自己的邮箱，并立即提交给其邮件服务商。',
       confirmMarkRead_one: '将 {{count}} 封邮件标为已读？',
       confirmMarkRead_other: '将 {{count}} 封邮件标为已读？',
       download: '下载 {{name}}',

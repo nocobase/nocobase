@@ -151,7 +151,7 @@ test('import.skip import.auto env.import.file: the directory is imported once on
   const activate = async (no: number) =>
     data(
       await admin.fetch(
-        `/approvalFlows/travel/versions/${no}/activate`,
+        `/approvalFlows/travel/versions/${no}/enable`,
         request({
           revision: (
             await data(await get(admin, `/approvalFlows/travel/versions/${no}`))

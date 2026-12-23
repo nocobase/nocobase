@@ -170,7 +170,7 @@ describe('admin UX fixes', () => {
             ],
           };
         if (
-          call.path === 'approvalFlows/leave/versions/1/activate' &&
+          call.path === 'approvalFlows/leave/versions/1/enable' &&
           call.method === 'POST'
         ) {
           activated = true;
@@ -196,7 +196,7 @@ describe('admin UX fixes', () => {
       const activateCall = calls.find(
         (call) =>
           call.method === 'POST' &&
-          call.path === 'approvalFlows/leave/versions/1/activate',
+          call.path === 'approvalFlows/leave/versions/1/enable',
       );
       expect(activateCall).toBeDefined();
       expect(activateCall?.json).toMatchObject({

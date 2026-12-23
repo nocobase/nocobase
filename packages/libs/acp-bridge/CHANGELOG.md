@@ -1,5 +1,11 @@
 # @nocobase/acp-bridge
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 89c33e2: Flush pending session events on shutdown and cancel outstanding delivery and retries after five seconds.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

@@ -26,6 +26,7 @@ async function directory(overrides: Record<string, unknown> = {}) {
   });
   return {
     readable: () => runAppCommand(command, []),
+    root,
     run: (args: string[] = []) => runAppCommand(command, [...args, '--json']),
     destroy: () => rm(root, { recursive: true, force: true }),
   };
@@ -101,7 +102,9 @@ test('dev.test: a failed case or a broken test file exits with code 1 and the re
     'tests/broken.test.json': { steps: [] },
   });
   try {
-    const run = await dir.run(['approvals/expense']);
+    const run = await dir.run([
+      path.relative(process.cwd(), path.join(dir.root, 'approvals/expense')),
+    ]);
     expect(run.exitCode).toBe(1);
     const document = run.json() as {
       error: { code: string; details: any };

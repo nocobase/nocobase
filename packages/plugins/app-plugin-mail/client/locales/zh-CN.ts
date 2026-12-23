@@ -591,7 +591,8 @@ const zhCN: MailResource = {
     gmailApiNotEnabled:
       '此 Google 项目尚未启用 Gmail API。请联系应用管理员启用该 API。',
     authentication: '邮箱授权无效或已过期。请重新连接邮箱后重试。',
-    configuration: '邮件服务配置不完整或无效。请联系邮件管理员检查账号设置。',
+    configuration:
+      '邮件服务配置不完整或无效。请联系邮件管理员检查邮件服务商设置。',
     recipient: '邮件服务商拒绝了一个或多个收件人，请检查邮箱地址和收件策略。',
     content: '邮件服务商拒绝了邮件内容，请检查正文格式、大小和附件。',
     rateLimit:

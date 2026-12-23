@@ -5,7 +5,9 @@ import {
   fr,
   id,
   ja,
+  ko,
   ptBR,
+  ru,
   vi,
   zhCN,
   zhTW,
@@ -22,6 +24,8 @@ const CALENDAR_LOCALES: Readonly<Record<string, typeof enUS>> = {
   'de-DE': de,
   'vi-VN': vi,
   'id-ID': id,
+  'ko-KR': ko,
+  'ru-RU': ru,
 };
 
 /** The calendar's locale for an interface language, for month names, the first day of the week and date formats. */

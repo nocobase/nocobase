@@ -622,10 +622,12 @@ export function fieldView(
   const text = (value: string | NotificationI18nText) =>
     resolveRequestText(context, value);
   const options = field.optionsFrom
-    ? entryNames(config.get(field.optionsFrom)).map((value) => ({
-        value,
-        label: value,
-      }))
+    ? entryNames(config.get(field.optionsFrom), field.optionsWhere).map(
+        (value) => ({
+          value,
+          label: value,
+        }),
+      )
     : field.options?.map((option) => ({
         value: option.value,
         label: text(option.label),
@@ -649,13 +651,19 @@ export function fieldView(
   };
 }
 
-/** The names of a mapping's entries, without the `default` that names one of them. */
-function entryNames(value: unknown): string[] {
+/** The names of a mapping's entries that match `where`, without the `default` that names one of them. */
+function entryNames(
+  value: unknown,
+  where?: NotificationSettingField['optionsWhere'],
+): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
   return Object.entries(value)
     .filter(
       ([name, entry]) =>
-        name !== 'default' && entry !== null && typeof entry === 'object',
+        name !== 'default' &&
+        entry !== null &&
+        typeof entry === 'object' &&
+        (!where || Reflect.get(entry, where.field) === where.equals),
     )
     .map(([name]) => name);
 }

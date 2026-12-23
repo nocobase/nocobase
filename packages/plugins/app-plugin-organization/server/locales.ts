@@ -22,6 +22,7 @@ const englishSummaries = {
 export type OrganizationSummaries = typeof englishSummaries;
 
 const summaries: Readonly<Record<string, OrganizationSummaries>> = {
+  'en-US': englishSummaries,
   'zh-CN': {
     createDepartment: (name) => `新建部门「${name}」`,
     renameDepartment: (name) => `将部门改名为「${name}」`,
@@ -45,6 +46,159 @@ const summaries: Readonly<Record<string, OrganizationSummaries>> = {
     clearHead: (name, person) => `取消 ${person} 的「${name}」負責人身分`,
     setMain: (name, person) => `將「${name}」設為 ${person} 的主要部門`,
     removeUser: (person) => `刪除帳號 ${person}，移出所有部門`,
+  },
+  'ja-JP': {
+    createDepartment: (name) => `部署「${name}」を作成`,
+    renameDepartment: (name) => `部署名を「${name}」に変更`,
+    moveDepartment: (name, parent) =>
+      `部署「${name}」を「${parent}」の下に移動`,
+    deleteDepartment: (name) => `部署「${name}」を削除`,
+    addMembers: (name, count) => `「${name}」にメンバーを${count}人追加`,
+    removeMember: (name, person) => `「${name}」から「${person}」を外す`,
+    setHead: (name, person) => `「${person}」を「${name}」の部署責任者に設定`,
+    clearHead: (name, person) =>
+      `「${person}」を「${name}」の部署責任者から外す`,
+    setMain: (name, person) => `「${person}」の主所属を「${name}」に設定`,
+    removeUser: (person) =>
+      `アカウント「${person}」を削除し、すべての部署から外す`,
+  },
+  'ko-KR': {
+    createDepartment: (name) => `“${name}” 부서 만들기`,
+    renameDepartment: (name) => `부서 이름 변경: ${name}`,
+    moveDepartment: (name, parent) =>
+      `“${name}” 부서를 “${parent}” 아래로 이동`,
+    deleteDepartment: (name) => `“${name}” 부서 삭제`,
+    addMembers: (name, count) => `“${name}” 부서에 구성원 ${count}명 추가`,
+    removeMember: (name, person) =>
+      `“${name}” 부서에서 “${person}” 구성원 제외`,
+    setHead: (name, person) => `“${person}” 구성원을 “${name}” 부서장으로 지정`,
+    clearHead: (name, person) =>
+      `“${person}” 구성원의 “${name}” 부서장 지정 해제`,
+    setMain: (name, person) =>
+      `“${person}” 구성원의 주 소속을 “${name}” 부서로 지정`,
+    removeUser: (person) => `“${person}” 계정을 삭제하고 모든 부서에서 제외`,
+  },
+  'ru-RU': {
+    createDepartment: (name) => `Создание отдела «${name}»`,
+    renameDepartment: (name) => `Переименование отдела: «${name}»`,
+    moveDepartment: (name, parent) =>
+      `Перемещение отдела «${name}» в «${parent}»`,
+    deleteDepartment: (name) => `Удаление отдела «${name}»`,
+    addMembers: (name, count) =>
+      `Добавление сотрудников в отдел «${name}»: ${count}`,
+    removeMember: (name, person) => `Исключение из отдела «${name}»: ${person}`,
+    setHead: (name, person) =>
+      `Назначение руководителем отдела «${name}»: ${person}`,
+    clearHead: (name, person) =>
+      `Снятие с должности руководителя отдела «${name}»: ${person}`,
+    setMain: (name, person) => `Основной отдел — «${name}»: ${person}`,
+    removeUser: (person) =>
+      `Удаление учётной записи и исключение из всех отделов: ${person}`,
+  },
+  'es-ES': {
+    createDepartment: (name) => `Crear el departamento «${name}»`,
+    renameDepartment: (name) =>
+      `Cambiar el nombre del departamento a «${name}»`,
+    moveDepartment: (name, parent) =>
+      `Mover el departamento «${name}» a «${parent}»`,
+    deleteDepartment: (name) => `Eliminar el departamento «${name}»`,
+    addMembers: (name, count) =>
+      `Añadir ${count} ${count === 1 ? 'miembro' : 'miembros'} a «${name}»`,
+    removeMember: (name, person) => `Quitar a ${person} de «${name}»`,
+    setHead: (name, person) => `Nombrar a ${person} responsable de «${name}»`,
+    clearHead: (name, person) =>
+      `Retirar a ${person} como responsable de «${name}»`,
+    setMain: (name, person) =>
+      `Establecer «${name}» como departamento principal de ${person}`,
+    removeUser: (person) =>
+      `Eliminar la cuenta ${person} y quitarla de todos los departamentos`,
+  },
+  'pt-BR': {
+    createDepartment: (name) => `Criar o departamento “${name}”`,
+    renameDepartment: (name) => `Renomear o departamento para “${name}”`,
+    moveDepartment: (name, parent) =>
+      `Mover o departamento “${name}” para “${parent}”`,
+    deleteDepartment: (name) => `Excluir o departamento “${name}”`,
+    addMembers: (name, count) =>
+      `Adicionar ${count} ${count === 1 ? 'membro' : 'membros'} a “${name}”`,
+    removeMember: (name, person) => `Remover ${person} de “${name}”`,
+    setHead: (name, person) =>
+      `Definir ${person} como responsável por “${name}”`,
+    clearHead: (name, person) =>
+      `Remover ${person} da função de responsável por “${name}”`,
+    setMain: (name, person) =>
+      `Definir “${name}” como departamento principal de ${person}`,
+    removeUser: (person) =>
+      `Excluir a conta ${person} e removê-la de todos os departamentos`,
+  },
+  'fr-FR': {
+    createDepartment: (name) => `Créer le service « ${name} »`,
+    renameDepartment: (name) => `Renommer le service en « ${name} »`,
+    moveDepartment: (name, parent) =>
+      `Déplacer le service « ${name} » sous « ${parent} »`,
+    deleteDepartment: (name) => `Supprimer le service « ${name} »`,
+    addMembers: (name, count) =>
+      `Ajouter ${count} ${count === 1 ? 'membre' : 'membres'} à « ${name} »`,
+    removeMember: (name, person) => `Retirer ${person} de « ${name} »`,
+    setHead: (name, person) => `Nommer ${person} responsable de « ${name} »`,
+    clearHead: (name, person) =>
+      `Retirer à ${person} la responsabilité de « ${name} »`,
+    setMain: (name, person) =>
+      `Définir « ${name} » comme service principal de ${person}`,
+    removeUser: (person) =>
+      `Supprimer le compte ${person} et le retirer de tous les services`,
+  },
+  'de-DE': {
+    createDepartment: (name) => `Abteilung „${name}“ erstellen`,
+    renameDepartment: (name) => `Abteilung in „${name}“ umbenennen`,
+    moveDepartment: (name, parent) =>
+      `Abteilung „${name}“ nach „${parent}“ verschieben`,
+    deleteDepartment: (name) => `Abteilung „${name}“ löschen`,
+    addMembers: (name, count) =>
+      `${count} ${count === 1 ? 'Mitglied' : 'Mitglieder'} zu „${name}“ hinzufügen`,
+    removeMember: (name, person) => `${person} aus „${name}“ entfernen`,
+    setHead: (name, person) =>
+      `${person} als Abteilungsleitung von „${name}“ festlegen`,
+    clearHead: (name, person) =>
+      `${person} als Abteilungsleitung von „${name}“ abberufen`,
+    setMain: (name, person) =>
+      `„${name}“ als Hauptabteilung von ${person} festlegen`,
+    removeUser: (person) =>
+      `Konto ${person} löschen und aus allen Abteilungen entfernen`,
+  },
+  'vi-VN': {
+    createDepartment: (name) => `Tạo phòng ban “${name}”`,
+    renameDepartment: (name) => `Đổi tên phòng ban thành “${name}”`,
+    moveDepartment: (name, parent) =>
+      `Chuyển phòng ban “${name}” vào “${parent}”`,
+    deleteDepartment: (name) => `Xóa phòng ban “${name}”`,
+    addMembers: (name, count) => `Thêm ${count} thành viên vào “${name}”`,
+    removeMember: (name, person) => `Đưa ${person} ra khỏi “${name}”`,
+    setHead: (name, person) =>
+      `Đặt ${person} làm trưởng phòng ban của “${name}”`,
+    clearHead: (name, person) =>
+      `Bỏ vai trò trưởng phòng ban của ${person} tại “${name}”`,
+    setMain: (name, person) =>
+      `Đặt “${name}” làm phòng ban chính của ${person}`,
+    removeUser: (person) =>
+      `Xóa tài khoản ${person} và đưa ra khỏi tất cả phòng ban`,
+  },
+  'id-ID': {
+    createDepartment: (name) => `Buat departemen “${name}”`,
+    renameDepartment: (name) => `Ubah nama departemen menjadi “${name}”`,
+    moveDepartment: (name, parent) =>
+      `Pindahkan departemen “${name}” ke “${parent}”`,
+    deleteDepartment: (name) => `Hapus departemen “${name}”`,
+    addMembers: (name, count) => `Tambahkan ${count} anggota ke “${name}”`,
+    removeMember: (name, person) => `Keluarkan ${person} dari “${name}”`,
+    setHead: (name, person) =>
+      `Tetapkan ${person} sebagai manajer departemen “${name}”`,
+    clearHead: (name, person) =>
+      `Berhentikan ${person} sebagai manajer departemen “${name}”`,
+    setMain: (name, person) =>
+      `Tetapkan “${name}” sebagai departemen utama ${person}`,
+    removeUser: (person) =>
+      `Hapus akun ${person} dan keluarkan dari semua departemen`,
   },
 };
 
@@ -96,9 +250,9 @@ export const organizationLabels: Readonly<Record<string, OrganizationLabels>> =
     'ru-RU': {
       title: 'Организация',
       head: 'Руководитель отдела',
-      member: 'Участник',
+      member: 'Сотрудник',
     },
-    'ko-KR': { title: '조직', head: '부서 책임자', member: '구성원' },
+    'ko-KR': { title: '조직', head: '부서장', member: '구성원' },
     'id-ID': {
       title: 'Organisasi',
       head: 'Manajer departemen',

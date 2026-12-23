@@ -39,13 +39,6 @@ export function ImportSkillButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const run = useMutation({
     mutationFn: async (file: File) => {
-      if (file.size > SKILL_UPLOAD_MAX_BYTES)
-        throw new Error(
-          t('skills.uploadTooLarge', {
-            name: file.name,
-            max: formatBytes(SKILL_UPLOAD_MAX_BYTES),
-          }),
-        );
       const stored = await api.uploadSkillFile(file);
       return api.importSkill({
         archive: stored.id,
@@ -114,7 +107,16 @@ export function ImportSkillButton({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) run.mutate(file);
+          if (!file) return;
+          if (file.size > SKILL_UPLOAD_MAX_BYTES)
+            notify.error(
+              null,
+              t('skills.uploadTooLarge', {
+                name: file.name,
+                max: formatBytes(SKILL_UPLOAD_MAX_BYTES),
+              }),
+            );
+          else run.mutate(file);
         }}
       />
     </>

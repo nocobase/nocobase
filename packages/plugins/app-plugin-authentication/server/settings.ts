@@ -262,6 +262,38 @@ function incompleteProviders(
   return incomplete.length ? { incompleteProviders: incomplete } : {};
 }
 
+/** A method that is not running, told apart by its authenticators: left out, or all turned off. */
+function statusWith(
+  status: AuthenticationSignInMethod['status'],
+  authenticators: readonly CompiledAuthenticator[],
+): AuthenticationSignInMethod['status'] {
+  if (status !== 'notConfigured' || !authenticators.length) return status;
+  if (authenticators.some((entry) => entry.status === 'error')) return 'error';
+  return authenticators.every((entry) => entry.status === 'disabled')
+    ? 'disabled'
+    : status;
+}
+
+function editedAuthenticator(
+  entry: CompiledAuthenticator | undefined,
+): Pick<AuthenticationSignInMethod, 'authenticator'> {
+  return entry ? { authenticator: entry.name } : {};
+}
+
+function failedAuthenticators(
+  authenticators: readonly CompiledAuthenticator[],
+): Pick<AuthenticationSignInMethod, 'failedAuthenticators'> {
+  const failed = authenticators
+    .filter(({ status }) => status === 'error')
+    .map(({ name, diagnostic }) => ({ name, message: diagnostic ?? '' }));
+  return failed.length ? { failedAuthenticators: failed } : {};
+}
+
+/** The configuration paths a method is set with, each once. */
+function configList(...paths: readonly (string | false | undefined)[]): string {
+  return [...new Set(paths.filter(Boolean))].join(' · ');
+}
+
 /**
  * The effective sign-in and authentication settings, their origins and the problems to fix. Values come from Better
  * Auth's resolved context where it holds them, so defaults are Better Auth's own. No secret, signing key, client
@@ -328,6 +360,37 @@ export async function collectAuthenticationSettings(
       configured.some(({ id }) => providerIds.includes(id)),
     );
 
+  const authenticatorsOf = (type: string): readonly CompiledAuthenticator[] =>
+    [...(input.authenticators?.entries.values() ?? [])].filter(
+      (entry) => entry.type === type,
+    );
+  /** The entry of a type that allows one: the one in use, or else the first. */
+  const authenticatorOf = (type: string): CompiledAuthenticator | undefined => {
+    const entries = authenticatorsOf(type);
+    return entries.find(({ status }) => status === 'active') ?? entries[0];
+  };
+  /** Where a method's plugin is configured: `auth.plugins` in code, which wins, or its authenticator. */
+  const pluginConfig = (type: string, name: string, pluginId = type): string =>
+    input.auth.plugins?.some(({ id }) => id === pluginId)
+      ? 'auth.plugins'
+      : `auth.authenticators.${authenticatorOf(type)?.name ?? name}`;
+  /** Where providers are configured: `codePath`, authenticators of `type`, or both. */
+  const providersConfig = (
+    type: 'oidc' | 'social',
+    codePath: string,
+    configured: readonly ConfiguredProvider[],
+  ): string => {
+    const managed = input.authenticators?.managedProviderIds;
+    const inCode = configured.some(({ id }) => !managed?.has(id));
+    return configList(
+      inCode && codePath,
+      (!inCode ||
+        authenticatorsOf(type).length > 0 ||
+        configured.some(({ id }) => managed?.has(id))) &&
+        `auth.authenticators.* (${type})`,
+    );
+  };
+
   const methods: AuthenticationSignInMethod[] = [
     {
       id: 'password',
@@ -335,8 +398,15 @@ export async function collectAuthenticationSettings(
       description: username
         ? text('password.description', 'Email or username and a password')
         : text('password.descriptionEmail', 'Email and a password'),
-      config: username ? 'emailAndPassword · username()' : 'emailAndPassword',
-      status: passwordSignIn ? 'enabled' : 'notConfigured',
+      config: configList(
+        'auth.emailAndPassword',
+        (!!username || !!authenticatorOf('username')) &&
+          pluginConfig('username', 'username'),
+      ),
+      // On unless `auth.emailAndPassword.enabled` turns it off; the username authenticator only adds user names.
+      status: passwordSignIn ? 'enabled' : 'disabled',
+      ...editedAuthenticator(authenticatorOf('username')),
+      ...failedAuthenticators(authenticatorsOf('username')),
       origin: originOf('auth.emailAndPassword.enabled'),
       signInEntry: true,
       providers: [],
@@ -348,10 +418,21 @@ export async function collectAuthenticationSettings(
         'device.description',
         'Approve a command-line tool’s sign-in in the browser (/device)',
       ),
-      config: plugin('bearer')
-        ? 'deviceAuthorization() · bearer()'
-        : 'deviceAuthorization()',
-      status: plugin('device-authorization') ? 'enabled' : 'notConfigured',
+      config: configList(
+        pluginConfig('device-authorization', 'device'),
+        (plugin('bearer') || !!authenticatorOf('bearer')) &&
+          pluginConfig('bearer', 'bearer'),
+      ),
+      status: statusWith(
+        plugin('device-authorization') ? 'enabled' : 'notConfigured',
+        authenticatorsOf('device-authorization'),
+      ),
+      ...editedAuthenticator(authenticatorOf('device-authorization')),
+      // A command-line tool calls the API with the bearer token, so either one left out breaks it.
+      ...failedAuthenticators([
+        ...authenticatorsOf('device-authorization'),
+        ...authenticatorsOf('bearer'),
+      ]),
       ...(plugin('device-authorization')
         ? { origin: pluginOrigin('device-authorization') }
         : {}),
@@ -360,12 +441,24 @@ export async function collectAuthenticationSettings(
     },
     ...input.methods.list().map((method): AuthenticationSignInMethod => {
       const state = method.describe();
+      const entries = method.authenticatorType
+        ? authenticatorsOf(method.authenticatorType)
+        : [];
+      const entry = method.authenticatorType
+        ? authenticatorOf(method.authenticatorType)
+        : undefined;
       return {
         id: method.id,
         title: method.title,
         ...(method.description ? { description: method.description } : {}),
-        ...(method.config ? { config: method.config } : {}),
-        status: state.status,
+        ...(method.authenticatorType
+          ? { config: pluginConfig(method.authenticatorType, method.id) }
+          : method.config
+            ? { config: method.config }
+            : {}),
+        status: statusWith(state.status, entries),
+        ...editedAuthenticator(entry),
+        ...failedAuthenticators(entries),
         ...(state.configPath
           ? {
               origin:
@@ -388,8 +481,12 @@ export async function collectAuthenticationSettings(
         'sso.description',
         'Feishu, DingTalk, WeCom, Okta, Microsoft Entra ID and more',
       ),
-      config: 'genericOAuth()',
-      status: providersStatus(oidcProviders),
+      config: providersConfig('oidc', 'auth.plugins', oidcProviders),
+      status: statusWith(
+        providersStatus(oidcProviders),
+        authenticatorsOf('oidc'),
+      ),
+      ...failedAuthenticators(authenticatorsOf('oidc')),
       ...(oidcProviders.length
         ? { origin: providersOrigin('auth.plugins', oidcProviders) }
         : {}),
@@ -405,8 +502,16 @@ export async function collectAuthenticationSettings(
         'social.description',
         'Google, GitHub, Microsoft and more',
       ),
-      config: 'socialProviders',
-      status: providersStatus(socialProviders),
+      config: providersConfig(
+        'social',
+        'auth.socialProviders',
+        socialProviders,
+      ),
+      status: statusWith(
+        providersStatus(socialProviders),
+        authenticatorsOf('social'),
+      ),
+      ...failedAuthenticators(authenticatorsOf('social')),
       ...(socialProviders.length
         ? { origin: providersOrigin('auth.socialProviders', socialProviders) }
         : {}),

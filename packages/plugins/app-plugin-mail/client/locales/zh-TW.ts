@@ -349,7 +349,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   personal: {
     discardTitle: '放棄未儲存的修改？',
-    discardDescription: '你的修改尚未儲存，繼續操作將遺失這些修改。',
+    discardDescription: '您的修改尚未儲存，繼續操作將遺失這些修改。',
     keepEditing: '繼續編輯',
     discard: '放棄修改',
     clearSearch: '清除搜尋',
@@ -400,7 +400,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       clearAll: '取消全選',
       emptySelection: '請至少選擇一個資料夾。',
       sentHint:
-        '未選擇「寄件備份」，對話中可能看不到你發出的回覆，但仍可正常寄送郵件。',
+        '未選擇「寄件備份」，對話中可能看不到您發出的回覆，但仍可正常寄送郵件。',
       removeTitle: '確認刪除範圍外的本機郵件？',
       removeDescription_one:
         '本次範圍變更將刪除 {{count}} 封本機郵件及其本機關聯資料。伺服器上的郵件不會刪除，仍屬於任一選取資料夾的郵件會保留。',
@@ -419,7 +419,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     providers: {
       title: '連線信箱',
       description:
-        '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
+        '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。您可以在「同步記錄」中查看進度。',
       accountType: '郵件帳號型別',
       chooseAccountType: '選擇帳號型別',
       emptyTitle: '未配置郵件提供商',
@@ -590,7 +590,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     gmailApiNotEnabled:
       '此 Google 專案未啟用 Gmail API。請求應用程式管理員啟用它。',
     authentication: '郵件帳號授權無效或已過期。重新連線帳號並重試。',
-    configuration: '郵件提供者配置不完整或無效。請郵件管理員檢查帳號設定。',
+    configuration: '郵件提供者配置不完整或無效。請郵件管理員檢查提供者設定。',
     recipient: '郵件提供者拒絕了一個或多個收件者。檢查地址和收件人策略。',
     content: '提供者拒絕了訊息內容。檢查郵件大小、格式和附件。',
     rateLimit: '郵件提供者暫時限制請求。重試前請等待；重新連線不會解決該限制。',

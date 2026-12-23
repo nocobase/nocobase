@@ -1667,7 +1667,8 @@ describe('the Agent page', () => {
     // The provider has no model list at all; its chat endpoint answers only with the right key.
     api.routes['POST agents/discoverModels'] = () => ({
       ok: false,
-      message: 'Listing unsupported',
+      message: 'The provider answered HTTP 404.',
+      failure: { reason: 'httpStatus', status: 404 },
     });
     api.routes['POST agents/checkConnection'] = () =>
       keyWorks
@@ -1688,7 +1689,7 @@ describe('the Agent page', () => {
     fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
     expect(
       await within(form).findByTestId('add-agent-service-error'),
-    ).toHaveTextContent('Listing unsupported');
+    ).toHaveTextContent('modelChecks.httpStatus(');
     fireEvent.change(within(form).getByTestId('add-agent-service-model-id'), {
       target: { value: 'private-chat' },
     });

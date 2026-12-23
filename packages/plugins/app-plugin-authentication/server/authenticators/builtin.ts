@@ -1,12 +1,19 @@
 import type { NormalizedConfigVariant } from '@nocobase/app-server/config';
 import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
+import { joinBasePath } from '@nocobase/app-server/support';
+import type { SignInMethodText } from '../../shared/settings.js';
+import { serverText } from '../request-text.js';
+import { testOidcConnection } from './oidc-test.js';
 import {
   defineAuthenticatorVariant,
   type AuthenticatorVariantDefinition,
 } from './conflicts.js';
 import type {
+  AuthenticatorBuildContext,
+  AuthenticatorCallbackHint,
   AuthenticatorEntry,
+  AuthenticatorSettingField,
   AuthenticatorType,
   AuthenticatorTypeRegistry,
 } from './types.js';
@@ -33,6 +40,7 @@ interface SocialEntry extends AuthenticatorEntry {
 }
 
 interface OidcEntry extends AuthenticatorEntry {
+  readonly label?: string;
   readonly discoveryUrl?: string;
   readonly authorizationUrl?: string;
   readonly tokenUrl?: string;
@@ -55,6 +63,101 @@ const SOCIAL_PROVIDERS = [
   'wechat',
   'line',
 ] as const;
+
+/** The names the providers use for themselves, which are not translated. */
+const SOCIAL_PROVIDER_NAMES: Readonly<
+  Record<(typeof SOCIAL_PROVIDERS)[number], string>
+> = {
+  github: 'GitHub',
+  google: 'Google',
+  microsoft: 'Microsoft',
+  apple: 'Apple',
+  gitlab: 'GitLab',
+  discord: 'Discord',
+  slack: 'Slack',
+  wechat: 'WeChat',
+  line: 'LINE',
+};
+
+/** `corp-okta` as "Corp Okta", for an entry that was given no name of its own. */
+function titleOf(name: string): string {
+  return name
+    .split('-')
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function field(
+  path: string,
+  options: Omit<AuthenticatorSettingField, 'path' | 'type' | 'label'> & {
+    readonly type?: AuthenticatorSettingField['type'];
+    /** Whether the field has a `<path>Hint` text. */
+    readonly hint?: boolean;
+  } = {},
+): AuthenticatorSettingField {
+  const { hint, type = 'string', ...rest } = options;
+  return {
+    path,
+    type,
+    label: serverText(`authenticators.fields.${path}`),
+    ...(hint
+      ? { description: serverText(`authenticators.fields.${path}Hint`) }
+      : {}),
+    ...rest,
+  };
+}
+
+/** A length of time as Better Auth reads it, such as `10m`, `1.5h` or `30 seconds`. */
+const DURATION =
+  /^(\d+(?:\.\d+)?) ?(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|mo|months?|y|yrs?|years?)$/iu;
+
+function durationProblem(value: unknown): SignInMethodText | null {
+  const amount =
+    typeof value === 'string' ? DURATION.exec(value)?.[1] : undefined;
+  return Number(amount) > 0
+    ? null
+    : serverText('authenticators.problems.duration');
+}
+
+const CREDENTIAL_FIELDS: readonly AuthenticatorSettingField[] = [
+  field('clientId', { required: true }),
+  field('clientSecret', { required: true, secret: true }),
+];
+
+const SIGN_UP_SETTING = field('signUp', {
+  hint: true,
+  options: (['create', 'existing'] as const).map((value) => ({
+    value,
+    label: serverText(`authenticators.signUp.${value}`),
+  })),
+});
+
+/** Where the provider sends the browser back, below the application's public path. */
+function callbackUrl(
+  providerId: string,
+  { app }: AuthenticatorBuildContext,
+): string {
+  const path = joinBasePath(
+    app.publicBasePath,
+    `/api/auth/callback/${providerId}`,
+  );
+  return app.publicOrigin
+    ? `${app.publicOrigin.replace(/\/+$/u, '')}${path}`
+    : path;
+}
+
+function callbackHint(
+  providerId: string,
+  context: AuthenticatorBuildContext,
+): readonly AuthenticatorCallbackHint[] {
+  return [
+    {
+      label: serverText('authenticators.hints.callbackUrl'),
+      value: callbackUrl(providerId, context),
+    },
+  ];
+}
 
 const SIGN_UP_FIELD = {
   type: 'string',
@@ -128,7 +231,8 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
     variant({
       type: 'username',
       fields: {
-        displayUsername: { type: 'boolean', default: false, writable: true },
+        // Not changed at runtime: Better Auth reads a column that only the application's own migration adds.
+        displayUsername: { type: 'boolean', default: false },
       },
     }),
     variant({
@@ -178,6 +282,7 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
       type: 'oidc',
       multiple: true,
       fields: {
+        label: { type: 'string', writable: true },
         discoveryUrl: { type: 'string', writable: true },
         authorizationUrl: { type: 'string', writable: true },
         tokenUrl: { type: 'string', secret: false, writable: true },
@@ -215,6 +320,7 @@ export function registerBuiltinAuthenticators(
 ): void {
   registry.register<UsernameEntry>({
     type: 'username',
+    label: serverText('authenticators.types.username'),
     build(entry) {
       checkTypes(entry, { displayUsername: 'boolean' });
       return {
@@ -226,6 +332,13 @@ export function registerBuiltinAuthenticators(
   });
   registry.register<DeviceEntry>({
     type: 'device-authorization',
+    label: serverText('authenticators.types.deviceAuthorization'),
+    fields: [
+      field('verificationUri', { hint: true }),
+      field('expiresIn', { hint: true, validate: durationProblem }),
+      field('interval', { hint: true, validate: durationProblem }),
+      field('clientIds', { type: 'array', hint: true }),
+    ],
     build(entry) {
       checkTypes(entry, {
         verificationUri: 'string',
@@ -248,11 +361,28 @@ export function registerBuiltinAuthenticators(
   });
   registry.register({
     type: 'bearer',
+    label: serverText('authenticators.types.bearer'),
     build: () => ({ plugins: [bearer()] }),
   });
   registry.register<SocialEntry>({
     ...socialRules,
+    label: serverText('authenticators.types.social'),
+    fields: [
+      field('provider', {
+        required: true,
+        options: SOCIAL_PROVIDERS.map((value) => ({
+          value,
+          label: SOCIAL_PROVIDER_NAMES[value],
+        })),
+      }),
+      ...CREDENTIAL_FIELDS,
+      field('tenantId', { hint: true }),
+      SIGN_UP_SETTING,
+    ],
     identityFields: ['provider', 'clientId'],
+    providerId: ({ provider }) => provider,
+    callbackHints: ({ provider }, context) =>
+      provider ? callbackHint(provider, context) : [],
     build(entry) {
       requireText(entry, 'provider', 'clientId', 'clientSecret');
       checkTypes(entry, { tenantId: 'string' });
@@ -271,17 +401,42 @@ export function registerBuiltinAuthenticators(
             disableSignUp: entry.signUp === 'existing',
           },
         },
-        publicSignIn: {},
+        publicSignIn: {
+          provider: entry.provider,
+          label:
+            SOCIAL_PROVIDER_NAMES[
+              entry.provider as keyof typeof SOCIAL_PROVIDER_NAMES
+            ],
+        },
       };
     },
   });
   registry.register<OidcEntry>({
     type: 'oidc',
     multiple: true,
+    label: serverText('authenticators.types.oidc'),
+    fields: [
+      field('label', { hint: true }),
+      field('discoveryUrl', {
+        hint: true,
+        placeholder: 'https://sso.example.com/.well-known/openid-configuration',
+      }),
+      ...CREDENTIAL_FIELDS,
+      field('authorizationUrl', { hint: true }),
+      field('tokenUrl'),
+      field('userInfoUrl'),
+      field('scopes', { type: 'array', hint: true }),
+      field('pkce', { type: 'boolean', hint: true }),
+      SIGN_UP_SETTING,
+    ],
     identityFields: ['discoveryUrl', 'authorizationUrl', 'clientId'],
+    callbackHints: (_entry, context) => callbackHint(context.name, context),
+    test: (entry, context) =>
+      testOidcConnection(entry, callbackUrl(context.name, context)),
     build(entry, { name }) {
       requireText(entry, 'clientId', 'clientSecret');
       checkTypes(entry, {
+        label: 'string',
         discoveryUrl: 'string',
         authorizationUrl: 'string',
         tokenUrl: 'string',
@@ -297,9 +452,11 @@ export function registerBuiltinAuthenticators(
         const problem = value ? endpointProblem(value) : null;
         if (problem) throw new Error(`${field} ${problem}`);
       }
+      const label = entry.label?.trim() || titleOf(name);
       return {
         oauth: {
           providerId: name,
+          name: label,
           clientId: entry.clientId,
           clientSecret: entry.clientSecret,
           ...(discoveryUrl ? { discoveryUrl } : {}),
@@ -308,9 +465,15 @@ export function registerBuiltinAuthenticators(
           ...(userInfoUrl ? { userInfoUrl } : {}),
           scopes: [...(entry.scopes ?? ['openid', 'profile', 'email'])],
           pkce: entry.pkce ?? true,
+          // The standard names a person by `sub`. Better Auth looks for `id` when it has no discovery document.
+          accountSubject: ({ profile }) =>
+            String(profile.sub ?? profile.id ?? ''),
           disableSignUp: entry.signUp === 'existing',
         },
-        publicSignIn: {},
+        publicSignIn: {
+          provider: name,
+          label,
+        },
       };
     },
   });

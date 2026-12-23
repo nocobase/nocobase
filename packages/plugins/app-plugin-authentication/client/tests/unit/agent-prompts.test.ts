@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import locales from '../../locales/index.js';
 import enUS from '../../locales/en-US.js';
 import zhCN from '../../locales/zh-CN.js';
 import {
@@ -28,7 +29,7 @@ function translator(resources: object): Translate {
 
 const t = translator(enUS);
 const feishu: ProviderPromptInput = {
-  type: 'sso',
+  type: 'feishu',
   id: 'feishu',
   name: 'Feishu',
   signUp: 'create',
@@ -38,22 +39,7 @@ const feishu: ProviderPromptInput = {
 };
 
 describe('the prompts the guides hand to a development agent', () => {
-  it('follow the chosen identity provider', () => {
-    const sso = providerPrompt(t, feishu);
-    expect(sso).toContain('single sign-on with Feishu');
-    expect(sso).toContain('genericOAuth');
-    expect(sso).toContain('providerId feishu');
-    expect(sso).toContain(
-      'AUTH_FEISHU_CLIENT_ID and AUTH_FEISHU_CLIENT_SECRET',
-    );
-    expect(sso).toContain(
-      'The callback URL is https://crm.example.com/api/auth/callback/feishu.',
-    );
-    expect(sso).toContain(
-      'Make sure app.publicOrigin is https://crm.example.com.',
-    );
-    expect(sso).not.toContain('genericOAuthClient');
-
+  it('connect a social provider with type: social', () => {
     const github = providerPrompt(t, {
       ...feishu,
       type: 'social',
@@ -62,32 +48,115 @@ describe('the prompts the guides hand to a development agent', () => {
       callbackUrl: 'https://crm.example.com/api/auth/callback/github',
     });
     expect(github).toContain('sign-in with GitHub');
-    expect(github).toContain('add github to socialProviders');
+    expect(github).toContain('add github with type: social');
+    expect(github).toContain("type: 'social',\n      provider: 'github',");
     expect(github).toContain(
       'AUTH_GITHUB_CLIENT_ID and AUTH_GITHUB_CLIENT_SECRET',
     );
-    expect(github).toContain('/api/auth/callback/github');
-    expect(github).not.toContain('feishu');
-    expect(github).not.toContain('genericOAuth');
+    expect(github).toContain(
+      'The callback URL is https://crm.example.com/api/auth/callback/github.',
+    );
+    expect(github).not.toContain('authenticatorTypesToken');
   });
 
-  it('follow the chosen first sign-in, and never merge accounts by email', () => {
+  it('connect a standard identity provider with type: oidc', () => {
+    const discoveryUrl =
+      'https://<okta-domain>/.well-known/openid-configuration';
+    const okta = providerPrompt(t, {
+      ...feishu,
+      type: 'sso',
+      id: 'okta',
+      name: 'Okta',
+      discoveryUrl,
+      callbackUrl: 'https://crm.example.com/api/auth/callback/okta',
+    });
+    expect(okta).toContain('single sign-on with Okta');
+    expect(okta).toContain('add okta with type: oidc');
+    expect(okta).toContain(
+      `type: 'oidc',\n      label: 'Okta',\n      discoveryUrl: '${discoveryUrl}',`,
+    );
+    expect(okta).toContain('AUTH_OKTA_CLIENT_ID and AUTH_OKTA_CLIENT_SECRET');
+    expect(okta).toContain('/api/auth/callback/okta.');
+    expect(okta).not.toContain('authenticatorTypesToken');
+  });
+
+  it.each([
+    ['feishu', 'Feishu', 'union_id'],
+    ['dingtalk', 'DingTalk', 'unionId'],
+    ['wecom', 'WeCom', 'userid'],
+  ] as const)(
+    'register an authenticator type for %s, which type: oidc cannot connect',
+    (id, name, account) => {
+      const prompt = providerPrompt(t, {
+        ...feishu,
+        type: id,
+        id,
+        name,
+        callbackUrl: `https://crm.example.com/api/auth/callback/${id}`,
+      });
+      expect(prompt).toContain(`single sign-on with ${name}`);
+      expect(prompt).toContain('“Provide a type from the application”');
+      expect(prompt).toContain(
+        `register the type ${id}-oauth through authenticatorTypesToken in server/providers/${id}-sign-in.ts`,
+      );
+      expect(prompt).toContain(`accounts are identified by ${account}`);
+      expect(prompt).toContain(`    ${id}: {\n      type: '${id}-oauth',`);
+      expect(prompt).toContain(`/api/auth/callback/${id}.`);
+      expect(prompt).toContain(
+        'Make sure app.publicOrigin is https://crm.example.com.',
+      );
+      expect(prompt).not.toContain("type: 'oidc'");
+    },
+  );
+
+  it('follow the chosen first sign-in', () => {
     const create = providerPrompt(t, feishu);
     const existing = providerPrompt(t, { ...feishu, signUp: 'existing' });
     expect(create).toContain('create an account automatically');
-    expect(create).toContain('disableSignUp: false');
-    expect(create).not.toContain('disableSignUp: true');
+    expect(create).toContain("signUp: 'create',");
+    expect(create).not.toContain('signUp: existing');
     expect(existing).toContain('existing accounts only');
-    expect(existing).toContain('disableSignUp: true');
-    expect(existing).not.toContain('disableSignUp: false');
+    expect(existing).toContain("signUp: 'existing',");
+    expect(existing).not.toContain('signUp: create');
     for (const prompt of [create, existing]) {
-      expect(prompt).toContain('issuer + subject');
-      expect(prompt).toContain('disableImplicitLinking: true');
       expect(prompt).toContain('never write them into code');
       expect(prompt).toContain('lint, typecheck, test and build');
       expect(prompt).toContain(
         'which environment variables the deployment must set',
       );
+    }
+  });
+
+  it('ask in no language for what authenticators do by themselves', async () => {
+    expect(Object.keys(locales)).toHaveLength(12);
+    for (const [locale, load] of Object.entries(locales)) {
+      const { default: resource } = await load();
+      for (const type of [
+        'sso',
+        'social',
+        'oauth',
+        'feishu',
+        'dingtalk',
+        'wecom',
+      ] as const)
+        for (const signUp of ['create', 'existing'] as const) {
+          const prompt = providerPrompt(translator(resource), {
+            ...feishu,
+            type,
+            signUp,
+          });
+          expect({ locale, type, prompt }).toEqual({
+            locale,
+            type,
+            prompt: expect.stringContaining('auth.authenticators') as string,
+          });
+          expect(prompt).toContain(`signUp: ${signUp}`);
+          expect(prompt).toContain(feishu.callbackUrl);
+          expect(prompt).toContain('AUTH_FEISHU_CLIENT_SECRET');
+          expect(prompt).not.toMatch(
+            /signInButtons|disableImplicitLinking|disableSignUp:? ?(?:true|false)|genericOAuth|socialProviders|undefined|\{\{/u,
+          );
+        }
     }
   });
 
@@ -138,7 +207,7 @@ describe('the prompts the guides hand to a development agent', () => {
     expect(prompt).toContain('signIn.passkey');
   });
 
-  it('send a provider outside Better Auth’s built-in list through genericOAuth, never as a socialProviders key', () => {
+  it('connect a provider type: social does not cover with type: oidc, by discovery or by its endpoints', () => {
     const other = providerPrompt(t, {
       ...feishu,
       type: 'oauth',
@@ -146,21 +215,21 @@ describe('the prompts the guides hand to a development agent', () => {
       name: 'custom',
       callbackUrl: 'https://crm.example.com/api/auth/callback/custom',
     });
-    expect(other).toContain('generic OAuth plugin (genericOAuth');
-    expect(other).toContain('providerId custom');
-    expect(other).toContain("providerId: 'custom'");
-    expect(other).toContain('authorizationUrl');
-    expect(other).toContain(
-      'If custom publishes OIDC discovery, set its discoveryUrl and no accountSubject',
-    );
-    expect(other).toContain(
-      'only when custom names its stable account id differently, such as user_id, add accountSubject',
-    );
-    expect(other).not.toContain('Better Auth reads profile.id');
+    expect(other).toContain('type: social does not cover custom');
+    expect(other).toContain('If custom publishes OIDC discovery');
+    expect(other).toContain('return the account id as sub or id');
+    expect(other).toContain('“Provide a type from the application”');
+    for (const field of [
+      "type: 'oidc',",
+      'discoveryUrl:',
+      'authorizationUrl:',
+      'tokenUrl:',
+      'userInfoUrl:',
+    ])
+      expect(other).toContain(field);
     expect(other).toContain(
       'AUTH_CUSTOM_CLIENT_ID and AUTH_CUSTOM_CLIENT_SECRET',
     );
-    expect(other).not.toContain('socialProviders: {');
     expect(other).toContain('/api/auth/callback/custom');
   });
 
@@ -230,11 +299,10 @@ describe('the prompts the guides hand to a development agent', () => {
 
   it('have every line in Chinese too', () => {
     const zh = translator(zhCN);
-    for (const signUp of ['create', 'existing'] as const)
-      for (const type of ['sso', 'social', 'oauth'] as const)
-        expect(providerPrompt(zh, { ...feishu, type, signUp })).toContain(
-          '请在这个 NocoBase 应用里开启',
-        );
+    for (const type of ['sso', 'social', 'oauth', 'wecom'] as const)
+      expect(providerPrompt(zh, { ...feishu, type })).toContain(
+        '请在这个 NocoBase 应用里开启',
+      );
     for (const method of ['twoFactor', 'passkey'] as const)
       expect(
         methodPrompt(zh, {

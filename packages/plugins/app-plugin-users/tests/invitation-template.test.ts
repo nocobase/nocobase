@@ -177,7 +177,7 @@ it.each([
     const adapter = createNotificationMailer(app);
     try {
       const message = {
-        to: 'synthetic@example.invalid',
+        to: 'synthetic@example.test',
         subject: 'Synthetic',
         text: 'Preview fixture',
         html: '<p>Preview fixture</p>',

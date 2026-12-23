@@ -1,5 +1,12 @@
 # @nocobase/session
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 904f991: Refuse API keys sent in a custom `apiKeyHeaders` header on routes that require a sign-in, keep a key's idle rule and reminders when the key is edited, refuse every API key on `GET /api/authorization/permissionSets/grantableOptions`, leave a session that was only read unchanged, keep a session started over a stale cookie or after a sign-out in the same request, and refuse an LDAP DN whose BER value is not followed by a separator.
+- cd4302f: Keep requests responsive by cleaning expired sessions in bounded background batches and letting Redis expire its keys.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

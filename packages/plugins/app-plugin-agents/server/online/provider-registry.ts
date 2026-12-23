@@ -15,6 +15,7 @@ import {
   type ModelKind,
   type ModelProviderOption,
 } from '../../shared/models.js';
+import { CheckFailedError } from './check-failure.js';
 
 /** What a call needs: the service's provider type, where to reach it and its key. */
 export interface ModelProviderConnection {
@@ -122,8 +123,9 @@ export function registeredClient(
     return null;
   const registration = registered.get(connection.provider);
   if (!registration)
-    throw new Error(
+    throw new CheckFailedError(
       `The model provider "${connection.provider}" is not available: the plugin that provided it is not registered.`,
+      { reason: 'providerUnavailable', provider: connection.provider },
     );
   return registration.create({
     provider: connection.provider,

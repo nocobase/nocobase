@@ -23,6 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '../components/ui/tabs.js';
+import { errorText } from '../hooks/use-notify.js';
 import { cliInstallCommand, guessSystem, shellQuote } from '../lib/install.js';
 import { agentsQueryClient } from '../query.js';
 import {
@@ -130,9 +131,7 @@ export default function CliInstallDialog(): ReactElement | null {
   }
 
   const mintError = rawError
-    ? rawError instanceof Error
-      ? rawError.message
-      : t('cli.tokenError')
+    ? errorText(t, rawError, t('cli.tokenError'))
     : null;
 
   const quotedServer = shellQuote(serverUrl);

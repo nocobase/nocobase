@@ -21,10 +21,11 @@ const pagesViVN: MailPagesResource = {
     section: 'Hộp thư',
     team: {
       title: 'Hộp thư nhóm',
-      description: 'Thư đã đồng bộ của các thành viên, chỉ đọc.',
+      description: 'Thư đã đồng bộ của các thành viên, trừ thư nháp chưa gửi.',
       actions: {
         view: 'Xem',
-        process: 'Xử lý (đánh dấu đã đọc, gắn sao, lưu trữ)',
+        process:
+          'Xử lý (đánh dấu đã đọc hoặc chưa đọc, gắn sao, lưu trữ; di chuyển hoặc xóa qua API)',
       },
     },
     settings: {
@@ -55,7 +56,7 @@ const pagesViVN: MailPagesResource = {
     accounts: {
       title: 'Cài đặt thư',
       description:
-        'Kết nối hộp thư để gửi và nhận thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Hộp thư nhóm có thể đọc nhưng không thể thay đổi.',
+        'Kết nối hộp thư để gửi và nhận thư. Thành viên có quyền xem Hộp thư nhóm có thể đọc thư đã đồng bộ của bạn, trừ thư nháp chưa gửi. Thành viên có quyền xử lý còn có thể thay đổi trạng thái đã đọc và dấu sao, lưu trữ thư, cũng như di chuyển hoặc xóa thư qua API.',
       reauthorizationNotice:
         'Ủy quyền của {{addresses}} không còn được chấp nhận: sẽ không đồng bộ hay gửi thư cho đến khi bạn kết nối lại với cùng nhà cung cấp.',
       reauthorize: 'Kết nối lại',
@@ -114,7 +115,7 @@ const pagesViVN: MailPagesResource = {
       confirmArchive_one: 'Lưu trữ {{count}} thư?',
       confirmArchive_other: 'Lưu trữ {{count}} thư?',
       confirmDescription:
-        'Thao tác này thay đổi hộp thư của thành viên và nhà cung cấp thư của họ ở lần đồng bộ tiếp theo.',
+        'Thao tác này thay đổi hộp thư của thành viên. Các thay đổi được gửi ngay đến nhà cung cấp thư của họ.',
       confirmMarkRead_one: 'Đánh dấu {{count}} thư là đã đọc?',
       confirmMarkRead_other: 'Đánh dấu {{count}} thư là đã đọc?',
       download: 'Tải xuống {{name}}',

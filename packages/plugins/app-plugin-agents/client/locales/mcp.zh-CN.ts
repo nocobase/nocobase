@@ -50,8 +50,8 @@ const mcpZhCN: typeof mcpEnUS = {
       hideActions: '收起动作',
       noMatch: '未找到匹配的模块',
       empty: '暂无提供动作的模块。',
-      read: 'READ',
-      write: 'WRITE',
+      read: '读取',
+      write: '写入',
     },
     securityHint:
       '安全提示：若需针对某外部客户端做更细粒度的动作限制（如仅允许查看工单、不允许修改），请在「API 密钥」中签发最小权限 Scoped API Key。',

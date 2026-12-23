@@ -2853,6 +2853,60 @@ describe('named entry configuration operations', () => {
       'delivery.providers.new.type',
     );
   });
+  it.each(['token', 'key', 'password', 'secret', 'credentials', 'cookie'])(
+    'treats an entry named %s like any other and hides only its secret fields',
+    async (name) => {
+      const { config, ops, store } = await setup();
+      const pin = 'a-private-pin';
+      await ops.commit(
+        ops.planCreate(name, {
+          type: 'alpha',
+          // Also the label of the entry `new`, which must stay readable.
+          label: 'old',
+          server: { pin },
+        }),
+        { expectedRevision: '0' },
+      );
+      const path = `${group}.${name}`;
+      const values = () =>
+        Object.fromEntries(
+          config
+            .items()
+            .map((item) => [item.path, item.pendingValue ?? item.value]),
+        );
+      expect(ops.inspectOne(name)).toMatchObject({
+        variant: 'alpha',
+        editable: true,
+        deletable: true,
+      });
+      expect(ops.inspectOne('new')).toMatchObject({ deletable: true });
+      expect(values()).toMatchObject({
+        [`${path}.type`]: 'alpha',
+        [`${path}.label`]: 'old',
+        [`${path}.server.pin`]: '[redacted]',
+        [`${group}.new.type`]: 'alpha',
+        [`${group}.new.label`]: 'old',
+      });
+      expect(JSON.stringify([config.items(), config.desired()])).not.toContain(
+        pin,
+      );
+      expect(config.publicPath(`${path}.label`)).toBe(`${path}.label`);
+      const { entries } = await store.read();
+      expect(
+        config.requiresSealing(`${path}.server.pin`, pin, { entries }),
+      ).toBe(true);
+      expect(config.requiresSealing(`${path}.label`, 'old', { entries })).toBe(
+        false,
+      );
+      // A bare value in the place of an entry may be a credential.
+      expect(config.isSensitive(path, 'sk-pasted-by-mistake')).toBe(true);
+
+      const remove = ops.planDelete(name);
+      expect(remove.ok).toBe(true);
+      if (remove.ok) await ops.commit(remove, { expectedRevision: '1' });
+      expect(ops.inspectOne(name)).toBeUndefined();
+    },
+  );
   it('deletes a stored notification channel despite its derived provider alias', async () => {
     const config = new AppConfig();
     await config.loadAll();

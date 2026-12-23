@@ -18,10 +18,19 @@ import { createTestJobExecutorService } from '@nocobase/jobs/testing';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
+import { i18nToken } from '@nocobase/app-server/i18n';
+import {
+  notificationServiceToken,
+  notificationUserLocalesToken,
+  type NotificationService,
+} from '@nocobase/app-plugin-notification/server';
+import { createTestI18nRuntime } from '@nocobase/i18n/testing';
+import { ServiceContainer } from '@nocobase/service-provider';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { ApiKeysProvider } from '../server/providers/index.js';
 import { scopedApiKeysToken, idleApiKeysToken } from '../server/tokens.js';
 import { apiKey } from '../server/api-keys.js';
+import serverLocales from '../server/locales/index.js';
 
 const require = createRequire(import.meta.url);
 const BASE_URL = 'http://localhost/api/auth';
@@ -133,6 +142,53 @@ describe('API keys', () => {
       await provider.shutdown();
       await cleanup();
     }
+  });
+
+  it('reminds each person of an idle key in the language they chose', async () => {
+    await issueKey('idle');
+    const db = database.connection();
+    await db.query
+      .updateTable('apikey')
+      .set({ metadata: JSON.stringify({ idleDisableDays: 30 }) })
+      .where('name', '=', 'idle')
+      .execute();
+    const sent: Parameters<NotificationService['send']>[0][] = [];
+    const container = new ServiceContainer();
+    container.instance(authenticationToken, auth);
+    container.instance(databaseManagerToken, database);
+    container.instance(
+      i18nToken,
+      await createTestI18nRuntime({
+        namespaces: { '@nocobase/app-plugin-api-keys': serverLocales },
+      }),
+    );
+    container.instance(notificationUserLocalesToken, {
+      resolve: async (userIds) =>
+        new Map(userIds.map((userId) => [userId, 'ja-JP'])),
+    });
+    container.instance(notificationServiceToken, {
+      send: async (input: (typeof sent)[number]) => {
+        sent.push(input);
+      },
+    } as unknown as NotificationService);
+    const provider = new ApiKeysProvider({
+      container,
+      config: { get: () => undefined },
+    } as unknown as AppPluginApplication);
+    provider.register();
+
+    await container
+      .resolve(idleApiKeysToken)
+      .sweep(new Date(Date.now() + 25 * 86_400_000));
+
+    expect(sent).toHaveLength(1);
+    const { title, body } = sent[0]!.messages.inbox as {
+      title: string;
+      body: string;
+    };
+    expect(title).toBe('API キー「idle」はまもなく無効になります');
+    // The date is written the way the language writes it, not as the ISO day.
+    expect(body).toMatch(/「idle」.*\d{4}年\d{1,2}月\d{1,2}日/u);
   });
 
   async function issueKey(name: string): Promise<string> {

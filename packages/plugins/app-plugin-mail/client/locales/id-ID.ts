@@ -507,7 +507,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan tanda tangan',
       name: 'Nama tanda tangan',
       add: 'Tambahkan tanda tangan',
-      default: 'Default',
+      default: 'Bawaan',
       clearDefault: 'Hapus default',
       makeDefault: 'Jadikan default',
       delete: 'Hapus tanda tangan',
@@ -627,7 +627,7 @@ const idID: LocaleResource<typeof enUS> = {
     authentication:
       'Otorisasi akun email tidak valid atau kedaluwarsa. Hubungkan kembali akun dan coba lagi.',
     configuration:
-      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan akun.',
+      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan penyedia.',
     recipient:
       'Penyedia email menolak satu atau lebih penerima. Periksa alamat dan kebijakan penerima.',
     content:

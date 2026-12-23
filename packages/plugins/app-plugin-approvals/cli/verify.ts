@@ -26,7 +26,7 @@ export default class ApprovalFlowsVerify extends AppCommand {
       await import('../server/definitions/check.js');
     const { approvalExtensions } = await import('./extensions.ts');
     const { appDefaultLocale, gitCommit } = await import('./local.ts');
-    const out = path.resolve(this.rootDir, args.directory);
+    const out = path.resolve(args.directory);
     const source = path.join(this.rootDir, 'approvals');
     const expected = await findApprovalDirectories(source);
     if (!expected.length)
