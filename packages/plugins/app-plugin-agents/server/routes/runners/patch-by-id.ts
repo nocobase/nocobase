@@ -12,6 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   runnerAdminRoutes,
   requireRunnerAdmin,
@@ -45,6 +46,7 @@ const agentsUpdateRunner: AppApiRouteContribution<AppPluginApplication> =
       '/settings/agents/runners/:runnerId',
       requireRunnerAdmin(container, 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Update a runner',
         operationId: 'agentsUpdateRunner',

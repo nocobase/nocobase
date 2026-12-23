@@ -125,10 +125,6 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
         key: 'authorization.' + key,
         ns: DEMO_MODE_NAMESPACE,
       });
-      const humanOnly = {
-        key: 'settings.permissionEditor.humanOnly',
-        ns: '@nocobase/app-plugin-authorization',
-      };
       // The host application owns the optional settings page and chooses its page ID.
       for (const id of [DEMO_CONFIGURATION_SETTINGS, DEMO_DATA_SETTINGS]) {
         const data = id === DEMO_DATA_SETTINGS;
@@ -150,8 +146,7 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
             manage: {
               title: text(data ? 'manage' : 'configure'),
               requires: ['read'],
-              humanOnly,
-              ...(data ? { risk: 'high' as const } : {}),
+              risk: data ? 'high' : 'sensitive',
             },
           },
         });

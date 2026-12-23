@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -34,7 +35,7 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).post(
       '/users/invitations/:invitationId/resend',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeInvitationAudit('resendInvitation'),
       guardUsers(container, 'invite'),
       describeRoute({
@@ -43,7 +44,7 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
         description:
           'Resending or renewing an invitation with roles requires full-directory `assignRole` access, including for a different sender.',
         operationId: 'usersResendInvitation',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/invite',
           requiresAll: ['users/view'],

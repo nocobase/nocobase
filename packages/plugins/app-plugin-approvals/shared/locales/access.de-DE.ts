@@ -21,8 +21,6 @@ const accessDeDE: typeof accessEnUS = {
           },
           delete: {
             title: 'Genehmigungsabläufe löschen',
-            humanOnly:
-              'Das Löschen eines Genehmigungsablaufs lässt sich nicht rückgängig machen.',
           },
         },
       },
@@ -34,8 +32,6 @@ const accessDeDE: typeof accessEnUS = {
           view: { title: 'Alle Anträge ansehen' },
           manage: {
             title: 'Anträge verwalten',
-            humanOnly:
-              'Das Beenden eines Antrags und andere Administratoraktionen betreffen die Arbeit anderer; das entscheidet ein Mensch.',
           },
         },
       },

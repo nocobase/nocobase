@@ -26,7 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeRejectProposalRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -38,6 +38,7 @@ export function knowledgeRejectProposalRoute(
       tags,
       summary: 'Reject a proposal',
       operationId: 'knowledgeRejectProposal',
+      ...readSecurity,
       description:
         'Requires `edit` where the proposal applies. The same content from the same source is refused from then on.',
       responses: {
@@ -50,6 +51,7 @@ export function knowledgeRejectProposalRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb proposal reject',
         flags: { proposalId: { name: 'proposal' } },
         confirm:
@@ -73,7 +75,10 @@ const knowledgeRejectProposal: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
     if (!container.resolve(knowledgeToken).proposals.enabled())
       return new Hono();
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeRejectProposalRoute(context, authenticate);
   });
 

@@ -106,13 +106,13 @@ See [the authorization workflow](authorization.md) for related-record selectors,
 
 The authorization plugin groups Roles (`/settings/roles`), Data rules and Permission check under Roles and permissions. Each rule plugin registers its own settings route under `permissionManagement`. The menu opens the first accessible tab. Users remains a sibling module.
 
-| Plugin                    | Settings route                | Page access                               | Human-only resource              |
+| Plugin                    | Settings route                | Page access                               | Resource                         |
 | ------------------------- | ----------------------------- | ----------------------------------------- | -------------------------------- |
 | `authz-default-access`    | `/settings/default-access`    | `pageAccess('settings.defaultAccess')`    | `authorization.defaultAccess`    |
 | `authz-sharing-rules`     | `/settings/sharing-rules`     | `pageAccess('settings.sharingRules')`     | `authorization.sharingRules`     |
 | `authz-restriction-rules` | `/settings/restriction-rules` | `pageAccess('settings.restrictionRules')` | `authorization.restrictionRules` |
 
-A page grant opens the page. Its resource requires `view` for lists, options and pickers, and `create`, `edit` or `delete` for writes. The Default access create route also requires `actionAccess('authorization.defaultAccess', 'create')`. All restriction actions are high risk. Default access has no subject picker. Use `default-access-editor` and `PermissionFilter` for controlled fields and custom conditions. Explain that a default widens the scope of an existing operation and restrictions can narrow it.
+A page grant opens the page. Its resource requires `view` for lists, options and pickers, and `create`, `edit` or `delete` for writes. The Default access create route also requires `actionAccess('authorization.defaultAccess', 'create')`. All three writes are high risk for every kind of rule, so a key or Agent needs each one ticked. Default access has no subject picker. Use `default-access-editor` and `PermissionFilter` for controlled fields and custom conditions. Explain that a default widens the scope of an existing operation and restrictions can narrow it.
 
 On a template upgrade from a version that copied these pages into the application, follow the [upgrade guide](../../nocobase-app-upgrade/references/settings-navigation-upgrade.md#roles-and-permissions-move-into-the-authorization-plugin). Preserve stored rule keys, resources, actions, record IDs and filter parameters; do not seed, rewrite or select All records during browsing or upgrades. Unknown metadata stays visible and read-only. The existing API has no atomic revision precondition, so re-read the target before replacing actions or deleting and refuse a detected stale edit.
 

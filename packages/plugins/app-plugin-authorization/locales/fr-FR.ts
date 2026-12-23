@@ -28,8 +28,6 @@ const frFR: LocaleResource<typeof enUS> = {
       edit: 'Modifier',
       delete: 'Supprimer',
       assign: 'Attribuer des membres',
-      humanOnly:
-        'Modifier un rôle change ce que ses membres peuvent faire ; seule une personne connectée peut le faire.',
     },
     defaultAndSharing: 'Utiliser la portée des données par défaut',
     actions: {

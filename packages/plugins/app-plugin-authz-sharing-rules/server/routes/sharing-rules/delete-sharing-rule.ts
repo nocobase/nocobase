@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -11,6 +12,7 @@ import {
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -53,11 +55,12 @@ const authorizationDeleteSharingRule: AppApiRouteContribution<AppPluginApplicati
         }),
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/delete` }),
         tags,
         summary: 'Delete a sharing rule',
         operationId: 'authorizationDeleteSharingRule',
-        description:
-          'Requires a signed-in session with `resource:authorization.sharingRules` `delete`.',
+        description: 'Requires `resource:authorization.sharingRules` `delete`.',
         responses: {
           204: emptyResponse('The rule was deleted.'),
           ...apiErrorResponses,

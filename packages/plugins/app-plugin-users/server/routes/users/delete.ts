@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -30,14 +31,14 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).delete(
       '/users/:userId',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('deleteUser'),
       guardUsers(container, 'delete'),
       describeRoute({
         tags: ['Users'],
         summary: 'Delete a user',
         operationId: 'usersDeleteUser',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/delete',
           requiresAll: ['users/view'],

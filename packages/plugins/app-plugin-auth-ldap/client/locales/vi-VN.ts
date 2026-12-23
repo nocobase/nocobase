@@ -124,8 +124,6 @@ const viVN: AuthLdapResource = {
   permissions: {
     directory: 'Thư mục LDAP',
     testConnection: 'Kiểm tra kết nối',
-    humanOnly:
-      'Phép kiểm tra này bind tài khoản dịch vụ của thư mục; chỉ con người mới có thể chạy.',
   },
   audit: {
     operations: {

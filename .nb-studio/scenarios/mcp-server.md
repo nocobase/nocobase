@@ -19,7 +19,7 @@ function: MCP access for external AI clients
   {
     "key": "mcp-server.scope-key",
     "title": "A key issuer limits MCP client access on a personal or system API key",
-    "expected": "Use MCP is selectable under Business operations. With the required role permissions, the saved key can list MCP tools only when that action is included. Manage settings is unavailable to keys.",
+    "expected": "Use MCP is selectable under Business operations. With the required role permissions, the saved key can list MCP tools only when that action is included. Manage settings is a separate high-risk operation that Use MCP does not include.",
     "permission": true
   },
   {

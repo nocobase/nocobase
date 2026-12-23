@@ -28,8 +28,6 @@ const pagesEsES: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'Se requiere iniciar sesión para gestionar las tareas de correo.',
       title: 'Buzones',
       actions: {
         read: 'Ver',
@@ -38,8 +36,6 @@ const pagesEsES: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Se requiere iniciar sesión para cambiar la configuración de los buzones.',
       title: 'Configuración de buzones',
       actions: {
         manage: 'Cambiar proveedores y ajustes de ejecución',

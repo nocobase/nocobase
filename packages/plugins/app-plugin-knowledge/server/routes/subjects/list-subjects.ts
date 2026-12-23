@@ -26,7 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeListSubjectsRoute(
-  { knowledge, viewer, spaceOf }: KnowledgeRouteContext,
+  { knowledge, viewer, spaceOf, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -38,6 +38,7 @@ export function knowledgeListSubjectsRoute(
       tags,
       summary: 'Search the subjects access can be granted to',
       operationId: 'knowledgeListSubjects',
+      ...readSecurity,
       description:
         'For someone who manages the space: the best `pageSize` matches of each subject type (or of `type`), and the types in `meta`. A search has no next page.',
       responses: {
@@ -47,6 +48,7 @@ export function knowledgeListSubjectsRoute(
         404: spaceNotFound,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb subject list',
         flags: { scopeId: OWNER_FLAG, pageSize: { name: 'limit' } },
         columns: ['type', 'id', 'label', 'hint'],
@@ -73,7 +75,10 @@ export function knowledgeListSubjectsRoute(
 
 const knowledgeListSubjects: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'manage',
+    );
     return knowledgeListSubjectsRoute(context, authenticate);
   });
 

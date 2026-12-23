@@ -11,7 +11,6 @@ const settings = {
     'Delete “{{name}}”? Members will lose the permissions granted by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
-  ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
   chooseRecords: 'Select specific records',
   recordsRequired: 'Select at least one record.',
@@ -150,7 +149,8 @@ const settings = {
       step: 'The key',
       disabled: 'This key is disabled: every request made with it is refused.',
       expired: 'This key has expired: every request made with it is refused.',
-      unbounded: 'The key does whatever its holder’s roles allow.',
+      unbounded:
+        'The key does what its holder’s roles allow, except page access.',
       bounded:
         'Operations the key allows: {{count}}. It reaches only what its holder’s roles and the data rules also allow.',
       personless:
@@ -507,7 +507,7 @@ const settings = {
     hiddenSummary:
       'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
     hiddenPagesOnly:
-      'API keys cannot hold page access, so page permissions are hidden.',
+      'API keys cannot hold page access, so page permissions are hidden. Sensitive and high-risk operations are never selected for you: turn on each one the key needs.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -534,7 +534,8 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint: 'Turns on every operation except high-risk ones',
+    quickAllHint:
+      'Turns on every operation except sensitive and high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
       'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',

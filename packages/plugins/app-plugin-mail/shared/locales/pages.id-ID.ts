@@ -28,7 +28,6 @@ const pagesIdID: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired: 'Pengelolaan tugas email memerlukan sesi masuk.',
       title: 'Kotak surat',
       actions: {
         read: 'Lihat',
@@ -37,8 +36,6 @@ const pagesIdID: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Mengubah konfigurasi kotak surat memerlukan sesi masuk.',
       title: 'Konfigurasi kotak surat',
       actions: {
         manage: 'Ubah penyedia dan pengaturan runtime',

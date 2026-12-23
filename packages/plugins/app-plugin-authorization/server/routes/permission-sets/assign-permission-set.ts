@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -62,10 +64,12 @@ const authorizationAssignPermissionSet: AppApiRouteContribution<AppPluginApplica
       }),
       roleGuard('assign'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/assign' }),
         tags,
         summary: 'Assign a Permission Set to a subject',
         operationId: 'authorizationAssignPermissionSet',
-        description: `\`id\` optionally names the new assignment. A subject type the set may not be assigned to answers \`400\` with reason \`PERMISSION_SET_SUBJECT_NOT_ALLOWED\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\` and a signed-in session; API keys are refused.`,
+        description: `\`id\` optionally names the new assignment. A subject type the set may not be assigned to answers \`400\` with reason \`PERMISSION_SET_SUBJECT_NOT_ALLOWED\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\`.`,
         responses: {
           201: dataResponse(
             PermissionSetAssignmentSchema,

@@ -156,7 +156,7 @@ function: User management
   {
     "key": "users.command-access",
     "title": "A caller finds the available user management commands",
-    "expected": "The CLI lists only commands the caller can use. A scoped key with View can list users and role options through MCP, which omits invitation management and user changes.",
+    "expected": "The CLI lists only commands the caller can use. A scoped key with View can list users and role options through MCP, which offers invitation management and user changes only to a key given those actions.",
     "permission": true
   },
   {

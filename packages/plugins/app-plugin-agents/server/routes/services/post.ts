@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   modelsRoutes,
   agentsGuards,
@@ -31,9 +32,10 @@ const agentsCreateModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.post(
       '/agents/services',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       allow('agents.services', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Create a model service',
         operationId: 'agentsCreateModelService',

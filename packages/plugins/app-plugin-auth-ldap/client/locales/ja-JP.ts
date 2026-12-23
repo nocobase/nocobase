@@ -124,8 +124,6 @@ const jaJP: AuthLdapResource = {
   permissions: {
     directory: 'LDAP ディレクトリ',
     testConnection: '接続テスト',
-    humanOnly:
-      'このテストはディレクトリのサービスアカウントをバインドするため、実行できるのは人のみです。',
   },
   audit: {
     operations: {

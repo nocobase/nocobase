@@ -73,6 +73,7 @@ export class ApprovalDocuments {
       authorization: viewer.authorization,
       timeZone: viewer.timeZone,
       ...(admin ? { admin: true } : {}),
+      ...(viewer.viaAgent ? { viaAgent: true } : {}),
       ...(viewer.locale ? { locale: viewer.locale } : {}),
     };
   }

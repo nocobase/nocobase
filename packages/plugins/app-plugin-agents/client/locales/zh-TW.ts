@@ -26,7 +26,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: '跟隨目前使用者（僅業務操作）',
         description:
-          '動態跟隨目前對話使用者的業務權限（不包含系統設定與僅限人工操作）；新增業務模組無需逐一修改 Agent。',
+          '動態跟隨目前對話使用者的業務權限（不包含系統設定與高風險操作）；新增業務模組無需逐一修改 Agent。',
       },
       custom: {
         title: '自訂範圍',
@@ -2441,12 +2441,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     actions: {
       read: '檢視',
       manage: '管理',
-    },
-    humanOnly: {
-      servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
-      cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
-      mcpManage:
-        '修改 MCP 存取的開放範圍需要登入使用者本人操作，API 金鑰無法執行。',
     },
     keyScopes: {
       agents: {

@@ -12,7 +12,11 @@ import type {
 import type { Agent } from '../../shared/agents.js';
 import type { Agents } from '../composition.js';
 import { findAgent } from '../core/agents/index.js';
-import type { CallerIdentity } from '../core/callers/index.js';
+import {
+  isReadingAction,
+  type CallerGate,
+  type CallerIdentity,
+} from '../core/callers/index.js';
 import type { RunTokenIdentity } from '../core/runs/index.js';
 import { toApiError } from '../kernel/http.js';
 import { SECURITY_SCHEMES } from '../route-support/openapi.js';
@@ -70,6 +74,42 @@ export function runIdentityOf(
     displayName: agent.name,
     run,
     agent,
+  };
+}
+
+/** Adds the actions a credential was given (`IssuedCredential.actions`): a sub-run only reads. */
+export function withGrantedActions(
+  resolve: CredentialResolver,
+  gate: Pick<CallerGate, 'allowed'>,
+): CredentialResolver {
+  return async (headers) => {
+    const credential = await resolve(headers);
+    if (!credential) return undefined;
+    let granted: Promise<ReadonlySet<string>> | undefined;
+    return {
+      ...credential,
+      actions: () =>
+        (granted ??= (async () => {
+          const run =
+            credential.type === RUN_CREDENTIAL
+              ? (credential.data as RunCredentialData)
+              : undefined;
+          const agent = run
+            ? run.agent
+            : (credential.data as OnlineAgentCredentialData | undefined)?.agent;
+          const actions = await gate.allowed({
+            ...(run
+              ? { kind: 'run', run: run.run }
+              : { kind: 'user', onlineAgent: true }),
+            userId: credential.userId,
+            displayName: agent?.name ?? '',
+            ...(agent ? { agent } : {}),
+          });
+          return run?.run.run.parentRunId
+            ? new Set([...actions].filter(isReadingAction))
+            : actions;
+        })()),
+    };
   };
 }
 

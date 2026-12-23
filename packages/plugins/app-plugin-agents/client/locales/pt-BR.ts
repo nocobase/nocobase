@@ -29,7 +29,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Seguir usuário atual (somente operações de negócio)',
         description:
-          'Acompanha dinamicamente as permissões de negócio do usuário ativo (exclui configurações do sistema e ações exclusivas de pessoas). Novos módulos funcionam automaticamente.',
+          'Acompanha dinamicamente as permissões de negócio do usuário ativo (exclui configurações do sistema e ações de alto risco). Novos módulos funcionam automaticamente.',
       },
       custom: {
         title: 'Escopo personalizado',
@@ -2556,14 +2556,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Visualizar',
       manage: 'Gerenciar',
-    },
-    humanOnly: {
-      servicesManage:
-        'Gerenciar serviços de modelos grava chaves de provedores; só uma pessoa pode fazer isso.',
-      cliUse:
-        'A instalação da CLI da aplicação requer uma pessoa autenticada; chaves de API não podem emitir tokens de download.',
-      mcpManage:
-        'Alterar o que o servidor MCP expõe exige uma pessoa conectada; chaves de API não podem fazer isso.',
     },
     keyScopes: {
       agents: {

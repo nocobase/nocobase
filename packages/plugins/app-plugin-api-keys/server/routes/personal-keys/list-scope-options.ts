@@ -4,9 +4,11 @@ import {
   scopedApiKeysToken,
   KeyScopeOptionsSchema,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  identity,
+  keyManagementSecurity,
+  personalKeyGuards,
   tags,
-  signInOnly,
+  personalKeyAccess,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -26,14 +28,18 @@ const apiKeysListScopeOptions: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/scopeOptions',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List what a scoped key may be limited to',
         operationId: 'apiKeysListScopeOptions',
         deprecated: true,
-        ...cliRoute({ command: 'api-key scope-options' }),
-        description: `Deprecated: read \`GET /api/apiKeys/grantable\`. ${signInOnly}`,
+        ...cliRoute({
+          identities: ['person'],
+          command: 'api-key scope-options',
+        }),
+        description: `Deprecated: read \`GET /api/apiKeys/grantable\`. ${personalKeyAccess}`,
         responses: {
           200: dataResponse(KeyScopeOptionsSchema),
           ...apiErrorResponses,
@@ -42,7 +48,10 @@ const apiKeysListScopeOptions: AppApiRouteContribution<AppPluginApplication> =
       async (context) =>
         context.json({
           data: {
-            ...(await keys.scopeOptions(userId(context))),
+            ...(await keys.scopeOptions(
+              userId(context),
+              await identity(context, keys),
+            )),
             mayCreate: await keys.mayCreateOwn(userId(context)),
           },
         }),

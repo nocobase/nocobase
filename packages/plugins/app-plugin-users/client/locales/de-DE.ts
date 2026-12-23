@@ -271,10 +271,6 @@ const deDE: LocaleResource<typeof enUS> = {
     send: 'Einladungen senden',
     title: 'Einladungen ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Nur angemeldete Personen können Konten ändern. API-Schlüssel können das Benutzerverzeichnis nur mit ausdrücklicher Berechtigung lesen.',
-  },
   page: {
     roles: 'Rollen',
     loading: 'Wird geladen',

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTION_RISKS,
   BUSINESS_KEYS,
-  HUMAN_ONLY_KEYS,
   PAGES,
   RESOURCE_TYPE,
 } from '../../shared/access.js';
@@ -27,7 +26,7 @@ describe('approval business actions', () => {
     expect(PAGES).toEqual([]);
   });
 
-  it('registers each business as a resource, with the human-only reason, its risk, its former type, and a title in both locales', () => {
+  it('registers each business as a resource, with its risk, its former type, and a title in both locales', () => {
     const defined: {
       id: string;
       usedOn: { page: string; linkPage: boolean }[];
@@ -35,7 +34,7 @@ describe('approval business actions', () => {
       actions: Record<
         string,
         {
-          humanOnly?: { key: string };
+          humanOnly?: unknown;
           risk?: string;
           agentDefault?: boolean;
           requires?: string[];
@@ -57,15 +56,10 @@ describe('approval business actions', () => {
       expect(usedOn).toEqual([{ page: 'approvals-admin', linkPage: false }]);
     }
     for (const { key, business, action } of BUSINESS_KEYS) {
-      const local = business.slice(business.indexOf('.') + 1);
       const registeredAction = defined.find(({ id }) => id === business)
         ?.actions[action];
       expect(registeredAction).toBeDefined();
-      expect(registeredAction?.humanOnly?.key).toBe(
-        HUMAN_ONLY_KEYS.includes(key)
-          ? `access.businesses.${local}.actions.${action}.humanOnly`
-          : undefined,
-      );
+      expect(registeredAction?.humanOnly).toBeUndefined();
       expect(registeredAction?.risk).toBe(ACTION_RISKS[key]);
       expect(registeredAction?.agentDefault).toBeUndefined();
     }
@@ -83,23 +77,15 @@ describe('approval business actions', () => {
         key: 'access.businesses.flows.actions.manage.description',
       },
     });
-    expect(flowActions?.['manage']?.humanOnly).toBeUndefined();
     const documentActions = defined.find(
       ({ id }) => id === 'approvalFlows.documents',
     )?.actions;
     expect(documentActions?.['view']?.requires).toBeUndefined();
-    // Managing approvals is the community's one administrator permission; a person decides it, never an agent.
+    // Managing approvals is the community's one administrator permission; a key or an agent has to be ticked for it.
     expect(documentActions?.['manage']).toMatchObject({
       requires: ['view'],
       risk: 'sensitive',
-      humanOnly: {
-        key: 'access.businesses.documents.actions.manage.humanOnly',
-      },
     });
-    // What a person alone decides is never turned on without a confirmation.
-    for (const key of HUMAN_ONLY_KEYS) {
-      expect(ACTION_RISKS[key]).toBeDefined();
-    }
     for (const { business, action } of BUSINESS_KEYS) {
       const local = business.slice(business.indexOf('.') + 1) as
         'flows' | 'documents';
@@ -173,23 +159,19 @@ describe('approval business actions', () => {
     expect(zhCN.access.retainedAction).toBeTruthy();
   });
 
-  it('refuses a scoped API key what agents may do but keys may not', async () => {
-    const context = (keyScope?: object) =>
-      ({
-        get: (name: string) =>
-          name === 'authz'
-            ? { identity: { keyScope }, can: async () => true }
-            : undefined,
-      }) as never;
-    for (const key of [
-      'approvalFlows.flows/configure',
-      'approvalFlows.flows/manage',
-    ]) {
-      expect(await holds(context(), key)).toBe(true);
-      expect(await holds(context({ keyId: 'scoped' }), key)).toBe(false);
-    }
-    expect(
-      await holds(context({ keyId: 'scoped' }), 'approvalFlows.flows/view'),
-    ).toBe(true);
+  it('holds a scoped API key to the actions it was given, whatever their risk', async () => {
+    const given = 'delete';
+    const context = {
+      get: (name: string) =>
+        name === 'authz'
+          ? {
+              identity: { keyScope: { keyId: 'scoped' } },
+              can: async ({ action }: { action: string }) => action === given,
+            }
+          : undefined,
+    } as never;
+    expect(await holds(context, 'approvalFlows.flows/delete')).toBe(true);
+    expect(await holds(context, 'approvalFlows.flows/manage')).toBe(false);
+    expect(await holds(context, 'approvalFlows.documents/manage')).toBe(false);
   });
 });

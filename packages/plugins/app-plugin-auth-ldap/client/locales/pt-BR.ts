@@ -125,8 +125,6 @@ const ptBR: AuthLdapResource = {
   permissions: {
     directory: 'Diretório LDAP',
     testConnection: 'Testar a conexão',
-    humanOnly:
-      'O teste faz bind da conta de serviço do diretório; somente uma pessoa pode executá-lo.',
   },
   audit: {
     operations: {

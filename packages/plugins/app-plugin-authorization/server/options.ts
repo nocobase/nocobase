@@ -515,13 +515,7 @@ export function grantableAuthorizationOptions(
         const actions = held.get(key);
         const named = extra.get(key);
         const kept = resource.actions.filter(
-          (action) =>
-            actions?.has(action.name) ||
-            named?.has(action.name) ||
-            (resource.type === 'resource' &&
-              resource.id === 'users' &&
-              actions?.has('view') &&
-              !!action.humanOnly),
+          (action) => actions?.has(action.name) || named?.has(action.name),
         );
         if (!kept.length) return [];
         const dataScopes = resource.dataScopes
