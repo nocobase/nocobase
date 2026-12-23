@@ -80,7 +80,11 @@ import {
   startPath,
   tasksPath,
 } from '../../paths.js';
-import { DOCUMENT_QUERY_KEY, MINE_QUERY_KEY } from './shared.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from './shared.js';
 
 const FINAL_START_ERRORS = new Set([
   'APPROVAL_DISABLED',
@@ -397,6 +401,8 @@ function StartFormBody({
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY }),
+      // A draft a plugin asked for is listed under «Waiting for me».
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
     ]);
   };

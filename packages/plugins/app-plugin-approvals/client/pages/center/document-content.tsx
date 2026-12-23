@@ -314,12 +314,17 @@ function DocumentPage({ id }: { id: string }): ReactElement {
   );
 }
 
-/** Who sent the document back, and why (the main card of a returned document). */
+/** The step the round got to last: where a returned document came back from. */
+const lastReached = (document: ApprovalDocument) =>
+  document.run?.nodes.filter((node) => node.status !== 'todo').at(-1);
+
+/**
+ * Who sent the document back, and why (the main card of a returned document). Somebody at an earlier step may have
+ * returned it to another step of the same round, so only the last step's tasks count; a plugin's step has none.
+ */
 function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
-  const returned = (document.run?.nodes ?? [])
-    .flatMap((node) => node.tasks)
-    .filter((task) => task.status === 'returned');
-  return returned
+  return (lastReached(document)?.tasks ?? [])
+    .filter((task) => task.status === 'returned')
     .sort((a, b) => (a.actedAt ?? '').localeCompare(b.actedAt ?? ''))
     .at(-1);
 }
@@ -1413,13 +1418,11 @@ function Outcome({
         </AlertDescription>
       </Alert>
     );
-  // An extension's step sends a document back without anybody's task; what it came to is the reason.
-  const node = returned
-    ? undefined
-    : document.run?.nodes.filter((item) => item.status === 'done').at(-1);
-  const caption =
-    node && nodeTypes.find((item) => item.type === node.type)?.step?.(node);
-  if (document.status === 'returned')
+  if (document.status === 'returned') {
+    // An extension's step sends a document back without anybody's task; what it came to is the reason.
+    const node = returned ? undefined : lastReached(document);
+    const plugin = node && nodeTypes.find((item) => item.type === node.type);
+    const caption = node && plugin?.step?.(node);
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
         <CornerUpLeft aria-hidden />
@@ -1427,16 +1430,18 @@ function Outcome({
           {t('center.detail.returnedBy', {
             name:
               returned?.assignee?.nickname ??
-              (caption && node.name ? node.name : t('center.flow.system')),
+              (plugin && (node.name || plugin.name)) ??
+              t('center.flow.system'),
             comment: returned?.comment ?? caption ?? '',
           })}
-          {returned?.actedAt || caption
+          {returned?.actedAt || plugin
             ? t('center.flow.separator') +
               formatTime(returned?.actedAt ?? document.run?.endedAt).text
             : ''}
         </AlertDescription>
       </Alert>
     );
+  }
   if (['draft', 'running'].includes(document.status)) return null;
   const approved = document.status === 'approved';
   return (

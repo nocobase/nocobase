@@ -348,8 +348,8 @@ export interface ApprovalClientSlots {
   readonly adminFlowsRowActions: readonly ComponentType<AdminFlowsRowActionProps>[];
   readonly adminDocumentsActions: readonly ComponentType<AdminDocumentsActionProps>[];
   /**
-   * The list's dialog for deleting an approval; one dialog shows, so the last extension's applies. It falls back to
-   * `DeleteApprovalDialog` when nothing of its own stands in the way.
+   * The dialog for deleting an approval, on the list and the version page; one dialog shows, so the last extension's
+   * applies. It falls back to `DeleteApprovalDialog` when nothing of its own stands in the way.
    */
   readonly deleteDialog?: ComponentType<
     import('../designer/delete-dialog.js').DeleteApprovalDialogProps

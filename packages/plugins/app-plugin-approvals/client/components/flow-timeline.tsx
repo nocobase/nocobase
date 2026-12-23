@@ -250,7 +250,12 @@ function eventRow(
       last,
       ...(last && event.runId === document.run?.id
         ? {
-            node: document.run.nodes.find((node) => node.key === event.nodeKey),
+            // A step returned to earlier and reached again has a node per visit; the last event is of the latest.
+            node: document.run.nodes
+              .filter(
+                (node) => node.key === event.nodeKey && node.status !== 'todo',
+              )
+              .at(-1),
           }
         : {}),
     });

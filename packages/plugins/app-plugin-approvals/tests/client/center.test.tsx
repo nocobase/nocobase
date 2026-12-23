@@ -46,7 +46,10 @@ import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
 import { COUNTS_QUERY_KEY } from '../../client/hooks/use-task-counts.js';
 import { CENTER_BOXES, CENTER_ROUTE_ID } from '../../client/paths.js';
-import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import { document, summary, task } from './center-fixtures.js';
@@ -2622,10 +2625,20 @@ it('restarts polling for each new batch of pending hooks on the same document', 
 });
 
 describe('plugin steps and drafts', () => {
+  const linked: ApprovalClientSlots['nodeTypes'][number] = {
+    type: 'linked',
+    icon: Link,
+    name: 'Linked approval',
+    description: '',
+    defaultConfig: () => ({}),
+    summary: () => null,
+    Settings: () => null,
+  };
   const pages = (
     slots: Partial<ApprovalClientSlots>,
     answer: (call: ApiCall) => unknown,
-  ) => open('/approvals/7', answer, undefined, undefined, slots);
+    onQueryClient?: (client: QueryClient) => void,
+  ) => open('/approvals/7', answer, onQueryClient, undefined, slots);
 
   it('lets a plugin write the rows of its step and hide an event another row covers', async () => {
     const base = document();
@@ -2644,13 +2657,7 @@ describe('plugin steps and drafts', () => {
       {
         nodeTypes: [
           {
-            type: 'linked',
-            icon: Link,
-            name: 'Linked approval',
-            description: '',
-            defaultConfig: () => ({}),
-            summary: () => null,
-            Settings: () => null,
+            ...linked,
             timelineRow: ({ event: shown, last, node }) => {
               entries.push(
                 [shown?.id ?? 'waiting', last, node?.key ?? '-'].join(' '),
@@ -2710,13 +2717,7 @@ describe('plugin steps and drafts', () => {
       {
         nodeTypes: [
           {
-            type: 'linked',
-            icon: Link,
-            name: 'Linked approval',
-            description: '',
-            defaultConfig: () => ({}),
-            summary: () => null,
-            Settings: () => null,
+            ...linked,
             step: () => 'Order rejected',
           },
         ],
@@ -2748,8 +2749,153 @@ describe('plugin steps and drafts', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the latest visit of a plugin step the round went through twice', async () => {
+    const base = document();
+    const seal = (status: string, child?: string) => ({
+      key: 'seal',
+      name: 'Seal',
+      type: 'linked',
+      status,
+      tasks: [],
+      ...(child ? { pluginView: child } : {}),
+    });
+    const lead = {
+      ...base.run!.nodes[0],
+      status: 'done',
+      tasks: [{ ...task(), status: 'returned', comment: 'Seal again' }],
+    };
+    const event = (id: string, outcome?: string) => ({
+      id,
+      runId: base.run!.id,
+      runSeq: base.run!.seq,
+      action: 'extension',
+      nodeKey: 'seal',
+      nodeName: 'Seal',
+      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      at: `2026-12-01T00:00:0${id}Z`,
+    });
+    const firstVisit = [event('1'), event('2', 'approved')];
+    let shown = {
+      nodes: [seal('done', 'Child 1'), lead, seal('active', 'Child 2')],
+      events: [...firstVisit, event('3')],
+    };
+    let client: QueryClient | undefined;
+    await open(
+      '/approvals/7',
+      (call) => {
+        if (call.path.endsWith('/events'))
+          return { data: shown.events, meta: {} };
+        if (call.path.endsWith('/documents/7'))
+          return {
+            data: { ...base, run: { ...base.run!, nodes: shown.nodes } },
+          };
+        return { data: [], meta: {} };
+      },
+      (value) => {
+        client = value;
+      },
+      undefined,
+      {
+        nodeTypes: [
+          {
+            ...linked,
+            timelineRow: ({ event: recorded, node }) =>
+              recorded && node?.status === 'active'
+                ? null
+                : {
+                    sub: (
+                      <i>
+                        Row {recorded?.id ?? 'waiting'}:{' '}
+                        {String(node?.pluginView ?? 'none')}
+                      </i>
+                    ),
+                  },
+          },
+        ],
+      },
+    );
+    const rows = () =>
+      screen.queryAllByText(/^Row /).map((row) => row.textContent);
+    const reload = async (next: typeof shown) => {
+      shown = next;
+      await act(() =>
+        client!.invalidateQueries({ queryKey: DOCUMENT_QUERY_KEY }),
+      );
+    };
+    // Waiting again: the arrival is left to the waiting row, and neither shows the first visit.
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        'Row 1: none',
+        'Row 2: none',
+        'Row waiting: Child 2',
+      ]),
+    );
+    await reload({
+      nodes: [seal('done', 'Child 1'), lead, seal('done', 'Child 2')],
+      events: [...firstVisit, event('3'), event('4', 'approved')],
+    });
+    await waitFor(() => expect(rows().at(-1)).toBe('Row 4: Child 2'));
+    // Back at an earlier step, with the plugin step ahead again: its last result stays its own.
+    await reload({
+      nodes: [
+        seal('done', 'Child 1'),
+        { ...lead, status: 'active', tasks: [] },
+        seal('todo'),
+      ],
+      events: firstVisit,
+    });
+    await waitFor(() =>
+      expect(rows()).toEqual(['Row 1: none', 'Row 2: Child 1']),
+    );
+  });
+
+  it.each([
+    ['its own name', 'Seal', 'Seal'],
+    ['its type without one', '', 'Linked approval'],
+  ])(
+    'names the plugin step that returned a document by %s, not somebody who returned it to a step before',
+    async (_, name, shown) => {
+      const base = document();
+      const lead = base.run!.nodes[0];
+      const returned = document({
+        status: 'returned',
+        myTasks: [],
+        run: {
+          ...base.run!,
+          nodes: [
+            {
+              ...lead,
+              status: 'stopped',
+              tasks: [
+                {
+                  ...task(),
+                  status: 'returned',
+                  comment: 'Check again',
+                  actedAt: '2026-12-01T00:00:00Z',
+                },
+              ],
+            },
+            { ...lead, status: 'done', tasks: [] },
+            { key: 'seal', name, type: 'linked', status: 'done', tasks: [] },
+          ],
+        },
+      });
+      await pages(
+        { nodeTypes: [{ ...linked, step: () => 'Order rejected' }] },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? { data: returned }
+            : { data: [], meta: {} },
+      );
+      const banner = (await screen.findByText(/returned it:/)).textContent;
+      expect(banner).toContain(`${shown} returned it: Order rejected`);
+      expect(banner).not.toContain('Check again');
+    },
+  );
+
   it("asks before discarding a plugin's draft, with what extensions say it causes", async () => {
     const calls: ApiCall[] = [];
+    let client: QueryClient | undefined;
     await pages(
       {
         confirmations: [
@@ -2789,14 +2935,23 @@ describe('plugin steps and drafts', () => {
           };
         return { data: [] };
       },
+      (value) => {
+        client = value;
+      },
     );
     expect(await screen.findByText('To submit')).toBeInTheDocument();
+    // A list of tasks read before, which showed this draft.
+    const list = [...TASKS_QUERY_KEY, 'read before'];
+    client!.setQueryData(list, {});
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('discardDraft stops the order of #7');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     await waitFor(() =>
       expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
+    );
+    await waitFor(() =>
+      expect(client!.getQueryState(list)?.isInvalidated).toBe(true),
     );
   });
 });

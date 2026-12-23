@@ -320,6 +320,40 @@ async function open(
 }
 
 describe('community version page', () => {
+  it('opens the dialog an extension deletes an approval with', async () => {
+    function WithDeleteDialog(): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            deleteDialog: ({ flowKey, open: shown }) =>
+              shown ? <p>{flowKey} is used by Purchase</p> : null,
+          }}
+        >
+          <Routes>
+            <Route
+              element={<VersionPage />}
+              path='/settings/approvals/flows/:key/:version?/:tab?'
+            />
+          </Routes>
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    await open(
+      '/settings/approvals/flows/trip/1/flow',
+      { flows: ['view', 'manage', 'configure', 'delete'], calls: [] },
+      <WithDeleteDialog />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Business trip/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Delete approval' }),
+    );
+    expect(await screen.findByText('trip is used by Purchase')).toBeVisible();
+  });
+
   it('draws the flow read-only with its branches, and shows the settings of the node chosen in the designer’s panel', async () => {
     await open('/settings/approvals/flows/trip/1/flow', {
       flows: ['view', 'manage', 'configure'],
