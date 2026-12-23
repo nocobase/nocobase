@@ -6,7 +6,7 @@ Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It valid
 
 In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows.
+A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows. Pro adds local `simulate`, `diff`, `status`, `pull` and `push` in development. Use [the deployment procedure](delivery.md) to verify the archive.
 
 ## Before you start
 
