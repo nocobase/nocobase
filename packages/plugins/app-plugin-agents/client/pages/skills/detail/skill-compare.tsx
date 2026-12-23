@@ -5,7 +5,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
-import { formatBytes, type SkillFileEntry } from '../../../../shared/skills.js';
+import {
+  formatBytes,
+  parseSkillMarkdown,
+  type SkillFileEntry,
+} from '../../../../shared/skills.js';
 import { AgLoadError } from '../../../components/ag-states.js';
 import { DiffBlock } from '../../../components/diff-block.js';
 import {
@@ -20,7 +24,6 @@ import { Skeleton } from '../../../components/ui/skeleton.js';
 
 export interface ComparedSkill {
   readonly name: string;
-  readonly description: string;
   readonly content: string;
   readonly files: readonly SkillFileEntry[];
 }
@@ -31,16 +34,21 @@ interface FileMarks {
   readonly executable: string;
 }
 
-/** One file per entry: SKILL.md (with the name and description above it) first, then the files by path. */
+/**
+ * One file per entry: SKILL.md first, then the files by path. An older version is read under the skill's current name;
+ * the name it had is written above it, so that a rename shows.
+ */
 function documents(
-  name: string,
-  description: string,
-  content: string,
-  files: readonly SkillFileEntry[],
+  { name, content, files }: ComparedSkill,
   marks: FileMarks,
 ): Map<string, string> {
   const result = new Map<string, string>([
-    ['SKILL.md', `name: ${name}\ndescription: ${description}\n\n${content}`],
+    [
+      'SKILL.md',
+      parseSkillMarkdown(content).frontMatter.name === name
+        ? content
+        : `name: ${name}\n\n${content}`,
+    ],
   ]);
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path)))
     result.set(
@@ -77,10 +85,8 @@ export function SkillCompareDialog({
     binary: (size, hash) => t('skills.versions.binaryFile', { size, hash }),
     executable: t('skills.versions.executableFile'),
   };
-  const documentsOf = (skill: ComparedSkill) =>
-    documents(skill.name, skill.description, skill.content, skill.files, marks);
-  const old = before ? documentsOf(before) : null;
-  const now = after ? documentsOf(after) : null;
+  const old = before ? documents(before, marks) : null;
+  const now = after ? documents(after, marks) : null;
   return (
     <Dialog
       open={open}
@@ -117,7 +123,10 @@ export function SkillCompareDialog({
                       </span>
                     )}
                   </h3>
-                  {changed ? <DiffBlock before={was} after={is} /> : null}
+                  {changed ? (
+                    // The dialog scrolls; a second scroll area would hide changes below its fold.
+                    <DiffBlock before={was} after={is} className='max-h-none' />
+                  ) : null}
                 </section>
               );
             })}
