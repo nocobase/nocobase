@@ -25,7 +25,7 @@
 
 NocoBase là nền móng mã nguồn mở để xây dựng phần mềm doanh nghiệp với AI. Tích hợp sẵn hơn 30 tính năng doanh nghiệp như xác thực, phân quyền, cơ cấu tổ chức và phê duyệt, giúp coding agent phát triển trực tiếp trên các mô-đun đã được kiểm chứng để bàn giao nhanh hơn và vận hành đáng tin cậy hơn.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Trang chủ](https://www.nocobase.com/vi-VN/) · [Tính năng](https://www.nocobase.com/vi-VN/features/) · [Tài liệu](https://docs.nocobase.com/) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [NocoBase Studio](https://www.nocobase.com/vi-VN/studio/) · [Ứng dụng mã nguồn mở](https://www.nocobase.com/vi-VN/solutions/) · [Phiên bản & Giá](https://www.nocobase.com/vi-VN/pricing/) · [Cộng đồng](https://forum.nocobase.com/)
 

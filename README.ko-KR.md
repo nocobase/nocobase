@@ -25,7 +25,7 @@
 
 NocoBase는 AI로 업무 시스템을 개발하는 오픈 소스 기반입니다. 인증, 권한, 조직 관리, 결재 등 30개 이상의 기업용 공통 기능을 기본으로 갖추고 있어, 코딩 에이전트가 검증된 모듈 위에서 비즈니스 로직에 집중하며 더 빠르고 안정적으로 시스템을 구축할 수 있습니다.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [웹사이트](https://www.nocobase.com/ko-KR/) · [전체 기능](https://www.nocobase.com/ko-KR/features/) · [문서](https://docs.nocobase.com/) · [빠른 시작](#빠른-시작) · [NocoBase Studio](https://www.nocobase.com/ko-KR/studio/) · [오픈 소스 앱](https://www.nocobase.com/ko-KR/solutions/) · [에디션과 가격](https://www.nocobase.com/ko-KR/pricing/) · [커뮤니티](https://forum.nocobase.com/)
 

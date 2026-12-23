@@ -25,7 +25,7 @@
 
 NocoBase は、AI で業務システムを開発するためのオープンソース基盤です。認証、権限管理、組織管理、承認など 30 以上の企業向け共通機能をあらかじめ備えており、コーディングエージェントが検証済みモジュールの上で業務ロジックに集中できるため、開発が速く、信頼性の高いシステムに仕上がります。
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [公式サイト](https://www.nocobase.com/ja-JP/) · [機能一覧](https://www.nocobase.com/ja-JP/features/) · [ドキュメント](https://docs.nocobase.com/ja-JP/) · [クイックスタート](#クイックスタート) · [NocoBase Studio](https://www.nocobase.com/ja-JP/studio/) · [オープンソースアプリ](https://www.nocobase.com/ja-JP/solutions/) · [エディションと価格](https://www.nocobase.com/ja-JP/pricing/) · [コミュニティ](https://forum.nocobase.com/)
 

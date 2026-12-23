@@ -25,7 +25,7 @@
 
 NocoBase es la base de código abierto para crear software empresarial con IA. Incluye más de 30 funciones empresariales listas para usar —como autenticación, permisos, organización y aprobaciones— para que los agentes de programación construyan sobre módulos probados y entreguen más rápido y con mayor fiabilidad.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Sitio web](https://www.nocobase.com/es-ES/) · [Funciones](https://www.nocobase.com/es-ES/features/) · [Documentación](https://docs.nocobase.com/) · [Inicio rápido](#inicio-rápido) · [NocoBase Studio](https://www.nocobase.com/es-ES/studio/) · [Apps open source](https://www.nocobase.com/es-ES/solutions/) · [Ediciones y precios](https://www.nocobase.com/es-ES/pricing/) · [Comunidad](https://forum.nocobase.com/)
 
