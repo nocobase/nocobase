@@ -419,15 +419,19 @@ export async function taskGroups(
     }))
     started.set(row.approvalKey, 0);
 
+  const keys = new Set(
+    [pending, done, cc, started, unassigned].flatMap((counts) =>
+      counts ? [...counts.keys()] : [],
+    ),
+  );
+  const models = await ctx.currentModels(keys);
   const names = new Map<string, { name: string; icon: string }>();
-  const groups = async (
-    counts: ReadonlyMap<string, number>,
-  ): Promise<ApprovalTaskGroup[]> => {
+  const groups = (counts: ReadonlyMap<string, number>): ApprovalTaskGroup[] => {
     const result: ApprovalTaskGroup[] = [];
     for (const [approvalKey, count] of counts) {
       let named = names.get(approvalKey);
       if (!named) {
-        const model = await ctx.options.definitions.versionFor(approvalKey);
+        const model = models.get(approvalKey);
         named = model
           ? {
               name: modelText(model, model.approval.name, viewer.locale),
@@ -441,11 +445,11 @@ export async function taskGroups(
     return result.sort((a, b) => a.name.localeCompare(b.name, viewer.locale));
   };
   return {
-    pending: await groups(pending),
-    done: await groups(done),
-    cc: await groups(cc),
-    mine: await groups(started),
-    ...(unassigned ? { unassigned: await groups(unassigned) } : {}),
+    pending: groups(pending),
+    done: groups(done),
+    cc: groups(cc),
+    mine: groups(started),
+    ...(unassigned ? { unassigned: groups(unassigned) } : {}),
   };
 }
 

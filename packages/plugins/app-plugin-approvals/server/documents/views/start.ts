@@ -3,7 +3,6 @@ import { fieldViews } from '../../../shared/field-display.js';
 import { relationOptions } from '../relations.js';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
-import type { FlowRow } from '../../definitions/service.js';
 import { ApprovalFlowsError } from '../../errors.js';
 import { modelText } from '../../engine/engine.js';
 import { type RequestRow } from '../../engine/rows.js';
@@ -30,24 +29,12 @@ export async function startable(
   ctx: ViewContext,
   viewer: Viewer,
 ): Promise<ApprovalFlowCard[]> {
-  const db = ctx.db();
-  const flows = await db.repository<FlowRow>(COLLECTIONS.flows).findMany({
-    sort: (s) => s.field('key').asc(),
-  });
-  const enabled = new Set(
-    (
-      await db
-        .repository<{ key: string; enabled: boolean }>(COLLECTIONS.settings)
-        .findMany({ filter: { enabled: true } })
-    ).map((row) => row.key),
-  );
+  const models = await ctx.currentModels('enabled');
   const cards: ApprovalFlowCard[] = [];
-  for (const flow of flows) {
-    if (flow.currentVersionId === null || !enabled.has(flow.key)) continue;
-    const model = await ctx.options.definitions.versionFor(flow.key);
-    if (!model || !(await ctx.options.engine.isInitiator(model, viewer.id)))
-      continue;
-    cards.push(card(model, viewer.locale));
+  if (!models.size) return cards;
+  const canStart = await ctx.options.engine.initiatorCheck(viewer.id);
+  for (const model of models.values()) {
+    if (await canStart(model)) cards.push(card(model, viewer.locale));
   }
   return cards;
 }

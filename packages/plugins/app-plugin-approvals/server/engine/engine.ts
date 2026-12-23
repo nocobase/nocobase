@@ -262,6 +262,12 @@ export class ApprovalEngine {
     return this.ctx.data.startable(key, userId, draft?.ext?.pluginStart);
   }
 
+  public initiatorCheck(
+    userId: string,
+  ): Promise<(model: FlowModel) => Promise<boolean>> {
+    return this.ctx.data.initiatorCheck(userId);
+  }
+
   public isInitiator(model: FlowModel, userId: string): Promise<boolean> {
     return this.ctx.data.isInitiator(model, userId);
   }

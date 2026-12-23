@@ -1,3 +1,4 @@
+import { chunked } from '../../batches.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { DocumentRow, DocumentState } from '../lifecycle.js';
@@ -34,6 +35,41 @@ export class ViewContext {
 
   public db(): DatabaseConnection {
     return this.options.database.connection();
+  }
+
+  /** Groups include closed flows. Only the start page requires submissions to be enabled. */
+  public async currentModels(
+    selection: 'enabled' | ReadonlySet<string>,
+  ): Promise<Map<string, FlowModel>> {
+    const result = new Map<string, FlowModel>();
+    if (selection !== 'enabled' && !selection.size) return result;
+    const current = this.db()
+      .query.selectFrom(COLLECTIONS.flows + ' as f')
+      .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+      .where('v.state', '=', 'ready')
+      .select(['f.key as key', 'v.id as versionId']);
+    // Bound both key and version predicates on dialects with small parameter limits.
+    const batches =
+      selection === 'enabled' ? [undefined] : chunked([...selection]);
+    for (const keys of batches) {
+      const query = keys
+        ? current.where('f.key', 'in', keys)
+        : current
+            .innerJoin(COLLECTIONS.settings + ' as s', 's.key', 'f.key')
+            .where('s.enabled', '=', true)
+            .orderBy('f.key', 'asc');
+      const rows = await query.execute<{ key: string; versionId: Id }>();
+      for (const batch of chunked(rows)) {
+        const models = await this.options.definitions.models(
+          batch.map((row) => row.versionId),
+        );
+        for (const row of batch) {
+          const model = models.get(String(row.versionId));
+          if (model) result.set(row.key, model);
+        }
+      }
+    }
+    return result;
   }
 
   public async visibleDocument(
