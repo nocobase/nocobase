@@ -13,7 +13,10 @@ import type { MiddlewareHandler } from 'hono';
 import { describeRoute, type DescribeRouteOptions } from 'hono-openapi';
 import type { OpenAPIV3_1 } from 'openapi-types';
 
-import type { RepositoryApiAction } from '../repository-routes.js';
+import {
+  allowedOptions,
+  type RepositoryApiAction,
+} from '../repository-options.js';
 import type { ApiSchema } from './describe.js';
 import { convertApiSchema } from './schema.js';
 
@@ -800,27 +803,7 @@ function buildOperation(
       description: 'A filter on the aggregates of each group.',
     }),
   };
-  const accepted: Record<RepositoryApiAction, readonly string[]> = {
-    findMany: [
-      'filter',
-      'select',
-      'sort',
-      'distinct',
-      'limit',
-      'offset',
-      'cursor',
-      'direction',
-    ],
-    findOne: ['filter', 'select', 'sort'],
-    count: ['filter'],
-    aggregate: ['filter', 'aggregate'],
-    groupBy: ['by', 'filter', 'aggregate', 'having', 'sort'],
-    exists: ['filter'],
-    createOne: ['values', 'select'],
-    updateOne: ['filter', 'values', 'select', 'ifVersion'],
-    deleteOne: ['filter', 'select', 'ifVersion'],
-  };
-  for (const name of accepted[action]) properties[name] = option[name]();
+  for (const name of allowedOptions[action]) properties[name] = option[name]();
   if (['findOne', 'updateOne', 'deleteOne'].includes(action))
     required.push('filter');
   if (['createOne', 'updateOne'].includes(action)) required.push('values');

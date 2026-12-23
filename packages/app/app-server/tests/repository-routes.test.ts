@@ -342,6 +342,17 @@ describe('Repository API routes', () => {
     });
   }
 
+  it('rejects options belonging to another action before validating their values', async () => {
+    const response = await request('count', { sort: false });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        reason: 'UNSUPPORTED_REPOSITORY_OPTION',
+        message: 'Unsupported Repository option: sort.',
+      },
+    });
+  });
+
   it('executes all remote actions with builders and accepts options helpers over raw HTTP', async () => {
     const api = client();
     const orders = api.repository<Order>('salesOrders');
