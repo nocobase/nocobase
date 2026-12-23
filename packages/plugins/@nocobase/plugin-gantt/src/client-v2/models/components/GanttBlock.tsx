@@ -693,7 +693,10 @@ export const GanttBlock = observer(
     );
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-      event.preventDefault();
+      if (event.defaultPrevented || event.target !== event.currentTarget) {
+        return;
+      }
+
       let newScrollY = scrollYRef.current;
       let newScrollX = scrollXRef.current;
       let isX = true;
@@ -716,7 +719,10 @@ export const GanttBlock = observer(
         case 'ArrowRight':
           newScrollX += columnWidth;
           break;
+        default:
+          return;
       }
+      event.preventDefault();
       if (isX) {
         newScrollX = clampHorizontalScrollLeft(newScrollX, getChartMaxScrollLeft());
         syncHorizontalScroll(newScrollX);
