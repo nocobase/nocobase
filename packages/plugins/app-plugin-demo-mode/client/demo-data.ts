@@ -59,7 +59,11 @@ export function useDemoData(
         ...(body ? { json: body } : {}),
       });
       if (aliveRef.current && requestRef.current.sequence === requestId) {
-        setStatus(payload.data);
+        setStatus(
+          method === 'POST'
+            ? { ...payload.data, canManage: true }
+            : payload.data,
+        );
         setError(null);
         setLoading(false);
       }

@@ -89,6 +89,14 @@ describe('Demo Mode enabled', () => {
     expect(await names(app, 'demonotes')).toEqual(['note']);
   });
 
+  it.each(['/apiKeys', '/systemApiKeys/1/rotate', '/auth/api-key/create'])(
+    'blocks credential issuance at %s even on a writable collection',
+    async (path) => {
+      expect((await post(app, path)).status).toBe(400);
+      expect(await names(app, 'demonotes')).not.toContain('issued');
+    },
+  );
+
   it.each(['/auth/revoke-other-sessions', '/users/1/revokeSessions'])(
     'refuses %s, which ends other sessions, although the session table is allowed',
     async (path) => {

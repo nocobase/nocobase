@@ -49,6 +49,7 @@ const resource = {
       denied: 'You do not have permission to view the demo settings.',
     },
     data: {
+      viewOnly: 'View only',
       title: 'Demo data',
       state: {
         importing: 'Generating',

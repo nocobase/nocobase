@@ -265,7 +265,13 @@ describe('permission editor rules', () => {
     expect(changes).toEqual([
       { tab: 'menus', kind: 'added', label: 'CRM' },
       { tab: 'menus', kind: 'removed', label: 'Reports' },
-      { tab: 'objects', kind: 'scope', label: 'View', owner: 'Customers' },
+      {
+        tab: 'objects',
+        kind: 'scope',
+        label: 'View',
+        owner: 'Customers',
+        scopes: [{ before: 'Own', after: 'All' }],
+      },
       {
         tab: 'objects',
         kind: 'added',

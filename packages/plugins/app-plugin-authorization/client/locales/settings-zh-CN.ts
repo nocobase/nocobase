@@ -469,7 +469,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: '允许',
     removed: '移除',
     scope: '范围变更',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}：{{action}}',
+    scopeChange: '从“{{before}}”变为“{{after}}”',
+    scopeSet: '范围：{{scope}}',
+    scopeFilter: '“{{scope}}”的条件已修改',
+    scopeOf: '{{name}}：{{change}}',
     back: '返回修改',
     confirm: '确认保存',
   },
@@ -553,7 +557,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '开启除敏感和高危以外的全部操作',
     sameAsViewShort: '同查看',
     objectsHint:
-      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围。',
+      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围，并随之变化。',
     onlyEnabled: '仅显示已开启',
     sameAsView: '和查看一样（{{scope}}）',
     sameAsObjectView: '和{{object}}的查看一样（{{scope}}）',
@@ -573,9 +577,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: '开启',
     dismiss: '知道了',
     noticeScopeReset_one:
-      '查看已收窄，{{actions}}已改回和查看一样（{{view}}）。',
+      '{{actions}}已限制为查看的范围（{{view}}），之后放宽查看时不会跟着变大。',
     noticeScopeReset_other:
-      '查看已收窄，{{actions}}已改回和查看一样（{{view}}）。',
+      '{{actions}}已限制为查看的范围（{{view}}），之后放宽查看时不会跟着变大。',
     noticeAutoEnabled: '已同时开启它依赖的{{actions}}。',
     noticeStaysOff_one: '{{actions}}保持关闭。',
     noticeStaysOff_other: '{{actions}}保持关闭。',

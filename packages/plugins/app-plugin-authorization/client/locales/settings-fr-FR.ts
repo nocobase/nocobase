@@ -528,7 +528,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Autorisé',
     removed: 'Retiré',
     scope: 'Périmètre modifié',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}} : {{action}}',
+    scopeChange: 'De « {{before}} » à « {{after}} »',
+    scopeSet: 'Périmètre : {{scope}}',
+    scopeFilter: 'Conditions de « {{scope}} » modifiées',
+    scopeOf: '{{name}} : {{change}}',
     back: 'Revenir aux modifications',
     confirm: 'Confirmer et enregistrer',
   },
@@ -615,7 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Active toutes les actions, sauf les actions sensibles et à haut risque',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
-      'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',
+      'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir » et change avec lui.',
     onlyEnabled: 'Afficher uniquement les actions activées',
     sameAsView: 'Comme « Voir » ({{scope}})',
     sameAsObjectView: 'Comme « Voir » pour {{object}} ({{scope}})',
@@ -639,11 +643,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Activer',
     dismiss: 'Ignorer',
     noticeScopeReset_one:
-      '{{actions}} reprend le périmètre de « Voir » ({{view}}).',
+      '{{actions}} est maintenant limité au périmètre de « Voir » ({{view}}) et ne s’élargira pas avec « Voir ».',
     noticeScopeReset_many:
-      '{{actions}} reprennent le périmètre de « Voir » ({{view}}).',
+      '{{actions}} sont maintenant limités au périmètre de « Voir » ({{view}}) et ne s’élargiront pas avec « Voir ».',
     noticeScopeReset_other:
-      '{{actions}} reprennent le périmètre de « Voir » ({{view}}).',
+      '{{actions}} sont maintenant limités au périmètre de « Voir » ({{view}}) et ne s’élargiront pas avec « Voir ».',
     noticeAutoEnabled: 'Également activé, car nécessaire : {{actions}}.',
     noticeStaysOff_one: '{{actions}} reste désactivée.',
     noticeStaysOff_many: '{{actions}} restent désactivées.',

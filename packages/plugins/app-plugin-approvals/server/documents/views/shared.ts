@@ -222,3 +222,12 @@ export interface Identity {
   readonly tasks: readonly TaskRow[];
   readonly admin: boolean;
 }
+
+/** ESCAPE '!' leaves backslashes literal. SQL Server also recognizes bracket patterns. */
+export function containsPattern(db: DatabaseConnection, text: string): string {
+  return (
+    '%' +
+    text.replace(db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&') +
+    '%'
+  );
+}

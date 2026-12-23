@@ -50,6 +50,7 @@ const resource: DemoModeResource = {
       denied: 'No tiene permiso para ver la configuración de demostración.',
     },
     data: {
+      viewOnly: 'Solo lectura',
       title: 'Datos de demostración',
       state: {
         importing: 'Generando',

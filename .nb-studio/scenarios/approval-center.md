@@ -18,7 +18,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A link naming an approval the list does not hold shows that approval's name, or Selected approval, on the filter button, never its key."
+    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters. A link naming an approval the list does not hold shows that approval's name, or Selected approval, on the filter button, never its key."
   },
   {
     "key": "approvals.clear-filters",
@@ -33,7 +33,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their requests by status under Started by me",
-    "expected": "Started by me opens on All and offers All, To revise, In progress, Drafts and Finished. A returned or withdrawn request waiting for changes is listed under To revise and All only, In progress lists only requests under review, and Drafts lists only unsubmitted drafts. To revise and Drafts show how many they list, and no number at 0. Resubmitting a returned request moves it from To revise to In progress and updates the count, and saving a draft adds one to Drafts. Choosing an approval, searching and clearing the filters keep the status, and so does a reload."
+    "expected": "Started by me opens on All and offers All, To revise, In progress, Drafts and Finished. A returned or withdrawn request waiting for changes is listed under To revise and All only, In progress lists only requests under review, and Drafts lists only unsubmitted drafts; paging through matching drafts preserves their order and total without showing another applicant’s drafts. To revise and Drafts show how many they list, and no number at 0. Resubmitting a returned request moves it from To revise to In progress and updates the count, and saving a draft adds one to Drafts. Choosing an approval, searching and clearing the filters keep the status, and so does a reload."
   },
   {
     "key": "approvals.document-keeps-list",
@@ -50,6 +50,11 @@ function: Approval requests and tasks
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
     "expected": "/approvals/new lists the approvals the person may start. Choosing one opens its form at /approvals/new/<key>, and submitting it opens the new approval's details at /approvals/<id>."
+  },
+  {
+    "key": "approvals.hook-history",
+    "title": "A person follows a pending hook in approval history",
+    "expected": "History updates automatically as each hook finishes, even after several actions on the same page. If the hook stays pending, automatic refreshes slow down and stop, and reloading the page shows its latest status."
   },
   {
     "key": "approvals.start-uncertain-reload",
@@ -85,7 +90,7 @@ function: Approval requests and tasks
   {
     "key": "approval.reject",
     "title": "An approver rejects a request",
-    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history."
+    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history. In Simplified Chinese, the approval status, built-in notification and inbox all show “已拒绝”, distinct from a return for revision."
   },
   {
     "key": "approval.return-and-resubmit",

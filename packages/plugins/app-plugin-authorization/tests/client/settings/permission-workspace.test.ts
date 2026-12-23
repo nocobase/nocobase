@@ -32,12 +32,14 @@ import {
   CUSTOM_FILTER,
   NO_SCOPE,
   applyFilter,
+  copyFollowed,
   draftFromGrants,
   filterKey,
   grantsFromDraft,
   permissionRowId,
   sameGrants,
   unconfiguredFilter,
+  withConfiguredFilters,
 } from '../../../client/settings/permissions-model.js';
 import {
   applyQuickSet,
@@ -45,6 +47,7 @@ import {
   menusUsing,
   dependentsOf,
   narrowerOptions,
+  permissionChanges,
   setActionEnabled,
   setScopeValue,
   type PermissionGrants,
@@ -471,6 +474,22 @@ const value = (
   grants: PermissionGrants,
   menus: readonly string[] = [],
 ): PermissionValue => ({ menus, grants });
+
+/** What the review lists between two drafts: object, action, and the records before and after. */
+const review = (
+  ws: Workspace,
+  before: PermissionGrants,
+  after: PermissionGrants,
+) =>
+  permissionChanges(value(before), value(after), [], ws.objects, []).flatMap(
+    (change) =>
+      (change.scopes ?? []).map((item) => [
+        change.owner,
+        change.label,
+        item.before,
+        item.after,
+      ]),
+  );
 
 describe('role permission workspace', () => {
   it('keeps page access separate from linked settings actions and their scopes', async () => {
@@ -1109,7 +1128,7 @@ describe('role permission workspace', () => {
             action: 'view',
             policy: { type: 'composite', scopes: { records: 'department' } },
           },
-          // Stored with View's own value: it follows View.
+          // Stored with View's own value: it reads as that value, not as following View.
           {
             action: 'update',
             policy: { type: 'composite', scopes: { records: 'department' } },
@@ -1136,7 +1155,7 @@ describe('role permission workspace', () => {
       menus: [menuOf(ws, 'Fixture contracts')!.id],
       grants: {
         [contract('view')]: { scopes: { records: 'department' } },
-        [contract('update')]: {},
+        [contract('update')]: { scopes: { records: 'department' } },
         [contract('approve')]: {
           scopes: { records: 'own', departments: '__preserved__' },
         },
@@ -1146,13 +1165,14 @@ describe('role permission workspace', () => {
       sameGrants(grantsFromDraft(draft, filters, original, ws), original),
     ).toBe(true);
 
-    // Narrowing View narrows its followers with it.
+    // Narrowing View narrows what follows it.
     const narrowed = grantsFromDraft(
       {
         ...draft,
         grants: {
           ...draft.grants,
           [contract('view')]: { scopes: { records: 'own' } },
+          [contract('update')]: {},
         },
       },
       filters,
@@ -1356,7 +1376,7 @@ describe('role permission workspace', () => {
         offered: narrowerOptions(contracts, grants, edit.scopes![0]!).map(
           (option) => option.value,
         ),
-        // Picking an unrelated scope keeps Edit on Same as view.
+        // An unrelated scope cannot be picked: Edit stays on Same as view.
         picked: setScopeValue(
           ws.objects,
           grants,
@@ -1369,7 +1389,7 @@ describe('role permission workspace', () => {
     // Their department and Their own filter different fields: neither is known to hold the other.
     expect(await values(selection)).toEqual({
       offered: [NO_SCOPE],
-      picked: {},
+      picked: undefined,
     });
     const nested: PermissionWorkspaceSelection = {
       business: [
@@ -1388,7 +1408,7 @@ describe('role permission workspace', () => {
       (action) => action.id === contact('update'),
     )!;
     expect(edit.scopes?.[0]?.followsView).toBe(true);
-    // Contacts View narrowed to Their own sends a wider contacts Edit back to it, whatever the contracts View is.
+    // Contacts View narrowed to Their own sets a wider contacts Edit to it, whatever the contracts View is.
     const change = setScopeValue(
       ws.objects,
       {
@@ -1400,7 +1420,9 @@ describe('role permission workspace', () => {
       'records',
       'own',
     );
-    expect(change.grants[contact('update')]?.scopes).toEqual({});
+    expect(change.grants[contact('update')]?.scopes).toEqual({
+      records: 'own',
+    });
     expect(change.notices).toHaveLength(1);
     // Saved, the contacts Edit stores the contacts View's value.
     const stored = grantsFromDraft(value(change.grants), {}, [], ws);
@@ -1432,17 +1454,17 @@ describe('role permission workspace', () => {
         (option) => option.value,
       ),
     ).toEqual([NO_SCOPE]);
-    // Saved, signing stores the contacts View's value; reloaded, it follows that View again.
+    // Saved, signing stores the contacts View's value; reloaded, it keeps that value as its own.
     const stored = grantsFromDraft(value(grants), {}, [], ws);
     expect(
       stored
         .find((grant) => grant.resource.id === 'contracts')
         ?.actions.find((entry) => entry.action === 'sign')?.policy?.scopes,
     ).toEqual({ records: 'allRecords', signers: 'department' });
-    expect(draftFromGrants(stored, ws).draft.grants[contract('sign')]).toEqual(
-      {},
-    );
-    // Narrowing the contacts View sends a wider signer scope back to following it.
+    expect(
+      draftFromGrants(stored, ws).draft.grants[contract('sign')]?.scopes,
+    ).toEqual({ records: 'allRecords', signers: 'department' });
+    // Narrowing the contacts View sets a wider signer scope to it.
     const change = setScopeValue(
       ws.objects,
       {
@@ -1454,7 +1476,21 @@ describe('role permission workspace', () => {
       'records',
       'own',
     );
-    expect(change.grants[contract('sign')]?.scopes).toEqual({});
+    expect(change.grants[contract('sign')]?.scopes).toEqual({ signers: 'own' });
+    // Widening it again does not bring the signer scope back up, while one that follows it goes along.
+    const widenContacts = (from: PermissionGrants) =>
+      setScopeValue(ws.objects, from, contact('view'), 'records', 'allRecords')
+        .grants;
+    expect(widenContacts(change.grants)[contract('sign')]?.scopes).toEqual({
+      signers: 'own',
+    });
+    expect(review(ws, change.grants, widenContacts(change.grants))).toEqual([
+      ['Contacts', 'View', 'Their own', 'All records'],
+    ]);
+    expect(review(ws, grants, widenContacts(grants))).toEqual([
+      ['Contracts', 'Sign', 'Their department', 'All records'],
+      ['Contacts', 'View', 'Their department', 'All records'],
+    ]);
     // The contacts View is a requirement of signing: turning it off asks first and turns signing off with it.
     expect(
       dependentsOf(ws.objects, grants, [contact('view')]).map(
@@ -1482,7 +1518,7 @@ describe('role permission workspace', () => {
     ).toBe('');
     expect(
       draftFromGrants(alone, ws).draft.grants[contract('sign')]?.scopes,
-    ).toEqual({ signers: NO_SCOPE });
+    ).toEqual({ records: 'own', signers: NO_SCOPE });
     // An explicit signer scope stored while the contacts View is off, by a seed or the API, is read, saved and
     // reloaded exactly as stored: opening the role never rewrites it.
     const existing: PermissionGrant[] = [
@@ -1505,6 +1541,7 @@ describe('role permission workspace', () => {
     ];
     const read = draftFromGrants(existing, ws);
     expect(read.draft.grants[contract('sign')]?.scopes).toEqual({
+      records: 'allRecords',
       signers: 'allRecords',
     });
     const signersOf = (grants: readonly PermissionGrant[]) =>
@@ -1515,7 +1552,7 @@ describe('role permission workspace', () => {
     const saved = grantsFromDraft(read.draft, read.filters, existing, ws);
     expect(saved).toEqual(existing);
     expect(draftFromGrants(saved, ws).draft.grants[contract('sign')]).toEqual({
-      scopes: { signers: 'allRecords' },
+      scopes: { records: 'allRecords', signers: 'allRecords' },
     });
     // A new action has nothing stored to keep: while that View is off it reaches no records.
     const draft = value({
@@ -1679,7 +1716,7 @@ describe('role permission workspace', () => {
       params: { filter },
     });
     const below = (amount: number) => ({ amount: { $lt: amount } });
-    // View and Edit store their own custom filters; Approve follows View; Sign stores No records of its own.
+    // View and Edit store their own custom filters; Approve stores a copy of View's; Sign stores No records of its own.
     const existing: PermissionGrant[] = [
       {
         resource: { type: 'composite', id: 'contracts' },
@@ -1721,6 +1758,7 @@ describe('role permission workspace', () => {
         ?.actions.find((entry) => entry.action === action)?.policy?.scopes;
     const read = draftFromGrants(existing, ws);
     expect(read.draft.grants[contract('approve')]?.scopes).toEqual({
+      records: CUSTOM_FILTER,
       departments: 'own',
     });
     // Saving unchanged, as when only the name changes, stores exactly what was read.
@@ -1738,6 +1776,7 @@ describe('role permission workspace', () => {
       contract('view'),
       'records',
       below(100),
+      ws,
     );
     expect(again.notices).toEqual([]);
     expect(again.value).toBe(read.draft);
@@ -1747,7 +1786,8 @@ describe('role permission workspace', () => {
         existing,
       ),
     ).toBe(true);
-    // New conditions with the same scope key: Edit's own filter cannot be shown to be inside them, so it follows View.
+    // New conditions with the same scope key: Edit's own filter cannot be shown to be inside them, so it takes a copy
+    // of them, as Approve does.
     const narrowed = applyFilter(
       ws.objects,
       read.draft,
@@ -1755,9 +1795,13 @@ describe('role permission workspace', () => {
       contract('view'),
       'records',
       below(10),
+      ws,
     );
     expect(narrowed.notices).toEqual([
-      expect.objectContaining({ kind: 'scope-reset', actions: ['Edit'] }),
+      expect.objectContaining({
+        kind: 'scope-reset',
+        actions: ['Edit', 'Approve'],
+      }),
     ]);
     const saved = grantsFromDraft(
       narrowed.value,
@@ -1788,6 +1832,227 @@ describe('role permission workspace', () => {
         'update',
       ),
     ).toEqual({ records: custom(below(50)) });
+  });
+
+  it('never widens an Edit nobody changed when View narrows and widens again across saves', async () => {
+    const { workspace: ws } = await workspace();
+    const stored = (view: string, update: string): PermissionGrant[] => [
+      {
+        resource: { type: 'composite', id: 'contracts' },
+        actions: Object.entries({ view, update }).map(([action, records]) => ({
+          action,
+          policy: { type: 'composite', scopes: { records } },
+        })),
+      },
+    ];
+    const setView = (saved: readonly PermissionGrant[], to: string) => {
+      const read = draftFromGrants(saved, ws);
+      const change = setScopeValue(
+        ws.objects,
+        read.draft.grants,
+        contract('view'),
+        'records',
+        to,
+      );
+      return {
+        ...change,
+        listed: review(ws, read.draft.grants, change.grants),
+        saved: grantsFromDraft(value(change.grants), read.filters, saved, ws),
+      };
+    };
+    // Equal to the new View: kept, silently, and still its own after the role is opened again.
+    const narrowed = setView(stored('allRecords', 'own'), 'own');
+    expect(narrowed.notices).toEqual([]);
+    expect(narrowed.listed).toEqual([
+      ['Contracts', 'View', 'All records', 'Their own'],
+    ]);
+    expect(narrowed.saved).toEqual(stored('own', 'own'));
+    const widened = setView(narrowed.saved, 'allRecords');
+    expect(widened.notices).toEqual([]);
+    expect(widened.listed).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+    ]);
+    expect(widened.saved).toEqual(stored('allRecords', 'own'));
+    // Narrower than the new View: kept.
+    expect(setView(stored('allRecords', NO_SCOPE), 'own')).toMatchObject({
+      notices: [],
+      grants: { [contract('update')]: { scopes: { records: NO_SCOPE } } },
+    });
+    // Wider: set to the new View and named, and not widened back within the same edit.
+    const capped = setView(stored('allRecords', 'allRecords'), 'own');
+    expect(capped.notices).toEqual([
+      { kind: 'scope-reset', view: 'Their own', actions: ['Edit'] },
+    ]);
+    expect(capped.listed).toEqual([
+      ['Contracts', 'View', 'All records', 'Their own'],
+      ['Contracts', 'Edit', 'All records', 'Their own'],
+    ]);
+    expect(
+      setScopeValue(
+        ws.objects,
+        capped.grants,
+        contract('view'),
+        'records',
+        'allRecords',
+      ).grants[contract('update')]?.scopes,
+    ).toEqual({ records: 'own' });
+    // A scope the catalog no longer lists is inside All records, so it is not raised to it.
+    expect(
+      setView(stored('legacy', 'legacy'), 'allRecords').grants[
+        contract('update')
+      ]?.scopes,
+    ).toEqual({ records: 'legacy' });
+  });
+
+  it('changes Edit with View only while it is on Same as view, and lists both', async () => {
+    const { workspace: ws } = await workspace();
+    const before: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'own' } },
+      [contract('update')]: { scopes: { records: 'own' } },
+    };
+    const set = (grants: PermissionGrants, action: string, to?: string) =>
+      setScopeValue(ws.objects, grants, contract(action), 'records', to).grants;
+    // Choosing Same as view reaches the same records, so by itself it is no change.
+    const following = set(before, 'update');
+    expect(following[contract('update')]?.scopes).toEqual({});
+    expect(review(ws, before, following)).toEqual([]);
+    expect(review(ws, before, set(following, 'view', 'allRecords'))).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+      ['Contracts', 'Edit', 'Their own', 'All records'],
+    ]);
+    // An action turned on now follows View and names the records it gets.
+    const enabled = setActionEnabled(
+      ws.objects,
+      { [contract('view')]: { scopes: { records: 'own' } } },
+      contract('update'),
+      true,
+    ).grants;
+    expect(
+      review(
+        ws,
+        { [contract('view')]: before[contract('view')]! },
+        set(enabled, 'view', 'allRecords'),
+      ),
+    ).toEqual([
+      ['Contracts', 'View', 'Their own', 'All records'],
+      ['Contracts', 'Edit', undefined, 'All records'],
+    ]);
+    // View on its narrowest scope: Edit can still hold that scope itself, and nothing wider.
+    const narrowest = set(before, 'view', NO_SCOPE);
+    expect(
+      set(set(narrowest, 'update'), 'update', NO_SCOPE)[contract('update')]
+        ?.scopes,
+    ).toEqual({ records: NO_SCOPE });
+    expect(set(narrowest, 'update', 'own')).toBe(narrowest);
+  });
+
+  it('copies View’s custom filter to what it limits, and lists every action a new condition reaches', async () => {
+    const { workspace: ws } = await workspace();
+    const below = (amount: number) => ({ amount: { $lt: amount } });
+    const viewKey = filterKey(contract('view'), 'records');
+    const editKey = filterKey(contract('update'), 'records');
+    const before: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'allRecords' } },
+      [contract('update')]: { scopes: { records: 'allRecords' } },
+      [contract('approve')]: { scopes: { departments: 'own' } },
+    };
+    // Without conditions yet, the filter limits nothing: Edit waits for them instead of holding an empty copy.
+    const chosen = setScopeValue(
+      withConfiguredFilters(ws.objects, {}),
+      before,
+      contract('view'),
+      'records',
+      CUSTOM_FILTER,
+    );
+    expect(chosen.notices).toEqual([]);
+    expect(chosen.grants[contract('update')]?.scopes).toEqual({
+      records: 'allRecords',
+    });
+    const applied = applyFilter(
+      ws.objects,
+      value(chosen.grants),
+      {},
+      contract('view'),
+      'records',
+      below(100),
+      ws,
+    );
+    expect(applied.notices).toEqual([
+      expect.objectContaining({ kind: 'scope-reset', actions: ['Edit'] }),
+    ]);
+    expect(applied.filters).toEqual({
+      [viewKey]: below(100),
+      [editKey]: below(100),
+    });
+    // New conditions reach Approve, which follows View; Edit keeps a copy of its own only while it is inside them.
+    const next = { ...applied.filters, [viewKey]: below(200) };
+    expect(
+      permissionChanges(
+        applied.value,
+        applied.value,
+        [],
+        ws.objects,
+        [],
+        applied.filters,
+        next,
+      ).map(({ label, scopes }) => [label, scopes?.[0]?.filterChanged]),
+    ).toEqual([
+      ['View', true],
+      ['Approve', true],
+    ]);
+    // A View changed to a filter it already has conditions for hands its own to an Edit holding another filter.
+    const own: PermissionGrants = {
+      [contract('view')]: { scopes: { records: 'allRecords' } },
+      [contract('update')]: { scopes: { records: CUSTOM_FILTER } },
+    };
+    const filters = { [viewKey]: below(100), [editKey]: below(50) };
+    const capped = setScopeValue(
+      withConfiguredFilters(ws.objects, filters),
+      own,
+      contract('view'),
+      'records',
+      CUSTOM_FILTER,
+    );
+    expect(capped.notices).toHaveLength(1);
+    expect(
+      copyFollowed(own, capped.grants, filters, ws, CUSTOM_FILTER),
+    ).toEqual({ [viewKey]: below(100), [editKey]: below(100) });
+  });
+
+  it('stores the parameters of View’s scope with an Edit set to the same scope', async () => {
+    const { workspace: ws } = await workspace();
+    const department = {
+      type: 'recordAccess',
+      key: 'department',
+      params: { depth: 2 },
+    };
+    const existing: PermissionGrant[] = [
+      {
+        resource: { type: 'composite', id: 'contracts' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { records: department } },
+          },
+          {
+            action: 'update',
+            policy: { type: 'composite', scopes: { records: '' } },
+          },
+        ],
+      },
+    ];
+    const read = draftFromGrants(existing, ws);
+    const change = setScopeValue(
+      ws.objects,
+      read.draft.grants,
+      contract('update'),
+      'records',
+      'department',
+    );
+    expect(
+      grantsFromDraft(value(change.grants), {}, existing, ws)[0]?.actions[1]
+        ?.policy?.scopes,
+    ).toEqual({ records: department });
   });
 
   it('keeps stored scope keys the catalog does not declare', async () => {

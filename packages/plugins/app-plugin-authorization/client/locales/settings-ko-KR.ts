@@ -505,7 +505,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: '허용',
     removed: '제거',
     scope: '범위 변경',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: '‘{{before}}’에서 ‘{{after}}’(으)로 변경',
+    scopeSet: '범위: {{scope}}',
+    scopeFilter: '‘{{scope}}’ 조건 변경',
+    scopeOf: '{{name}}: {{change}}',
     back: '편집으로 돌아가기',
     confirm: '확인 후 저장',
   },
@@ -591,7 +595,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '주의 기능과 고위험 기능을 제외한 모든 기능을 켭니다',
     sameAsViewShort: '보기와 동일',
     objectsHint:
-      '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',
+      '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따르며 보기 범위가 바뀌면 함께 바뀝니다.',
     onlyEnabled: '켜진 기능만 표시',
     sameAsView: '보기와 동일({{scope}})',
     sameAsObjectView: '{{object}} 보기와 동일({{scope}})',
@@ -613,9 +617,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: '켜기',
     dismiss: '닫기',
     noticeScopeReset_one:
-      '{{actions}}의 데이터 범위가 다시 보기 범위({{view}})를 따릅니다.',
+      '{{actions}}의 데이터 범위가 보기 범위({{view}})로 제한되었습니다. 나중에 보기 범위를 넓혀도 함께 넓어지지 않습니다.',
     noticeScopeReset_other:
-      '{{actions}}의 데이터 범위가 다시 보기 범위({{view}})를 따릅니다.',
+      '{{actions}}의 데이터 범위가 보기 범위({{view}})로 제한되었습니다. 나중에 보기 범위를 넓혀도 함께 넓어지지 않습니다.',
     noticeAutoEnabled: '필요한 {{actions}} 기능도 함께 켰습니다.',
     noticeStaysOff_one: '{{actions}} 기능은 꺼진 상태로 유지됩니다.',
     noticeStaysOff_other: '{{actions}} 기능은 꺼진 상태로 유지됩니다.',

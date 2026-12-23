@@ -6,7 +6,7 @@
  * are left out and listed, folded, under the table. Read-only, it shows a key's permissions, the ones the key lost with
  * its holder struck through.
  */
-import { useClientApplication } from '@nocobase/app-client';
+import { useClientApplication, useToaster } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
 import {
@@ -15,8 +15,10 @@ import {
   use,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactElement,
@@ -51,11 +53,19 @@ import { tabOwnsSurface } from './extensions.js';
 import { usePermissionEditorLabels } from './permission-editor-labels.js';
 import { permissionWorkspace } from './permission-workspace.js';
 import {
+  copyFollowed,
+  CUSTOM_FILTER,
   draftFromGrants,
   filterKey,
   grantsFromDraft,
+  sameGrants,
+  type PermissionFilters,
   type PermissionWorkspace,
 } from './permissions-model.js';
+import {
+  capFollowers,
+  filterSignature,
+} from '#components/permission-editor-model';
 import { SettingsError, SettingsLoading } from './shared.js';
 import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
 import {
@@ -210,6 +220,34 @@ const recordsOf = (ids: readonly string[] | undefined) => ({
   ids: [...(ids ?? [])],
 });
 
+type ChosenRecords = Readonly<Record<string, readonly string[]>>;
+
+// The records and conditions each draft was left with, so Undo in the table, which returns an earlier draft, brings them
+// back too.
+const earlier = new WeakMap<
+  PermissionValue,
+  { readonly chosen: ChosenRecords; readonly filters: PermissionFilters }
+>();
+
+/** The scopes a draft leaves on "Same as view", by `filterKey`: the stored grants hold only their values. */
+function followingScopes(
+  draft: PermissionValue,
+  workspace: PermissionWorkspace,
+): ReadonlySet<string> {
+  const following = new Set<string>();
+  for (const [id, binding] of workspace.bindings)
+    for (const scope of binding.scopes)
+      if (
+        scope.visible &&
+        scope.follows &&
+        draft.grants[id] &&
+        draft.grants[scope.follows] &&
+        draft.grants[id].scopes?.[scope.key] === undefined
+      )
+        following.add(filterKey(id, scope.key));
+  return following;
+}
+
 /** Where the records chosen for the View an action's scope follows are kept. */
 function viewKey(
   workspace: PermissionWorkspace,
@@ -292,6 +330,7 @@ function KeyPermissionTable({
   const app = useClientApplication();
   const settings = useAuthorizationSettings();
   const labels = usePermissionEditorLabels();
+  const toaster = useToaster();
   const options = useSettingsData<{ data: AuthorizationOptionsResponse }>(
     catalogPath,
   );
@@ -400,9 +439,44 @@ function KeyPermissionTable({
     () => (readOnly ? [...value, ...(lapsed ?? [])] : value),
     [readOnly, value, lapsed],
   );
+  // The host keeps only grants, which do not say what follows View. While they are the ones this table gave it last,
+  // what was left on "Same as view" keeps following; grants from anywhere else, such as a saved key, read as stored.
+  const [session, setSession] = useState<{
+    readonly grants: readonly PermissionGrant[];
+    readonly following: ReadonlySet<string>;
+  }>();
+  const following = useMemo(
+    () =>
+      session &&
+      !readOnly &&
+      (session.grants === value || sameGrants(session.grants, value))
+        ? session.following
+        : undefined,
+    [session, value, readOnly],
+  );
   const draft = useMemo(() => {
     if (!workspace) return undefined;
-    const read = draftFromGrants(shownGrants, workspace);
+    const stored = draftFromGrants(shownGrants, workspace);
+    const read = {
+      ...stored,
+      draft: {
+        ...stored.draft,
+        grants: Object.fromEntries(
+          Object.entries(stored.draft.grants).map(([id, entry]) => [
+            id,
+            following && entry.scopes
+              ? {
+                  scopes: Object.fromEntries(
+                    Object.entries(entry.scopes).filter(
+                      ([scope]) => !following.has(filterKey(id, scope)),
+                    ),
+                  ),
+                }
+              : entry,
+          ]),
+        ),
+      },
+    };
     // A data scope stored as chosen records shows as "Selected records", its ids kept beside the draft.
     const chosen: Record<string, readonly string[]> = {};
     const grants = { ...read.draft.grants };
@@ -414,8 +488,8 @@ function KeyPermissionTable({
           storedScope(shownGrants, binding.resource, binding.action, scope.key),
         );
         if (!ids) continue;
-        // The same records as the View it follows: it keeps following, so choosing others for View reaches it too.
-        if (systemKey && !readOnly && !entry.scopes?.[scope.key]) continue;
+        // It follows View: choosing others there reaches it too.
+        if (following?.has(filterKey(id, scope.key))) continue;
         chosen[filterKey(id, scope.key)] = ids;
         grants[id] = {
           ...grants[id],
@@ -424,7 +498,20 @@ function KeyPermissionTable({
       }
     }
     return { ...read, draft: { ...read.draft, grants }, chosen };
-  }, [workspace, shownGrants, systemKey, readOnly]);
+  }, [workspace, shownGrants, following]);
+  // The message offering to undo what choosing records did; it no longer applies after the next change.
+  const undoToast = useId();
+  const emit = useCallback(
+    (
+      grants: readonly PermissionGrant[],
+      nextFollowing: ReadonlySet<string> | undefined,
+    ): void => {
+      toaster.close(undoToast);
+      setSession({ grants, following: nextFollowing ?? new Set() });
+      onChange?.(grants);
+    },
+    [onChange, toaster, undoToast],
+  );
   /**
    * Grants for a draft, with every scope set to "Selected records", or following a View set to it, stored as the
    * records chosen.
@@ -432,11 +519,17 @@ function KeyPermissionTable({
   const grantsOf = useCallback(
     (
       next: PermissionValue,
-      chosen: Readonly<Record<string, readonly string[]>>,
+      chosen: ChosenRecords,
       base: readonly PermissionGrant[] = value,
+      filters: PermissionFilters | undefined = draft?.filters,
     ): readonly PermissionGrant[] => {
       if (!workspace || !draft) return value;
-      const grants = grantsFromDraft(next, draft.filters, base, workspace);
+      const grants = grantsFromDraft(
+        next,
+        filters ?? draft.filters,
+        base,
+        workspace,
+      );
       return grants.map((grant) => ({
         ...grant,
         actions: grant.actions.map((entry) => {
@@ -503,9 +596,115 @@ function KeyPermissionTable({
     },
     [workspace, draft, value, ceiling, systemKey],
   );
+  /** The objects with a key of the conditions or records each scope holds, so two scopes of one name are told apart. */
+  const withConfigured = useCallback(
+    (
+      objects: readonly PermissionObject[],
+      chosen: ChosenRecords,
+    ): readonly PermissionObject[] =>
+      !showScopes || !workspace || !draft
+        ? objects
+        : objects.map((object) => ({
+            ...object,
+            actions: object.actions.map((action) =>
+              action.scopes
+                ? {
+                    ...action,
+                    scopes: action.scopes.map((slot) => {
+                      const key = filterKey(action.id, slot.id);
+                      const view = viewKey(workspace, action.id, slot.id);
+                      const own = chosen[key] ?? [];
+                      const viewed = chosen[view] ?? [];
+                      // Records all among View's are inside it, so they read as the same and are left alone.
+                      const records = own.every((id) => viewed.includes(id))
+                        ? viewed
+                        : own;
+                      return {
+                        ...slot,
+                        configured: {
+                          [CUSTOM_FILTER]:
+                            filterSignature(draft.filters[key]) ?? '',
+                          [SELECTED_RECORDS]: JSON.stringify(
+                            [...records].sort(),
+                          ),
+                        },
+                      };
+                    }),
+                  }
+                : action,
+            ),
+          })),
+    [showScopes, workspace, draft],
+  );
+  /** Choose the records of a scope. Actions holding other records of their own than a View now has are limited to it. */
+  const chooseRecords = useCallback(
+    (actionId: string, slotId: string, ids: readonly string[]): void => {
+      if (!workspace || !limited || !draft) return;
+      const key = filterKey(actionId, slotId);
+      const chosen: Record<string, readonly string[]> = {
+        ...draft.chosen,
+        [key]: ids,
+      };
+      const widened = (draft.chosen[key] ?? []).every((id) => ids.includes(id));
+      const change = widened
+        ? { grants: draft.draft.grants, notices: [] }
+        : capFollowers(
+            withConfigured(
+              [
+                ...limited.objects,
+                ...limited.settings.flatMap((page) => page.objects),
+              ],
+              chosen,
+            ),
+            draft.draft.grants,
+            actionId,
+            slotId,
+          );
+      if (!widened)
+        for (const [id, binding] of workspace.bindings)
+          for (const scope of binding.scopes) {
+            const own = filterKey(id, scope.key);
+            if (
+              scope.follows === actionId &&
+              change.grants[id]?.scopes?.[scope.key] === SELECTED_RECORDS &&
+              slotId === workspace.bindings.get(actionId)?.scopes[0]?.key
+            )
+              // Records of its own only lose the ones View lost; only a wider scope takes View's.
+              chosen[own] =
+                draft.chosen[own]?.filter((record) => ids.includes(record)) ??
+                ids;
+          }
+      const next = { ...draft.draft, grants: change.grants };
+      emit(grantsOf(next, chosen), followingScopes(next, workspace));
+      for (const notice of change.notices)
+        toaster.show({
+          id: undoToast,
+          type: 'info',
+          title: labels.notice(notice),
+          action: {
+            label: labels.undo,
+            onClick: () => emit(value, following),
+          },
+        });
+    },
+    [
+      workspace,
+      limited,
+      draft,
+      withConfigured,
+      emit,
+      grantsOf,
+      toaster,
+      undoToast,
+      labels,
+      value,
+      following,
+    ],
+  );
   const withRecords = useCallback(
-    (objects: readonly PermissionObject[]): readonly PermissionObject[] =>
-      !showScopes || !systemKey || !workspace || !draft
+    (items: readonly PermissionObject[]): readonly PermissionObject[] => {
+      const objects = draft ? withConfigured(items, draft.chosen) : items;
+      return !showScopes || !systemKey || !workspace || !draft
         ? objects
         : objects.map((object) => ({
             ...object,
@@ -524,6 +723,24 @@ function KeyPermissionTable({
                   const ids = draft.chosen[key] ?? [];
                   return {
                     ...slot,
+                    // An action following View is not offered this choice, but still names it once it holds records of its
+                    // own.
+                    ...(slot.options?.length &&
+                    !slot.options.some(
+                      (option) => option.value === SELECTED_RECORDS,
+                    )
+                      ? {
+                          options: [
+                            ...slot.options,
+                            {
+                              value: SELECTED_RECORDS,
+                              label: t(
+                                'settings.keyPermissions.selectedRecords',
+                              ),
+                            },
+                          ],
+                        }
+                      : {}),
                     configuration: scopeRecords ? (
                       scopeRecords({
                         resource: binding.resource,
@@ -532,12 +749,7 @@ function KeyPermissionTable({
                         value: ids,
                         readOnly: readOnly || !onChange,
                         onChange: (next) =>
-                          onChange?.(
-                            grantsOf(draft.draft, {
-                              ...draft.chosen,
-                              [key]: next,
-                            }),
-                          ),
+                          chooseRecords(action.id, slot.id, next),
                       })
                     ) : (
                       <span className='text-xs text-muted-foreground'>
@@ -550,7 +762,8 @@ function KeyPermissionTable({
                 }),
               };
             }),
-          })),
+          }));
+    },
     [
       showScopes,
       systemKey,
@@ -559,7 +772,8 @@ function KeyPermissionTable({
       scopeRecords,
       readOnly,
       onChange,
-      grantsOf,
+      withConfigured,
+      chooseRecords,
       t,
     ],
   );
@@ -661,8 +875,9 @@ function KeyPermissionTable({
                 value: ownedGrants(value, owners.get(tab.key) ?? none),
                 lapsed: ownedGrants(lapsed ?? [], owners.get(tab.key) ?? none),
                 onChange: (next) =>
-                  onChange?.(
+                  emit(
                     withOwnedGrants(value, owners.get(tab.key) ?? none, next),
+                    following,
                   ),
                 ceiling: ceiling?.unrestricted
                   ? null
@@ -682,6 +897,8 @@ function KeyPermissionTable({
       ceiling,
       ceilingGrants,
       owners,
+      emit,
+      following,
     ],
   );
 
@@ -690,7 +907,29 @@ function KeyPermissionTable({
 
   const change = (next: PermissionValue): void => {
     if (readOnly || !onChange) return;
-    onChange(grantsOf(next, draft.chosen));
+    const held = earlier.get(next) ?? {
+      // A View just set to "Selected records" holds none yet, so neither do the actions limited to it.
+      chosen: copyFollowed<readonly string[]>(
+        draft.draft.grants,
+        next.grants,
+        draft.chosen,
+        workspace,
+        SELECTED_RECORDS,
+        [],
+      ),
+      filters: copyFollowed(
+        draft.draft.grants,
+        next.grants,
+        draft.filters,
+        workspace,
+        CUSTOM_FILTER,
+      ),
+    };
+    earlier.set(draft.draft, { chosen: draft.chosen, filters: draft.filters });
+    emit(
+      grantsOf(next, held.chosen, value, held.filters),
+      followingScopes(next, workspace),
+    );
   };
   const settingsObjects = limited.settings.flatMap((page) => page.objects);
   // A quick setting sets the key's whole permissions, not only the built-in tables: Clear leaves nothing, Read only
@@ -699,7 +938,7 @@ function KeyPermissionTable({
   const quickSet = (mode: 'everything' | 'readOnly' | 'clear') => (): void => {
     if (readOnly || !onChange) return;
     if (mode === 'clear') {
-      onChange([]);
+      emit([], undefined);
       return;
     }
     const table: PermissionValue = {
@@ -714,7 +953,10 @@ function KeyPermissionTable({
       mode === 'everything'
         ? ownedGrants(value, ownedByTab)
         : keyReadGrants(ceiling, ownedByTab);
-    onChange(grantsOf(table, draft.chosen, extensions));
+    emit(
+      grantsOf(table, draft.chosen, extensions),
+      followingScopes(table, workspace),
+    );
   };
   const quickBar =
     quick && !readOnly && onChange ? (

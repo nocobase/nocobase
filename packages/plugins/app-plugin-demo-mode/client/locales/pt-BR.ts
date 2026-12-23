@@ -51,6 +51,7 @@ const resource: DemoModeResource = {
         'Você não tem permissão para visualizar as configurações da demonstração.',
     },
     data: {
+      viewOnly: 'Somente leitura',
       title: 'Dados de demonstração',
       state: {
         importing: 'Gerando',

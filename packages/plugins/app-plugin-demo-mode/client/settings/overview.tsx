@@ -108,6 +108,9 @@ export function DataCard({
         <CardTitle className='flex flex-wrap items-center gap-2'>
           {t('data.title')}
           <StateBadge status={status} />
+          {status.canManage === false && (
+            <Badge variant='outline'>{t('data.viewOnly')}</Badge>
+          )}
         </CardTitle>
         <CardDescription>
           {resetting

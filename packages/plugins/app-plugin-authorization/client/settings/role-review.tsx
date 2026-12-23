@@ -2,7 +2,10 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import type { PermissionDraftChange } from '#components/permission-editor-model';
+import type {
+  PermissionDraftChange,
+  PermissionScopeChange,
+} from '#components/permission-editor-model';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -17,7 +20,8 @@ import {
 const TABS = ['menus', 'objects', 'settings'] as const;
 
 /**
- * The review before a role is saved: every change, by tab, with high-risk ones marked. Members are not listed: they
+ * The review before a role is saved: every change, by tab, with high-risk ones marked and each scope named before and
+ * after. Members are not listed: they
  * change at once in their own tab.
  */
 export function RoleReview({
@@ -42,6 +46,19 @@ export function RoleReview({
   readonly onConfirm: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  const scopeText = (scope: PermissionScopeChange): string => {
+    const change = scope.filterChanged
+      ? t('settings.review.scopeFilter', { scope: scope.after })
+      : scope.before === undefined
+        ? t('settings.review.scopeSet', { scope: scope.after })
+        : t('settings.review.scopeChange', {
+            before: scope.before,
+            after: scope.after,
+          });
+    return scope.label
+      ? t('settings.review.scopeOf', { name: scope.label, change })
+      : change;
+  };
   const risky =
     changes.filter((change) => change.risk === 'high').length +
     extensions.reduce((sum, tab) => sum + tab.risky, 0);
@@ -143,6 +160,15 @@ export function RoleReview({
                           {t('settings.permissionEditor.highRisk')}
                         </Badge>
                       )}
+                      {change.scopes?.map((scope) => (
+                        <p
+                          key={scope.label ?? scope.after}
+                          data-slot='role-review-scope'
+                          className='basis-full text-xs text-muted-foreground'
+                        >
+                          {scopeText(scope)}
+                        </p>
+                      ))}
                     </li>
                   ))}
                 </ul>

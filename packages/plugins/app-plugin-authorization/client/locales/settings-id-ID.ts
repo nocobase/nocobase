@@ -513,7 +513,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Diizinkan',
     removed: 'Dicabut',
     scope: 'Cakupan diubah',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'Dari “{{before}}” menjadi “{{after}}”',
+    scopeSet: 'Cakupan: {{scope}}',
+    scopeFilter: 'Kondisi “{{scope}}” diubah',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Kembali mengedit',
     confirm: 'Konfirmasi dan simpan',
   },
@@ -601,7 +605,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Mengaktifkan semua tindakan, kecuali yang sensitif dan berisiko tinggi',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
-      'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',
+      'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat” dan ikut berubah bersamanya.',
     onlyEnabled: 'Hanya tampilkan yang aktif',
     sameAsView: 'Sama dengan lihat ({{scope}})',
     sameAsObjectView: 'Sama dengan lihat {{object}} ({{scope}})',
@@ -623,9 +627,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Aktifkan',
     dismiss: 'Tutup',
     noticeScopeReset_one:
-      '{{actions}} kembali mengikuti cakupan “Lihat” ({{view}}).',
+      '{{actions}} kini dibatasi pada cakupan “Lihat” ({{view}}) dan tidak ikut meluas saat “Lihat” diperluas.',
     noticeScopeReset_other:
-      '{{actions}} kembali mengikuti cakupan “Lihat” ({{view}}).',
+      '{{actions}} kini dibatasi pada cakupan “Lihat” ({{view}}) dan tidak ikut meluas saat “Lihat” diperluas.',
     noticeAutoEnabled: 'Tindakan yang diperlukan juga diaktifkan: {{actions}}.',
     noticeStaysOff_one: '{{actions}} tetap nonaktif.',
     noticeStaysOff_other: '{{actions}} tetap nonaktif.',

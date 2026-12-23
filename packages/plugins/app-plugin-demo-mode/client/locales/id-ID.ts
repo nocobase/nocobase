@@ -50,6 +50,7 @@ const resource: DemoModeResource = {
       denied: 'Anda tidak memiliki izin untuk melihat pengaturan demo.',
     },
     data: {
+      viewOnly: 'Hanya lihat',
       title: 'Data demo',
       state: {
         importing: 'Sedang dibuat',

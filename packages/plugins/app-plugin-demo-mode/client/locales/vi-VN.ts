@@ -50,6 +50,7 @@ const resource: DemoModeResource = {
       denied: 'Bạn không có quyền xem cài đặt demo.',
     },
     data: {
+      viewOnly: 'Chỉ xem',
       title: 'Dữ liệu demo',
       state: {
         importing: 'Đang tạo',

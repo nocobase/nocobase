@@ -528,7 +528,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Erlaubt',
     removed: 'Entfernt',
     scope: 'Bereich geändert',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'Von „{{before}}“ zu „{{after}}“',
+    scopeSet: 'Bereich: {{scope}}',
+    scopeFilter: 'Bedingungen von „{{scope}}“ geändert',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Weiter bearbeiten',
     confirm: 'Bestätigen und speichern',
   },
@@ -614,7 +618,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: 'Aktiviert alle Aktionen außer sensiblen und risikoreichen',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
-      'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',
+      'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“ und ändern sich mit ihm.',
     onlyEnabled: 'Nur aktivierte anzeigen',
     sameAsView: 'Wie „Anzeigen“ ({{scope}})',
     sameAsObjectView: 'Wie „Anzeigen“ bei {{object}} ({{scope}})',
@@ -636,9 +640,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Aktivieren',
     dismiss: 'Ausblenden',
     noticeScopeReset_one:
-      '{{actions}} übernimmt wieder den Bereich von „Anzeigen“ ({{view}}).',
+      '{{actions}} ist jetzt auf den Bereich von „Anzeigen“ ({{view}}) begrenzt und wird nicht erweitert, wenn „Anzeigen“ erweitert wird.',
     noticeScopeReset_other:
-      '{{actions}} übernehmen wieder den Bereich von „Anzeigen“ ({{view}}).',
+      '{{actions}} sind jetzt auf den Bereich von „Anzeigen“ ({{view}}) begrenzt und werden nicht erweitert, wenn „Anzeigen“ erweitert wird.',
     noticeAutoEnabled: 'Dafür ebenfalls aktiviert: {{actions}}.',
     noticeStaysOff_one: '{{actions}} bleibt deaktiviert.',
     noticeStaysOff_other: '{{actions}} bleiben deaktiviert.',
