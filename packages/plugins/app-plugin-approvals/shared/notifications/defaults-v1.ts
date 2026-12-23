@@ -1,5 +1,5 @@
 /**
- * Immutable first-generation templates. Versions without an explicit template generation use v1. The event this
+ * Built-in first-generation templates. Versions without an explicit template generation use v1. The event this
  * package does not produce on its own (`unassigned`) takes its defaults from the package that
  * does, through `ApprovalNoticeExtensions.addDefaults`.
  */
@@ -17,7 +17,7 @@ export const titlesV1 = {
     todo: '{{approval.name}}：「{{document.title}}」等你处理',
     cc: '{{approval.name}}：「{{document.title}}」抄送给你',
     approved: '你的{{approval.name}}「{{document.title}}」已通过',
-    rejected: '你的{{approval.name}}「{{document.title}}」已驳回',
+    rejected: '你的{{approval.name}}「{{document.title}}」已拒绝',
     returned: '你的{{approval.name}}「{{document.title}}」已退回给你',
 
     terminated: '你的{{approval.name}}「{{document.title}}」已终止',
@@ -158,7 +158,7 @@ export const bodiesV1: Readonly<
     approved:
       '你提交的{{approval.name}}「{{document.title}}」已全部审批通过，可前往查看详情。',
     rejected:
-      '你提交的{{approval.name}}「{{document.title}}」已被驳回，请查看审批意见与详情。',
+      '你提交的{{approval.name}}「{{document.title}}」已拒绝，请查看审批意见与详情。',
     returned:
       '你提交的{{approval.name}}「{{document.title}}」已被退回，请查看意见并修改后重新提交。',
 
