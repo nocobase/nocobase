@@ -2443,6 +2443,32 @@ const frFR: LocaleResource<typeof enUS> = {
       updated: 'Mis à jour',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Fournie par l’application',
+      available: 'Nouvelle version disponible',
+      follows:
+        'Fournie avec {{app}} {{version}} et mise à jour avec l’application.',
+      changed:
+        'Fournie avec {{app}}. Modifiée ici, elle n’est plus mise à jour automatiquement.',
+      offerTitle:
+        '{{app}} {{version}} propose une nouvelle version de cette compétence',
+      offerDescription:
+        'Cette compétence a été modifiée ici et n’a donc pas été mise à jour automatiquement. Comparez les deux versions, puis mettez à jour ou conservez la vôtre.',
+      compare: 'Comparer',
+      keep: 'Conserver ma version',
+      update: 'Mettre à jour vers {{version}}',
+      compareTitle: 'Version actuelle → {{app}} {{version}}',
+      compareDescription:
+        'Lignes supprimées en rouge, lignes ajoutées en vert. La version actuelle reste dans l’historique.',
+      updated: 'Mise à jour vers la version de {{app}} {{version}}.',
+      kept: 'Votre version est conservée. Une version plus récente de {{app}} sera signalée ici.',
+      stale:
+        'La compétence ou sa nouvelle version a changé entre-temps. Comparez-les à nouveau.',
+      added: 'Ajoutée avec {{app}} {{version}}',
+      updatedNote: 'Mise à jour avec {{app}} {{version}}',
+      deleteHint:
+        'Elle est fournie avec {{app}} et les mises à jour suivantes ne la rajouteront pas.',
+    },
     versions: {
       title: 'Versions',
       description:

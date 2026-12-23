@@ -2431,6 +2431,32 @@ const esES: LocaleResource<typeof enUS> = {
       updated: 'Actualizado',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Incluida en la aplicación',
+      available: 'Nueva versión disponible',
+      follows:
+        'Viene con {{app}} {{version}} y se actualiza con la aplicación.',
+      changed:
+        'Viene con {{app}}. Se modificó aquí, por lo que ya no se actualiza automáticamente.',
+      offerTitle:
+        '{{app}} {{version}} trae una nueva versión de esta habilidad',
+      offerDescription:
+        'Esta habilidad se modificó aquí, por lo que no se actualizó automáticamente. Compara ambas y luego actualiza o conserva la tuya.',
+      compare: 'Comparar',
+      keep: 'Conservar mi versión',
+      update: 'Actualizar a {{version}}',
+      compareTitle: 'Versión actual → {{app}} {{version}}',
+      compareDescription:
+        'Las líneas que se eliminan en rojo y las que se añaden en verde. La versión actual permanece en el historial.',
+      updated: 'Actualizada a la versión de {{app}} {{version}}.',
+      kept: 'Se conservó tu versión. Cuando {{app}} tenga una más reciente, se mostrará aquí.',
+      stale:
+        'La habilidad o su nueva versión cambió mientras tanto. Vuelve a compararlas.',
+      added: 'Añadida con {{app}} {{version}}',
+      updatedNote: 'Actualizada con {{app}} {{version}}',
+      deleteHint:
+        'Viene con {{app}} y las actualizaciones posteriores no la vuelven a añadir.',
+    },
     versions: {
       title: 'Versiones',
       description:

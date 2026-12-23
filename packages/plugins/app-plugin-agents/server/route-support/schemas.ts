@@ -159,6 +159,7 @@ import type {
   SkillDetail,
   SkillUpload,
   SkillVersion,
+  SkillShippedUpdate,
   SkillVersionDetail,
   SkillView,
 } from '../../shared/skills.js';
@@ -1563,6 +1564,30 @@ const skillObject = z.object({
   }),
   createdAt: dateTime,
   updatedAt: dateTime,
+  shipped: z
+    .object({
+      app: z.object({ id: z.string(), name: z.string() }),
+      version: z.string().nullable().meta({
+        description:
+          'The application version whose content the skill last took; null when the application added it before declaring it.',
+      }),
+      modified: z.boolean().meta({
+        description:
+          'Whether someone changed or renamed it since, so it no longer updates with the application.',
+      }),
+      update: z
+        .object({ version: z.string(), hash: z.string() })
+        .nullable()
+        .meta({
+          description:
+            'Newer content the application ships, to compare and take or dismiss by its hash.',
+        }),
+    })
+    .nullable()
+    .meta({
+      description:
+        'Set when an application ships this skill with its code; null for every other skill.',
+    }),
 });
 
 const skillFile = z.object({
@@ -1611,10 +1636,26 @@ const skillVersionObject = z.object({
   name: z.string(),
   description: z.string(),
   note: z.string().nullable(),
+  app: z.object({ name: z.string(), version: z.string() }).nullable().meta({
+    description:
+      'The application release this content came with; null for a version saved by people.',
+  }),
   createdById: z.string().nullable(),
   createdByName: z.string().nullable(),
   createdAt: dateTime,
 });
+
+export const SkillShippedUpdateSchema: z.ZodType<SkillShippedUpdate> = z.object(
+  {
+    app: z.object({ id: z.string(), name: z.string() }),
+    version: z.string(),
+    hash: z.string(),
+    name: z.string(),
+    description: z.string(),
+    content: z.string(),
+    files: z.array(skillFile),
+  },
+);
 
 export const SkillVersionSchema: z.ZodType<SkillVersion> = skillVersionObject;
 

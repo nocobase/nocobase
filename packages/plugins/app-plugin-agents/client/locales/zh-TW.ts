@@ -2321,6 +2321,27 @@ const zhTW: LocaleResource<typeof enUS> = {
       updated: '已更新',
       global: '全域附件',
     },
+    shipped: {
+      tag: '應用自帶',
+      available: '有新版本可用',
+      follows: '由 {{app}} {{version}} 自帶，隨應用自動更新。',
+      changed: '由 {{app}} 自帶。已在這裡改過，不再自動更新。',
+      offerTitle: '{{app}} {{version}} 帶來了此技能的新版本',
+      offerDescription:
+        '此技能在這裡改過，所以沒有自動更新。比較後可以更新，也可以保留自己的版本。',
+      compare: '比較',
+      keep: '保留我的版本',
+      update: '更新到 {{version}}',
+      compareTitle: '目前版本 → {{app}} {{version}}',
+      compareDescription:
+        '紅色是更新後刪除的行，綠色是新增的行。目前版本會保留在版本記錄裡。',
+      updated: '已更新為 {{app}} {{version}} 自帶的版本。',
+      kept: '已保留你的版本。{{app}} 再有新版本時會在這裡提示。',
+      stale: '技能或它的新版本剛剛有變化，請重新比較。',
+      added: '隨 {{app}} {{version}} 新增',
+      updatedNote: '隨 {{app}} {{version}} 更新',
+      deleteHint: '它由 {{app}} 自帶，刪除後應用更新也不會再新增。',
+    },
     versions: {
       title: '版本',
       description: '每次儲存都會建立新版本；Agents一律取得最新版本。',

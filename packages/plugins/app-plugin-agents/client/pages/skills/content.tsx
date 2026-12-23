@@ -307,6 +307,18 @@ export function SkillsContent({
                         >
                           {skill.name}
                         </Link>
+                        {skill.shipped ? (
+                          <span className='flex flex-wrap gap-1'>
+                            <AgTag tone='blue' title={skill.shipped.app.name}>
+                              {t('skills.shipped.tag')}
+                            </AgTag>
+                            {skill.shipped.update ? (
+                              <AgTag tone='amber'>
+                                {t('skills.shipped.available')}
+                              </AgTag>
+                            ) : null}
+                          </span>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell className='hidden max-w-md md:table-cell'>

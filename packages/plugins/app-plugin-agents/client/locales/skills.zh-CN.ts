@@ -144,6 +144,27 @@ const skillsZhCN: typeof skillsEnUS = {
       updated: '更新时间',
       global: '全局挂载',
     },
+    shipped: {
+      tag: '应用自带',
+      available: '有新版本可用',
+      follows: '由 {{app}} {{version}} 自带，随应用自动更新。',
+      changed: '由 {{app}} 自带。已在这里改过，不再自动更新。',
+      offerTitle: '{{app}} {{version}} 带来了此技能的新版本',
+      offerDescription:
+        '此技能在这里改过，所以没有自动更新。对比后可以更新，也可以保留自己的版本。',
+      compare: '对比',
+      keep: '保留我的版本',
+      update: '更新到 {{version}}',
+      compareTitle: '当前版本 → {{app}} {{version}}',
+      compareDescription:
+        '红色是更新后删除的行，绿色是新增的行。当前版本会保留在版本记录里。',
+      updated: '已更新为 {{app}} {{version}} 自带的版本。',
+      kept: '已保留你的版本。{{app}} 再有新版本时会在这里提示。',
+      stale: '技能或它的新版本刚刚有变化，请重新对比。',
+      added: '随 {{app}} {{version}} 添加',
+      updatedNote: '随 {{app}} {{version}} 更新',
+      deleteHint: '它由 {{app}} 自带，删除后应用更新也不会再添加。',
+    },
     versions: {
       title: '版本',
       description: '每次保存都是一个新版本；Agent 总是使用最新版。',

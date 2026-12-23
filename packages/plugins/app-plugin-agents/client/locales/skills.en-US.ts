@@ -151,6 +151,30 @@ const skillsEnUS = {
       updated: 'Updated',
       global: 'Global',
     },
+    shipped: {
+      tag: 'App-provided',
+      available: 'New version available',
+      follows: 'Comes with {{app}} {{version}} and updates with it.',
+      changed:
+        'Comes with {{app}}. It was changed here, so it no longer updates automatically.',
+      offerTitle: '{{app}} {{version}} has a new version of this skill',
+      offerDescription:
+        'This skill was changed here, so it was not updated automatically. Compare the two, then update or keep yours.',
+      compare: 'Compare',
+      keep: 'Keep my version',
+      update: 'Update to {{version}}',
+      compareTitle: 'Current version → {{app}} {{version}}',
+      compareDescription:
+        'Lines the update removes in red, lines it adds in green. The current version stays in the history.',
+      updated: 'Updated to the skill from {{app}} {{version}}.',
+      kept: 'Kept your version. You will see it here when {{app}} has a newer one.',
+      stale:
+        'The skill or its new version changed meanwhile. Compare them again.',
+      added: 'Added with {{app}} {{version}}',
+      updatedNote: 'Updated with {{app}} {{version}}',
+      deleteHint:
+        'It comes with {{app}}, and later updates do not add it again.',
+    },
     versions: {
       title: 'Versions',
       description: 'Every save is a new version; agents always get the latest.',

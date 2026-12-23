@@ -58,6 +58,7 @@ import type {
   SkillImport,
   SkillInput,
   SkillSave,
+  SkillShippedUpdate,
   SkillUpload,
   SkillVersion,
   SkillVersionDetail,
@@ -501,6 +502,33 @@ export class AgentsApi {
       'POST',
       { expectedRevision },
     );
+  }
+
+  /** The newer content the application ships for a changed skill, to compare. */
+  public skillShippedUpdate(skillId: string): Promise<SkillShippedUpdate> {
+    return this.get(`skills/${id(skillId)}/shippedUpdate`);
+  }
+
+  /** Takes the reviewed content (`hash`) as a new version. */
+  public applySkillShippedUpdate(
+    skillId: string,
+    hash: string,
+    expectedRevision: number,
+  ): Promise<SkillView> {
+    return this.send(`skills/${id(skillId)}/applyShippedUpdate`, 'POST', {
+      hash,
+      expectedRevision,
+    });
+  }
+
+  /** Keeps the skill as it is: this content is not offered again. */
+  public dismissSkillShippedUpdate(
+    skillId: string,
+    hash: string,
+  ): Promise<SkillView> {
+    return this.send(`skills/${id(skillId)}/dismissShippedUpdate`, 'POST', {
+      hash,
+    });
   }
 
   /** Stores a file (or a zip to import) for a save or an import to name by its `id`. */

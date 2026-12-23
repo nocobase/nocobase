@@ -471,6 +471,10 @@ export { SkillIdsSchema } from '../core/skills/index.js';
 export { SkillImportSchema } from '../core/skills/index.js';
 export { SkillInputSchema } from '../core/skills/index.js';
 export { SkillSaveSchema } from '../core/skills/index.js';
+export {
+  SkillApplyUpdateSchema,
+  SkillDismissUpdateSchema,
+} from '../core/skills/index.js';
 export { forbidden } from '../kernel/errors.js';
 export { invalid } from '../kernel/errors.js';
 export { notFound } from '../kernel/errors.js';
@@ -509,6 +513,7 @@ export { SkillUploadSchema } from './schemas.js';
 export { SkillSchema } from './schemas.js';
 export { SkillVersionDetailSchema } from './schemas.js';
 export { SkillVersionSchema } from './schemas.js';
+export { SkillShippedUpdateSchema } from './schemas.js';
 export { SkillViewSchema } from './schemas.js';
 export { UsageReportSchema } from './schemas.js';
 export { UserRefSchema } from './schemas.js';

@@ -13,6 +13,9 @@
  * are a blob stored once per content (`blobs.ts`). A save resolves its files to blobs before its transaction; a runner's
  * bundle and an online run's snapshot are assembled from blobs and kept in memory by the version's hash. A skill moves
  * as a zip in the Agent Skills layout (`importArchive`, `exportArchive`).
+ *
+ * An application ships skills with its code by declaring them at start (`declareShipped`, `shipped.ts`): new ones are
+ * added, unchanged ones follow the application's release, and what an administrator changed, renamed or deleted stays.
  */
 import {
   RUNNER_ROUTES,
@@ -20,7 +23,10 @@ import {
   type RunSkill,
   type SkillBundle,
 } from '@nocobase/agent-protocol';
-import type { DatabaseConnection } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+} from '@nocobase/db';
 import { z } from 'zod';
 
 import {
@@ -44,6 +50,7 @@ import {
   type SkillInput,
   type SkillSave,
   type SkillScope,
+  type SkillShippedUpdate,
   type SkillUpload,
   type SkillVersion,
   type SkillVersionDetail,
@@ -58,7 +65,7 @@ import {
 import type { IdSource } from '../../kernel/ids.js';
 import type { People } from '../../kernel/people.js';
 import type { TxRunner } from '../../kernel/tx.js';
-import { SizedCache, type SkillBlobs } from './blobs.js';
+import { SizedCache, sha256, type SkillBlobs } from './blobs.js';
 import {
   bundleFiles,
   deliveredMarkdown,
@@ -78,6 +85,18 @@ import {
   type SkillRecord,
   type SkillVersionRecord,
 } from './skill.store.js';
+import {
+  readSkillFolders,
+  shippedRepo,
+  shippedStates,
+  shippedView,
+  type ShippedSkillOutcome,
+  type ShippedSkillRecord,
+  type ShippedSkillResult,
+  type ShippedSkillsDeclaration,
+  type ShippedSkillState,
+  type SkillFolder,
+} from './shipped.js';
 import { readZip, writeZip, ZipError, type ZipEntry } from './zip.js';
 
 const HASH = /^[0-9a-f]{64}$/u;
@@ -165,6 +184,29 @@ export const SkillIdsSchema: z.ZodType<{ readonly skillIds: string[] }> =
       .describe('Skill identifiers to attach.'),
   });
 
+export const SkillApplyUpdateSchema: z.ZodType<{
+  readonly hash: string;
+  readonly expectedRevision: number;
+}> = z.strictObject({
+  hash: z
+    .string()
+    .regex(HASH)
+    .describe('The `shipped.update.hash` that was reviewed.'),
+  expectedRevision: z
+    .number()
+    .int()
+    .min(1)
+    .describe('The revision last read; reject if the record has changed.'),
+});
+
+export const SkillDismissUpdateSchema: z.ZodType<{ readonly hash: string }> =
+  z.strictObject({
+    hash: z
+      .string()
+      .regex(HASH)
+      .describe('The `shipped.update.hash` to stop offering.'),
+  });
+
 /** A scope and its id: where skills are attached. */
 export interface SkillTarget {
   readonly scope: SkillScope;
@@ -172,7 +214,7 @@ export interface SkillTarget {
 }
 
 export interface SkillService {
-  /** Every skill, or only those with these ids (unknown ids are left out): two queries whatever their number. */
+  /** Every skill, or only those with these ids (unknown ids are left out): three queries whatever their number. */
   list(ids?: readonly string[]): Promise<Skill[]>;
   get(id: string): Promise<SkillDetail>;
   create(userId: string | null, input: SkillInput): Promise<SkillDetail>;
@@ -245,6 +287,24 @@ export interface SkillService {
    * version's hash (`RunSkill.hash`); kept in memory, least recently used out first.
    */
   snapshot(slug: string, hash: string): Promise<SkillSnapshot>;
+  /**
+   * Declares the skills an application ships, on every start: adds the new ones, brings the unchanged ones to the
+   * shipped content, and leaves what an administrator changed, renamed or deleted. Writes nothing when nothing
+   * changed. Throws when the directory or a skill in it is not usable, before anything is written.
+   */
+  declareShipped(
+    declaration: ShippedSkillsDeclaration,
+  ): Promise<ShippedSkillResult[]>;
+  /** The newer content the application ships for a skill that was changed, to compare; 404 when none is offered. */
+  shippedUpdate(id: string): Promise<SkillShippedUpdate>;
+  /** Takes the offered content (`hash`) as a new version, its name included. */
+  applyShippedUpdate(
+    id: string,
+    userId: string | null,
+    input: { readonly hash: string; readonly expectedRevision: number },
+  ): Promise<SkillDetail>;
+  /** Keeps the skill as it is: this content (`hash`) is not offered again, a later release's is. */
+  dismissShippedUpdate(id: string, hash: string): Promise<SkillDetail>;
   /** Deletes stored contents no version names, last used more than `graceMs` ago; the number deleted. */
   collectGarbage(graceMs: number): Promise<number>;
 }
@@ -300,6 +360,22 @@ function frontMatterInvalid(
     problems: problems.map((item) => ({ ...item })),
   });
 }
+
+const nameMismatch = (name: string, folder: string): ProtocolError =>
+  frontMatterInvalid([
+    {
+      field: 'name',
+      reason: 'mismatch',
+      message: `The front matter's name ${name} is not the name of the folder holding it, ${folder}.`,
+    },
+  ]);
+
+const appOf = (
+  row: Pick<SkillVersionRecord, 'appName' | 'appVersion'>,
+): SkillVersion['app'] =>
+  row.appName && row.appVersion
+    ? { name: row.appName, version: row.appVersion }
+    : null;
 
 /** A `SKILL.md` that may be saved, with what its front matter says. */
 interface CheckedSkill {
@@ -480,8 +556,12 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
   const summary = (
     skill: SkillRecord,
     current:
-      | Pick<SkillVersionRecord, 'content' | 'manifest' | 'createdById'>
+      | Pick<
+          SkillVersionRecord,
+          'content' | 'manifest' | 'createdById' | 'contentHash'
+        >
       | undefined,
+    shipped: ShippedSkillState | undefined,
   ): Skill => {
     const manifest = manifestOf(current?.manifest);
     const scripts = manifest
@@ -507,6 +587,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       updatedById: current?.createdById ?? null,
       createdAt: skill.createdAt,
       updatedAt: skill.updatedAt,
+      shipped: shippedView(shipped, current?.contentHash),
     };
   };
 
@@ -529,7 +610,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       attachments.push({ scope: row.scope, scopeId: row.scopeId, name: null });
     }
     return {
-      ...summary(skill, current),
+      ...summary(skill, current, (await shippedStates(conn, id)).get(id)),
       content: deliveredMarkdown(
         skill.slug,
         current.description,
@@ -552,6 +633,8 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     values: CheckedSkill & {
       readonly manifest: readonly ManifestEntry[];
       readonly note: string | null;
+      /** The application release the content came with. */
+      readonly app?: { readonly name: string; readonly version: string };
     },
     userId: string | null,
     now: string,
@@ -567,6 +650,8 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         content: values.content,
         manifest: values.manifest.map((entry) => ({ ...entry })),
         note: values.note,
+        appName: values.app?.name ?? null,
+        appVersion: values.app?.version ?? null,
         contentHash: versionHash(
           deliveredMarkdown(values.name, values.description, values.content),
           values.manifest,
@@ -652,6 +737,40 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     );
   };
 
+  /** A new skill at version 1; its id. */
+  const insertSkill = async (
+    conn: DatabaseConnection,
+    values: Parameters<typeof writeVersion>[3],
+    userId: string | null,
+  ): Promise<string> => {
+    const now = clock.now().toISOString();
+    const id = ids.next();
+    await requireFreeName(conn, values.name, null);
+    await skillsRepo(conn).createOne({
+      values: {
+        id,
+        slug: values.name,
+        name: values.name,
+        description: values.description,
+        currentVersion: 1,
+        createdById: userId,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    await writeVersion(conn, id, 1, values, userId, now);
+    return id;
+  };
+
+  const removeSkill = async (
+    conn: DatabaseConnection,
+    id: string,
+  ): Promise<void> => {
+    await attachmentsRepo(conn).deleteMany({ filter: { skillId: id } });
+    await versionsRepo(conn).deleteMany({ filter: { skillId: id } });
+    await skillsRepo(conn).deleteMany({ filter: { id } });
+  };
+
   const createWith = async (
     userId: string | null,
     input: SkillInput,
@@ -660,32 +779,12 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     const checked = checkedSkill(input.content);
     await requireFreeName(tx.read(), checked.name, null);
     const manifest = await manifestFor(input.files ?? [], checked.content);
-    return tx.run(async ({ conn }) => {
-      const now = clock.now().toISOString();
-      const id = ids.next();
-      await requireFreeName(conn, checked.name, null);
-      await skillsRepo(conn).createOne({
-        values: {
-          id,
-          slug: checked.name,
-          name: checked.name,
-          description: checked.description,
-          currentVersion: 1,
-          createdById: userId,
-          createdAt: now,
-          updatedAt: now,
-        },
-      });
-      await writeVersion(
+    return tx.run(async ({ conn }) =>
+      detail(
         conn,
-        id,
-        1,
-        { ...checked, manifest, note },
-        userId,
-        now,
-      );
-      return detail(conn, id);
-    });
+        await insertSkill(conn, { ...checked, manifest, note }, userId),
+      ),
+    );
   };
 
   const saveWith = async (
@@ -712,12 +811,249 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     });
   };
 
+  type ShippedClaim = Pick<
+    ShippedSkillRecord,
+    'skillId' | 'appliedHash' | 'appliedVersion'
+  >;
+
+  /**
+   * The library's skill a declared name stands for before it is on record: the one the application recorded itself
+   * (`previousIds`), else one under that name that code added. Its last content no person saved is what it took.
+   */
+  const claimShipped = async (
+    conn: DatabaseConnection,
+    name: string,
+    previousId: string | undefined,
+  ): Promise<ShippedClaim | 'nameTaken' | null> => {
+    const skill = await skillsRepo(conn).findOne({
+      filter: previousId === undefined ? { slug: name } : { id: previousId },
+    });
+    if (!skill)
+      return previousId === undefined
+        ? null
+        : { skillId: previousId, appliedHash: null, appliedVersion: null };
+    if (await shippedRepo(conn).findOne({ filter: { skillId: skill.id } }))
+      return 'nameTaken';
+    const [own] = await versionsRepo(conn).findMany({
+      filter: (f) =>
+        f.and([
+          f.string('skillId').eq(skill.id),
+          f.string('createdById').empty(),
+        ]),
+      select: (s) => s.fields('contentHash'),
+      sort: (s) => s.field('version').desc(),
+      limit: 1,
+    });
+    return own
+      ? {
+          skillId: skill.id,
+          appliedHash: own.contentHash,
+          appliedVersion: null,
+        }
+      : 'nameTaken';
+  };
+
+  const currentOf = async (conn: DatabaseConnection, skillId: string) => {
+    const skill = await skillsRepo(conn).findOne({ filter: { id: skillId } });
+    if (!skill) return null;
+    const { contentHash } = await versionOf(
+      conn,
+      skillId,
+      Number(skill.currentVersion),
+    );
+    return { version: Number(skill.currentVersion), hash: contentHash };
+  };
+
+  const shipOne = async (
+    declaration: ShippedSkillsDeclaration,
+    folder: SkillFolder & { readonly checked: CheckedSkill },
+  ): Promise<ShippedSkillResult> => {
+    const { app, version } = declaration;
+    const { name, checked } = folder;
+    const planned = folder.files.map((file) => ({
+      path: file.path,
+      blobHash: sha256(file.bytes),
+      executable: file.executable,
+    }));
+    const hash = versionHash(checked.content, planned);
+    const known = await shippedRepo(tx.read()).findOne({
+      filter: { appId: app.id, name },
+      select: (s) =>
+        s.fields('skillId', 'appName', 'appliedHash', 'latestHash'),
+    });
+    if (known) {
+      const current = await currentOf(tx.read(), known.skillId);
+      if (!current) return { name, outcome: 'deleted', skillId: null };
+      if (known.latestHash === hash && known.appName === app.name) {
+        if (current.hash === hash && known.appliedHash === hash)
+          return { name, outcome: 'unchanged', skillId: known.skillId };
+        if (current.hash !== hash && current.hash !== known.appliedHash)
+          return { name, outcome: 'kept', skillId: known.skillId };
+      }
+    } else if (
+      (await claimShipped(tx.read(), name, declaration.previousIds?.[name])) ===
+      'nameTaken'
+    )
+      return { name, outcome: 'nameTaken', skillId: null };
+    // Something may be written: the files first, outside the transaction, as every save does.
+    for (const file of folder.files)
+      if (file.bytes.length > SKILL_FILE_MAX_BYTES) throw tooLarge(file.path);
+      else await blobs.store(file.bytes);
+    const manifest = await manifestFor(
+      planned.map((file) => ({
+        path: file.path,
+        hash: file.blobHash,
+        executable: file.executable,
+      })),
+      checked.content,
+    );
+    return tx.run(async ({ conn }) => {
+      const now = clock.now().toISOString();
+      const content = {
+        ...checked,
+        manifest,
+        note: null,
+        app: { name: app.name, version },
+      };
+      const row = await shippedRepo(conn).findOne({
+        filter: { appId: app.id, name },
+      });
+      let claim: ShippedClaim | 'nameTaken' | null =
+        row ??
+        (await claimShipped(conn, name, declaration.previousIds?.[name]));
+      if (claim === 'nameTaken') return { name, outcome: claim, skillId: null };
+      let outcome: ShippedSkillOutcome;
+      const taken = { appliedHash: hash, appliedVersion: version };
+      if (!claim) {
+        outcome = 'installed';
+        claim = { skillId: await insertSkill(conn, content, null), ...taken };
+      } else {
+        const current = await currentOf(conn, claim.skillId);
+        if (!current) outcome = 'deleted';
+        else if (current.hash === hash) {
+          outcome = 'unchanged';
+          if (claim.appliedHash !== hash || !claim.appliedVersion)
+            claim = { skillId: claim.skillId, ...taken };
+        } else if (current.hash === claim.appliedHash) {
+          outcome = 'updated';
+          await writeVersion(
+            conn,
+            claim.skillId,
+            current.version + 1,
+            content,
+            null,
+            now,
+          );
+          claim = { skillId: claim.skillId, ...taken };
+        } else outcome = 'kept';
+      }
+      const values = {
+        appName: app.name,
+        skillId: claim.skillId,
+        appliedHash: claim.appliedHash,
+        appliedVersion: claim.appliedVersion,
+        ...(row?.latestHash === hash
+          ? {}
+          : {
+              latestHash: hash,
+              latestVersion: version,
+              latestContent: checked.content,
+              latestManifest: manifest.map((entry) => ({ ...entry })),
+            }),
+        updatedAt: now,
+      };
+      if (row)
+        await shippedRepo(conn).updateMany({ filter: { id: row.id }, values });
+      else
+        await shippedRepo(conn).createOne({
+          values: {
+            id: ids.next(),
+            appId: app.id,
+            name,
+            createdAt: now,
+            ...values,
+          },
+        });
+      return {
+        name,
+        outcome,
+        skillId: outcome === 'deleted' ? null : claim.skillId,
+      };
+    });
+  };
+
+  /** A skill no longer shipped: gone when nobody changed it, else no longer the application's. */
+  const retireOne = (
+    { app, previousIds }: ShippedSkillsDeclaration,
+    name: string,
+  ): Promise<ShippedSkillResult> =>
+    tx.run(async ({ conn }) => {
+      const row = await shippedRepo(conn).findOne({
+        filter: { appId: app.id, name },
+      });
+      // Without a record, only the id the application kept says that a skill of this name is its own.
+      const previousId = previousIds?.[name];
+      const claim =
+        row ??
+        (previousId === undefined
+          ? null
+          : await claimShipped(conn, name, previousId));
+      if (row) await shippedRepo(conn).deleteMany({ filter: { id: row.id } });
+      if (!claim || claim === 'nameTaken')
+        return { name, outcome: 'deleted', skillId: null };
+      const current = await currentOf(conn, claim.skillId);
+      if (!current) return { name, outcome: 'deleted', skillId: null };
+      if (current.hash !== claim.appliedHash)
+        return { name, outcome: 'kept', skillId: claim.skillId };
+      await removeSkill(conn, claim.skillId);
+      return { name, outcome: 'retired', skillId: null };
+    });
+
+  /** Runs `fn` again when another instance starting beside this one, or a person saving, got there first. */
+  const onceMore = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (error) {
+      if (
+        isUniqueConstraintViolation(error) ||
+        (error instanceof ProtocolError &&
+          (error.code === 'REVISION_CONFLICT' ||
+            error.details?.problems !== undefined))
+      )
+        return fn();
+      throw error;
+    }
+  };
+
+  /** The record of a skill whose offered content is still `hash`; a conflict once it is not. */
+  const offeredUpdate = async (
+    conn: DatabaseConnection,
+    skill: SkillRecord,
+    hash?: string,
+  ): Promise<ShippedSkillRecord & { readonly latestContent: string }> => {
+    const row = await shippedRepo(conn).findOne({
+      filter: { skillId: skill.id },
+    });
+    const update = shippedView(
+      row ?? undefined,
+      (await currentOf(conn, skill.id))?.hash,
+    )?.update;
+    if (!row || row.latestContent === null || !update) {
+      if (hash === undefined) throw notFound('Skill version');
+      throw revisionConflict(Number(skill.currentVersion));
+    }
+    if (hash !== undefined && update.hash !== hash)
+      throw revisionConflict(Number(skill.currentVersion));
+    return { ...row, latestContent: row.latestContent };
+  };
+
   return {
     async list(ids) {
       const rows = await currentSkillRows(
         tx.read(),
         ids ? [...new Set(ids)] : undefined,
       );
+      const shipped = await shippedStates(tx.read());
       return rows.map((row) =>
         summary(
           row,
@@ -727,7 +1063,9 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
                 content: row.content,
                 manifest: row.manifest,
                 createdById: row.versionCreatedById,
+                contentHash: row.versionHash ?? '',
               },
+          shipped.get(row.id),
         ),
       );
     },
@@ -741,9 +1079,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     remove: (id) =>
       tx.run(async ({ conn }) => {
         await requireSkill(conn, id);
-        await attachmentsRepo(conn).deleteMany({ filter: { skillId: id } });
-        await versionsRepo(conn).deleteMany({ filter: { skillId: id } });
-        await skillsRepo(conn).deleteMany({ filter: { id } });
+        await removeSkill(conn, id);
       }),
 
     async versions(id) {
@@ -768,6 +1104,8 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
               'name',
               'description',
               'note',
+              'appName',
+              'appVersion',
               'createdById',
               'createdAt',
             ),
@@ -785,6 +1123,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
             name: row.name,
             description: row.description,
             note: row.note,
+            app: appOf(row),
             createdById: row.createdById,
             createdByName: row.createdById
               ? (names.get(row.createdById) ?? null)
@@ -808,6 +1147,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         name: row.name,
         description: row.description,
         note: row.note,
+        app: appOf(row),
         createdById: row.createdById,
         createdByName: row.createdById
           ? (names.get(row.createdById) ?? null)
@@ -976,13 +1316,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         archive.folder &&
         name !== archive.folder
       )
-        throw frontMatterInvalid([
-          {
-            field: 'name',
-            reason: 'mismatch',
-            message: `The front matter's name ${name ?? ''} is not the name of the folder holding it, ${archive.folder}.`,
-          },
-        ]);
+        throw nameMismatch(name ?? '', archive.folder);
       const content = checkedSkill(archive.markdown).content;
       const files: SkillFileInput[] = [];
       for (const entry of archive.files) {
@@ -1038,11 +1372,90 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       return snapshot;
     },
 
+    async declareShipped(declaration) {
+      const folders = (
+        await readSkillFolders(declaration.directory, declaration.names)
+      ).map((folder) => {
+        const checked = checkedSkill(folder.markdown);
+        if (checked.name !== folder.name)
+          throw nameMismatch(checked.name, folder.name);
+        return { ...folder, checked };
+      });
+      const results: ShippedSkillResult[] = [];
+      for (const name of declaration.retired ?? [])
+        results.push(await onceMore(() => retireOne(declaration, name)));
+      for (const folder of folders)
+        results.push(await onceMore(() => shipOne(declaration, folder)));
+      return results;
+    },
+
+    async shippedUpdate(id) {
+      const conn = tx.read();
+      const row = await offeredUpdate(conn, await requireSkill(conn, id));
+      const { name, description } = checkedSkill(row.latestContent);
+      return {
+        app: { id: row.appId, name: row.appName },
+        version: row.latestVersion ?? '',
+        hash: row.latestHash ?? '',
+        name,
+        description,
+        content: row.latestContent,
+        files: await entriesOf(manifestOf(row.latestManifest)),
+      };
+    },
+
+    applyShippedUpdate: (id, userId, input) =>
+      tx.run(async ({ conn }) => {
+        const skill = await requireSkill(conn, id);
+        requireRevision(skill, input.expectedRevision);
+        const row = await offeredUpdate(conn, skill, input.hash);
+        const now = clock.now().toISOString();
+        await writeVersion(
+          conn,
+          id,
+          Number(skill.currentVersion) + 1,
+          {
+            ...checkedSkill(row.latestContent),
+            manifest: manifestOf(row.latestManifest),
+            note: null,
+            app: { name: row.appName, version: row.latestVersion ?? '' },
+          },
+          userId,
+          now,
+        );
+        await shippedRepo(conn).updateMany({
+          filter: { id: row.id },
+          values: {
+            appliedHash: row.latestHash,
+            appliedVersion: row.latestVersion,
+            updatedAt: now,
+          },
+        });
+        return detail(conn, id);
+      }),
+
+    dismissShippedUpdate: (id, hash) =>
+      tx.run(async ({ conn }) => {
+        const row = await offeredUpdate(
+          conn,
+          await requireSkill(conn, id),
+          hash,
+        );
+        await shippedRepo(conn).updateMany({
+          filter: { id: row.id },
+          values: { dismissedHash: hash, updatedAt: clock.now().toISOString() },
+        });
+        return detail(conn, id);
+      }),
+
     collectGarbage: (graceMs) =>
       blobs.collect(async (conn) => {
         const named = new Set<string>();
         for (const row of await versionsRepo(conn).findMany({}))
           for (const entry of manifestOf(row.manifest))
+            named.add(entry.blobHash);
+        for (const row of await shippedRepo(conn).findMany({}))
+          for (const entry of manifestOf(row.latestManifest))
             named.add(entry.blobHash);
         return named;
       }, graceMs),

@@ -216,6 +216,86 @@ describe('skill pages', () => {
     ).toBeInTheDocument();
   });
 
+  describe('a skill the application ships', () => {
+    const hash = 'e'.repeat(64);
+    const shipped = {
+      app: { id: 'crm', name: 'NocoCRM' },
+      version: '1.0.0',
+      modified: true,
+      update: { version: '1.1.0', hash },
+    };
+    beforeEach(() => {
+      current = { ...current, shipped };
+      api.routes['agents/skills'] = () => [current];
+      api.routes['agents/skills/s1/shippedUpdate'] = () => ({
+        app: shipped.app,
+        version: '1.1.0',
+        hash,
+        name: 'pr-etiquette',
+        description: 'When to use it',
+        content: CONTENT.replace('small', 'tiny'),
+        files: current.files,
+      });
+      const decided = (update: Partial<typeof shipped>) => () =>
+        (current = {
+          ...current,
+          shipped: { ...shipped, update: null, ...update },
+        });
+      api.routes['POST agents/skills/s1/applyShippedUpdate'] = decided({
+        version: '1.1.0',
+        modified: false,
+      });
+      api.routes['POST agents/skills/s1/dismissShippedUpdate'] = decided({});
+    });
+
+    it('is tagged in the list, with its newer version', async () => {
+      renderPage(<SkillsPage />);
+      const row = await screen.findByTestId('skill-s1');
+      expect(within(row).getByText('skills.shipped.tag')).toBeInTheDocument();
+      expect(
+        within(row).getByText('skills.shipped.available'),
+      ).toBeInTheDocument();
+    });
+
+    it('is updated after comparing the two versions', async () => {
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.compare' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByText(/tiny/u)).toBeInTheDocument();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: /skills.shipped.update/u }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('skill-shipped-update')).toBeNull(),
+      );
+      expect(
+        callsTo('POST', 'agents/skills/s1/applyShippedUpdate')[0]?.json,
+      ).toEqual({ hash, expectedRevision: 2 });
+    });
+
+    it('is kept as it is, which withdraws the offer', async () => {
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.keep' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('skill-shipped-update')).toBeNull(),
+      );
+      expect(
+        callsTo('POST', 'agents/skills/s1/dismissShippedUpdate')[0]?.json,
+      ).toEqual({ hash });
+    });
+
+    it('offers nothing to someone who may not edit it', async () => {
+      current = { ...current, canEdit: false };
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      expect(await screen.findByText('skills.shipped.tag')).toBeInTheDocument();
+      expect(screen.queryByTestId('skill-shipped-update')).toBeNull();
+    });
+  });
+
   it('shows a skill as a tree of files beside the one selected', async () => {
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
     expect(await screen.findByText('Pull requests')).toBeInTheDocument();
