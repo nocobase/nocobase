@@ -888,11 +888,15 @@ describe('the knowledge view', () => {
     expect(
       await screen.findByText('No documents in Acme yet'),
     ).toBeInTheDocument();
+    // The New beside the search is the view's primary action, so the one offered here is not a second.
     expect(
       within(screen.getByTestId('knowledge-home')).getByRole('button', {
         name: 'New article',
       }),
-    ).toBeInTheDocument();
+    ).not.toHaveClass('bg-primary');
+    expect(screen.getByRole('button', { name: 'New' })).toHaveClass(
+      'bg-primary',
+    );
   });
 
   const searchRow = () =>

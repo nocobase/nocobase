@@ -5,7 +5,7 @@
  * and brings this plugin's translations and query cache, since it renders in the application's tree.
  *
  */
-import { actionAccess, pageAccess } from '@nocobase/authorization/core';
+import { pageAccess } from '@nocobase/authorization/core';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -101,8 +101,7 @@ export const skillsRoute: AppClientRoutePageDefinition = {
     {
       name: 'skillsNew',
       path: 'new',
-      // Creating a skill needs managing skills, as its API does.
-      authz: actionAccess('agents.skills', 'manage'),
+      // Creating a skill needs managing skills, as its API does. The page says so itself, with the way back to the list.
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/new.js'),
     },

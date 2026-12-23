@@ -239,6 +239,7 @@ const frFR: LocaleResource<typeof enUS> = {
     effort: {
       default: "Valeur par défaut de l'outil",
       off: 'Désactivé',
+      none: 'Désactivé',
       minimal: 'Minime',
       low: 'Faible',
       medium: 'Moyen',

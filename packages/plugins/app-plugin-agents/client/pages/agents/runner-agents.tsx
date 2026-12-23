@@ -48,6 +48,7 @@ import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
 import { AddAgent } from './add-agent.js';
 import { AgentRowMenu } from './agent-row-menu.js';
+import { PROVIDER_DEFAULT_EFFORT } from './agent-settings.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
   kindOf,
@@ -404,7 +405,7 @@ function AgentTable({
 function useEffortLabel(): (agent: AgentView) => string {
   const { t } = useTranslation(NAMESPACE);
   return (agent) =>
-    agent.effort
+    agent.effort && agent.effort !== PROVIDER_DEFAULT_EFFORT
       ? t(`agents.effort.${agent.effort}`, { defaultValue: agent.effort })
       : agent.chat
         ? t('agents.effortModelDefault')

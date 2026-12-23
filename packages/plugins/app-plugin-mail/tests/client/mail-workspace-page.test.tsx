@@ -342,6 +342,35 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers only connecting an account on a phone while there is no mailbox', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe(): void {
+          this.report(
+            [{ contentRect: new DOMRect(0, 0, 358, 600) } as never],
+            this as never,
+          );
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      mail.listAccounts.mockResolvedValue([]);
+      await renderPage(
+        <MailWorkspacePage accountsHref='/mailboxes/accounts' />,
+      );
+      await screen.findByRole('link', { name: 'Connect mail account' });
+      expect(
+        screen.queryByRole('button', { name: 'Compose' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows no setup link when the application names no accounts page', async () => {
     mail.listAccounts.mockResolvedValue([]);
     await renderPage(<MailWorkspacePage />);
