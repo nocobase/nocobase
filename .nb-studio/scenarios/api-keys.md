@@ -91,6 +91,12 @@ function: Personal and system API keys
     "permission": true
   },
   {
+    "key": "api-keys.scope-stays",
+    "title": "An administrator widens View on a saved system key without widening Edit",
+    "expected": "Edit still shows the data scope the key was saved with and keeps it after View is widened and saved; only an action set to Same as view during the same edit changes with View.",
+    "permission": true
+  },
+  {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
     "expected": "In the system key's System settings, selecting only View users shows Users as partly checked, and no warning about assigning roles appears until Assign roles is selected."

@@ -23,6 +23,12 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.scope-stays",
+    "title": "An administrator narrows View on a role and later widens it back",
+    "expected": "Edit keeps the Records I Own it was saved with: each time the review before saving names only View, with its data scope before and after, and once saved a user holding only that role can edit their own records but not a colleague's. An action set to Same as view changes with View instead and is listed beside it with its own scope before and after.",
+    "permission": true
+  },
+  {
     "key": "roles.high-risk-warning",
     "title": "An administrator reviews the impact of granting a high-risk permission",
     "expected": "In Business operations and System settings, a high-risk permission with a description shows it in the confirmation dialog and beside the selected action after confirmation. The warning disappears when the action is cleared.",
