@@ -12,6 +12,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   menu: {
     label: 'Деморежим',
+    shortLabel: 'Демо',
     switchAccount: 'Сменить учётную запись',
     title: 'Это демонстрационная среда',
     description:

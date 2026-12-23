@@ -66,6 +66,17 @@ const OPTIONAL_SYSTEM_SETTINGS_HEADER_ACTION: AppClientRegisteredHeaderAction =
 const PHONE_INLINE_ACTIONS = 2;
 
 /**
+ * On a phone the ordinary actions in the bar are drawn as bare icons, without the border and ground their buttons have
+ * on a wider screen; the size to tap stays. An open button keeps its tint, the current page's its border too. Set here,
+ * around the button, so that every plugin's action follows; actions placed `beforeAccount` and those inside More keep
+ * their own look. A bare icon carries its count on its own corner, the button's corner being out of sight.
+ */
+const PHONE_BARE_BADGE =
+  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:right-auto max-md:[&_[data-slot=header-action-badge]]:left-5.5';
+const PHONE_BARE_ACTION =
+  'max-md:[&_:is(a,button):not([aria-current],[data-active])]:border-transparent max-md:[&_:is(a,button):not([aria-current],[aria-expanded=true],[data-active])]:bg-transparent';
+
+/**
  * The header's right-hand actions: the buttons the application and its plugins register (`headerActions`) that the
  * viewer may see, composed by `headerActionsMenu` (`client/config/header-menu.ts`), then the account menu, always last.
  * `systemSettings` adds the built-in System settings entry for a viewer who may open a settings page: `default` (or
@@ -220,6 +231,11 @@ export function HeaderActionBar({
         name={action.name}
         host={hostOf(action.name)}
         badge={badges[action.name]}
+        className={
+          action.placement === 'beforeAccount'
+            ? undefined
+            : cn(PHONE_BARE_ACTION, PHONE_BARE_BADGE)
+        }
         onFocusedDetach={onFocusedDetach}
       />,
     );
@@ -240,7 +256,7 @@ export function HeaderActionBar({
   return (
     <TooltipProvider>
       <div
-        className='flex shrink-0 items-center gap-2'
+        className='flex shrink-0 items-center gap-2 max-md:gap-1.5'
         data-testid='header-actions'
       >
         {items.map((action) => (
@@ -319,7 +335,10 @@ function MoreActions({
             ref={triggerRef}
             variant='outline'
             size='icon'
-            className='relative size-10 rounded-xl border-border bg-background/60 text-foreground dark:border-border'
+            className={cn(
+              'relative size-10 rounded-xl border-border bg-background/60 text-foreground max-md:border-transparent max-md:not-aria-expanded:bg-transparent dark:border-border max-md:dark:border-transparent max-md:dark:not-aria-expanded:bg-transparent',
+              PHONE_BARE_BADGE,
+            )}
             aria-label={t('navigation.moreActions')}
             data-testid='header-actions-more'
           />
@@ -398,11 +417,13 @@ function HeaderActionSlot({
   name,
   host,
   badge,
+  className,
   onFocusedDetach,
 }: {
   readonly name: string;
   readonly host: HTMLElement;
   readonly badge: AppClientBadge | undefined;
+  readonly className?: string;
   /** Called when the slot goes away while its action holds focus. */
   readonly onFocusedDetach?: () => void;
 }): ReactElement {
@@ -419,7 +440,10 @@ function HeaderActionSlot({
   }, [host, onFocusedDetach]);
   const count = badgeCount(badge);
   return (
-    <div className='relative flex shrink-0' data-header-action={name}>
+    <div
+      className={cn('relative flex shrink-0', className)}
+      data-header-action={name}
+    >
       <div ref={anchorRef} className='contents' />
       {count > 0 ? (
         <CornerBadge count={count} tone={badge?.tone ?? 'default'} />

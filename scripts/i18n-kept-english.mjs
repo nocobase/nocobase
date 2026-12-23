@@ -510,6 +510,12 @@ export const keptEnglish = [
     ],
   },
   {
+    reason:
+      'The everyday short word for a demonstration in these languages, used where the full name does not fit.',
+    locales: ['es-ES', 'pt-BR', 'de-DE', 'vi-VN', 'id-ID'],
+    texts: ['Demo'],
+  },
+  {
     reason: 'Loanwords Vietnamese software uses.',
     locales: ['vi-VN'],
     texts: ['Backend', 'Email', 'Plugin', 'Proxy', 'Sandbox', 'Tenant'],

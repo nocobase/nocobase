@@ -12,6 +12,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   menu: {
     label: '데모 모드',
+    shortLabel: '데모',
     switchAccount: '계정 전환',
     title: '데모 환경입니다',
     description:
