@@ -173,10 +173,17 @@ export class EngineStore {
     status: 'completed' | 'cancelled',
     outcome: string | null,
     auto: AutoReason | null = null,
+    ext?: NodeRunRow['ext'],
   ): Promise<void> {
     await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
       filter: { id: nodeRun.id },
-      values: { status, outcome, auto, endedAt: op.now },
+      values: {
+        status,
+        outcome,
+        auto,
+        endedAt: op.now,
+        ...(ext ? { ext } : {}),
+      },
     });
   }
 

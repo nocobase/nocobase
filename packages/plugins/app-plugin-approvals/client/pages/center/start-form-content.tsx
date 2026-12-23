@@ -1,3 +1,4 @@
+import { useApprovalSlots } from '#extensions/slots';
 /**
  * The start form (ui.md 4.2), for a new approval (`/approvals/new/:key`) and for a saved draft, which its
  * document page opens here. The fields are the approval's own `steps/start.tsx` when it has one, otherwise the default
@@ -325,6 +326,7 @@ function StartFormBody({
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
   const guard = useLeaveGuard(dirty || Boolean(confirmed));
+  const banners = useApprovalSlots().documentBanners;
   const preview = usePathPreview(
     form.key,
     values,
@@ -682,6 +684,10 @@ function StartFormBody({
   );
   return (
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+      {draft &&
+        banners.map(({ component: Banner, key }) => (
+          <Banner key={key} document={draft} />
+        ))}
       <div className='flex items-start gap-3'>
         <ApprovalMark name={form.name} icon={form.icon} />
         <div className='min-w-0 flex-1'>

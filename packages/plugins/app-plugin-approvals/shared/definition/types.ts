@@ -8,7 +8,7 @@ import type {
 // The files of an approval package (package.md section 2). flow.json and env.json follow docs/approval/spec/flow.ts,
 // which this file must stay in step with; their structure is checked by the schemas in ../schemas.
 
-export interface Flow {
+export interface Flow<Extra extends PluginNode = never> {
   $schema?: string;
   description?: string;
   start?: {
@@ -18,7 +18,7 @@ export interface Flow {
     initiators?: UserScopeCondition[];
   };
   settings?: FlowSettings;
-  nodes: FlowNode[];
+  nodes: FlowNode<Extra>[];
 }
 
 export interface FlowSettings extends ApprovalFlowSettings {
@@ -31,7 +31,8 @@ export interface PluginNode<C = unknown> extends NodeBase {
   type: string;
   config: C;
 }
-export type FlowNode = ApproveNode | HandleNode | BranchNode | CcNode;
+export type FlowNode<Extra extends PluginNode = never> =
+  ApproveNode | HandleNode | BranchNode<Extra> | CcNode | Extra;
 
 export interface NodeBase {
   key: string; // ^[a-z][a-z0-9_-]*$, unique across the whole tree
@@ -74,17 +75,17 @@ export interface HandleNode extends NodeBase {
   };
 }
 
-export interface BranchNode extends NodeBase {
+export interface BranchNode<Extra extends PluginNode = never> extends NodeBase {
   type: 'branch';
   notifications?: never;
-  branches?: Branch[]; // Omitted or empty continues after the node. Otherwise at least two, with one final else.
+  branches?: Branch<Extra>[]; // Omitted or empty continues after the node. Otherwise at least two, with one final else.
 }
 
-export type Branch = {
+export type Branch<Extra extends PluginNode = never> = {
   key: string; // unique within its branch node
   name?: string;
   description?: string;
-  nodes: FlowNode[];
+  nodes: FlowNode<Extra>[];
 } & ({ when: string; else?: never } | { else: true; when?: never });
 
 export interface CcNode extends NodeBase {

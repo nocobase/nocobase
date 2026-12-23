@@ -41,7 +41,7 @@ export interface NodeRunRow {
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;
-  /** `approved` / `done`, or the branch taken. */
+  /** Built-in result, selected branch or plugin outcome. */
   readonly outcome: string | null;
   readonly auto: string | null;
   readonly startedAt: Date | string;

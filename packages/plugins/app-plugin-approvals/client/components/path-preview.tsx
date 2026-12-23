@@ -32,7 +32,13 @@ export function PathPreview({
           )
         : undefined;
     const extra = firstAnswer(slots.policyLabels, step);
-    return [t(`center.nodeType.${step.type}`), extra ?? own]
+    return [
+      slots.nodeTypes.find((item) => item.type === step.type)?.name ??
+        (['approve', 'handle', 'cc'].includes(step.type)
+          ? t(`center.nodeType.${step.type}`)
+          : step.type),
+      extra ?? own,
+    ]
       .filter(Boolean)
       .join(t('center.people.separator'));
   }
@@ -71,19 +77,22 @@ export function PathPreview({
                 </span>
               </div>
               <div className='text-muted-foreground'>
-                {step.deferred ? (
-                  t('center.path.deferred', {
-                    defaultValue: 'Determined when this step starts',
-                  })
-                ) : step.assignees.length ? (
-                  <People people={step.assignees} />
-                ) : step.empty === 'admin' ? (
-                  t('center.path.toAdmin')
-                ) : step.empty === 'autoApprove' ? (
-                  t('center.path.autoApprove')
-                ) : (
-                  t('center.path.later')
-                )}
+                {step.description ??
+                  slots.nodeTypes.find((item) => item.type === step.type)
+                    ?.description ??
+                  (step.deferred ? (
+                    t('center.path.deferred', {
+                      defaultValue: 'Determined when this step starts',
+                    })
+                  ) : step.assignees.length ? (
+                    <People people={step.assignees} />
+                  ) : step.empty === 'admin' ? (
+                    t('center.path.toAdmin')
+                  ) : step.empty === 'autoApprove' ? (
+                    t('center.path.autoApprove')
+                  ) : (
+                    t('center.path.later')
+                  ))}
               </div>
               {step.auto ? (
                 <div className='text-xs text-muted-foreground'>

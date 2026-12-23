@@ -348,6 +348,12 @@ export class DocumentData {
       plugin?.skipEnabled || settings?.enabled === true
         ? await this.ctx.options.definitions.versionFor(key, userId)
         : undefined;
+    if (!model && plugin && (plugin.skipEnabled || settings?.enabled))
+      fail(
+        'NO_CURRENT_VERSION',
+        'This approval requires a validated current version.',
+        { key },
+      );
     if (!model)
       fail(
         'APPROVAL_DISABLED',

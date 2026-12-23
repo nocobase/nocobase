@@ -69,7 +69,7 @@ export function findNode(flow: Flow, key: string): PlacedNode | undefined {
 export function columnNodes(flow: Flow): FlowNode[] {
   return [...placedNodes(flow.nodes)]
     .map((placed) => placed.node)
-    .filter((node) => node.type !== 'branch');
+    .filter((node) => ['approve', 'handle', 'cc'].includes(node.type));
 }
 
 export function precedingOutcomes(flow: Flow, key: string): FlowNode[] {

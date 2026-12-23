@@ -15,6 +15,7 @@ import {
   nodeName,
   scopeSummary,
 } from '../lib/flow-describe.js';
+import { useApprovalSlots } from '../extensions/slots.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
 import type {
@@ -516,6 +517,7 @@ export function ReadOnlyNodePanel({
     { value: 'settings' as const, label: t('admin.designerView.tabSettings') },
     { value: 'fields' as const, label: t('admin.designerView.tabFields') },
   ];
+  const slots = useApprovalSlots();
   if (nodeKey !== 'start' && !node)
     return (
       <NodePanelFrame
@@ -530,10 +532,13 @@ export function ReadOnlyNodePanel({
       </NodePanelFrame>
     );
   const type = node?.type ?? 'start';
+  const plugin = slots.nodeTypes.find((item) => item.type === type);
   const title = node
-    ? nodeName(t, node, text)
+    ? plugin && !node.name
+      ? plugin.name
+      : nodeName(t, node, text)
     : text(flow.start?.name) || t('admin.flowView.diagram.applicant');
-  const withFields = type !== 'branch';
+  const withFields = ['approve', 'handle', 'cc', 'start'].includes(type);
   const shown = withFields ? tab : 'settings';
   return (
     <NodePanelFrame
@@ -563,8 +568,12 @@ export function ReadOnlyNodePanel({
         />
       ) : node.type === 'cc' ? (
         <CcSettings node={node} env={env} roleTitle={roleTitle} />
-      ) : (
+      ) : node.type === 'branch' ? (
         <BranchSettings node={node} text={text} />
+      ) : plugin ? (
+        <plugin.Settings config={Reflect.get(node, 'config')} readOnly />
+      ) : (
+        <p>{t('center.unavailableNode', { type })}</p>
       )}
     </NodePanelFrame>
   );

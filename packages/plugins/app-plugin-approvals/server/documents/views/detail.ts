@@ -170,7 +170,9 @@ export async function documentDetail(
           key: nodeRun.nodeKey,
           name: nodeName(model, nodeRun.nodeKey, viewer.locale),
           type: nodeRun.nodeType,
-          ...(custom && !plugin ? { unavailable: true } : {}),
+          ...(custom && !plugin && nodeRun.status === 'active'
+            ? { unavailable: true }
+            : {}),
           ...(plugin?.view
             ? { pluginView: await plugin.view(nodeRun, viewer) }
             : {}),

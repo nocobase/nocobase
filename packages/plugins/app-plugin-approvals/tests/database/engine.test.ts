@@ -182,6 +182,30 @@ describe('engine', () => {
       submit: false,
       requestId: requestId(),
     });
+    await expect(
+      h.views.startForm(
+        'purchase',
+        { id: USERS.gm },
+        undefined,
+        draft.documentId,
+      ),
+    ).resolves.toMatchObject({ key: 'purchase' });
+    await expect(
+      h.views.startForm(
+        'purchase',
+        { id: USERS.lin },
+        undefined,
+        draft.documentId,
+      ),
+    ).rejects.toMatchObject({ code: 'APPROVAL_DISABLED' });
+    await expect(
+      kernel.startDocument({
+        ...input,
+        key: 'missing',
+        submit: true,
+        requestId: requestId(),
+      }),
+    ).rejects.toMatchObject({ code: 'NO_CURRENT_VERSION' });
     await h.submit(draft.documentId, USERS.gm);
     expect(await h.pending(draft.documentId)).toEqual({ fin: [USERS.mgr] });
     immediate = false;
@@ -195,7 +219,42 @@ describe('engine', () => {
       (await h.views.document(direct.documentId, { id: USERS.gm })).run
         ?.nodes[0].unavailable,
     ).toBe(true);
-    await expect(h.install(pkg)).rejects.toThrow();
+    const invalid = await h.definitions.importPackage(pkg, { activate: true });
+    expect(invalid.activated).toBe(false);
+    expect(invalid.problems).toContainEqual(
+      expect.objectContaining({ file: 'flow.json', level: 'error' }),
+    );
+  });
+  it('stops at a missing plugin after an earlier reviewer approves', async () => {
+    extensions.nodeTypes.set('external', {
+      type: 'external',
+      schema: { type: 'string' },
+      outcomes: ['ok'],
+      compile: (value) => value,
+      async enter() {
+        return { kind: 'complete', outcome: 'ok' };
+      },
+    });
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('first'),
+          { key: 'verify', type: 'external', config: 'test' },
+          approve('last'),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    extensions.nodeTypes.clear();
+    await h.act(id, USERS.mgr, 'approve');
+    const detail = await h.views.document(id, { id: USERS.lin });
+    expect(detail.run?.nodes.at(-1)).toMatchObject({
+      type: 'external',
+      unavailable: true,
+      status: 'active',
+    });
+    expect(await h.pending(id)).toEqual({});
   });
   it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(
     'sequential countersign dispatches the next task only after approval (%j)',

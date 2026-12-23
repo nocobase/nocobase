@@ -225,7 +225,29 @@ export interface TaskSummary {
  * the previous ones contributed, and the first contribution that answers wins where only one answer can show.
  * Contributions word themselves in their own namespace; none receives this plugin's translator.
  */
+export interface ApprovalClientNodeType {
+  readonly type: string;
+  readonly icon: import('lucide-react').LucideIcon;
+  readonly name: string;
+  readonly description: string;
+  defaultConfig(): unknown;
+  summary(config: unknown): ReactNode;
+  tags?(config: unknown): readonly string[];
+  readonly Settings: ComponentType<{
+    config: unknown;
+    readOnly: boolean;
+    onChange?: (config: unknown) => void;
+  }>;
+  activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
+  step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+}
+export interface DocumentBanner {
+  key: string;
+  component: ComponentType<{ document: ApprovalDocument }>;
+}
 export interface ApprovalClientSlots {
+  readonly nodeTypes: readonly ApprovalClientNodeType[];
+  readonly documentBanners: readonly DocumentBanner[];
   readonly histories: readonly HistoryExtension[];
   readonly adminQueues: readonly AdminQueue[];
   readonly documentOperations: readonly ((
@@ -307,6 +329,8 @@ export function firstAnswer<A extends readonly unknown[], R>(
 }
 
 const defaults: ApprovalClientSlots = {
+  nodeTypes: [],
+  documentBanners: [],
   histories: [],
   adminQueues: [],
   documentOperations: [],

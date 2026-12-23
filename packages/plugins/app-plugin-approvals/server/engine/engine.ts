@@ -1,3 +1,4 @@
+import { COLLECTIONS } from '../../shared/names.js';
 import type { AvailableAction, ExtensionInput } from '../../shared/actions.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
@@ -245,18 +246,20 @@ export class ApprovalEngine {
     draftId?: string,
   ): Promise<FlowModel> {
     const draft = draftId
-      ? await this.ctx.data.documentRow(
-          this.ctx.options.database.connection(),
-          draftId,
-        )
+      ? await this.ctx.options.database
+          .connection()
+          .repository<DocumentRow>(COLLECTIONS.documents)
+          .findOne({
+            filter: {
+              id: draftId,
+              applicantId: userId,
+              approvalKey: key,
+              status: 'draft',
+            },
+            select: (s) => s.fields('ext'),
+          })
       : undefined;
-    if (
-      draft?.applicantId === userId &&
-      draft.approvalKey === key &&
-      draft.status === 'draft'
-    )
-      return this.ctx.data.startable(key, userId, draft.ext?.pluginStart);
-    return this.ctx.data.startable(key, userId);
+    return this.ctx.data.startable(key, userId, draft?.ext?.pluginStart);
   }
 
   public isInitiator(model: FlowModel, userId: string): Promise<boolean> {

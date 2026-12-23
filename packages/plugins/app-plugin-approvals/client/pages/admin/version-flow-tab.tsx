@@ -78,7 +78,7 @@ export function VersionFlowTab({
     let branches = 0;
     for (const { node } of placedNodes(flow?.nodes ?? []))
       if (node.type === 'branch') branches += 1;
-      else if (node.type !== 'cc') handling += 1;
+      else if (node.type === 'approve' || node.type === 'handle') handling += 1;
     return { handling, branches };
   }, [flow]);
   const fieldTitles = useMemo(() => {

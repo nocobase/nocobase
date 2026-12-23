@@ -69,19 +69,23 @@ export class Progression {
     if (result.kind === 'complete') {
       if (!plugin.outcomes.includes(result.outcome))
         fail('INVALID_ARGUMENT', 'Undeclared approval node outcome.');
-      if (result.values)
-        await op.db
-          .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-          .updateMany({
-            filter: { id: nodeRun.id },
-            values: { ext: { values: result.values } },
-          });
     } else {
       op.conclusion = result.kind;
       op.conclusionComment = result.comment ?? null;
     }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
-    await this.ctx.store.finishNodeRun(op, nodeRun, 'completed', outcome);
+    const ext =
+      result.kind === 'complete' && result.values
+        ? { values: result.values }
+        : undefined;
+    await this.ctx.store.finishNodeRun(
+      op,
+      nodeRun,
+      'completed',
+      outcome,
+      null,
+      ext,
+    );
     await this.ctx.store.event(
       op,
       'extension',
@@ -100,7 +104,13 @@ export class Progression {
     await plugin.leave?.(
       {
         ...context,
-        nodeRun: { ...nodeRun, status: 'completed', outcome, endedAt: op.now },
+        nodeRun: {
+          ...nodeRun,
+          status: 'completed',
+          outcome,
+          endedAt: op.now,
+          ...(ext ? { ext } : {}),
+        },
       },
       'completed',
     );

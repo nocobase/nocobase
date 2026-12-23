@@ -166,3 +166,9 @@ export {
   readLocaleObject,
   type PackageText,
 } from './lib/package-text.js';
+
+export type {
+  ApprovalClientNodeType,
+  DocumentBanner,
+} from './extensions/slots.js';
+export type { Flow, FlowNode, PluginNode } from '../shared/definition/types.js';

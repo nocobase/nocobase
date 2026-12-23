@@ -278,7 +278,10 @@ export class RunningLifecycle {
     const runId = context.record.runId ?? context.previous?.runId;
     if (runId === null || runId === undefined) return;
     const status = RUN_STATUS[context.to];
-    if (this.ctx.options.extensions?.nodeTypes.size) {
+    if (
+      (status === 'withdrawn' || status === 'terminated') &&
+      this.ctx.options.extensions?.nodeTypes.size
+    ) {
       const active = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
         .findOne({ filter: { runId, status: 'active' } });
@@ -287,10 +290,12 @@ export class RunningLifecycle {
           active.nodeType,
         );
         if (plugin?.leave) {
-          const model = await this.ctx.options.definitions.model(
-            String(context.record.versionId),
-            db,
-          );
+          const model =
+            this.ctx.prepared.getStore()?.data.model ??
+            (await this.ctx.options.definitions.model(
+              String(context.record.versionId),
+              db,
+            ));
           const node = model.places.get(active.nodeKey)?.node;
           if (node?.type === 'plugin')
             await plugin.leave(

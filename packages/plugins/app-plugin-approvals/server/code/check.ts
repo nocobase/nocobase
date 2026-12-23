@@ -42,10 +42,10 @@ export async function checkApprovalPackageFully(
     ...checkApprovalPackage(pkg, context, (flow) => {
       for (const { node, pointer } of placedNodes(flow.nodes)) {
         for (const { runtime } of context.extensions ?? []) {
-          const check = runtime.nodeTypes.get(node.type)?.check;
-          if (check)
+          const plugin = runtime.nodeTypes.get(node.type);
+          if (plugin?.check)
             checks.push(
-              check(Reflect.get(node, 'config'), {
+              plugin.check(Reflect.get(node, 'config'), {
                 ...context,
                 path: pointer + '/config',
               }),

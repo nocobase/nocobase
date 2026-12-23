@@ -45,6 +45,7 @@ export class ApprovalNodeTypes extends Map<string, ApprovalNodeType> {
       key !== value.type ||
       !/^[a-z][a-zA-Z0-9_-]{0,63}$/.test(key) ||
       nodeType(key) ||
+      key === 'start' ||
       this.has(key)
     )
       throw new Error('Invalid or duplicate approval node type: ' + key);
