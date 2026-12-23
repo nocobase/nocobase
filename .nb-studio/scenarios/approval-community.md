@@ -101,7 +101,7 @@ function: Community approval management
   {
     "key": "approvals.community-documents",
     "title": "An administrator reviews the approvals of one flow",
-    "expected": "The Items tab lists the approvals submitted on the version being viewed, with the same table as approval management, and choosing All in the version filter lists those of every version. A person who may not view approvals sees no Items tab.",
+    "expected": "The Items tab carries no count of its own and lists the approvals of every version, including those still running on an older version after a newer one is in use, with the same table as approval management. Each approval names its version, in the table on a desktop and on its card on a phone. Choosing a version in the version filter lists only that version's approvals, and choosing All versions lists all of them again. A person who may not view approvals sees no Items tab.",
     "permission": true
   },
   {
