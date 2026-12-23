@@ -185,7 +185,7 @@ const systemJaJP: SystemResource = {
   },
   home: {
     platform: 'AI でつくる。NocoBase から始める。',
-    title: '要望を伝えるだけで、エージェントが開発します',
+    title: '要望を伝えるだけで、開発はエージェントに',
     description:
       'このアプリケーションは、コーディングエージェントと会話しながら開発します。業務に必要なことを普段の言葉で伝えると、エージェントがこのプロジェクトにページ、データモデル、API、業務プロセスを実装します。',
     steps: {
@@ -303,7 +303,7 @@ const systemJaJP: SystemResource = {
     preset: 'テーマ',
     light: 'ライト',
     dark: 'ダーク',
-    system: 'システムに合わせる',
+    system: 'システム',
     themes: { default: 'ゆったり', compact: 'コンパクト' },
     saveFailed: '設定を保存できませんでした。もう一度お試しください。',
   },
