@@ -25,7 +25,7 @@ const esES: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Seguir al usuario actual (solo acciones de negocio)',
         description:
-          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y las acciones de alto riesgo). Los nuevos módulos funcionan automáticamente.',
+          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y las acciones de alto riesgo). Los nuevos módulos de negocio funcionan automáticamente.',
       },
       custom: {
         title: 'Ámbito personalizado',

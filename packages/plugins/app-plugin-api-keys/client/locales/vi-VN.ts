@@ -393,7 +393,7 @@ const viVN: LocaleResource<typeof enUS> = {
     description: 'Mô tả',
     what: 'Quyền sử dụng',
     sameAsMe:
-      'Khóa này thực hiện được mọi thao tác API mà vai trò của bạn cho phép, kể cả thao tác nhạy cảm, rủi ro cao và các quyền bạn được cấp sau này, đồng thời chịu cùng quy tắc dữ liệu như bạn. Khóa không bao gồm quyền truy cập trang và việc phê duyệt mã thiết bị trong trình duyệt.',
+      'Khóa này thực hiện được mọi thao tác API mà vai trò của bạn cho phép, kể cả thao tác nhạy cảm, rủi ro cao và các quyền bạn được cấp sau này, đồng thời tuân theo cùng quy tắc dữ liệu như bạn. Khóa không bao gồm quyền truy cập trang và việc phê duyệt mã thiết bị trong trình duyệt.',
     lapsed_one:
       '{{count}} quyền không còn hiệu lực: bạn không còn quyền này nên khóa cũng mất theo. Quyền sẽ trở lại khi bạn được cấp lại.',
     lapsed_other:

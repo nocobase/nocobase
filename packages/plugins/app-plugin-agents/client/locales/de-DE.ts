@@ -25,7 +25,7 @@ const deDE: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
         description:
-          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und Aktionen mit hohem Risiko). Neue Geschäftsmodule funktionieren automatisch.',
+          'Übernimmt automatisch die Berechtigungen des aktiven Benutzers für Geschäftsaktionen (ohne Systemeinstellungen und Aktionen mit hohem Risiko). Neue Geschäftsmodule funktionieren automatisch.',
       },
       custom: {
         title: 'Benutzerdefinierter Umfang',

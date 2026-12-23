@@ -323,7 +323,7 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMeHint:
       'Pela API, a chave pode fazer tudo o que seus papéis permitem, e as permissões dela acompanham as mudanças dos seus papéis.',
     sameAsMeKeeps:
-      'Inclui todas as ações da API que seus papéis permitem, até as sensíveis e as de alto risco, e segue todas as suas regras de dados.',
+      'Inclui todas as ações da API que seus papéis permitem, inclusive as sensíveis e as de alto risco, e segue todas as suas regras de dados.',
     sameAsMeNever:
       'Não inclui acesso às páginas nem a aprovação de códigos de dispositivo no navegador.',
     sameAsMeOff:

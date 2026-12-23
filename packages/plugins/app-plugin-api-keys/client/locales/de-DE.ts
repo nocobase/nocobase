@@ -322,9 +322,9 @@ const deDE: LocaleResource<typeof enUS> = {
     sameAsMeNever:
       'Seitenzugriff und die Freigabe von Gerätecodes im Browser sind nicht enthalten.',
     sameAsMeOff:
-      'Von der Administration deaktiviert: Für persönliche Schlüssel müssen Berechtigungen einzeln ausgewählt werden. Wenden Sie sich an Ihren Administrator, wenn Sie diese Option benötigen.',
+      'Von der Administration deaktiviert: Für persönliche Schlüssel müssen Berechtigungen ausdrücklich ausgewählt werden. Wenden Sie sich an Ihren Administrator, wenn Sie diese Option benötigen.',
     sameAsMeOffManager:
-      'Deaktiviert: Für persönliche Schlüssel müssen Berechtigungen einzeln ausgewählt werden. Aktivieren Sie dafür unter „Systemeinstellungen → API-Schlüssel → Schlüsselregeln“ die Option „Mitglieder dürfen Schlüssel mit allen eigenen Berechtigungen erstellen“.',
+      'Deaktiviert: Für persönliche Schlüssel müssen Berechtigungen ausdrücklich ausgewählt werden. Zum Aktivieren schalten Sie unter „Systemeinstellungen → API-Schlüssel → Schlüsselregeln“ die Option „Mitglieder dürfen Schlüssel mit allen eigenen Berechtigungen erstellen“ ein.',
     goToKeyRules: 'Zu den Schlüsselregeln',
     sameAsMeWarning:
       'Mit einem Schlüssel, der dieselben Berechtigungen hat wie Sie, kann sich jemand als Sie anmelden. Gelangt er in falsche Hände, ist Ihr Konto kompromittiert, und er erhält auch alle Berechtigungen, die Sie später bekommen. Verwenden Sie ihn nur in vertrauenswürdigen Skripten auf Ihrem eigenen Rechner.',

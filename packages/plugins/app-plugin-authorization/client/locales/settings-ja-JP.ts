@@ -568,7 +568,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API キーには、ページアクセスと、{{count}}カテゴリにあるユーザー本人限定の操作を付与できないため、これらの権限は表示していません。',
     hiddenPagesOnly:
-      'API キーにはページアクセスを付与できないため、ページの権限は表示していません。要注意の操作と高リスクの操作は自動では選択されません。キーに必要なものを1つずつオンにしてください。',
+      'API キーにはページアクセスを付与できないため、ページの権限は表示していません。要注意や高リスクの操作は自動では選択されません。キーに必要なものを1つずつオンにしてください。',
     hiddenShow: '非表示の権限を見る',
     hiddenHide: '隠す',
     hiddenPages: 'すべてのページアクセス',
@@ -595,8 +595,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}のすべての操作',
     selectGroup: '{{group}}のすべての操作',
     selectAll: 'すべての操作',
-    quickAllHint:
-      '要注意の操作と高リスクの操作を除き、すべての操作をオンにします',
+    quickAllHint: '要注意や高リスクの操作を除き、すべての操作をオンにします',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
       'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',

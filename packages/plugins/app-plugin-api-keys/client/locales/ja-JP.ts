@@ -304,7 +304,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     scope: '権限',
     custom: 'カスタム（推奨）',
     customHint:
-      '自分の現在の権限から選びます。作成後は変更できません。要注意の操作と高リスクの操作は、必要なものを自分で選択してください。',
+      '自分の現在の権限から選びます。作成後は変更できません。要注意や高リスクの操作は、必要なものを自分で選択してください。',
     sameAsMe: '自分と同じ権限',
     highRisk: '高リスク',
     sameAsMeHint:

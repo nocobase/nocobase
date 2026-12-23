@@ -25,7 +25,7 @@ const viVN: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Theo người dùng hiện tại (chỉ thao tác nghiệp vụ)',
         description:
-          'Tự động theo quyền nghiệp vụ của người dùng đang gọi (không bao gồm cài đặt hệ thống và thao tác rủi ro cao). Mô-đun mới hoạt động tự động.',
+          'Tự động áp dụng quyền nghiệp vụ của người dùng hiện tại (không bao gồm cài đặt hệ thống và thao tác rủi ro cao). Các mô-đun nghiệp vụ mới tự động hoạt động.',
       },
       custom: {
         title: 'Phạm vi tùy chỉnh',

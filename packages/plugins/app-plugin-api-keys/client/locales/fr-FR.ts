@@ -407,7 +407,7 @@ const frFR: LocaleResource<typeof enUS> = {
     description: 'Description',
     what: 'Autorisations',
     sameAsMe:
-      'Cette clé peut effectuer toutes les actions de l’API que vos rôles autorisent, y compris les actions sensibles et à haut risque et celles que vous recevrez plus tard, avec les mêmes règles de données que vous. Elle n’inclut ni l’accès aux pages ni l’approbation des codes d’appareil dans le navigateur.',
+      'Cette clé peut effectuer toutes les actions de l’API que vos rôles autorisent, y compris les actions sensibles et à haut risque, ainsi que celles que vous recevrez plus tard, avec les mêmes règles de données que vous. Elle n’inclut ni l’accès aux pages ni l’approbation des codes d’appareil dans le navigateur.',
     lapsed_one:
       '{{count}} autorisation n’est plus valable : vous ne l’avez plus, la clé l’a donc perdue aussi. Elle reviendra si vous l’obtenez de nouveau.',
     lapsed_many:

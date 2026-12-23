@@ -25,7 +25,7 @@ const frFR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Suivre l’utilisateur actuel (opérations métier uniquement)',
         description:
-          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules fonctionnent automatiquement.',
+          'Reprend automatiquement les autorisations métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules métier fonctionnent automatiquement.',
       },
       custom: {
         title: 'Portée personnalisée',

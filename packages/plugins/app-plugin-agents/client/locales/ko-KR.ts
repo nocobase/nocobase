@@ -2755,7 +2755,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     metaTools: '기본 제공 메타 도구:',
     excludedNote:
-      '명령줄에서 호출할 수 없는 작업은 MCP로 공개되지 않습니다. 고위험 작업은 해당 작업을 직접 선택한 키로만 사용할 수 있습니다.',
+      '명령줄에서 호출할 수 없는 작업은 MCP를 통해 공개되지 않습니다. 고위험 작업은 해당 작업을 개별적으로 선택한 키로만 사용할 수 있습니다.',
     modules: {
       title: '모듈 공개 범위',
       description:

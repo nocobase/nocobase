@@ -577,9 +577,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     everything: 'Tout ce que je peux faire',
     clear: 'Effacer',
     hiddenSummary:
-      'Les clés API ne peuvent recevoir ni l’accès aux pages ni les actions réservées aux personnes ({{count}} domaines) : ces autorisations sont masquées.',
+      'L’accès aux pages et les actions réservées aux personnes (domaines : {{count}}) ne peuvent pas être accordés aux clés API : ces autorisations sont masquées.',
     hiddenPagesOnly:
-      'Les clés API ne peuvent pas recevoir l’accès aux pages : ces autorisations sont masquées. Les actions sensibles et à haut risque ne sont jamais sélectionnées automatiquement : activez une par une celles dont la clé a besoin.',
+      'Les clés API ne peuvent pas accéder aux pages : les autorisations correspondantes sont masquées. Les actions sensibles et à haut risque ne sont jamais sélectionnées automatiquement : activez une par une celles dont la clé a besoin.',
     hiddenShow: 'Afficher les éléments masqués',
     hiddenHide: 'Masquer',
     hiddenPages: 'Accès à toutes les pages',
