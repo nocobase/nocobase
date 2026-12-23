@@ -234,6 +234,8 @@ export interface TaskSummary {
 export interface ApprovalClientNodeType {
   readonly type: string;
   readonly icon: import('lucide-react').LucideIcon;
+  /** The classes of the icon's chip, as the built-in steps have their own; the accent colors by default. */
+  readonly tone?: string;
   readonly name: string;
   readonly description: string;
   defaultConfig(): unknown;
