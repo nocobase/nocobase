@@ -7,9 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { storagePathJoin, uid } from '@nocobase/utils';
 import crypto from 'crypto';
-import fs from 'fs';
 import fse from 'fs-extra';
 import path from 'path';
 import Application from '../../application';
@@ -227,77 +225,9 @@ function coerceAwaitResponse(value: unknown): boolean {
 
 export default {
   name: 'pm',
+  // Exclude update explicitly so the resource manager cannot supply its default handler.
+  except: ['add', 'update'],
   actions: {
-    async add(ctx, next) {
-      if (process.env.DISABLE_PM_ADD === 'true') {
-        ctx.throw(403, 'The current environment does not allow adding plugins online');
-      }
-      const app = ctx.app as Application;
-      const { values = {} } = ctx.action.params;
-      if (values?.packageName) {
-        const args = [];
-        if (values.registry) {
-          args.push('--registry=' + values.registry);
-        }
-        if (values.version) {
-          args.push('--version=' + values.version);
-        }
-        if (values.authToken) {
-          args.push('--auth-token=' + values.authToken);
-        }
-        app.runAsCLI(['pm', 'add', values.packageName, ...args], { from: 'user' });
-      } else if (ctx.file) {
-        const tmpDir = storagePathJoin('tmp');
-        try {
-          await fs.promises.mkdir(tmpDir, { recursive: true });
-        } catch (error) {
-          // empty
-        }
-        const tempFile = path.join(tmpDir, uid() + path.extname(ctx.file.originalname));
-        await fs.promises.writeFile(tempFile, ctx.file.buffer, 'binary');
-        app.runAsCLI(['pm', 'add', tempFile], { from: 'user' });
-      } else if (values.compressedFileUrl) {
-        app.runAsCLI(['pm', 'add', values.compressedFileUrl], { from: 'user' });
-      }
-      ctx.body = 'ok';
-      await next();
-    },
-    async update(ctx, next) {
-      if (process.env.DISABLE_PM_ADD === 'true') {
-        ctx.throw(403, 'The current environment does not allow adding plugins online');
-      }
-      const app = ctx.app as Application;
-      const values = ctx.action.params.values || {};
-      const args = [];
-      if (values.registry) {
-        args.push('--registry=' + values.registry);
-      }
-      if (values.version) {
-        args.push('--version=' + values.version);
-      }
-      if (values.authToken) {
-        args.push('--auth-token=' + values.authToken);
-      }
-      // if (values.compressedFileUrl) {
-      //   args.push('--url=' + values.compressedFileUrl);
-      // }
-      if (ctx.file) {
-        values.packageName = ctx.request.body.packageName;
-        const tmpDir = storagePathJoin('tmp');
-        try {
-          await fs.promises.mkdir(tmpDir, { recursive: true });
-        } catch (error) {
-          // empty
-        }
-        const tempFile = path.join(tmpDir, uid() + path.extname(ctx.file.originalname));
-        await fs.promises.writeFile(tempFile, ctx.file.buffer, 'binary');
-        // args.push(`--url=${tempFile}`);
-        values.compressedFileUrl = tempFile;
-      }
-      app.runAsCLI(['pm', 'update', values.compressedFileUrl || values.packageName, ...args], { from: 'user' });
-      ctx.body = 'ok';
-      await next();
-    },
     async npmVersionList(ctx, next) {
       const { filterByTk } = ctx.action.params;
       if (!filterByTk) {
