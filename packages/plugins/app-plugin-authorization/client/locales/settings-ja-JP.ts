@@ -1,0 +1,647 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+import type settingsEnUS from './settings-en-US.js';
+
+const settings: LocaleResource<typeof settingsEnUS> = {
+  permissionManagement: 'ロールと権限',
+  refresh: '更新',
+  permissionManagementDescription:
+    '各ロールが開けるページ、実行できる操作、表示できるデータを設定します。',
+  rolesDescription:
+    '各ロールがアクセスできるページと実行できる操作を設定します。',
+  createRoleAction: '作成',
+  deleteRole: 'ロールを削除',
+  deleteRoleHint:
+    '「{{name}}」を削除しますか？メンバーはこのロールで付与された権限を失います。',
+  roleKeyHint: 'ロールの識別子は作成後に変更できません。',
+  editRole: 'ロールを編集',
+  dataRules: 'データルール',
+  chooseRecords: '特定のレコードを選択',
+  recordsRequired: 'レコードを 1 件以上選択してください。',
+  noRecords: '選択できるレコードがありません',
+  moreRecords: 'レコードをさらに読み込む',
+  wideDefault:
+    '{{name}} の既定のアクセスにはすべてのレコードが含まれます。ロールの範囲を狭めてもこのアクセスは減りません。制限するには制限ルールを使用してください。',
+  wideRoleDefault:
+    'この操作には既定のアクセスですべてのレコードが許可されています。ロールの範囲を狭めてもアクセスは減りません。',
+  dataRulesDescription:
+    '既定のアクセス、ロールの範囲、共有を合わせた範囲から、制限されたレコードが除外されます。操作の権限は別途付与する必要があります。',
+  noDataRules:
+    'このアプリケーションにはデータルールがインストールされていません。',
+  listChanged: '一覧が変更されました。再試行してください。',
+  defaultAccess: {
+    title: '既定のアクセス',
+    scopeHint:
+      '操作を許可されているすべてのユーザーが、ここで選択したレコードにもアクセスできます。',
+    kindBusiness: '業務操作',
+    kindTable: 'データテーブル',
+    kindLabel: '{{title}}（{{kind}}）',
+    keyFromName: 'ルール名から自動で入力されます。変更できます。',
+    keyFromResource: '業務オブジェクトから自動で入力されます。変更できます。',
+    noResourcesShort: '設定できる業務オブジェクトがありません',
+    scopeInvalid:
+      '有効なデータスコープを選択するか、フィルター条件をすべて入力してください。',
+    deleteChanged:
+      'このルールは変更または削除されました。一覧を更新したので、確認してから削除してください。',
+    filterDescription:
+      '条件をこのルールの下書きに適用します。ルールを保存すると有効になります。',
+    fieldLabels: {
+      name: '名前',
+      id: 'ID',
+    },
+    delete: '削除',
+    description:
+      '操作権限を持つユーザーにデータへのアクセスを追加します。ロールで付与された範囲と合わせて適用され、制限ルールの対象になります。',
+    new: '新しい既定の範囲',
+    edit: '既定の範囲の詳細',
+    resource: '業務オブジェクト',
+    chooseResource: '業務オブジェクトを選択',
+    action: '操作',
+    scope: 'データスコープ',
+    scopes: '操作とデータスコープ',
+    none: '既定の範囲なし',
+    all: 'すべてのレコード',
+    custom: 'カスタムフィルター',
+    records: '選択したレコード（{{count}} 件）',
+    retained: '既存の設定を保持',
+    search: '業務オブジェクトまたは識別子を検索',
+    noResources:
+      'すべての業務オブジェクトに既定のルールが設定済みか、設定できる業務オブジェクトが登録されていません。',
+    unsupported:
+      'このルールには現在のプラグインカタログにない設定が含まれています。設定は保持され、読み取り専用で表示されます。',
+    changed:
+      '編集中にこのルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+    duplicate:
+      'この識別子または業務オブジェクトにはすでに既定のルールがあります。別の識別子を使用するか、既存のルールを編集してください。',
+    invalid:
+      '設定が受け付けられませんでした。業務オブジェクト、操作、データスコープを確認してください。',
+    keyRequired: 'options、subjects、records 以外の識別子を入力してください。',
+    resourceRequired: '業務オブジェクトを選択してください。',
+    reload: 'ルールを再読み込み',
+    saved: '既定の範囲「{{name}}」を保存しました',
+    deleted: '既定の範囲「{{name}}」を削除しました',
+    deleteTitle: '既定の範囲「{{name}}」を削除しますか？',
+    deleteHint:
+      'このルールによる基本的なアクセスがなくなります。既存のロールの権限とほかのルールは残ります。この操作は元に戻せません。',
+    back: '既定の範囲に戻る',
+    open: '表示 / 編集',
+  },
+  sharingRules: {
+    title: '共有ルール',
+    description:
+      'ロールで許可された範囲に加えて、特定のレコードを特定のユーザーに共有します。共有ルールですべてのレコードを共有することはできません。',
+    new: '新しい共有ルール',
+    edit: '共有ルール',
+    search: 'ルール、オブジェクト、ユーザーを検索',
+    rule: 'ルール',
+    sentenceHeader: '内容',
+    sentence: '{{resource}}（{{scopes}}）を {{subjects}} に共有',
+    none: '共有しない',
+    nobody: '対象者未設定',
+    name: 'ルール名',
+    namePlaceholder: '例：営業マネージャーがチームの顧客を表示',
+    scope: '共有するレコード',
+    scopeHint:
+      '共有する操作と、操作ごとに共有するレコードを選択します。共有しない操作は「共有しない」のままにします。',
+    subjects: '共有先',
+    subjectsRequired:
+      'ユーザー、ロール、グループのいずれかを 1 つ以上選択してください。',
+    reason: '理由（任意）',
+    reasonPlaceholder: 'これらのレコードが必要な理由',
+    noResources: '共有できる業務オブジェクトがありません。',
+    saved: '共有ルール「{{name}}」を保存しました',
+    deleted: '共有ルール「{{name}}」を削除しました',
+    deleteTitle: '共有ルール「{{name}}」を削除しますか？',
+    deleteHint:
+      '対象者は、ロールやほかのルールで許可されていない限り、このルールで共有されたレコードにアクセスできなくなります。この操作は元に戻せません。',
+    changed:
+      '編集中にこのルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+    duplicate:
+      'この識別子はすでに使用されています。別の識別子を使用してください。',
+  },
+  restrictionRules: {
+    title: '制限ルール',
+    description:
+      'ロールやほかのルールで許可された範囲にかかわらず、特定のユーザーがアクセスできる上限を設定します。',
+    new: '新しい制限ルール',
+    edit: '制限ルール',
+    search: 'ルール、オブジェクト、ユーザーを検索',
+    rule: 'ルール',
+    sentenceHeader: '内容',
+    sentence:
+      '{{subjects}} による {{resource}} へのアクセスを {{scopes}} に制限',
+    none: '制限なし',
+    nobody: '対象者未設定',
+    name: 'ルール名',
+    namePlaceholder: '例：インターンはアーカイブ済みの契約を表示できない',
+    scope: '引き続き許可する範囲',
+    scopeHint:
+      '操作ごとに引き続きアクセスできる範囲を選択します。範囲外は、ロールやほかのルールで許可されていても拒否されます。',
+    subjects: '適用対象',
+    subjectsRequired:
+      'ユーザー、ロール、グループのいずれかを 1 つ以上選択してください。',
+    reason: '理由（任意）',
+    reasonPlaceholder: 'これらのユーザーを制限する理由',
+    noResources: '制限できる業務オブジェクトがありません。',
+    saved: '制限ルール「{{name}}」を保存しました',
+    deleted: '制限ルール「{{name}}」を削除しました',
+    deleteTitle: '制限ルール「{{name}}」を削除しますか？',
+    deleteHint:
+      '対象者は、ロールとほかのルールで許可された範囲すべてに再びアクセスできるようになります。この操作は元に戻せません。',
+    changed:
+      '編集中にこのルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+    duplicate:
+      'この識別子はすでに使用されています。別の識別子を使用してください。',
+  },
+  permissionCheck: {
+    key: {
+      title: 'API キー',
+      step: 'キー',
+      disabled:
+        'このキーは無効です。このキーによるリクエストはすべて拒否されます。',
+      expired:
+        'このキーは期限切れです。このキーによるリクエストはすべて拒否されます。',
+      unbounded:
+        'このキーは、ページアクセスを除き、所有者のロールで許可されたすべての操作を実行できます。',
+      bounded:
+        'キーが許可する操作：{{count}} 件。所有者のロールとデータルールでも許可されている範囲に限られます。',
+      personless:
+        'このキーは特定のユーザーとして動作しません。既定のアクセスと共有ルールのうち「自分」を基準とするレコードは追加されません。制限ルールは適用されます。',
+      objects: '{{business}}：選択したレコード（{{count}} 件）に限定。',
+      stepUnbounded:
+        'キーによる制限はありません。所有者のロールによって決まります。',
+      stepMissing: 'キーにこの操作が含まれていないため、拒否されます。',
+      stepHumanOnly:
+        'この操作は人だけが実行できます。キーの内容にかかわらず、キーでは実行できません。',
+      stepSkipped:
+        '未確認：ロールとデータルールを読み込む前に、キーがこの操作を拒否しました。',
+      stepCovers: 'キーにこの操作が含まれています。',
+      configured: '{{scope}} の設定範囲：{{records}}。',
+      reached: '現在アクセスできる範囲：{{records}}。',
+      recordsFailed:
+        'これらのレコードのうち現在アクセスできるものを読み込めませんでした。もう一度お試しください。',
+      leftOut: '以下のロールとデータルールにより除外：{{records}}。',
+      intersection:
+        'アクセスできるのは、キーが許可し、かつ以下のロールとデータルールでも許可されているレコードです。',
+      allRecords: 'すべてのレコード',
+      noRecords: 'レコードなし',
+      roles: 'キーの所有者のロール',
+      unrestricted:
+        'キーの所有者は無制限のロールを持っていますが、キーで実行できるのはキーに含まれる操作だけです。',
+      noRoles: 'キーの所有者にはロールがありません。',
+      ownSet: 'キー専用の権限セット',
+      ownSetTitle: 'キー専用の権限セット',
+      ownSetHint:
+        'キーの権限は、キーと同時に作成された専用の権限セットで付与されます。これはロールではなく、ロールの一覧には表示されません。',
+      stepRoleNone: 'キーの所有者のどのロールもこの操作を許可していません。',
+      chosen: '選択したレコード（{{count}} 件）：{{ids}}',
+    },
+    subjectKind: '確認対象',
+    member: 'メンバー',
+    title: '権限チェック',
+    description:
+      'メンバーまたは API キーが実行できる操作と、権限設定の整合性を確認します。',
+    user: 'ユーザー',
+    searchUser: '名前またはメールアドレスでユーザーを検索',
+    noUsers: '該当するユーザーがいません。',
+    changeUser: '別のユーザーを選択',
+    pickUser: 'ユーザーを選択すると、そのユーザーの権限を確認できます。',
+    mode: '確認する内容',
+    all: 'すべての権限',
+    one: 'ページまたは操作を 1 つ確認',
+    roles: 'ロール',
+    noRoles: 'このユーザーにはロールがありません。',
+    unrestricted:
+      'このユーザーは無制限のロールを持っているため、すべて許可されます。',
+    withinScope: 'データスコープ内',
+    scopeTitle: 'アクセスできるレコード',
+    scopeConditions: '条件：',
+    fromRoles: '付与元：{{roles}}',
+    object: 'オブジェクト',
+    chooseObject: 'オブジェクトを選択',
+    action: '操作',
+    chooseAction: '操作を選択',
+    can: '「{{object}}」に対して「{{action}}」を実行できます',
+    canWithin:
+      '「{{object}}」に対して「{{action}}」をデータスコープ内で実行できます',
+    cannot: '「{{object}}」に対して「{{action}}」を実行できません',
+    stepRole: 'ロール',
+    stepRoleBy: '許可しているロール：',
+    openRole: 'このロールを開く',
+    stepRoleNone: 'このユーザーのどのロールもこの操作を許可していません。',
+    step: {
+      defaultAccess: '既定のアクセスによる追加',
+      sharingRules: '共有ルールによる追加',
+      restrictionRules: '制限ルールによる制限',
+    },
+    noRules: '適用されるルールはありません。',
+    notInstalled: 'このアプリケーションにはインストールされていません。',
+    view: '表示内容',
+    checkAccess: 'アクセスを確認',
+    pickKey: 'キーを選択すると、実行できる操作を確認できます。',
+    summary: 'タブごとの許可項目',
+    allowedCount: '件許可',
+    overviewHint:
+      'サーバーの判定に基づき、この対象が現在実行できる操作をロールエディターと同じ配置で表示します。読み取り専用です。変更は「ロール」で行ってください。',
+    fromOther: '許可',
+    scopeOf: '{{action}}：データスコープ内',
+    why: '理由を表示',
+    openPage: 'ページを開く',
+    canOpen: '「{{object}}」を開けます',
+    cannotOpen: '「{{object}}」を開けません',
+    stepUnrestricted: '無制限のロールはすべてを許可します。',
+    stepScope: 'データスコープ',
+    pageNoScope:
+      'ページは開けるかどうかだけが決まります。データスコープはページで使う操作に適用されます。',
+    switchNoScope:
+      'この操作は許可または拒否のみで、データスコープはありません。',
+    denial: {
+      noGrant: 'この権限を付与しているロールがありません。',
+      humanOnly: 'この操作は人だけが実行できます。API キーでは実行できません。',
+      noRecords:
+        'ロールで付与されていますが、データスコープに該当するレコードがありません。',
+      keyDisabled: 'キーが無効です。',
+      keyExpired: 'キーが期限切れです。',
+      keyScope: 'キーにこの操作が含まれていません。',
+      unknown: 'このオブジェクトでは、この操作はもう宣言されていません。',
+      other: '拒否されました。理由は低レベルのデバッグ表示で確認できます。',
+    },
+    layer: {
+      role: 'ロールの範囲：',
+      defaultAccess: '既定のアクセス：',
+      sharingRules: '共有ルール：',
+      restrictionRules: '制限ルール：',
+      keyScope: 'API キーの制限：',
+      none: 'なし',
+    },
+    consistency: {
+      title: 'ページと操作',
+      count: '要確認：{{count}} 件',
+      fine: '整合しています',
+      none: 'この対象が開けるページはすべてデータを表示でき、許可された操作はすべて開けるページで使えます。',
+      emptyPage:
+        '「{{page}}」は開けますが、「{{object}} · {{action}}」が無効です。ページは空になるか、403 を返します。',
+      unreachable:
+        '「{{object}}」の操作は有効ですが、使用するページ（{{pages}}）をどれも開けません。これらの操作は API からのみ使用できます。',
+    },
+    editor: {
+      objectsHint:
+        'チェックされた操作は、この対象が現在実行できる操作です。「理由を表示」で、根拠となるロールとデータルールを確認できます。',
+      missingPage:
+        'この対象は {{pages}} を開けません。これらの操作は、ほかのページまたは API からのみ使用できます。',
+      settingsVisible: 'この対象に表示されるシステム設定のページ：{{pages}}。',
+      settingsNoneVisible: 'この対象にはシステム設定のページが表示されません。',
+      pageOpens: 'この対象はこのページを開けます',
+      pageClosed: 'この対象はこのページを開けません',
+      pageNotOpen: '操作は有効ですが、この対象はページを開けません。',
+      pageMissingView:
+        'ページは開けますが、この対象には一覧の内容を表示する権限がないため、空で表示されます。',
+    },
+    lowLevel: {
+      title: '低レベルのデバッグ表示',
+      hint: '基盤となるデータテーブルと、データベース層が適用する条件です。エンジニア向けの情報です。',
+      none: '登録されているデータテーブルがありません。',
+      unrestricted: '無制限のロール',
+      everything: 'すべてのレコードとフィールド',
+    },
+    health: {
+      title: '設定の健全性',
+      issues: '要確認：{{count}} 件',
+      fine: '設定は整合しています。対応は必要ありません。',
+      storedGrants: '適用されなくなった保存済みの権限',
+      storedGrantsHint:
+        'ロールに保存されていますが、対象が変更または削除されたため、何も許可しません。ロールを開いて削除してください。',
+      grants: '{{object}} · {{action}} を付与',
+      writeGrant: '{{field}} に適用されなくなった書き込み権限があります',
+      hidden: 'どのタブにも表示されないリソース',
+      hiddenHint:
+        '操作は登録されていますが、ロールエディターのどのタブにも表示されないため、そこからロールに付与できません。',
+      untitled: 'パスで表示されるページ',
+      untitledHint:
+        'これらのページのルートにはタイトルがないため、ロールエディターにはパスが表示されます。ルートにナビゲーションまたはパンくずリストのタイトルを設定してください。',
+      none: '問題は見つかりませんでした。',
+    },
+  },
+  ruleSubjects: {
+    appliesTo: '適用対象',
+    preview: 'プレビュー',
+    addSubject: '追加',
+    removeSubject: '{{name}} を削除',
+    addSubjectTitle: '対象者を追加',
+    addSubjectDescription:
+      'ルールの適用対象（ユーザー、ロール、その他のグループ）を選択してください。',
+    subjectType: '種類',
+    searchSubjects: '検索',
+    noSubjects: '該当する項目がありません。',
+    add: '追加',
+    addNamed: '{{name}} を追加',
+    added: '追加済み',
+    required: '必須',
+  },
+  unnamedPage: '名前のないページ（{{path}}）',
+  keyConflict: 'このロールの識別子はすでに使用されています。',
+  userPermissions: 'ユーザーとアカウント',
+  readUsers: 'ユーザーを表示',
+  createUsers: 'ユーザーを作成',
+  updateUsers: 'ユーザーを編集',
+  assignRole: 'ロールを割り当て',
+  identityConflict:
+    'このメールアドレスまたはユーザー名はすでに使用されています。',
+  signInAgain: '再度サインイン',
+  reload: 'ロールを再読み込み',
+  roles: 'ロール',
+  roleSearch: 'ロール名を検索',
+  newRole: '新しいロール',
+  roleName: 'ロール名',
+  key: '識別子',
+  actions: '操作',
+  actionsFor: '{{name}} の操作',
+  clear: 'フィルターをクリア',
+  save: '保存',
+  cancel: 'キャンセル',
+  saving: '保存中…',
+  confirm: '確認',
+  enable: '有効化',
+  disable: '無効化',
+  revokeSessions: 'セッションを取り消す',
+  saved: '「{{name}}」を保存しました',
+  // Read by role pages ejected before the New role dialog returned; keep until such copies are gone.
+  required: 'この項目を入力してください',
+  protected: '保護',
+  protectedHint:
+    'このロールは保護されています。明示的に許可された変更のみ行えます。',
+  unsaved: '未保存の変更があります',
+  discardTitle: '変更を破棄しますか？',
+  discardHint: '保存されていない変更は失われます。',
+  failed: 'リクエストを完了できませんでした。再試行してください。',
+  invalidRequest:
+    '一部の値が無効です。入力内容またはフィルターを確認して再試行してください。',
+  retry: '再試行',
+  loading: '読み込み中',
+  loadMore: 'さらに読み込む（{{shown}} / {{total}}）',
+  loadingMore: '読み込み中…',
+  denied: 'アクセス権がありません。管理者に連絡してください。',
+  missing: 'このレコードは存在しないか、削除されています。',
+  conflict:
+    '現在のデータと競合しています。最新のレコードを確認してから再試行してください。',
+  sessionEnded: 'セッションが終了しました。再度サインインしてください。',
+  access: 'アクセス',
+  menuPages: 'メニューのページ',
+  otherPages: 'その他のページ',
+  permissionReadOnlyHint: 'これらの権限は読み取り専用です。',
+  noRecordScope: '既定のルールを使用',
+  permissionFilter: {
+    limit: '条件は 20 件までです',
+    configure: '条件を設定',
+    title: 'データスコープを設定',
+    description:
+      '条件をロールの下書きに適用します。ロールを保存すると有効になります。',
+    all: 'すべての条件に一致',
+    any: 'いずれかの条件に一致',
+    field: 'フィールド',
+    operator: '演算子',
+    valueType: '値の種類',
+    value: '値',
+    text: 'テキスト',
+    number: '数値',
+    boolean: '真偽値',
+    true: 'はい',
+    false: 'いいえ',
+    add: '条件を追加',
+    remove: '削除',
+    cancel: 'キャンセル',
+    apply: '適用',
+    invalid:
+      '有効なフィールドを選択し、すべての値を入力してください。条件は 1 件以上必要です。',
+    advanced:
+      '既存のフィルターには高度な条件が含まれています。再設定しない限り、そのまま保持されます。',
+    reconfigure: '再設定',
+    operators: {
+      $eq: '等しい',
+      $ne: '等しくない',
+      $includes: '含む',
+      $gt: 'より大きい',
+      $gte: '以上',
+      $lt: 'より小さい',
+      $lte: '以下',
+      $empty: '空である',
+      $notEmpty: '空でない',
+    },
+  },
+  copyOfRole: '{{name}}（コピー）',
+  selectRole: 'ロールを選択',
+  duplicateRole: '複製して新しいロールを作成',
+  rename: '名前を変更',
+  renameTitle: 'ロールの名前を変更',
+  discardChanges: '変更を破棄',
+  unrestrictedRole: 'すべての権限',
+  openPage: 'アクセスを許可',
+  escalation: {
+    roles:
+      'ロールを作成または変更できるユーザーは、自分のロールを含むどのロールにも任意の権限を付与できます。サーバーは本人が持つ権限の範囲に制限しないため、信頼できる管理者にのみ付与してください。',
+    users:
+      'ロールを割り当てると、管理者ロールを含め、そのロールで許可されたすべての権限がユーザーに付与されます。信頼できる管理者にのみ付与してください。',
+    deleteUsers:
+      'ユーザーを削除するとアカウントが完全に削除され、そのユーザーはサインインできなくなります。元に戻すことはできません。信頼できる管理者にのみ付与してください。',
+  },
+  reviewAndSave: '確認して保存',
+  unsavedRisky: '未保存の変更があります · 高リスクの権限を含みます',
+  review: {
+    extensionRisky: '高リスク：{{count}} 件',
+    title: '変更を確認',
+    description_one:
+      '保存する前にこの変更を確認してください。メンバーの追加と削除はすぐに反映されるため、ここには表示されません。',
+    description_other:
+      '保存する前にこれら {{count}} 件の変更を確認してください。メンバーの追加と削除はすぐに反映されるため、ここには表示されません。',
+    highRisk_one:
+      '{{count}} 件の変更で高リスクの権限が付与されます。このロールの全員に必要な権限か確認してください。',
+    highRisk_other:
+      '{{count}} 件の変更で高リスクの権限が付与されます。このロールの全員に必要な権限か確認してください。',
+    role: 'ロール',
+    lapsedRemoved: '失効した権限 {{name}} を削除',
+    other: 'レコードのフィルターを変更',
+    tabs: {
+      menus: 'ページアクセス',
+      objects: '業務操作',
+      settings: 'システム設定',
+    },
+    added: '許可',
+    removed: '削除',
+    scope: '範囲を変更',
+    ownerAction: '{{owner}} · {{action}}',
+    back: '編集に戻る',
+    confirm: '確認して保存',
+  },
+  ruleHints: {
+    inEffect:
+      '適用中のデータルール：{{rules}}。このロールが表示できるデータを追加または制限します。',
+    defaults: '既定のアクセス {{count}} 件',
+    sharing: '共有ルール {{count}} 件',
+    restrictions: '制限ルール {{count}} 件',
+    wide: '既定のアクセスにより、このテーブルを表示できるすべてのロールにすべてのレコードが公開されています。データルールで範囲を狭めることを検討してください。',
+  },
+  // Read by role pages ejected before Members became a permission tab.
+  roleSections: 'ロールのセクション',
+  sectionPermissions: '権限',
+  roleCreated: 'ロール「{{name}}」を作成しました',
+  roleRenamed: 'ロールの名前を「{{name}}」に変更しました',
+  roleDuplicated: 'ロールを「{{name}}」として複製しました',
+  roleDeleted: 'ロール「{{name}}」を削除しました',
+  members: {
+    removeTitle: 'このロールから {{name}} を削除しますか？',
+    removeHint:
+      'このロールだけで許可されていた権限はすぐに失われます。未保存の権限の変更には影響しません。',
+    checkPermissions: '権限を確認',
+    tab: 'メンバー',
+    empty: 'このロールを持つメンバーはまだいません。',
+    member: 'メンバー',
+    type: '種類',
+    add: 'メンバーを追加',
+    addTitle: 'メンバーを追加',
+    addDescription: '追加したメンバーにはすぐにこのロールが付与されます。',
+    search: '名前で検索',
+    noMatches: '該当する結果がありません',
+    alreadyMember: '追加済み',
+    addOne: '追加',
+    addMember: '{{name}} を追加',
+    added: '{{name}} を追加しました',
+    remove: '削除',
+    removeMember: '{{name}} を削除',
+    removed: '{{name}} を削除しました',
+    keepOne: 'このロールには少なくとも 1 人のメンバーが必要です。',
+    onlyTypes: 'このロールに追加できるのは{{types}}のみです。',
+    typeNotAllowed: 'このロールには{{type}}を追加できません。',
+    immediate:
+      'メンバーの追加と削除はすぐに反映され、未保存の権限の変更には影響しません。',
+  },
+  keyPermissions: {
+    missing: 'あなたにない権限：{{actions}}',
+    quick: 'クイック設定',
+    template: 'テンプレートから開始…',
+    readOnly: '読み取り専用',
+    everything: '自分が実行できるすべて',
+    clear: '選択を解除',
+    hiddenSummary:
+      'API キーにはページアクセスと、{{count}} 個の領域にある人のみの操作を付与できないため、これらの権限は非表示になっています。',
+    hiddenPagesOnly:
+      'API キーにはページアクセスを付与できないため、ページの権限は非表示になっています。機密および高リスクの操作は自動では選択されません。必要なものを個別に有効にしてください。',
+    hiddenShow: '非表示の項目を表示',
+    hiddenHide: '閉じる',
+    hiddenPages: 'すべてのページアクセス',
+    selectedRecords: '選択したレコード',
+    recordsChosen: '選択したレコード：{{count}} 件',
+  },
+  permissionEditor: {
+    savedScope: '保存済みの範囲',
+    menusTab: 'ページアクセス',
+    objectsTab: '業務操作',
+    settingsTab: 'システム設定',
+    noMenus: 'ページがありません',
+    openView: '「{{action}}」を有効にする',
+    opensWith: '「{{action}}」を許可すると表示されます',
+    objects: '業務操作',
+    search: 'オブジェクトまたは操作を検索',
+    clearSearch: '検索をクリア',
+    noResults: '一致するオブジェクトまたは操作がありません',
+    empty:
+      'このアプリケーションではまだ操作が宣言されていません。「顧客を表示」などの操作は業務機能の開発時に宣言され、ここに表示されると、データスコープを指定して有効にできます。',
+    objectColumn: 'モジュール',
+    operationsColumn: '操作',
+    otherGroup: 'その他',
+    selectObject: '{{object}} のすべての操作',
+    selectGroup: '{{group}} のすべての操作',
+    selectAll: 'すべての操作',
+    quickAllHint: '機密および高リスクの操作を除くすべての操作を有効にします',
+    sameAsViewShort: '表示と同じ',
+    objectsHint:
+      'ページを選択すると、そのページで使う操作が有効になります。変更はすぐに反映されます。タグをクリックするとデータスコープを調整できます。破線のタグは表示の範囲に従います。',
+    onlyEnabled: '有効な項目のみ表示',
+    sameAsView: '表示と同じ（{{scope}}）',
+    sameAsObjectView: '{{object}} の表示と同じ（{{scope}}）',
+    needsView: '{{object}} の表示が必要',
+    scopeFor: '{{action}} のデータスコープ',
+    scopeForSlot: '{{action}}：{{scope}}',
+    managed: 'アプリケーションが管理',
+    unrestrictedTitle: 'すべての権限（無制限）',
+    unrestrictedDescription:
+      'このロールには、今後追加されるものを含むすべての権限があります。権限は読み取り専用です。',
+    confirmDisable_one:
+      '{{actions}}を無効にすると、これを必要とする{{dependents}}も無効になります。',
+    confirmDisable_other:
+      '{{actions}}を無効にすると、これを必要とする{{dependents}}も無効になります。',
+    confirm: '無効にする',
+    confirmDisableTitle: 'これらの操作も無効にしますか？',
+    confirmRisky: '「{{action}}」は高リスクの操作です。',
+    confirmRiskyTitle: '高リスクの操作を有効にしますか？',
+    confirmRiskyAction: '有効にする',
+    dismiss: '閉じる',
+    noticeScopeReset_one: '{{actions}}は再び表示の範囲（{{view}}）に従います。',
+    noticeScopeReset_other:
+      '{{actions}}は再び表示の範囲（{{view}}）に従います。',
+    noticeAutoEnabled: '必要な{{actions}}も有効にしました。',
+    noticeStaysOff_one: '{{actions}}は無効のままです。',
+    noticeStaysOff_other: '{{actions}}は無効のままです。',
+    noticeTurnOnFirst_one:
+      '先に{{actions}}を有効にしてください。自動では有効になりません。',
+    noticeTurnOnFirst_other:
+      '先に{{actions}}を有効にしてください。自動では有効になりません。',
+    noticeManagedRequirement_one:
+      '{{actions}}はアプリケーションが管理しているため、ここでは有効にできません。',
+    noticeManagedRequirement_other:
+      '{{actions}}はアプリケーションが管理しているため、ここでは有効にできません。',
+    noticeManagedDependent_one:
+      '無効にした操作はありません。アプリケーションが管理する{{actions}}がこの操作を必要としています。',
+    noticeManagedDependent_other:
+      '無効にした操作はありません。アプリケーションが管理する{{actions}}がこの操作を必要としています。',
+    opensEmpty: '開くと空です',
+    defaultsAdded: '{{actions}}も既定の範囲で許可しました。',
+    adjustOperations: '操作を調整',
+    usedOn: '使用ページ：{{pages}}',
+    notOnPage: 'どのページでも使用されていません',
+    missingPage:
+      'このロールは {{pages}} を開けません。これらの操作は、ほかのページまたは API からのみ使用できます。',
+    sensitive: '機密',
+    highRisk: '高リスク',
+    settingsPageColumn: 'モジュール',
+    settingsEntryColumn: 'ページを開く',
+    settingsActionsColumn: '操作',
+    enterPage: 'ページを開く',
+    searchSettings: '設定ページまたは操作を検索',
+    settingsVisible: 'このロールに表示されるシステム設定のページ：{{pages}}。',
+    settingsNoneVisible:
+      'このロールにはシステム設定のページが表示されません。表示するには「ページを開く」を有効にしてください。',
+    publicPage: '全員に公開',
+    searchPages: 'ページを検索',
+    onlyChecked: '選択済みのみ',
+    noMatchingPages: '一致するページがありません',
+    toggleGroup: '{{group}} の表示を切り替え',
+    usedOnLabel: '使用ページ',
+    pageOpens: 'このロールはこのページを開けます',
+    pageClosed: 'このロールはこのページを開けません',
+    humanOnly: '人のみ',
+    lapsed: '失効',
+    quoted: '「{{text}}」',
+    filterAll: 'すべて',
+    filterEnabled: '有効のみ',
+    filterRisky: '高リスク / 機密',
+    filterWarnings: '警告のみ',
+    searchTab: 'このタブを検索',
+    undo: '元に戻す',
+    showIds: '権限 ID を表示',
+    noSettingsPageEntry: '専用ページなし',
+    pageNotOpen: '操作は有効ですが、このロールはページを開けません。',
+    openPage: 'ページを許可',
+    pageMissingView:
+      'ページは開けますが、このロールには一覧の内容を表示する権限がないため、空で表示されます。',
+    noPageNeeded: 'ページの許可は不要',
+    turnedOff: '{{actions}}を無効にしました。',
+    turnedOffWith:
+      '{{actions}}と、これを必要とする{{dependents}}を無効にしました。',
+    lapsedHeading: '利用できなくなった権限',
+    lapsedHint:
+      'アプリケーションが宣言しなくなった操作の権限です。効果はないため、削除してロールを整理できます。',
+    removeLapsed: '削除',
+  },
+};
+
+export default settings;
