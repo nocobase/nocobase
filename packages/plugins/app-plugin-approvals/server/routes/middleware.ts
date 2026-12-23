@@ -73,7 +73,8 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
   approvalFlowsGetVersion: { command: 'approvals versions get' },
   approvalFlowsEnableVersion: {
     command: 'approvals versions enable',
-    confirm: 'Enable this approval version?',
+    confirm:
+      'Enable this approval version? Submissions open by default. Use --no-enable-flow to preserve the current submission setting.',
   },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',

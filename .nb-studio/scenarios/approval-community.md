@@ -139,9 +139,14 @@ function: Community approval management
     "expected": "The confirmation warns that the next startup imports the flow again if its directory remains in Git."
   },
   {
-    "key": "approvals.community-options",
-    "title": "A developer checks available roles and hook data with the Community CLI",
-    "expected": "The options command lists roles and members, and data:options lists available connections, operations, collections, and fields."
+    "key": "approvals.remote-settings",
+    "title": "A publisher closes submissions after enabling an approval version from the CLI",
+    "expected": "The overview shows submissions closed and a new settings revision. An update using the previous revision cannot overwrite this change."
+  },
+  {
+    "key": "approvals.preserve-closed",
+    "title": "A publisher selects a new version while keeping submissions closed",
+    "expected": "With --no-enable-flow, the selected version becomes current and the closed flow stays closed."
   },
   {
     "key": "approvals.community-api-key",
