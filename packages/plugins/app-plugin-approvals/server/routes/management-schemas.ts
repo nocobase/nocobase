@@ -246,7 +246,7 @@ export const EditVersionBody: z.ZodType<{
     }),
 });
 
-export const ActivateBody: z.ZodType<{
+export const EnableBody: z.ZodType<{
   revision: number;
   enableFlow?: boolean | undefined;
   reviewedTest?: string | undefined;

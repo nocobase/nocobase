@@ -108,7 +108,15 @@ function bindCheck() {
   });
 }
 
-describe('approval-flows check', () => {
+describe('approvals check', () => {
+  it('exposes only the read-only preflight in production', () => {
+    expect(Object.keys(cliPlugin.commands)).toEqual(['check']);
+    expect(Object.keys(cliPlugin.devCommands).sort()).toEqual([
+      'build',
+      'test',
+      'verify',
+    ]);
+  });
   it('reports FEATURE_UNAVAILABLE for Pro-only features in Community edition', async () => {
     const directory = await writePackage('purchase', {
       'connections/erp/client.ts': 'export {};',

@@ -869,7 +869,7 @@ describe('community version page', () => {
       server.calls.some(
         (call) =>
           call.method === 'POST' &&
-          call.path === 'approvalFlows/trip/versions/2/activate',
+          call.path === 'approvalFlows/trip/versions/2/enable',
       ),
     ).toBe(true);
   });

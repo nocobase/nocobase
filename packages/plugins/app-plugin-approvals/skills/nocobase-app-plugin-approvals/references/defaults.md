@@ -4,8 +4,8 @@ Use the user's language for labels and document titles. Build exactly the steps 
 
 People come only from the request or the requester's answer, never from a default:
 
-- **A role corresponds** to a post only when it is the same post. A wider, narrower or neighbouring role does not: `finance` is not a finance director, an approval administrator is not administration. Use the exact key from `approvals options`, and prefer a role with active members over an individual.
-- **A named person** is resolved with `approvals people --q <name> --json` and stored as the verified user ID in the candidate's environment. When several people are marked `ambiguous`, list each with their username and roles and let the requester choose.
+- **A role corresponds** to a post only when it is the same post. A wider, narrower or neighbouring role does not: `finance` is not a finance director, an approval administrator is not administration. Use the exact key from the application’s role settings, and prefer a role with active members over an individual.
+- **A named person** is resolved with `approvals people list --q <name> --json` and stored as the verified user ID in the candidate's environment. When several people are marked `ambiguous`, list each with their username and roles and let the requester choose.
 - **Without a corresponding role or person**, build the step with `{"type": "env"}`, leave its people empty and finish everything else, tests included; `check` warns `ENV_MISSING` and does not block saving. Open the reply with the question of who takes the step.
 
 Ask too when a requested numeric rule has no value or a business write target is uncertain, and continue the independent parts while waiting. Capture other choices, never people, as adjustable defaults in the handoff.

@@ -6,7 +6,7 @@ if [ ! -d approvals ]; then
   echo 'Expected approvals/ in this release. Check the application checkout.' >&2
   exit 1
 fi
-if ! pnpm nocobase approvals info --json; then
+if ! pnpm nocobase plugin inspect approvals --json; then
   echo 'Check the approvals registration in cli/plugins.ts before building.' >&2
   exit 1
 fi

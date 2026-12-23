@@ -228,7 +228,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     data(await get(admin, `${url}/versions/${no}`));
   const activate = async (no: number, enableFlow?: boolean) =>
     publisher.session.fetch(
-      `${url}/versions/${no}/activate`,
+      `${url}/versions/${no}/enable`,
       request({
         revision: (await versionOf(no)).revision,
         enableFlow,
@@ -283,7 +283,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
   expect(
     (
       await configurer.session.fetch(
-        url + '/versions/1/activate',
+        url + '/versions/1/enable',
         request({ revision: 0 }),
       )
     ).status,
@@ -643,7 +643,7 @@ test('an agent works with approvals by the actions it was given and its person h
         await agent(
           publisher.id,
           [view, manage],
-          '/approvalFlows/travel/versions/1/activate',
+          '/approvalFlows/travel/versions/1/enable',
           'POST',
           { revision: 0 },
         ),

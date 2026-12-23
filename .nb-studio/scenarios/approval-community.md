@@ -5,6 +5,17 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.preflight",
+    "title": "A developer checks a package before deployment",
+    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."
+  },
+  {
+    "key": "approvals.remote-enable",
+    "title": "A publisher selects the version for new requests from the remote CLI",
+    "expected": "After confirmation, approvals get shows the reviewed version as current. A viewer cannot change the version.",
+    "permission": true
+  },
+  {
     "key": "approvals.delivery-check",
     "title": "A designer checks a flow that queues a function without a delivery adapter",
     "expected": "The check reports FEATURE_UNAVAILABLE and the version cannot be used."
