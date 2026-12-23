@@ -703,7 +703,10 @@ describe('route sidebar', () => {
     );
     expect(topSection).not.toBeNull();
     expect(topSection).toHaveAttribute('data-sidebar', 'header');
-    expect(topSection!.children).toHaveLength(0);
+    // jsdom loads no styles: `:empty` matches only without any child node, and `empty:hidden` then drops the section's
+    // padding and border.
+    expect(topSection).toBeEmptyDOMElement();
+    expect(topSection).toHaveClass('empty:hidden');
     const back = screen.getByRole('link', { name: 'Return to workspace' });
     expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
     expect(back).toHaveTextContent('Demo');

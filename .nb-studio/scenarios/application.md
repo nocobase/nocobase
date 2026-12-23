@@ -213,6 +213,11 @@ function: Application shell and plugin inventory
     "expected": "Clicking the back arrow or the small application logo asks for confirmation first; staying keeps the page and the changes as typed, and confirming opens the page the control leads to."
   },
   {
+    "key": "application.sidebar-scroll-divider",
+    "title": "A user scrolls a long menu in a module, System settings or personal settings sidebar",
+    "expected": "While the menu is at its top, no line separates it from the primary action, search box or user identity above it; scrolling down shows a line under that area, which stays in place, and scrolling back to the top hides the line again. When nothing is shown above the menu, such as in a module without a primary action or with the settings sidebar folded to icons, there is no empty space or line of that area under the sidebar header, whether the menu is scrolled or not."
+  },
+  {
     "key": "application.route-sidebar-permissions",
     "title": "A user without the administration page opens a module sidebar",
     "expected": "The module's menu, primary action and footer shortcuts list only pages the user may open; an administrator sees the administration shortcut, and while permissions load no shortcut appears.",

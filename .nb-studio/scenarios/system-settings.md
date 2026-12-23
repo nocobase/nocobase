@@ -19,7 +19,7 @@ function: System settings navigation
   {
     "key": "system-settings.desktop-search",
     "title": "An administrator finds a setting by name on a desktop",
-    "expected": "The search box fills the row under the sidebar header, across the sidebar's width. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
+    "expected": "The search box fills the row under the sidebar header, across the sidebar's width, with a light gray fill and no border; the fill deepens slightly on hover, and focusing the box shows a clear background, border and focus ring, in light and dark mode. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
   },
   {
     "key": "system-settings.desktop-leave",
@@ -35,7 +35,7 @@ function: System settings navigation
   {
     "key": "system-settings.phone-search",
     "title": "An administrator finds a setting by name on a phone",
-    "expected": "Typing part of a page's or its group's name narrows the list to the matching pages, opening the folded groups that hold them, and clearing it restores the full list."
+    "expected": "The full-width search box under the page title has a light gray fill and no border, shows a clear background, border and focus ring when focused, and has no line between it and the list. Typing part of a page's or its group's name narrows the list to the matching pages, opening the folded groups that hold them, and clearing it restores the full list."
   },
   {
     "key": "system-settings.phone-back",
