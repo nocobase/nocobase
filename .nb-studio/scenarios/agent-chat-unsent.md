@@ -21,6 +21,12 @@ function: Agent chat messages not sent
     "permission": true
   },
   {
+    "key": "agent-chat-unsent.sign-out",
+    "title": "A user signs out on a browser tab where a message was not sent and signs in again",
+    "expected": "The message does not come back. Opening other pages of the application while still signed in keeps it.",
+    "permission": true
+  },
+  {
     "key": "agent-chat-unsent.files-expired",
     "title": "A user sends again a message whose files are more than a day old",
     "expected": "The message stays Not sent and says that some files are no longer available and have to be added again."
