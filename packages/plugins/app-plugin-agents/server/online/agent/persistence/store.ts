@@ -414,8 +414,9 @@ export class NativeSessionStore {
       : [];
     const replay = structuredClone(original);
     const files: ExecutionFile[] = [];
+    const rowsById = new Map(rows.map((row) => [row.id, row]));
     for (const message of replay) {
-      const row = rows.find((row) => row.id === message.id)!;
+      const row = rowsById.get(message.id)!;
       if (
         message.role === 'assistant' &&
         ['failed', 'cancelled'].includes(

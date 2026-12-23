@@ -356,3 +356,35 @@ function firstCookie(response: Response): string {
   expect(setCookie).toBeTruthy();
   return setCookie?.split(';')[0] ?? '';
 }
+
+it('defers lottery cleanup, coalesces draws and resumes after a bounded batch', async () => {
+  const manager = createSessionManager({
+    ...createConfig(),
+    gcLottery: [1, 1],
+  });
+  const app = new Hono()
+    .use(createSessionMiddleware(manager))
+    .get('/', (c) => c.text('ok'));
+  for (let i = 0; i < 101; i++) {
+    await manager.store.set(String(i), {
+      data: {},
+      createdAt: 1,
+      updatedAt: 1,
+      expiresAt: Date.now() + 60000,
+      idleExpiresAt: i === 100 ? 2 : undefined,
+    });
+  }
+  const read = vi.spyOn(manager.store, 'get');
+  const keys = vi.spyOn(manager.store, 'keys');
+  await Promise.all([app.request('/'), app.request('/')]);
+  expect(read).not.toHaveBeenCalled();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(read).toHaveBeenCalledTimes(100);
+  await app.request('/');
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(keys).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledTimes(101);
+  await expect(manager.store.get('100')).resolves.toBeNull();
+  await expect(manager.store.get('0')).resolves.toBeTruthy();
+  await manager.dispose();
+});

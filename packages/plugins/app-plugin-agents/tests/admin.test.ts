@@ -1196,6 +1196,9 @@ describe('admin API', () => {
       user: 'bob',
     });
     expect(empty.body).toEqual({ data: [], meta: { lastSeq: 6 } });
+    await expect(h.services.runs.events('missing', 0, 1)).rejects.toMatchObject(
+      { code: 'RUN_NOT_FOUND' },
+    );
     const single = await h.request('GET', `${base}?type=permission`, {
       user: 'bob',
     });
@@ -1598,6 +1601,8 @@ describe('admin API', () => {
     expect(
       versions.body.data.map((version: { version: number }) => version.version),
     ).toEqual([2, 1]);
+    expect(versions.body.meta).toEqual({ total: 2 });
+    expect(versions.body.data[0]).not.toHaveProperty('content');
     const restored = await h.request(
       'POST',
       `/agents/skills/${id}/versions/1/restore`,
