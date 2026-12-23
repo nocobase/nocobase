@@ -1,8 +1,9 @@
+import { getLocaleLabel } from '@nocobase/i18n';
 import { useLocale } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import type { DemoConfigurationView } from '../demo-configuration.js';
-import { languageName, useT } from './context.js';
+import { useT } from './context.js';
 import {
   Card,
   CardContent,
@@ -39,7 +40,7 @@ export function ScheduleCard({
             </div>
             <div className='flex flex-col gap-2'>
               <dt className='text-sm font-medium'>{t('schedule.language')}</dt>
-              <dd className='text-sm'>{languageName(schedule.language)}</dd>
+              <dd className='text-sm'>{getLocaleLabel(schedule.language)}</dd>
             </div>
             <div className='flex flex-col gap-2'>
               <dt className='text-sm font-medium'>{t('schedule.timezone')}</dt>

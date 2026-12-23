@@ -157,5 +157,5 @@ it('lists each language by its own name, as the default language in system setti
   );
   expect(
     (await screen.findAllByRole('option')).map((option) => option.textContent),
-  ).toEqual(['English', '中文']);
+  ).toEqual(['English', '简体中文']);
 });
