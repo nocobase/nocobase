@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'デフォルトのデータスコープ',
+  resourceTitle: '既定のアクセス範囲',
 };
 
 export default jaJP;

@@ -367,6 +367,8 @@ function relationRecords(value: unknown): Record<string, unknown>[] {
 function relationText(
   record: Record<string, unknown>,
   key: string,
+  /** What the language puts between listed values. */
+  separator: string,
   edits: readonly string[] = [],
   labelField?: string,
 ): string {
@@ -381,7 +383,7 @@ function relationText(
     fields
       .map(([, value]) => scalarText(value))
       .filter(Boolean)
-      .join(', ') || scalarText(record[key])
+      .join(separator) || scalarText(record[key])
   );
 }
 
@@ -529,6 +531,7 @@ function BusinessRelationControl({
             {relationText(
               record,
               field.targetKey,
+              t('center.people.separator'),
               editColumns.map(({ name }) => name),
               field.labelField,
             )}{' '}
@@ -620,7 +623,13 @@ function BusinessRelationControl({
                   }
                   onClick={() => choose(record)}
                 >
-                  {relationText(record, field.targetKey, [], field.labelField)}
+                  {relationText(
+                    record,
+                    field.targetKey,
+                    t('center.people.separator'),
+                    [],
+                    field.labelField,
+                  )}
                 </Button>
               ))}
             </div>
@@ -1063,11 +1072,12 @@ function ShownValue({
             relationText(
               record,
               field.relation!.targetKey,
+              t('center.people.separator'),
               [],
               field.relation!.labelField,
             ),
           )
-          .join(', ') || '—'}
+          .join(t('center.people.separator')) || '—'}
       </>
     );
   if (field.readComponent === 'badges' && value != null && value !== '') {

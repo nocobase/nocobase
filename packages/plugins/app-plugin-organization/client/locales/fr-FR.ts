@@ -126,7 +126,7 @@ const frFR: OrganizationClientResource = {
     refreshing:
       'Actualisation de la liste après l’enregistrement. Vous pourrez sélectionner et modifier les services une fois terminée.',
     refreshFailed:
-      'Impossible de recharger les départements enregistrés. Réessayez avant de les modifier.',
+      'Impossible de recharger les services enregistrés. Réessayez avant de les modifier.',
     add: 'Ajouter des membres',
     addTitle: 'Ajouter des membres à « {{name}} »',
     addDescription:
@@ -136,7 +136,7 @@ const frFR: OrganizationClientResource = {
     chosen: 'Personnes choisies',
     unchoose: 'Retirer {{name}} de la sélection',
     noPeople: 'Aucune personne ne correspond.',
-    alreadyMember: 'Déjà dans ce département',
+    alreadyMember: 'Déjà dans ce service',
     addSubmit: 'Ajouter ({{count}})',
     empty: {
       title: 'Aucun membre',

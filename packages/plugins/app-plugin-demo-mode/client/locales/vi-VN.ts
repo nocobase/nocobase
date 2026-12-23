@@ -70,6 +70,11 @@ const resource: DemoModeResource = {
       failed: 'Lần chạy trước chưa hoàn tất',
       unavailable: 'Không có dữ liệu demo',
       unavailableHelp: 'Ứng dụng này không đăng ký bộ dữ liệu demo.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'Thao tác bị gián đoạn. Hãy chạy lại.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Dữ liệu demo chưa được xóa hết. Hãy thử lại để hoàn tất.',
+      },
     },
     visitors: {
       unavailable: 'Hiện không có tài khoản nào để đăng nhập.',

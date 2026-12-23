@@ -5,15 +5,15 @@ const jaJP: AuditLocaleResource = {
     operations: {
       inviteUsers: 'メールでユーザーを招待',
       resendInvitation: '招待を再送信',
-      revokeInvitation: '招待を取り消す',
+      revokeInvitation: '招待を取り消し',
       createUser: 'ユーザーを作成',
       updateUser: 'ユーザーを編集',
       deleteUser: 'ユーザーを削除',
       disableUser: 'ユーザーを無効化',
       enableUser: 'ユーザーを有効化',
-      replaceUserRoles: 'ロールスコープ内でユーザーのロールを置換',
+      replaceUserRoles: '指定範囲でのユーザーのロールを変更',
       resetUserPassword: 'ユーザーのパスワードをリセット',
-      revokeUserSessions: 'ユーザーをすべてのセッションからログアウト',
+      revokeUserSessions: 'ユーザーをすべてのセッションからサインアウト',
     },
   },
 };

@@ -11,7 +11,6 @@
  * header is sent automatically.
  */
 import {
-  ApiClientError,
   useGuardedClose,
   useUnsavedChanges,
   useUnsavedChangesGuard,
@@ -69,7 +68,12 @@ import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { useSetting } from '../hooks/use-access.js';
-import { errorText, useNotify } from '../hooks/use-notify.js';
+import {
+  failureReason,
+  ModelAnswerError,
+  modelFailureText,
+  useNotify,
+} from '../hooks/use-notify.js';
 import {
   baseUrlOf,
   chatModelsToAdd,
@@ -92,15 +96,6 @@ let editorSessions = 0;
 
 /** Saving the service, so its dialog stays open until the answer arrives. */
 const SAVE_KEY = ['agents', 'services', 'save'] as const;
-
-/** A failed request in words: the API's reason translated, or the provider's own message for a check it answered. */
-function useMessageOf(): (error: unknown) => string {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
-  return (error) =>
-    error instanceof ApiClientError || !(error instanceof Error)
-      ? errorText(t, error, t('common.requestFailed'))
-      : error.message || t('common.requestFailed');
-}
 
 /** A model's own test: running, or what it answered when checked as `kind`. */
 type ModelTest =
@@ -173,7 +168,6 @@ function ServiceForm({
   readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const messageOf = useMessageOf();
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -237,7 +231,7 @@ function ServiceForm({
           ],
     queryFn: async () => {
       const answer = await api.providerModels(connection());
-      if (!answer.ok) throw new Error(answer.message);
+      if (!answer.ok) throw new ModelAnswerError(answer);
       return answer.items;
     },
     enabled:
@@ -264,7 +258,7 @@ function ServiceForm({
         dimensions: kind === 'embedding' ? dimensions : null,
       });
     } catch (error) {
-      check = { ok: false, message: messageOf(error) };
+      check = { ok: false, message: failureReason(t, error) };
     }
     // The connection changed while it ran: its answer is about another one.
     if (revisionRef.current !== asked) return;
@@ -573,9 +567,9 @@ function ServiceForm({
                 <span className='text-destructive'>
                   {t('services.connection.testFailed', {
                     model: test.variables?.model.value,
-                    message: test.isError
-                      ? messageOf(test.error)
-                      : (test.data?.message ?? ''),
+                    message: test.data
+                      ? modelFailureText(t, test.data)
+                      : failureReason(t, test.error),
                   })}
                 </span>
               ) : test.data ? (
@@ -623,7 +617,7 @@ function ServiceForm({
           ) : listed.isError ? (
             <p role='alert' className='text-sm text-destructive'>
               {t('services.models.fetchFailed', {
-                message: messageOf(listed.error),
+                message: failureReason(t, listed.error),
               })}
             </p>
           ) : null}
@@ -926,7 +920,9 @@ function ModelTestResult({
               notKind: t(`services.models.notKind.${kind}`),
               kind: noun(check.looksLike),
             })
-          : t('services.models.testFailed', { message: check.message ?? '' })}
+          : t('services.models.testFailed', {
+              message: modelFailureText(t, check),
+            })}
     </p>
   );
 }

@@ -232,7 +232,10 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
       (config.model?.length
         ? this.firstModel(config.model)
         : (initial.defaultModel ?? (await this.deps.defaultModel())));
-    if (!model) throw invalid('No enabled chat model is configured.');
+    if (!model)
+      throw invalid('No enabled chat model is configured.', {
+        reason: 'NO_CHAT_MODEL',
+      });
     this.validateModel(config.model, model);
     await validateWebSearch(config, model, this.deps.webSearch);
     await this.deps.model(model, '');
@@ -440,7 +443,10 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
 
   private firstModel(models: string[]): ModelRef {
     const value = models[0];
-    if (!value) throw invalid('No enabled chat model is configured.');
+    if (!value)
+      throw invalid('No enabled chat model is configured.', {
+        reason: 'NO_CHAT_MODEL',
+      });
     const separator = value?.indexOf('/') ?? -1;
     if (separator < 1 || separator === value.length - 1)
       throw invalid('The selected model is outside this configuration.');

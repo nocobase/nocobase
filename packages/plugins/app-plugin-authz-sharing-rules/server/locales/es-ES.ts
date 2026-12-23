@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Reglas para compartir',
+  resourceTitle: 'Reglas de uso compartido',
 };
 
 export default esES;

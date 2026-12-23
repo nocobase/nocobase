@@ -1,29 +1,8 @@
+import directory from '../../shared/directory-locales/vi-VN.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const viVN: DepartmentClientResource = {
-  Departments: 'Phòng ban',
-  Read: 'Đọc',
-  Manage: 'Quản lý',
-  recordAccess: {
-    myDepartment: 'Phòng ban của tôi',
-    myDepartmentHint: 'Các bản ghi được giao cho bất kỳ phòng ban nào của bạn.',
-    myDepartmentAndBelow: 'Phòng ban của tôi và các phòng ban cấp dưới',
-    myDepartmentAndBelowHint:
-      'Các bản ghi được giao cho bất kỳ phòng ban nào của bạn hoặc các phòng ban cấp dưới tương ứng.',
-  },
-  userScopes: {
-    members: 'Thành viên phòng ban',
-    leaders: 'Trưởng phòng ban',
-    subjectLeaders: 'Người phụ trách phòng ban chính của người tham chiếu',
-    subjectSuperiors: 'Cấp trên của người tham chiếu',
-  },
-  choose: 'Chọn phòng ban',
-  noDepartmentOptions: 'Không tìm thấy phòng ban',
-  missing: 'Phòng ban không tồn tại ({{id}})',
-  loadError: 'Không thể tải phòng ban.',
-  below: 'Bao gồm phòng ban cấp dưới',
-  level: 'Cấp',
-  direct: 'Ưu tiên cấp trên trực tiếp',
+  ...directory,
   navigation: {
     department: 'Phòng ban',
   },
@@ -178,11 +157,11 @@ const viVN: DepartmentClientResource = {
     choose: 'Chọn nơi chuyển đến…',
     targetOf: 'Nơi chuyển của {{name}}',
     thisDepartment: 'Phòng ban sắp bị xóa',
-    leave: 'Rời tổ chức',
+    leave: 'Chỉ đưa ra khỏi phòng ban này',
     noMembers: 'Phòng ban này không có thành viên',
     loadMore: 'Tải thêm ({{shown}}/{{total}})',
     moveHint:
-      'Chức vụ được chuyển theo người; trưởng phòng ban trở thành thành viên thường ở phòng ban mới.',
+      'Người đã có chức vụ ở phòng ban mới giữ chức vụ đó; nếu chưa có, chức vụ hiện tại được chuyển theo. Vai trò trưởng phòng ban không được chuyển, nhưng người đã là trưởng của phòng ban mới vẫn giữ vai trò này.',
     records: 'Bản ghi hiện có',
     transfer: 'Chuyển sang phòng ban khác',
     archive: 'Lưu trữ ở chế độ chỉ đọc',

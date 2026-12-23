@@ -44,7 +44,7 @@ const resource: DemoModeResource = {
       failed: '請求沒有完成，請重試。',
       demoModeRequired: '只有開啟示範模式時才能這樣做。',
       signedOut: '登入已逾期，請重新登入。',
-      denied: '你沒有檢視示範設定的權限。',
+      denied: '您沒有檢視示範設定的權限。',
     },
     data: {
       title: '示範資料',
@@ -66,6 +66,10 @@ const resource: DemoModeResource = {
       failed: '上一次沒有完成',
       unavailable: '沒有示範資料',
       unavailableHelp: '這個應用沒有註冊示範資料集。',
+      failures: {
+        DEMO_DATA_INTERRUPTED: '操作已中斷，請重新執行。',
+        DEMO_DATA_CLEAR_FAILED: '示範資料未能全部清除，請重試以完成清理。',
+      },
     },
     visitors: {
       unavailable: '目前沒有可進入的帳號。',

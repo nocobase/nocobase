@@ -1,4 +1,6 @@
-const messages = {
+import type { DirectoryResource } from './en-US.js';
+
+const zhCN: DirectoryResource = {
   Departments: '部门',
   Read: '查看',
   Manage: '管理',
@@ -24,5 +26,5 @@ const messages = {
   level: '级数',
   direct: '优先使用直属上级',
 };
-const resource: typeof messages = messages;
-export default resource;
+
+export default zhCN;

@@ -801,7 +801,7 @@ export default defineHook<Values, 'beforeStart'>({
               reason: 'DELETE is the only method on the approval itself.',
             },
             {
-              resource: '/approvalFlows/:key/versions/:versionNo/activate',
+              resource: '/approvalFlows/:key/versions/:versionNo/enable',
               action: 'approvalFlows.flows/manage',
             },
             {

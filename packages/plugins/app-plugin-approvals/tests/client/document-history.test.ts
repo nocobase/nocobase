@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { formatPeople } from '../../client/lib/format.js';
 import { returnedChanges } from '../../client/lib/document-history.js';
 import type { ApprovalEventView } from '../../shared/views.js';
 
@@ -41,4 +42,20 @@ it('ui.detail.resubmitFields: highlights visible approver edits in the returned 
       '2',
     ),
   ).toEqual(new Set(['amount']));
+});
+
+it('names two of more than three people and counts only the rest', () => {
+  const t = (key: string, values?: object) =>
+    key === 'center.people.separator'
+      ? ', '
+      : `${key} ${JSON.stringify(values)}`;
+  const people = ['Alex', 'Mia', 'Omar', 'Yuki'].map((nickname, index) => ({
+    id: String(index),
+    nickname,
+  }));
+  expect(formatPeople(t, people.slice(0, 3)).text).toBe('Alex, Mia, Omar');
+  expect(formatPeople(t, people)).toEqual({
+    text: 'center.people.more {"names":"Alex, Mia","count":2}',
+    title: 'Alex, Mia, Omar, Yuki',
+  });
 });

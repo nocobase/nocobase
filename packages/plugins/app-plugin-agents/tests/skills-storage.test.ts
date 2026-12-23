@@ -298,6 +298,44 @@ describe('skill storage', () => {
       expect(answer.status).toBe(400);
       expect(answer.body.error.metadata).toMatchObject({ reason });
     }
+    const skillMd: ZipEntry = {
+      name: 'big/SKILL.md',
+      bytes: Buffer.from('---\nname: big\ndescription: Big.\n---\n'),
+      executable: false,
+    };
+    const oversized = writeZip([
+      skillMd,
+      ...Array.from({ length: 7 }, (_, index) => ({
+        name: `big/data-${index}.txt`,
+        bytes: Buffer.alloc(3 * 1024 * 1024),
+        executable: false,
+      })),
+    ]);
+    const damaged = Buffer.from(
+      writeZip([{ ...skillMd, bytes: Buffer.alloc(4096, 'text ') }]),
+    );
+    // The deflated data follows the 30-byte local header and the name.
+    damaged.fill(0xff, 30 + skillMd.name.length, 30 + skillMd.name.length + 8);
+    // An archive that is no skill says which it is, for the page to word.
+    for (const [bytes, reason] of [
+      [Buffer.from('not a zip'), 'SKILL_ARCHIVE_INVALID'],
+      [damaged, 'SKILL_ARCHIVE_INVALID'],
+      // Small enough to upload and every file within its limit: only what it unpacks to is too much.
+      [oversized, 'SKILL_TOO_LARGE'],
+      [
+        writeZip([{ name: 'readme.md', bytes: PNG, executable: false }]),
+        'SKILL_FILE_MISSING',
+      ],
+    ] as const) {
+      const refused = await upload(h, bytes);
+      const answer = await h.request('POST', '/agents/skills/import', {
+        user: 'alice',
+        can: ADMIN,
+        body: { archive: refused.body.data.id },
+      });
+      expect(answer.status).toBe(400);
+      expect(answer.body.error.metadata).toMatchObject({ reason });
+    }
     const broken = await upload(h, Buffer.from('not a zip'));
     expect(
       (

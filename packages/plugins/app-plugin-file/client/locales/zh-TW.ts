@@ -32,7 +32,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     refresh: '重新整理',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
-      forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
+      forbidden: '您已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
       unauthenticated:
         '登入已過期，請重新登入後再重新整理。目前顯示上次載入的資料。',
     },
@@ -55,7 +55,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       usages: '使用方',
       status: '狀態',
       feature: '功能',
-      collection: '檔案表',
+      collection: '檔案資料表',
       disk: '存到',
       download: '下載',
       files: '檔案',
@@ -202,9 +202,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     empty: {
       title: '還沒有功能在存檔案',
       description:
-        '檔案表由外掛或應用程式碼建立。安裝帶附件的外掛（如專案、知識庫或智慧代理）後，它會自動出現在這裡，無需額外設定。',
+        '檔案資料表由外掛或應用程式程式碼建立。安裝帶附件的外掛（如專案、知識庫或 Agent）後，它會自動出現在這裡，無須額外設定。',
       defaultDisk:
-        '儲存設定依然生效：之後新增的檔案表預設把檔案存到 {{disk}}。',
+        '儲存設定依然生效：之後新增的檔案資料表預設把檔案存到 {{disk}}。',
     },
     notes: {
       changeDefault: '變更預設儲存空間只會影響之後上傳的檔案。',
@@ -213,7 +213,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '公開連結無需登入，任何知道連結的人都能開啟。敏感檔案應透過外掛自己的驗證路由提供。',
       noBrowser: '沒有全域檔案瀏覽器：檔案屬於各自的功能，依各功能的權限檢視。',
       readOnly:
-        '使用方由外掛或應用程式碼宣告（檔案表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案表。',
+        '使用方由外掛或應用程式程式碼宣告（檔案資料表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案資料表。',
     },
   },
   'files.ooxmlLoadFailed': '無法呈現此 Office Open XML 檔案。',

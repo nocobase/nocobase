@@ -54,7 +54,7 @@ const viVN: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Đặt app.publicOrigin hoặc APP_PUBLIC_ORIGIN để thêm liên kết đến ứng dụng này vào email.',
     dingtalkSecret:
-      'Chưa đặt khóa ký. Robot DingTalk bật ký sẽ từ chối mọi tin nhắn không có khóa: hãy đặt secret là khóa ký của robot, hoặc bảo vệ robot bằng từ khóa hay danh sách IP được phép.',
+      'Chưa đặt khóa ký. Bot DingTalk bật chữ ký sẽ từ chối mọi yêu cầu không có chữ ký hợp lệ: hãy đặt secret là khóa ký của bot, hoặc bảo vệ bot bằng từ khóa hay danh sách IP được phép.',
     smsNoPhoneDirectory:
       'Chưa có nguồn số điện thoại người dùng: hãy bật plugin Xác minh, nơi lưu số đã xác minh. Trước đó kênh chỉ gửi đến số ghi trong tin nhắn và không gửi thử được.',
     smsNoNotificationTemplate:

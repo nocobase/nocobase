@@ -220,7 +220,7 @@ const runtimesZhCN: RuntimesLocale = {
       tools: '工具',
       toolsDescription:
         '只检测勾选的工具，并接收这些工具的任务。开关和上限点「保存」后一起生效。',
-      version: 'runner {{version}}',
+      version: '运行环境 {{version}}',
       runs: '最近的运行',
       runsEmpty: '还没有运行。',
       runsTotal: '共 {{count}} 条',

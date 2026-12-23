@@ -15,13 +15,14 @@ import {
   OptionsQuery,
   DepartmentOptionSchema,
   OptionsMeta,
+  departmentErrorHandler,
   departmentOptions,
   departmentSourcesToken,
 } from '@nocobase/app-plugin-department/server/picker-kit';
 
 const departmentListDepartmentOptions: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
-    new Hono().get(
+    new Hono().onError(departmentErrorHandler).get(
       '/departments/options',
       requireSignIn(container, { scopedKeys: false }),
       describeRoute({

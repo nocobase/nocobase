@@ -69,6 +69,11 @@ const resource = {
       failed: 'The last run did not finish',
       unavailable: 'No demo data',
       unavailableHelp: 'This application does not register a demo dataset.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'The operation was interrupted. Run it again.',
+        DEMO_DATA_CLEAR_FAILED:
+          'The demo data was not cleared completely. Try again to finish.',
+      },
     },
     visitors: {
       unavailable: 'No accounts can be entered right now.',
