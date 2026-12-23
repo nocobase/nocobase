@@ -37,6 +37,12 @@ const idID: LocaleResource<typeof enUS> = {
       done: 'Selesai',
       open: 'Buka kembali',
     },
+    discard: {
+      title: 'Buang perubahan?',
+      description: 'Isian Anda belum disimpan dan akan hilang.',
+      keep: 'Lanjutkan mengedit',
+      confirm: 'Buang perubahan',
+    },
     form: {
       help: 'Jelaskan pekerjaannya dan pilih siapa yang harus menanganinya.',
       title: 'Judul',

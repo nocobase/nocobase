@@ -238,6 +238,7 @@ const deDE: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Standardeinstellung des Tools',
       off: 'Aus',
+      none: 'Aus',
       minimal: 'Minimal',
       low: 'Niedrig',
       medium: 'Mittel',

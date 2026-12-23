@@ -234,6 +234,7 @@ const koKR: LocaleResource<typeof enUS> = {
     effort: {
       default: '도구 기본값',
       off: '끔',
+      none: '끔',
       minimal: '최소',
       low: '낮음',
       medium: '보통',

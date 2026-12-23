@@ -282,45 +282,71 @@ const SCRIPTS = {
 const PHRASE =
   /(?<![\p{L}\p{N}_./@-])\p{Ll}+(?:,? \p{Ll}+){2,}(?![\p{L}\p{N}_/@-]|\.\p{L})/gu;
 
-/** The English phrases left inside a longer translation, three words at a time: "typecheck, test and". */
+/**
+ * The English phrases left inside a longer translation, three words at a time ("typecheck, test and"), with where each
+ * one starts and ends in it.
+ */
 function copiedPhrases(sourceValue, value) {
-  const prose = (text) => text.replace(/\{\{.*?\}\}|`[^`]*`/gu, '|');
+  // Blanked to the same length, so that positions stay those of the message.
+  const prose = (text) =>
+    text.replace(/\{\{.*?\}\}|`[^`]*`/gu, (code) => '|'.repeat(code.length));
   const source = ` ${comparable(prose(sourceValue))} `;
-  return (prose(value).match(PHRASE) ?? [])
-    .flatMap((phrase) => {
-      const parts = phrase.split(' ');
-      return parts
-        .slice(0, -2)
-        .map((_, index) => parts.slice(index, index + 3).join(' '));
+  return [...prose(value).matchAll(PHRASE)]
+    .flatMap(({ 0: phrase, index }) => {
+      const parts = [...phrase.matchAll(/[^ ,]+/gu)];
+      return parts.slice(0, -2).map((first, at) => {
+        const last = parts[at + 2];
+        const end = last.index + last[0].length;
+        return {
+          text: phrase.slice(first.index, end),
+          start: index + first.index,
+          end: index + end,
+        };
+      });
     })
-    .filter((phrase) => source.includes(` ${comparable(phrase)} `));
+    .filter(({ text }) => source.includes(` ${comparable(text)} `));
 }
 
 /** Looks up the exception list and remembers which entries were needed, so that the others can be removed. */
 export function createExceptions(groups = keptEnglish) {
-  const entries = groups.flatMap(({ reason, locales, texts }) => {
+  const entries = groups.flatMap(({ reason, locales, keys, texts }) => {
     if (!reason?.trim())
       throw new Error('Every group of kept English needs a reason.');
     return texts.map((text) => ({
       text,
       locales,
+      keys,
       comparable: comparable(text),
       used: false,
     }));
   });
+  const allowed = (key, locale, matches) => {
+    const matching = entries.filter(
+      (entry) =>
+        (!entry.locales || entry.locales.includes(locale)) &&
+        (!entry.keys || entry.keys.includes(key)) &&
+        matches(entry),
+    );
+    for (const entry of matching) entry.used = true;
+    return matching.length > 0;
+  };
   return {
-    /** A whole message has to equal an entry; a phrase inside a message may also be part of a longer one. */
-    allows(text, locale, { phrase = false } = {}) {
+    /** A whole message has to equal an entry. */
+    allows(text, locale, key) {
       const value = comparable(text);
-      const matching = entries.filter(
-        (entry) =>
-          (!entry.locales || entry.locales.includes(locale)) &&
-          (phrase
-            ? ` ${entry.comparable} `.includes(` ${value} `)
-            : entry.comparable === value),
-      );
-      for (const entry of matching) entry.used = true;
-      return matching.length > 0;
+      return allowed(key, locale, (entry) => entry.comparable === value);
+    },
+    /** A phrase inside a message has to stand within a complete entry there: a few words of one are not enough. */
+    allowsPhrase({ start, end }, message, locale, key) {
+      return allowed(key, locale, ({ text }) => {
+        for (
+          let at = message.indexOf(text);
+          at !== -1;
+          at = message.indexOf(text, at + 1)
+        )
+          if (at <= start && end <= at + text.length) return true;
+        return false;
+      });
     },
     unused: () =>
       entries
@@ -348,14 +374,15 @@ export function findCopiedEnglish(source, translated, locale, exceptions) {
       text === comparable(sourceValue) ||
       (SCRIPTS[locale] && !SCRIPTS[locale].test(value));
     if (isEnglish) {
-      if (!exceptions.allows(value, locale))
+      if (!exceptions.allows(value, locale, key))
         copied.push(`${key}: English text ${JSON.stringify(value)}`);
       continue;
     }
     const phrase = copiedPhrases(sourceValue, value).find(
-      (item) => !exceptions.allows(item, locale, { phrase: true }),
+      (item) => !exceptions.allowsPhrase(item, value, locale, key),
     );
-    if (phrase) copied.push(`${key}: English words ${JSON.stringify(phrase)}`);
+    if (phrase)
+      copied.push(`${key}: English words ${JSON.stringify(phrase.text)}`);
   }
   return copied;
 }

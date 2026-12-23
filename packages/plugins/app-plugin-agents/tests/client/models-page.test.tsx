@@ -414,12 +414,12 @@ describe('Agent management › Models', () => {
     );
   });
 
-  it('offers the add action only in the empty state while there is no service', async () => {
+  it('keeps the add action in the header while there is no service', async () => {
     renderPage(<ModelsPage />);
     expect(await screen.findByText('services.empty.title')).toBeInTheDocument();
     const adds = screen.getAllByRole('button', { name: 'services.add.open' });
     expect(adds).toHaveLength(1);
-    expect(adds[0]!.closest('[data-slot="empty"]')).not.toBeNull();
+    expect(adds[0]!.closest('[data-slot="empty"]')).toBeNull();
   });
 
   it('shows the services alone, unchangeable, to who only reads them', async () => {

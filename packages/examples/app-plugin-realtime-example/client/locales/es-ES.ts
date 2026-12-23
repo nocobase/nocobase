@@ -36,6 +36,12 @@ const esES: LocaleResource<typeof enUS> = {
       done: 'Completo',
       open: 'Reabrir',
     },
+    discard: {
+      title: '¿Descartar los cambios?',
+      description: 'Lo que has introducido no se ha guardado y se perderá.',
+      keep: 'Seguir editando',
+      confirm: 'Descartar cambios',
+    },
     form: {
       help: 'Describa la obra y elija quién debe encargarse de ella.',
       title: 'Título',

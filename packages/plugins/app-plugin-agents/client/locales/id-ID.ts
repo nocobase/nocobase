@@ -233,6 +233,7 @@ const idID: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Default alat',
       off: 'Mati',
+      none: 'Mati',
       minimal: 'Minimal',
       low: 'Rendah',
       medium: 'Sedang',

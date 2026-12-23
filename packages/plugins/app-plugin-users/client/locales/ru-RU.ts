@@ -148,6 +148,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     disabled: 'Отключён',
     discardHint: 'Несохранённые изменения будут потеряны.',
     discardTitle: 'Не сохранять изменения?',
+    keepEditing: 'Продолжить редактирование',
+    discardChanges: 'Не сохранять изменения',
     editUser: 'Изменить пользователя',
     userDetails: 'О пользователе',
     close: 'Закрыть',

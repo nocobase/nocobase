@@ -232,6 +232,7 @@ const zhCN: AgentsResource = {
     effort: {
       default: '工具默认',
       off: '关',
+      none: '关',
       minimal: '最低',
       low: '低',
       medium: '中',

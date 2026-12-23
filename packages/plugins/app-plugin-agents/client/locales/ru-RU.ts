@@ -239,6 +239,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Как в инструменте',
       off: 'Выключен',
+      none: 'Выключен',
       minimal: 'Минимальный',
       low: 'Низкий',
       medium: 'Средний',

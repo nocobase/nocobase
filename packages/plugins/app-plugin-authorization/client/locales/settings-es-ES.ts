@@ -56,6 +56,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Detalles del alcance predeterminado',
     resource: 'Objeto de negocio',
     chooseResource: 'Elige un objeto de negocio',
+    scopesAfterResource:
+      'Elige un objeto de negocio para definir el alcance de datos de cada acción.',
     action: 'Acción',
     scope: 'Alcance de datos',
     scopes: 'Acciones y alcances de datos',
@@ -375,15 +377,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Añadir',
     removeSubject: 'Quitar {{name}}',
     addSubjectTitle: 'Añadir personas',
-    addSubjectDescription:
-      'Elige a quién se aplica la regla: un usuario, un rol u otro tipo de grupo.',
+    addSubjectDescription: 'Elige una o varias opciones: {{types}}.',
     subjectType: 'Tipo',
     searchSubjects: 'Buscar',
     noSubjects: 'No hay coincidencias',
-    add: 'Añadir',
-    addNamed: 'Añadir {{name}}',
-    added: 'Añadido',
     required: 'Obligatorio',
+    coversEveryone:
+      'Incluye a todas las personas que pueden iniciar sesión, también a las que se añadan más adelante.',
+    coversEveryoneAndOthers:
+      '«{{name}}» ya incluye al resto de esta lista, también a las personas que se añadan más adelante. Los demás siguen en la regla y se aplican por separado si quitas «{{name}}».',
+    coversAny: 'Se aplica a quien cumpla al menos una de estas opciones.',
   },
   unnamedPage: 'Página sin nombre ({{path}})',
   keyConflict: 'Este identificador de rol ya está en uso.',
@@ -420,6 +423,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Cambios sin guardar',
   discardTitle: '¿Descartar los cambios?',
   discardHint: 'Perderás los cambios sin guardar.',
+  keepEditing: 'Seguir editando',
   failed: 'No se pudo completar la solicitud. Inténtalo de nuevo.',
   invalidRequest:
     'Algunos valores no son válidos. Revisa los datos o los filtros e inténtalo de nuevo.',

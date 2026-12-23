@@ -889,9 +889,14 @@ export function ChannelGuide({
           value={tab.key}
           onValueChange={(value) => setCurrent(String(value))}
         >
-          <TabsList className='h-auto max-w-full flex-wrap justify-start'>
+          {/* The list's own height is set per orientation, so it takes the same variant to let the tabs wrap. */}
+          <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
             {tabs.map((item) => (
-              <TabsTrigger key={item.key} value={item.key}>
+              <TabsTrigger
+                key={item.key}
+                value={item.key}
+                className='h-7 flex-none'
+              >
                 {item.label}
               </TabsTrigger>
             ))}

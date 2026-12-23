@@ -1269,7 +1269,7 @@ export function MailWorkspaceView({
               </Button>
             </span>
           ) : null}
-          {narrow ? (
+          {narrow && accounts.length > 0 ? (
             <Button
               className='ms-auto'
               disabled={!canSend || Boolean(composerRequest)}

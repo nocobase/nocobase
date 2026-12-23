@@ -55,6 +55,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Detail cakupan bawaan',
     resource: 'Objek bisnis',
     chooseResource: 'Pilih objek bisnis',
+    scopesAfterResource:
+      'Pilih objek bisnis untuk mengatur cakupan data setiap tindakan.',
     action: 'Tindakan',
     scope: 'Cakupan data',
     scopes: 'Tindakan & cakupan data',
@@ -368,15 +370,17 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Tambah',
     removeSubject: 'Keluarkan {{name}}',
     addSubjectTitle: 'Tambah orang',
-    addSubjectDescription:
-      'Pilih untuk siapa aturan ini berlaku: pengguna, peran, atau jenis grup lain.',
+    addSubjectDescription: 'Pilih satu atau beberapa: {{types}}.',
     subjectType: 'Jenis',
     searchSubjects: 'Cari',
     noSubjects: 'Tidak ada yang cocok',
-    add: 'Tambah',
-    addNamed: 'Tambah {{name}}',
-    added: 'Ditambahkan',
     required: 'Wajib diisi',
+    coversEveryone:
+      'Mencakup semua orang yang dapat masuk, termasuk yang ditambahkan nanti.',
+    coversEveryoneAndOthers:
+      '“{{name}}” sudah mencakup yang lain di sini, termasuk orang yang ditambahkan nanti. Yang lain tetap ada dalam aturan dan berlaku sendiri setelah Anda menghapus “{{name}}”.',
+    coversAny:
+      'Berlaku bagi siapa pun yang cocok dengan setidaknya satu di antaranya.',
   },
   unnamedPage: 'Halaman tanpa nama ({{path}})',
   keyConflict: 'Pengenal peran ini sudah dipakai.',
@@ -412,6 +416,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Ada perubahan yang belum disimpan',
   discardTitle: 'Buang perubahan?',
   discardHint: 'Perubahan yang belum disimpan akan hilang.',
+  keepEditing: 'Lanjutkan mengedit',
   failed: 'Permintaan gagal diproses. Coba lagi.',
   invalidRequest:
     'Ada nilai yang tidak valid. Periksa isian atau filter Anda, lalu coba lagi.',

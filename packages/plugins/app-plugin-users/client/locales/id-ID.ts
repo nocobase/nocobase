@@ -145,6 +145,8 @@ const idID: LocaleResource<typeof enUS> = {
     disabled: 'Nonaktif',
     discardHint: 'Perubahan yang belum disimpan akan hilang.',
     discardTitle: 'Buang perubahan?',
+    keepEditing: 'Lanjutkan mengedit',
+    discardChanges: 'Buang perubahan',
     editUser: 'Edit pengguna',
     userDetails: 'Detail pengguna',
     close: 'Tutup',

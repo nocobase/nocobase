@@ -142,6 +142,8 @@ const messages = {
     disabled: 'Disabled',
     discardHint: 'Your unsaved changes will be lost.',
     discardTitle: 'Discard changes?',
+    keepEditing: 'Keep editing',
+    discardChanges: 'Discard changes',
     editUser: 'Edit user',
     userDetails: 'User details',
     close: 'Close',

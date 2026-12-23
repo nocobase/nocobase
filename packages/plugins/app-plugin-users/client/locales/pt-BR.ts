@@ -147,6 +147,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     disabled: 'Desativado',
     discardHint: 'As alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações?',
+    keepEditing: 'Continuar editando',
+    discardChanges: 'Descartar alterações',
     editUser: 'Editar usuário',
     userDetails: 'Detalhes do usuário',
     close: 'Fechar',

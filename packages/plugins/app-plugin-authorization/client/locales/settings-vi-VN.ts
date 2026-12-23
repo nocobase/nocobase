@@ -55,6 +55,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Chi tiết phạm vi mặc định',
     resource: 'Đối tượng nghiệp vụ',
     chooseResource: 'Chọn đối tượng nghiệp vụ',
+    scopesAfterResource:
+      'Chọn đối tượng nghiệp vụ để đặt phạm vi dữ liệu cho từng thao tác.',
     action: 'Thao tác',
     scope: 'Phạm vi dữ liệu',
     scopes: 'Thao tác và phạm vi dữ liệu',
@@ -367,15 +369,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Thêm',
     removeSubject: 'Gỡ bỏ {{name}}',
     addSubjectTitle: 'Thêm người',
-    addSubjectDescription:
-      'Chọn đối tượng áp dụng quy tắc: người dùng, vai trò hoặc loại nhóm khác.',
+    addSubjectDescription: 'Chọn một hoặc nhiều mục: {{types}}.',
     subjectType: 'Loại',
     searchSubjects: 'Tìm kiếm',
     noSubjects: 'Không có kết quả phù hợp',
-    add: 'Thêm',
-    addNamed: 'Thêm {{name}}',
-    added: 'Đã thêm',
     required: 'Bắt buộc',
+    coversEveryone:
+      'Bao gồm mọi người có thể đăng nhập, kể cả người được thêm sau này.',
+    coversEveryoneAndOthers:
+      '“{{name}}” đã bao gồm các mục khác ở đây, kể cả người được thêm sau này. Các mục khác vẫn được giữ trong quy tắc và có hiệu lực riêng khi bạn xóa “{{name}}”.',
+    coversAny: 'Áp dụng cho bất kỳ ai khớp với ít nhất một mục trong số này.',
   },
   unnamedPage: 'Trang chưa đặt tên ({{path}})',
   keyConflict: 'Mã vai trò này đã được sử dụng.',
@@ -411,6 +414,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Có thay đổi chưa lưu',
   discardTitle: 'Bỏ thay đổi?',
   discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
+  keepEditing: 'Tiếp tục chỉnh sửa',
   failed: 'Không thực hiện được yêu cầu. Hãy thử lại.',
   invalidRequest:
     'Một số giá trị không hợp lệ. Hãy kiểm tra nội dung nhập hoặc bộ lọc rồi thử lại.',

@@ -236,6 +236,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     effort: {
       default: 'ツールの既定',
       off: 'オフ',
+      none: 'オフ',
       minimal: '最小',
       low: '低',
       medium: '中',

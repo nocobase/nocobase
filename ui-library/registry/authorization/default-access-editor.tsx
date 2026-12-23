@@ -229,11 +229,9 @@ export function DefaultAccessEditor({
               </div>
             </section>
           ))
-        ) : (
-          <p className='rounded-lg border p-4 text-sm text-muted-foreground'>
-            {labels.noScopes}
-          </p>
-        )}
+        ) : labels.noScopes ? (
+          <p className='text-xs text-muted-foreground'>{labels.noScopes}</p>
+        ) : null}
       </div>
     </div>
   );
