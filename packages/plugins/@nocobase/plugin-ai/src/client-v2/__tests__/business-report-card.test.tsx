@@ -8,9 +8,11 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BusinessReportCard } from '../ai-employees/tools/BusinessReportCard';
+import { BusinessReportModal } from '../ai-employees/tools/BusinessReportModal';
+import { buildReportHtml } from '../ai-employees/tools/business-report-utils';
 import { Markdown } from '../ai-employees/chatbox/components/Markdown';
 
 const mocks = vi.hoisted(() => ({
@@ -30,10 +32,16 @@ vi.mock('echarts-for-react', () => ({
   default: React.forwardRef(() => <div data-testid="echarts" />),
 }));
 
+vi.mock('../ai-employees/tools/business-report-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../ai-employees/tools/business-report-utils')>()),
+  buildReportHtml: vi.fn(),
+}));
+
 vi.mock('@nocobase/client-v2', async () => {
   const actual = await vi.importActual<typeof import('@nocobase/client-v2')>('@nocobase/client-v2');
   return {
     ...actual,
+    useApp: () => ({ apiClient: { auth: { getLocale: () => 'en-US' } } }),
     useGlobalTheme: () => ({ isDarkTheme: false }),
   };
 });
@@ -136,6 +144,69 @@ describe('BusinessReportCard', () => {
         invokeStatus: 'done',
       }),
     );
+  });
+});
+
+describe('BusinessReportModal', () => {
+  const report = (title: string) =>
+    createProps({
+      id: title,
+      status: 'success',
+      invokeStatus: 'done',
+      args: { title, markdown: `Details for ${title}`, charts: [{ options: { series: [] } }] },
+    }).toolCall;
+  const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
+  beforeEach(() => {
+    vi.mocked(buildReportHtml)
+      .mockReset()
+      .mockImplementation(async (value) => value.markdown || '');
+  });
+
+  it('keeps charts mounted and builds HTML only on demand across unrelated message updates', async () => {
+    const sales = report('Sales');
+    const { rerender } = render(<BusinessReportModal tool={sales} />);
+    const chart = screen.getByTestId('echarts');
+    rerender(<BusinessReportModal tool={{ ...sales }} />);
+    expect(screen.getByTestId('echarts')).toBe(chart);
+    expect(buildReportHtml).not.toHaveBeenCalled();
+
+    openTab('HTML');
+    expect(await screen.findByTitle('Sales')).toHaveAttribute('srcdoc', 'Details for Sales');
+    rerender(<BusinessReportModal tool={{ ...sales }} />);
+    openTab('Preview');
+    expect(screen.getByTestId('echarts')).toBe(chart);
+    openTab('HTML');
+    expect(buildReportHtml).toHaveBeenCalledTimes(1);
+
+    rerender(<BusinessReportModal tool={{ ...sales, args: { ...sales.args, markdown: 'Updated' } }} />);
+    expect(await screen.findByTitle('Sales')).toHaveAttribute('srcdoc', 'Updated');
+    expect(buildReportHtml).toHaveBeenCalledTimes(2);
+  });
+
+  it('hides stale HTML during a version switch and ignores a late completion', async () => {
+    const { rerender } = render(<BusinessReportModal tool={report('Sales')} />);
+    openTab('HTML');
+    expect(await screen.findByTitle('Sales')).toHaveAttribute('srcdoc', 'Details for Sales');
+
+    let resolveStock!: (html: string) => void;
+    vi.mocked(buildReportHtml).mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveStock = resolve;
+        }),
+    );
+    const stock = report('Stock');
+    rerender(<BusinessReportModal tool={stock} />);
+    expect(screen.getByRole('tab', { name: 'HTML' })).toHaveAttribute('aria-selected', 'true');
+    expect(document.querySelector('iframe')).toBeNull();
+    rerender(<BusinessReportModal tool={{ ...stock }} />);
+    expect(buildReportHtml).toHaveBeenCalledTimes(2);
+
+    rerender(<BusinessReportModal tool={report('Orders')} />);
+    expect(await screen.findByTitle('Orders')).toHaveAttribute('srcdoc', 'Details for Orders');
+    await act(async () => resolveStock('Details for Stock'));
+    expect(screen.getByTitle('Orders')).toHaveAttribute('srcdoc', 'Details for Orders');
   });
 });
 

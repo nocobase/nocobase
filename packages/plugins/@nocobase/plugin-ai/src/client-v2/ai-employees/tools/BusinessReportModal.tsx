@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useMemoizedFn } from 'ahooks';
 import { Alert, App, Button, Result, Space, Spin, Tabs, theme, Typography } from 'antd';
 import { FileMarkdownOutlined, FilePdfOutlined, FileTextOutlined, LoadingOutlined } from '@ant-design/icons';
 import type { ToolCall } from '@nocobase/client-v2';
@@ -27,6 +28,8 @@ import {
 
 const getReportPanelHeight = (token: ReturnType<typeof theme.useToken>['token']) =>
   `calc(100vh - ${token.controlHeightLG + token.marginXXL * 6}px)`;
+
+const ReportMarkdown = React.memo(Markdown);
 
 class BusinessReportErrorBoundary extends React.Component<
   {
@@ -77,7 +80,7 @@ type BusinessReportModalState = {
 };
 
 function useBusinessReportState(tool: ToolCall<BusinessReport>): BusinessReportModalState {
-  const t = useT();
+  const t = useMemoizedFn(useT());
   const app = useApp();
   const locale = app.apiClient.auth.getLocale();
   const report = useMemo(
@@ -90,8 +93,7 @@ function useBusinessReportState(tool: ToolCall<BusinessReport>): BusinessReportM
   );
   const isGenerating = !['done', 'confirmed'].includes(tool.invokeStatus);
   const hasRenderableContent = !!(report?.title || report?.summary || report?.markdown);
-  const [snapshot, setSnapshot] = useState<Partial<BusinessReportRenderState> | null>(null);
-  const [snapshotSignature, setSnapshotSignature] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<{ toolId: string; signature: string; report: typeof report }>();
   const reportSignature = useMemo(
     () =>
       JSON.stringify({
@@ -104,25 +106,16 @@ function useBusinessReportState(tool: ToolCall<BusinessReport>): BusinessReportM
     [report],
   );
 
+  const currentSnapshot = snapshot?.toolId === tool.id ? snapshot : undefined;
+  const completed = tool.status === 'success' && !isGenerating && hasRenderableContent;
   useEffect(() => {
-    setSnapshot(null);
-    setSnapshotSignature(null);
-  }, [tool.id]);
-
-  useEffect(() => {
-    if (
-      tool.status === 'success' &&
-      tool.invokeStatus === 'done' &&
-      hasRenderableContent &&
-      reportSignature !== snapshotSignature
-    ) {
-      setSnapshot(report);
-      setSnapshotSignature(reportSignature);
+    if (completed && reportSignature !== currentSnapshot?.signature) {
+      setSnapshot({ toolId: tool.id, signature: reportSignature, report });
     }
-  }, [hasRenderableContent, report, reportSignature, snapshotSignature, tool.invokeStatus, tool.status]);
+  }, [completed, currentSnapshot?.signature, report, reportSignature, tool.id]);
 
-  const displayReport = snapshot || report;
-  const displayReportSignature = snapshot ? snapshotSignature || reportSignature : reportSignature;
+  const displayReport =
+    currentSnapshot && (!completed || currentSnapshot.signature === reportSignature) ? currentSnapshot.report : report;
   const title = displayReport?.title || t('Business analysis report');
   const markdown = useMemo(
     () => buildReportMarkdown(displayReport, { locale: typeof locale === 'string' ? locale : undefined, t }),
@@ -178,43 +171,35 @@ function useBusinessReportState(tool: ToolCall<BusinessReport>): BusinessReportM
 }
 
 const BusinessReportModalContent: React.FC<{ tool: ToolCall<BusinessReport> }> = ({ tool }) => {
-  const t = useT();
+  const t = useMemoizedFn(useT());
   const { token } = theme.useToken();
   const state = useBusinessReportState(tool);
   const { previewMessage, displayReport, isGenerating, title, invalid, loading, markdown } = state;
   const reportPanelHeight = getReportPanelHeight(token);
-  const [htmlPreview, setHtmlPreview] = useState('');
-  const displayReportSignature = useMemo(
-    () =>
-      JSON.stringify({
-        title: displayReport?.title || '',
-        summary: displayReport?.summary || '',
-        markdown: displayReport?.markdown || '',
-        charts: displayReport?.charts || [],
-        generatedAt: displayReport?.generatedAt || null,
-      }),
-    [displayReport],
+  const [activeTab, setActiveTab] = useState('preview');
+  const htmlSource = useMemo(
+    () => ({ toolId: tool.id, report: displayReport, locale: state.locale }),
+    [tool.id, displayReport, state.locale],
   );
+  const [preview, setPreview] = useState<{ source: typeof htmlSource; html: string }>();
+  // Never show a previous version while the selected report's chart images are being generated.
+  const htmlPreview = preview?.source === htmlSource && !isGenerating ? preview.html : '';
 
   useEffect(() => {
+    if (activeTab !== 'html' || htmlPreview || isGenerating || !htmlSource.report.markdown) {
+      return;
+    }
     let cancelled = false;
 
     const run = async () => {
-      if (!displayReport?.markdown || isGenerating) {
-        setHtmlPreview('');
-        return;
-      }
-
       try {
-        const previewHtml = await buildReportHtml(displayReport, { locale: state.locale, t });
-        if (cancelled) {
-          return;
+        const html = await buildReportHtml(htmlSource.report, { locale: htmlSource.locale, t });
+        if (!cancelled) {
+          setPreview({ source: htmlSource, html });
         }
-        setHtmlPreview((prev) => (prev === previewHtml ? prev : previewHtml));
       } catch (error) {
         if (!cancelled) {
           console.error('Failed to build business report HTML:', error);
-          setHtmlPreview('');
         }
       }
     };
@@ -224,7 +209,7 @@ const BusinessReportModalContent: React.FC<{ tool: ToolCall<BusinessReport> }> =
     return () => {
       cancelled = true;
     };
-  }, [displayReport, displayReportSignature, isGenerating, state.locale, t]);
+  }, [activeTab, htmlPreview, htmlSource, isGenerating, t]);
 
   if (loading) {
     return (
@@ -262,6 +247,8 @@ const BusinessReportModalContent: React.FC<{ tool: ToolCall<BusinessReport> }> =
         </div>
       </div>
       <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
         style={{ height: reportPanelHeight }}
         tabBarStyle={{ marginBottom: token.marginSM }}
         items={[
@@ -281,7 +268,7 @@ const BusinessReportModalContent: React.FC<{ tool: ToolCall<BusinessReport> }> =
                   boxShadow: `inset 0 ${token.lineWidth}px 0 ${token.colorFillQuaternary}`,
                 }}
               >
-                <Markdown message={previewMessage}>{previewMessage.content}</Markdown>
+                <ReportMarkdown message={previewMessage}>{previewMessage.content}</ReportMarkdown>
               </div>
             ),
           },
@@ -331,7 +318,7 @@ const BusinessReportModalContent: React.FC<{ tool: ToolCall<BusinessReport> }> =
 };
 
 export const BusinessReportModalFooter: React.FC<{ tool: ToolCall<BusinessReport> }> = ({ tool }) => {
-  const t = useT();
+  const t = useMemoizedFn(useT());
   const app = useApp();
   const { message } = App.useApp();
   const locale = app.apiClient.auth.getLocale();
