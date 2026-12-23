@@ -35,8 +35,9 @@ const approvalFlowsCancelDocument: AppApiRouteContribution<AppPluginApplication>
       describeRoute({
         tags,
         ...operation('approvalFlowsCancelDocument'),
-        summary: 'Cancel a returned document',
-        description: 'The applicant gives up a returned document.',
+        summary: 'Cancel a document waiting for my changes',
+        description:
+          'The applicant gives up a document they withdrew or got back. It ends (`withdrawn`) and cannot be changed or resubmitted.',
         responses: documentActionResponses(app),
       }),
       jsonLimit,

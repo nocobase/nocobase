@@ -23,10 +23,8 @@ import {
   TaskPagination,
 } from '#extensions/nocobase-task-center-ui/index';
 import { useApprovalApi } from '#hooks/use-approval-api';
-import { useTaskCounts } from '#hooks/use-task-counts';
-import { approvalIcon } from '#lib/approval-icons';
-import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
-import type { ApprovalDocumentSummary } from '../../../shared/views.js';
+import { pendingCount, useTaskCounts } from '#hooks/use-task-counts';
+import { useApprovalFlowsTranslation } from '#lib/i18n';
 import {
   CENTER_BOXES,
   CENTER_ROUTE_ID,
@@ -35,20 +33,18 @@ import {
   type CenterBox,
 } from '../../paths.js';
 import { MINE_QUERY_KEY } from './shared.js';
+import { documentCard } from './document-card.js';
 import {
   ApprovalTaskBoxView,
-  DocumentSummary,
   ListEmpty,
   ListError,
   ListToolbar,
 } from './task-box-view.js';
 import {
   PAGE_SIZE,
-  documentStatus,
   useCardLinks,
   useRefreshOnCounts,
   useTaskGroups,
-  type ListCard,
 } from './task-list-data.js';
 import { ApprovalFlowFilter } from './flow-filter.js';
 
@@ -105,7 +101,7 @@ export default function ApprovalTasksPage(): ReactElement {
   );
   if (!box) return <Navigate replace to={tasksPath('pending')} />;
   const sourceCount = (value: CenterBox): number | undefined => {
-    if (value === 'pending') return counts?.pending;
+    if (value === 'pending') return counts && pendingCount(counts);
     if (value === 'cc') return counts?.ccUnread;
     return centerNavItems
       .find((item) => item.key === value)
@@ -229,28 +225,6 @@ function MineView(): ReactElement {
       />
     </div>
   );
-}
-
-function documentCard(
-  t: Translate,
-  document: ApprovalDocumentSummary,
-): ListCard {
-  const open = ['draft', 'running', 'returned'].includes(document.status);
-  return {
-    documentId: document.id,
-    card: {
-      id: document.id,
-      title: document.title,
-      status: open ? 'pending' : 'completed',
-      ...documentStatus(t, document),
-      // The submission time is in the summary; a draft has none.
-      time: '',
-      subject: document.approvalKey,
-      subjectLabel: document.name,
-      icon: approvalIcon(document.icon),
-      summary: <DocumentSummary document={document} applicant={false} />,
-    },
-  };
 }
 
 function MineList({

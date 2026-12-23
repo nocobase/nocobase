@@ -133,7 +133,7 @@ export class ApprovalEngine {
     return this.ctx.precheck.precheck(documentId, actor, input);
   }
 
-  /** `running` → `withdrawn`, as `settings.withdraw` allows (section 2.2). */
+  /** `running` → `returned`, as `settings.withdraw` allows (section 2.2): back to the applicant, not ended. */
   public withdraw(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -151,7 +151,7 @@ export class ApprovalEngine {
     return this.ctx.documents.withdrawBlocker(db, run, model);
   }
 
-  /** `returned` → `withdrawn`: the applicant gives up a returned document. */
+  /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */
   public cancel(input: {
     readonly documentId: string;
     readonly actor: EngineActor;

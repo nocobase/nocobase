@@ -43,6 +43,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     draft: 'Brouillons',
   },
   list: {
+    toRevise: 'À modifier',
     view: 'Voir',
     unread: 'Non lu',
     loadMore: 'Afficher plus',
@@ -201,6 +202,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'L’approbation n’a pas encore commencé.',
     earlierRun: 'Envoi {{seq}}, demande renvoyée',
+    earlierRunWithdrawn: 'Envoi {{seq}}, demande retirée',
     end: 'Fin',
     ccTo: 'copie à {{people}}',
     applicant: 'Demandeur',
@@ -242,6 +244,7 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vous intervenez à l’étape « {{node}} ». Les champs modifiables sont ceux à remplir ou à modifier à cette étape.',
     resubmit: 'Modifier et soumettre à nouveau',
     returnedBy: 'Renvoyée par {{name}} : {{comment}}',
+    withdrawnBy: 'Retirée par {{name}}',
     content: 'Contenu',
     myTask: 'Ma tâche',
     flow: 'Circuit',
@@ -250,6 +253,8 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vous intervenez à cette étape. Remplissez ou modifiez ci-dessous ce qui est demandé.',
     resubmitHint:
       'Apportez les modifications demandées, puis soumettez à nouveau.',
+    resubmitHintWithdrawn:
+      'Apportez vos modifications, puis soumettez à nouveau. L’approbation reprendra à la première étape.',
     opinionLabel: 'Commentaire d’approbation',
     opinionPlaceholder: 'Facultatif ; obligatoire en cas de refus ou de renvoi',
     nextStep: 'Si vous approuvez, l’étape suivante sera « {{node}} »',
@@ -313,13 +318,13 @@ const centerFrFR: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Retirer',
       description:
-        'Le retrait met fin à l’approbation. Relancez une demande si nécessaire.',
+        'Les approbateurs ne la verront plus. Vous pourrez la modifier et la soumettre à nouveau, ou l’annuler.',
       hint: '',
     },
     cancel: {
       title: 'Annuler la demande',
       description:
-        'L’annulation met fin à l’approbation. Soumettez une nouvelle demande si nécessaire.',
+        'L’annulation met définitivement fin à la demande. Elle ne peut être ni rétablie, ni modifiée, ni soumise à nouveau.',
       hint: '',
     },
     comment: {

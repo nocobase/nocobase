@@ -68,6 +68,7 @@ import { useTaskCounts } from '#hooks/use-task-counts';
 import { errorMessage } from '#lib/errors';
 import { formatTime, formatWaited, olderThan } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
@@ -949,7 +950,7 @@ function DocumentList({
                     <span className='min-w-0 truncate font-medium'>
                       {document.title}
                     </span>
-                    <StatusBadge status={document.status} />
+                    <StatusBadge status={documentStatusKey(document)} />
                   </span>
                   <span className='flex items-center gap-2 text-xs text-muted-foreground'>
                     <span className='min-w-0 flex-1 truncate'>
@@ -1107,7 +1108,7 @@ function DocumentList({
                   {document.versionNo ? `V${document.versionNo}` : '—'}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={document.status} />
+                  <StatusBadge status={documentStatusKey(document)} />
                 </TableCell>
                 <TableCell className='pr-3 text-muted-foreground'>
                   <ChevronRight

@@ -183,6 +183,7 @@ const EXTENSION_SOURCE = {
   boxLabel: 'Delegated tasks',
 };
 
+const NO_DOCUMENTS = { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
 const GROUPS = {
   pending: [
     { approvalKey: 'trip', name: 'Business trip', icon: 'plane', count: 2 },
@@ -208,6 +209,7 @@ describe('the todo center', () => {
           data: [{ task: task(), document: summary(), ui: null }],
           meta: {},
         };
+      if (call.path === 'approvalFlows/documents') return NO_DOCUMENTS;
       return Response.json({}, { status: 404 });
     });
     expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
@@ -516,6 +518,52 @@ describe('the todo center', () => {
     expect(calls[2]!.json.requestId).not.toBe(calls[0]!.json.requestId);
   });
 
+  it('lists my withdrawn and returned documents to revise above my tasks and counts them', async () => {
+    const calls: ApiCall[] = [];
+    const mine = (id: string, title: string, cause: 'withdraw' | 'return') =>
+      summary({ id, title, status: 'returned', revisionCause: cause });
+    await open('/approvals/pending', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 1, toRevise: 2, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/documents')
+        return {
+          data: [
+            // Document and task ids are separate sequences, so the two lists can hold the same one.
+            mine(task().id, 'My withdrawn trip', 'withdraw'),
+            mine('9', 'My returned trip', 'return'),
+          ],
+          meta: { page: 1, pageSize: 20, total: 2 },
+        };
+      return Response.json({}, { status: 404 });
+    });
+    const section = await screen.findByRole('region', { name: 'To revise' });
+    expect(section).toHaveTextContent('Withdrawn, to revise');
+    expect(section).toHaveTextContent('Returned for changes');
+    expect(within(section).queryByText('Trip to Berlin')).toBeNull();
+    expect(screen.getByText('Trip to Berlin')).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.path === 'approvalFlows/documents')?.query,
+    ).toMatchObject({ mine: 'true', status: 'returned' });
+    expect(
+      screen.getByRole('link', { name: /Waiting for me/ }),
+    ).toHaveTextContent('3');
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'My withdrawn trip' }),
+    );
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain(
+        `approvalFlows/documents/${task().id}`,
+      ),
+    );
+  });
+
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
     const calls: ApiCall[] = [];
     let pending = 0;
@@ -542,6 +590,7 @@ describe('the todo center', () => {
               : [],
             meta: {},
           };
+        if (call.path === 'approvalFlows/documents') return NO_DOCUMENTS;
         return Response.json({}, { status: 404 });
       },
       (queryClient) => {
@@ -1347,6 +1396,27 @@ describe('starting an approval', () => {
 });
 
 describe("a document's page", () => {
+  it('says who withdrew a document and warns that canceling it cannot be undone', async () => {
+    const withdrawn = document({
+      status: 'returned',
+      revisionCause: 'withdraw',
+      myTasks: [],
+      actions: { ...document().actions, resubmit: true, cancel: true },
+    });
+    await open('/approvals/7', (call) =>
+      call.path.endsWith('/documents/7')
+        ? { data: withdrawn }
+        : { data: [], meta: {} },
+    );
+    expect(await screen.findByText(/Alice withdrew it/)).toBeInTheDocument();
+    expect(screen.getByText('Withdrawn, to revise')).toBeInTheDocument();
+    expect(screen.queryByText(/returned it/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'It cannot be restored',
+    );
+  });
+
   it('retries a resubmission on the original run and shows a later return', async () => {
     const returned = document({
       status: 'returned',

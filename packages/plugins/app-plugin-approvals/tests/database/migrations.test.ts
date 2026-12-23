@@ -36,6 +36,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       '202612170001_approvals_create_collections',
       '202612200001_approval_version_hooks',
       '202612230001_approval_settings_page_access',
+      '202612230002_approval_run_revision_cause',
     ]);
   });
 
@@ -271,5 +272,15 @@ describeMigration('202612230001_approval_settings_page_access', {
   down: async ({ expectCollection }) => {
     await expectCollection('approvalFlowAuthorizationJournal').not.toExist();
     await expectCollection(COLLECTIONS.versions).toHaveField('compiledHooks');
+  },
+});
+
+describeMigration('202612230002_approval_run_revision_cause', {
+  sources: migrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection(COLLECTIONS.runs).toHaveField('revisionCause');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection(COLLECTIONS.runs).not.toHaveField('revisionCause');
   },
 });

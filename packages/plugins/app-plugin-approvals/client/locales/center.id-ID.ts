@@ -43,6 +43,7 @@ const centerIdID: LocaleResource<typeof center> = {
     draft: 'Draf',
   },
   list: {
+    toRevise: 'Perlu direvisi',
     view: 'Lihat',
     unread: 'Belum dibaca',
     loadMore: 'Muat lebih banyak',
@@ -199,6 +200,7 @@ const centerIdID: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'Persetujuan belum dimulai.',
     earlierRun: 'Pengajuan {{seq}}, dikembalikan',
+    earlierRunWithdrawn: 'Pengajuan {{seq}}, ditarik kembali',
     end: 'Akhir',
     ccTo: 'ditembuskan ke {{people}}',
     applicant: 'Pemohon',
@@ -237,6 +239,7 @@ const centerIdID: LocaleResource<typeof center> = {
       'Anda menangani “{{node}}”. Bidang yang dapat diedit adalah yang perlu diisi atau diubah pada langkah ini.',
     resubmit: 'Ubah dan kirim ulang',
     returnedBy: '{{name}} mengembalikannya: {{comment}}',
+    withdrawnBy: '{{name}} menariknya kembali',
     content: 'Isi',
     myTask: 'Tugas saya',
     flow: 'Alur',
@@ -244,6 +247,8 @@ const centerIdID: LocaleResource<typeof center> = {
     handleHintFields:
       'Anda menangani langkah ini. Isi atau ubah yang diminta di bawah.',
     resubmitHint: 'Lakukan perubahan yang diminta, lalu kirim ulang.',
+    resubmitHintWithdrawn:
+      'Ubah yang diperlukan, lalu kirim ulang. Persetujuan dimulai lagi dari langkah pertama.',
     opinionLabel: 'Komentar persetujuan',
     opinionPlaceholder: 'Opsional; wajib saat menolak atau mengembalikan',
     nextStep: 'Jika disetujui, berlanjut ke “{{node}}”',
@@ -307,13 +312,13 @@ const centerIdID: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Tarik kembali',
       description:
-        'Menarik kembali akan mengakhiri persetujuan. Mulai lagi jika diperlukan.',
+        'Pemberi persetujuan tidak akan melihatnya lagi. Anda dapat mengubah dan mengirimnya ulang, atau membatalkannya.',
       hint: '',
     },
     cancel: {
       title: 'Batalkan pengajuan',
       description:
-        'Membatalkan akan mengakhiri persetujuan. Kirim pengajuan baru jika diperlukan.',
+        'Membatalkan akan mengakhiri pengajuan secara permanen. Pengajuan tidak dapat dipulihkan, diubah, atau dikirim ulang.',
       hint: '',
     },
     comment: {

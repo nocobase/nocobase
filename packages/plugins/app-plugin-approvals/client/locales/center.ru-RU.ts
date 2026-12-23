@@ -43,6 +43,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     draft: 'Черновики',
   },
   list: {
+    toRevise: 'Нужно исправить',
     view: 'Открыть',
     unread: 'Не прочитано',
     loadMore: 'Показать ещё',
@@ -203,6 +204,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     personStatus: '{{name}}: {{status}}',
     notStarted: 'Согласование ещё не началось.',
     earlierRun: 'Подача № {{seq}}, возвращена',
+    earlierRunWithdrawn: 'Подача № {{seq}}, отозвана',
     end: 'Конец',
     ccTo: 'копия: {{people}}',
     applicant: 'Инициатор',
@@ -246,6 +248,7 @@ const centerRuRU: LocaleResource<typeof center> = {
       'Вы исполнитель на этапе «{{node}}». Доступны для изменения только те поля, которые заполняются или правятся на этом этапе.',
     resubmit: 'Исправить и отправить заново',
     returnedBy: 'Возврат на доработку, {{name}}: {{comment}}',
+    withdrawnBy: 'Отозвано, {{name}}',
     content: 'Содержание',
     myTask: 'Моя задача',
     flow: 'Маршрут',
@@ -254,6 +257,8 @@ const centerRuRU: LocaleResource<typeof center> = {
       'Вы исполнитель на этом этапе. Заполните или исправьте поля ниже.',
     resubmitHint:
       'Внесите исправления, указанные при возврате, и отправьте заявку заново.',
+    resubmitHintWithdrawn:
+      'Внесите нужные изменения и отправьте заявку заново. Согласование начнётся с первого шага.',
     opinionLabel: 'Комментарий к решению',
     opinionPlaceholder: 'Необязательно; нужен при отклонении или возврате',
     nextStep: 'После согласования — этап «{{node}}»',
@@ -316,13 +321,13 @@ const centerRuRU: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Отозвать',
       description:
-        'После отзыва согласование завершится. При необходимости отправьте заявку заново.',
+        'Согласующие больше не увидят заявку. Вы сможете изменить её и отправить заново или отменить.',
       hint: '',
     },
     cancel: {
       title: 'Отменить заявку',
       description:
-        'После отмены согласование завершится. При необходимости подайте новую заявку.',
+        'Отмена окончательно завершает заявку. Её нельзя восстановить, изменить или отправить заново.',
       hint: '',
     },
     comment: {

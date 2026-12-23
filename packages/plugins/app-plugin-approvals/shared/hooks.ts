@@ -217,6 +217,7 @@ export interface ActContext<V> extends NodeContext<V>, HookActFields {
 }
 
 export interface LeaveContext<V> extends NodeContext<V> {
+  /** `cancelled`: the applicant withdrew the document, which may come back as a new round, or it was terminated. */
   readonly outcome: 'approved' | 'rejected' | 'returned' | 'cancelled';
   /** Where a return goes: a node key or `'applicant'`. */
   readonly target?: { readonly node: string };
@@ -231,6 +232,7 @@ export interface LeaveContext<V> extends NodeContext<V> {
 }
 
 export interface EndContext<V> extends BaseContext<V> {
+  /** `withdrawn`: the applicant canceled it for good; withdrawing to change it does not end it. */
   readonly outcome: 'approved' | 'rejected' | 'withdrawn' | 'terminated';
   /** Why it was terminated. */
   readonly comment: string | null;

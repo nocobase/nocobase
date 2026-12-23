@@ -17,7 +17,6 @@ import {
 import { useLocation, useSearchParams } from 'react-router';
 
 import { CopyStatus } from './copy-status.js';
-import { People, Time } from '#components/person-name';
 import type { ApprovalClientSlots } from '../../extensions/slots.js';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -37,21 +36,20 @@ import {
   TaskListEmpty,
   TaskListSkeleton,
   TaskStatusTabs,
-  TaskSummaryFields,
   type TaskCenterStatusTab,
 } from '#extensions/nocobase-task-center-ui/index';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import { useTaskCounts } from '#hooks/use-task-counts';
 import { approvalIcon } from '#lib/approval-icons';
 import { errorMessage } from '#lib/errors';
-import { formatValue } from '#lib/format';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import type {
-  ApprovalDocumentSummary,
   ApprovalTaskGroups,
   ApprovalTaskListItem,
 } from '../../../shared/views.js';
 import { CENTER_BOXES, type CenterBox } from '../../paths.js';
+import { documentCard } from './document-card.js';
+import { DocumentSummary } from './document-summary.js';
 import { ApprovalFlowFilter, type ApprovalFlowOption } from './flow-filter.js';
 import {
   TASKS_QUERY_KEY,
@@ -329,41 +327,6 @@ function useLoadMore(onVisible: () => void, enabled: boolean) {
   return ref;
 }
 
-export function DocumentSummary({
-  document,
-  badges,
-  applicant = true,
-}: {
-  document: ApprovalDocumentSummary;
-  badges?: ReactNode;
-  applicant?: boolean;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
-  const items: [string, ReactNode][] = [];
-  if (applicant && document.initiator)
-    items.push([
-      t('center.list.applicant'),
-      <People key='applicant' people={[document.initiator]} />,
-    ]);
-  // A task's card already says when it arrived; a document of one's own says when it was submitted.
-  if (!applicant && document.startedAt)
-    items.push([
-      t('center.list.submitted'),
-      <Time key='submitted' value={document.startedAt} />,
-    ]);
-  if (document.status === 'running' && document.currentNodeName)
-    items.push([t('center.info.current'), document.currentNodeName]);
-  if (document.refKey) items.push([t('center.list.number'), document.refKey]);
-  for (const [name, value] of Object.entries(document.summary).slice(0, 3))
-    items.push([document.summaryTitles[name] ?? name, formatValue(t, value)]);
-  return (
-    <>
-      {badges ? <div className='flex flex-wrap gap-1.5'>{badges}</div> : null}
-      {items.length ? <TaskSummaryFields items={items} /> : null}
-    </>
-  );
-}
-
 function taskCard(
   t: Translate,
   box: Exclude<CenterBox, 'mine'>,
@@ -454,18 +417,49 @@ function BoxList({
       }),
     getNextPageParam: (page) => page.meta.nextPageToken,
   });
+  // The viewer's own documents waiting for their changes: listed above their tasks, but not tasks themselves.
+  const revisions = useInfiniteQuery({
+    queryKey: [...TASKS_QUERY_KEY, i18n.language, 'toRevise', q, approvalKey],
+    enabled: box === 'pending',
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      api.documents({
+        locale: i18n.language,
+        mine: true,
+        status: 'returned',
+        page: pageParam,
+        pageSize: PAGE_SIZE,
+        ...(q ? { q } : {}),
+        ...(approvalKey ? { approvalKey } : {}),
+      }),
+    getNextPageParam: ({ meta }) =>
+      meta.page * meta.pageSize < meta.total ? meta.page + 1 : undefined,
+  });
+  const revisionCards = (revisions.data?.pages ?? []).flatMap((page) =>
+    page.data.map((document) =>
+      documentCard(t, document, document.endedAt ?? undefined),
+    ),
+  );
   const cards = (query.data?.pages ?? []).flatMap((page) =>
     page.data.map((item) => taskCard(t, box, item, taskSummaries)),
   );
-  const links = useCardLinks(cards, link);
+  const links = useCardLinks([...revisionCards, ...cards], link);
   const more = useLoadMore(() => {
     if (query.hasNextPage && !query.isFetchingNextPage)
       void query.fetchNextPage();
   }, Boolean(query.hasNextPage));
-  if (query.isPending) return <TaskListSkeleton />;
+  if (query.isPending || (box === 'pending' && revisions.isPending))
+    return <TaskListSkeleton />;
   if (query.isError)
     return <ListError error={query.error} retry={() => void query.refetch()} />;
-  if (!cards.length)
+  if (revisions.isError)
+    return (
+      <ListError
+        error={revisions.error}
+        retry={() => void revisions.refetch()}
+      />
+    );
+  if (!cards.length && !revisionCards.length)
     return (
       <ListEmpty
         box={box}
@@ -478,6 +472,35 @@ function BoxList({
     );
   return (
     <div className='flex flex-col gap-3' {...links.handlers}>
+      {revisionCards.length ? (
+        <section
+          aria-label={t('center.list.toRevise')}
+          className='mb-3 flex flex-col gap-3'
+          data-slot='approval-to-revise'
+        >
+          <h3 className='text-xs font-medium text-muted-foreground'>
+            {t('center.list.toRevise')}
+          </h3>
+          <TaskList
+            tasks={revisionCards.map((item) => item.card)}
+            onOpen={links.open}
+            showSubject={!approvalKey}
+            groupByDay={false}
+          />
+          {revisions.hasNextPage ? (
+            <Button
+              variant='ghost'
+              size='sm'
+              className='self-center'
+              disabled={revisions.isFetchingNextPage}
+              onClick={() => void revisions.fetchNextPage()}
+            >
+              {revisions.isFetchingNextPage ? <Spinner /> : null}
+              {t('center.list.loadMore')}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
       <TaskList
         tasks={cards.map((item) => item.card)}
         onOpen={links.open}
