@@ -47,6 +47,7 @@ import {
 } from '@nocobase/app-plugin-notification/server';
 
 import {
+  approvalExtensionsToken,
   approvalDefinitionsServiceToken,
   approvalViewsToken,
 } from '../../server/tokens.js';
@@ -1249,39 +1250,59 @@ test('documents.manage: an approval manager terminates and takes administrator a
   });
   expect((await terminate(manager.session)).status).toBe(400);
 
-  // An agent the manager gave the permission terminates another one: the history tells the two apart.
+  // An agent the manager gave the permission terminates another one, and an agent an extension bounds a third: the
+  // history tells them from the person.
   const other = await start();
+  const third = await start();
+  app.container.resolve(approvalExtensionsToken).requestScope = async (auth) =>
+    (auth as { credential?: { id: string } } | undefined)?.credential?.id ===
+    'extension'
+      ? new Set([
+          'approvalFlows.documents/view',
+          'approvalFlows.documents/manage',
+        ])
+      : undefined;
   const release = app.container
     .resolve(authenticationToken)
     .addCredentialResolver(async (headers) =>
       headers.has('x-test-agent')
         ? {
             type: 'run',
-            id: 'run-1',
+            id: headers.get('x-test-agent')!,
             userId: manager.id,
             scheme: 'runToken',
             actions: async () =>
-              new Set([
-                'approvalFlows.documents/view',
-                'approvalFlows.documents/manage',
-              ]),
+              new Set(
+                headers.get('x-test-agent') === 'extension'
+                  ? []
+                  : [
+                      'approvalFlows.documents/view',
+                      'approvalFlows.documents/manage',
+                    ],
+              ),
           }
         : undefined,
     );
   try {
-    const init = request({ requestId: requestId(), reason: 'Out of date' });
-    await data(
-      await testApp.request(`/approvalFlows/documents/${other.id}/terminate`, {
-        ...init,
-        headers: { ...init.headers, 'x-test-agent': '1' },
-      }),
-    );
+    for (const [id, agent] of [
+      [other.id, 'run-1'],
+      [third.id, 'extension'],
+    ]) {
+      const init = request({ requestId: requestId(), reason: 'Out of date' });
+      await data(
+        await testApp.request(`/approvalFlows/documents/${id}/terminate`, {
+          ...init,
+          headers: { ...init.headers, 'x-test-agent': agent },
+        }),
+      );
+    }
   } finally {
     release();
   }
   for (const [id, viaAgent] of [
     [document.id, false],
     [other.id, true],
+    [third.id, true],
   ] as const) {
     const events = await data<{ id: string; action: string }[]>(
       await get(manager.session, `/approvalFlows/documents/${id}/events`),

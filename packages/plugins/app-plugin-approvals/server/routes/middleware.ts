@@ -120,10 +120,10 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
         const allowed = await extensions?.requestScope?.(c.get('auth'));
         const credential = c.get('auth')?.credential;
         if (allowed) c.set('approvalRunActions', allowed);
-        else if (credential) {
+        else if (credential)
           c.set('approvalRunActions', await credentialActions(c, credential));
-          c.set('viaAgent', true);
-        }
+        // Whoever bounds the request, an extension included, the history says an agent made it.
+        if (credential) c.set('viaAgent', true);
         await next();
       });
     });
