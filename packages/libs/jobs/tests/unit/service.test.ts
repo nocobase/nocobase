@@ -457,7 +457,11 @@ describe('managed execution', () => {
     await executor.addJob(visible);
     await executor.addJob({ ...rule, name: 'internal' });
     await executor.setup();
-    expect(onScopeReady).toHaveBeenCalledWith('reports', ['report']);
+    expect(onScopeReady).toHaveBeenCalledWith(
+      'reports',
+      ['report'],
+      expect.any(Object),
+    );
     expect(onBeforeWrite).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         scope: 'reports',

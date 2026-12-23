@@ -100,6 +100,7 @@ export {
 } from './schedule/types.js';
 export type {
   ScheduleGovernor,
+  ScheduleSetupContext,
   RegisteredScheduleDescriptor,
   JobExecutorService,
   JobsBackendDescription,
