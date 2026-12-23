@@ -110,6 +110,16 @@ function: Community approval plugin steps
     "key": "approvals.plugin-activity",
     "title": "An applicant follows a waiting plugin step in Activity",
     "expected": "The step shows the live details the plugin provides in one row, not once for its start and again for its waiting state."
+  },
+  {
+    "key": "approvals.plugin-repeat",
+    "title": "An applicant follows a plugin step that runs again after an approver returned the request to an earlier step",
+    "expected": "Activity keeps the first result, and the current row or second result shows only the details of the second run."
+  },
+  {
+    "key": "approvals.plugin-returned-by",
+    "title": "An applicant opens a request a plugin step returned after an approver had returned it to an earlier step",
+    "expected": "The banner names the plugin step and its reason, not the approver or the approver's comment."
   }
 ]
 ```
