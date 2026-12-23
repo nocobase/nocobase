@@ -7,7 +7,6 @@ import { useState, type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
-import { SidebarSeparator } from '#components/ui/sidebar';
 
 import { SettingsBack } from './settings-back.js';
 import { SettingsNavigation } from './settings-navigation.js';
@@ -16,8 +15,8 @@ import { SettingsTop } from './settings-top.js';
 /**
  * A settings area's home on a phone (`/settings`, `/me`), where the sidebar is a closed sheet: the area's menu as the
  * page, so a page's way back to the home lands on the list of pages rather than on the first of them. Back sits to
- * the left of the page title; when `searchable` and pages are available, a full-width search box stays above the menu,
- * set off by a line. A viewer who may open nothing in the area sees `empty` under the header instead.
+ * the left of the page title; when `searchable` and pages are available, a full-width search box stays above the menu.
+ * A viewer who may open nothing in the area sees `empty` under the header instead.
  */
 export function SettingsDirectory({
   title,
@@ -53,16 +52,13 @@ export function SettingsDirectory({
       </div>
       <div className='app-navigation -mx-2'>
         {hasPages && searchable ? (
-          <>
-            <div className='flex flex-col gap-2 p-2'>
-              <SettingsTop
-                query={query}
-                onQueryChange={setQuery}
-                showBack={false}
-              />
-            </div>
-            <SidebarSeparator className='data-horizontal:w-auto' />
-          </>
+          <div className='flex flex-col gap-2 p-2'>
+            <SettingsTop
+              query={query}
+              onQueryChange={setQuery}
+              showBack={false}
+            />
+          </div>
         ) : null}
         {hasPages ? (
           <SettingsNavigation

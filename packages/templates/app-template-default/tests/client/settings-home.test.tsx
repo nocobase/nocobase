@@ -263,6 +263,7 @@ it('lists the system settings pages on a phone, with search and a way back', asy
   expect(search.closest('[data-slot="settings-top"]')).not.toContainElement(
     back,
   );
+  expect(document.querySelector('[data-slot="sidebar-separator"]')).toBeNull();
   const menu = screen.getByRole('navigation', { name: 'Settings navigation' });
   expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
   const roles = () =>

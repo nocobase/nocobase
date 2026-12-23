@@ -20,7 +20,13 @@ import {
   type AppClientRouteSidebarContentProps,
 } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FolderKanban, Home, Inbox, List, Plus, Users } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -696,12 +702,35 @@ describe('route sidebar', () => {
       '[data-slot="sidebar-top-section"]',
     );
     expect(topSection).not.toBeNull();
-    expect(
-      topSection!.querySelector('[data-sidebar="header"]')?.children,
-    ).toHaveLength(0);
+    expect(topSection).toHaveAttribute('data-sidebar', 'header');
+    expect(topSection!.children).toHaveLength(0);
     const back = screen.getByRole('link', { name: 'Return to workspace' });
     expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
     expect(back).toHaveTextContent('Demo');
+  });
+
+  it('draws the top section divider only while the sidebar menu is scrolled', async () => {
+    await renderShell('/demo/a');
+    const topSection = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-top-section"]',
+    );
+    const sidebarContent = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-content"]',
+    );
+    expect(topSection).not.toBeNull();
+    expect(sidebarContent).not.toBeNull();
+    expect(topSection).toHaveClass('border-transparent');
+    expect(topSection).not.toHaveClass('border-sidebar-border');
+
+    sidebarContent!.scrollTop = 24;
+    fireEvent.scroll(sidebarContent!);
+    expect(topSection).toHaveClass('border-sidebar-border');
+    expect(topSection).not.toHaveClass('border-transparent');
+
+    sidebarContent!.scrollTop = 0;
+    fireEvent.scroll(sidebarContent!);
+    expect(topSection).toHaveClass('border-transparent');
+    expect(topSection).not.toHaveClass('border-sidebar-border');
   });
 
   it('runs a primary action in place, following what its hook answers', async () => {
