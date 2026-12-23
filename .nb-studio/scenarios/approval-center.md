@@ -6,13 +6,13 @@ function: Approval requests and tasks
 [
   {
     "key": "approvals.todo-boxes",
-    "title": "A person browses their approvals in the approval center",
-    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; each page's heading and breadcrumb name the list."
+    "title": "A person browses their approvals without leaving the application's menu",
+    "expected": "Opening Approvals from the main menu or a link to /approvals shows Waiting for me at /approvals/pending under the title Approvals. The main menu stays in place with Approvals as one item and its pending count, so every other page is one click away. The tabs Waiting for me, Started by me, Handled by me and Copied to me each have their own address: opening one directly, reloading it and the browser's Back button all keep the right tab."
   },
   {
     "key": "approvals.center-sidebar",
-    "title": "A person moves between the approval center's lists from its own sidebar",
-    "expected": "Inside /approvals the left sidebar shows only Back, Start an approval and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. Back returns to the page the person came from. Approval administration appears in the sidebar footer only for people who may view it.",
+    "title": "A person starts an approval or opens approval administration from the center's header",
+    "expected": "On every tab the header offers Start an approval, and Approval administration only to people who may open it. The tabs show the pending count on Waiting for me and the unread count on Copied to me. The start page, the form and an approval's page keep the main menu, show no center tabs and lead back through the breadcrumb.",
     "permission": true
   },
   {
@@ -32,24 +32,19 @@ function: Approval requests and tasks
   },
   {
     "key": "approvals.drafts-tab",
-    "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and a reload of the Drafts tab shows the drafts again."
+    "title": "An applicant finds their requests by status under Started by me",
+    "expected": "Started by me opens on All and offers All, To revise, In progress, Drafts and Finished. A returned or withdrawn request waiting for changes is listed under To revise and All only, In progress lists only requests under review, and Drafts lists only unsubmitted drafts. To revise and Drafts show how many they list, and no number at 0. Resubmitting a returned request moves it from To revise to In progress and updates the count, and saving a draft adds one to Drafts. Choosing an approval, searching and clearing the filters keep the status, and so does a reload."
   },
   {
     "key": "approvals.document-keeps-list",
     "title": "A person opens an approval from a list and keeps their place",
-    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approvals / the approval's name. An approval opened from Approval management stays in System settings."
+    "expected": "The approval's page names the list it came from in the breadcrumb, which leads back to it with the same status and approval filter, and Next item keeps it. A draft opened from Started by me shows the breadcrumb Approvals / the approval's name. An approval opened from Approval administration stays in System settings."
   },
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
     "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
     "permission": true
-  },
-  {
-    "key": "approvals.center-without-sidebar",
-    "title": "A person switches lists where the application turns off the center's sidebar",
-    "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts and a Start an approval button under its heading."
   },
   {
     "key": "approvals.start-form",
@@ -105,7 +100,7 @@ function: Approval requests and tasks
   {
     "key": "approval.copy-read",
     "title": "A copied colleague reads an approved request",
-    "expected": "The copy appears under Copied to me without vote buttons, and marking it read moves it to Read. Only the recipient can mark their copy as read. Reading a copy leaves the approval decision unchanged.",
+    "expected": "The copy appears under Copied to me without vote buttons. Marking it read clears its unread marker and lowers the tab's count, and the copy stays in the list, which has no read or unread filter. Only the recipient can mark their copy as read. Reading a copy leaves the approval decision unchanged.",
     "permission": true
   },
   {

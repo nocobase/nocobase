@@ -2,7 +2,6 @@ import {
   NavigationSelectionProvider,
   PageBreadcrumbProvider,
   realtimeClientToken,
-  RouteSidebarContext,
   useNavigationSelectionValue,
   usePageBreadcrumbLevels,
 } from '@nocobase/app-client';
@@ -12,6 +11,10 @@ import {
   authenticationClientToken,
   type AuthClient,
 } from '@nocobase/app-plugin-authentication/client';
+import {
+  authorizationClientToken,
+  type AuthorizationClient,
+} from '@nocobase/app-plugin-authorization/client';
 import {
   answerApi,
   renderWithApp,
@@ -27,7 +30,7 @@ import {
 } from '@testing-library/react';
 import { useEffect, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   ApprovalSlotContext,
@@ -39,11 +42,12 @@ import {
 } from '../../client/index.js';
 import { ActionDialog } from '../../client/components/action-dialog.js';
 import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
+import ApprovalCenterLayout from '../../client/pages/center/layout.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
 import { COUNTS_QUERY_KEY } from '../../client/hooks/use-task-counts.js';
-import { CENTER_BOXES, CENTER_ROUTE_ID } from '../../client/paths.js';
+import { CENTER_BOXES } from '../../client/paths.js';
 import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
@@ -99,28 +103,30 @@ function Pages({
   useEffect(() => onQueryClient?.(client), [client, onQueryClient]);
   return (
     <Routes>
-      {CENTER_BOXES.map((box) => (
+      <Route element={<ApprovalCenterLayout />}>
+        {CENTER_BOXES.map((box) => (
+          <Route
+            key={box}
+            path={`/approvals/${box}`}
+            element={
+              <>
+                <ApprovalTasksPage />
+                <History />
+              </>
+            }
+          />
+        ))}
+        <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
         <Route
-          key={box}
-          path={`/approvals/${box}`}
+          path='/approvals/:id'
           element={
             <>
-              <ApprovalTasksPage />
+              <ApprovalDocumentPage />
               <History />
             </>
           }
         />
-      ))}
-      <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
-      <Route
-        path='/approvals/:id'
-        element={
-          <>
-            <ApprovalDocumentPage />
-            <History />
-          </>
-        }
-      />
+      </Route>
       {start ? (
         <Route path='/go' element={<Go to={start.to} state={start.state} />} />
       ) : null}
@@ -130,6 +136,9 @@ function Pages({
 
 /** Who the pages see signed in: a user id, or `undefined` while the session read has not answered yet. */
 let viewer: string | undefined = '1';
+
+/** Whether the viewer may open approval management. */
+let administrator = false;
 
 /**
  * Renders `ui` as the application does, once `viewer` is known to be signed in; while it is not, `ui` shows at once,
@@ -152,6 +161,12 @@ function renderSignedIn(
       ...options,
       services: (app) => {
         options.services?.(app);
+        const granted = administrator;
+        app.container.instance(authorizationClientToken, {
+          can: () => Promise.resolve(granted),
+          onInvalidated: () => () => {},
+          revision: () => 0,
+        } as unknown as AuthorizationClient);
         app.container.instance(authenticationClientToken, {
           getSession: () =>
             signedIn === undefined
@@ -272,7 +287,7 @@ describe('the todo center', () => {
     expect(screen.getByText('Amount')).toBeInTheDocument();
     expect(screen.getByText('1200')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Waiting for me' }),
+      screen.getByRole('heading', { level: 1, name: 'Approvals' }),
     ).toBeInTheDocument();
     const location = screen.getByRole('status', { name: 'Location' });
 
@@ -367,60 +382,72 @@ describe('the todo center', () => {
     );
   });
 
-  it('links the boxes and offers starting an approval only where the shell draws no center sidebar', async () => {
-    const answer = (call: ApiCall) => {
-      if (call.path === 'approvalFlows/tasks/counts')
-        return { data: { pending: 3, ccUnread: 1 } };
-      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
-      if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
-      return Response.json({}, { status: 404 });
-    };
-    const rendered = await open('/approvals/done', answer);
-    const nav = await screen.findByRole('navigation', {
-      name: 'Approvals',
-    });
-    await waitFor(() =>
+  it.each([
+    ['an administrator', true],
+    ['anyone else', false],
+  ])(
+    'switches its lists with counted tabs, each at its own address, under one title, for %s',
+    async (_, granted) => {
+      administrator = granted;
+      onTestFinished(() => {
+        administrator = false;
+      });
+      await open('/approvals/done', (call) => {
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 3, ccUnread: 1 } };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      });
+      const tabs = within(
+        await screen.findByRole('tablist', { name: 'Approvals' }),
+      );
+      await waitFor(() =>
+        expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+          'Waiting for me3',
+          'Started by me',
+          'Handled by me',
+          'Copied to me1',
+        ]),
+      );
       expect(
-        within(nav)
-          .getAllByRole('link')
-          .map((link) => link.textContent),
-      ).toEqual([
-        'Waiting for me3',
-        'Handled by me',
-        'Started by me',
-        'Copied to me1',
-      ]),
-    );
-    expect(
-      within(nav).getByRole('link', { name: 'Handled by me' }),
-    ).toHaveAttribute('aria-current', 'page');
-    expect(
-      screen.getByRole('link', { name: 'Start an approval' }),
-    ).toHaveAttribute('href', '/approvals/new');
-    rendered.unmount();
+        tabs.getByRole('tab', { name: 'Handled by me', selected: true }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Approvals' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Start an approval' }),
+      ).toHaveAttribute('href', '/approvals/new');
 
-    // In the center's own sidebar the shell links the boxes and the start page; the page shows only its title.
-    await renderSignedIn(
-      <RouteSidebarContext.Provider value={CENTER_ROUTE_ID}>
-        <Pages />
-      </RouteSidebarContext.Provider>,
-      {
-        route: '/approvals/done',
-        namespace: PACKAGE_NAME,
-        plugins: [approvalFlows()],
-        fetch: answerApi(answer),
-      },
-    );
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Handled by me' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Approvals' })).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: 'Start an approval' }),
-    ).toBeNull();
-  });
+      // Approval management opens only for whoever may use it.
+      const management = () =>
+        screen.queryByRole('link', { name: 'Approval administration' });
+      if (administrator)
+        await waitFor(() =>
+          expect(management()).toHaveAttribute('href', '/settings/approvals'),
+        );
+      else expect(management()).toBeNull();
 
-  it('restores the source, approval and status tab from a link, but no search', async () => {
+      // Copied to me: another address in the history, with its cards but no read or unread switch.
+      fireEvent.click(tabs.getByRole('tab', { name: /Copied to me/ }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Location' }),
+        ).toHaveTextContent(/^\/approvals\/cc$/),
+      );
+      expect(screen.getAllByRole('tablist')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      expect(
+        await screen.findByRole('tab', {
+          name: 'Handled by me',
+          selected: true,
+        }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('restores the source and approval from a link, but no search', async () => {
     const calls: ApiCall[] = [];
     await open(
       '/approvals/cc?approval=trip&status=pending&flows=tri&q=Berlin',
@@ -448,16 +475,13 @@ describe('the todo center', () => {
     expect(list?.query).toMatchObject({
       box: 'cc',
       approvalKey: 'trip',
-      read: 'false',
     });
+    // The former read tabs' parameter filters nothing any more.
+    expect(list?.query).not.toHaveProperty('read');
     expect(list?.query).not.toHaveProperty('q');
     expect(
       screen.getByRole('searchbox', { name: 'Search by title or number' }),
     ).toHaveValue('');
-    expect(screen.getByRole('tab', { name: /Unread/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
     expect(screen.queryByRole('button', { name: /Mark as/ })).toBeNull();
     expect(calls.some((call) => call.path.endsWith('/markRead'))).toBe(false);
     expect(
@@ -468,7 +492,7 @@ describe('the todo center', () => {
   it('keeps the filtered copy list in sync with another window without opening the document', async () => {
     const calls: ApiCall[] = [];
     let read = false;
-    await open('/approvals/cc?status=pending', (call) => {
+    await open('/approvals/cc', (call) => {
       calls.push(call);
       if (call.path.endsWith('/counts'))
         return { data: { pending: 3, ccUnread: read ? 0 : 1 } };
@@ -608,7 +632,7 @@ describe('the todo center', () => {
       calls.find((call) => call.path === 'approvalFlows/documents')?.query,
     ).toMatchObject({ mine: 'true', status: 'returned' });
     expect(
-      screen.getByRole('link', { name: /Waiting for me/ }),
+      screen.getByRole('tab', { name: /Waiting for me/ }),
     ).toHaveTextContent('3');
     fireEvent.click(
       within(section).getByRole('button', { name: 'My withdrawn trip' }),
@@ -694,7 +718,7 @@ describe('the todo center', () => {
         />
       </Routes>
     );
-    // `status` is the host's own here: a box without status tabs leaves it alone.
+    // `status` is the host's own here: the view leaves it alone.
     const rendered = await renderSignedIn(host({}), {
       route: '/host?tab=tasks&status=open',
       namespace: PACKAGE_NAME,
@@ -715,28 +739,6 @@ describe('the todo center', () => {
       ).toHaveTextContent(/^\/host\?tab=tasks&status=open&approval=leave$/),
     );
     rendered.unmount();
-
-    // Copied to me owns `status` (its read tabs), so another approval resets it.
-    const copies = await renderSignedIn(host({ box: 'cc' }), {
-      route: '/host?tab=tasks&status=pending',
-      namespace: PACKAGE_NAME,
-      plugins: [approvalFlows()],
-      fetch: answerApi(answer),
-    });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Approval: All approvals' }),
-    );
-    fireEvent.click(
-      within(await screen.findByRole('listbox')).getByRole('option', {
-        name: /Business trip/,
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole('status', { name: 'Location' }),
-      ).toHaveTextContent(/^\/host\?tab=tasks&approval=trip$/),
-    );
-    copies.unmount();
 
     // Without the filter the view neither reads nor writes `approval`, and its search stays on the page.
     calls.length = 0;
@@ -776,6 +778,16 @@ describe('the todo center', () => {
       if (call.path === 'approvalFlows/tasks/counts')
         return { data: { pending: 0, ccUnread: 0 } };
       if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      // The tabs' counts.
+      if (call.query['pageSize'] === '1')
+        return {
+          data: [],
+          meta: {
+            total: call.query['status'] === 'returned' ? 2 : 0,
+            page: 1,
+            pageSize: 1,
+          },
+        };
       if (call.path === 'approvalFlows/documents')
         return {
           data: [summary({ status: 'approved' })],
@@ -783,56 +795,55 @@ describe('the todo center', () => {
         };
       return Response.json({}, { status: 404 });
     });
+    const lists = () =>
+      calls.filter(
+        (call) =>
+          call.path === 'approvalFlows/documents' &&
+          call.query['pageSize'] !== '1',
+      );
     expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
-    expect(
-      calls.find((call) => call.path === 'approvalFlows/documents')?.query,
-    ).toMatchObject({
+    expect(lists()[0]?.query).toMatchObject({
       mine: 'true',
       page: '1',
       status: 'approved,rejected,withdrawn,terminated',
     });
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     await waitFor(() =>
-      expect(
-        calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
-          ?.query,
-      ).toMatchObject({ page: '2' }),
+      expect(lists().at(-1)?.query).toMatchObject({ page: '2' }),
     );
     expect(
       await screen.findByText('Page 2 of 3, 41 approvals'),
     ).toBeInTheDocument();
 
-    // Drafts have a tab of their own; in progress leaves them out.
+    // Each status has a tab of its own: in progress leaves out drafts and what was returned to the viewer.
     fireEvent.click(screen.getByRole('tab', { name: 'Drafts' }));
     await waitFor(() =>
-      expect(
-        calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
-          ?.query,
-      ).toMatchObject({ status: 'draft', page: '1' }),
+      expect(lists().at(-1)?.query).toMatchObject({
+        status: 'draft',
+        page: '1',
+      }),
     );
     expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent(
       /^\/approvals\/mine\?status=draft$/,
     );
     fireEvent.click(screen.getByRole('tab', { name: 'In progress' }));
     await waitFor(() =>
-      expect(
-        calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
-          ?.query,
-      ).toMatchObject({ status: 'running,returned' }),
+      expect(lists().at(-1)?.query).toMatchObject({ status: 'running' }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /To revise/ }));
+    await waitFor(() =>
+      expect(lists().at(-1)?.query).toMatchObject({ status: 'returned' }),
     );
     fireEvent.click(screen.getByRole('tab', { name: 'All' }));
     await waitFor(() =>
-      expect(
-        calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
-          ?.query,
-      ).not.toHaveProperty('status'),
+      expect(lists().at(-1)?.query).not.toHaveProperty('status'),
     );
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'All',
-      'In progress',
-      'Drafts',
-      'Finished',
-    ]);
+    // Only what waits on the viewer is counted, and nothing at 0.
+    expect(
+      within(screen.getByRole('tablist', { name: 'Started by me' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['All', 'To revise2', 'In progress', 'Drafts', 'Finished']);
   });
 
   it('restores the drafts tab of what I started from a link', async () => {
@@ -850,7 +861,7 @@ describe('the todo center', () => {
       return Response.json({}, { status: 404 });
     });
     expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Drafts' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: /Drafts/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -866,12 +877,12 @@ describe('the todo center', () => {
       { name: 'Business trip' },
     );
     expect(option).not.toHaveTextContent('0');
-    // Another approval starts again from All.
+    // Another approval keeps the status.
     fireEvent.click(option);
     await waitFor(() =>
       expect(
         screen.getByRole('status', { name: 'Location' }),
-      ).toHaveTextContent(/^\/approvals\/mine\?approval=trip$/),
+      ).toHaveTextContent(/^\/approvals\/mine\?status=draft&approval=trip$/),
     );
   });
 
@@ -895,7 +906,7 @@ describe('the todo center', () => {
       return Response.json({}, { status: 404 });
     });
     const location = await screen.findByRole('status', { name: 'Location' });
-    const searchbox = screen.getByRole('searchbox', {
+    const searchbox = await screen.findByRole('searchbox', {
       name: 'Search by title or number',
     });
     expect(await screen.findByText('Nothing matches the filter')).toBeVisible();
@@ -1190,8 +1201,13 @@ describe('the todo center', () => {
       await screen.findByText('Page 2 of 3, 41 approvals'),
     ).toBeInTheDocument();
     expect(
-      calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
-        ?.query,
+      calls
+        .filter(
+          (call) =>
+            call.path === 'approvalFlows/documents' &&
+            call.query['pageSize'] !== '1',
+        )
+        .at(-1)?.query,
     ).toMatchObject({ page: '2' });
   });
 
@@ -1673,9 +1689,9 @@ describe('starting an approval', () => {
     fireEvent.change(await screen.findByLabelText(/Reason/), {
       target: { value: 'Customer visit' },
     });
-    // The draft's form keeps "Started by me" selected in the center's sidebar.
+    // The draft's form keeps "Started by me" selected.
     expect(screen.getByRole('status', { name: 'Selection' })).toHaveTextContent(
-      `${CENTER_ROUTE_ID}-mine`,
+      '@nocobase/app-plugin-approvals:approvals-mine',
     );
     expect(
       screen.getByRole('status', { name: 'Breadcrumb' }),

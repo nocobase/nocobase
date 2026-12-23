@@ -55,7 +55,7 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     });
   });
 
-  it('gives the approval center its own sidebar, shows it in the main menu by default and keeps its header button optional', () => {
+  it('keeps the main menu with one entry for the approval center, whose pages are its tabs, and keeps its header button optional', () => {
     const center = centerRoutes.routes[0]!;
     expect(center).toMatchObject({
       navigation: {
@@ -63,13 +63,8 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
         order: 100,
         badge: useApprovalTodoBadge,
       },
-      sidebar: {
-        primaryAction: { routeId: 'approvals-new' },
-        footerItems: [
-          { routeId: 'approvals-admin', title: 'nav.administration' },
-        ],
-      },
     });
+    expect(center.sidebar).toBeUndefined();
     expect(center.navigation?.visibility).toBeUndefined();
     expect(approvals().headerActions).toMatchObject([
       {
@@ -82,16 +77,8 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     // One root: the document page joined the center, so its URL and route name stay.
     expect(centerRoutes.routes).toHaveLength(1);
     const children = center.children ?? [];
-    expect(children.map((child) => [child.name, child.path])).toEqual([
-      ['approvals-tasks', undefined],
-      ['approvals-new', 'new'],
-      ['approvals-new-form', 'new/:key'],
-      ['approvals-document', ':id'],
-    ]);
-    const group = children[0]!;
-    expect(group.navigation?.title).toBe('nav.groupApprovals');
     expect(
-      group.children?.map((child) => [
+      children.map((child) => [
         child.name,
         child.path,
         child.navigation?.order,
@@ -102,14 +89,16 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
       ['approvals-mine', 'mine', 20, undefined],
       ['approvals-done', 'done', 30, undefined],
       ['approvals-cc', 'cc', 40, useCcUnreadBadge],
+      ['approvals-new', 'new', undefined, undefined],
+      ['approvals-new-form', 'new/:key', undefined, undefined],
+      ['approvals-document', ':id', undefined, undefined],
     ]);
-    expect(children[1]?.navigation).toMatchObject({
-      title: 'center.start.action',
-      visibility: 'optional',
-    });
+    // The main menu would list a child with `navigation` under the center.
+    for (const child of children.slice(0, 5))
+      expect(child.navigation?.visibility).toBe('optional');
   });
 
-  it('opens Waiting for me at /approvals and keeps every center page and its sidebar entry at its own address', () => {
+  it('opens Waiting for me at /approvals and keeps every center page at its own address', () => {
     const { routes: registered } = resolveAppClientContributions([
       {
         packageName: '@nocobase/app-plugin-approvals',
@@ -124,8 +113,7 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     });
     const trail = (pathname: string) =>
       matchRouteTree(registered, pathname)?.map(({ route }) => route.name);
-    // The center's own address renders the center, whose default child then replaces it; the heading group of the
-    // lists has no address of its own to take it.
+    // The center's own address renders the center, whose default child then replaces it.
     expect(trail('/approvals')).toEqual(['approvals']);
     expect(
       ['pending', 'mine', 'done', 'cc'].map((box) =>
@@ -134,7 +122,6 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     ).toEqual(
       ['pending', 'mine', 'done', 'cc'].map((box) => [
         'approvals',
-        'approvals-tasks',
         `approvals-${box}`,
       ]),
     );
