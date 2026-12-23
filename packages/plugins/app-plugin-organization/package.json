@@ -27,6 +27,10 @@
       "types": "./server/route-kit.ts",
       "import": "./server/route-kit.ts"
     },
+    "./server/route-kit/core": {
+      "types": "./server/route-kit/core.ts",
+      "import": "./server/route-kit/core.ts"
+    },
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
@@ -73,6 +77,10 @@
       "./server/route-kit": {
         "types": "./dist/server/route-kit.d.ts",
         "import": "./dist/server/route-kit.js"
+      },
+      "./server/route-kit/core": {
+        "types": "./dist/server/route-kit/core.d.ts",
+        "import": "./dist/server/route-kit/core.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
