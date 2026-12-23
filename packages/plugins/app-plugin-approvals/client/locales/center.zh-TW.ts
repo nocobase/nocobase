@@ -10,6 +10,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     markUnread: '標為未讀',
     round: '第 {{seq}} 次提交',
   },
+  description: '處理待辦，追蹤自己發起的簽核。',
   tabs: {
     pending: '待我處理',
     done: '我已處理',
@@ -38,8 +39,6 @@ const centerZhTW: LocaleResource<typeof center> = {
     filtered: '請嘗試其他簽核或搜尋詞，或清除篩選。',
   },
   statusTabs: {
-    unread: '未讀',
-    read: '已讀',
     inProgress: '進行中',
     finished: '已結束',
     draft: '草稿',

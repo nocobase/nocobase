@@ -53,14 +53,14 @@ export function useApprovalTodoBadge(): AppClientBadge | undefined {
   return total ? { count: total, tone: 'attention' } : undefined;
 }
 
-/** "Waiting for me" in the center's sidebar: the viewer's own pending tasks and documents to revise. */
+/** "Waiting for me" in the center's tabs: the viewer's own pending tasks and documents to revise. */
 export function usePendingBadge(): AppClientBadge | undefined {
   const counts = useTaskCounts();
   const total = counts && pendingCount(counts);
   return total ? { count: total, tone: 'attention' } : undefined;
 }
 
-/** "Copied to me" in the center's sidebar: the unread copies, as a neutral count. */
+/** "Copied to me" in the center's tabs: the unread copies, as a neutral count. */
 export function useCcUnreadBadge(): AppClientBadge | undefined {
   const counts = useTaskCounts();
   return counts?.ccUnread

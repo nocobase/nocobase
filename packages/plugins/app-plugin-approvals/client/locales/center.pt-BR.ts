@@ -11,6 +11,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     markUnread: 'Marcar como não lida',
     round: 'Envio {{seq}}',
   },
+  description:
+    'Trate o que aguarda você e acompanhe as aprovações que iniciou.',
   tabs: {
     pending: 'Pendentes comigo',
     done: 'Tratadas por mim',
@@ -39,8 +41,6 @@ const centerPtBR: LocaleResource<typeof center> = {
     filtered: 'Tente outra aprovação ou pesquisa, ou limpe os filtros.',
   },
   statusTabs: {
-    unread: 'Não lidas',
-    read: 'Lidas',
     inProgress: 'Em andamento',
     finished: 'Finalizadas',
     draft: 'Rascunhos',

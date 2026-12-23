@@ -1,20 +1,16 @@
 /**
  * The approval center's lists (ui.md 4.3): waiting, handled, started and copied, each its own path
- * (`/approvals/pending`). The application shell draws the center's sidebar (`route.sidebar` on `/approvals`), so the
- * page shows the box's title over a one-row toolbar (the approval filter and the search by title or number) and the
- * list. In a shell without that sidebar the page links the boxes itself and offers "Start an approval". The approval
- * and the status tab live in the query; the search stays on the page. Tasks nobody was found for are listed in
+ * (`/approvals/pending`) and a tab of the center's frame (`layout.tsx`), which shows the title. A list is a toolbar
+ * (the approval filter and the search by title or number) over its cards; "Started by me" adds its statuses. The
+ * approval and the status live in the query; the search stays on the page. Tasks nobody was found for are listed in
  * approval management, not here.
  */
-import { usePageBreadcrumb, useRouteSidebarActive } from '@nocobase/app-client';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { useRef, useState, type ReactElement } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 
-import { ButtonLink } from '#components/button-link';
-import { Badge } from '#components/ui/badge';
+import { TabCount, TabStrip } from '#components/tab-strip';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalSlots } from '#extensions/slots';
 import {
@@ -23,15 +19,9 @@ import {
   TaskPagination,
 } from '#extensions/nocobase-task-center-ui/index';
 import { useApprovalApi } from '#hooks/use-approval-api';
-import { pendingCount, useTaskCounts } from '#hooks/use-task-counts';
+import { useTaskCounts } from '#hooks/use-task-counts';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
-import {
-  CENTER_BOXES,
-  CENTER_ROUTE_ID,
-  startPath,
-  tasksPath,
-  type CenterBox,
-} from '../../paths.js';
+import { CENTER_BOXES, tasksPath } from '../../paths.js';
 import { MINE_QUERY_KEY } from './shared.js';
 import { documentCard } from './document-card.js';
 import {
@@ -54,18 +44,26 @@ import {
 } from './task-list-data.js';
 import { ApprovalFlowFilter } from './flow-filter.js';
 
-/** "Started by me" splits by status; drafts have a tab of their own. */
-type MineTab = 'all' | 'pending' | 'draft' | 'closed';
-const MINE_TABS: readonly MineTab[] = ['all', 'pending', 'draft', 'closed'];
+/** "Started by me" splits by status: what was returned waits for the viewer's changes, apart from what is under way. */
+type MineTab = 'all' | 'returned' | 'pending' | 'draft' | 'closed';
+const MINE_TABS: readonly MineTab[] = [
+  'all',
+  'returned',
+  'pending',
+  'draft',
+  'closed',
+];
 const MINE_TAB_LABELS: Readonly<Record<MineTab, string>> = {
   all: 'taskCenterUi.tabs.all',
+  returned: 'center.list.toRevise',
   pending: 'center.statusTabs.inProgress',
   draft: 'center.statusTabs.draft',
   closed: 'center.statusTabs.finished',
 };
 /** What each tab asks `documents` for; all asks for every status. */
 const MINE_STATUSES: Readonly<Record<Exclude<MineTab, 'all'>, string>> = {
-  pending: 'running,returned',
+  returned: 'returned',
+  pending: 'running',
   draft: 'draft',
   closed: 'approved,rejected,withdrawn,terminated',
 };
@@ -74,98 +72,42 @@ const mineTabOf = (value: string | null): MineTab =>
 
 export default function ApprovalTasksPage(): ReactElement {
   const { centerNavItems } = useApprovalSlots();
-  const { t } = useApprovalFlowsTranslation();
-  const { t: tGlobal } = useTranslation();
-  const location = useLocation();
-  const counts = useTaskCounts();
-  // The shell draws the center's sidebar; without it (another shell, or `sidebarMenus` turned it off) the page links
-  // the boxes itself.
-  const inRouteSidebar = useRouteSidebarActive() === CENTER_ROUTE_ID;
+  const { pathname } = useLocation();
   // Each source is its own route, so the box is the path's last segment (`/approvals/done/` included).
-  const visibleBoxes = [
-    ...new Set([...CENTER_BOXES, ...centerNavItems.map((item) => item.key)]),
-  ];
-  const box = visibleBoxes.find(
-    (value) =>
-      location.pathname.replace(/\/+$/, '').split('/').at(-1) === value,
-  );
-  // A registered source names itself, in its own namespace when it gives one.
-  const boxLabel = (value: CenterBox): string => {
-    const extra = centerNavItems.find((item) => item.key === value);
-    if (!extra) return t(`center.tabs.${value}`);
-    return extra.namespace
-      ? tGlobal(extra.labelKey, { ns: extra.namespace })
-      : t(extra.labelKey);
-  };
-  usePageBreadcrumb(
-    box
-      ? [
-          { label: t('nav.center'), to: tasksPath('pending') },
-          { label: boxLabel(box) },
-        ]
-      : undefined,
+  const segment = pathname.replace(/\/+$/, '').split('/').at(-1);
+  const box = [...CENTER_BOXES, ...centerNavItems.map((item) => item.key)].find(
+    (value) => value === segment,
   );
   if (!box) return <Navigate replace to={tasksPath('pending')} />;
-  const sourceCount = (value: CenterBox): number | undefined => {
-    if (value === 'pending') return counts && pendingCount(counts);
-    if (value === 'cc') return counts?.ccUnread;
-    return centerNavItems
-      .find((item) => item.key === value)
-      ?.badge?.({ ...counts });
-  };
-  return (
-    <div className='flex w-full flex-col gap-4 p-4 md:p-6'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <h1 className='text-xl font-semibold'>{boxLabel(box)}</h1>
-        {inRouteSidebar ? null : (
-          <ButtonLink to={startPath()}>{t('center.start.action')}</ButtonLink>
-        )}
-      </div>
-      {inRouteSidebar ? null : (
-        <nav
-          aria-label={t('nav.center')}
-          className='-mt-1 flex gap-1 overflow-x-auto'
-        >
-          {visibleBoxes.map((value) => {
-            const registered = centerNavItems.find(
-              (item) => item.key === value,
-            );
-            const count = sourceCount(value);
-            const current = value === box;
-            return (
-              <Link
-                key={value}
-                to={registered ? registered.path : tasksPath(value)}
-                aria-current={current ? 'page' : undefined}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
-                  current && 'bg-accent font-medium text-accent-foreground',
-                )}
-              >
-                {boxLabel(value)}
-                {count ? (
-                  <Badge
-                    variant={value === 'cc' ? 'secondary' : 'destructive'}
-                    className='tabular-nums'
-                  >
-                    {count}
-                  </Badge>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-      {box === 'mine' ? (
-        <MineView />
-      ) : (
-        <ApprovalTaskBoxView key={box} box={box} />
-      )}
-    </div>
+  return box === 'mine' ? (
+    <MineView />
+  ) : (
+    <ApprovalTaskBoxView key={box} box={box} />
   );
 }
 
-/** "Started by me": the status tabs, drafts among them, over the toolbar and the list paged by number. */
+/** How many of the viewer's documents a status tab lists under the current filters. */
+function useMineCount(
+  status: 'returned' | 'draft',
+  q: string,
+  approvalKey: string,
+): number | undefined {
+  const api = useApprovalApi();
+  const { data } = useQuery({
+    queryKey: [...MINE_QUERY_KEY, 'count', status, q, approvalKey],
+    queryFn: () =>
+      api.documents({
+        mine: true,
+        status: MINE_STATUSES[status],
+        pageSize: 1,
+        ...(q ? { q } : {}),
+        ...(approvalKey ? { approvalKey } : {}),
+      }),
+  });
+  return data?.meta.total;
+}
+
+/** "Started by me": the statuses beside the toolbar (above it on narrow screens), and the list paged by number. */
 function MineView(): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const location = useLocation();
@@ -180,6 +122,8 @@ function MineView(): ReactElement {
   const { q } = listSearch;
   const approvalKey = search.get('approval') ?? '';
   const status = mineTabOf(search.get('status'));
+  const returned = useMineCount('returned', q, approvalKey);
+  const drafts = useMineCount('draft', q, approvalKey);
   const update = (
     next: Readonly<Record<string, string>>,
     replace: boolean,
@@ -195,46 +139,51 @@ function MineView(): ReactElement {
       { replace },
     );
   };
-  // The approval and the search together, in one step; the status tab stays.
+  // The approval and the search together, in one step; the status stays.
   const clearFilters = (): void => {
     listSearch.clear();
     if (approvalKey) update({ approval: '' }, false);
   };
   return (
     <div className='flex flex-col gap-4'>
-      <div className='border-b'>
+      <div className='flex flex-col gap-3 lg:flex-row lg:items-center'>
         <Tabs
           value={status}
           onValueChange={(value) =>
             update({ status: value === 'all' ? '' : String(value) }, true)
           }
         >
-          <TabsList variant='line' className='h-10 w-full sm:w-fit'>
-            {MINE_TABS.map((tab) => (
-              <TabsTrigger key={tab} value={tab} className='px-3'>
-                {t(MINE_TAB_LABELS[tab])}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <TabStrip value={status} revision={`${returned}|${drafts}`}>
+            <TabsList aria-label={t('center.tabs.mine')}>
+              {MINE_TABS.map((tab) => (
+                <TabsTrigger key={tab} value={tab} className='px-2.5'>
+                  {t(MINE_TAB_LABELS[tab])}
+                  {tab === 'returned' ? (
+                    <TabCount count={returned} attention />
+                  ) : tab === 'draft' ? (
+                    <TabCount count={drafts} />
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </TabStrip>
         </Tabs>
+        <ListToolbar
+          search={listSearch}
+          onClear={q && approvalKey ? clearFilters : undefined}
+        >
+          <ApprovalFlowFilter
+            loading={groups === undefined}
+            // "Started by me" carries no totals per approval, so the filter lists names only.
+            options={(groups?.mine ?? []).map((group) => ({
+              key: group.approvalKey,
+              label: group.name,
+            }))}
+            value={approvalKey}
+            onValueChange={(value) => update({ approval: value }, false)}
+          />
+        </ListToolbar>
       </div>
-      <ListToolbar
-        search={listSearch}
-        onClear={q && approvalKey ? clearFilters : undefined}
-      >
-        <ApprovalFlowFilter
-          loading={groups === undefined}
-          // "Started by me" carries no totals per approval, so the filter lists names only.
-          options={(groups?.mine ?? []).map((group) => ({
-            key: group.approvalKey,
-            label: group.name,
-          }))}
-          value={approvalKey}
-          onValueChange={(value) =>
-            update({ approval: value, status: '' }, false)
-          }
-        />
-      </ListToolbar>
       <MineList
         key={`${q}|${approvalKey}|${status}`}
         q={q}
@@ -312,7 +261,7 @@ function MineList({
     return (
       <ListEmpty
         box='mine'
-        status={status === 'draft' ? 'pending' : status}
+        status={status === 'all' || status === 'closed' ? status : 'pending'}
         filtered={Boolean(q || approvalKey)}
         onShowAll={onShowAll}
         onClearFilters={onClearFilters}

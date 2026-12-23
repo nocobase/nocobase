@@ -1,10 +1,9 @@
 /**
  * One box of tasks (waiting, handled, copied, or an extension's box such as delegated tasks) with its toolbar: the
- * read tabs of copies, the approval filter and the search by title or number, over a list loaded by cursor as it
- * scrolls. It renders no page title or breadcrumb, so the approval center's lists and an extension's page embed it
- * alike. It changes only its own query parameters (`approval`, and `status` on copies) and keeps the host page's.
- * "Clear filters" clears the approval and the search at once; coming back from a document restores the search, the
- * loaded pages and the scroll position.
+ * approval filter and the search by title or number, over a list loaded by cursor as it scrolls. It renders no page
+ * title or breadcrumb, so the approval center's lists and an extension's page embed it alike. It changes only its own
+ * query parameter (`approval`) and keeps the host page's. "Clear filters" clears the approval and the search at once;
+ * coming back from a document restores the search, the loaded pages and the scroll position.
  */
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -37,7 +36,6 @@ import {
   TaskList,
   TaskListEmpty,
   TaskListSkeleton,
-  TaskStatusTabs,
   type TaskCenterStatusTab,
 } from '#extensions/nocobase-task-center-ui/index';
 import { useApprovalApi } from '#hooks/use-approval-api';
@@ -98,7 +96,6 @@ export function ApprovalTaskBoxView({
   emptyTitle,
   emptyDescription,
 }: ApprovalTaskBoxViewProps): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
   const counts = useTaskCounts();
@@ -121,30 +118,21 @@ export function ApprovalTaskBoxView({
       boxGroups !== undefined);
   // Without the filter the box neither reads nor writes `approval`, which the host page may use itself.
   const approvalKey = filterShown ? (search.get('approval') ?? '') : '';
-  const tabbed = box === 'cc';
-  const status = tabbed ? statusTabOf(search.get('status')) : 'all';
 
-  // Changes only the named parameters, on the URL as it is now, so the host page's parameters stay.
-  const update = (
-    next: Readonly<Record<string, string>>,
-    replace: boolean,
-  ): void => {
-    setSearch(
-      (current) => {
-        const params = new URLSearchParams(current);
-        for (const [name, value] of Object.entries(next))
-          if (value) params.set(name, value);
-          else params.delete(name);
-        return params;
-      },
-      { replace },
-    );
+  // Changes only `approval`, on the URL as it is now, so the host page's parameters stay.
+  const setApproval = (value: string): void => {
+    setSearch((current) => {
+      const params = new URLSearchParams(current);
+      if (value) params.set('approval', value);
+      else params.delete('approval');
+      return params;
+    });
   };
 
-  // The approval and the search together, in one step; the status tab of copies stays.
+  // The approval and the search together, in one step.
   const clearFilters = (): void => {
     listSearch.clear();
-    if (approvalKey) update({ approval: '' }, false);
+    if (approvalKey) setApproval('');
   };
 
   const options: ApprovalFlowOption[] = (boxGroups ?? []).map((group) => ({
@@ -152,9 +140,6 @@ export function ApprovalTaskBoxView({
     label: group.name,
     count: group.count,
   }));
-  const unreadCount = approvalKey
-    ? groups?.cc.find((group) => group.approvalKey === approvalKey)?.count
-    : counts?.ccUnread;
   const link: DocumentLinkState = {
     from: returnTo,
     box,
@@ -164,19 +149,6 @@ export function ApprovalTaskBoxView({
 
   return (
     <div className='flex flex-col gap-4'>
-      {tabbed ? (
-        <TaskStatusTabs
-          value={status}
-          onValueChange={(value) =>
-            update({ status: value === 'all' ? '' : value }, true)
-          }
-          labels={{
-            pending: t('center.statusTabs.unread'),
-            closed: t('center.statusTabs.read'),
-          }}
-          {...(unreadCount ? { counts: { pending: unreadCount } } : {})}
-        />
-      ) : null}
       <ListToolbar
         search={listSearch}
         onClear={q && approvalKey ? clearFilters : undefined}
@@ -187,27 +159,19 @@ export function ApprovalTaskBoxView({
             loading={groups === undefined}
             value={approvalKey}
             attention={box !== 'cc'}
-            // Another approval is a new entry in the history and clears the status tab where the box owns one; in
-            // other boxes `status` belongs to the host page and stays.
-            onValueChange={(value) =>
-              update(
-                tabbed ? { approval: value, status: '' } : { approval: value },
-                false,
-              )
-            }
+            // Another approval is a new entry in the history.
+            onValueChange={setApproval}
           />
         ) : null}
       </ListToolbar>
       <BoxList
-        key={`${box}|${q}|${approvalKey}|${status}`}
+        key={`${box}|${q}|${approvalKey}`}
         box={box}
         q={q}
         approvalKey={approvalKey}
-        status={status}
         link={link}
         restoreTop={restoreTop}
         onRestored={() => setRestoreTop(undefined)}
-        onShowAll={() => update({ status: '' }, true)}
         onClearFilters={clearFilters}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
@@ -215,9 +179,6 @@ export function ApprovalTaskBoxView({
     </div>
   );
 }
-
-const statusTabOf = (value: string | null): TaskCenterStatusTab =>
-  value === 'pending' || value === 'closed' ? value : 'all';
 
 /**
  * The toolbar's single row: the filter given as children, then the search by title or number, and "Clear filters"
@@ -328,7 +289,7 @@ export function ListEmpty({
   box: string;
   status: TaskCenterStatusTab;
   filtered: boolean;
-  onShowAll: () => void;
+  onShowAll?: () => void;
   /** Clears the approval and the search at once; offered when a filter left the list empty. */
   onClearFilters: () => void;
   /** Replaces the unfiltered list's wording, such as an extension's box in its own namespace. */
@@ -355,7 +316,7 @@ export function ListEmpty({
           ? t('center.emptyHint.filtered')
           : (description ?? text(`center.emptyHint.${box}`))
       }
-      {...(status === 'all' ? {} : { onShowAll })}
+      {...(status === 'all' || !onShowAll ? {} : { onShowAll })}
       action={
         filtered ? (
           <Button variant='outline' size='sm' onClick={onClearFilters}>
@@ -441,11 +402,9 @@ function BoxList({
   box,
   q,
   approvalKey,
-  status,
   link,
   restoreTop,
   onRestored,
-  onShowAll,
   onClearFilters,
   emptyTitle,
   emptyDescription,
@@ -453,11 +412,9 @@ function BoxList({
   box: Exclude<CenterBox, 'mine'>;
   q: string;
   approvalKey: string;
-  status: TaskCenterStatusTab;
   link: DocumentLinkState;
   restoreTop: number | undefined;
   onRestored: () => void;
-  onShowAll: () => void;
   onClearFilters: () => void;
   emptyTitle: string | undefined;
   emptyDescription: string | undefined;
@@ -465,10 +422,8 @@ function BoxList({
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
   const { taskSummaries } = useApprovalSlots();
-  const read =
-    box === 'cc' && status !== 'all' ? status === 'closed' : undefined;
   const query = useInfiniteQuery({
-    queryKey: [...TASKS_QUERY_KEY, i18n.language, box, q, approvalKey, read],
+    queryKey: [...TASKS_QUERY_KEY, i18n.language, box, q, approvalKey],
     refetchOnWindowFocus: box === 'cc',
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
@@ -479,7 +434,6 @@ function BoxList({
         ...(pageParam ? { pageToken: pageParam } : {}),
         ...(q ? { q } : {}),
         ...(approvalKey ? { approvalKey } : {}),
-        ...(read !== undefined ? { read } : {}),
       }),
     getNextPageParam: (page) => page.meta.nextPageToken,
   });
@@ -537,9 +491,8 @@ function BoxList({
     return (
       <ListEmpty
         box={box}
-        status={status}
+        status='all'
         filtered={Boolean(q || approvalKey)}
-        onShowAll={onShowAll}
         onClearFilters={onClearFilters}
         title={emptyTitle}
         description={emptyDescription}

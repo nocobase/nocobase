@@ -22,7 +22,6 @@ const ruRU: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Согласование',
-    groupApprovals: 'Согласование',
     admin: 'Согласование',
     administration: 'Администрирование',
     adminDescription:

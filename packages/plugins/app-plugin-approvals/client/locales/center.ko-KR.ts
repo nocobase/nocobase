@@ -11,6 +11,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     markUnread: '읽지 않음으로 표시',
     round: '{{seq}}차 제출',
   },
+  description: '처리할 문서를 처리하고 기안한 문서의 진행 상황을 확인하세요.',
   tabs: {
     pending: '처리할 문서',
     done: '처리한 문서',
@@ -39,8 +40,6 @@ const centerKoKR: LocaleResource<typeof center> = {
     filtered: '다른 결재 양식이나 검색어를 사용하거나 필터를 지워 보세요.',
   },
   statusTabs: {
-    unread: '읽지 않음',
-    read: '읽음',
     inProgress: '진행 중',
     finished: '종료',
     draft: '임시 저장',

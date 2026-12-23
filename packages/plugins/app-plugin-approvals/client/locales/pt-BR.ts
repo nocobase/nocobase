@@ -22,7 +22,6 @@ const ptBR: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Aprovações',
-    groupApprovals: 'Aprovações',
     admin: 'Aprovações',
     administration: 'Administração de aprovações',
     adminDescription:

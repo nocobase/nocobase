@@ -186,7 +186,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
   })();
   // A document opened from approval management stays under it, rather than under the approval center.
   const fromAdmin = inAdmin || (source?.from.startsWith(ADMIN_PATH) ?? false);
-  // The center's sidebar keeps the list the document was opened from selected, a draft's form included.
+  // An application that lists the center's lists in its menu keeps the one the document was opened from selected.
   const selectionRouteId =
     source?.routeId ??
     (source?.box && (CENTER_BOXES as readonly string[]).includes(source.box)

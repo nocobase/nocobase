@@ -45,68 +45,63 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
       order: 100,
       badge: useApprovalTodoBadge,
     },
-    // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
-    // which shows only to people its `authz` admits.
-    sidebar: {
-      primaryAction: { routeId: 'approvals-new' },
-      footerItems: [
-        { routeId: 'approvals-admin', title: 'nav.administration' },
-      ],
-    },
     // `/approvals` opens "Waiting for me", replacing the address so Back does not return to it.
     defaultChild: 'approvals-pending',
     componentLoader: () => import('./pages/center/layout.js'),
-    // Fixed segments, so they rank before the approval's page at `/approvals/:id`.
+    // A page here with `navigation` is a tab of the center, an extension's included; `visibility: 'optional'` keeps it
+    // out of the main menu, where the center is one entry. Fixed segments, so they rank before the approval's page at
+    // `/approvals/:id`.
     children: [
       {
-        // A heading in the sidebar without a path of its own: the lists keep `/approvals/<box>`.
-        name: 'approvals-tasks',
-        navigation: { title: 'nav.groupApprovals', order: 10 },
-        children: [
-          {
-            name: 'approvals-pending',
-            path: 'pending',
-            navigation: {
-              title: 'center.tabs.pending',
-              icon: Inbox,
-              order: 10,
-              badge: usePendingBadge,
-            },
-            componentLoader: tasks,
-          },
-          {
-            name: 'approvals-mine',
-            path: 'mine',
-            navigation: { title: 'center.tabs.mine', icon: Send, order: 20 },
-            componentLoader: tasks,
-          },
-          {
-            name: 'approvals-done',
-            path: 'done',
-            navigation: {
-              title: 'center.tabs.done',
-              icon: CircleCheckBig,
-              order: 30,
-            },
-            componentLoader: tasks,
-          },
-          {
-            name: 'approvals-cc',
-            path: 'cc',
-            navigation: {
-              title: 'center.tabs.cc',
-              icon: Mail,
-              order: 40,
-              badge: useCcUnreadBadge,
-            },
-            componentLoader: tasks,
-          },
-        ],
+        name: 'approvals-pending',
+        path: 'pending',
+        navigation: {
+          title: 'center.tabs.pending',
+          icon: Inbox,
+          order: 10,
+          badge: usePendingBadge,
+          visibility: 'optional',
+        },
+        componentLoader: tasks,
+      },
+      {
+        name: 'approvals-mine',
+        path: 'mine',
+        navigation: {
+          title: 'center.tabs.mine',
+          icon: Send,
+          order: 20,
+          visibility: 'optional',
+        },
+        componentLoader: tasks,
+      },
+      {
+        name: 'approvals-done',
+        path: 'done',
+        navigation: {
+          title: 'center.tabs.done',
+          icon: CircleCheckBig,
+          order: 30,
+          visibility: 'optional',
+        },
+        componentLoader: tasks,
+      },
+      {
+        name: 'approvals-cc',
+        path: 'cc',
+        navigation: {
+          title: 'center.tabs.cc',
+          icon: Mail,
+          order: 40,
+          badge: useCcUnreadBadge,
+          visibility: 'optional',
+        },
+        componentLoader: tasks,
       },
       {
         name: 'approvals-new',
         path: 'new',
-        // Optional: the sidebar's primary action takes its title and icon, and the menu does not list it again.
+        // Not a tab: the center's header opens it. An application may still place it in its main menu.
         navigation: {
           title: 'center.start.action',
           icon: Plus,
@@ -120,7 +115,7 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/center/start-form.js'),
       },
       {
-        // Inside the center, after the fixed segments, so its sidebar stays while a document shows.
+        // After the fixed segments.
         name: 'approvals-document',
         path: ':id',
         componentLoader: () => import('./pages/center/document.js'),

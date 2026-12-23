@@ -7,6 +7,8 @@ const messages = {
     markUnread: 'Mark as unread',
     round: 'Submission {{seq}}',
   },
+  description:
+    'Handle what is waiting for you and follow the approvals you started.',
   tabs: {
     pending: 'Waiting for me',
     done: 'Handled by me',
@@ -35,8 +37,6 @@ const messages = {
     filtered: 'Try another approval or search, or clear the filters.',
   },
   statusTabs: {
-    unread: 'Unread',
-    read: 'Read',
     inProgress: 'In progress',
     finished: 'Finished',
     draft: 'Drafts',

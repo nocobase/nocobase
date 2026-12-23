@@ -22,7 +22,6 @@ const deDE: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Genehmigungen',
-    groupApprovals: 'Genehmigungen',
     admin: 'Genehmigungen',
     administration: 'Genehmigungsverwaltung',
     adminDescription:

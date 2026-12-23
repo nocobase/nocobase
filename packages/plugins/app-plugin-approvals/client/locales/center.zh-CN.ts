@@ -8,6 +8,7 @@ const centerZhCN: typeof center = {
     markUnread: '标为未读',
     round: '第 {{seq}} 轮',
   },
+  description: '处理待办，跟进自己发起的审批。',
   tabs: {
     pending: '待我处理',
     done: '我已处理',
@@ -36,8 +37,6 @@ const centerZhCN: typeof center = {
     filtered: '请尝试切换审批类型或搜索词，或清除筛选。',
   },
   statusTabs: {
-    unread: '未读',
-    read: '已读',
     inProgress: '进行中',
     finished: '已结束',
     draft: '草稿',

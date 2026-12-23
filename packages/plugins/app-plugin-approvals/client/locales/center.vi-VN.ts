@@ -10,6 +10,8 @@ const centerViVN: LocaleResource<typeof center> = {
     markUnread: 'Đánh dấu chưa đọc',
     round: 'Lần gửi {{seq}}',
   },
+  description:
+    'Xử lý các mục đang chờ bạn và theo dõi phê duyệt do bạn khởi tạo.',
   tabs: {
     pending: 'Chờ tôi xử lý',
     done: 'Tôi đã xử lý',
@@ -38,8 +40,6 @@ const centerViVN: LocaleResource<typeof center> = {
     filtered: 'Hãy thử phê duyệt hoặc từ khóa khác, hoặc xóa bộ lọc.',
   },
   statusTabs: {
-    unread: 'Chưa đọc',
-    read: 'Đã đọc',
     inProgress: 'Đang xử lý',
     finished: 'Đã kết thúc',
     draft: 'Bản nháp',

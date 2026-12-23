@@ -300,9 +300,9 @@ export interface ApprovalClientSlots {
     assets: import('../../shared/views.js').ApprovalPageAssets,
   ) => void)[];
   /**
-   * @deprecated The approval center's boxes are routes in its own sidebar (`route.sidebar` on `/approvals`): add a page
-   * under `@nocobase/app-plugin-approvals:approvals` and embed `ApprovalTaskBoxView` instead. Still read by the lists'
-   * links in a shell without that sidebar and by the document page's breadcrumb until extensions have moved.
+   * @deprecated The approval center's tabs are its routes: add a page with `navigation` under
+   * `@nocobase/app-plugin-approvals:approvals` and embed `ApprovalTaskBoxView` instead. An item here adds no tab; it
+   * still names its box in the document page's breadcrumb and words its empty list.
    */
   readonly centerNavItems: readonly CenterNavItemExtension[];
   readonly adminSections: readonly AdminSectionExtension[];

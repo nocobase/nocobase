@@ -10,6 +10,7 @@ const centerIdID: LocaleResource<typeof center> = {
     markUnread: 'Tandai belum dibaca',
     round: 'Pengajuan {{seq}}',
   },
+  description: 'Tangani yang menunggu Anda dan pantau pengajuan Anda.',
   tabs: {
     pending: 'Menunggu saya',
     done: 'Sudah saya tangani',
@@ -38,8 +39,6 @@ const centerIdID: LocaleResource<typeof center> = {
     filtered: 'Coba persetujuan atau pencarian lain, atau hapus filter.',
   },
   statusTabs: {
-    unread: 'Belum dibaca',
-    read: 'Sudah dibaca',
     inProgress: 'Sedang berjalan',
     finished: 'Selesai',
     draft: 'Draf',

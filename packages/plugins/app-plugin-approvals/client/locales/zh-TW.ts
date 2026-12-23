@@ -22,7 +22,6 @@ const zhTW: ApprovalFlowsResource = {
   },
   nav: {
     center: '簽核',
-    groupApprovals: '簽核',
     admin: '簽核',
     administration: '簽核管理',
     adminDescription: '檢視已提交的簽核並管理簽核流程。',

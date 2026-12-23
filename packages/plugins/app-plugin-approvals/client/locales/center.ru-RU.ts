@@ -10,6 +10,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     markUnread: 'Отметить как непрочитанное',
     round: 'Подача № {{seq}}',
   },
+  description: 'Обрабатывайте то, что ждёт вас, и следите за своими заявками.',
   tabs: {
     pending: 'Ждут меня',
     done: 'Обработанные мной',
@@ -39,8 +40,6 @@ const centerRuRU: LocaleResource<typeof center> = {
       'Выберите другой вид заявки, измените запрос или сбросьте фильтры.',
   },
   statusTabs: {
-    unread: 'Непрочитанные',
-    read: 'Прочитанные',
     inProgress: 'В работе',
     finished: 'Завершённые',
     draft: 'Черновики',

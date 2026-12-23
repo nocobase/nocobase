@@ -23,3 +23,5 @@ export const documentPagePath = (documentId: string): string =>
   `${CENTER_PATH}/${encodeURIComponent(documentId)}`;
 
 export const CENTER_ROUTE_ID = '@nocobase/app-plugin-approvals:approvals';
+export const START_ROUTE_ID = '@nocobase/app-plugin-approvals:approvals-new';
+export const ADMIN_ROUTE_ID = '@nocobase/app-plugin-approvals:approvals-admin';

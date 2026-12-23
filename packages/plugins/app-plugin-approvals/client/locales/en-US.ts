@@ -15,7 +15,6 @@ const delivery = {
 };
 const nav = {
   center: 'Approvals',
-  groupApprovals: 'Approvals',
   admin: 'Approvals',
   administration: 'Approval administration',
   adminDescription: 'Review submitted approvals and manage approval flows.',
