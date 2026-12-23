@@ -300,7 +300,7 @@ describe('the frame of the Authentication page', () => {
 });
 
 describe('the sign-in methods of the Authentication page', () => {
-  it('still offers to add a provider once single sign-on and social sign-in are on', () => {
+  it('still links the guide once single sign-on and social sign-in are on', () => {
     i18n.resource = enUS;
     show(<MethodsTab settings={settings} />);
     for (const [id, href] of [
@@ -310,7 +310,7 @@ describe('the sign-in methods of the Authentication page', () => {
       const link = screen
         .getByTestId(`sign-in-method-${id}`)
         .querySelector('a');
-      expect(link).toHaveTextContent('Add a provider');
+      expect(link).toHaveTextContent('How to enable');
       expect(link?.getAttribute('href')).toBe(href);
     }
     expect(screen.getByTestId('sign-in-method-twoFactor')).toHaveTextContent(

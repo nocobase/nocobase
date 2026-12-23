@@ -245,8 +245,9 @@ const koKR: LocaleResource<typeof enUS> = {
     failureSummary_other: '최근 24시간 동안 {{count}}건의 발송이 실패했습니다.',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
+      'feishu-webhook': 'Feishu 그룹 봇',
+      'dingtalk-webhook': 'DingTalk 그룹 봇',
+      'wecom-webhook': 'WeCom 그룹 봇',
       'web-push': 'Browser push',
       sms: 'SMS',
       retry: '재시도 정책',

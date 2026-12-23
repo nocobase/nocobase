@@ -109,15 +109,20 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すでにアカウントがあるメールアドレスで登録しても、本人には何も案内されません。登録後のサインイン、メール確認、または既存ユーザーへの通知を有効にしてください。',
       view: '表示',
     },
-    status: { enabled: 'オン', incomplete: '未完了', notConfigured: '未設定' },
+    status: {
+      enabled: 'オン',
+      incomplete: '未完了',
+      disabled: 'オフ',
+      error: '使用されていません',
+      notConfigured: '未設定',
+    },
     methods: {
       details: '詳細',
       howToEnable: '有効にする方法',
-      addProvider: 'プロバイダーを追加',
       missingSettings: '{{provider}} に {{settings}} がありません',
       migration: 'データベース移行',
-      noteRedeploy:
-        'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイします。新しいテーブルが必要な方法（2 要素認証、パスキー）はデータベースの移行も必要です。',
+      noteMigration:
+        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースの移行が必要です。',
       noteUsers:
         'ユーザーの無効化、パスワードのリセット、セッションの取り消しは、ユーザー一覧の各行のアクションメニューから行えます。',
       password: {
@@ -444,6 +449,70 @@ const jaJP: LocaleResource<typeof enUS> = {
     deployDescription:
       'デプロイ環境に {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET を設定して再デプロイしてください。サインイン方法の該当行が「オン」になり、サインインページに「{{name}} でサインイン」が表示されます。',
     back: '戻る',
+  },
+  authenticatorUi: {
+    listFailed: '認証方法を読み込めませんでした。',
+    loadFailed: 'ページのこの部分を読み込めませんでした。',
+    edit: '編集',
+    editNamed: '{{name}} を編集',
+    view: '表示',
+    viewNamed: '{{name}} を表示',
+    close: '閉じる',
+    copy: '{{name}}をコピー',
+    copied: 'コピーしました',
+    copyFailed:
+      'コピーできませんでした。テキストを選択してコピーしてください。',
+    columns: {
+      name: '名前',
+      type: 'タイプ',
+    },
+    signIn: {
+      failed: 'サインインできませんでした。もう一度お試しください。',
+      notLinked:
+        'このアカウントはまだユーザーと連携されていません。別の方法でサインインし、「アカウントとセキュリティ」で連携してください。',
+      signUpDisabled:
+        'このアカウントに対応するユーザーがいません。管理者に依頼してください。',
+      cancelled: 'サインインはキャンセルされました。',
+    },
+    form: {
+      addTitle: '認証方法を追加',
+      editTitle: '{{name}} を編集',
+      addDescription: '保存するとすぐに使用されます。再起動は不要です。',
+      nameHint:
+        '英小文字、数字、ハイフンを使用し、英字で始めます。後から変更できません。',
+      enabled: '有効にする',
+      usernameHint:
+        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
+      callbackUrl: 'コールバック URL',
+      callbackHint: 'この URL を ID プロバイダーに登録してください。',
+      locked: 'デプロイで設定されているため、ここでは変更できません。',
+      onePerLine: '1 行に 1 つ入力します。',
+      choose: '選択してください',
+      keepSecret: '保存済みです。変更しない場合は空のままにします。',
+      test: '接続テスト',
+      testPassed: '接続できました。',
+      testFailed: '接続をテストできませんでした。もう一度お試しください。',
+      saved: '{{name}} を保存しました',
+      saveFailed: '認証方法を保存できませんでした。もう一度お試しください。',
+      errors: {
+        required: 'この項目を入力してください。',
+        name: '英小文字、数字、ハイフンを 32 文字以内で使用し、英字で始めてください。',
+        nameTaken: 'この名前はすでに使用されています。',
+      },
+    },
+    restore: {
+      title: '{{name}} を元に戻しますか？',
+      description:
+        'ここで保存した設定を削除し、デプロイの設定を再び使用します。',
+      action: 'デプロイの設定に戻す',
+      done: '{{name}} を元に戻しました',
+    },
+    identityChange: {
+      title: 'アカウントの識別方法を変更しますか？',
+      description:
+        '{{name}} には連携済みのアカウントが {{total}} 件あります。変更後はプロバイダーがこれらの人を別の ID で識別し、サインインできなくなる可能性があります。',
+      action: '変更する',
+    },
   },
   account: {
     title: 'アカウントとセキュリティ',

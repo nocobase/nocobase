@@ -221,7 +221,11 @@ it('sends exactly the text rendered with or without the route link through SMTP'
   const container = new ServiceContainer();
   container.instance(userAdministrationServiceToken, {
     list: async () => ({
-      items: [{ id: 'alice', email: 'alice@example.test' }],
+      items: [
+        { id: 'alice', email: 'alice@example.test' },
+        // An identity provider gave no address, so there is nowhere to send to.
+        { id: 'bob', email: 'ou_bob@feishu.invalid' },
+      ],
     }),
   } as never);
   const kinds = new NotificationTemplateRegistry();
@@ -262,7 +266,7 @@ it('sends exactly the text rendered with or without the route link through SMTP'
   );
   for (const includeLink of [true, false]) {
     const { send } = await manager.notify('tasks.reminder', {
-      to: ['alice'],
+      to: ['alice', 'bob'],
       data: { includeLink },
       target: { type: 'route', path: '/tasks/42' },
     });
@@ -273,6 +277,7 @@ it('sends exactly the text rendered with or without the route link through SMTP'
       ).toBe('accepted'),
     );
   }
+  expect(smtp.messages).toHaveLength(2);
   expect(
     smtp.messages.map(({ data }) =>
       data.split('\r\n\r\n').slice(1).join('\r\n\r\n').trim(),

@@ -12,6 +12,7 @@ import {
   PasswordPanel,
   DevicesPanel,
   LinkedAccountsPanel,
+  AuthenticatorSecurityPanels,
 } from '@nocobase/app-plugin-authentication/client/page-parts/account-security-page';
 
 export default function AccountSecurityPage(): ReactElement {
@@ -75,6 +76,11 @@ export default function AccountSecurityPage(): ReactElement {
         sessions={sessions}
       />
       <LinkedAccountsPanel client={client} accounts={accounts} />
+      <AuthenticatorSecurityPanels
+        client={client}
+        user={user}
+        accounts={accounts}
+      />
     </PageContainer>
   );
 }

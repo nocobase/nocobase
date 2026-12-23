@@ -110,6 +110,8 @@ Every other Better Auth plugin has to be checked before it is enabled, because c
 
 ### 4. Client entry
 
+A page that uses `useAuthenticatorSignInButtons()` already shows every `social` and `oidc` authenticator: skip to the tests. The rest of this step and step 5 are for a provider configured in code or a page with fixed buttons.
+
 Social and generic OAuth providers start from the client the same way, through `client.signIn.social` with the provider id:
 
 Import `resolveAppUrl` from `@nocobase/app-client` for these application callback URLs so they follow the runtime mount path. `resolveAssetUrl` from the same package is for static files shipped in the client build, such as provider logos; it may point at a CDN and must not be used for sign-in endpoints or callbacks.

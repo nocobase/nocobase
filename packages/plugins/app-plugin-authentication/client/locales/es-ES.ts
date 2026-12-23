@@ -113,16 +113,17 @@ const esES: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Activado',
       incomplete: 'Incompleto',
+      disabled: 'Desactivado',
+      error: 'Sin uso',
       notConfigured: 'Sin configurar',
     },
     methods: {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
-      addProvider: 'Añadir un proveedor',
       missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
-      noteRedeploy:
-        'Activar un método de inicio de sesión requiere cambiar el código o la configuración y volver a desplegar; los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) también requieren una migración de la base de datos.',
+      noteMigration:
+        'Los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) requieren una migración de la base de datos.',
       noteUsers:
         'Desactiva a un usuario, restablece su contraseña o revoca sus sesiones desde el menú de acciones de su fila en Usuarios.',
       password: {
@@ -458,6 +459,69 @@ const esES: LocaleResource<typeof enUS> = {
     deployDescription:
       'Define {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET en el despliegue y vuelve a desplegar. En Métodos de inicio de sesión la fila muestra Activado y la página de inicio de sesión muestra «Iniciar sesión con {{name}}».',
     back: 'Volver',
+  },
+  authenticatorUi: {
+    listFailed: 'No se pudieron cargar los métodos.',
+    loadFailed: 'No se pudo cargar esta parte de la página.',
+    edit: 'Editar',
+    editNamed: 'Editar {{name}}',
+    view: 'Ver',
+    viewNamed: 'Ver {{name}}',
+    close: 'Cerrar',
+    copy: 'Copiar {{name}}',
+    copied: 'Copiado',
+    copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo usted.',
+    columns: {
+      name: 'Nombre',
+      type: 'Tipo',
+    },
+    signIn: {
+      failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
+      notLinked:
+        'Esta cuenta todavía no está vinculada a un usuario. Inicie sesión de otra forma y vincúlela en Cuenta y seguridad.',
+      signUpDisabled:
+        'Ningún usuario corresponde a esta cuenta. Pida acceso a un administrador.',
+      cancelled: 'Se canceló el inicio de sesión.',
+    },
+    form: {
+      addTitle: 'Añadir un método',
+      editTitle: 'Editar {{name}}',
+      addDescription: 'Se usa en cuanto se guarda, sin reiniciar.',
+      nameHint:
+        'Letras minúsculas, dígitos y guiones, empezando por una letra. No se puede cambiar después.',
+      enabled: 'Activado',
+      usernameHint:
+        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
+      callbackUrl: 'URL de retorno',
+      callbackHint: 'Registre esta dirección en el proveedor de identidad.',
+      locked: 'Lo fija el despliegue, así que no se puede cambiar aquí.',
+      onePerLine: 'Escriba uno por línea.',
+      choose: 'Elegir',
+      keepSecret: 'Guardado. Déjelo vacío para conservarlo.',
+      test: 'Probar conexión',
+      testPassed: 'La conexión funciona.',
+      testFailed: 'No se pudo probar la conexión. Inténtelo de nuevo.',
+      saved: 'Se guardó {{name}}',
+      saveFailed: 'No se pudo guardar el método. Inténtelo de nuevo.',
+      errors: {
+        required: 'Rellene este campo.',
+        name: 'Use hasta 32 letras minúsculas, dígitos y guiones, empezando por una letra.',
+        nameTaken: 'Este nombre ya está en uso.',
+      },
+    },
+    restore: {
+      title: '¿Restaurar {{name}}?',
+      description:
+        'Se quitan los ajustes guardados aquí y vuelven a usarse los del despliegue.',
+      action: 'Restaurar los ajustes del despliegue',
+      done: 'Se restauró {{name}}',
+    },
+    identityChange: {
+      title: '¿Cambiar cómo se reconocen las cuentas?',
+      description:
+        'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
+      action: 'Cambiar de todos modos',
+    },
   },
   account: {
     title: 'Cuenta y seguridad',

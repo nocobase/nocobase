@@ -244,6 +244,9 @@ notification:
     # ops-dingtalk:
     #   type: dingtalk-webhook
     #   webhookUrl: https://oapi.dingtalk.com/robot/send?access_token=replace-with-the-token
+    # team-wecom:
+    #   type: wecom-webhook
+    #   webhookUrl: https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=replace-with-the-key
 
 # DB_DIALECT, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSL and DB_FILENAME override the main
 # connection's fields from the environment.

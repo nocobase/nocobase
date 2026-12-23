@@ -9,6 +9,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Групповой бот Feishu',
     dingtalkWebhook: 'Групповой бот DingTalk',
+    wecomWebhook: 'Групповой бот WeCom',
     sms: 'SMS',
   },
   summary: {

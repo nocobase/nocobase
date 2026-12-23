@@ -253,8 +253,9 @@ const idID: LocaleResource<typeof enUS> = {
     failureSummary_other: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
+      'feishu-webhook': 'Bot grup Feishu',
+      'dingtalk-webhook': 'Bot grup DingTalk',
+      'wecom-webhook': 'Bot grup WeCom',
       'web-push': 'Browser push',
       sms: 'SMS',
       retry: 'Percobaan ulang',

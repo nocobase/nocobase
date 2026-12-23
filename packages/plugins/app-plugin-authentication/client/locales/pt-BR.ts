@@ -112,16 +112,17 @@ const ptBR: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Ativado',
       incomplete: 'Incompleto',
+      disabled: 'Desativado',
+      error: 'Fora de uso',
       notConfigured: 'Não configurado',
     },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
-      addProvider: 'Adicionar um provedor',
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
-      noteRedeploy:
-        'Ativar um método de acesso exige alterar o código ou a configuração e implantar de novo; métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',
+      noteMigration:
+        'Os métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) exigem uma migração do banco de dados.',
       noteUsers:
         'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
@@ -455,6 +456,70 @@ const ptBR: LocaleResource<typeof enUS> = {
     deployDescription:
       'Defina {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET na implantação e reimplante. Em Métodos de login, a linha mostra Ativado, e a página de login mostra “Entrar com {{name}}”.',
     back: 'Voltar',
+  },
+  authenticatorUi: {
+    listFailed: 'Não foi possível carregar os métodos.',
+    loadFailed: 'Não foi possível carregar esta parte da página.',
+    edit: 'Editar',
+    editNamed: 'Editar {{name}}',
+    view: 'Ver',
+    viewNamed: 'Ver {{name}}',
+    close: 'Fechar',
+    copy: 'Copiar {{name}}',
+    copied: 'Copiado',
+    copyFailed:
+      'Não foi possível copiar. Selecione o texto e copie manualmente.',
+    columns: {
+      name: 'Nome',
+      type: 'Tipo',
+    },
+    signIn: {
+      failed: 'Não foi possível entrar. Tente novamente.',
+      notLinked:
+        'Esta conta ainda não está vinculada a um usuário. Entre de outra forma e vincule-a em Conta e segurança.',
+      signUpDisabled:
+        'Nenhum usuário corresponde a esta conta. Peça acesso a um administrador.',
+      cancelled: 'O acesso foi cancelado.',
+    },
+    form: {
+      addTitle: 'Adicionar um método',
+      editTitle: 'Editar {{name}}',
+      addDescription: 'Passa a ser usado assim que é salvo, sem reiniciar.',
+      nameHint:
+        'Letras minúsculas, dígitos e hifens, começando com uma letra. Não pode ser alterado depois.',
+      enabled: 'Ativado',
+      usernameHint:
+        'Quando desativado, só é possível entrar com e-mail e senha.',
+      callbackUrl: 'URL de retorno',
+      callbackHint: 'Registre este endereço no provedor de identidade.',
+      locked: 'Definido pela implantação, por isso não pode ser alterado aqui.',
+      onePerLine: 'Digite um por linha.',
+      choose: 'Escolher',
+      keepSecret: 'Salvo. Deixe vazio para manter.',
+      test: 'Testar conexão',
+      testPassed: 'A conexão funciona.',
+      testFailed: 'Não foi possível testar a conexão. Tente novamente.',
+      saved: '{{name}} foi salvo',
+      saveFailed: 'Não foi possível salvar o método. Tente novamente.',
+      errors: {
+        required: 'Preencha este campo.',
+        name: 'Use até 32 letras minúsculas, dígitos e hifens, começando com uma letra.',
+        nameTaken: 'Este nome já está em uso.',
+      },
+    },
+    restore: {
+      title: 'Restaurar {{name}}?',
+      description:
+        'As configurações salvas aqui são removidas, e as da implantação voltam a ser usadas.',
+      action: 'Restaurar as configurações da implantação',
+      done: '{{name}} foi restaurado',
+    },
+    identityChange: {
+      title: 'Mudar a forma de reconhecer as contas?',
+      description:
+        'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
+      action: 'Mudar mesmo assim',
+    },
   },
   account: {
     title: 'Conta e segurança',

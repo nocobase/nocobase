@@ -31,3 +31,12 @@ export function validateDingTalkWebhookConfig(config: {
 }): void {
   validateWebhookConfig(config, ['oapi.dingtalk.com']);
 }
+
+/** A WeCom group bot's webhook. Its key is in the address, and there is no signing secret. */
+export function validateWeComWebhookConfig(config: {
+  readonly webhookUrl?: unknown;
+}): void {
+  validateWebhookConfig({ webhookUrl: config.webhookUrl }, [
+    'qyapi.weixin.qq.com',
+  ]);
+}

@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const viVN: AuditLocaleResource = {
+  authenticator: {
+    label: 'Khóa API',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Tạo khóa API cá nhân',

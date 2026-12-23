@@ -105,16 +105,17 @@ const koKR: LocaleResource<typeof enUS> = {
     status: {
       enabled: '켜짐',
       incomplete: '미완료',
+      disabled: '꺼짐',
+      error: '사용되지 않음',
       notConfigured: '설정 안 됨',
     },
     methods: {
       details: '자세히',
       howToEnable: '켜는 방법',
-      addProvider: '제공자 추가',
       missingSettings: '{{provider}}에 {{settings}}이(가) 없습니다',
       migration: '데이터베이스 마이그레이션',
-      noteRedeploy:
-        '로그인 방법을 켜려면 코드나 설정을 바꾸고 다시 배포해야 합니다. 새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다.',
+      noteMigration:
+        '새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션이 필요합니다.',
       noteUsers:
         '사용자 비활성화, 비밀번호 초기화, 세션 해지는 사용자 목록에서 해당 행의 작업 메뉴로 할 수 있습니다.',
       password: {
@@ -436,6 +437,67 @@ const koKR: LocaleResource<typeof enUS> = {
     deployDescription:
       '배포 환경에 {{prefix}}_CLIENT_ID와 {{prefix}}_CLIENT_SECRET을 설정하고 다시 배포하세요. 로그인 방식에서 해당 행이 켜짐으로 표시되고, 로그인 페이지에 "{{name}}(으)로 로그인"이 표시됩니다.',
     back: '뒤로',
+  },
+  authenticatorUi: {
+    listFailed: '인증 방법을 불러올 수 없습니다.',
+    loadFailed: '페이지의 이 부분을 불러올 수 없습니다.',
+    edit: '편집',
+    editNamed: '{{name}} 편집',
+    view: '보기',
+    viewNamed: '{{name}} 보기',
+    close: '닫기',
+    copy: '{{name}} 복사',
+    copied: '복사됨',
+    copyFailed: '복사할 수 없습니다. 텍스트를 선택해 직접 복사하세요.',
+    columns: {
+      name: '이름',
+      type: '유형',
+    },
+    signIn: {
+      failed: '로그인할 수 없습니다. 다시 시도하세요.',
+      notLinked:
+        '이 계정은 아직 사용자와 연결되지 않았습니다. 다른 방법으로 로그인한 다음 계정 및 보안에서 연결하세요.',
+      signUpDisabled:
+        '이 계정에 해당하는 사용자가 없습니다. 관리자에게 문의하세요.',
+      cancelled: '로그인이 취소되었습니다.',
+    },
+    form: {
+      addTitle: '인증 방법 추가',
+      editTitle: '{{name}} 편집',
+      addDescription: '저장하면 재시작 없이 바로 사용됩니다.',
+      nameHint:
+        '소문자, 숫자, 하이픈을 사용하고 문자로 시작합니다. 나중에 바꿀 수 없습니다.',
+      enabled: '사용',
+      usernameHint: '끄면 이메일과 비밀번호로만 로그인할 수 있습니다.',
+      callbackUrl: '콜백 URL',
+      callbackHint: '이 주소를 ID 공급자에 등록하세요.',
+      locked: '배포 설정에서 정한 값이라 여기에서 바꿀 수 없습니다.',
+      onePerLine: '한 줄에 하나씩 입력하세요.',
+      choose: '선택',
+      keepSecret: '저장되어 있습니다. 비워 두면 유지됩니다.',
+      test: '연결 테스트',
+      testPassed: '연결이 정상입니다.',
+      testFailed: '연결을 테스트할 수 없습니다. 다시 시도하세요.',
+      saved: '{{name}} 저장됨',
+      saveFailed: '인증 방법을 저장할 수 없습니다. 다시 시도하세요.',
+      errors: {
+        required: '이 항목을 입력하세요.',
+        name: '소문자, 숫자, 하이픈을 32자까지 사용하고 문자로 시작하세요.',
+        nameTaken: '이미 사용 중인 이름입니다.',
+      },
+    },
+    restore: {
+      title: '{{name}}을(를) 복원할까요?',
+      description: '여기에 저장한 설정을 제거하고 배포 설정을 다시 사용합니다.',
+      action: '배포 설정으로 복원',
+      done: '{{name}} 복원됨',
+    },
+    identityChange: {
+      title: '계정 식별 방식을 바꿀까요?',
+      description:
+        '{{name}}에 연결된 계정이 {{total}}개 있습니다. 변경 후 공급자가 이 사람들을 다르게 식별할 수 있으며, 로그인하지 못할 수 있습니다.',
+      action: '변경',
+    },
   },
   account: {
     title: '계정 및 보안',

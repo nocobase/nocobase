@@ -43,7 +43,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.configure-sso",
     "title": "An administrator configures a single sign-on provider",
-    "expected": "The configured provider appears among the application's sign-in options.",
+    "expected": "An OIDC provider added under Authenticators appears as a button with its configured name on the sign-in page after a reload, without a restart, and disappears once it is turned off.",
     "permission": true
   },
   {
@@ -144,7 +144,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.sign-in-page-entries",
     "title": "An administrator checks which sign-in options the sign-in page offers",
-    "expected": "Sign-in page contents lists each enabled sign-in option that adds a button, such as the platform's own sign-in, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+    "expected": "Sign-in page contents lists each authenticator in use that adds a button or a form, by its name, and says third-party sign-in buttons are not shown only when the sign-in page has none."
   },
   {
     "key": "authentication-settings.sign-in-page-declared-methods",
@@ -194,6 +194,92 @@ function: Authentication settings
     "key": "authentication-settings.authenticator-code-first",
     "title": "A developer configures the same sign-in method in code and as an authenticator",
     "expected": "The plugin or provider in server/config/auth.ts is the one in use, it stays on when the authenticator is turned off, and the other authenticators are unaffected."
+  },
+  {
+    "key": "authentication-settings.authenticator-add",
+    "title": "An administrator adds an authenticator",
+    "expected": "The form shows the fields of the chosen type and the callback URL to register. After saving, the authenticator is listed as On with Saved here as its source, and its client secret is never shown again; the form only says that one is saved.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-secret-like-name",
+    "title": "An administrator manages an authenticator whose name reads like a secret",
+    "expected": "The built-in api-key and an authenticator added as corp-token are both listed with their type and state. corp-token can be turned off and deleted, api-key can be turned off and restored, and the other authenticators keep showing their settings and can still be deleted.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-invalid-duration",
+    "title": "An administrator enters a code lifetime that is not a length of time",
+    "expected": "Saving Command line sign-in is refused with one sentence that names the field and gives examples such as 10m, and the saved value stays in use.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-test",
+    "title": "An administrator tests an authenticator before saving it",
+    "expected": "Test connection says whether the identity provider can be reached and accepts the credentials typed in the form, and nothing is saved. Repeated tests are refused for a minute.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-edit-secret",
+    "title": "An administrator changes an authenticator without typing its secret again",
+    "expected": "The other settings change at once, the saved secret stays in use, and people keep signing in with the provider.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-secret-other-server",
+    "title": "An administrator points an authenticator at another server without typing its secret again",
+    "expected": "Testing and saving are both refused with a message asking for the secret again, and the saved settings stay as they were.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-identity-change",
+    "title": "An administrator changes the issuer of an authenticator people have linked",
+    "expected": "A dialog says how many linked accounts may no longer sign in. Cancelling keeps the saved settings; confirming saves the change.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-delete",
+    "title": "An administrator deletes an authenticator",
+    "expected": "After confirming, it leaves the list and the sign-in page. One that a notification channel uses cannot be deleted and names that channel, and one from config.yml or the code offers no delete.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-restore",
+    "title": "An administrator restores an authenticator from config.yml they had changed",
+    "expected": "After confirming, the values saved here are removed and the ones from config.yml are in use again.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-conflict",
+    "title": "An administrator saves an authenticator someone else changed first",
+    "expected": "The save is refused with the reason, the typed values stay in the form, and saving again succeeds.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.managed-link-any-email",
+    "title": "A signed-in user links an account whose email differs from theirs",
+    "expected": "The account shows as linked in Account and security, and the user signs in with it from then on.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.managed-no-email-merge",
+    "title": "A person signs in with a provider account whose email belongs to an existing user",
+    "expected": "The sign-in page says the account is not linked to a user yet and to link it in Account and security; the existing user is not signed in and nothing is linked."
+  },
+  {
+    "key": "authentication-settings.sign-in-provider-refused",
+    "title": "A person comes back from an identity provider without being signed in",
+    "expected": "The sign-in page says once why, such as a cancelled sign-in or no matching user, and password sign-in still works."
+  },
+  {
+    "key": "authentication-settings.sign-in-entries-unavailable",
+    "title": "A person opens the sign-in page while its list of providers cannot be read",
+    "expected": "The password form shows without waiting and signs the person in."
+  },
+  {
+    "key": "authentication-settings.sign-in-after-sign-out",
+    "title": "A person signs out inside an identity provider's own app",
+    "expected": "The sign-in page stays open instead of signing them in again at once; the provider's button signs them in."
   }
 ]
 ```

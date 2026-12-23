@@ -92,16 +92,16 @@ const zhCN: AuthenticationResource = {
     status: {
       enabled: '已开启',
       incomplete: '待补全',
+      disabled: '已关闭',
+      error: '未生效',
       notConfigured: '未配置',
     },
     methods: {
       details: '详情',
       howToEnable: '如何开启',
-      addProvider: '添加提供方',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '数据库迁移',
-      noteRedeploy:
-        '开启某种登录方式需要改代码或配置并重新部署；需要新数据表的方式（两步验证、通行密钥）还要做数据库迁移。',
+      noteMigration: '需要新数据表的方式（两步验证、通行密钥）要做数据库迁移。',
       noteUsers:
         '停用用户、重置密码、撤销登录会话，在「用户」列表中该用户所在行的操作菜单里进行。',
       password: {
@@ -412,6 +412,65 @@ const zhCN: AuthenticationResource = {
     back: '返回',
   },
 
+  authenticatorUi: {
+    listFailed: '无法加载认证器。',
+    loadFailed: '无法加载页面的这个部分。',
+    edit: '编辑',
+    editNamed: '编辑 {{name}}',
+    view: '查看',
+    viewNamed: '查看 {{name}}',
+    close: '关闭',
+    copy: '复制{{name}}',
+    copied: '已复制',
+    copyFailed: '复制失败，请选中文本手动复制。',
+    columns: {
+      name: '名称',
+      type: '类型',
+    },
+    signIn: {
+      failed: '登录失败，请重试。',
+      notLinked:
+        '这个账号还没有绑定用户。请先用其他方式登录，再到「账号与安全」中绑定。',
+      signUpDisabled: '这个账号没有对应的用户，请联系管理员开通。',
+      cancelled: '已取消登录。',
+    },
+    form: {
+      addTitle: '添加认证器',
+      editTitle: '编辑 {{name}}',
+      addDescription: '保存后立即生效，无需重启。',
+      nameHint: '小写字母、数字和连字符，以字母开头。之后不能修改。',
+      enabled: '启用',
+      usernameHint: '关闭后只能用邮箱和密码登录',
+      callbackUrl: '回调地址',
+      callbackHint: '请在身份提供商处登记这个地址。',
+      locked: '由部署配置设定，不能在此修改。',
+      onePerLine: '每行填写一项。',
+      choose: '请选择',
+      keepSecret: '已保存，留空则保持不变。',
+      test: '测试连接',
+      testPassed: '连接正常。',
+      testFailed: '无法测试连接，请重试。',
+      saved: '已保存「{{name}}」',
+      saveFailed: '无法保存认证器，请重试。',
+      errors: {
+        required: '请填写此项。',
+        name: '最多 32 个小写字母、数字和连字符，以字母开头。',
+        nameTaken: '这个名称已被使用。',
+      },
+    },
+    restore: {
+      title: '恢复「{{name}}」？',
+      description: '在此保存的设置会被移除，重新使用部署配置中的设置。',
+      action: '恢复部署配置',
+      done: '已恢复「{{name}}」',
+    },
+    identityChange: {
+      title: '更改账号的识别方式？',
+      description:
+        '{{name}} 有 {{total}} 个已绑定账号。更改后，提供商可能以不同的标识识别这些人，他们可能无法再登录。',
+      action: '仍然更改',
+    },
+  },
   account: {
     title: '账号与安全',
     navigationDescription: '你的登录信息、密码和登录过的设备。',

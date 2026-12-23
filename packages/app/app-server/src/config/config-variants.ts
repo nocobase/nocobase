@@ -138,8 +138,15 @@ export function mergeScopedVariant(
         ...new Set([...existing.variantConflicts, group]),
       ]),
     });
+  // A section declared before the plugin had this group. Only entries written for it make that a problem.
+  if (!rule)
+    return Object.freeze({
+      ...existing,
+      missingVariantGroups: Object.freeze([
+        ...new Set([...(existing.missingVariantGroups ?? []), group]),
+      ]),
+    });
   if (
-    !rule ||
     [...names, ...Object.keys(aliases ?? {})].some(
       (path) => path.split('.')[0] === rule.by,
     )

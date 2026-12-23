@@ -57,16 +57,17 @@ const messages = {
     status: {
       enabled: 'On',
       incomplete: 'Incomplete',
+      disabled: 'Off',
+      error: 'Not in use',
       notConfigured: 'Not configured',
     },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
-      addProvider: 'Add a provider',
       missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
-      noteRedeploy:
-        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration.',
+      noteMigration:
+        'Methods that need new tables (two-factor authentication, passkeys) need a database migration.',
       noteUsers:
         'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
@@ -396,6 +397,69 @@ const messages = {
     back: 'Back',
   },
 
+  authenticatorUi: {
+    listFailed: 'Could not load the authenticators.',
+    loadFailed: 'This part of the page could not be loaded.',
+    edit: 'Edit',
+    editNamed: 'Edit {{name}}',
+    view: 'View',
+    viewNamed: 'View {{name}}',
+    close: 'Close',
+    copy: 'Copy {{name}}',
+    copied: 'Copied',
+    copyFailed: 'Could not copy. Select the text and copy it yourself.',
+    columns: {
+      name: 'Name',
+      type: 'Type',
+    },
+    signIn: {
+      failed: 'Could not sign in. Please try again.',
+      notLinked:
+        'This account is not linked to a user yet. Sign in another way, then link it in Account & security.',
+      signUpDisabled:
+        'No user belongs to this account. Ask an administrator for access.',
+      cancelled: 'The sign-in was cancelled.',
+    },
+    form: {
+      addTitle: 'Add an authenticator',
+      editTitle: 'Edit {{name}}',
+      addDescription: 'It is used as soon as it is saved, without a restart.',
+      nameHint:
+        'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
+      enabled: 'Turned on',
+      usernameHint:
+        'When off, people can only sign in with their email and password.',
+      callbackUrl: 'Callback URL',
+      callbackHint: 'Register this address with the identity provider.',
+      locked: 'The deployment sets this, so it cannot be changed here.',
+      onePerLine: 'Enter one per line.',
+      choose: 'Choose',
+      keepSecret: 'Saved. Leave empty to keep it.',
+      test: 'Test connection',
+      testPassed: 'The connection works.',
+      testFailed: 'The connection could not be tested. Please try again.',
+      saved: '{{name}} was saved',
+      saveFailed: 'Could not save the authenticator. Please try again.',
+      errors: {
+        required: 'Fill in this field.',
+        name: 'Use up to 32 lowercase letters, digits and hyphens, starting with a letter.',
+        nameTaken: 'This name is taken.',
+      },
+    },
+    restore: {
+      title: 'Restore {{name}}?',
+      description:
+        'The settings saved here are removed, and those of the deployment are used again.',
+      action: 'Restore the deployed settings',
+      done: '{{name}} was restored',
+    },
+    identityChange: {
+      title: 'Change how accounts are recognized?',
+      description:
+        'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
+      action: 'Change anyway',
+    },
+  },
   account: {
     title: 'Account & security',
     navigationDescription: 'Your sign-in details, password and devices.',

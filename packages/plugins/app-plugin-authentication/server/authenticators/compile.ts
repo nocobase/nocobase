@@ -49,6 +49,7 @@ export interface AuthenticatorCompileSnapshot {
   readonly publicSignIn: readonly (AuthenticatorPublicSignInInfo & {
     readonly name: string;
     readonly type: string;
+    readonly mode: 'button' | 'form';
   })[];
 }
 
@@ -58,6 +59,8 @@ export interface CompileAuthenticatorsInput {
   /** What the application's code configures itself, which wins over an authenticator of the same id. */
   readonly explicit?: Pick<BetterAuthOptions, 'plugins' | 'socialProviders'>;
   readonly context: Omit<AuthenticatorBuildContext, 'name'>;
+  /** Entries to leave out because Better Auth does not start with them, by name, with what it reported. */
+  readonly refused?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -114,6 +117,8 @@ export function compileAuthenticators(
     try {
       const problem = shapeProblem(name, entry);
       if (problem) throw new Error(problem);
+      const refusal = input.refused?.get(name);
+      if (refusal !== undefined) throw new Error(refusal);
       const authenticator = entry as AuthenticatorEntry;
       const definition = input.types.get(type);
       if (!definition)
@@ -177,7 +182,14 @@ export function compileAuthenticators(
       const overridden =
         contributed > 0 && newPlugins.length + providerIds.length === 0;
       if (built.publicSignIn && !overridden)
-        publicSignIn.push(Object.freeze({ ...built.publicSignIn, name, type }));
+        publicSignIn.push(
+          Object.freeze({
+            mode: 'button' as const,
+            ...built.publicSignIn,
+            name,
+            type,
+          }),
+        );
       report(
         'active',
         null,
@@ -284,17 +296,29 @@ function isolateInit(
 }
 
 /** Why an entry failed, with its secrets and any credentials in a URL replaced. */
-function describeFailure(
+export function describeFailure(
   error: unknown,
   entry: Readonly<Record<string, unknown>>,
 ): string {
-  let message = error instanceof Error ? error.message : String(error);
+  let message = messageOf(error);
   for (const secret of secretsOf(entry).sort((a, b) => b.length - a.length))
     message = message.replaceAll(secret, '[redacted]');
   message = message
     .replace(/(\/\/)[^\s/@]+@/gu, '$1[redacted]@')
     .replace(/((?:Bearer|Basic)\s+)[^\s"',;]+/giu, '$1[redacted]');
   return message.length > 500 ? `${message.slice(0, 500)}…` : message;
+}
+
+/** A schema's error, such as Zod's, has its issues as JSON for a message; they are told as sentences instead. */
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const issues: unknown = Reflect.get(error, 'issues');
+  if (!Array.isArray(issues) || !issues.length) return error.message;
+  return (issues as { path?: readonly PropertyKey[]; message?: string }[])
+    .map(({ path = [], message = 'is not valid.' }) =>
+      path.length ? `${path.map(String).join('.')}: ${message}` : message,
+    )
+    .join(' ');
 }
 
 function secretsOf(value: unknown, secret = false): string[] {

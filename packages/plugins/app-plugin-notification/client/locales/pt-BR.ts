@@ -258,8 +258,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     failureSummary_other: '{{count}} envios falharam nas últimas 24 horas.',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
+      'feishu-webhook': 'Bot de grupo do Feishu',
+      'dingtalk-webhook': 'Bot de grupo do DingTalk',
+      'wecom-webhook': 'Bot de grupo do WeCom',
       'web-push': 'Browser push',
       sms: 'SMS',
       retry: 'Novas tentativas',

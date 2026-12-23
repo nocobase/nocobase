@@ -253,8 +253,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     failureSummary_other: '過去 24 時間に {{count}} 件の送信が失敗しました。',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
+      'feishu-webhook': 'Feishu グループボット',
+      'dingtalk-webhook': 'DingTalk グループボット',
+      'wecom-webhook': 'WeCom グループボット',
       'web-push': 'Browser push',
       sms: 'SMS',
       retry: '再試行ポリシー',

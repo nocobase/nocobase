@@ -12,6 +12,7 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getIP } from 'better-auth/api';
 
+import { isPlaceholderEmail } from './placeholder-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
 export function resolveClientAddress(
@@ -236,6 +237,7 @@ export class PasswordResetPolicy {
   /** Return immediately; only original completion releases the reserved slot. */
   public send: ResetSender = async (data, request): Promise<void> => {
     if (!this.sender || !this.available) return;
+    if (isPlaceholderEmail(data.user.email)) return;
     const execution = this.executions.submit(async (signal) => {
       if (!(await this.eligible(data.user.id)) || signal.aborted) return;
       // Abort is advisory for custom callbacks; ignoring it retains the execution slot.

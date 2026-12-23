@@ -110,7 +110,7 @@ Switches between several sign-in methods in tabs and lists single sign-on provid
 - Installs to: `client/extensions/nocobase-auth-methods/`
 - Plugin dependencies: none
 - Example: `@nocobase/auth-methods-demo` (`pnpm exec shadcn view @nocobase/auth-methods-demo`)
-- After installing: Pass methods as {id, label, content}; tabs appear only with more than one. Pass providers as {id, label, icon, onClick or href}; from three providers on they become icon buttons. Labels have English defaults; pass translated ones.
+- After installing: Pass methods as {id, label, content}; tabs appear only with more than one. Pass providers as {id, label, icon, onClick or href}; from three providers on they become icon buttons when every one has an icon. Labels have English defaults; pass translated ones.
 
 ### auth-centered-layout
 
