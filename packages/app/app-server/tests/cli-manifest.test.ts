@@ -828,4 +828,59 @@ describe('GET /api/cli/manifest', () => {
       { runToken: [] },
     ]);
   });
+
+  it('applies HTTP manifest filters and dynamic describe providers without altering manifestFor()', async () => {
+    let bin = 'acme';
+    let title = 'Acme';
+    let readOnly = false;
+    const app = createApp((cli) => {
+      cli.addCaller(() => person);
+      cli.describe(() => ({ bin, title }));
+      cli.addManifestFilter((commands) =>
+        readOnly
+          ? commands.filter((command) => command.method === 'GET')
+          : commands,
+      );
+    });
+    await app.start();
+
+    const fullResponse = await app.fetch(
+      new Request('http://localhost/api/cli/manifest'),
+    );
+    const fullBody = (await fullResponse.json()) as {
+      data: { etag: string; commands: CliCommand[] };
+    };
+    expect(fullBody.data.commands.some((c) => c.method === 'POST')).toBe(true);
+
+    readOnly = true;
+    bin = 'crm';
+    title = 'CRM Studio';
+
+    const filteredResponse = await app.fetch(
+      new Request('http://localhost/api/cli/manifest', {
+        headers: { 'if-none-match': `"${fullBody.data.etag}"` },
+      }),
+    );
+    expect(filteredResponse.status).toBe(200);
+    const filteredBody = (await filteredResponse.json()) as {
+      data: { etag: string; commands: CliCommand[] };
+    };
+    expect(filteredBody.data.etag).not.toBe(fullBody.data.etag);
+    expect(filteredBody.data.commands.every((c) => c.method === 'GET')).toBe(
+      true,
+    );
+
+    const llms = await (
+      await app.fetch(new Request('http://localhost/api/cli/llms.txt'))
+    ).text();
+    expect(llms).toContain('# CRM Studio command line');
+    expect(llms).toContain('`crm ');
+
+    // Direct manifestFor() stays unfiltered for internal consumers such as MCP and sandboxes.
+    const docs = app.container.resolve(apiDocsToken);
+    const direct = app.container
+      .resolve(cliToken)
+      .manifestFor(await docs.getDocument(), person);
+    expect(direct.commands.some((c) => c.method === 'POST')).toBe(true);
+  });
 });

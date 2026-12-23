@@ -237,3 +237,14 @@ export type {
   McpService,
   McpSettings,
 } from './mcp/index.js';
+export { cliAccessServiceToken } from './cli-access/index.js';
+export type {
+  CliAccessConfig,
+  CliAccessService,
+  CliAccessSettings,
+  CliArtifactInfo,
+  CliCatalog,
+  CliCatalogCommand,
+  CliCatalogModule,
+  ResolvedCliBrand,
+} from './cli-access/index.js';

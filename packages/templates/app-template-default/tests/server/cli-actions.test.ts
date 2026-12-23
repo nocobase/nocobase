@@ -22,6 +22,15 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     // The key below follows its administrator, which the key rules refuse by default.
     apiKeys: { allowSameAsMe: true },
+    agents: { cli: { enabled: true } },
+  },
+});
+
+const defaultCliTest = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
 });
 
@@ -87,8 +96,18 @@ test('agent settings and user scope commands follow the signed-in user’s resou
     withheld: [],
   });
 
-  // A member holds no user grant by default; a reader is given exactly Users · View.
-  await app.container.resolve(authorizationToken).permissionSets.create({
+  // A member holds no user grant by default; grant CLI use separately from Users · View.
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({
+    key: 'cli-user',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'agents.cli' },
+        actions: [{ action: 'use' }],
+      },
+    ],
+  });
+  await sets.create({
     key: 'user-reader',
     grants: [
       {
@@ -122,7 +141,10 @@ test('agent settings and user scope commands follow the signed-in user’s resou
     return signIn(testApp, { username: name, password: 'Member-test-123!' });
   };
 
-  const member = await create('scopemember', ['member']);
+  const memberNoCli = await create('noclisession', ['member']);
+  expect((await memberNoCli.fetch('/cli/manifest')).status).toBe(403);
+
+  const member = await create('scopemember', ['member', 'cli-user']);
   const before = await manifestOf(await member.fetch('/cli/manifest'));
   expect(before.identity.actions).not.toContain('users/view');
   expect(scopeCommands(before)).toEqual({
@@ -136,7 +158,11 @@ test('agent settings and user scope commands follow the signed-in user’s resou
     );
   }
 
-  const reader = await create('scopereader', ['member', 'user-reader']);
+  const reader = await create('scopereader', [
+    'member',
+    'cli-user',
+    'user-reader',
+  ]);
   const after = await manifestOf(await reader.fetch('/cli/manifest'));
   expect(after.identity.actions).toContain('users/view');
   expect(scopeCommands(after)).toEqual({
@@ -274,3 +300,42 @@ test('an administrator’s API key and agent can manage the agent settings they 
       .status,
   ).toBe(403);
 });
+
+defaultCliTest(
+  'refuses external CLI manifest requests by default while keeping agent run tokens working',
+  async ({ testApp, app, onTestFinished }) => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const denied = await admin.fetch('/cli/manifest');
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({
+      error: { reason: 'CLI_DISABLED' },
+    });
+
+    const run = { id: randomUUID(), actorUserId: admin.user.id };
+    const runHeader = 'x-nocobase-run-token';
+    onTestFinished(
+      app.container
+        .resolve(authenticationToken)
+        .addCredentialResolver(async (headers) =>
+          headers.get(runHeader) === run.id
+            ? {
+                type: 'run',
+                scheme: 'runToken',
+                id: run.id,
+                userId: admin.user.id,
+                data: {
+                  run: { run },
+                  agent: { name: 'Runner agent', actions: ['users/view'] },
+                },
+              }
+            : undefined,
+        ),
+    );
+    const runManifest = await manifestOf(
+      await testApp.request('/cli/manifest', {
+        headers: { [runHeader]: run.id },
+      }),
+    );
+    expect(runManifest.identity.kind).toBe('run');
+  },
+);

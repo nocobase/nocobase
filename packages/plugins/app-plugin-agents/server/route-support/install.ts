@@ -132,11 +132,11 @@ registered() {
   resolveFailure: `  if [ "$status" = 401 ] && [ "$runner" = 1 ] && registered; then
     installed=used
     return 0
-  elif [ "$status" = 401 ] && [ "$runner" = 0 ] && [ -x "$dir/current/bin/$product" ]; then
-    say "The token was not accepted (used up or expired), but $product is installed in $dir already; run \\"$product update\\" to update it."
+  elif [ "$status" = 401 ] && [ "$runner" = 0 ] && [ -x "$dir/current/bin/$cmd" ]; then
+    say "The token was not accepted (used up or expired), but $cmd is installed in $dir already; run \\"$cmd update\\" to update it."
     installed=kept
     return 0
-  elif [ "$status" = 404 ] && [ "$runner" = 1 ] && [ "$product" = "$cli" ] && grep -F '"reason":"NOT_FOUND"' "$tmp/resolve" >/dev/null 2>&1; then
+  elif [ "$status" = 404 ] && [ "$runner" = 1 ] && [ "$cmd" = "$cli" ] && grep -F '"reason":"NOT_FOUND"' "$tmp/resolve" >/dev/null 2>&1; then
     say "$server serves no $cli CLI; installing the runtime without it."
     installed=missing
     return 0
@@ -203,8 +203,25 @@ fi`,
 # or "missing" (the application serves no CLI; with --runner the runtime is installed without it).
 `,
 };
-export function installScript(options: InstallScriptOptions): string {
-  return sharedInstallScript({ ...options, extensions: RUNNER_EXTENSIONS });
+export interface AgentsInstallScriptOptions extends InstallScriptOptions {
+  /** Whether external CLI installation (without `--runner`) is enabled. Defaults to `true`. */
+  readonly cliEnabled?: boolean;
+}
+
+const DISABLED_CLI_CHECK = `if [ "$runner" = 0 ]; then
+  fail "CLI access is disabled on this application. Ask an administrator to enable it in System settings > AI > CLI."
+fi
+`;
+
+export function installScript(options: AgentsInstallScriptOptions): string {
+  const { cliEnabled = true, ...rest } = options;
+  const extensions: InstallScriptExtensions = cliEnabled
+    ? RUNNER_EXTENSIONS
+    : {
+        ...RUNNER_EXTENSIONS,
+        credentials: `${DISABLED_CLI_CHECK}${RUNNER_EXTENSIONS.credentials ?? ''}`,
+      };
+  return sharedInstallScript({ ...rest, extensions });
 }
 /** API documentation for the public Runner installer. */
 export const installOpenapi: DescribeRouteOptions = {

@@ -223,6 +223,8 @@
         "agentsUpdateAgent": "server/routes/agents/patch-by-id.ts",
         "agentsDeleteAgent": "server/routes/agents/delete-by-id.ts",
         "agentsPreviewAgentBrief": "server/routes/previewBrief/get.ts",
+        "agentsGetCliSettings": "server/routes/cli/settings-get.ts",
+        "agentsUpdateCliSettings": "server/routes/cli/settings-patch.ts",
         "agentsGetMcpInfo": "server/routes/mcp/info-get.ts",
         "agentsGetMcpSettings": "server/routes/mcp/settings-get.ts",
         "agentsUpdateMcpSettings": "server/routes/mcp/settings-patch.ts"

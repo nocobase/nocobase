@@ -9,7 +9,12 @@ export {
 } from './derive.js';
 export { cliUsageOf, renderCliReference } from './reference.js';
 export { createCliRouter } from './routes.js';
-export { CliService, cliToken, type CliCallerResolver } from './service.js';
+export {
+  CliService,
+  cliToken,
+  type CliCallerResolver,
+  type CliManifestFilter,
+} from './service.js';
 export {
   CLI_EXTENSION,
   type CliIdempotency,
