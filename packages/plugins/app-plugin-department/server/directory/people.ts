@@ -7,10 +7,10 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   leadersParams,
   membersParams,
-  peopleTitle,
   subjectLeadersParams,
   superiorsParams,
-} from '../../shared/people.js';
+} from '../../shared/people-params.js';
+import { peopleTitle } from '../../shared/people.js';
 import type { DepartmentQueryService } from '../tokens.js';
 
 export function registerPeople(

@@ -19,9 +19,11 @@ vi.mock('@nocobase/app-client', async () => ({
 }));
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 
-const { ChatClientProvider, useChatController } =
-  await import('../../client/chat/controller.js');
-const { useChatRealtime } = await import('../../client/chat/use-chat.js');
+const { ChatClientProvider } =
+  await import('../../client/chat/controller-host.js');
+const { useChatController } = await import('../../client/chat/controller.js');
+const { useChatRealtime } =
+  await import('../../client/chat/use-chat-realtime.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 const { chatKeys } = await import('../../client/chat/keys.js');
 const { CHAT_INVALIDATION_MS } =

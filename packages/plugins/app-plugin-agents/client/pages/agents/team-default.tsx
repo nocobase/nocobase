@@ -13,7 +13,7 @@ import type { AgentView } from '../../../shared/agents.js';
 import type { ChatSettings } from '../../../shared/conversations.js';
 import { chatKeys } from '../../chat/keys.js';
 import { eligibleTeamDefault, useTeamSettings } from './team-default-state.js';
-import { useChatApi } from '../../chat/use-chat.js';
+import { useChatApi } from '../../chat/use-chat-api.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   Select,

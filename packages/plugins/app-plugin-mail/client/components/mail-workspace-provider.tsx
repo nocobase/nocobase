@@ -1,8 +1,7 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useTranslation } from '@nocobase/i18n/client';
 import {
+  lazy,
+  Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useState,
   type PropsWithChildren,
@@ -10,18 +9,18 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 
-import { MAIL_ACCESS } from '../../shared/access.js';
 import type { MailTemplateVariables } from '../contracts/composer.js';
-import {
-  useMailNavigation,
-  type MailNavigationState,
-} from '../hooks/use-mail-navigation.js';
+import type { MailNavigationState } from '../hooks/use-mail-navigation.js';
 import {
   isMailPath,
   MailWorkspaceContext,
 } from '../hooks/use-mail-workspace.js';
-import { MAIL_PLUGIN_NS } from '../namespace.js';
-import { MailComposerHost } from './mail-composer-host.js';
+
+// Every page of the application renders this provider, so the navigation and the composer, with its editor and date
+// picker, are a separate download. The Mail pages contain both too, so it costs them no extra wait.
+const MailWorkspaceSession = lazy(async () => ({
+  default: (await import('./mail-workspace-session.js')).MailWorkspaceSession,
+}));
 
 const NO_TEMPLATE_VARIABLES: MailTemplateVariables = {};
 
@@ -62,38 +61,13 @@ export function MailWorkspaceProvider({
     <MailWorkspaceContext.Provider value={value}>
       {children}
       {wanted ? (
-        <MailWorkspaceSession
-          onChange={setNavigation}
-          templateVariables={templateVariables}
-        />
+        <Suspense fallback={null}>
+          <MailWorkspaceSession
+            onChange={setNavigation}
+            templateVariables={templateVariables}
+          />
+        </Suspense>
       ) : null}
     </MailWorkspaceContext.Provider>
   );
-}
-
-/**
- * The shared navigation while a Mail page is open. It checks the permission only then, so the provider itself asks
- * nothing of the authorization service on the other pages.
- */
-function MailWorkspaceSession({
-  onChange,
-  templateVariables,
-}: {
-  readonly onChange: (navigation: MailNavigationState | undefined) => void;
-  readonly templateVariables: MailTemplateVariables;
-}): ReactElement | null {
-  const { can } = useCan(MAIL_ACCESS.workspace);
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const navigation = useMailNavigation({ enabled: can, t });
-  useEffect(
-    () => onChange(can ? navigation : undefined),
-    [can, navigation, onChange],
-  );
-  useEffect(() => () => onChange(undefined), [onChange]);
-  return can ? (
-    <MailComposerHost
-      navigation={navigation}
-      templateVariables={templateVariables}
-    />
-  ) : null;
 }

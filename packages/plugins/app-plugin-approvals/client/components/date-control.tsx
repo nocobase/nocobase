@@ -1,45 +1,19 @@
 import { useLocale } from '@nocobase/i18n/client';
 import { CalendarIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import {
-  de,
-  enUS,
-  es,
-  fr,
-  id,
-  ja,
-  ko,
-  ptBR,
-  ru,
-  vi,
-  zhCN,
-  zhTW,
-} from 'react-day-picker/locale';
+import { lazy, Suspense, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
-import { Calendar } from '#components/ui/calendar';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
+import { Skeleton } from '#components/ui/skeleton';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import { TimeControl } from './time-control.js';
 
-const locales = {
-  'de-DE': de,
-  'en-US': enUS,
-  'es-ES': es,
-  'fr-FR': fr,
-  'id-ID': id,
-  'ja-JP': ja,
-  'ko-KR': ko,
-  'pt-BR': ptBR,
-  'ru-RU': ru,
-  'vi-VN': vi,
-  'zh-CN': zhCN,
-  'zh-TW': zhTW,
-};
+// The date picker and its languages are a large download, and most forms are read or filled in without opening it.
+const LocalizedCalendar = lazy(() => import('./localized-calendar.js'));
 
 function dayKey(date: Date): string {
   return [
@@ -99,14 +73,9 @@ export function DateControl({
           </span>
         </PopoverTrigger>
         <PopoverContent align='start' className='w-auto max-w-full p-0'>
-          <Calendar
-            mode='single'
-            autoFocus
-            locale={locales[locale as keyof typeof locales] ?? enUS}
-            selected={selected}
-            defaultMonth={selected}
-            onSelect={select}
-          />
+          <Suspense fallback={<Skeleton className='m-3 h-64 w-56' />}>
+            <LocalizedCalendar selected={selected} onSelect={select} />
+          </Suspense>
           {selected ? (
             <div className='border-t p-2'>
               <Button

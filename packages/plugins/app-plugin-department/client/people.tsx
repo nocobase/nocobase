@@ -1,11 +1,21 @@
+import { lazy } from 'react';
+
 import type { UserScopeTypeRegistry } from '@nocobase/app-plugin-users/client';
-import { Departments, SuperiorEditor } from './people-editors.js';
 import {
   peopleTitle,
   type Members,
   type Leaders,
   type Superiors,
 } from '../shared/people.js';
+
+// The types are registered at startup, on every page; their editors load when a picker shows one.
+const Departments = lazy(async () => ({
+  default: (await import('./people-editors.js')).Departments,
+}));
+const SuperiorEditor = lazy(async () => ({
+  default: (await import('./people-editors.js')).SuperiorEditor,
+}));
+
 function validIds(params: unknown): params is Members {
   return (
     !!params &&

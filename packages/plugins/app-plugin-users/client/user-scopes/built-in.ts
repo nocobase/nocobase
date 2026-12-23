@@ -1,10 +1,17 @@
+import { lazy } from 'react';
+
 import { USERS_NAMESPACE } from '../namespace.js';
 import type { UserScopeTypeDefinition } from './registry.js';
-import { RoleEditor, type RoleParams } from './role-editor.js';
-import {
-  SpecificUsersEditor,
-  type SpecificUsersParams,
-} from './specific-users-editor.js';
+import type { RoleParams } from './role-editor.js';
+import type { SpecificUsersParams } from './specific-users-editor.js';
+
+// The types are registered at startup, on every page; their editors load when a picker shows one.
+const RoleEditor = lazy(async () => ({
+  default: (await import('./role-editor.js')).RoleEditor,
+}));
+const SpecificUsersEditor = lazy(async () => ({
+  default: (await import('./specific-users-editor.js')).SpecificUsersEditor,
+}));
 
 /** Specific people, chosen by name. Matches the server's built-in `users` type. */
 export const specificUsersScopeType: UserScopeTypeDefinition<SpecificUsersParams> =
