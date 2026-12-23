@@ -36,6 +36,12 @@ const viVN: LocaleResource<typeof enUS> = {
       done: 'Hoàn thành',
       open: 'Mở lại',
     },
+    discard: {
+      title: 'Bỏ thay đổi?',
+      description: 'Nội dung bạn đã nhập chưa được lưu và sẽ bị mất.',
+      keep: 'Tiếp tục chỉnh sửa',
+      confirm: 'Bỏ thay đổi',
+    },
     form: {
       help: 'Mô tả công việc và chọn người sẽ xử lý nó.',
       title: 'Tiêu đề',

@@ -37,6 +37,12 @@ const ptBR: LocaleResource<typeof enUS> = {
       done: 'Concluído',
       open: 'Reabrir',
     },
+    discard: {
+      title: 'Descartar as alterações?',
+      description: 'O que você preencheu não foi salvo e será perdido.',
+      keep: 'Continuar editando',
+      confirm: 'Descartar alterações',
+    },
     form: {
       help: 'Descreva o trabalho e escolha quem deverá cuidar dele.',
       title: 'Título',

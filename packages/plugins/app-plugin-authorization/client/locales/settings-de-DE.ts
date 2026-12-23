@@ -57,6 +57,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Details des Standardbereichs',
     resource: 'Geschäftsobjekt',
     chooseResource: 'Geschäftsobjekt auswählen',
+    scopesAfterResource:
+      'Wählen Sie ein Geschäftsobjekt, um den Datenbereich für jede Aktion festzulegen.',
     action: 'Aktion',
     scope: 'Datenbereich',
     scopes: 'Aktionen und Datenbereiche',
@@ -382,15 +384,17 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Hinzufügen',
     removeSubject: '{{name}} entfernen',
     addSubjectTitle: 'Personen hinzufügen',
-    addSubjectDescription:
-      'Wählen Sie, für wen die Regel gilt: Benutzer, Rollen oder andere Gruppen.',
+    addSubjectDescription: 'Wählen Sie eine oder mehrere Optionen: {{types}}.',
     subjectType: 'Art',
     searchSubjects: 'Suchen',
     noSubjects: 'Keine Treffer',
-    add: 'Hinzufügen',
-    addNamed: '{{name}} hinzufügen',
-    added: 'Hinzugefügt',
     required: 'Pflichtfeld',
+    coversEveryone:
+      'Gilt für alle, die sich anmelden können, auch für später hinzugefügte Personen.',
+    coversEveryoneAndOthers:
+      '„{{name}}“ umfasst bereits alle anderen Einträge, auch später hinzugefügte Personen. Die anderen bleiben in der Regel und gelten für sich, sobald Sie „{{name}}“ entfernen.',
+    coversAny:
+      'Gilt für alle, auf die mindestens einer dieser Einträge zutrifft.',
   },
   unnamedPage: 'Unbenannte Seite ({{path}})',
   keyConflict: 'Dieser Rollenschlüssel wird bereits verwendet.',
@@ -427,6 +431,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Ungespeicherte Änderungen',
   discardTitle: 'Änderungen verwerfen?',
   discardHint: 'Ihre ungespeicherten Änderungen gehen verloren.',
+  keepEditing: 'Weiter bearbeiten',
   failed: 'Anfrage fehlgeschlagen. Versuchen Sie es erneut.',
   invalidRequest:
     'Einige Werte sind ungültig. Prüfen Sie Ihre Eingaben oder Filter und versuchen Sie es erneut.',

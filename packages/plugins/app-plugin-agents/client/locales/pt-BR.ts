@@ -238,6 +238,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Padrão da ferramenta',
       off: 'Desligado',
+      none: 'Desligado',
       minimal: 'Mínimo',
       low: 'Baixo',
       medium: 'Médio',
@@ -2538,6 +2539,34 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: 'Agentes',
       updated: 'Atualizado',
       global: 'Global',
+    },
+    shipped: {
+      tag: 'Fornecida pelo aplicativo',
+      available: 'Nova versão disponível',
+      follows: 'Vem com {{app}} {{version}} e é atualizada com o aplicativo.',
+      changed:
+        'Vem com {{app}}. Foi alterada aqui e não é mais atualizada automaticamente.',
+      offerTitle: '{{app}} {{version}} traz uma nova versão desta habilidade',
+      offerDescription:
+        'Esta habilidade foi alterada aqui e por isso não foi atualizada automaticamente. Compare as duas e depois atualize ou mantenha a sua.',
+      offerRestored:
+        'Esta habilidade voltou à versão fornecida por {{app}} e por isso será atualizada na próxima vez que {{app}} iniciar. Compare as duas para atualizar agora.',
+      nameTaken:
+        'Outra habilidade agora se chama {{name}}, o nome que esta atualização restaura. Renomeie ou exclua essa habilidade e atualize novamente, ou mantenha a sua versão.',
+      compare: 'Comparar',
+      keep: 'Manter minha versão',
+      update: 'Atualizar para {{version}}',
+      compareTitle: 'Versão atual → {{app}} {{version}}',
+      compareDescription:
+        'Linhas removidas em vermelho e linhas adicionadas em verde. A versão atual permanece no histórico.',
+      updated: 'Atualizada para a versão de {{app}} {{version}}.',
+      kept: 'Sua versão foi mantida. Quando {{app}} tiver uma mais recente, ela aparecerá aqui.',
+      stale:
+        'A habilidade ou sua nova versão mudou nesse meio-tempo. Compare novamente.',
+      added: 'Adicionada com {{app}} {{version}}',
+      updatedNote: 'Atualizada com {{app}} {{version}}',
+      deleteHint:
+        'Ela vem com {{app}} e atualizações futuras não a adicionam novamente.',
     },
     versions: {
       title: 'Versões',

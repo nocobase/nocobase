@@ -242,6 +242,7 @@ const pages = {
     effort: {
       default: "Tool's default",
       off: 'Off',
+      none: 'Off',
       minimal: 'Minimal',
       low: 'Low',
       medium: 'Medium',

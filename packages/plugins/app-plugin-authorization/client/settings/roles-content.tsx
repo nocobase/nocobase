@@ -89,12 +89,20 @@ export function useRoles(
   );
   const selected =
     matchPath(`${base}/:key/edit`, location.pathname)?.params.key ?? undefined;
-  // Only the bare list opens the first role; any other child route keeps its own content.
-  const atList = Boolean(matchPath(base || '/', location.pathname));
   const first = roles[0];
   const canUpdate = useRolePermission('edit');
   const canDelete = useRolePermission('delete');
   const [action, setAction] = useState<RoleAction>();
+  // The visit that is being left for a role just created.
+  const [leaving, setLeaving] = useState<string>();
+  // It is over once the address changes: going back to the list later is a visit of its own.
+  if (leaving !== undefined && leaving !== location.key) setLeaving(undefined);
+  // Only the bare list opens the first role; any other child route keeps its own content. An open dialog holds it back,
+  // since moving on would ask to discard what is typed, and so does a new role that is about to open instead.
+  const atList =
+    !action &&
+    leaving !== location.key &&
+    Boolean(matchPath(base || '/', location.pathname));
   const [editorLocked, setEditorLocked] = useState(false);
   // The New role address opens the same dialog as the list's New role button, over the list.
   const openCreate = useCallback(() => {
@@ -108,6 +116,9 @@ export function useRoles(
     setEditorLocked,
     openCreate,
   };
+  // The dialog waits until the New role address has moved on to the list: a phone gives an open dialog a history entry
+  // at the current address, and going back to that address would open the dialog again.
+  const atCreate = Boolean(matchPath(`${base}/create`, location.pathname));
   const current = roles.find((role) => role.key === selected);
   async function saved(result: PermissionSet | null) {
     setAction(undefined);
@@ -141,6 +152,7 @@ export function useRoles(
       });
     } else if (result) {
       setSearch('');
+      setLeaving(location.key);
       await navigate(`${base}/${encodeURIComponent(result.key)}/edit`);
     } else if (action?.kind === 'delete' && selected === action.role.key) {
       request.replaceData({
@@ -163,7 +175,7 @@ export function useRoles(
     canUpdate,
     canDelete,
     editorLocked,
-    action,
+    action: atCreate ? undefined : action,
     setAction,
     saved,
     listState,

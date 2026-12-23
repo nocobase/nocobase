@@ -54,6 +54,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: '기본 범위 상세',
     resource: '업무 대상',
     chooseResource: '업무 대상 선택',
+    scopesAfterResource:
+      '업무 대상을 선택하면 기능별 데이터 범위를 설정할 수 있습니다.',
     action: '기능',
     scope: '데이터 범위',
     scopes: '기능 및 데이터 범위',
@@ -363,15 +365,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: '추가',
     removeSubject: '{{name}} 제거',
     addSubjectTitle: '대상 추가',
-    addSubjectDescription:
-      '규칙을 적용할 사용자, 역할 또는 다른 그룹을 선택하세요.',
+    addSubjectDescription: '하나 이상 선택할 수 있습니다: {{types}}.',
     subjectType: '유형',
     searchSubjects: '검색',
     noSubjects: '일치하는 항목이 없습니다',
-    add: '추가',
-    addNamed: '{{name}} 추가',
-    added: '추가됨',
     required: '필수',
+    coversEveryone:
+      '나중에 추가되는 사용자를 포함해 로그인할 수 있는 모든 사용자에게 적용됩니다.',
+    coversEveryoneAndOthers:
+      '‘{{name}}’에는 나중에 추가되는 사용자를 포함해 여기 있는 다른 대상이 이미 포함되어 있습니다. 다른 대상은 규칙에 그대로 남아 있으며, ‘{{name}}’ 항목을 제거하면 각각 따로 적용됩니다.',
+    coversAny: '이 중 하나라도 해당하는 사용자에게 적용됩니다.',
   },
   unnamedPage: '이름 없는 페이지({{path}})',
   keyConflict: '이미 사용 중인 역할 식별자입니다.',
@@ -407,6 +410,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: '저장하지 않은 변경 사항',
   discardTitle: '변경 사항을 버리시겠습니까?',
   discardHint: '저장하지 않은 변경 사항이 사라집니다.',
+  keepEditing: '계속 편집',
   failed: '요청을 처리하지 못했습니다. 다시 시도해 주세요.',
   invalidRequest:
     '올바르지 않은 값이 있습니다. 입력한 내용이나 필터를 확인한 후 다시 시도해 주세요.',

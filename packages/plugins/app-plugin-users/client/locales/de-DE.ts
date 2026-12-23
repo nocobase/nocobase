@@ -151,6 +151,8 @@ const deDE: LocaleResource<typeof enUS> = {
     disabled: 'Deaktiviert',
     discardHint: 'Nicht gespeicherte Änderungen gehen verloren.',
     discardTitle: 'Änderungen verwerfen?',
+    keepEditing: 'Weiter bearbeiten',
+    discardChanges: 'Änderungen verwerfen',
     editUser: 'Benutzer bearbeiten',
     userDetails: 'Benutzerdetails',
     close: 'Schließen',

@@ -34,6 +34,12 @@ const enUS = {
       done: 'Complete',
       open: 'Reopen',
     },
+    discard: {
+      title: 'Discard changes?',
+      description: 'What you entered has not been saved and will be lost.',
+      keep: 'Keep editing',
+      confirm: 'Discard changes',
+    },
     form: {
       help: 'Describe the work and choose who should handle it.',
       title: 'Title',

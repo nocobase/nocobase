@@ -27,6 +27,9 @@ export interface SkillVersionRecord {
   /** `ManifestEntry[]`, as stored. */
   readonly manifest: unknown;
   readonly note: string | null;
+  /** The application release the content came with; null for a version saved by people or other code. */
+  readonly appName: string | null;
+  readonly appVersion: string | null;
   readonly contentHash: string;
   readonly createdById: string | null;
   readonly createdAt: string;
@@ -182,6 +185,7 @@ export interface CurrentSkillRow extends SkillRecord {
   readonly content: string | null;
   readonly manifest: unknown;
   readonly versionCreatedById: string | null;
+  readonly versionHash: string | null;
 }
 
 /**
@@ -212,6 +216,7 @@ export async function currentSkillRows(
       'v.content',
       'v.manifest',
       'v.createdById as versionCreatedById',
+      'v.contentHash as versionHash',
     ]);
   if (ids) query = query.where('s.id', 'in', [...ids]);
   return query.orderBy('s.name').orderBy('s.id').execute<CurrentSkillRow>();

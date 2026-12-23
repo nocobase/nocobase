@@ -24,7 +24,7 @@ const samples: Readonly<Record<string, NoticeSample>> = {
   'zh-TW': {
     approval: '請假',
     title: '搬家',
-    node: '主管審批',
+    node: '主管簽核',
     comment: '已確認',
   },
   'ja-JP': {

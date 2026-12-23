@@ -147,6 +147,8 @@ const esES: LocaleResource<typeof enUS> = {
     disabled: 'Desactivado',
     discardHint: 'Se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios?',
+    keepEditing: 'Seguir editando',
+    discardChanges: 'Descartar cambios',
     editUser: 'Editar usuario',
     userDetails: 'Detalles del usuario',
     close: 'Cerrar',

@@ -29,7 +29,7 @@ function: Default access, sharing, and restrictions
   {
     "key": "data-access.subjects-load-more",
     "title": "An administrator applies a data rule to someone beyond the first 20 people",
-    "expected": "With more than 20 users, Add in a sharing or restriction rule's Shared with or Applies to dialog lists 20 people with Load more (20 of N) at the bottom of the list; loading more appends further people, a search starts again from the first page, and the added person appears as a chip in the rule."
+    "expected": "With more than 20 users, clicking anywhere in a sharing or restriction rule's Shared with or Applies to box opens a list in place, without a second dialog, that shows 20 people with Load more (20 of N) at the bottom; loading more appends further people, a search starts again from the first page, and every picked person appears at once as a chip with their name."
   },
   {
     "key": "data-rules.required-marks-create",
@@ -155,6 +155,16 @@ function: Default access, sharing, and restrictions
     "title": "An administrator retries a rule change after losing the response",
     "expected": "Retrying a sharing or restriction rule submission with the same operation key returns the original result without applying the change again.",
     "permission": true
+  },
+  {
+    "key": "data-access.subjects-coverage",
+    "title": "An administrator applies a rule to everyone and to one person",
+    "expected": "All signed-in users is listed above the people and can be picked together with them. With both picked, the line under the box says that All signed-in users already covers the others, including people added later, and that the others stay in the rule and take effect on their own once it is removed; removing it leaves the rule applying to the remaining person only."
+  },
+  {
+    "key": "data-access.scope-after-object",
+    "title": "An administrator starts a rule before choosing a business object",
+    "expected": "Until a business object is chosen, the drawer shows one plain line saying that choosing one lets the data scope of each operation be set; the operations and their scopes appear after choosing."
   }
 ]
 ```

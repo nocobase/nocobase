@@ -178,9 +178,13 @@ it('asks before discarding a changed phone', async () => {
   await waitFor(() => expect(phone).toHaveValue('+1 555 0100'));
   await user.type(phone, '9');
   await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+  const question = await screen.findByRole('alertdialog', {
+    name: enUS.management.discardTitle,
+  });
+  // Each answer says what it does, not "Cancel" and "Confirm".
   expect(
-    await screen.findByRole('alertdialog', {
-      name: enUS.management.discardTitle,
-    }),
-  ).toBeVisible();
+    within(question)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual([enUS.management.keepEditing, enUS.management.discardChanges]);
 });

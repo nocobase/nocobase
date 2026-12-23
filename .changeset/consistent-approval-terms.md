@@ -2,4 +2,4 @@
 "@nocobase/app-plugin-approvals": patch
 ---
 
-Use consistent Traditional Chinese terms for approvals, decisions and notifications.
+Align Traditional Chinese sequential approval and request labels, and clarify the French status for requests returned for changes.

@@ -235,20 +235,6 @@ export function RuntimesContent({
     setToolFilter(ALL);
   };
 
-  const addButton = (compact = false) => (
-    <Button
-      className={compact ? PHONE_ICON : undefined}
-      aria-label={compact ? t('runtimes.add') : undefined}
-      nativeButton={false}
-      render={<Link to='connect' />}
-    >
-      <PlusIcon data-icon='inline-start' />
-      <span className={compact ? 'max-sm:sr-only' : undefined}>
-        {t('runtimes.add')}
-      </span>
-    </Button>
-  );
-
   let content: ReactElement;
   if (runners.isError && !runners.data)
     content = (
@@ -265,7 +251,6 @@ export function RuntimesContent({
         icon={<MonitorIcon />}
         title={t('runtimes.emptyTitle')}
         description={t('runtimes.emptyDescription')}
-        action={addButton(false)}
       />
     );
   else {
@@ -454,7 +439,15 @@ export function RuntimesContent({
     <Layout
       actions={
         <>
-          {runners.data && runners.data.length > 0 ? addButton(true) : null}
+          <Button
+            className={PHONE_ICON}
+            aria-label={t('runtimes.add')}
+            nativeButton={false}
+            render={<Link to='connect' />}
+          >
+            <PlusIcon data-icon='inline-start' />
+            <span className='max-sm:sr-only'>{t('runtimes.add')}</span>
+          </Button>
           <RefreshButton
             refreshing={runners.isFetching}
             onRefresh={() => runners.refetch()}

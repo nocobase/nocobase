@@ -13,7 +13,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     applicant: '申請人',
     initiators: '可發起人：',
     ccTo: '副本給',
-    approvers: '審批人',
+    approvers: '簽核人',
     handlers: '辦理人',
     end: '結束',
     emptyBranch: '此分支無需處理',
@@ -23,7 +23,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
   },
   nodeTypes: {
     start: '發起',
-    approve: '審批',
+    approve: '簽核',
     handle: '辦理',
     branch: '條件',
     cc: '副本',
@@ -47,7 +47,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
   modes: {
     any: '任一人',
     all: '所有人',
-    seq: '依序全員同意',
+    seq: '依序全員核准',
   },
   tags: {
     draft: '可存草稿',
@@ -70,12 +70,12 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     recipients: '收件者',
     channels: '管道',
     customized:
-      '此版本在 notifications.json 或關卡上設定了自己的管道，安裝審批專業版後生效；在此之前使用下列管道。',
+      '此版本在 notifications.json 或關卡上設定了自己的管道，安裝簽核專業版後生效；在此之前使用下列管道。',
     events: {
       todo: '有待處理的任務',
       cc: '收到副本',
-      approved: '已通過',
-      rejected: '已拒絕',
+      approved: '已核准',
+      rejected: '已駁回',
       returned: '已退回',
     },
     eventRecipients: {

@@ -203,7 +203,6 @@ export async function buildApp(options: {
           esbuild: true,
           oracledb: true,
           'better-sqlite3': false,
-          'tesseract.js': false,
           ...(workspace.allowBuilds as Record<string, boolean> | undefined),
         },
       }),

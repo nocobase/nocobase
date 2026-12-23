@@ -13,7 +13,7 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
@@ -260,6 +260,11 @@ function: Roles and permission inspection
     "key": "roles.validation-language",
     "title": "An administrator corrects an invalid data rule in the interface language",
     "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
+  },
+  {
+    "key": "roles.dialog-discard",
+    "title": "An administrator closes the role dialog with something typed",
+    "expected": "After a name or key is changed in New role, Rename or Duplicate, Escape, Cancel and the close button ask Discard changes? with Keep editing and Discard changes; Keep editing leaves the input as typed. An untouched dialog closes without asking."
   }
 ]
 ```

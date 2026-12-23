@@ -236,6 +236,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     effort: {
       default: 'ツールの既定',
       off: 'オフ',
+      none: 'オフ',
       minimal: '最小',
       low: '低',
       medium: '中',
@@ -2492,6 +2493,35 @@ const jaJP: LocaleResource<typeof enUS> = {
       agents: 'エージェント',
       updated: '更新日時',
       global: '全体',
+    },
+    shipped: {
+      tag: 'アプリ付属',
+      available: '新しいバージョンがあります',
+      follows: '{{app}} {{version}} に付属し、アプリと一緒に更新されます。',
+      changed:
+        '{{app}} に付属するスキルです。ここで変更されたため、自動では更新されません。',
+      offerTitle:
+        '{{app}} {{version}} にこのスキルの新しいバージョンがあります',
+      offerDescription:
+        'このスキルはここで変更されているため、自動更新されませんでした。比較してから、更新するか現在のバージョンを維持するかを選べます。',
+      offerRestored:
+        'このスキルは {{app}} 付属のバージョンに戻っているため、次に {{app}} が起動したときに自動更新されます。比較して今すぐ更新することもできます。',
+      nameTaken:
+        '更新すると名前が {{name}} に戻りますが、別のスキルがすでにこの名前を使っています。そのスキルの名前を変更するか削除してから更新するか、自分のバージョンを維持してください。',
+      compare: '比較',
+      keep: '自分のバージョンを維持',
+      update: '{{version}} に更新',
+      compareTitle: '現在のバージョン → {{app}} {{version}}',
+      compareDescription:
+        '更新で削除される行は赤、追加される行は緑で表示します。現在のバージョンは履歴に残ります。',
+      updated: '{{app}} {{version}} 付属のバージョンに更新しました。',
+      kept: '自分のバージョンを維持しました。{{app}} に新しいバージョンが出ると、ここに表示されます。',
+      stale:
+        'スキルまたは新しいバージョンが変更されました。もう一度比較してください。',
+      added: '{{app}} {{version}} で追加',
+      updatedNote: '{{app}} {{version}} で更新',
+      deleteHint:
+        '{{app}} に付属するスキルで、削除後はアプリを更新しても再追加されません。',
     },
     versions: {
       title: 'バージョン',

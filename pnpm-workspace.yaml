@@ -139,9 +139,6 @@ catalog:
   yaml: ^2.9.0
   zod: ^4.6.6
 
-# Which dependencies may run install scripts: true compiles a native addon, false skips a script
-# nothing here needs. tesseract.js arrives through officeparser and its postinstall only prints a
-# donation notice. A package left out entirely stops the install with ERR_PNPM_IGNORED_BUILDS.
 overrides:
   'launch-editor@>=2 <2.14.2': 2.14.2
   'shell-quote@>=1 <1.11.0': 1.11.0
@@ -166,8 +163,6 @@ overrides:
   'wsl-utils@>=1.0.0 <1.0.1': 1.0.1
   # GHSA-xcx6-jx8p-x3h5; remove when tedious / unstorage requires @azure/identity >= 4.14.1, which supports patched MSAL 7 without forcing its old MSAL 5 contract.
   '@azure/identity@>=4.0.0 <4.14.1': ^4.14.1
-  # GHSA-hq66-cqwq-w95j; remove when officeparser requires pdfjs-dist >= 6.2.108. Its PDF and worker APIs are covered by extraction tests.
-  'pdfjs-dist@>=5.0.0 <6.2.108': ^6.2.108
   # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-mqg3-3v4r-cm32; remove when the AI SDK and remaining v7 consumers require undici >= 7.30.4.
   'undici@>=7.0.0 <7.30.4': ^7.30.4
   # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-vp8m-p9jh-q5pm, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-mqg3-3v4r-cm32; remove when jsdom requires undici >= 8.14.1.
@@ -198,7 +193,6 @@ allowBuilds:
   better-sqlite3: false
   oracledb: true
   esbuild: true
-  tesseract.js: false
   '@parcel/watcher': false
   '@biomejs/biome': true
   '@swc/core': true

@@ -26,7 +26,7 @@ export interface DesignerHeaderLayoutProps {
   readonly title: ReactNode;
   /** Beside the title: the version, and what the page lets this person do. */
   readonly badges?: ReactNode;
-  /** Under the title, such as the category. */
+  /** Under the title, such as the category. Without it the title is centered on the icon. */
   readonly meta?: ReactNode;
   readonly actions?: ReactNode;
 }
@@ -39,16 +39,23 @@ export function DesignerHeaderLayout({
   actions,
 }: DesignerHeaderLayoutProps): ReactElement {
   return (
-    <header className='flex flex-wrap items-start gap-x-4 gap-y-3'>
+    <header
+      className={cn(
+        'flex flex-wrap gap-x-4 gap-y-3',
+        meta ? 'items-start' : 'items-center',
+      )}
+    >
       {icon}
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-center gap-2'>
           {title}
           {badges}
         </div>
-        <div className='mt-1 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
-          {meta}
-        </div>
+        {meta ? (
+          <div className='mt-1 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground'>
+            {meta}
+          </div>
+        ) : null}
       </div>
       {actions ? (
         <div className='flex flex-wrap items-center justify-end gap-2 max-md:w-full'>

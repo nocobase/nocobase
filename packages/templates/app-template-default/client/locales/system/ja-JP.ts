@@ -176,6 +176,7 @@ const systemJaJP: SystemResource = {
   'routeOverlay.keepEditing': '編集を続ける',
   'routeOverlay.discard': '破棄',
   'status.deniedDescription': '「{{label}}」を表示する権限がありません。',
+  'status.deniedPage': 'このページを表示する権限がありません。',
   'status.routeFailedDescription':
     '{{packageName}} のルート「{{label}}」を読み込めませんでした。',
   shell: {

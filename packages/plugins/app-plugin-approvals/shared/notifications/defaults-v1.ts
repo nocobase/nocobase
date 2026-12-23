@@ -25,8 +25,8 @@ export const titlesV1 = {
   'zh-TW': {
     todo: '{{approval.name}}：「{{document.title}}」待您處理',
     cc: '{{approval.name}}：「{{document.title}}」以副本傳送給您',
-    approved: '您的{{approval.name}}「{{document.title}}」已通過',
-    rejected: '您的{{approval.name}}「{{document.title}}」已拒絕',
+    approved: '您的{{approval.name}}「{{document.title}}」已核准',
+    rejected: '您的{{approval.name}}「{{document.title}}」已駁回',
     returned: '您的{{approval.name}}「{{document.title}}」已退回給您',
 
     terminated: '您的{{approval.name}}「{{document.title}}」已終止',
@@ -169,9 +169,9 @@ export const bodiesV1: Readonly<
     todo: '「{{document.title}}」目前在「{{node.name}}」關卡，請儘快檢視並處理。',
     cc: '「{{document.title}}」在「{{node.name}}」關卡以副本傳送給您，請參閱。',
     approved:
-      '您提交的{{approval.name}}「{{document.title}}」已全部通過，可前往檢視詳細資料。',
+      '您提交的{{approval.name}}「{{document.title}}」已全部核准，可前往檢視詳細資料。',
     rejected:
-      '您提交的{{approval.name}}「{{document.title}}」已被拒絕，請檢視審批意見與詳細資料。',
+      '您提交的{{approval.name}}「{{document.title}}」已被駁回，請檢視簽核意見與詳細資料。',
     returned:
       '您提交的{{approval.name}}「{{document.title}}」已被退回，請檢視意見並修改後重新提交。',
 

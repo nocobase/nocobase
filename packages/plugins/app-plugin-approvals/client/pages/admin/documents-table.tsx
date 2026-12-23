@@ -121,13 +121,10 @@ interface View {
 
 export function DocumentsTable({
   approvalKey: fixedKey,
-  defaultVersionNo,
   actions,
 }: {
   /** Set on an approval's documents tab: the approval filter is fixed and the version filter always shows. */
   approvalKey?: string;
-  /** The version filter until another is chosen, such as the version a page shows; "All" is then kept in the link. */
-  defaultVersionNo?: number;
   /** Ends the toolbar on a desktop, such as "open in documents management". */
   actions?: ReactNode;
 }): ReactElement {
@@ -147,10 +144,7 @@ export function DocumentsTable({
     sort:
       requestedSort && sorts.includes(requestedSort) ? requestedSort : sorts[0],
     approvalKey: fixedKey ?? search.get('approval') ?? '',
-    versionNo:
-      search.get('docVersion') === ALL
-        ? undefined
-        : Number(search.get('docVersion')) || defaultVersionNo,
+    versionNo: Number(search.get('docVersion')) || undefined,
     q: search.get('q') ?? '',
     page: mobile ? 1 : Math.max(1, Number(search.get('page')) || 1),
     fixed: fixedKey !== undefined,
@@ -163,9 +157,6 @@ export function DocumentsTable({
     for (const [name, value] of Object.entries(next))
       if (value) params.set(name, value);
       else params.delete(name);
-    // Without a version in the link the default one applies, so "All" has to be written down.
-    if ('docVersion' in next && !next.docVersion && defaultVersionNo)
-      params.set('docVersion', ALL);
     if (!('page' in next)) params.delete('page');
     setSearch(params, { replace: true });
   };
@@ -960,11 +951,18 @@ function DocumentList({
                     </span>
                     <StatusBadge status={document.status} />
                   </span>
-                  <span className='truncate text-xs text-muted-foreground'>
-                    {subline(t, document, {
-                      approval: !view.fixed,
-                      applicant: true,
-                    })}
+                  <span className='flex items-center gap-2 text-xs text-muted-foreground'>
+                    <span className='min-w-0 flex-1 truncate'>
+                      {subline(t, document, {
+                        approval: !view.fixed,
+                        applicant: true,
+                      })}
+                    </span>
+                    {document.versionNo ? (
+                      <span className='shrink-0 tabular-nums'>
+                        V{document.versionNo}
+                      </span>
+                    ) : null}
                   </span>
                   <span className='flex items-center gap-2 text-xs'>
                     {live ? (

@@ -23,6 +23,7 @@ import {
 } from '@nocobase/app-server/config';
 import { DatabaseProvider } from '@nocobase/app-server/database';
 import { databaseManagerToken } from '@nocobase/db';
+import { I18nProvider, i18nHttpMiddleware } from '@nocobase/app-server/i18n';
 import { IdGeneratorProvider } from '@nocobase/app-server/id-generator';
 import {
   defineServerPlugin,
@@ -43,13 +44,18 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint } from 'better-auth/api';
+import { genericOAuth } from 'better-auth/plugins';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authenticatorAdministrationToken } from '../../authenticators/administration.js';
 import { defineAuthenticatorVariant } from '../../authenticators/conflicts.js';
-import type { AuthenticatorEntry } from '../../authenticators/types.js';
+import type {
+  AuthenticatorEntry,
+  AuthenticatorType,
+} from '../../authenticators/types.js';
 import { defineAuthConfig } from '../../config.js';
 import authentication from '../../plugin.js';
+import { serverText } from '../../request-text.js';
 import { authenticationSettingsServiceToken } from '../../settings-service.js';
 import {
   authenticationSettingsAccessToken,
@@ -95,10 +101,37 @@ const unusable = (): BetterAuthPlugin => ({
   },
 });
 
-/** Another plugin's authenticator type, registered at boot wherever the plugin stands in the application's list. */
+/** Two providers under one entry, of which the sign-in page shows the first under the type's translated name. */
+interface AcmeEntry extends AuthenticatorEntry {
+  readonly clientId: string;
+}
+const acme: AuthenticatorType<AcmeEntry> = {
+  type: 'acme',
+  label: serverText('authenticators.types.oidc'),
+  build: ({ clientId }, { name }) => {
+    const provider = (providerId: string, title: string) => ({
+      providerId,
+      name: title,
+      clientId,
+      clientSecret: 'acme-secret',
+      authorizationUrl: 'https://acme.example.com/authorize',
+      tokenUrl: 'https://acme.example.com/token',
+    });
+    return {
+      plugins: [
+        genericOAuth({ config: [provider(`${name}-partners`, 'Partners')] }),
+      ],
+      oauth: provider(name, 'Acme'),
+      publicSignIn: { provider: name },
+    };
+  },
+};
+
+/** Another plugin's authenticator types, registered at boot wherever the plugin stands in the application's list. */
 class PingProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name = PING;
   private release?: () => void;
+  private releaseAcme?: () => void;
 
   public override boot(): Promise<void> {
     // Whoever builds Better Auth first must not decide which authenticators it gets.
@@ -109,6 +142,9 @@ class PingProvider extends ServiceProvider<AppPluginApplication> {
         type: 'ping',
         build: ({ refused }) => ({ plugins: [refused ? unusable() : ping()] }),
       });
+    this.releaseAcme = this.app.container
+      .resolve(authenticatorTypesToken)
+      .register(acme);
     return Promise.resolve();
   }
 
@@ -118,6 +154,7 @@ class PingProvider extends ServiceProvider<AppPluginApplication> {
 
   public override shutdown(): Promise<void> {
     this.unregister();
+    this.releaseAcme?.();
     return Promise.resolve();
   }
 }
@@ -146,6 +183,11 @@ function testPlugins(directory: string) {
         defineAuthenticatorVariant({
           type: 'ping',
           fields: { refused: { type: 'boolean', writable: true } },
+        }),
+        defineAuthenticatorVariant({
+          type: 'acme',
+          multiple: true,
+          fields: { clientId: { type: 'string', writable: true } },
         }),
       ],
       serviceProviders: [PingProvider],
@@ -295,6 +337,13 @@ describe('authenticators of a running application', () => {
     app.addServiceProvider(DatabaseProvider);
     app.addServiceProvider(CachingProvider);
     app.addServiceProvider(IdGeneratorProvider);
+    app.addServiceProvider(I18nProvider);
+    app.addHttpMiddleware(i18nHttpMiddleware);
+    // An application offers the languages its own translations are in.
+    app.addApplicationLocales({
+      'en-US': () => Promise.resolve({ default: {} }),
+      'zh-CN': () => Promise.resolve({ default: {} }),
+    });
     const resolved = resolveAppServerPlugins(
       directory,
       defineServerPlugins(plugins),
@@ -975,6 +1024,8 @@ describe('authenticators of a running application', () => {
         id: 'staff',
         name: 'Staff sign-in',
         type: 'oidc',
+        label: 'Staff sign-in',
+        authenticatorType: 'oidc',
       });
       expect(linkable.meta.authenticators).toContainEqual({
         name: 'staff',
@@ -1001,6 +1052,48 @@ describe('authenticators of a running application', () => {
       expect(await whoIs(again.cookie)).toBe('grace@example.com');
       expect((await list()).entries.staff.linkedAccountCount).toBe(1);
     });
+
+    it.each([
+      ['en-US', 'Single sign-on (OIDC)'],
+      ['zh-CN', '单点登录（OIDC）'],
+    ])(
+      'names a provider in %s as the sign-in page does, and tells its authenticator type',
+      async (locale, label) => {
+        await save({ 'acme-cn': { type: 'acme', clientId: 'acme-id' } });
+        const read = async (pathname: string) =>
+          (
+            (await (
+              await first.app.fetch(
+                new Request(`${ORIGIN}/api/authentication/${pathname}`, {
+                  headers: { cookie, 'accept-language': locale },
+                }),
+              )
+            ).json()) as { data: unknown[] }
+          ).data;
+        expect(await read('signIn')).toContainEqual({
+          name: 'acme-cn',
+          type: 'acme',
+          provider: 'acme-cn',
+          label,
+          mode: 'button',
+        });
+        const providers = await read('providers');
+        expect(providers).toContainEqual({
+          id: 'acme-cn',
+          name: 'Acme',
+          type: 'oidc',
+          label,
+          authenticatorType: 'acme',
+        });
+        // The sign-in page has no entry of this name, so the provider keeps its own.
+        expect(providers).toContainEqual({
+          id: 'acme-cn-partners',
+          name: 'Partners',
+          type: 'oidc',
+          authenticatorType: 'acme',
+        });
+      },
+    );
 
     it('links what a signed-in person asks for, and never merges by email', async () => {
       const merged = await roundTrip({ sub: 'intruder', email: ADA.email });

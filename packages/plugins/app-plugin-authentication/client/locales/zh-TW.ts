@@ -444,7 +444,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     signIn: {
       failed: '登入失敗，請重試。',
       notLinked:
-        '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全性」中綁定。',
+        '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全」中綁定。',
       signUpDisabled: '這個帳號沒有對應的使用者，請聯絡管理員開通。',
       cancelled: '已取消登入。',
     },

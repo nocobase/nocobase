@@ -234,6 +234,7 @@ const viVN: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Mặc định của công cụ',
       off: 'Tắt',
+      none: 'Tắt',
       minimal: 'Tối thiểu',
       low: 'Thấp',
       medium: 'Vừa',
@@ -2459,6 +2460,33 @@ const viVN: LocaleResource<typeof enUS> = {
       agents: 'Tác nhân',
       updated: 'Đã cập nhật',
       global: 'Toàn cục',
+    },
+    shipped: {
+      tag: 'Có sẵn trong ứng dụng',
+      available: 'Có phiên bản mới',
+      follows: 'Đi kèm {{app}} {{version}} và được cập nhật cùng ứng dụng.',
+      changed:
+        'Đi kèm {{app}}. Kỹ năng đã được sửa tại đây nên không còn tự động cập nhật.',
+      offerTitle: '{{app}} {{version}} có phiên bản mới của kỹ năng này',
+      offerDescription:
+        'Kỹ năng này đã được sửa tại đây nên không được tự động cập nhật. Hãy so sánh rồi cập nhật hoặc giữ phiên bản của bạn.',
+      offerRestored:
+        'Kỹ năng này đã trở lại phiên bản đi kèm {{app}} nên sẽ được cập nhật vào lần khởi động tiếp theo của {{app}}. Hãy so sánh để cập nhật ngay.',
+      nameTaken:
+        'Một kỹ năng khác hiện có tên {{name}}, đúng tên mà bản cập nhật này khôi phục. Hãy đổi tên hoặc xóa kỹ năng đó rồi cập nhật lại, hoặc giữ phiên bản của bạn.',
+      compare: 'So sánh',
+      keep: 'Giữ phiên bản của tôi',
+      update: 'Cập nhật lên {{version}}',
+      compareTitle: 'Phiên bản hiện tại → {{app}} {{version}}',
+      compareDescription:
+        'Dòng bị xóa có màu đỏ, dòng được thêm có màu xanh. Phiên bản hiện tại vẫn nằm trong lịch sử.',
+      updated: 'Đã cập nhật lên phiên bản của {{app}} {{version}}.',
+      kept: 'Đã giữ phiên bản của bạn. Khi {{app}} có phiên bản mới hơn, thông báo sẽ hiện ở đây.',
+      stale: 'Kỹ năng hoặc phiên bản mới vừa thay đổi. Hãy so sánh lại.',
+      added: 'Được thêm cùng {{app}} {{version}}',
+      updatedNote: 'Được cập nhật cùng {{app}} {{version}}',
+      deleteHint:
+        'Kỹ năng đi kèm {{app}} và các bản cập nhật sau sẽ không thêm lại.',
     },
     versions: {
       title: 'Phiên bản',

@@ -86,6 +86,30 @@ const run = (jobName: string) => ({
 });
 
 describe('BackendScheduleExecutor', () => {
+  it('grants temporary rule access after writes and before any backend consumes', async () => {
+    const { backend, executor: schedules } = executor();
+    let lateRemove: (() => Promise<boolean>) | undefined;
+    schedules.configure('test', 'custom', {
+      onBeforeWrite: async () => ({ enabled: true }),
+      onEvent: async () => {},
+      async onScopeReady(_scope, _names, context) {
+        expect(backend.calls).toEqual(['open', 'write:current']);
+        expect(context!.hasHandler('current')).toBe(true);
+        const list = vi.spyOn(backend, 'list');
+        await context!.listRules(10, 19);
+        expect(list).toHaveBeenCalledWith(10, 19);
+        lateRemove = () => context!.removeRule('old');
+        await lateRemove();
+        expect(backend.consume).not.toHaveBeenCalled();
+      },
+    });
+    await schedules.addJob(job('current'));
+    await schedules.setup();
+    expect(backend.consume).toHaveBeenCalledOnce();
+    expect(lateRemove).toThrow('expired');
+    await schedules.shutdown();
+  });
+
   it('registers jobs added before setup and writes them before consuming', async () => {
     const { backend, executor: subject } = executor();
 

@@ -130,6 +130,8 @@ const zhCN: UsersResource = {
     disabled: '已禁用',
     discardHint: '未保存的更改将丢失。',
     discardTitle: '放弃未保存的更改？',
+    keepEditing: '继续编辑',
+    discardChanges: '放弃更改',
     editUser: '编辑用户',
     userDetails: '用户详情',
     close: '关闭',

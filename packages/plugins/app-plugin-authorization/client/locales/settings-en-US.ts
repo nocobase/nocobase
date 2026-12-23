@@ -21,7 +21,7 @@ const settings = {
   wideRoleDefault:
     'Default access adds all records for this action. A narrower role scope cannot reduce access.',
   dataRulesDescription:
-    'Default access, role scopes and sharing combine, then restricted records are excluded. Operations still need their own permissions.',
+    'People still need permission for each operation. Records allowed by default access, role scopes and sharing rules are combined, then those that restriction rules exclude are removed.',
   noDataRules: 'No data rules are installed in this application.',
   listChanged: 'The list has changed. Please retry.',
   defaultAccess: {
@@ -51,6 +51,8 @@ const settings = {
     edit: 'Default scope details',
     resource: 'Business object',
     chooseResource: 'Choose a business object',
+    scopesAfterResource:
+      'Choose a business object to set the data scope of each operation.',
     action: 'Operation',
     scope: 'Data scope',
     scopes: 'Operations & data scopes',
@@ -354,15 +356,16 @@ const settings = {
     addSubject: 'Add',
     removeSubject: 'Remove {{name}}',
     addSubjectTitle: 'Add people',
-    addSubjectDescription:
-      'Choose who the rule applies to: a user, a role, or another kind of group.',
+    addSubjectDescription: 'Choose one or more: {{types}}.',
     subjectType: 'Kind',
     searchSubjects: 'Search',
     noSubjects: 'Nothing matches.',
-    add: 'Add',
-    addNamed: 'Add {{name}}',
-    added: 'Added',
     required: 'Required',
+    coversEveryone:
+      'Covers everyone who can sign in, including people added later.',
+    coversEveryoneAndOthers:
+      '“{{name}}” already covers everyone else listed here, including people added later. The others stay in the rule and take effect on their own once you remove “{{name}}”.',
+    coversAny: 'Applies to anyone who matches at least one of these.',
   },
   unnamedPage: 'Unnamed page ({{path}})',
   keyConflict: 'This role key is already in use.',
@@ -398,6 +401,7 @@ const settings = {
   unsaved: 'Unsaved changes',
   discardTitle: 'Discard changes?',
   discardHint: 'Your unsaved changes will be lost.',
+  keepEditing: 'Keep editing',
   failed: 'Unable to complete the request. Try again.',
   invalidRequest:
     'Some values are invalid. Check your input or filters and try again.',

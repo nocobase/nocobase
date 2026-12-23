@@ -115,6 +115,7 @@ export function skill(id: string, overrides: Partial<Skill> = {}): Skill {
     updatedById: 'u1',
     createdAt: AT,
     updatedAt: AT,
+    shipped: null,
     ...overrides,
   };
 }
