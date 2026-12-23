@@ -663,6 +663,34 @@ describe('engine', () => {
     expect(await h.status(late)).toBe('running');
   });
 
+  it('resolves role assignees using changes in the current transaction', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('review', { type: 'role', params: { roles: ['office'] } }),
+        ],
+      }),
+    );
+    const model = await h.engine.startable('purchase', USERS.lin);
+    const node = model.places.get('review')!.node;
+    if (node.type !== 'approve') throw new Error('Expected approval');
+    const db = h.testDatabase.connection;
+    expect(
+      await h.engine.kernel.resolveAssignees(db, model, node, {}, USERS.lin),
+    ).toEqual([USERS.off1, USERS.off2]);
+    await db.transaction(async (tx) => {
+      await tx
+        .repository('user')
+        .updateMany({
+          filter: { id: USERS.off1 },
+          values: { disabledAt: new Date() },
+        });
+      expect(
+        await h.engine.kernel.resolveAssignees(tx, model, node, {}, USERS.lin),
+      ).toEqual([USERS.off2]);
+    });
+  });
+
   it('resolves the applicant and honors the explicit fail policy without extensions', async () => {
     await h.install(
       flowPackage({

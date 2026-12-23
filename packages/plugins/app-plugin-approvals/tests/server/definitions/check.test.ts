@@ -1,6 +1,7 @@
 // flow-json.md section 6: check.schema, check.semantic, check.example; env.md section 9: env.flowjson.
 import { describe, expect, it } from 'vitest';
 
+import { withStoredPeople } from '../../../server/definitions/env.js';
 import { hasErrors } from '../../../shared/definition/problems.js';
 import { checkApprovalPackage } from '../../../server/definitions/check.js';
 import {
@@ -811,6 +812,20 @@ describe('check.semantic', () => {
         check: 22,
         path: '/nodes/g1/users',
       }),
+    ]);
+  });
+
+  it('identifies missing extension lists without blaming initiators or assignees', () => {
+    const problems = withStoredPeople(
+      [],
+      [
+        { node: 'start', field: 'reviewers' },
+        { node: 'fin', field: 'observers' },
+      ],
+    );
+    expect(problems.map((problem) => problem.message)).toEqual([
+      'start.reviewers is empty',
+      'nodes.fin.observers is empty',
     ]);
   });
 

@@ -23,6 +23,8 @@ export interface AssigneeResolver<T = unknown> {
     params: T,
     context: {
       people: ApprovalPeopleDirectory;
+      /** Reuse this connection for any additional reads inside a transaction. */
+      db?: import('@nocobase/db').DatabaseConnection;
       nodeKey: string;
       initiatorId: string;
       scope: readonly UserScopeCondition[];

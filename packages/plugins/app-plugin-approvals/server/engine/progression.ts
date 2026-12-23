@@ -721,7 +721,13 @@ export class Progression {
     values: Readonly<Record<string, unknown>>,
     initiatorId: string,
   ): Promise<string[]> {
-    const people = await this.ctx.data.snapshot(model, initiatorId, [], node);
+    const people = await this.ctx.data.snapshot(
+      model,
+      initiatorId,
+      [],
+      node,
+      db,
+    );
     const plan = people.plans?.get(node.key);
     if (!plan) return this.limit(this.assigneesOf(people, node));
     return (

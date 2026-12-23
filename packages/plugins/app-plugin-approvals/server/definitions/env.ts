@@ -382,9 +382,11 @@ export function withStoredPeople(
       message:
         field === 'scope'
           ? `No user scope is configured for "${node}".`
-          : node === 'start'
-            ? `Nobody is set as start.${field}: start.initiators names specific people.`
-            : `Nobody is set as nodes.${node}.${field}: the node is assigned to specific people.`,
+          : field !== 'users'
+            ? `${node === 'start' ? 'start' : 'nodes.' + node}.${field} is empty`
+            : node === 'start'
+              ? `Nobody is set as start.${field}: start.initiators names specific people.`
+              : `Nobody is set as nodes.${node}.${field}: the node is assigned to specific people.`,
       params: { node, field },
     })),
   ];

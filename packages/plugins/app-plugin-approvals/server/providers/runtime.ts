@@ -557,15 +557,21 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
     this.directory = createPeopleDirectory({
       connection: () => database.connection(),
       scopes: container.resolve(userScopeServiceToken),
-      resolveScope: (conditions, subjectId) =>
+      resolveScope: (conditions, subjectId, _nodeKey, connection) =>
         container
           .resolve(userScopeServiceToken)
-          .resolve(conditions, { ...(subjectId ? { subjectId } : {}) }),
-      roleMembers: async (role) => {
+          .resolve(conditions, {
+            ...(subjectId ? { subjectId } : {}),
+            ...(connection ? { connection } : {}),
+          }),
+      roleMembers: async (role, connection) => {
         if (!container.has(authorizationToken)) return [];
-        const assignments = await container
-          .resolve(authorizationToken)
-          .permissionSets.listAssignments(role);
+        const { permissionSets } = container.resolve(authorizationToken);
+        const assignments = await (
+          connection
+            ? permissionSets.withTransaction(connection)
+            : permissionSets
+        ).listAssignments(role);
         return assignments
           .filter((assignment) => assignment.subject.type === 'user')
           .map((assignment) => assignment.subject.id);
