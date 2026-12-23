@@ -7,8 +7,8 @@ import {
 } from '../../../client/index.js';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Routes, Route } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { Routes, Route, useNavigate } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import {
   appNamespaces,
@@ -20,6 +20,8 @@ import RolesPage from '../../../client/settings/roles.js';
 import RoleCreate from '../../../client/settings/role-create.js';
 import RoleForm from '../../../client/settings/role-form.js';
 import enUS from '../../../client/locales/en-US.js';
+
+afterEach(() => vi.unstubAllGlobals());
 
 const words = enUS.settings;
 const editor = words.permissionEditor;
@@ -152,18 +154,31 @@ function api(roles: PermissionSet[]) {
   );
 }
 
+/** Stands in for the browser's back button. */
+function GoBack(): ReactElement {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => void navigate(-1)}>
+      Go back
+    </button>
+  );
+}
+
 function mount(
   route: string,
   calls: ReturnType<typeof api>,
   create: ReactElement = <RoleCreate />,
 ) {
   return renderWithApp(
-    <Routes>
-      <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={create} />
-        <Route path=':key/edit' element={<RoleForm />} />
-      </Route>
-    </Routes>,
+    <>
+      <Routes>
+        <Route path='/settings/roles' element={<RolesPage />}>
+          <Route path='create' element={create} />
+          <Route path=':key/edit' element={<RoleForm />} />
+        </Route>
+      </Routes>
+      <GoBack />
+    </>,
     {
       route,
       namespaces,
@@ -411,9 +426,21 @@ it.each([
   expect(await screen.findByRole('heading', { name: 'Sales' })).toBeVisible();
 });
 
-it.each(['create', 'discard'])(
-  'keeps what is typed at the New role address while the list still loads, then follows %s',
-  async (way) => {
+it.each([
+  ['create', 1440],
+  ['create', 390],
+  ['discard', 1440],
+])(
+  'keeps what is typed at the New role address while the list still loads, then follows %s at width %i',
+  async (way, width) => {
+    // On a phone an open dialog has a history entry of its own, for the back button to close it.
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal(
+      'navigator',
+      Object.create(window.navigator, {
+        userActivation: { value: { isActive: true } },
+      }),
+    );
     const user = userEvent.setup();
     const answer = api([{ key: 'sales', title: 'Sales', grants: [] }]);
     let release = (): void => undefined;
@@ -463,6 +490,14 @@ it.each(['create', 'discard'])(
         name: way === 'create' ? 'Staff' : 'Sales',
       }),
     ).toBeVisible();
+    if (way === 'create') {
+      // Going back to the bare list is a new visit, so it opens its first role again.
+      await user.click(screen.getByRole('button', { name: 'Go back' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Sales' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
   },
 );
 
