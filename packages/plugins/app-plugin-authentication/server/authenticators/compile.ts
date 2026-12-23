@@ -300,13 +300,25 @@ export function describeFailure(
   error: unknown,
   entry: Readonly<Record<string, unknown>>,
 ): string {
-  let message = error instanceof Error ? error.message : String(error);
+  let message = messageOf(error);
   for (const secret of secretsOf(entry).sort((a, b) => b.length - a.length))
     message = message.replaceAll(secret, '[redacted]');
   message = message
     .replace(/(\/\/)[^\s/@]+@/gu, '$1[redacted]@')
     .replace(/((?:Bearer|Basic)\s+)[^\s"',;]+/giu, '$1[redacted]');
   return message.length > 500 ? `${message.slice(0, 500)}…` : message;
+}
+
+/** A schema's error, such as Zod's, has its issues as JSON for a message; they are told as sentences instead. */
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const issues: unknown = Reflect.get(error, 'issues');
+  if (!Array.isArray(issues) || !issues.length) return error.message;
+  return (issues as { path?: readonly PropertyKey[]; message?: string }[])
+    .map(({ path = [], message = 'is not valid.' }) =>
+      path.length ? `${path.map(String).join('.')}: ${message}` : message,
+    )
+    .join(' ');
 }
 
 function secretsOf(value: unknown, secret = false): string[] {

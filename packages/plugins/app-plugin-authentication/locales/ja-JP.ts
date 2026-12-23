@@ -51,6 +51,8 @@ const jaJP: AuditLocaleResource = {
       tenantIdHint:
         'Microsoft のみ：サインインを許可する Entra ID テナントです。',
       signUp: '不明なアカウント',
+      signUpHint:
+        'まだ連携されていないアカウントでサインインしたときに、ユーザーを作成するか、既存のユーザーのみに許可するかを選びます。',
       label: 'サインインページでの名前',
       labelHint:
         'サインインボタンの文字です。空の場合は認証方法の名前を使います。',
@@ -93,6 +95,10 @@ const jaJP: AuditLocaleResource = {
         'プロバイダーがクライアント ID またはクライアントシークレットを拒否しました。',
       tokenEndpointFailed:
         'プロバイダーのトークン URL が正しく応答しませんでした。トークン URL を確認してください。',
+    },
+    problems: {
+      duration:
+        '{{label}}には 30s、10m、1h のような時間の長さを指定してください。',
     },
     errors: {
       readOnly: 'このアプリは実行中に設定を変更できません。',

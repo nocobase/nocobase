@@ -54,6 +54,8 @@ const deDE: AuditLocaleResource = {
       tenantIdHint:
         'Nur für Microsoft: der Entra-ID-Mandant, dessen Konten sich anmelden dürfen.',
       signUp: 'Unbekannte Konten',
+      signUpHint:
+        'Ob die Anmeldung mit einem noch nicht verknüpften Konto einen Benutzer anlegt oder sich nur vorhandene Benutzer anmelden dürfen.',
       label: 'Name auf der Anmeldeseite',
       labelHint:
         'Text der Anmeldeschaltfläche. Leer steht für den Namen der Anmeldemethode.',
@@ -96,6 +98,10 @@ const deDE: AuditLocaleResource = {
         'Der Anbieter hat die Client-ID oder das Client-Secret abgelehnt.',
       tokenEndpointFailed:
         'Die Token-Adresse des Anbieters hat nicht wie erwartet geantwortet. Prüfen Sie die Token-URL.',
+    },
+    problems: {
+      duration:
+        '{{label}} muss eine Zeitdauer sein, zum Beispiel 30s, 10m oder 1h.',
     },
     errors: {
       readOnly:

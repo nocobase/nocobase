@@ -54,6 +54,8 @@ const frFR: AuditLocaleResource = {
       tenantIdHint:
         'Uniquement pour Microsoft : le locataire Entra ID dont les comptes peuvent se connecter.',
       signUp: 'Comptes inconnus',
+      signUpHint:
+        'Indique si la connexion avec un compte non encore associé crée un utilisateur ou si seuls les utilisateurs existants peuvent se connecter.',
       label: 'Nom sur la page de connexion',
       labelHint:
         'Texte du bouton de connexion. Le nom de la méthode si le champ est vide.',
@@ -96,6 +98,9 @@ const frFR: AuditLocaleResource = {
         'Le fournisseur a refusé l’ID client ou le secret client.',
       tokenEndpointFailed:
         'L’adresse du jeton du fournisseur n’a pas répondu comme prévu. Vérifiez l’URL du jeton.',
+    },
+    problems: {
+      duration: '{{label}} doit être une durée, par exemple 30s, 10m ou 1h.',
     },
     errors: {
       readOnly:

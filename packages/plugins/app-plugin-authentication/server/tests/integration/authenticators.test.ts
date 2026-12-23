@@ -892,6 +892,41 @@ describe('authenticators of a running application', () => {
       });
     });
 
+    it.each(['corp-token', 'okta-password', 'credentials', 'google-key'])(
+      'manages an authenticator named %s like any other',
+      async (name) => {
+        expect(
+          await write('POST', '', { name, type: 'oidc', values: oidc() }),
+        ).toMatchObject({ status: 201, body: { data: { status: 'active' } } });
+        const { entries, text } = await list();
+        expect(entries[name]).toMatchObject({
+          type: 'oidc',
+          status: 'active',
+          source: 'store',
+          deletable: true,
+          values: { clientId: 'okta-id' },
+          secrets: { clientSecret: true },
+        });
+        // Its settings repeat those of the others, which stay readable and can still be deleted.
+        expect(entries.staff).toMatchObject({
+          source: 'store',
+          deletable: true,
+          values: { ...entries[name].values, label: 'Staff sign-in' },
+        });
+        expect(text).not.toContain('[redacted]');
+        expect(text).not.toContain('okta-secret');
+
+        expect(await write('PATCH', name, { enabled: false })).toMatchObject({
+          status: 200,
+          body: { data: { status: 'disabled' } },
+        });
+        expect(await socialUrl(first.app, name)).toBe(404);
+        expect((await list()).entries[name].enabled).toBe(false);
+        expect((await remove(name)).status).toBe(200);
+        expect((await list()).entries[name]).toBeUndefined();
+      },
+    );
+
     it('signs a new person in through the identity provider', async () => {
       const { location, cookie: session } = await roundTrip({
         sub: 'grace',
@@ -1091,6 +1126,24 @@ describe('authenticators of a running application', () => {
       expect(refused.status).toBe(400);
       expect(revision()).toBe(before);
       expect(await passwordSignIn(first.app)).toBe(200);
+    });
+
+    it('says which setting is no length of time', async () => {
+      for (const expiresIn of ['soon', '0m', '10']) {
+        const refused = await write('PATCH', 'device', {
+          values: { expiresIn },
+        });
+        expect(refused).toMatchObject({
+          status: 400,
+          body: {
+            error: {
+              reason: 'CONFIG_INVALID',
+              message:
+                'device cannot be used with these settings: Code lifetime must be a length of time, such as 30s, 10m or 1h.',
+            },
+          },
+        });
+      }
     });
 
     it('returns a deployed authenticator to what the deployment defines', async () => {

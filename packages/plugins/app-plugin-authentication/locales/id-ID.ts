@@ -53,6 +53,8 @@ const idID: AuditLocaleResource = {
       tenantIdHint:
         'Hanya untuk Microsoft: penyewa Entra ID yang akunnya boleh masuk.',
       signUp: 'Akun tidak dikenal',
+      signUpHint:
+        'Apakah masuk dengan akun yang belum ditautkan membuat pengguna baru, atau hanya pengguna yang sudah ada yang boleh masuk.',
       label: 'Nama di halaman masuk',
       labelHint: 'Teks tombol masuk. Nama metode jika kosong.',
       discoveryUrl: 'URL penemuan',
@@ -93,6 +95,9 @@ const idID: AuditLocaleResource = {
       credentialsRejected: 'Penyedia menolak ID klien atau rahasia klien.',
       tokenEndpointFailed:
         'Alamat token penyedia tidak menjawab seperti yang diharapkan. Periksa URL token.',
+    },
+    problems: {
+      duration: '{{label}} harus berupa durasi, misalnya 30s, 10m, atau 1h.',
     },
     errors: {
       readOnly:

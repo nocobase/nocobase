@@ -210,6 +210,21 @@ export function createAuthenticatorAdministration(
     return result;
   };
 
+  /** Why a value typed into a field cannot be used, in the request's language. */
+  const fieldProblem = (
+    text: RequestText,
+    type: string,
+    values: Readonly<Record<string, unknown>>,
+  ): string | undefined => {
+    for (const { path, label, validate } of types.get(type)?.fields ?? []) {
+      const value = valueAt(values, path);
+      const problem =
+        value === undefined || value === null ? null : validate?.(value);
+      if (problem) return text(problem, { label: text(label) });
+    }
+    return undefined;
+  };
+
   /** The secrets a change keeps although it leads to another server than the one they were entered for. */
   const secretsRequired = (
     name: string,
@@ -460,6 +475,8 @@ export function createAuthenticatorAdministration(
           params: { name: existing },
           metadata: { name: existing },
         });
+      const problem = fieldProblem(text, type, values);
+      if (problem) throw invalid(text, name, problem);
       const plan = entriesOf.planCreate(name, {
         ...withoutKeptSecrets(type, values),
         type,
@@ -479,6 +496,8 @@ export function createAuthenticatorAdministration(
           params: { name },
         });
       const values = withoutKeptSecrets(entry.type, input.values ?? {});
+      const problem = fieldProblem(text, entry.type, values);
+      if (problem) throw invalid(text, name, problem);
       const plan: NamedEntryChangePlan = input.restore
         ? {
             changes: inspection.stored
@@ -586,6 +605,9 @@ export function createAuthenticatorAdministration(
           code: 'SECRET_REQUIRED',
           message: text(serverText('authenticators.errors.secretRequired')),
         };
+      const problem = fieldProblem(text, draftOf!, draft);
+      if (problem)
+        return { ok: false, code: 'INVALID_SETTINGS', message: problem };
       const context = options.context(name);
       try {
         definition.build(entry, context);

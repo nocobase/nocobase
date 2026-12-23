@@ -217,6 +217,12 @@ describe('compiled authenticators', () => {
       ['tokenUrl', { ...okta, ...endpoints, tokenUrl: 'data:,token' }],
       ['userInfoUrl', { ...okta, userInfoUrl: 'ftp://idp.example.com/me' }],
     ];
+    // Better Auth reports its own settings as a list of issues, which is told as a sentence.
+    expect(
+      compile({
+        device: { type: 'device-authorization', expiresIn: 'soon' },
+      }).snapshot.entries.get('device')?.diagnostic,
+    ).toMatch(/^expiresIn: Invalid time string format\./u);
     for (const [field, entry] of cases) {
       const { snapshot, merged } = compile({
         broken: entry,

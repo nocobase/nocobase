@@ -52,6 +52,8 @@ const enUS = {
       tenantIdHint:
         'Only for Microsoft: the Entra ID tenant whose accounts may sign in.',
       signUp: 'Unknown accounts',
+      signUpHint:
+        'Whether signing in with an account nobody here has linked creates a user, or only existing users may sign in.',
       label: 'Name on the sign-in page',
       labelHint:
         "What the sign-in button says. The authenticator's name when empty.",
@@ -94,6 +96,9 @@ const enUS = {
         'The provider refused the client ID or client secret.',
       tokenEndpointFailed:
         "The provider's token address did not answer as expected. Check the token URL.",
+    },
+    problems: {
+      duration: '{{label}} must be a length of time, such as 30s, 10m or 1h.',
     },
     errors: {
       readOnly: 'This application cannot change its configuration at runtime.',

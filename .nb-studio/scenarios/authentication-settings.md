@@ -202,6 +202,18 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.authenticator-secret-like-name",
+    "title": "An administrator manages an authenticator whose name reads like a secret",
+    "expected": "The built-in api-key and an authenticator added as corp-token are both listed with their type and state. corp-token can be turned off and deleted, api-key can be turned off and restored, and the other authenticators keep showing their settings and can still be deleted.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-invalid-duration",
+    "title": "An administrator enters a code lifetime that is not a length of time",
+    "expected": "Saving Command line sign-in is refused with one sentence that names the field and gives examples such as 10m, and the saved value stays in use.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.authenticator-test",
     "title": "An administrator tests an authenticator before saving it",
     "expected": "Test connection says whether the identity provider can be reached and accepts the credentials typed in the form, and nothing is saved. Repeated tests are refused for a minute.",

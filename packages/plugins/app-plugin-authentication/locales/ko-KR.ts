@@ -50,6 +50,8 @@ const koKR: AuditLocaleResource = {
       tenantId: '테넌트 ID',
       tenantIdHint: 'Microsoft 전용: 로그인할 수 있는 Entra ID 테넌트입니다.',
       signUp: '알 수 없는 계정',
+      signUpHint:
+        '아직 연결되지 않은 계정으로 로그인할 때 사용자를 만들지, 기존 사용자만 허용할지 정합니다.',
       label: '로그인 페이지에 표시할 이름',
       labelHint:
         '로그인 버튼의 문구입니다. 비워 두면 인증 방법의 이름을 사용합니다.',
@@ -91,6 +93,9 @@ const koKR: AuditLocaleResource = {
         '제공자가 클라이언트 ID 또는 클라이언트 비밀 키를 거부했습니다.',
       tokenEndpointFailed:
         '제공자의 토큰 주소가 올바르게 응답하지 않았습니다. 토큰 URL을 확인하세요.',
+    },
+    problems: {
+      duration: '{{label}}은(는) 30s, 10m, 1h와 같은 시간 길이여야 합니다.',
     },
     errors: {
       readOnly: '이 애플리케이션은 실행 중에 구성을 변경할 수 없습니다.',

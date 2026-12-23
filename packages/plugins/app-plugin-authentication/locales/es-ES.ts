@@ -53,6 +53,8 @@ const esES: AuditLocaleResource = {
       tenantIdHint:
         'Solo para Microsoft: el inquilino de Entra ID cuyas cuentas pueden acceder.',
       signUp: 'Cuentas desconocidas',
+      signUpHint:
+        'Si al acceder con una cuenta aún no vinculada se crea un usuario o solo pueden acceder los usuarios existentes.',
       label: 'Nombre en la página de acceso',
       labelHint:
         'Texto del botón de acceso. El nombre del método si está vacío.',
@@ -95,6 +97,9 @@ const esES: AuditLocaleResource = {
         'El proveedor rechazó el ID de cliente o el secreto de cliente.',
       tokenEndpointFailed:
         'La dirección del token del proveedor no respondió como se esperaba. Compruebe la URL del token.',
+    },
+    problems: {
+      duration: '{{label}} debe ser una duración, por ejemplo 30s, 10m o 1h.',
     },
     errors: {
       readOnly:

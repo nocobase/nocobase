@@ -163,6 +163,11 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
       this.releases.push(
         container.resolve(authenticatorTypesToken).register({
           type: 'api-key',
+          label: {
+            key: 'authenticator.label',
+            ns: '@nocobase/app-plugin-api-keys',
+            defaultValue: 'API key',
+          },
           build: () => ({ plugins: [this.plugin] }),
         }),
       );

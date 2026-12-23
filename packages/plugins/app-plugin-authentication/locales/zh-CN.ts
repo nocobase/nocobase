@@ -49,6 +49,8 @@ const zhCN: AuditLocaleResource = {
       tenantId: '租户 ID',
       tenantIdHint: '仅用于 Microsoft：允许登录的 Entra ID 租户。',
       signUp: '未知账号',
+      signUpHint:
+        '使用尚未关联的外部账号登录时，自动创建用户，或仅允许已有用户登录。',
       label: '登录页名称',
       labelHint: '登录按钮上的文字。留空时使用认证器名称。',
       discoveryUrl: '发现地址',
@@ -84,6 +86,9 @@ const zhCN: AuditLocaleResource = {
         '该地址没有返回有效的 OpenID Connect 配置。请检查发现地址。',
       credentialsRejected: '提供方拒绝了客户端 ID 或客户端密钥。',
       tokenEndpointFailed: '提供方的令牌地址没有正常响应。请检查令牌地址。',
+    },
+    problems: {
+      duration: '{{label}}必须是时长，例如 30s、10m 或 1h。',
     },
     errors: {
       readOnly: '此应用无法在运行时修改配置。',

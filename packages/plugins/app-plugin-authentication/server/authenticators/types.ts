@@ -73,6 +73,12 @@ export interface AuthenticatorSettingField {
     | { readonly value: string; readonly label: SignInMethodText | string }
   )[];
   readonly placeholder?: string;
+  /**
+   * Why a value somebody typed cannot be used, or `null`; `{{label}}` in the text stands for the field's label. Checked
+   * before a change is saved and before a test, so the answer is in their language. `build()` must still refuse a value
+   * it cannot use, because the deployment's own entries are not checked here.
+   */
+  readonly validate?: (value: unknown) => SignInMethodText | null;
 }
 
 /** A value the administrator registers with the identity provider, such as the callback URL. */

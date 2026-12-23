@@ -49,6 +49,8 @@ const zhTW: AuditLocaleResource = {
       tenantId: '租用戶 ID',
       tenantIdHint: '僅用於 Microsoft：允許登入的 Entra ID 租用戶。',
       signUp: '未知帳號',
+      signUpHint:
+        '使用尚未關聯的外部帳號登入時，自動建立使用者，或僅允許現有使用者登入。',
       label: '登入頁名稱',
       labelHint: '登入按鈕上的文字。留空時使用驗證器名稱。',
       discoveryUrl: '探索網址',
@@ -85,6 +87,9 @@ const zhTW: AuditLocaleResource = {
         '該網址沒有傳回有效的 OpenID Connect 設定。請檢查探索網址。',
       credentialsRejected: '提供者拒絕了用戶端 ID 或用戶端密鑰。',
       tokenEndpointFailed: '提供者的權杖網址沒有正常回應。請檢查權杖網址。',
+    },
+    problems: {
+      duration: '{{label}}必須是時間長度，例如 30s、10m 或 1h。',
     },
     errors: {
       readOnly: '此應用程式無法在執行時修改設定。',

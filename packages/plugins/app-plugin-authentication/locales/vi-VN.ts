@@ -51,6 +51,8 @@ const viVN: AuditLocaleResource = {
       tenantIdHint:
         'Chỉ dành cho Microsoft: đối tượng thuê Entra ID có tài khoản được đăng nhập.',
       signUp: 'Tài khoản chưa biết',
+      signUpHint:
+        'Đăng nhập bằng tài khoản chưa liên kết sẽ tạo người dùng mới, hay chỉ người dùng hiện có mới được đăng nhập.',
       label: 'Tên trên trang đăng nhập',
       labelHint:
         'Chữ trên nút đăng nhập. Để trống sẽ dùng tên của phương thức.',
@@ -93,6 +95,10 @@ const viVN: AuditLocaleResource = {
         'Nhà cung cấp đã từ chối ID hoặc khóa bí mật ứng dụng khách.',
       tokenEndpointFailed:
         'Địa chỉ mã thông báo của nhà cung cấp không phản hồi như mong đợi. Hãy kiểm tra URL mã thông báo.',
+    },
+    problems: {
+      duration:
+        '{{label}} phải là một khoảng thời gian, ví dụ 30s, 10m hoặc 1h.',
     },
     errors: {
       readOnly: 'Ứng dụng này không thể thay đổi cấu hình khi đang chạy.',

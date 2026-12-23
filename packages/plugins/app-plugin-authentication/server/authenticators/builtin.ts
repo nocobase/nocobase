@@ -107,12 +107,25 @@ function field(
   };
 }
 
+/** A length of time as Better Auth reads it, such as `10m`, `1.5h` or `30 seconds`. */
+const DURATION =
+  /^(\d+(?:\.\d+)?) ?(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|mo|months?|y|yrs?|years?)$/iu;
+
+function durationProblem(value: unknown): SignInMethodText | null {
+  const amount =
+    typeof value === 'string' ? DURATION.exec(value)?.[1] : undefined;
+  return Number(amount) > 0
+    ? null
+    : serverText('authenticators.problems.duration');
+}
+
 const CREDENTIAL_FIELDS: readonly AuthenticatorSettingField[] = [
   field('clientId', { required: true }),
   field('clientSecret', { required: true, secret: true }),
 ];
 
 const SIGN_UP_SETTING = field('signUp', {
+  hint: true,
   options: (['create', 'existing'] as const).map((value) => ({
     value,
     label: serverText(`authenticators.signUp.${value}`),
@@ -321,8 +334,8 @@ export function registerBuiltinAuthenticators(
     label: serverText('authenticators.types.deviceAuthorization'),
     fields: [
       field('verificationUri', { hint: true }),
-      field('expiresIn', { hint: true }),
-      field('interval', { hint: true }),
+      field('expiresIn', { hint: true, validate: durationProblem }),
+      field('interval', { hint: true, validate: durationProblem }),
       field('clientIds', { type: 'array', hint: true }),
     ],
     build(entry) {
