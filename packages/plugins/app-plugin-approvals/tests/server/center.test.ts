@@ -549,6 +549,74 @@ test('shows an option labelled in Chinese only in the title of one untranslated 
   expect((await inbox(app, lead.id, 1))[0]?.title).toContain(title);
 });
 
+test("fills {{applicant.nickname}} in a title with the applicant's shown name", async ({
+  app,
+  testApp,
+}) => {
+  // The users collection stores `name`, not `nickname`: a submitted title read ": Holiday" when it was taken literally.
+  const template = '{{applicant.nickname}}: {{reason}}';
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': {
+      name: 'Leave',
+      title: template,
+      localizedTitles: { 'zh-CN': `请假 ${template}` },
+    },
+  });
+  await connection(app)
+    .repository('user')
+    .updateMany({ filter: { id: staff.id }, values: { name: 'Mia Member' } });
+  const refKey = 'leave:42';
+  const create = (submit: boolean) =>
+    staff.session
+      .fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          requestId: requestId(),
+          submit,
+          refKey,
+          values: { reason: 'Holiday' },
+        }),
+      )
+      .then((response) => data<{ id: string }>(response, 201));
+  const documents = [await create(true), await create(false)];
+  for (const [locale, title] of [
+    ['en-US', 'Mia Member: Holiday'],
+    ['zh-CN', '请假 Mia Member: Holiday'],
+  ]) {
+    for (const { id } of documents)
+      expect(
+        await data(
+          await get(
+            staff.session,
+            `/approvalFlows/documents/${id}?locale=${locale}`,
+          ),
+        ),
+      ).toMatchObject({ title });
+    expect(
+      await data(
+        await get(
+          staff.session,
+          `/approvalFlows/documents?mine=true&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ title }, { title }]);
+    expect(
+      await data(
+        await get(
+          lead.session,
+          `/approvalFlows/tasks?box=pending&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ document: { title } }]);
+  }
+  // Drafts linked to a record are searched by the same title.
+  const linked = `/approvalFlows/documents?mine=true&refKey=${refKey}&q=`;
+  expect(
+    await data(await get(staff.session, `${linked}Mia%20Member`)),
+  ).toHaveLength(2);
+});
+
 test('ui.document.submit data.document: existing drafts can be saved and submitted after a field is removed', async ({
   app,
   testApp,

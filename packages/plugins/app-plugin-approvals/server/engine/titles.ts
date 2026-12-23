@@ -2,6 +2,7 @@ import { fieldOptionKey } from '../../shared/field-display.js';
 import { type JsonObject } from '@nocobase/lifecycle';
 
 import type { DocumentFields } from '../documents/lifecycle.js';
+import { displayName } from '../documents/users.js';
 import type { FlowModel } from '../compiler/index.js';
 
 import { type Id } from './types.js';
@@ -95,7 +96,10 @@ export function localizedNodeName(
   return node ? modelText(model, node.name, locale) : fallback;
 }
 
-/** `{{field}}` and `{{applicant.field}}` filled in; the approval's name and the record id without a template. */
+/**
+ * `{{field}}` and `{{applicant.field}}` filled in, `{{applicant.nickname}}` with the name the applicant is shown by
+ * everywhere else; the approval's name and the record id without a template.
+ */
 export function documentTitle(
   model: FlowModel,
   record: Readonly<Record<string, unknown>>,
@@ -117,7 +121,10 @@ export function documentTitle(
       .replace(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g, (_match, path: string) => {
         const [head, field] = path.split('.', 2);
         if (head === 'applicant' && field !== undefined) {
-          const value = applicant?.[field];
+          const value =
+            applicant && field === 'nickname'
+              ? displayName(applicant)
+              : applicant?.[field];
           return value === null || value === undefined
             ? ''
             : printable(jsonValue(value));

@@ -305,6 +305,10 @@ async function referencedDocuments(
     for (const [id, model] of await ctx.options.definitions.models(batch))
       models.set(id, model);
   }
+  const applicants = await userRefs(
+    db,
+    exact.flatMap((d) => (d.status === 'draft' ? [d.applicantId] : [])),
+  );
   const drafts = new Map<string, FlowModel | undefined>();
   const result: (ListDraft & { model: FlowModel })[] = [];
   for (const document of exact) {
@@ -326,7 +330,13 @@ async function referencedDocuments(
       ...document,
       model,
       title: draft
-        ? draftTitle(ctx, document, model, draft, undefined)
+        ? draftTitle(
+            ctx,
+            document,
+            model,
+            draft,
+            applicants.get(document.applicantId),
+          )
         : visibleTitle(model, document, document.id),
     });
   }
