@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -25,6 +26,7 @@ const usersListUserOptions: AppApiRouteContribution<AppPluginApplication> =
       requireSignIn(container, { scopedKeys: true }),
       guardUsers(container, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
         tags: ['Users'],
         summary: 'List the role scopes and roles a user can be assigned',
         operationId: 'usersListUserOptions',

@@ -56,12 +56,6 @@ const accessZhCN: AccessLocale = {
     },
     mcpSettings: { read: '查看配置', manage: '管理配置' },
     actions: { read: '查看', manage: '管理' },
-    humanOnly: {
-      servicesManage: '管理模型服务会写入服务商密钥，只能由人操作。',
-      cliUse: '安装应用 CLI 需要登录用户本人操作，API 密钥无法签发下载凭证。',
-      mcpManage:
-        '修改 MCP 访问的开放范围需要登录用户本人操作，API 密钥无法执行。',
-    },
     keyScopes: {
       agents: {
         title: 'Agent',

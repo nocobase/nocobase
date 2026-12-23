@@ -78,14 +78,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       read: '表示',
       manage: '管理する',
     },
-    humanOnly: {
-      servicesManage:
-        'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
-      cliUse:
-        'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
-      mcpManage:
-        'MCP アクセスの公開範囲の変更はサインインしたユーザー本人が行う必要があり、API キーでは行えません。',
-    },
     keyScopes: {
       agents: {
         title: 'エージェント',

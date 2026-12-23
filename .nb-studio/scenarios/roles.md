@@ -113,7 +113,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, and checking a high-risk operation for a Same as me key follows the roles and data rules of its holder; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {
@@ -252,9 +252,14 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.keys-refused",
-    "title": "Role administration refuses API keys",
-    "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
+    "title": "Role administration through an API key needs the role action",
+    "expected": "A request to the role administration API made with an API key succeeds only for a key given that role action, whose holder also has it. A Same as me key of an administrator who may change roles succeeds, as their signed-in session does; a key without the action is refused and changes nothing.",
     "permission": true
+  },
+  {
+    "key": "roles.validation-language",
+    "title": "An administrator corrects an invalid data rule in the interface language",
+    "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
   }
 ]
 ```

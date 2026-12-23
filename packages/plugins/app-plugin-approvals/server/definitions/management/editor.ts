@@ -195,7 +195,7 @@ export async function saveVersion(
   if (version.firstUsedAt)
     throw new ApprovalFlowsError(
       'VERSION_FROZEN',
-      'Copy the frozen version before editing.',
+      'This version has been used for submissions and cannot be changed.',
       { key, id },
     );
   if (version.revision !== revision) throw draftChanged(key, version.revision);
@@ -312,7 +312,7 @@ export async function saveVersion(
       if (latest?.firstUsedAt)
         throw new ApprovalFlowsError(
           'VERSION_FROZEN',
-          'Copy the frozen version before editing.',
+          'This version has been used for submissions and cannot be changed.',
           { key, id },
         );
       throw draftChanged(key, latest?.revision ?? revision);

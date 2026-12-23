@@ -1,3 +1,4 @@
+import { FeedbackForm } from '../../client/components/feedback-form.js';
 import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -415,7 +416,12 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     exact: true,
   });
   // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
-  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alice',
+      expanded: false,
+    }),
+  );
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Edit']);
@@ -1184,3 +1190,24 @@ it.each([
       );
   },
 );
+
+it('explains native validation in the interface language', async () => {
+  await renderWithApp(
+    <FeedbackForm>
+      <input aria-label='Name' name='name' required />
+      <input
+        aria-label='Email'
+        name='email'
+        type='email'
+        defaultValue='invalid'
+      />
+      <button type='submit'>Save</button>
+    </FeedbackForm>,
+    { locale: 'zh-CN', namespace, namespaces },
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findAllByText('请填写此字段。')).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
+});

@@ -106,6 +106,37 @@ class DefaultSessionManager<
     return new RequestSession<Data>(this.config, this.store, options);
   }
 
+  private cursor?: AsyncGenerator<string>;
+  private cleanup?: Promise<void>;
+
+  scheduleCleanup(): void {
+    // Redis expires keys itself. Only one batch may be in flight per store.
+    if (!this.store.cleanupKeys || this.cleanup) return;
+    this.cleanup = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(() => this.cleanBatch())
+      .catch(() => {
+        // Best effort. A later draw resumes cleanup even after a storage error.
+      })
+      .finally(() => {
+        this.cleanup = undefined;
+      });
+  }
+
+  private async cleanBatch(): Promise<void> {
+    const cursor = (this.cursor ??= this.store.cleanupKeys!());
+    const now = Date.now();
+    for (let i = 0; i < 100; i++) {
+      const next = await cursor.next();
+      if (next.done) {
+        this.cursor = undefined;
+        break;
+      }
+      const stored = await this.store.get(next.value);
+      if (stored && isStoredSessionExpired(stored, now))
+        await this.store.delete(next.value);
+    }
+  }
+
   async sweepExpiredSessions(now: number = Date.now()): Promise<number> {
     if (!this.store.keys) {
       return 0;
@@ -124,6 +155,8 @@ class DefaultSessionManager<
   }
 
   async dispose(): Promise<void> {
+    await this.cleanup;
+    await this.cursor?.return(undefined);
     await this.store.dispose?.();
   }
 }
@@ -224,7 +257,13 @@ class RequestSession<Data extends SessionData>
       now,
       this.storedValue,
     );
-    const ttl = Math.max(1, Math.ceil((stored.expiresAt - now) / 1000));
+    const ttl = Math.max(
+      1,
+      Math.ceil(
+        (Math.min(stored.expiresAt, stored.idleExpiresAt ?? Infinity) - now) /
+          1000,
+      ),
+    );
     await this.store.set(this.idValue, stored, { ttl });
     this.storedValue = stored;
     this.dirty = false;

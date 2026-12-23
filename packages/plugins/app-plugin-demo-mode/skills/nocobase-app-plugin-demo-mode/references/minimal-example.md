@@ -66,7 +66,7 @@ const demoManagementRoutes = demoModeRoutes([
 
 `defineDemoModeConfig()` publishes `demoMode.enabled` to the browser. `demoModeRoutes()` includes these routes only when that flag is `true`, so ordinary deployments have neither the menu nor a directly accessible management route, even for root. Existing applications must wrap their own demo route declarations with this helper; registering the plugin alone cannot change application-owned menus. Verify both enabled and disabled deployments after integration.
 
-The visitor role grants `page:demoProjects/access` and `demoProjects/read`. Give management page viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. Mutations also require the corresponding human-only `manage` action. Outside Demo Mode these settings items are not registered; see [management access](../SKILL.md#management-access). The page is read-only for every account and has no generation, clear, reset or dataset language controls.
+The visitor role grants `page:demoProjects/access` and `demoProjects/read`. Give management page viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. Mutations also require the corresponding `manage` action. Outside Demo Mode these settings items are not registered; see [management access](../SKILL.md#management-access). The page is read-only for every account and has no generation, clear, reset or dataset language controls.
 
 Create `client/pages/settings/demo-mode.tsx` using the public component:
 

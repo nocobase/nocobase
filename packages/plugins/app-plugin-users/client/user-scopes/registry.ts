@@ -36,7 +36,7 @@ export interface UserScopeParamsEditorProps<TParams = unknown> {
   readonly error?: string;
   /** The id of the message the picker shows while there is an `error`. */
   readonly errorId?: string;
-  /** The accessible name of the condition, such as "Condition 2: Users with a role". */
+  /** The accessible name of the condition, such as "2. Users with a role". */
   readonly label: string;
 }
 
@@ -68,7 +68,7 @@ export interface UserScopeTypeDefinition<TParams = unknown> {
   readonly title: string;
   readonly titleI18nKey?: string;
   readonly titleI18nNs?: string;
-  /** Lower first in the Add condition menu; defaults to 0. The built-in types use -20 and -10. */
+  /** Lower first in the Add people menu; defaults to 0. The built-in types use -20 and -10. */
   readonly order?: number;
   /** The parameters of a newly added condition. */
   readonly defaultParams: () => TParams;

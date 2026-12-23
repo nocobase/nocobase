@@ -541,7 +541,7 @@ describe('unsaved changes in a route overlay', () => {
 describe('detail drawer, edit dialog and a confirmation', () => {
   const save = vi.fn();
   beforeEach(() => save.mockClear());
-  // The one three-layer path the phone experience allows (mobile.md M7.2, guideline I1): a detail drawer opens an edit
+  // The one three-layer path the phone experience allows (ui-rules.md M7.2): a detail drawer opens an edit
   // dialog, whose unsaved-changes question is the single confirmation. Only the top layer takes input, and leaving
   // returns one layer at a time to the URL below it.
   function EditOrder() {
@@ -673,7 +673,7 @@ describe('detail drawer, edit dialog and a confirmation', () => {
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
     // The confirmation opened inside the dialog has a backdrop of its own, stacked after the dialog's, so a tap on
-    // the dialog's Save below lands on it (Base UI leaves a nested backdrop out unless it is forced; mobile.md M7.2).
+    // the dialog's Save below lands on it (Base UI leaves a nested backdrop out unless it is forced).
     // jsdom has no hit testing: the browser check in the delivery measures the taps themselves.
     const promptPortal = prompt.closest('[data-base-ui-portal]')!;
     const overlay = promptPortal.querySelector(

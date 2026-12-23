@@ -14,14 +14,13 @@ const accessPtBR: typeof accessEnUS = {
           manage: {
             title: 'Gerenciar fluxos de aprovação',
             description:
-              'Criar e projetar fluxos de aprovação, escrever seu código, executar testes, importar e habilitar versões. O titular, ou um Agent que atue em seu nome, pode escrever hooks que são executados dentro da transação de aprovação com privilégios de banco de dados em nível de sistema e podem ler e gravar qualquer tabela, exceto as próprias tabelas de aprovações. Isso equivale a um administrador do sistema: conceda esta permissão apenas a administradores do sistema.',
+              'Criar e projetar fluxos de aprovação, escrever seu código, executar testes, importar versões e escolher qual versão usar. O titular, ou um Agent que atue em seu nome, pode escrever hooks que são executados dentro da transação de aprovação com privilégios de banco de dados em nível de sistema e podem ler e gravar qualquer tabela, exceto as próprias tabelas de aprovações. Isso equivale a um administrador do sistema: conceda esta permissão apenas a administradores do sistema.',
           },
           configure: {
             title: 'Configurar participantes',
           },
           delete: {
             title: 'Excluir fluxos de aprovação',
-            humanOnly: 'Excluir um fluxo de aprovação não pode ser desfeito.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessPtBR: typeof accessEnUS = {
           view: { title: 'Ver todas as solicitações' },
           manage: {
             title: 'Gerenciar solicitações',
-            humanOnly:
-              'Encerrar uma solicitação e outras ações de administração afetam o trabalho de outras pessoas; uma pessoa decide.',
           },
         },
       },

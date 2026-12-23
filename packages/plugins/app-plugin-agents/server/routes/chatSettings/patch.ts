@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   chatRoutes,
   agentsGuards,
@@ -27,13 +28,14 @@ const agentsUpdateChatSettings: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).patch(
       '/agents/chatSettings',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       async (context, next) => {
         if (!(await context.get('caller').can('agents.agents', 'manage')))
           throw forbidden('This needs agents.agents manage permission.');
         await next();
       },
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Update the team's chat settings",
         operationId: 'agentsUpdateChatSettings',

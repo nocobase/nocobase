@@ -35,6 +35,8 @@ const idID: LocaleResource<typeof enUS> = {
     view: 'Tampilan',
   },
   formFeedback: {
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
     denied:
       'Anda tidak dapat mengirim formulir ini dengan akses Anda saat ini. Masukan Anda tetap disimpan.',
     failed: 'Tidak dapat menyimpan. Masukan Anda tetap disimpan. Coba lagi.',
@@ -260,10 +262,6 @@ const idID: LocaleResource<typeof enUS> = {
     send: 'Kirim undangan',
     title: 'Undangan ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Hanya pengguna yang masuk yang dapat mengubah akun. Kunci API memerlukan izin eksplisit untuk membaca direktori pengguna.',
-  },
   page: {
     roles: 'Peran',
     loading: 'Memuat',
@@ -298,22 +296,22 @@ const idID: LocaleResource<typeof enUS> = {
       users: 'Pengguna tertentu',
       role: 'Pengguna dengan peran',
     },
-    conditions: 'Ketentuan',
-    conditionLabel: 'Ketentuan {{position}}: {{title}}',
+    conditions: 'Orang yang dipilih',
+    conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Belum ada ketentuan. Tambahkan satu untuk memilih siapa yang disertakan.',
-    addCondition: 'Tambah ketentuan',
+      'Belum ada orang yang dipilih. Pilih pengguna tertentu, atau tambahkan orang menurut peran, departemen, dan lainnya.',
+    addCondition: 'Tambah orang',
     anyCondition:
-      'Siapa pun yang memenuhi salah satu kondisi akan disertakan; yang memenuhi beberapa kondisi dihitung sekali.',
+      'Semua orang di bawah ini disertakan; yang berulang dihitung sekali.',
     reorder: 'Ubah urutan {{label}}',
     remove: 'Hapus {{label}}',
     unknownType:
-      'Jenis ketentuan “{{type}}” tidak tersedia di aplikasi ini. Hapus atau pasang plugin yang menyediakannya.',
+      'Cara memilih “{{type}}” tidak tersedia di aplikasi ini. Hapus atau pasang plugin yang menyediakannya.',
     preview: 'Pratinjau pengguna',
     previewing: 'Membuat pratinjau…',
     previewResult: 'Hasil pratinjau',
     previewRefused:
-      'Sebuah ketentuan tidak dapat diselesaikan. Perbaiki ketentuan yang ditandai lalu pratinjau lagi.',
+      'Sebuah pilihan tidak dapat diselesaikan. Perbaiki pilihan yang ditandai lalu pratinjau lagi.',
     resolvedCount_one: '{{count}} pengguna',
     resolvedCount_other: '{{count}} pengguna',
     andMore_one: 'dan {{count}} lainnya',
@@ -335,17 +333,17 @@ const idID: LocaleResource<typeof enUS> = {
     missingRole: 'Peran yang dihapus: {{role}}',
     missingRoleScope: 'Jenis peran “{{scope}}” sudah tidak ada.',
     invalidCondition:
-      'Pengaturan tersimpan ketentuan ini tidak valid. Atur ulang atau hapus.',
-    resetCondition: 'Atur ulang ketentuan',
+      'Pengaturan tersimpan pilihan ini tidak valid. Atur ulang atau hapus.',
+    resetCondition: 'Atur ulang pilihan',
     errors: {
-      incomplete: 'Lengkapi atau hapus ketentuan ini.',
-      unavailable: 'Kondisi ini tidak tersedia di sini.',
-      typeNotFound: 'Jenis ketentuan ini tidak tersedia di server.',
+      incomplete: 'Lengkapi atau hapus pilihan ini.',
+      unavailable: 'Cara memilih ini tidak tersedia di sini.',
+      typeNotFound: 'Cara memilih ini tidak tersedia di server.',
       subjectRequired:
-        'Kondisi ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',
+        'Pilihan ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',
       referenceNotFound:
-        'Sesuatu yang dirujuk ketentuan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus ketentuan ini.',
-      invalidParams: 'Ketentuan ini tidak lengkap atau tidak valid.',
+        'Sesuatu yang dirujuk pilihan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus pilihan ini.',
+      invalidParams: 'Pilihan ini tidak lengkap atau tidak valid.',
       previewFailed: 'Pengguna tidak dapat dipratinjau. Coba lagi.',
       previewForbidden:
         'Pratinjau pengguna memerlukan izin untuk melihat pengguna.',

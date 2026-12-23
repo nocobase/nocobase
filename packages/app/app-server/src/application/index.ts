@@ -23,6 +23,7 @@ import {
   type AppApiRouteContribution,
   type AppHttpMiddleware,
   installApiLimits,
+  noSniffMiddleware,
   type AppRouteContribution,
   requestIdMiddleware,
   toApiError,
@@ -632,6 +633,7 @@ export class Application<
     // unknown API path with a page.
     const api = new Hono();
     api.use('*', requestIdMiddleware());
+    api.use('*', noSniffMiddleware());
     const apiConfig = this.config.get<ApiConfig>('api');
     for (const middleware of this.apiMiddleware) {
       await middleware.register(api, this);

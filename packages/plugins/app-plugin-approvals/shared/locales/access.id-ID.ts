@@ -14,14 +14,13 @@ const accessIdID: typeof accessEnUS = {
           manage: {
             title: 'Kelola alur persetujuan',
             description:
-              'Membuat dan merancang alur persetujuan, menulis kodenya, menjalankan pengujian, mengimpor, dan mengaktifkan versi. Pemegang izin, atau Agent yang bertindak atas namanya, dapat menulis hook yang berjalan di dalam transaksi persetujuan dengan hak basis data tingkat sistem dan dapat membaca serta menulis tabel apa pun kecuali tabel milik persetujuan itu sendiri. Ini setara dengan administrator sistem: berikan izin ini hanya kepada administrator sistem.',
+              'Membuat dan merancang alur persetujuan, menulis kodenya, menjalankan pengujian, mengimpor versi, dan memilih versi yang digunakan. Pemegang izin, atau Agent yang bertindak atas namanya, dapat menulis hook yang berjalan di dalam transaksi persetujuan dengan hak basis data tingkat sistem dan dapat membaca serta menulis tabel apa pun kecuali tabel milik persetujuan itu sendiri. Ini setara dengan administrator sistem: berikan izin ini hanya kepada administrator sistem.',
           },
           configure: {
             title: 'Atur peserta persetujuan',
           },
           delete: {
             title: 'Hapus alur persetujuan',
-            humanOnly: 'Menghapus alur persetujuan tidak dapat dibatalkan.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessIdID: typeof accessEnUS = {
           view: { title: 'Lihat semua pengajuan' },
           manage: {
             title: 'Kelola pengajuan',
-            humanOnly:
-              'Menghentikan persetujuan dan tindakan administrator lainnya memengaruhi pekerjaan orang lain; seseorang yang memutuskannya.',
           },
         },
       },

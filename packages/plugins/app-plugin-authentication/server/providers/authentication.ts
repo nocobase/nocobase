@@ -464,12 +464,11 @@ export class AuthenticationProvider<
           key: 'settings.title',
           ns: '@nocobase/app-plugin-authentication',
         },
-        humanOnly: { key: 'settings.permissionEditor.humanOnly', ns },
         actions: {
           read: { title: { key: 'options.actions.read', ns } },
           configure: {
             title: { key: 'options.actions.configure', ns },
-            risk: 'sensitive',
+            risk: 'high',
           },
         },
       });

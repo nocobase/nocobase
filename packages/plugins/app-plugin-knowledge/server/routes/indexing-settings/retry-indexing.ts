@@ -23,6 +23,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -44,7 +45,11 @@ export function knowledgeRetryIndexingRoute(
       tags,
       summary: 'Retry failed work in the current Knowledge index',
       operationId: 'knowledgeRetryIndexing',
-      ...cliRoute({ command: 'kb indexing retry' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing retry',
+        action: 'kb.indexing/rebuild',
+      }),
       description: 'Requires kb.indexing/rebuild.',
       responses: {
         202: dataResponse(KnowledgeIndexingReceiptSchema),

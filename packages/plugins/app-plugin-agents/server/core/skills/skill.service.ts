@@ -749,25 +749,53 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     async versions(id) {
       const conn = tx.read();
       await requireSkill(conn, id);
-      const rows = await versionsRepo(conn).findMany({
-        filter: { skillId: id },
-        sort: (sort) => sort.field('version').desc(),
-      });
-      const names = await people.names(
-        conn,
-        rows.map((row) => row.createdById),
-      );
-      return rows.map((row) => ({
-        version: Number(row.version),
-        name: row.name,
-        description: row.description,
-        note: row.note,
-        createdById: row.createdById,
-        createdByName: row.createdById
-          ? (names.get(row.createdById) ?? null)
-          : null,
-        createdAt: row.createdAt,
-      }));
+      // Clients expect the complete history. Page through summaries without
+      // reading the skill bodies and manifests or resolving all authors at once.
+      const result: SkillVersion[] = [];
+      const batchSize = 100;
+      let before: number | undefined;
+      for (;;) {
+        const upper = before;
+        const rows = await versionsRepo(conn).findMany({
+          filter: (f) =>
+            f.and([
+              f.string('skillId').eq(id),
+              ...(upper === undefined ? [] : [f.number('version').lt(upper)]),
+            ]),
+          select: (s) =>
+            s.fields(
+              'version',
+              'name',
+              'description',
+              'note',
+              'createdById',
+              'createdAt',
+            ),
+          sort: (s) => s.field('version').desc(),
+          limit: batchSize,
+        });
+        if (!rows.length) break;
+        const names = await people.names(
+          conn,
+          rows.map((row) => row.createdById),
+        );
+        for (const row of rows) {
+          result.push({
+            version: Number(row.version),
+            name: row.name,
+            description: row.description,
+            note: row.note,
+            createdById: row.createdById,
+            createdByName: row.createdById
+              ? (names.get(row.createdById) ?? null)
+              : null,
+            createdAt: row.createdAt,
+          });
+        }
+        if (rows.length < batchSize) break;
+        before = result[result.length - 1].version;
+      }
+      return result;
     },
 
     async version(id, version) {

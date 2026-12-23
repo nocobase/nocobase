@@ -28,7 +28,7 @@ const designerView: (typeof admin)['designerView'] = {
   state_roleEmpty: 'Peran tidak memiliki anggota',
   versionActive: 'Aktif',
   versionCurrent: 'Versi saat ini',
-  versionFrozen: 'Dibekukan',
+  versionFrozen: 'Sudah digunakan',
   versionDraft: 'Draf',
   revision: 'Revisi internal {{revision}}',
   tabSettings: 'Pengaturan',

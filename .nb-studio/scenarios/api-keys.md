@@ -19,13 +19,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.directory-grant",
     "title": "A key creator chooses whether to share the user directory",
-    "expected": "On personal and system keys, View users is labeled Sensitive and starts unchecked. A creator with directory access can select it manually. Neither Everything I can do nor Read only selects it. The nine account management actions are not offered and appear in the folded list of hidden people-only permissions. A creator without directory access cannot grant it.",
+    "expected": "On personal and system keys, View users is labeled Sensitive and starts unchecked. A creator with directory access can select it manually. Neither Everything I can do nor Read only selects it. The account management actions the creator holds are offered as well, labeled Sensitive, with Delete and Assign roles labeled High risk and confirmed one by one. A creator without directory access cannot grant it.",
     "permission": true
   },
   {
     "key": "api-keys.directory-read",
     "title": "An integration looks up users and their roles with a personal or system key",
-    "expected": "Only an explicitly authorized key can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied.",
+    "expected": "Only a key given View users, or a Same as me key whose owner holds it, can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied unless the key was given that action or follows an owner who holds it.",
     "permission": true
   },
   {
@@ -55,13 +55,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.capped-by-owner",
     "title": "A personal API key can do only what its owner may do now",
-    "expected": "A key created with Plugins · View reads the plugin list. After the owner's role loses that grant, the same key is refused with 403 and its detail shows the grant as lapsed; after the grant is restored, the key works again without being changed. A key never offers or holds actions its owner lacks or human-only actions such as managing users, API keys or model service keys.",
+    "expected": "A key created with Plugins · View reads the plugin list. After the owner's role loses that grant, the same key is refused with 403 and its detail shows the grant as lapsed; after the grant is restored, the key works again without being changed. A key never offers or holds an action its owner lacks.",
     "permission": true
   },
   {
     "key": "api-keys.system-keys-admin",
     "title": "An administrator manages system API keys",
-    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page alongside the Personal keys button. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
+    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page alongside the Personal keys button. Personal key creation alone grants no system page. An API key administers keys only when it was given Read or Manage for API keys, cannot give a key more than it holds itself, and never opens the permission selectors.",
     "permission": true
   },
   {
@@ -80,25 +80,36 @@ function: Personal and system API keys
     "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
   },
   {
+    "key": "api-keys.system-key-select-all",
+    "title": "An administrator gives a system key every business operation at once",
+    "expected": "On New system key and in an existing key's Permissions, Business operations offers no action limited to related records, such as managing only one's own agents, while the matching action on all records stays. After selecting everything from the table header, or only the Agents and skills row, the key is created or saved without an error and its details show the selected actions. New personal key still offers the related-records actions."
+  },
+  {
+    "key": "api-keys.system-key-narrower-action",
+    "title": "An administrator who sees more projects than they may edit gives both actions to a system key",
+    "expected": "After they select the whole Projects row, Edit project information shows a data scope of its own instead of Same as view: it starts at Use default rules, All Records cannot be chosen, and Selected records lists only the projects they may edit, whatever View is set to. The key is created without an error, and its details show the same scopes.",
+    "permission": true
+  },
+  {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
-    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users as fully checked rather than partly, and no warning about assigning roles appears."
+    "expected": "In the system key's System settings, selecting only View users shows Users as partly checked, and no warning about assigning roles appears until Assign roles is selected."
   },
   {
     "key": "api-keys.permission-tags-wrap",
     "title": "An owner reads a personal key's permissions on a phone",
-    "expected": "In Create and in the key's details at 390 px, Business operations and System settings list each module above its operations, which wrap by their own width; Human-only and Lapsed tags stay on one line beside their operation names, and the lapsed name stays struck through."
+    "expected": "In Create and in the key's details at 390 px, Business operations and System settings list each module above its operations, which wrap by their own width; Sensitive, High risk and Lapsed tags stay on one line beside their operation names, and the lapsed name stays struck through."
   },
   {
     "key": "api-keys.same-as-me-boundary",
     "title": "A member checks what a Same as me key inherits",
-    "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, never includes page access or people-only actions, and cannot read the user directory without a Custom key that selects View users. The created key reads the plugin list but is refused the user directory, and its detail repeats this boundary.",
+    "expected": "The Same as me choice is labeled High risk. Choosing it states that the key follows every API action the member's roles allow, sensitive and high-risk ones included, under all their data rules, without page access or browser device-code approval. The created key reads the user directory and takes the sensitive and high-risk actions the member holds, is refused page access and device-code approval, and its detail repeats this boundary.",
     "permission": true
   },
   {
     "key": "api-keys.page-exclusion",
     "title": "An administrator limits a key to business actions",
-    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, shows people-only actions as grey boxes that cannot be checked, and a note below the table reads \"API keys cannot hold page access, so page permissions are hidden.\" A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, locks no other action as people only, and a note below the table says that page permissions are hidden and that sensitive and high-risk operations are never selected automatically. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
     "permission": true
   },
   {
@@ -173,6 +184,24 @@ function: Personal and system API keys
     "key": "api-keys.key-rules-cli",
     "title": "An operator inspects and changes key rules from the command line",
     "expected": "pnpm nocobase config list shows the four apiKeys rules with their sources, config get explains where a rule comes from, config set apiKeys.idleDisableDays=60 --target store changes what Key rules shows after a reload, and config check warns about the former apiKeys.maxScopedKeyDays name."
+  },
+  {
+    "key": "api-keys.idle-members",
+    "title": "An administrator finds member keys that have been idle for a month",
+    "expected": "The results exclude keys issued or rotated within the last month, even when their last request was older.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.high-risk-grant",
+    "title": "An administrator gives a system key high-risk permissions for an automation",
+    "expected": "The whole-table and whole-row checkboxes, Read only and the templates plugins offer select no sensitive or high-risk operation. Selecting a high-risk one, such as Create under Roles or Configure under Authentication, asks for confirmation first. The saved key then performs it through the API, while a key without it is refused.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.agent-read",
+    "title": "An agent looks up the personal keys of the person it works for",
+    "expected": "An agent given Create personal API keys, working for a person who holds it too, reads that person's keys, each key's details and permission catalog, and what a new key may be given. It never sees a key's secret or another person's keys. An agent that was not given that permission is refused all of these, even though its person can open them.",
+    "permission": true
   }
 ]
 ```

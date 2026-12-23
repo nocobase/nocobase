@@ -4,7 +4,7 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -241,6 +241,7 @@ import {
   KeyOptionPicker,
   type KeyOption,
 } from '../client/components/key-option-picker.js';
+import { usePersonalKeyForm } from '../client/pages/use-personal-key-form.js';
 import { useSystemKeyForm } from '../client/pages/use-system-key-form.js';
 
 async function renderUi(
@@ -1169,7 +1170,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       await user.click(
         screen.getByRole('button', { name: 'Clear permissions' }),
       );
-      await user.click(screen.getByRole('radio', { name: /Same as me/ }));
+      await user.click(
+        screen.getByRole('radio', { name: /Same as me\s*High risk/ }),
+      );
       await user.click(screen.getByRole('button', { name: 'Create key' }));
 
       expect(mocks.create).toHaveBeenCalledWith(
@@ -1425,6 +1428,55 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
     ).toBeEnabled();
+  });
+
+  it('starts a personal key from a template without the actions the table marks high risk', async () => {
+    const orders = { type: 'resource', id: 'orders' };
+    const invoices = { type: 'resource', id: 'invoices' };
+    const captured: { form?: ReturnType<typeof usePersonalKeyForm> } = {};
+    function Form(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      const model = usePersonalKeyForm(t, {
+        grantable: {
+          ...grantable,
+          templates: [
+            {
+              id: 'shop.ci',
+              title: 'CI',
+              description: null,
+              expiresInDays: 30,
+              permissions: {
+                grants: [
+                  {
+                    resource: orders,
+                    actions: [{ action: 'view' }, { action: 'purge' }],
+                  },
+                  { resource: invoices, actions: [{ action: 'purge' }] },
+                ],
+              },
+              pick: [],
+            },
+          ],
+        },
+        onCreated: () => undefined,
+      });
+      useEffect(() => {
+        captured.form = model;
+      });
+      return <output>{JSON.stringify(model.grants)}</output>;
+    }
+    await renderUi(<Form />);
+    act(() =>
+      captured.form!.updateRisky([
+        { resource: orders, action: 'purge' },
+        { resource: invoices, action: 'purge' },
+      ]),
+    );
+    act(() => captured.form!.applyTemplate('shop.ci'));
+    expect(captured.form!.grants).toEqual([
+      { resource: orders, actions: [{ action: 'view' }] },
+    ]);
+    expect(captured.form!.template).toBe('shop.ci');
   });
 
   it('names the default owner of a new system key and pages the people to choose from', async () => {

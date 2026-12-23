@@ -123,8 +123,6 @@ const idID: AuthLdapResource = {
   permissions: {
     directory: 'Direktori LDAP',
     testConnection: 'Uji koneksi',
-    humanOnly:
-      'Pengujian ini melakukan bind akun layanan direktori; hanya manusia yang boleh menjalankannya.',
   },
   audit: {
     operations: {

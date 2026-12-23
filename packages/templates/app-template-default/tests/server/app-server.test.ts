@@ -173,6 +173,8 @@ const ruleSettings = [
 async function checkEjectedRuleAccess(
   container: ServiceContainer,
   headers: { cookie: string } | { 'x-api-key': string },
+  // Whether a key follows its owner. One that does not holds none of these actions.
+  follows = false,
 ) {
   const isKey = 'x-api-key' in headers;
   for (const id of ruleSettings) {
@@ -205,10 +207,11 @@ async function checkEjectedRuleAccess(
         method,
         headers: { origin: 'http://localhost', ...headers },
       });
-      // The editor has View and Edit only. Keys cannot use any of the four actions.
-      const allowed = !isKey && (method === 'GET' || method === 'PATCH');
+      // The editor has View and Edit only. A key following its administrator takes every action.
+      const allowed = isKey ? follows : method === 'GET' || method === 'PATCH';
       expect(response.status).toBe(allowed ? 204 : 403);
-      if (isKey) expect(await response.json()).toContain('KEY_HUMAN_ONLY');
+      if (isKey && !allowed)
+        expect(await response.json()).toContain('KEY_SCOPE');
     }
   }
 }
@@ -844,8 +847,8 @@ describe('app server', () => {
     );
     expect(authenticated.status).toBe(200);
     const { container } = app.application;
-    const checkRuleAccess = async (secret: string) => {
-      await checkEjectedRuleAccess(container, { 'x-api-key': secret });
+    const checkRuleAccess = async (secret: string, follows = false) => {
+      await checkEjectedRuleAccess(container, { 'x-api-key': secret }, follows);
       for (const kind of [
         'defaultAccess',
         'sharingRules',
@@ -868,15 +871,15 @@ describe('app server', () => {
           });
           const removed =
             kind === 'defaultAccess' && suffix.startsWith('/subjects');
-          expect(response.status).toBe(removed ? 404 : 403);
+          if (removed) expect(response.status).toBe(404);
+          else if (follows) expect(response.status).not.toBe(403);
+          else expect(response.status).toBe(403);
         }
       }
     };
-    await checkRuleAccess(key.key);
-    // Following the administrator grants neither key management nor other session-only operations.
+    await checkRuleAccess(key.key, true);
+    // Following the administrator grants no session-only operation.
     for (const [method, path] of [
-      ['GET', 'authentication/settings'],
-      ['GET', 'apiKeys/grantable'],
       ['POST', 'webPush/subscriptions'],
       ['PATCH', 'webPush/subscriptions/missing'],
       ['POST', 'webPush/subscriptions/missing/test'],
@@ -888,11 +891,11 @@ describe('app server', () => {
       });
       expect({ path, status: denied.status }).toEqual({ path, status: 403 });
     }
-    // A key that follows its administrator has no explicit directory grant.
+    // A key that follows its administrator reads the directory as they do.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
     });
-    expect(keyUsers.status).toBe(403);
+    expect(keyUsers.status).toBe(200);
 
     const {
       data: [admin],
@@ -965,7 +968,10 @@ describe('app server', () => {
       expect(
         (
           await requestKey(path, [
-            { resource: directory, actions: [{ action: 'resetPassword' }] },
+            {
+              resource: { type: 'page', id: 'settings.users' },
+              actions: [{ action: 'access' }],
+            },
           ])
         ).status,
       ).toBe(400);

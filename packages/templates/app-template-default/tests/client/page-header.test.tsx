@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PageHeader } from '../../client/components/page-header.js';
 
 // jsdom has no layout: these cases lock the classes that decide the phone layout. The geometry itself (no squeezed
-// title, no sideways overflow at 375px, an unchanged desktop row) is checked in a browser, as mobile.md M1.1 asks.
+// title, no sideways overflow at 375px, an unchanged desktop row) is checked in a browser, as ui-rules.md M1.1 asks.
 const titles = [
   'Equipment maintenance work orders and spare parts procurement approvals',
   '设备维修工单与备件采购审批的统一管理工作台',

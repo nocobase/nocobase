@@ -96,11 +96,7 @@ export function managementRoute<K extends Operation>(
         operationId: 'department' + name,
         summary,
         description: 'Requires department.' + action + '.',
-        security: [
-          { cookieAuth: [] },
-          { apiKeyAuth: [] },
-          ...(read ? [{ runToken: [] }] : []),
-        ],
+        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
         ...cliRoute(
           name === 'ListPeople'
             ? { hidden: true, action: 'department/read' }

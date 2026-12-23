@@ -33,8 +33,7 @@ const settings = defineApiRoutes<AppPluginApplication>(
       )
       .use(
         '/readingList/settings',
-        authentication.required(),
-        requireSignInSession(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
       )
       .get(
@@ -124,4 +123,4 @@ To change the discriminator (such as `type`) of an existing entry, submit a comp
 
 Patches skip unchanged values and masked secrets. Send `null` to remove an override. Returning to the deployment value also removes the stored copy. Never save an empty string as a reset marker. Commit even an empty plan to check the revision and store availability. Return the resulting revision, `takesEffect`, `hint` and permitted shadowing details. Keep the raw deployment layer, patches and plans server-side.
 
-By default, set `'x-agent-read-opt-out'` on configuration reads with a reason explaining the administrative data they expose. Require an authenticated interactive session with `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` for writes. Check the plugin's action permission before validating input. Use `describeAudit(false)` from `@nocobase/audit` on configuration mutations because the configuration service already records a value-free audit event.
+By default, set `'x-agent-read-opt-out'` on configuration reads with a reason explaining the administrative data they expose. Declare the write's action with `risk: 'sensitive'` or `risk: 'high'`, so a key or an Agent takes it only when it was ticked. Check the plugin's action permission before validating input. Use `describeAudit(false)` from `@nocobase/audit` on configuration mutations because the configuration service already records a value-free audit event.

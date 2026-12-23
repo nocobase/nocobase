@@ -14,6 +14,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   agentsGuards,
   errorHandler,
   mcpRoutes,
@@ -45,6 +46,7 @@ const agentsUpdateMcpSettings: AppApiRouteContribution<AppPluginApplication> =
         '/agents/mcp/settings',
         agentsGuards(container).settings('agents.mcp', 'manage'),
         describeRoute({
+          security: personOrRunSecurity,
           tags,
           summary: 'Change the MCP Server settings',
           operationId: 'agentsUpdateMcpSettings',
@@ -53,7 +55,7 @@ const agentsUpdateMcpSettings: AppApiRouteContribution<AppPluginApplication> =
             command: 'mcp settings update',
           }),
           description:
-            'Stores the given fields and leaves the others as they are; the change applies at once on every instance. `excludedModules` lists the modules switched off, business and system alike; every other module is open. Needs `agents.mcp` manage, by a signed-in person.',
+            'Stores the given fields and leaves the others as they are; the change applies at once on every instance. `excludedModules` lists the modules switched off, business and system alike; every other module is open. Needs `agents.mcp` manage.',
           responses: {
             200: dataResponse(McpSettingsUpdateSchema),
             400: apiErrorResponse(

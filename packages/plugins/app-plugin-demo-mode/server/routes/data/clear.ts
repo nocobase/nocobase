@@ -1,9 +1,11 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
+  cliRoute,
   apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
@@ -40,10 +42,15 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const service = container.resolve(demoDataToken);
     router.onError(apiErrorHandler).post(
       '/demoMode/data/clear',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireDataAccess(container, 'manage'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({
+          action: 'demoMode.data/manage',
+          requiresAll: ['demoMode.data/read'],
+        }),
         tags,
         summary: 'Clear the demo data',
         operationId: 'demoModeClearData',

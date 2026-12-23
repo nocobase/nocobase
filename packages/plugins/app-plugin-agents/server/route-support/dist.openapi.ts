@@ -12,7 +12,7 @@ import {
 } from '@nocobase/agent-protocol';
 import { z } from 'zod';
 import { DownloadTokenSchema } from './schemas.js';
-import { tags, downloadSecurity } from './openapi.js';
+import { downloadSecurity, personOrRunSecurity, tags } from './openapi.js';
 const credentials =
   'A runner (its key), the install script (an unused registration token, or a download token for its platform) or a signed-in person may download.';
 const downloadErrors = {
@@ -56,7 +56,7 @@ export const distributionOpenapi: Record<
     operationId: 'agentsGetCliInfo',
     ...cliRoute(false),
     description:
-      'Reports whether the signed-in person may install and use the application CLI (`agents.cli/use`), whether a distributable artifact or npm source is available, and the brand metadata used by the "Use <App> in agent" dialog.',
+      'Reports whether the caller may install and use the application CLI (`agents.cli/use`), whether a distributable artifact or npm source is available, and the brand metadata used by the "Use <App> in agent" dialog.',
     responses: {
       200: dataResponse(CliInfoSchema),
       ...apiErrorResponses,
@@ -66,10 +66,13 @@ export const distributionOpenapi: Record<
     tags,
     summary: 'Create a CLI download token',
     operationId: 'agentsCreateDistDownloadToken',
-    // Minted by the page that shows the install prompt; a signed-in CLI has no use for one.
-    ...cliRoute(false),
+    security: personOrRunSecurity,
+    ...cliRoute({
+      action: 'agents.cli/use',
+      command: 'cli download-token create',
+    }),
     description:
-      'A short-lived token the install script downloads the application CLI with (`curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --token <token>`) on a machine where nobody is signed in yet; it is shown only in this answer. It downloads only the CLI, for the platform of its first request, a few times within 30 minutes, and registers no runner. Requires `agents.cli/use` (or `agents.agents/manage`). Scoped API keys are refused (`SCOPED_KEY_FORBIDDEN`).',
+      'A short-lived token the install script downloads the application CLI with (`curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --token <token>`) on a machine where nobody is signed in yet; it is shown only in this answer. It downloads only the CLI, for the platform of its first request, a few times within 30 minutes, and registers no runner. Requires `agents.cli/use` (or `agents.agents/manage`). An API key or an agent needs `agents.cli/use` among its own permissions.',
     responses: {
       201: dataResponse(DownloadTokenSchema, 'Created.'),
       ...apiErrorResponses,

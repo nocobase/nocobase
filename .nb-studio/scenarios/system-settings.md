@@ -17,6 +17,16 @@ function: System settings navigation
     "permission": true
   },
   {
+    "key": "system-settings.desktop-search",
+    "title": "An administrator finds a setting by name on a desktop",
+    "expected": "The search box shares one row with the back arrow above the menu. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
+  },
+  {
+    "key": "system-settings.desktop-leave",
+    "title": "An administrator leaves System settings from the sidebar on a desktop",
+    "expected": "The back arrow, which shows Back on hover, returns to the business page the administrator left, or to the home page when System settings were opened directly. With the sidebar folded to icons, the back arrow stays and the search box is hidden."
+  },
+  {
     "key": "system-settings.phone-home",
     "title": "An administrator opens System settings on a phone",
     "expected": "The page lists the settings pages the viewer may open, grouped like the settings menu, and tapping one opens that page.",
@@ -35,7 +45,7 @@ function: System settings navigation
   {
     "key": "system-settings.phone-leave",
     "title": "An administrator leaves System settings from its list on a phone",
-    "expected": "Back at the top of the list returns to the business page the administrator left, or to the home page when System settings were opened directly."
+    "expected": "The back arrow beside the search box at the top of the list returns to the business page the administrator left, or to the home page when System settings were opened directly."
   },
   {
     "key": "system-settings.empty",

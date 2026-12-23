@@ -39,6 +39,7 @@ export function getRules(
 export async function checkRule(
   authz: AuthorizationExtensionHost,
   value: unknown,
+  transaction?: DatabaseConnection,
 ): Promise<SharingRule> {
   const rule = parse.rule(value, { withSubjects: true });
   validateDataScopeRule(authz, rule);
@@ -50,7 +51,9 @@ export async function checkRule(
     const ids = subjects
       .filter((subject) => subject.type === type)
       .map((subject) => subject.id);
-    const shareable = new Set(await definition.filterShareable(ids));
+    const shareable = new Set(
+      await definition.filterShareable(ids, transaction),
+    );
     const refused = ids.filter((id) => !shareable.has(id));
     if (refused.length)
       throw new TypeError(

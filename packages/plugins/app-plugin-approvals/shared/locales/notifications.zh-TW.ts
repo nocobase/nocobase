@@ -34,7 +34,7 @@ const notificationsZhTW: typeof notificationsEnUS = {
       createVersion: '新增審批版本',
       editVersion: '修改審批版本',
       deleteVersion: '刪除審批版本',
-      activate: '啟用審批版本',
+      activate: '使用審批版本',
       rollback: '回滾審批流程',
       deleteFlow: '刪除審批流程',
       settings: '修改審批流程的環境設定',

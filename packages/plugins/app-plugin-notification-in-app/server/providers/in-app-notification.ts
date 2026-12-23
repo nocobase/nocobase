@@ -1,3 +1,4 @@
+import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -44,7 +45,13 @@ export class InAppNotificationProvider<
           IN_APP_NOTIFICATION_REALTIME_TOPIC,
           { audience: 'user' },
         );
-      return createRealtimeInAppStore(store, this.realtimeTopic);
+      return createRealtimeInAppStore(
+        store,
+        this.realtimeTopic,
+        container.has(loggingToken)
+          ? container.resolve(loggingToken).getLogger('notification-in-app')
+          : undefined,
+      );
     });
   }
 

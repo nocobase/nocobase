@@ -641,7 +641,6 @@ describe.each([
         body: JSON.stringify({ name: 'Changed', phone: '+1 555 0199' }),
       });
     expect((await patch(bob.id)).status).toBe(403);
-    expect((await patch(bob.id, true)).status).toBe(403);
     expect(await (await send('GET', '/users/' + bob.id)).json()).toMatchObject({
       data: { name: 'Bob', phone: '+1 555 0101' },
     });
@@ -650,6 +649,8 @@ describe.each([
     expect(await changed.json()).toMatchObject({
       data: { name: 'Changed', phone: '+1 555 0199' },
     });
+    // A key given the action changes whom its holder may.
+    expect((await patch(ann.id, true)).status).toBe(200);
 
     // Single-action copies submit immediately, without authorizeUserUpdate.
     const router = new Hono()
@@ -675,7 +676,7 @@ describe.each([
         headers: headers(key),
       });
     expect((await disable(bob.id)).status).toBe(403);
-    expect((await disable(ann.id, true)).status).toBe(403);
+    expect((await disable(ann.id, true)).status).toBe(200);
     expect((await disable(ann.id)).status).toBe(200);
     expect(await (await send('GET', '/users/' + bob.id)).json()).toMatchObject({
       data: { disabledAt: null },

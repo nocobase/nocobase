@@ -43,6 +43,7 @@ import {
 import {
   type ModelCatalog,
   type ModelCheck,
+  type ModelConnectionFailure,
   type ModelKind,
   type ModelRef,
   type ReasoningLevel,
@@ -309,8 +310,13 @@ export const answered = ({
   ok,
   message,
   looksLike,
-}: CheckResult): ModelCheck =>
-  looksLike === undefined ? { ok, message } : { ok, message, looksLike };
+  reason,
+}: CheckResult): ModelCheck => ({
+  ok,
+  message,
+  ...(looksLike === undefined ? {} : { looksLike }),
+  ...(reason === undefined ? {} : { reason }),
+});
 
 /** How long a check may take. */
 export const CHECK_TIMEOUT_MS = 20_000;
@@ -403,6 +409,41 @@ export function classify(error: unknown, signal?: AbortSignal): ModelError {
   )
     return of('network');
   return of('unknown');
+}
+
+/**
+ * Why a request over a connection being set up failed, as its form is told. The API key is named only when the provider
+ * refused it: a 403 may as well be the region or the account, and Google answers a wrong key with a 400.
+ */
+export function connectionAnswer(failure: ModelError): {
+  readonly ok: false;
+  readonly message: string;
+  readonly reason?: ModelConnectionFailure;
+} {
+  const cause = failure.cause;
+  if (failure.code === 'network' && failure.status === null) {
+    // Node reports every failure to connect as "fetch failed"; the code under it says which one it was.
+    const under = isRecord(cause) && isRecord(cause.cause) ? cause.cause : {};
+    const code = text(under.code);
+    const message =
+      code && !failure.message.includes(code)
+        ? `${failure.message} (${code})`
+        : failure.message;
+    return {
+      ok: false,
+      message: message.slice(0, MESSAGE_MAX),
+      reason: 'network',
+    };
+  }
+  const refused =
+    (failure.code === 'auth' && failure.status !== 403) ||
+    (APICallError.isInstance(cause) &&
+      (cause.responseBody ?? '').includes('API_KEY_INVALID'));
+  return {
+    ok: false,
+    message: failure.message.slice(0, MESSAGE_MAX),
+    ...(refused ? { reason: 'auth' as const } : {}),
+  };
 }
 
 /** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
@@ -615,11 +656,7 @@ export async function checkModel(
     const failure = signal.aborted
       ? new ModelError('network', 'The model did not answer in time.')
       : classify(error);
-    return {
-      ok: false,
-      message: failure.message.slice(0, MESSAGE_MAX),
-      code: failure.code,
-    };
+    return { code: failure.code, ...connectionAnswer(failure) };
   }
 }
 
@@ -679,11 +716,7 @@ async function checked(
     const failure = signal.aborted
       ? new ModelError('network', 'The model did not answer in time.')
       : classify(error);
-    return {
-      ok: false,
-      message: failure.message.slice(0, MESSAGE_MAX),
-      code: failure.code,
-    };
+    return { code: failure.code, ...connectionAnswer(failure) };
   }
 }
 

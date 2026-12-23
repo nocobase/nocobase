@@ -248,6 +248,12 @@ export interface ModelRef {
   readonly model: string;
 }
 
+/**
+ * What stopped a request over a connection, when that is known: `auth`, the provider refused the API key; `network`,
+ * the application's server got no answer from the provider, which says nothing of the key.
+ */
+export type ModelConnectionFailure = 'auth' | 'network';
+
 /** Whether a model answered a short test request. */
 export interface ModelCheck {
   readonly ok: boolean;
@@ -258,6 +264,8 @@ export interface ModelCheck {
    * model looks like a model of another kind. Null or absent otherwise.
    */
   readonly looksLike?: ModelKind | null;
+  /** Why it did not answer, when the connection is known to be why; absent otherwise. */
+  readonly reason?: ModelConnectionFailure;
 }
 
 /** The system default chat model, as `agents/defaultModels` answers it. */
@@ -412,7 +420,12 @@ export interface ProviderModel {
 /** The models a provider lists over a connection, or why it would not. */
 export type ProviderModels =
   | { readonly ok: true; readonly items: readonly ProviderModel[] }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      /** Absent when the failure is neither the key's nor the network's, or not known to be. */
+      readonly reason?: ModelConnectionFailure;
+    };
 
 /**
  * The kind a model id suggests, among `kinds` (those its provider serves): `rerank` for an id naming reranking,

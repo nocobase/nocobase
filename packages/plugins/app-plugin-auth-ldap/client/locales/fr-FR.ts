@@ -127,8 +127,6 @@ const frFR: AuthLdapResource = {
   permissions: {
     directory: 'Annuaire LDAP',
     testConnection: 'Tester la connexion',
-    humanOnly:
-      'Le test lie le compte de service de l’annuaire ; seule une personne peut l’exécuter.',
   },
   audit: {
     operations: {

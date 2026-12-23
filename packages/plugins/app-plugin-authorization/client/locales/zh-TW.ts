@@ -9,6 +9,11 @@ const zhTW: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: '請填寫此欄位。',
+    invalidValue: '請檢查此值。',
+  },
   settings: {
     ...settings,
     members: {

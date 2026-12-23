@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-foundation
-description: Use when an application should show which plugins it uses (System settings › System › Plugins), when someone asks why a plugin shows as not enabled, development only or needing attention there, when granting who may see that page, or when replacing it. Not for enabling a plugin itself, which is `pnpm nocobase plugin register`.
+description: Use when an application should show which plugins it uses (System settings › System › Plugins), when someone asks why a plugin shows as not enabled, development only or needing attention there or as custom or third-party, when granting who may see that page, or when replacing it. Not for enabling a plugin itself, which is `pnpm nocobase plugin register`.
 ---
 
 # Plugins page
@@ -49,6 +49,12 @@ Every situation needing attention is fixed by running `pnpm nocobase plugin regi
 The disable command is withheld, with the reason, while an enabled plugin still requires the plugin (directly or through another, listed in the order to disable them), while the application's own code imports it (anything but the default entry import that registers it in a composition root; a deployment reads this from what `pnpm build` recorded), or while its `package.json` declaration is missing — the cases in which `plugin unregister` and `plugin remove` refuse.
 
 A deployed application (its `package.json` records `nocobase.builtAt`) lists development plugins from the metadata recorded by the build in `nocobase.developmentPlugins`. To enable one, register it in the source project and redeploy. Older builds require a rebuild to list these plugins.
+
+## Where a plugin comes from
+
+A «Custom» badge marks a plugin whose source is in the application itself, usually under `packages/`, even when its name starts with `@nocobase/`: the project maintains and upgrades it. A «Third-party» badge marks a package from any other scope than `@nocobase`. An official plugin has no badge and follows the platform's upgrades. The source filter shows only when the application has a custom or third-party plugin, and combines with the state filter and the search.
+
+The API's `source` and `plugin.source` in `pnpm nocobase plugin inspect <name> --json` give the same answer (`official`, `custom`, `third-party` or `unknown`), decided by `resolvePluginSource` from `@nocobase/app-server/plugins`; a plugin declares nothing for it. `pnpm build` records it in `nocobase.pluginSources` of `dist/package.json`. `unknown` means the deployment's build predates that record: rebuild and redeploy.
 
 ## Name and description
 

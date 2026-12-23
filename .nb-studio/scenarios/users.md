@@ -156,7 +156,7 @@ function: User management
   {
     "key": "users.command-access",
     "title": "A caller finds the available user management commands",
-    "expected": "The CLI lists only commands the caller can use. A scoped key with View can list users and role options through MCP, which omits invitation management and user changes.",
+    "expected": "The CLI lists only commands the caller can use. A scoped key with View can list users and role options through MCP, which offers invitation management and user changes only to a key given those actions.",
     "permission": true
   },
   {
@@ -270,6 +270,11 @@ function: User management
     "key": "users.required-marks-invite",
     "title": "An administrator sees which field an invitation requires",
     "expected": "In Invite users, Email addresses shows a red asterisk and assistive technology announces the field as required without reading the asterisk. The role selectors have no asterisk and are not announced as required."
+  },
+  {
+    "key": "users.validation-language",
+    "title": "An administrator corrects invalid user details in the interface language",
+    "expected": "Required and invalid fields show guidance in the interface language even when the browser uses another language."
   }
 ]
 ```

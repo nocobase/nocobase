@@ -32,6 +32,8 @@ const resources = [
       delete: { humanOnly: 'People only' },
       export: {},
       edit: {},
+      share: { risk: 'sensitive' },
+      purge: { risk: 'high' },
     },
   },
   {
@@ -79,6 +81,8 @@ function authorization(): AppAuthorization {
                 'crm.deals/view',
                 'crm.deals/delete',
                 'crm.deals/export',
+                'crm.deals/share',
+                'crm.deals/purge',
                 'secrets/read',
                 'reports.sales/read',
               ]
@@ -100,6 +104,8 @@ describe('business actions from the authorization plugin', () => {
       'crm.deals/view',
       'crm.deals/export',
       'crm.deals/edit',
+      'crm.deals/share',
+      'crm.deals/purge',
       'reports.sales/read',
       'books.loans/view',
     ]);
@@ -131,6 +137,7 @@ describe('business actions from the authorization plugin', () => {
           'reports.sales/read',
           'secrets/read',
           'crm.deals/delete',
+          'crm.deals/purge',
         ],
       } as never,
     };
@@ -139,6 +146,7 @@ describe('business actions from the authorization plugin', () => {
         AGENTS_VIEW_ACTION,
         RUN_SELF_ACTION,
         'crm.deals/view',
+        'crm.deals/purge',
         'reports.sales/read',
       ]),
     );
@@ -245,14 +253,14 @@ describe('business actions from the authorization plugin', () => {
     expect((await app.request('/person-only')).status).toBe(204);
   });
 
-  it('follows the waking user’s non-settings, non-human-only business actions when actionScope is caller_business', async () => {
+  it('follows the waking user’s business actions, except high-risk ones, when actionScope is caller_business', async () => {
     const gate = createCallerGate();
     gate.fallback(businessActionGate(authorization()));
     const agent = { actionScope: 'caller_business' as const, actions: [] };
 
     // Bob holds crm.deals/view, crm.deals/export, crm.deals/delete (humanOnly),
     // reports.sales/read (settings), and secrets/read (settings + humanOnly).
-    // Only non-settings, non-human-only business actions are allowed.
+    // Only business actions that are neither a person's only nor high-risk (crm.deals/purge) are allowed.
     expect(
       await gate.allowed({
         kind: 'run',
@@ -266,6 +274,7 @@ describe('business actions from the authorization plugin', () => {
         RUN_SELF_ACTION,
         'crm.deals/view',
         'crm.deals/export',
+        'crm.deals/share',
       ]),
     );
 
@@ -277,7 +286,12 @@ describe('business actions from the authorization plugin', () => {
         agent: agent as never,
       }),
     ).toEqual(
-      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+      new Set([
+        AGENTS_VIEW_ACTION,
+        'crm.deals/view',
+        'crm.deals/export',
+        'crm.deals/share',
+      ]),
     );
 
     const policy = runActionPolicy(authorization(), {
@@ -320,6 +334,9 @@ describe('business actions from the authorization plugin', () => {
     expect(await check('run', 'crm.deals/view', true)).toBe(204);
     expect(await check('run', 'reports.sales/read')).toBe(403);
     expect(await check('run', 'crm.deals/delete')).toBe(403);
+    expect(await check('run', 'crm.deals/share')).toBe(204);
+    expect(await check('run', 'crm.deals/purge')).toBe(403);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/purge')).toBe(403);
     expect(await check('run', 'secrets/read')).toBe(403);
 
     expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/export')).toBe(204);
@@ -348,7 +365,12 @@ describe('business actions from the authorization plugin', () => {
       displayName: 'Bob',
     });
     expect(unbound.actions).toEqual(
-      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+      new Set([
+        AGENTS_VIEW_ACTION,
+        'crm.deals/view',
+        'crm.deals/export',
+        'crm.deals/share',
+      ]),
     );
     expect(unbound.settings).toEqual([]);
 
@@ -399,7 +421,14 @@ describe('business actions from the authorization plugin', () => {
     expect(await check('crm.deals/view')).toBe(204);
     expect(await check('reports.sales/read')).toBe(403);
     expect(await check('crm.deals/delete')).toBe(403);
+    expect(await check('crm.deals/purge')).toBe(403);
     expect(await check('secrets/read')).toBe(403);
+    // Given by name, a high-risk action works.
+    expect(
+      await check('crm.deals/purge', {
+        agent: { actionScope: 'custom', actions: ['crm.deals/purge'] },
+      }),
+    ).toBe(204);
 
     // Disabled agent: every business action is blocked.
     expect(await check('crm.deals/view', { agent: disabledAgent })).toBe(403);

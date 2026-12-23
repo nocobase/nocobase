@@ -36,6 +36,12 @@ const ptBR: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Cancelar' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Esta versão já foi usada em solicitações e não pode ser alterada. Altere a aprovação no repositório do aplicativo e entregue-a novamente.',
+      rebuildApproval:
+        'Restaure este fluxo de aprovação no repositório e recompile o aplicativo antes de usar esta versão.',
+      ENV_MISSING:
+        'Faltam responsáveis obrigatórios. Atribua-os antes de usar esta versão.',
       VERSION_ACTIVE:
         'O agente não pode editar a versão ativa. Copie, mude de versão ou desative a aprovação.',
       refreshForm: 'Atualizar formulário',

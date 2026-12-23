@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   runnerAdminRoutes,
   requireRunnerAdmin,
@@ -28,6 +29,7 @@ const agentsDeleteRunner: AppApiRouteContribution<AppPluginApplication> =
       '/settings/agents/runners/:runnerId',
       requireRunnerAdmin(container, 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Delete a runner',
         operationId: 'agentsDeleteRunner',

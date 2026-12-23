@@ -176,35 +176,24 @@ export type KeyScopeAccess =
     };
 
 /**
- * Settings actions no API key may hold, with the reason the permission editor shows: managing model services writes
- * provider keys.
+ * How much harm an action can do, by `item/action`: the permission editor marks it and never turns it on by itself.
+ * Managing model services writes provider keys and managing MCP access opens the application to outside clients, so a key
+ * or an agent takes them only when it was given them by name.
  */
-export const HUMAN_ONLY_SETTINGS: Readonly<
-  Record<
-    string,
-    Readonly<Record<string, { readonly key: string; readonly ns: string }>>
-  >
+export const ACTION_RISKS: Readonly<
+  Partial<Record<string, 'sensitive' | 'high'>>
 > = {
-  'agents.agents': { manage: accessText('settings.agents.agents') },
-  'agents.runners': { manage: accessText('settings.agents.runners') },
-  'agents.prices': { manage: accessText('settings.agents.prices') },
-  'agents.services': { manage: accessText('humanOnly.servicesManage') },
-  'agents.mcp': { manage: accessText('humanOnly.mcpManage') },
-};
-
-/** Business actions no API key may hold, with the reason shown in the permission editor. */
-export const HUMAN_ONLY_BUSINESSES: Readonly<
-  Record<
-    string,
-    Readonly<Record<string, { readonly key: string; readonly ns: string }>>
-  >
-> = {
-  'agents.cli': { use: accessText('humanOnly.cliUse') },
+  'agents.agents/manage': 'sensitive',
+  'agents.runners/manage': 'sensitive',
+  'agents.prices/manage': 'sensitive',
+  'agents.services/manage': 'high',
+  'agents.mcp/manage': 'high',
+  'agents.cli/use': 'sensitive',
 };
 
 /**
- * @deprecated Format `1` of API key scopes; the plugin now marks what no key may hold (`HUMAN_ONLY_SETTINGS`) with the
- * authorization plugin. Kept for applications that still register these groups.
+ * @deprecated Format `1` of API key scopes; the plugin now registers its actions with their risk (`ACTION_RISKS`)
+ * with the authorization plugin. Kept for applications that still register these groups.
  *
  * A permission group a scoped API key may hold, structurally the API keys plugin's `KeyScopeGroupDeclaration`. */
 export interface KeyScopeGroup {
@@ -267,8 +256,7 @@ export const KEY_SCOPE_GROUPS: readonly KeyScopeGroup[] = [
     },
   },
   {
-    // Reading only: managing sets provider keys, which a person does (the application lists `agents.services/manage`
-    // among what no key holds).
+    // Reading only: managing sets provider keys, which a format `2` key is given by name.
     id: 'agents.services',
     category: 'administration',
     title: accessText('keyScopes.services.title'),

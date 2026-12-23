@@ -6,15 +6,22 @@
 import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TriangleAlertIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import type {
+  ModelConnectionFailure,
   ModelProviderOption,
   ModelServiceView,
 } from '../../../shared/models.js';
 import { agentsKeys } from '../../api/keys.js';
 import { SecretInput } from '../../components/secret-input.js';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Field,
@@ -37,8 +44,46 @@ import type { SourceEvents } from './add-agent-sources.js';
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** The provider would not list its models with the connection given: maybe the key, maybe no list to give. */
-class ListingFailed extends Error {}
+/** The provider did not answer over the connection given: for its key, for the network, or for a reason of its own. */
+class ConnectionFailed extends Error {
+  public readonly reason: ModelConnectionFailure | null;
+
+  public constructor(answer: {
+    readonly message?: string | null;
+    readonly reason?: ModelConnectionFailure;
+  }) {
+    super(answer.message ?? '');
+    this.reason = answer.reason ?? null;
+  }
+}
+
+const reasonOf = (error: unknown): ModelConnectionFailure | null =>
+  error instanceof ConnectionFailed ? error.reason : null;
+
+/** The server got no answer from the provider: says so, and what to check, without blaming what was typed. */
+function Unreachable({
+  title,
+  error,
+  testId,
+}: {
+  readonly title: string;
+  readonly error: Error;
+  readonly testId: string;
+}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  return (
+    <Alert variant='destructive' data-testid={testId}>
+      <TriangleAlertIcon aria-hidden />
+      <AlertTitle>{t('agents.add.unreachable.title', { title })}</AlertTitle>
+      <AlertDescription>
+        <p>{t('agents.add.unreachable.hint')}</p>
+        <p className='text-xs break-words'>
+          {t('agents.add.unreachable.detail', { message: error.message })}
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 /** A service without an API key: paste one, kept only once the provider answers with it. */
 export function SaveKey({
@@ -59,7 +104,7 @@ export function SaveKey({
         service: service.name,
         apiKey: key.trim(),
       });
-      if (!answer.ok) throw new Error(answer.message);
+      if (!answer.ok) throw new ConnectionFailed(answer);
       await api.updateService(service.name, { apiKey: key.trim() });
       queryClient.setQueryData(
         agentsKeys.providerModels(service.name),
@@ -87,7 +132,7 @@ export function SaveKey({
           title: service.title,
         })}
         value={key}
-        aria-invalid={save.isError || undefined}
+        aria-invalid={reasonOf(save.error) === 'auth' || undefined}
         onChange={(event) => setKey(event.target.value)}
         data-testid={`add-agent-fix-key-${service.name}`}
       />
@@ -101,7 +146,13 @@ export function SaveKey({
         {save.isPending ? <Spinner data-icon='inline-start' /> : null}
         {t('agents.add.fix.saveKey')}
       </Button>
-      {save.isError ? (
+      {save.error && reasonOf(save.error) === 'network' ? (
+        <Unreachable
+          title={service.title}
+          error={save.error}
+          testId={`add-agent-fix-unreachable-${service.name}`}
+        />
+      ) : save.isError ? (
         <p role='alert' className='w-full text-xs text-destructive'>
           {t('agents.add.fix.connectFailed', {
             message: errorText(t, save.error, messageOf(save.error)),
@@ -190,7 +241,11 @@ export function ServiceForm({
         baseUrl,
         apiKey: key.trim() || null,
       });
-      if (!answer.ok) throw new ListingFailed(answer.message);
+      if (!answer.ok) {
+        // An answer without a list, unlike no answer, is what connecting through a model id is for.
+        if (answer.reason !== 'network') setByIdOffered(true);
+        throw new ConnectionFailed(answer);
+      }
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -220,6 +275,8 @@ export function ServiceForm({
     },
   });
   const [modelId, setModelId] = useState('');
+  // Offered until another provider is chosen, so correcting the key or the URL keeps the way in and the id typed.
+  const [byIdOffered, setByIdOffered] = useState(false);
   // Typed connection details are lost when the drawer closes, so closing asks first.
   useUnsavedChanges(
     key.trim() !== '' || url.trim() !== '' || modelId.trim() !== '',
@@ -236,7 +293,7 @@ export function ServiceForm({
         kind: 'chat',
         dimensions: null,
       });
-      if (!check.ok) throw new Error(check.message ?? '');
+      if (!check.ok) throw new ConnectionFailed(check);
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -262,6 +319,33 @@ export function ServiceForm({
     connect.reset();
     connectById.reset();
   };
+  // Either way of connecting forgets what the other answered, so only the latest attempt's failure shows.
+  const connectListing = (chosen: ModelProviderOption) => {
+    reset();
+    connect.mutate(chosen);
+  };
+  const connectModel = (chosen: ModelProviderOption) => {
+    reset();
+    connectById.mutate(chosen);
+  };
+  const changeUrl = (value: string) => {
+    setUrl(value);
+    reset();
+  };
+  const failure = connect.error ?? connectById.error;
+  // Only an answer refusing the key puts the error on the key; no answer at all says nothing of it.
+  const keyRefused = reasonOf(failure) === 'auth';
+  const unreachable = reasonOf(failure) === 'network' ? failure : null;
+  const modelRefused =
+    connectById.isError && reasonOf(connectById.error) === null;
+  const connectError =
+    connect.error && reasonOf(connect.error) !== 'network' ? (
+      <FieldError data-testid='add-agent-service-error'>
+        {t('agents.add.serviceForm.failed', {
+          message: errorText(t, connect.error, messageOf(connect.error)),
+        })}
+      </FieldError>
+    ) : null;
   const canConnect =
     provider !== null &&
     !urlInvalid &&
@@ -272,7 +356,7 @@ export function ServiceForm({
       className='space-y-4 px-3 py-3.5 sm:pl-9'
       onSubmit={(event) => {
         event.preventDefault();
-        if (canConnect && provider) connect.mutate(provider);
+        if (canConnect && provider) connectListing(provider);
       }}
       data-testid='add-agent-service-form'
     >
@@ -304,6 +388,7 @@ export function ServiceForm({
                 )}
                 onClick={() => {
                   setProviderName(option.name);
+                  setByIdOffered(false);
                   reset();
                 }}
                 data-testid={`add-agent-provider-${option.name}`}
@@ -314,8 +399,8 @@ export function ServiceForm({
           })}
         </div>
       </Field>
-      {needsUrl ? <UrlField url={url} onChange={setUrl} required /> : null}
-      <Field data-invalid={connect.isError || undefined}>
+      {needsUrl ? <UrlField url={url} onChange={changeUrl} required /> : null}
+      <Field data-invalid={keyRefused || undefined}>
         <FieldLabel htmlFor='add-agent-service-key'>
           {t('agents.add.serviceForm.apiKey')}
           {provider?.keyRequired ? (
@@ -327,23 +412,25 @@ export function ServiceForm({
           isSet={false}
           placeholder={t('agents.add.serviceForm.keyPlaceholder')}
           value={key}
-          aria-invalid={connect.isError || undefined}
+          aria-invalid={keyRefused || undefined}
           onChange={(event) => {
             setKey(event.target.value);
             reset();
           }}
           data-testid='add-agent-service-key'
         />
-        {connect.isError ? (
-          <FieldError data-testid='add-agent-service-error'>
-            {t('agents.add.serviceForm.failed', {
-              message: errorText(t, connect.error, messageOf(connect.error)),
-            })}
-          </FieldError>
-        ) : null}
+        {keyRefused ? connectError : null}
       </Field>
-      {connect.error instanceof ListingFailed ? (
-        <Field data-invalid={connectById.isError || undefined}>
+      {keyRefused ? null : connectError}
+      {unreachable && provider ? (
+        <Unreachable
+          title={provider.title}
+          error={unreachable}
+          testId='add-agent-service-unreachable'
+        />
+      ) : null}
+      {byIdOffered ? (
+        <Field data-invalid={modelRefused || undefined}>
           <FieldLabel htmlFor='add-agent-service-model-id'>
             {t('agents.add.serviceForm.byIdLabel')}
           </FieldLabel>
@@ -353,7 +440,7 @@ export function ServiceForm({
               className='h-8 min-w-0 flex-1 font-mono'
               value={modelId}
               placeholder={t('agents.add.byId.placeholder')}
-              aria-invalid={connectById.isError || undefined}
+              aria-invalid={modelRefused || undefined}
               onChange={(event) => {
                 setModelId(event.target.value);
                 connectById.reset();
@@ -365,7 +452,7 @@ export function ServiceForm({
               size='sm'
               disabled={!canConnect || modelId.trim() === ''}
               onClick={() => {
-                if (provider) connectById.mutate(provider);
+                if (provider) connectModel(provider);
               }}
               data-testid='add-agent-service-connect-by-id'
             >
@@ -375,7 +462,7 @@ export function ServiceForm({
               {t('agents.add.serviceForm.connectById')}
             </Button>
           </div>
-          {connectById.isError ? (
+          {connectById.isError && !unreachable ? (
             <FieldError data-testid='add-agent-service-by-id-error'>
               {t('agents.add.serviceForm.failed', {
                 message: errorText(
@@ -395,7 +482,7 @@ export function ServiceForm({
       {needsUrl ? null : customUrl ? (
         <UrlField
           url={url}
-          onChange={setUrl}
+          onChange={changeUrl}
           placeholder={provider?.defaultBaseUrl ?? ''}
         />
       ) : (

@@ -4,6 +4,9 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint: 'Buat persetujuan dan aktifkan untuk menerima pengajuan.',
+    unpublishedHint: 'Aktifkan persetujuan untuk menerima pengajuan',
+    missingPeopleLong: 'V{{no}} kekurangan orang dan tidak dapat digunakan',
     statusFilter: {
       label: 'Status',
     },
@@ -115,6 +118,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: 'Judul asli',
   },
   basic: {
+    enabledNoVersion:
+      'Gunakan versi yang telah ditinjau untuk menerima pengajuan.',
+    setup: {
+      publish: 'Gunakan versi ini',
+      publishHint: 'Gunakan versi ini untuk menerima pengajuan',
+    },
     applicantGuide: 'Petunjuk untuk pemohon',
     applicantGuideNote:
       'Ditampilkan di bawah persetujuan pada halaman Mulai dan di bagian atas formulir, agar pemohon tahu kapan dan bagaimana menggunakannya.',

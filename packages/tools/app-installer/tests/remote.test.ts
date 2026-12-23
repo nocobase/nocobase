@@ -161,6 +161,16 @@ describe('SSH transport', () => {
         message: '[REDACTED]',
         details: { notes: ['review backup'] },
       });
+      const { staging } = JSON.parse(run.mock.calls[0]![2]!.input!) as {
+        staging: string;
+      };
+      const commands = run.mock.calls
+        .filter(([command]) => command === 'ssh')
+        .map(([, args]) => args.at(-1));
+      expect(commands.slice(-2)).toEqual([
+        expect.stringContaining('remote-entry.js'),
+        `rm -rf -- ${staging}`,
+      ]);
       expect(run.mock.calls.flatMap((c) => c[1]).join(' ')).not.toContain(
         secret,
       );
@@ -190,6 +200,9 @@ describe('SSH transport', () => {
     expect(
       run.mock.calls.filter((c) => c[1].at(-1)?.includes('remote-entry.js')),
     ).toHaveLength(1);
+    expect(
+      run.mock.calls.some(([, args]) => args.at(-1)?.includes('rm -rf')),
+    ).toBe(false);
   });
   it('shows the real rollback confirmation notes in human-readable output', async () => {
     const warning =

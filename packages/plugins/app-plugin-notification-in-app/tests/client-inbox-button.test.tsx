@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   unread: 0,
+  mark: vi.fn(),
   readAll: vi.fn(),
   toast: vi.fn(),
 }));
@@ -36,7 +37,7 @@ vi.mock('../client/inbox/index.js', () => ({
   useInboxItems: () => mocks.items,
   useInboxUnreadCount: () => ({ data: mocks.unread }),
   useInboxActions: () => ({
-    mark: vi.fn(),
+    mark: mocks.mark,
     readAll: mocks.readAll,
     pending: false,
   }),
@@ -98,6 +99,7 @@ beforeEach(() => {
   };
   mocks.items.refetch.mockReset();
   mocks.unread = 1;
+  mocks.mark.mockReset().mockResolvedValue(undefined);
   mocks.readAll.mockReset().mockResolvedValue(1);
   mocks.toast.mockReset();
 });
@@ -113,6 +115,19 @@ describe('the header inbox popover', () => {
     expect(within(popover).queryByText('No messages yet')).toBeNull();
     fireEvent.click(within(popover).getByRole('button', { name: 'Retry' }));
     expect(mocks.items.refetch).toHaveBeenCalled();
+  });
+
+  it('marks an unread message read when it is opened, and leaves a read one alone', () => {
+    fireEvent.click(within(openPopover()).getByText('Title b'));
+    expect(mocks.mark).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('inbox-header-button'));
+    fireEvent.click(screen.getByText('Title a'));
+    expect(mocks.mark).toHaveBeenCalledExactlyOnceWith('a', 'read');
+    // On the inbox page now, which the button says.
+    expect(screen.getByTestId('inbox-header-button')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('says when marking everything read fails', async () => {

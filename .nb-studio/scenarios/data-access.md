@@ -97,14 +97,14 @@ function: Default access, sharing, and restrictions
   },
   {
     "key": "data-rules.key-denial",
-    "title": "An administrator limits rule management to signed-in people",
-    "expected": "API keys cannot read or change default access, sharing, or restrictions, even when their owner can manage the rules.",
+    "title": "An administrator decides which API keys manage data rules",
+    "expected": "An API key reads or changes default access, sharing or restrictions only when it was given that action. A Same as me key does what its owner can, including the high-risk creating, editing and deleting of rules.",
     "permission": true
   },
   {
     "key": "data-rules.ejected-access",
     "title": "An administrator maintains rules through previously ejected routes after an upgrade",
-    "expected": "An administrator with View and Edit can still read and update rules, but cannot create or delete them. API keys are denied all four operations, even when the key belongs to a super administrator.",
+    "expected": "An administrator with View and Edit can still read and update rules, but cannot create or delete them. A Same as me key is allowed and refused exactly what its owner is through these routes.",
     "permission": true
   },
   {
@@ -149,6 +149,12 @@ function: Default access, sharing, and restrictions
     "key": "data-rules.directory-options",
     "title": "An administrator chooses a user scope supported by the directory",
     "expected": "Role and data rule editors always offer My account. My department appears only when a person has a department, and Non-protected accounts appears only when a person is protected or marked as an executive."
+  },
+  {
+    "key": "data-access.rule-retry",
+    "title": "An administrator retries a rule change after losing the response",
+    "expected": "Retrying a sharing or restriction rule submission with the same operation key returns the original result without applying the change again.",
+    "permission": true
   }
 ]
 ```

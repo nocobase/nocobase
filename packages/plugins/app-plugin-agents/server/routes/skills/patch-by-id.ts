@@ -11,13 +11,20 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { SkillSaveSchema, tags, SkillViewSchema, revisionConflict, caller } =
-  adminRoutes;
+const {
+  SkillSaveSchema,
+  SKILL_EDIT_ACTIONS,
+  tags,
+  SkillViewSchema,
+  revisionConflict,
+  caller,
+} = adminRoutes;
 
 /** PATCH /api/agents/skills/:skillId. */
 const agentsSaveSkill: AppApiRouteContribution<AppPluginApplication> =
@@ -31,10 +38,12 @@ const agentsSaveSkill: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       editableSkill,
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Save a skill',
         operationId: 'agentsSaveSkill',
         ...cliRoute({
+          requiresAny: SKILL_EDIT_ACTIONS,
           command: 'skill update',
           args: ['skillId'],
           flags: {

@@ -4,7 +4,7 @@ export interface PageHeaderProps {
   readonly title: ReactNode;
   /**
    * A short line about the page. On a phone it shows at most two lines, so the first screen reaches the page's content
-   * (mobile.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
+   * (ui-rules.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
    */
   readonly description?: ReactNode;
   /** A small label above the title, such as the workspace or section. Shown from 640px up; phones leave it out. */

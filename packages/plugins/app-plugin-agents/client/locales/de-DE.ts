@@ -29,7 +29,7 @@ const deDE: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
         description:
-          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und rein manuelle Aktionen). Neue Geschäftsmodule funktionieren automatisch.',
+          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und Aktionen mit hohem Risiko). Neue Geschäftsmodule funktionieren automatisch.',
       },
       custom: {
         title: 'Benutzerdefinierter Umfang',
@@ -463,6 +463,11 @@ const deDE: LocaleResource<typeof enUS> = {
         'Noch kein nutzbarer Modelldienst. Bitten Sie einen Administrator, einen hinzuzufügen.',
       askAdminRuntime:
         'Noch keine nutzbare Laufzeitumgebung. Bitten Sie einen Administrator, eine hinzuzufügen.',
+      unreachable: {
+        title: '{{title}} ist nicht erreichbar',
+        hint: 'Der Anwendungsserver hat keine Antwort erhalten, der API-Schlüssel wurde daher nicht geprüft. Prüfen Sie Netzwerk oder Proxy des Servers oder die Base URL und versuchen Sie es erneut. Es wurde nichts gespeichert.',
+        detail: 'Details: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Modelldienst {{title}} über {{id}} hinzugefügt; es ist unten ausgewählt.',
@@ -2552,14 +2557,6 @@ const deDE: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Anzeigen',
       manage: 'Verwalten',
-    },
-    humanOnly: {
-      servicesManage:
-        'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
-      cliUse:
-        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
-      mcpManage:
-        'Um festzulegen, was der MCP-Zugriff freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
     },
     keyScopes: {
       agents: {

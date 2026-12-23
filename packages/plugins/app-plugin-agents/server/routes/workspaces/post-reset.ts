@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -26,6 +27,7 @@ const agentsResetWorkspace: AppApiRouteContribution<AppPluginApplication> =
       '/settings/agents/workspaces/:subjectKind/:subjectId/reset',
       agentsGuards(container).settings('agents.agents', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Reset the working directory of a subject',
         operationId: 'agentsResetWorkspace',

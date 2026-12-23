@@ -151,7 +151,12 @@ const CHANNEL_COLUMNS: ColumnDef<NotificationChannelView, unknown>[] = [
     id: 'status',
     header: ({ table }) =>
       (table.options.meta as ChannelTableMeta).t('channels.columns.status'),
-    cell: ({ row }) => <HealthBadge channel={row.original} />,
+    // A flex box, so the badge is centered in the row instead of sitting on a text baseline.
+    cell: ({ row }) => (
+      <span className='flex'>
+        <HealthBadge channel={row.original} />
+      </span>
+    ),
   },
   {
     id: 'last24h',

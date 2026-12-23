@@ -115,7 +115,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.indexing-settings",
     "title": "An administrator changes global knowledge indexing settings",
-    "expected": "When indexing is enabled, a signed-in manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them.",
+    "expected": "When indexing is enabled, a manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them; a key also given Manage can.",
     "permission": true
   },
   {
@@ -134,6 +134,17 @@ function: Knowledge spaces and documents
     "key": "knowledge.retry-index",
     "title": "An administrator retries an unsuccessful indexing run",
     "expected": "The failed document is scheduled for another indexing attempt.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.resume-chunking",
+    "title": "An administrator resumes a space update after a document could not be processed",
+    "expected": "The space stays marked for reprocessing until a restart successfully processes the remaining document."
+  },
+  {
+    "key": "knowledge.agent-edit-grant",
+    "title": "An administrator lets an agent edit knowledge",
+    "expected": "An agent proposes changes at most, including one that follows the current user who may edit. After Edit knowledge is checked in its custom actions, it edits, archives and restores documents where the person it works for may edit, and is refused elsewhere. Changing who may access a document also needs Manage knowledge, which asks for confirmation.",
     "permission": true
   }
 ]

@@ -17,6 +17,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -38,7 +39,11 @@ export function knowledgeGetIndexingStatusRoute(
       tags,
       summary: 'Read global Knowledge index progress',
       operationId: 'knowledgeGetIndexingStatus',
-      ...cliRoute({ command: 'kb indexing status' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing status',
+        action: 'kb.indexing/read',
+      }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: dataResponse(KnowledgeIndexingStatusSchema),

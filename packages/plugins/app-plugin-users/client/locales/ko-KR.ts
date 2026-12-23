@@ -35,6 +35,8 @@ const koKR: LocaleResource<typeof enUS> = {
     view: '보기',
   },
   formFeedback: {
+    required: '이 필드를 입력하세요.',
+    invalidValue: '이 값을 확인하세요.',
     denied:
       '현재 권한으로는 이 양식을 제출할 수 없습니다. 입력한 내용은 유지됩니다.',
     failed: '저장할 수 없습니다. 입력한 내용은 유지됩니다. 다시 시도하세요.',
@@ -253,10 +255,6 @@ const koKR: LocaleResource<typeof enUS> = {
     send: '초대 보내기',
     title: '초대 ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      '로그인한 사용자만 계정을 변경할 수 있습니다. API 키로 사용자 목록을 읽으려면 명시적인 권한이 필요합니다.',
-  },
   page: {
     roles: '역할',
     loading: '로드 중',
@@ -290,21 +288,22 @@ const koKR: LocaleResource<typeof enUS> = {
       users: '특정 사용자',
       role: '역할별 사용자',
     },
-    conditions: '조건',
-    conditionLabel: '조건 {{position}}: {{title}}',
-    empty: '아직 조건이 없습니다. 조건을 추가해 포함할 사람을 고르세요.',
-    addCondition: '조건 추가',
+    conditions: '추가한 사용자',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      '아직 선택한 사용자가 없습니다. 특정 사용자를 지정하거나 역할, 부서 등으로 추가할 수 있습니다.',
+    addCondition: '사용자 추가',
     anyCondition:
-      '조건 중 하나라도 일치하는 사용자가 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
+      '아래 사용자가 모두 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
     reorder: '{{label}} 순서 변경',
     remove: '{{label}} 삭제',
     unknownType:
-      '이 애플리케이션에서는 조건 유형 “{{type}}”을(를) 사용할 수 없습니다. 삭제하거나 이를 제공하는 플러그인을 설치하세요.',
+      '이 애플리케이션에서는 선택 방식 “{{type}}”을(를) 사용할 수 없습니다. 삭제하거나 이를 제공하는 플러그인을 설치하세요.',
     preview: '사용자 미리 보기',
     previewing: '미리 보는 중…',
     previewResult: '미리 보기 결과',
     previewRefused:
-      '해석할 수 없는 조건이 있습니다. 표시된 조건을 수정한 뒤 다시 미리 보세요.',
+      '해석할 수 없는 항목이 있습니다. 표시된 항목을 수정한 뒤 다시 미리 보세요.',
     resolvedCount_one: '사용자 {{count}}명',
     resolvedCount_other: '사용자 {{count}}명',
     andMore_one: '외 {{count}}명',
@@ -326,17 +325,17 @@ const koKR: LocaleResource<typeof enUS> = {
     missingRole: '삭제된 역할: {{role}}',
     missingRoleScope: '역할 유형 “{{scope}}”이(가) 더 이상 없습니다.',
     invalidCondition:
-      '이 조건에 저장된 설정이 올바르지 않습니다. 초기화하거나 삭제하세요.',
-    resetCondition: '조건 초기화',
+      '이 항목에 저장된 설정이 올바르지 않습니다. 초기화하거나 삭제하세요.',
+    resetCondition: '항목 초기화',
     errors: {
-      incomplete: '이 조건을 완성하거나 삭제하세요.',
-      unavailable: '여기서는 이 조건을 사용할 수 없습니다.',
-      typeNotFound: '서버에 이 조건 유형이 없습니다.',
+      incomplete: '이 항목을 완성하거나 삭제하세요.',
+      unavailable: '여기서는 이 선택 방식을 사용할 수 없습니다.',
+      typeNotFound: '서버에 이 선택 방식이 없습니다.',
       subjectRequired:
-        '이 조건은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
+        '이 항목은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
       referenceNotFound:
-        '이 조건이 참조하는 항목(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
-      invalidParams: '이 조건이 불완전하거나 올바르지 않습니다.',
+        '이 항목이 참조하는 내용(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
+      invalidParams: '이 항목이 불완전하거나 올바르지 않습니다.',
       previewFailed: '사용자를 미리 볼 수 없습니다. 다시 시도하세요.',
       previewForbidden: '사용자를 미리 보려면 사용자 보기 권한이 필요합니다.',
     },

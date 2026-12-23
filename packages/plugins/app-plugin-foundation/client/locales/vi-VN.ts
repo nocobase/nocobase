@@ -33,6 +33,13 @@ const viVN: LocaleResource<typeof enUS> = {
     attention: 'Cần chú ý',
     reset: 'Đặt lại',
   },
+  source: {
+    label: 'Nguồn',
+    all: 'Tất cả nguồn',
+    official: 'Chính thức',
+    custom: 'Tùy chỉnh',
+    'third-party': 'Bên thứ ba',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Phiên bản',

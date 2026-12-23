@@ -69,7 +69,12 @@ const createBrowserApiOverride = (files: string[]): OxlintOverride => ({
 });
 
 const createTestOverrides = (nodeTests: string[]): OxlintOverride[] => [
-  { files: nodeTests, env: { node: true } },
+  {
+    files: nodeTests,
+    env: { node: true },
+    jsPlugins: [policyPlugin],
+    rules: { 'nocobase/no-partial-clock-fake': 'error' },
+  },
   {
     files: testFiles,
     excludeFiles: nodeTests,

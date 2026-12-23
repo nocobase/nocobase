@@ -16,7 +16,6 @@ import {
   KnowledgePageMetaSchema,
   KnowledgeVersionSchema,
   PageQuery,
-  pageOf,
   knowledgeRouteContext,
   type KnowledgeRouteContext,
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
@@ -52,13 +51,15 @@ export function knowledgeListDocVersionsRoute(
     }),
     apiValidator('param', DocParams),
     apiValidator('query', PageQuery),
-    async (c) =>
-      c.json(
-        pageOf(
-          await docs.versions(viewer(c), c.req.valid('param').docId),
-          c.req.valid('query'),
-        ),
-      ),
+    async (c) => {
+      const { page, pageSize } = c.req.valid('query');
+      const { data, total } = await docs.versionPage(
+        viewer(c),
+        c.req.valid('param').docId,
+        { page, pageSize },
+      );
+      return c.json({ data, meta: { page, pageSize, total } });
+    },
   );
 }
 

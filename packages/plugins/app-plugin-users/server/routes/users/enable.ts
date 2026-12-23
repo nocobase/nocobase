@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -19,6 +20,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -28,14 +30,14 @@ const usersEnableUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users/:userId/enable',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('enableUser'),
       guardUsers(container, 'enable'),
       describeRoute({
         tags: ['Users'],
         summary: 'Enable a user',
         operationId: 'usersEnableUser',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/enable',
           requiresAll: ['users/view'],
@@ -60,7 +62,7 @@ const usersEnableUser: AppApiRouteContribution<AppPluginApplication> =
           users.enable(userId, actorOf(context)),
         );
         logUserSecurityEvent(container, context, 'user.enable', userId);
-        return context.json({ data: user });
+        return context.json({ data: userView(context, user) });
       },
     ),
   );

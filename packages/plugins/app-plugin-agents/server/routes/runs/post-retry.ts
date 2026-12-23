@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -30,6 +31,7 @@ const agentsRetryRun: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).settings('agents.agents', 'manage'),
       runAccess('manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Retry a run',
         operationId: 'agentsRetryRun',

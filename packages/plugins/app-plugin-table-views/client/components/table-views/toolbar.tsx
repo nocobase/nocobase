@@ -119,12 +119,13 @@ export function TableSettingsToolbar<TData>({
         </Button>
       ) : null}
       {views.canCustomize || loading ? (
-        // Until the settings are read the button keeps its place, invisible, so nothing on the row moves.
+        // Until the settings are read the button shows disabled, so nothing on the row moves and nothing opens before the
+        // permission is known.
         <Button
           variant='outline'
           size={phone ? 'icon' : 'default'}
-          className={cn('relative', loading && 'invisible')}
-          aria-hidden={loading || undefined}
+          className='relative'
+          disabled={loading}
           aria-label={phone || views.personalized ? settingsLabel : undefined}
           data-slot='table-settings-button'
           onClick={() => views.openSettings()}

@@ -14,6 +14,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
+  levelActionsOf,
   reaches,
   type BusinessKey,
   type Scope,
@@ -129,6 +130,14 @@ export async function requireCan(
     throw forbidden(`This needs ${item} ${action} permission.`);
   return who;
 }
+
+/** What lets a caller edit a skill (`mayEdit`): managing them all, or a level of the edit action. */
+export const SKILL_EDIT_ACTIONS: readonly string[] = [
+  'agents.skills/manage',
+  ...levelActionsOf('agents.workspace/edit').map(
+    ({ name }) => `agents.workspace/${name}`,
+  ),
+];
 
 /**
  * Whether the caller may change a record of `agents.workspace/edit` related to `relatedTo` (an agent's owner, a skill's

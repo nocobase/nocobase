@@ -14,14 +14,13 @@ const accessViVN: typeof accessEnUS = {
           manage: {
             title: 'Quản lý quy trình phê duyệt',
             description:
-              'Tạo và thiết kế quy trình phê duyệt, viết mã, chạy kiểm thử, nhập và bật phiên bản. Người được cấp quyền, hoặc Agent thay mặt họ, có thể viết hook chạy trong giao dịch phê duyệt với quyền cơ sở dữ liệu cấp hệ thống và có thể đọc, ghi mọi bảng ngoại trừ các bảng riêng của phê duyệt. Quyền này tương đương quản trị viên hệ thống: chỉ cấp cho quản trị viên hệ thống.',
+              'Tạo và thiết kế quy trình phê duyệt, viết mã, chạy kiểm thử, nhập phiên bản và chọn phiên bản để dùng. Người được cấp quyền, hoặc Agent thay mặt họ, có thể viết hook chạy trong giao dịch phê duyệt với quyền cơ sở dữ liệu cấp hệ thống và có thể đọc, ghi mọi bảng ngoại trừ các bảng riêng của phê duyệt. Quyền này tương đương quản trị viên hệ thống: chỉ cấp cho quản trị viên hệ thống.',
           },
           configure: {
             title: 'Cấu hình người tham gia',
           },
           delete: {
             title: 'Xóa quy trình phê duyệt',
-            humanOnly: 'Không thể hoàn tác việc xóa quy trình phê duyệt.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessViVN: typeof accessEnUS = {
           view: { title: 'Xem mọi yêu cầu phê duyệt' },
           manage: {
             title: 'Quản lý yêu cầu phê duyệt',
-            humanOnly:
-              'Chấm dứt một phê duyệt và các thao tác quản trị khác ảnh hưởng đến công việc của người khác; một người phải quyết định.',
           },
         },
       },

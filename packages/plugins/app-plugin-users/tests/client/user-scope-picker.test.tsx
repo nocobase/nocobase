@@ -236,11 +236,11 @@ it('filters the menu by context and keeps unavailable saved conditions editable 
       },
     },
   );
-  await screen.findByText('This condition is unavailable here.');
+  await screen.findByText('This way of choosing people is unavailable here.');
   expect(screen.queryByRole('button', { name: 'Preview users' })).toBeNull();
   await user.click(screen.getByText('Use constant'));
   expect(change).toHaveBeenCalledWith([{ type: 'source', params: 'constant' }]);
-  await user.click(screen.getByText('Add condition'));
+  await user.click(screen.getByText('Add people'));
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual([
@@ -263,9 +263,11 @@ it('filters the menu by context and keeps unavailable saved conditions editable 
     />,
   );
   await screen.findByText('Owner');
-  expect(screen.queryByText('This condition is unavailable here.')).toBeNull();
+  expect(
+    screen.queryByText('This way of choosing people is unavailable here.'),
+  ).toBeNull();
   expect(screen.queryByRole('button', { name: 'Preview users' })).toBeNull();
-  await user.click(screen.getByText('Add condition'));
+  await user.click(screen.getByText('Add people'));
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Source', 'Field', 'Special']);
@@ -293,9 +295,7 @@ it('offers a condition type another plugin registers, with one or several depart
     fetch: answerApi(calls),
   });
 
-  await user.click(
-    await screen.findByRole('button', { name: 'Add condition' }),
-  );
+  await user.click(await screen.findByRole('button', { name: 'Add people' }));
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Specific users', 'Users with a role', 'Department members']);
@@ -308,8 +308,8 @@ it('offers a condition type another plugin registers, with one or several depart
   await user.click(preview);
   expect(
     within(
-      screen.getByRole('listitem', { name: 'Condition 1: Department members' }),
-    ).getByText('Complete this condition or remove it.'),
+      screen.getByRole('listitem', { name: '1. Department members' }),
+    ).getByText('Complete this selection or remove it.'),
   ).toBeInTheDocument();
   expect(calls).not.toHaveBeenCalledWith(
     expect.objectContaining({ path: 'users/scopes/resolve' }),
@@ -317,7 +317,7 @@ it('offers a condition type another plugin registers, with one or several depart
   // One department, chosen from a single-choice list.
   await user.click(
     screen.getByRole('combobox', {
-      name: 'Departments for Condition 1: Department members',
+      name: 'Departments for 1. Department members',
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Sales' }));
@@ -336,7 +336,7 @@ it('offers a condition type another plugin registers, with one or several depart
   ]);
   await user.click(
     screen.getByRole('combobox', {
-      name: 'Departments for Condition 1: Department members',
+      name: 'Departments for 1. Department members',
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Support' }));
@@ -379,7 +379,7 @@ it('searches specific users by name and loads further pages', async () => {
   );
 
   const search = await screen.findByRole('combobox', {
-    name: 'Search users for Condition 1: Specific users',
+    name: 'Search users for 1. Specific users',
   });
   await user.click(search);
   expect(await screen.findAllByRole('option')).toHaveLength(20);
@@ -460,7 +460,7 @@ it('lists a person once when a later page repeats one the list already has', asy
   );
   await user.click(
     await screen.findByRole('combobox', {
-      name: 'Search users for Condition 1: Specific users',
+      name: 'Search users for 1. Specific users',
     }),
   );
   expect(await screen.findAllByRole('option')).toHaveLength(20);
@@ -494,7 +494,7 @@ it('offers none of the previous search’s people while a changed search waits f
     { namespace, namespaces, services, fetch: answerApi(calls) },
   );
   const search = await screen.findByRole('combobox', {
-    name: 'Search users for Condition 1: Specific users',
+    name: 'Search users for 1. Specific users',
   });
   await user.click(search);
   await user.type(search, 'Person 1');
@@ -529,24 +529,23 @@ it('offers none of the previous search’s people while a changed search waits f
   ]);
 });
 
-it('says that people matching any condition are included once there are two conditions', async () => {
-  const hint =
-    'Anyone who matches any condition is included; people who match several are counted once.';
+it('says that everyone listed is included once there are two entries', async () => {
+  const hint = 'Everyone below is included; duplicates are counted once.';
   await renderWithApp(
     <Harness initial={[{ type: 'users', params: { userIds: ['u1'] } }]} />,
     { namespace, namespaces, services, fetch: answerApi(api()) },
   );
-  await screen.findByRole('listitem', { name: 'Condition 1: Specific users' });
+  await screen.findByRole('listitem', { name: '1. Specific users' });
   expect(screen.queryByText(hint)).not.toBeInTheDocument();
 
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Add condition' }));
+  await user.click(screen.getByRole('button', { name: 'Add people' }));
   await user.click(
     await screen.findByRole('menuitem', { name: 'Users with a role' }),
   );
   expect(await screen.findByText(hint)).toBeInTheDocument();
   expect(
-    screen.getByRole('list', { name: 'Conditions' }),
+    screen.getByRole('list', { name: 'Selected people' }),
   ).toHaveAccessibleDescription(hint);
 });
 
@@ -643,13 +642,13 @@ it.each(['card', 'handle'])(
       { namespace, namespaces, services, fetch: answerApi(api()) },
     );
     const first = await screen.findByRole('listitem', {
-      name: 'Condition 1: Specific users',
+      name: '1. Specific users',
     });
     const second = screen.getByRole('listitem', {
-      name: 'Condition 2: Users with a role',
+      name: '2. Users with a role',
     });
     const handle = within(first).getByRole('button', {
-      name: 'Reorder Condition 1: Specific users',
+      name: 'Reorder 1. Specific users',
     });
     const source = origin === 'handle' ? handle : first;
     const pointer = {
@@ -673,12 +672,12 @@ it.each(['card', 'handle'])(
     fireEvent.drop(second);
     expect(
       within(first).getByRole('button', {
-        name: 'Reorder Condition 2: Specific users',
+        name: 'Reorder 2. Specific users',
       }),
     ).toBe(handle);
     handle.focus();
     await user.keyboard('{ArrowUp}');
-    expect(first).toHaveAccessibleName('Condition 1: Specific users');
+    expect(first).toHaveAccessibleName('1. Specific users');
     await user.keyboard('{ArrowDown}');
     expect(handle).toHaveFocus();
     expect(changes).toHaveBeenLastCalledWith([
@@ -689,13 +688,10 @@ it.each(['card', 'handle'])(
       screen
         .getAllByRole('listitem')
         .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
-      'Condition 1: Users with a role',
-      'Condition 2: Specific users',
-    ]);
+    ).toEqual(['1. Users with a role', '2. Specific users']);
     await user.click(
       screen.getByRole('button', {
-        name: 'Remove Condition 1: Users with a role',
+        name: 'Remove 1. Users with a role',
       }),
     );
     expect(changes).toHaveBeenLastCalledWith([
@@ -723,7 +719,7 @@ it.each([
       services,
       fetch: answerApi(api()),
     });
-    const list = await screen.findByRole('list', { name: 'Conditions' });
+    const list = await screen.findByRole('list', { name: 'Selected people' });
     const [first, second] = within(list).getAllByRole('listitem');
     const handle = within(first!).getByRole('button', { name: /Reorder/ });
     // jsdom has no pointer capture or layout hit testing.
@@ -808,21 +804,21 @@ it('marks a deleted role and the condition the server refuses', async () => {
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      'The condition type “manager” is not available in this application. Remove it or install the plugin that provides it.',
+      'The way of choosing people “manager” is not available in this application. Remove it or install the plugin that provides it.',
     ),
   ).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Preview users' }));
   const condition = await screen.findByRole('listitem', {
-    name: 'Condition 2: Users with a role',
+    name: '2. Users with a role',
   });
   expect(
     await within(condition).findByText(
-      'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
+      'Something this selection refers to no longer exists, such as a deleted role. Update or remove it.',
     ),
   ).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'A condition could not be resolved.',
+    'A selection could not be resolved.',
   );
 });
 
@@ -885,7 +881,7 @@ it('shows saved conditions with missing or malformed settings as invalid, and le
     },
   );
   const invalid =
-    "This condition's saved settings are invalid. Reset it or remove it.";
+    "This selection's saved settings are invalid. Reset it or remove it.";
   expect(await screen.findAllByText(invalid)).toHaveLength(4);
   expect(changes).not.toHaveBeenCalled();
 
@@ -893,14 +889,14 @@ it('shows saved conditions with missing or malformed settings as invalid, and le
   await user.click(screen.getByRole('button', { name: 'Preview users' }));
   expect(
     within(
-      screen.getByRole('listitem', { name: 'Condition 2: Users with a role' }),
-    ).getByText('This condition is incomplete or invalid.'),
+      screen.getByRole('listitem', { name: '2. Users with a role' }),
+    ).getByText('This selection is incomplete or invalid.'),
   ).toBeInTheDocument();
 
   await user.click(
     within(
-      screen.getByRole('listitem', { name: 'Condition 1: Specific users' }),
-    ).getByRole('button', { name: 'Reset condition' }),
+      screen.getByRole('listitem', { name: '1. Specific users' }),
+    ).getByRole('button', { name: 'Reset selection' }),
   );
   expect(changes).toHaveBeenLastCalledWith([
     { type: 'users', params: { userIds: [] } },
@@ -910,18 +906,19 @@ it('shows saved conditions with missing or malformed settings as invalid, and le
   ]);
   expect(
     await screen.findByRole('combobox', {
-      name: 'Search users for Condition 1: Specific users',
+      name: 'Search users for 1. Specific users',
     }),
   ).toBeInTheDocument();
   await user.click(
     screen.getByRole('button', {
-      name: 'Remove Condition 2: Users with a role',
+      name: 'Remove 2. Users with a role',
     }),
   );
   await user.click(
-    within(
-      screen.getByRole('listitem', { name: 'Condition 3: Fragile' }),
-    ).getByRole('button', { name: 'Reset condition' }),
+    within(screen.getByRole('listitem', { name: '3. Fragile' })).getByRole(
+      'button',
+      { name: 'Reset selection' },
+    ),
   );
   expect(changes).toHaveBeenLastCalledWith([
     { type: 'users', params: { userIds: [] } },
@@ -1011,11 +1008,11 @@ it('marks an unfinished condition mixed with complete ones instead of previewing
   );
   expect(
     within(
-      screen.getByRole('listitem', { name: 'Condition 2: Users with a role' }),
-    ).getByText('Complete this condition or remove it.'),
+      screen.getByRole('listitem', { name: '2. Users with a role' }),
+    ).getByText('Complete this selection or remove it.'),
   ).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'A condition could not be resolved.',
+    'A selection could not be resolved.',
   );
   expect(
     screen.queryByRole('region', { name: 'Preview result' }),
@@ -1049,13 +1046,13 @@ it('previews again after a condition is added and removed while a preview is on 
   await waitFor(() => expect(pending).toHaveLength(1));
 
   // Add a condition and remove it again: the configuration is the one being previewed.
-  await user.click(screen.getByRole('button', { name: 'Add condition' }));
+  await user.click(screen.getByRole('button', { name: 'Add people' }));
   await user.click(
     await screen.findByRole('menuitem', { name: 'Users with a role' }),
   );
   await user.click(
     screen.getByRole('button', {
-      name: 'Remove Condition 2: Users with a role',
+      name: 'Remove 2. Users with a role',
     }),
   );
   const preview = screen.getByRole('button', { name: 'Preview users' });
@@ -1096,9 +1093,7 @@ it('chooses one role, or several once Multiple roles is on, and previews what is
     services,
     fetch: answerApi(calls),
   });
-  await user.click(
-    await screen.findByRole('button', { name: 'Add condition' }),
-  );
+  await user.click(await screen.findByRole('button', { name: 'Add people' }));
   await user.click(
     await screen.findByRole('menuitem', { name: 'Users with a role' }),
   );
@@ -1107,7 +1102,7 @@ it('chooses one role, or several once Multiple roles is on, and previews what is
   });
   expect(switchControl).not.toBeChecked();
   const search = await screen.findByRole('combobox', {
-    name: 'Search roles for Condition 1: Users with a role',
+    name: 'Search roles for 1. Users with a role',
   });
   await waitFor(() => expect(search).toBeEnabled());
   await user.click(search);
@@ -1125,7 +1120,7 @@ it('chooses one role, or several once Multiple roles is on, and previews what is
   await user.click(switchControl);
   await user.click(
     screen.getByRole('combobox', {
-      name: 'Search roles for Condition 1: Users with a role',
+      name: 'Search roles for 1. Users with a role',
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Reviewer' }));
@@ -1188,7 +1183,7 @@ it('opens several roles saved before Multiple roles existed with the switch on, 
     fetch: answerApi(calls),
   });
   const card = await screen.findByRole('listitem', {
-    name: 'Condition 1: Users with a role',
+    name: '1. Users with a role',
   });
   expect(await within(card).findByText('Reviewer')).toBeInTheDocument();
   expect(within(card).getByText('Finance')).toBeInTheDocument();
@@ -1197,7 +1192,7 @@ it('opens several roles saved before Multiple roles existed with the switch on, 
   ).toBeChecked();
   expect(
     within(card).queryByText(
-      "This condition's saved settings are invalid. Reset it or remove it.",
+      "This selection's saved settings are invalid. Reset it or remove it.",
     ),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Preview users' }));
@@ -1225,18 +1220,15 @@ it('marks several roles with Multiple roles off, or several departments without 
     />,
     { namespace, namespaces, services, fetch: answerApi(calls) },
   );
-  for (const name of [
-    'Condition 1: Users with a role',
-    'Condition 2: Department members',
-  ])
+  for (const name of ['1. Users with a role', '2. Department members'])
     expect(
       within(await screen.findByRole('listitem', { name })).getByText(
-        "This condition's saved settings are invalid. Reset it or remove it.",
+        "This selection's saved settings are invalid. Reset it or remove it.",
       ),
     ).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Preview users' }));
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'A condition could not be resolved.',
+    'A selection could not be resolved.',
   );
   expect(calls).not.toHaveBeenCalledWith(
     expect.objectContaining({ path: 'users/scopes/resolve' }),
@@ -1297,7 +1289,7 @@ it('gives a replaced configuration of the same length fresh conditions, and keep
     />,
     { namespace, namespaces, services, fetch: answerApi(api()) },
   );
-  const list = await screen.findByRole('list', { name: 'Conditions' });
+  const list = await screen.findByRole('list', { name: 'Selected people' });
   const before = within(list).getByRole('listitem');
   await user.click(screen.getByRole('button', { name: 'Show B' }));
   // Another configuration with as many conditions does not reuse the previous condition's editor.

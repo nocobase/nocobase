@@ -35,6 +35,8 @@ const esES: LocaleResource<typeof enUS> = {
     view: 'Vista',
   },
   formFeedback: {
+    required: 'Rellene este campo.',
+    invalidValue: 'Compruebe este valor.',
     denied:
       'No puede enviar este formulario con su acceso actual. Se han conservado sus datos.',
     failed:
@@ -263,10 +265,6 @@ const esES: LocaleResource<typeof enUS> = {
     send: 'Enviar invitaciones',
     title: 'Invitaciones ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Solo las personas que han iniciado sesión pueden modificar cuentas. Las claves de API solo pueden leer el directorio de usuarios con permiso explícito.',
-  },
   page: {
     roles: 'Roles',
     loading: 'Cargando',
@@ -302,21 +300,22 @@ const esES: LocaleResource<typeof enUS> = {
       users: 'Usuarios concretos',
       role: 'Usuarios con un rol',
     },
-    conditions: 'Condiciones',
-    conditionLabel: 'Condición {{position}}: {{title}}',
-    empty: 'Aún no hay condiciones. Añada una para elegir a quién se incluye.',
-    addCondition: 'Añadir condición',
+    conditions: 'Personas seleccionadas',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      'Aún no hay personas seleccionadas. Elija usuarios concretos o añada personas por rol, departamento, etc.',
+    addCondition: 'Añadir personas',
     anyCondition:
-      'Se incluye a quien cumpla cualquiera de las condiciones; quien cumpla varias cuenta una sola vez.',
+      'Se incluye a todas las personas siguientes; las repetidas cuentan una sola vez.',
     reorder: 'Reordenar {{label}}',
     remove: 'Quitar {{label}}',
     unknownType:
-      'El tipo de condición «{{type}}» no está disponible en esta aplicación. Quítela o instale el plugin que lo proporciona.',
+      'La forma de selección «{{type}}» no está disponible en esta aplicación. Quítela o instale el plugin que la proporciona.',
     preview: 'Previsualizar usuarios',
     previewing: 'Previsualizando…',
     previewResult: 'Resultado de la previsualización',
     previewRefused:
-      'No se pudo resolver una condición. Corrija la condición marcada y vuelva a previsualizar.',
+      'No se pudo resolver una selección. Corrija la selección marcada y vuelva a previsualizar.',
     resolvedCount_one: '{{count}} usuario',
     resolvedCount_other: '{{count}} usuarios',
     andMore_one: 'y {{count}} más',
@@ -340,17 +339,18 @@ const esES: LocaleResource<typeof enUS> = {
     missingRole: 'Rol eliminado: {{role}}',
     missingRoleScope: 'El tipo de rol «{{scope}}» ya no existe.',
     invalidCondition:
-      'La configuración guardada de esta condición no es válida. Restablézcala o quítela.',
-    resetCondition: 'Restablecer condición',
+      'La configuración guardada de esta selección no es válida. Restablézcala o quítela.',
+    resetCondition: 'Restablecer selección',
     errors: {
-      incomplete: 'Complete esta condición o quítela.',
-      unavailable: 'Esta condición no está disponible aquí.',
-      typeNotFound: 'Este tipo de condición no está disponible en el servidor.',
+      incomplete: 'Complete esta selección o quítela.',
+      unavailable: 'Esta forma de selección no está disponible aquí.',
+      typeNotFound:
+        'Esta forma de selección no está disponible en el servidor.',
       subjectRequired:
-        'Esta condición depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
+        'Esta selección depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
       referenceNotFound:
-        'Algo a lo que hace referencia esta condición ya no existe, como un rol eliminado. Actualícela o quítela.',
-      invalidParams: 'Esta condición está incompleta o no es válida.',
+        'Algo a lo que hace referencia esta selección ya no existe, como un rol eliminado. Actualícela o quítela.',
+      invalidParams: 'Esta selección está incompleta o no es válida.',
       previewFailed:
         'No se pudo previsualizar a los usuarios. Inténtelo de nuevo.',
       previewForbidden:

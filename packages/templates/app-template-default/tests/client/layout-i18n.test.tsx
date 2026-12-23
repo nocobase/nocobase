@@ -826,11 +826,13 @@ describe('configured shell', () => {
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
+    // The way back shares the search's row as the arrow alone, named for screen readers.
+    const back = screen.getByRole('link', { name: 'Back' });
     expect(
-      screen
-        .getByRole('link', { name: 'Back' })
-        .compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+      back.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(back).toHaveTextContent('');
+    expect(back.parentElement).toContainElement(search);
     fireEvent.change(search, { target: { value: 'ai' } });
     expect(ai()).toHaveAttribute('aria-expanded', 'true');
     expect(link('Agents')).toBeVisible();
@@ -913,7 +915,10 @@ describe('configured shell', () => {
     expect(
       within(personal).getByRole('link', { name: 'API keys' }),
     ).toBeVisible();
-    // The person's identity stays above the menu, as the search does in System settings.
+    // The person's identity stays above the menu, as the search does in System settings, under a labelled way back.
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent(
+      'Back',
+    );
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(personal).not.toContainElement(screen.getByText('Ada Lovelace'));
   });
@@ -937,6 +942,9 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
+    // Of the row above the menu only the way back stays.
+    expect(screen.getByRole('link', { name: 'Back' })).toBeVisible();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     // The AI submenu stays one icon opening its entries in a popover.
     const ai = within(menu).getByRole('button', { name: 'AI' });
     fireEvent.focus(ai);
@@ -1001,6 +1009,11 @@ describe('configured shell', () => {
       });
     };
     let menu = await openSheet('Settings navigation');
+    // The sheet has the way back and the search on one row too.
+    const sheet = within(screen.getByRole('dialog'));
+    expect(
+      sheet.getByRole('link', { name: 'Back' }).parentElement,
+    ).toContainElement(sheet.getByRole('searchbox'));
     // AI starts collapsed; open it, then open a page outside AI to close the sheet.
     fireEvent.click(within(menu).getByRole('button', { name: 'AI' }));
     expect(within(menu).getByRole('link', { name: 'Agents' })).toBeVisible();

@@ -120,7 +120,6 @@ const zhTW: AuthLdapResource = {
   permissions: {
     directory: 'LDAP 目錄',
     testConnection: '測試連線',
-    humanOnly: '此測試會綁定目錄服務帳號，只有真人才能執行。',
   },
   audit: {
     operations: {

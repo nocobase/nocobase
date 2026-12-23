@@ -35,6 +35,12 @@ const deDE: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Abbrechen' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Diese Version wurde bereits für Anträge verwendet und kann nicht geändert werden. Ändern Sie die Genehmigung im Repository der Anwendung und liefern Sie sie erneut aus.',
+      rebuildApproval:
+        'Stellen Sie diesen Genehmigungsablauf im Repository wieder her und erstellen Sie die Anwendung neu, bevor Sie diese Version verwenden.',
+      ENV_MISSING:
+        'Erforderliche Bearbeiter fehlen. Weisen Sie sie zu, bevor Sie diese Version verwenden.',
       VERSION_ACTIVE:
         'Der Agent kann die aktive Version nicht bearbeiten. Kopieren Sie sie, wechseln Sie die Version oder deaktivieren Sie die Genehmigung.',
       refreshForm: 'Formular aktualisieren',

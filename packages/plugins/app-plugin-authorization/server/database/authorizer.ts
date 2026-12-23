@@ -258,8 +258,11 @@ export class DatabaseResourceAuthorizer {
         fields: resolveActionFields(request.action, fields, resource),
         ...(params?.alignRead
           ? {
-              readFields:
-                configs[0].fields === '*' ? resource.fields : configs[0].fields,
+              readFields: resolveActionFields(
+                'read',
+                resolveDatabaseFields(configs, 'read'),
+                resource,
+              ),
             }
           : {}),
         relations,

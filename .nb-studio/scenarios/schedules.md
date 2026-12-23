@@ -17,6 +17,11 @@ function: Schedules
     "permission": true
   },
   {
+    "key": "schedules.switch-language",
+    "title": "An administrator switches the interface language while viewing schedules",
+    "expected": "Without a page reload, task names and descriptions in the task list, the open task, the run history and the open run appear in the new language, and the filters and the open task or run stay as they were."
+  },
+  {
     "key": "schedules.demo-reset",
     "title": "An administrator reviews the daily demo reset",
     "expected": "With Demo Mode enabled, the read-only reset task shows its configured local time and daily run. Idle minute checks do not appear in the run history.",

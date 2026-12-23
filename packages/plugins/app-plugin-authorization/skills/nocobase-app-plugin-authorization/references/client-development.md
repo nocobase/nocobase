@@ -77,6 +77,6 @@ Grant the three read selections independently in the editor. The new waybill has
 
 ## Extend the Roles and permissions page
 
-Resolve `authorizationSettingsToken` in a client provider. Use `roleTabs.add` with a unique key, localized title, lazy component and explicit `targets: ['role', 'apiKey']` for a shared tab. Declare owned `surfaces` (for example `['portal:*']`) or `resourceTypes`. In the API key target exclude pages and human-only actions. Register additional inspection pickers with `checkSubjects.add`. Keep changes in the host draft until Save and preserve other tabs' values.
+Resolve `authorizationSettingsToken` in a client provider. Use `roleTabs.add` with a unique key, localized title, lazy component and explicit `targets: ['role', 'apiKey']` for a shared tab. Declare owned `surfaces` (for example `['portal:*']`) or `resourceTypes`. In the API key target exclude pages, mark sensitive and high-risk actions and never select them automatically. Register additional inspection pickers with `checkSubjects.add`. Keep changes in the host draft until Save and preserve other tabs' values.
 
 Use `useRoles` and `useRoleForm` for customized role pages. Respect editability and revision conflicts. For ejected Data rules pages, check the [current owning plugins](optional-capabilities.md) before merging application changes.

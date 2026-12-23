@@ -68,15 +68,15 @@ The Mail workspace appears in the main menu by default with its unread count (`h
 
 Page permissions control navigation. Each API checks its own action before validating input. Personal settings under `/api/me/mail` use the authenticated user's identity, require `mail.workspace/use`, and require a sign-in session for writes. Without that grant a user neither sees Mail settings nor can connect accounts or manage folders, identities, signatures, templates and labels.
 
-| Resource         | Action    | Allows                                                                                                  |
-| ---------------- | --------- | ------------------------------------------------------------------------------------------------------- |
-| `mail.workspace` | `use`     | Read and organize one's own mail, edit drafts and view activity                                         |
-| `mail.workspace` | `send`    | Send, schedule, retry or cancel one's own deliveries                                                    |
-| `mail.team`      | `view`    | Read members' synchronized mail without marking it read                                                 |
-| `mail.team`      | `process` | Mark read, star, archive or move members' messages in bulk                                              |
-| `mail.admin`     | `read`    | View providers, account status, sync and delivery logs without message content                          |
-| `mail.admin`     | `manage`  | Retry or cancel any member's jobs, from a sign-in session                                               |
-| `mail.settings`  | `manage`  | Change Providers, with their secrets and server addresses, and runtime settings, from a sign-in session |
+| Resource         | Action    | Allows                                                                                      |
+| ---------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `mail.workspace` | `use`     | Read and organize one's own mail, edit drafts and view activity                             |
+| `mail.workspace` | `send`    | Send, schedule, retry or cancel one's own deliveries                                        |
+| `mail.team`      | `view`    | Read members' synchronized mail without marking it read                                     |
+| `mail.team`      | `process` | Mark read, star, archive or move members' messages in bulk                                  |
+| `mail.admin`     | `read`    | View providers, account status, sync and delivery logs without message content              |
+| `mail.admin`     | `manage`  | Retry or cancel any member's jobs (sensitive)                                               |
+| `mail.settings`  | `manage`  | Change Providers, with their secrets and server addresses, and runtime settings (high risk) |
 
 Grant the corresponding read action along with a page. Write actions do not imply read access. Only workspace use and team view are selected by default for agents.
 

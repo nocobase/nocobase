@@ -29,7 +29,7 @@ const frFR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Suivre l’utilisateur actuel (opérations métier uniquement)',
         description:
-          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions réservées aux humains). Les nouveaux modules fonctionnent automatiquement.',
+          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules fonctionnent automatiquement.',
       },
       custom: {
         title: 'Portée personnalisée',
@@ -472,6 +472,11 @@ const frFR: LocaleResource<typeof enUS> = {
         'Aucun service de modèles utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
       askAdminRuntime:
         'Aucun environnement d’exécution utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
+      unreachable: {
+        title: 'Impossible de joindre {{title}}',
+        hint: 'Le serveur de l’application n’a reçu aucune réponse ; la clé API n’a donc pas été vérifiée. Vérifiez le réseau ou le proxy du serveur, ou la Base URL, puis réessayez. Rien n’a été enregistré.',
+        detail: 'Détails : {{message}}',
+      },
       serviceForm: {
         addedById:
           'Service de modèles {{title}} ajouté via {{id}}, coché ci-dessous.',
@@ -2581,14 +2586,6 @@ const frFR: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Afficher',
       manage: 'Gérer',
-    },
-    humanOnly: {
-      servicesManage:
-        'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
-      cliUse:
-        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
-      mcpManage:
-        "Modifier ce qu'expose le serveur MCP nécessite une personne connectée ; les clés d'API ne le peuvent pas.",
     },
     keyScopes: {
       agents: {

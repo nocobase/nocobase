@@ -49,7 +49,7 @@ export interface RouteOverlayProps {
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
   /**
-   * Unsaved changes the overlay cannot see by itself (guideline T3.9, mobile.md M7.4). Every route overlay asks
+   * Unsaved changes the overlay cannot see by itself (ui-rules.md T3.9). Every route overlay asks
    * "Discard changes?" before every way out — ×, Esc, the backdrop, Cancel through `close()`, browser back and
    * forward, the phone's back gesture and links — while a `FeedbackForm` inside has unsaved input, and reloading or
    * closing the tab then gets the browser's warning. A `FeedbackForm` given `values={form.getValues}` and
@@ -340,7 +340,7 @@ function RouteOverlayFrame({
                 // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
                 // footer stay fixed while only the body scrolls within the viewport cap.
                 'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
-                // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
+                // Route dialogs hold the 5-8 field forms, hence wider than the plain dialog's default.
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&

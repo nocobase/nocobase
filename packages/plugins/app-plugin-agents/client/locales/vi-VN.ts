@@ -29,7 +29,7 @@ const viVN: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Theo người dùng hiện tại (chỉ thao tác nghiệp vụ)',
         description:
-          'Tự động theo quyền nghiệp vụ của người dùng đang gọi (không bao gồm cài đặt hệ thống và thao tác chỉ dành cho người). Mô-đun mới hoạt động tự động.',
+          'Tự động theo quyền nghiệp vụ của người dùng đang gọi (không bao gồm cài đặt hệ thống và thao tác rủi ro cao). Mô-đun mới hoạt động tự động.',
       },
       custom: {
         title: 'Phạm vi tùy chỉnh',
@@ -450,6 +450,11 @@ const viVN: LocaleResource<typeof enUS> = {
         'Chưa có dịch vụ mô hình nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
       askAdminRuntime:
         'Chưa có môi trường chạy nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
+      unreachable: {
+        title: 'Không thể kết nối tới {{title}}',
+        hint: 'Máy chủ ứng dụng không nhận được phản hồi nên khóa API chưa được kiểm tra. Hãy kiểm tra mạng hoặc proxy của máy chủ, hoặc Base URL, rồi thử lại. Chưa có gì được lưu.',
+        detail: 'Chi tiết: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Đã thêm dịch vụ mô hình {{title}} qua {{id}}, đã chọn bên dưới.',
@@ -2476,14 +2481,6 @@ const viVN: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Xem',
       manage: 'Quản lý',
-    },
-    humanOnly: {
-      servicesManage:
-        'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
-      cliUse:
-        'Việc cài đặt CLI ứng dụng yêu cầu người dùng đã đăng nhập; khóa API không thể tạo mã tải xuống.',
-      mcpManage:
-        'Thay đổi những gì Máy chủ MCP mở ra cần một người đã đăng nhập; khóa API không thể làm việc này.',
     },
     keyScopes: {
       agents: {

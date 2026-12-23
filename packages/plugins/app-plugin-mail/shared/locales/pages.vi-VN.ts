@@ -28,7 +28,6 @@ const pagesViVN: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired: 'Cần đăng nhập để quản lý tác vụ thư.',
       title: 'Hộp thư',
       actions: {
         read: 'Xem',
@@ -36,7 +35,6 @@ const pagesViVN: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: 'Cần đăng nhập để thay đổi cấu hình hộp thư.',
       title: 'Cấu hình hộp thư',
       actions: {
         manage: 'Thay đổi nhà cung cấp và cài đặt vận hành',

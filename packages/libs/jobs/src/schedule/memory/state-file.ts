@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
-import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-
+import { readFile } from 'node:fs/promises';
+import { writeState } from '../../write-state.js';
 import type { ScheduleExecutionSettings } from '../executor.js';
 import type { ScheduleRule } from '../validation.js';
 
@@ -21,10 +18,6 @@ export interface MemoryJobState {
 }
 
 export type MemoryState = ReadonlyMap<string, MemoryJobState>;
-
-/** Windows refuses to replace a file another process has open; that passes quickly. */
-const RENAME_RETRIES = 10;
-const RETRYABLE_RENAME_ERRORS = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
 interface SerializedRule {
   cron?: string;
@@ -95,6 +88,10 @@ export class MemoryStateFile {
         `Schedule state file ${this.filePath} has format version ${JSON.stringify(parsed?.version)}, but this version of @nocobase/jobs reads version ${MEMORY_STATE_VERSION} only.`,
       );
     }
+    if (parsed.namespace !== this.namespace || parsed.scope !== this.scope)
+      throw new Error(
+        `Schedule state file ${this.filePath} belongs to another namespace or scope.`,
+      );
     return new Map(
       Object.entries(parsed.jobs ?? {}).map(([name, job]) => [
         name,
@@ -132,41 +129,7 @@ export class MemoryStateFile {
         ]),
       ),
     };
-    const directory = path.dirname(this.filePath);
-    await mkdir(directory, { recursive: true });
-    const temporary = path.join(
-      directory,
-      `.${path.basename(this.filePath)}.${randomUUID()}.tmp`,
-    );
-    try {
-      const handle = await open(temporary, 'wx');
-      try {
-        await handle.writeFile(`${JSON.stringify(serialized, null, 2)}\n`);
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      await replace(temporary, this.filePath);
-    } catch (error) {
-      await rm(temporary, { force: true }).catch(() => undefined);
-      throw new Error(`Failed to write schedule state file ${this.filePath}.`, {
-        cause: error,
-      });
-    }
-  }
-}
-
-async function replace(source: string, target: string): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await rename(source, target);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? '';
-      if (attempt >= RENAME_RETRIES || !RETRYABLE_RENAME_ERRORS.has(code))
-        throw error;
-      await sleep(attempt * 5);
-    }
+    await writeState(this.filePath, serialized, 'schedule');
   }
 }
 

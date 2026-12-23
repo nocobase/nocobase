@@ -9,6 +9,11 @@ const idID: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
+  },
   settings: {
     ...settings,
     members: {
