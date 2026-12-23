@@ -485,7 +485,7 @@ describe('the todo center', () => {
     expect(screen.queryByRole('button', { name: /Mark as/ })).toBeNull();
     expect(calls.some((call) => call.path.endsWith('/markRead'))).toBe(false);
     expect(
-      screen.getByRole('button', { name: 'Approval: Business trip' }),
+      await screen.findByRole('button', { name: 'Approval: Business trip' }),
     ).toBeInTheDocument();
   });
 
@@ -728,8 +728,9 @@ describe('the todo center', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Approval: All approvals' }),
     );
+    // The filter opens before its approvals have loaded, so wait for the option.
     fireEvent.click(
-      within(await screen.findByRole('listbox')).getByRole('option', {
+      await within(await screen.findByRole('listbox')).findByRole('option', {
         name: /Leave/,
       }),
     );
@@ -872,7 +873,7 @@ describe('the todo center', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Approval: All approvals' }),
     );
-    const option = within(await screen.findByRole('listbox')).getByRole(
+    const option = await within(await screen.findByRole('listbox')).findByRole(
       'option',
       { name: 'Business trip' },
     );
