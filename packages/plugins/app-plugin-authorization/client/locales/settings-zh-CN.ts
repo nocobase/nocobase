@@ -13,7 +13,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   deleteRoleHint: '确定删除「{{name}}」吗？成员将失去此角色授予的权限。',
   roleKeyHint: '角色创建后，标识不可修改。',
   editRole: '编辑角色',
-  ruleSessionOnly: '只有登录的用户可以管理数据规则。',
   dataRules: '数据规则',
   chooseRecords: '指定记录',
   recordsRequired: '请至少选择一条记录。',
@@ -144,7 +143,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       step: '密钥',
       disabled: '这把密钥已停用：用它发出的请求一律被拒绝。',
       expired: '这把密钥已过期：用它发出的请求一律被拒绝。',
-      unbounded: '这把密钥能做其持有者的角色允许的一切。',
+      unbounded: '这把密钥能做其持有者的角色允许的全部操作，页面访问除外。',
       bounded:
         '密钥允许的操作：{{count}} 项，且不超过持有者的角色和数据规则允许的范围。',
       personless:
@@ -485,7 +484,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     clear: '清空',
     hiddenSummary:
       'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
-    hiddenPagesOnly: 'API 密钥不支持页面访问，相关权限已隐藏。',
+    hiddenPagesOnly:
+      'API 密钥不支持页面访问，相关权限已隐藏。敏感和高危操作不会自动勾选，请按需逐项开启。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',
@@ -512,7 +512,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}的全部操作',
     selectGroup: '{{group}}中的全部操作',
     selectAll: '全部操作',
-    quickAllHint: '开启除高危以外的全部操作',
+    quickAllHint: '开启除敏感和高危以外的全部操作',
     sameAsViewShort: '同查看',
     objectsHint:
       '选择页面会启用相关操作，修改立即生效。点击标签调整数据范围，虚线表示沿用查看范围。',

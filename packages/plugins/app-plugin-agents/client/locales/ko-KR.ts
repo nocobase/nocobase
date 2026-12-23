@@ -29,7 +29,7 @@ const koKR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: '현재 사용자 따르기(업무 작업만)',
         description:
-          '활성 사용자의 업무 권한을 동적으로 따릅니다(시스템 설정 및 사람 전용 작업 제외). 새 업무 모듈도 자동으로 적용됩니다.',
+          '활성 사용자의 업무 권한을 동적으로 따릅니다(시스템 설정 및 고위험 작업 제외). 새 업무 모듈도 자동으로 적용됩니다.',
       },
       custom: {
         title: '사용자 지정 범위',
@@ -2454,14 +2454,6 @@ const koKR: LocaleResource<typeof enUS> = {
     actions: {
       read: '보기',
       manage: '관리',
-    },
-    humanOnly: {
-      servicesManage:
-        '모델 서비스 관리는 공급자 키를 기록합니다. 사람만 할 수 있습니다.',
-      cliUse:
-        '애플리케이션 CLI 설치는 로그인한 사용자 본인이 필요하며 API 키로는 다운로드 토큰을 발급할 수 없습니다.',
-      mcpManage:
-        'MCP 서버가 공개하는 범위를 바꾸려면 로그인한 사용자가 직접 해야 하며 API 키로는 할 수 없습니다.',
     },
     keyScopes: {
       agents: {

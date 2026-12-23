@@ -87,14 +87,6 @@ const frFR: LocaleResource<typeof enUS> = {
       read: 'Afficher',
       manage: 'Gérer',
     },
-    humanOnly: {
-      servicesManage:
-        'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
-      cliUse:
-        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
-      mcpManage:
-        "Modifier ce qu'expose le serveur MCP nécessite une personne connectée ; les clés d'API ne le peuvent pas.",
-    },
     keyScopes: {
       agents: {
         title: 'Agents',

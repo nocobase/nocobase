@@ -51,7 +51,7 @@ export default class UiReferenceExportsProvider extends ServiceProvider<Applicat
         read: { title: { ns, key: 'uiReference.readRecords' } },
         manage: {
           title: { ns, key: 'uiReference.manageRecords' },
-          humanOnly: { ns, key: 'uiReference.personRequired' },
+          risk: 'sensitive',
           requires: ['read'],
         },
       },

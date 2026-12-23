@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -25,6 +26,7 @@ import {
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -67,10 +69,12 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
       }),
       roleGuard('edit'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/edit' }),
         tags,
         summary: 'Update a Permission Set',
         operationId: 'authorizationUpdatePermissionSet',
-        description: `Changes only the fields the body names: \`key\` renames the set, \`title: null\` clears its title and \`grants\` replaces every grant. A protected set cannot be renamed. ${protectedDescription} Requires \`resource:authorization.roles\` \`edit\` and a signed-in session; API keys are refused.`,
+        description: `Changes only the fields the body names: \`key\` renames the set, \`title: null\` clears its title and \`grants\` replaces every grant. A protected set cannot be renamed. ${protectedDescription} Requires \`resource:authorization.roles\` \`edit\`.`,
         responses: {
           200: dataResponse(PermissionSetSchema),
           ...apiErrorResponses,

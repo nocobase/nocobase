@@ -20,7 +20,6 @@ const accessZhTW: typeof accessEnUS = {
           },
           delete: {
             title: '刪除審批流程',
-            humanOnly: '刪除審批流程無法復原。',
           },
         },
       },
@@ -31,7 +30,6 @@ const accessZhTW: typeof accessEnUS = {
           view: { title: '查看全部審批' },
           manage: {
             title: '管理審批',
-            humanOnly: '終止審批等管理員操作會影響別人的工作，需要由人決定。',
           },
         },
       },

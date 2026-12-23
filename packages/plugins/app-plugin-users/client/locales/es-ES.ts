@@ -265,10 +265,6 @@ const esES: LocaleResource<typeof enUS> = {
     send: 'Enviar invitaciones',
     title: 'Invitaciones ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Solo las personas que han iniciado sesión pueden modificar cuentas. Las claves de API solo pueden leer el directorio de usuarios con permiso explícito.',
-  },
   page: {
     roles: 'Roles',
     loading: 'Cargando',

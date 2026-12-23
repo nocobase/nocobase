@@ -18,7 +18,7 @@ function: Agent configuration and runs
   {
     "key": "agents.action-settings-menu-order",
     "title": "A person who manages agents finds an agent's System settings action where the settings menu puts it",
-    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. An administrator and a member who may manage agents but not Skills see the same rows, Skills included under AI. Actions only people may take stay listed and disabled.",
+    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. An administrator and a member who may manage agents but not Skills see the same rows, Skills included under AI. Every action can be checked: sensitive and high-risk ones carry a tag, and no action is locked as people only.",
     "permission": true
   },
   {
@@ -30,7 +30,7 @@ function: Agent configuration and runs
   {
     "key": "agents.diagnostics",
     "title": "An administrator configures an agent for read-only troubleshooting",
-    "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only low-risk reads. The agent cannot manage model services, runtimes, agents or prices, and the hidden actions list identifies those exclusions.",
+    "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only reads without a risk tag. The agent cannot manage model services, runtimes, agents or prices until someone checks those actions.",
     "permission": true
   },
   {
@@ -263,6 +263,12 @@ function: Agent configuration and runs
     "key": "agents.open-row",
     "title": "An administrator opens an agent by clicking its row",
     "expected": "Clicking anywhere on a row opens its settings sheet; the row menu still opens on its own. Closing the sheet with unsaved changes asks Discard changes? first, and saving with an empty name shows Enter a name instead of saving."
+  },
+  {
+    "key": "agents.high-risk-actions",
+    "title": "An administrator gives an agent a high-risk action",
+    "expected": "Follow current user leaves out System settings and high-risk operations, even when the person chatting holds them. Under Custom scope, neither the whole-row and whole-table checkboxes nor the templates check a sensitive or high-risk action. Checking a high-risk one, such as Create under Roles, asks for confirmation and saves; the agent then takes it only for a person whose own roles allow it.",
+    "permission": true
   }
 ]
 ```

@@ -673,6 +673,72 @@ describe('table settings', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    { name: 'before its answer is handled', handled: false, newer: false },
+    { name: 'between its answer and the render', handled: true, newer: false },
+    {
+      name: 'between its answer and the render, with a newer change waiting',
+      handled: true,
+      newer: true,
+    },
+  ])(
+    'keeps a change made while a save ends, $name, through the next edits',
+    async ({ handled, newer }) => {
+      const user = userEvent.setup();
+      const backend = createTableViewsBackend();
+      const answer = Promise.withResolvers<void>();
+      const saveSettings = backend.store.saveSettings;
+      const writes = vi
+        .spyOn(backend.store, 'saveSettings')
+        .mockImplementationOnce(async (...args) => {
+          const view = await saveSettings(...args);
+          await answer.promise;
+          return view;
+        });
+      await render(backend);
+      await screen.findByText('EQ-001');
+      const drawer = await openSettings(user);
+      const show = (column: string) =>
+        within(drawer).getByRole('checkbox', { name: `Show ${column}` });
+      await user.click(show('Status'));
+      await waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
+      if (newer) await user.click(show('Price'));
+      await user.click(within(drawer).getByRole('tab', { name: 'Sort' }));
+      const descending = within(drawer).getByRole('button', {
+        name: 'Descending',
+      });
+
+      // Outside `act`, React renders in a later task, as in a browser: microtasks alone handle the answer first.
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+      answer.resolve();
+      if (handled) for (let i = 0; i < 200; i += 1) await Promise.resolve();
+      descending.click();
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+      await user.click(
+        within(drawer).getByRole('tab', { name: 'Default filter' }),
+      );
+      await user.click(
+        within(drawer).getByRole('button', { name: 'Add condition' }),
+      );
+      await user.type(
+        within(drawer).getByRole('textbox', { name: 'Value' }),
+        'EQ-04',
+      );
+      await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
+      await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
+      await waitFor(() =>
+        expect(backend.personal()?.config.density).toBe('compact'),
+      );
+      const { columns, sort, filters } = backend.personal()!.config;
+      expect(sort).toEqual([{ id: 'code', desc: true }]);
+      expect(filters).toEqual([{ field: 'code', op: 'eq', value: 'EQ-04' }]);
+      expect(columns.filter((c) => !c.visible).map((c) => c.id)).toEqual(
+        newer ? ['status', 'price', 'location'] : ['status', 'location'],
+      );
+    },
+  );
+
   it('keeps a change made after "Saved" when the table is left at once', async () => {
     const user = userEvent.setup();
     const backend = createTableViewsBackend();

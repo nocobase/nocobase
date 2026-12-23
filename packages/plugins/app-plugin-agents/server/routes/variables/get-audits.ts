@@ -11,6 +11,7 @@ import {
 import { Hono } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -38,6 +39,7 @@ const agentsListVariableAudits: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "List a scope's variable audit",
         operationId: 'agentsListVariableAudits',

@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -12,6 +13,7 @@ import {
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -62,11 +64,13 @@ const authorizationCreateRestrictionRule: AppApiRouteContribution<AppPluginAppli
         }),
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/create` }),
         tags,
         summary: 'Create a restriction rule',
         operationId: 'authorizationCreateRestrictionRule',
         description:
-          'A restriction rule narrows the records the listed subjects reach for each action; it intersects every other source. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.restrictionRules` `create`.',
+          'A restriction rule narrows the records the listed subjects reach for each action; it intersects every other source. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.restrictionRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,

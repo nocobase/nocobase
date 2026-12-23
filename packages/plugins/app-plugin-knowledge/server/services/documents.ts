@@ -193,8 +193,9 @@ export async function readableDoc(
   if (!doc) throw docNotFound();
   const { ref } = await spaceOfDoc(context, doc);
   const rights = await access.requireDoc(doc, 'read');
-  // Restricted actors never see archived documents.
-  if (doc.archivedAt && access.reader.actor) throw docNotFound();
+  // An actor sees an archived document only where it may restore it.
+  if (doc.archivedAt && access.reader.actor && !rights.edit)
+    throw docNotFound();
   return { doc, space: ref, rights };
 }
 
@@ -374,7 +375,6 @@ export function createDocumentService(
             (doc) =>
               doc.kind !== 'folder' &&
               !!doc.archivedAt &&
-              !viewer.actor &&
               accessOfLevel(acl.node(doc.id).level).edit,
           ).length,
         });
@@ -409,8 +409,7 @@ export function createDocumentService(
             ).filter(
               // Archived entries only for whoever may restore them.
               (doc) =>
-                !doc.archivedAt ||
-                (!viewer.actor && accessOfLevel(acl.node(doc.id).level).edit),
+                !doc.archivedAt || accessOfLevel(acl.node(doc.id).level).edit,
             )
           : [];
         for (const doc of docs)
@@ -478,11 +477,9 @@ export function createDocumentService(
         const record = records.get(spaceKey(space));
         if (!record || !(await access.acl(space)).sees) continue;
         const doc = await findDocBySlug(conn, record.id, key);
-        if (
-          doc &&
-          !(doc.archivedAt && viewer.actor) &&
-          (await access.doc(doc)).access.read
-        )
+        if (!doc) continue;
+        const { access: rights } = await access.doc(doc);
+        if (rights.read && !(doc.archivedAt && viewer.actor && !rights.edit))
           return view(access, doc.id);
       }
       throw docNotFound();
@@ -884,8 +881,7 @@ export function createDocumentService(
         chain.length > 0 ? await access.access(chain[0]) : { manage: false };
       const explain =
         options.explain === true &&
-        ((rights.manage &&
-          !authorizationReader(context.access, viewer).actor) ||
+        (rights.manage ||
           ((await context.settings().mayExplain?.(viewer)) ?? false));
       const conn = context.read();
       const records = await spacesOf(conn, chain);

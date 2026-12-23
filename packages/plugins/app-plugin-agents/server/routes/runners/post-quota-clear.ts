@@ -13,6 +13,7 @@ import {
 
 import { z } from 'zod';
 import {
+  personOrRunSecurity,
   errorHandler,
   runnerAdminRoutes,
   requireRunnerAdmin,
@@ -31,6 +32,7 @@ const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
       '/settings/agents/runners/:runnerId/quota/clear',
       requireRunnerAdmin(container, 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Clear a runtime quota mark',
         description:

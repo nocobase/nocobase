@@ -7,7 +7,7 @@ function: Demo access
   {
     "key": "demo-mode.settings",
     "title": "An operator reviews Demo Mode settings",
-    "expected": "In Demo Mode an authorized viewer sees the saved policy and enabled identities. An API key can read its permitted settings but cannot change the configuration or reset data. Outside Demo Mode the entry is absent.",
+    "expected": "In Demo Mode an authorized viewer sees the saved policy and enabled identities. An API key can read its permitted settings. A key or an agent changes the configuration or resets data only when it was given both viewing and managing them. Outside Demo Mode the entry is absent.",
     "permission": true
   },
   {

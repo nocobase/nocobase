@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   SystemKeyViewSchema,
   systemKeyAudit,
   systemKeyNotFound,
@@ -39,11 +40,16 @@ const apiKeysDisableSystemKey: AppApiRouteContribution<AppPluginApplication> =
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/systemApiKeys/:identityId/disable',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       systemKeyAudit('disableSystemKey'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system disable',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+        }),
         tags,
         summary: `Disable a system key`,
         operationId: 'apiKeysDisableSystemKey',

@@ -27,8 +27,6 @@ const esES: LocaleResource<typeof enUS> = {
       edit: 'Editar',
       delete: 'Eliminar',
       assign: 'Asignar miembros',
-      humanOnly:
-        'Cambiar un rol cambia lo que pueden hacer sus miembros; solo una persona con sesión iniciada puede hacerlo.',
     },
     defaultAndSharing: 'Usar alcance de datos predeterminado',
     actions: {

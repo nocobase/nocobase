@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -12,6 +13,7 @@ import {
 import { describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -55,11 +57,13 @@ const authorizationDeleteDefaultAccessRule: AppApiRouteContribution<AppPluginApp
           }),
         }),
         describeRoute({
+          security: credentialRouteSecurity,
+          ...cliRoute({ action: `${DEFAULT_ACCESS_SETTINGS}/delete` }),
           tags,
           summary: 'Delete a default-access rule',
           operationId: 'authorizationDeleteDefaultAccessRule',
           description:
-            'Requires a signed-in session with `resource:authorization.defaultAccess` `delete`.',
+            'Requires `resource:authorization.defaultAccess` `delete`.',
           responses: {
             204: emptyResponse('The rule was deleted.'),
             ...apiErrorResponses,

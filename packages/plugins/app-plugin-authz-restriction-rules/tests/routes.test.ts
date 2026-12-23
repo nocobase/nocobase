@@ -145,13 +145,12 @@ describe('restriction rules settings routes', () => {
   it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(authz.resources.projection(SETTINGS.id)).toMatchObject({
-      actions: ['view', 'create', 'edit', 'delete'].map((name) =>
-        expect.objectContaining({
-          name,
-          humanOnly: expect.anything(),
-          risk: 'high',
-        }),
-      ),
+      actions: [
+        expect.not.objectContaining({ risk: expect.anything() }),
+        ...['create', 'edit', 'delete'].map((name) =>
+          expect.objectContaining({ name, risk: 'high' }),
+        ),
+      ],
     });
     expect(authz.ui.placementOf(SETTINGS)).toEqual({
       section: 'authorization',

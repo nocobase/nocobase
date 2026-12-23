@@ -4,7 +4,7 @@ Read the installed `nocobase-app-plugin-authorization` Skill for complete declar
 
 ## 1. Map responsibilities
 
-List each job, module page, independent operation, endpoint, allowed rows, fields, relations and assignment administrator. Distinguish a model change from configuring existing rights. Use `pageAccess(pageId)` for human browser entry and `actionAccess(resourceId, action)` for operations. Share stable constants from `@nocobase/authorization/core` in `shared/access.ts`. Choose surface, data binding and `humanOnly` independently.
+List each job, module page, independent operation, endpoint, allowed rows, fields, relations and assignment administrator. Distinguish a model change from configuring existing rights. Use `pageAccess(pageId)` for human browser entry and `actionAccess(resourceId, action)` for operations. Share stable constants from `@nocobase/authorization/core` in `shared/access.ts`. Choose surface, data binding and `risk` independently.
 
 ## 2. Protect browser entry
 
@@ -65,7 +65,7 @@ This set grants only the action. Confirm the collection has a `region` field and
 
 ## 6. Constrain automation
 
-Opt explicitly into `auth.required({ scopedKeys: true })` only on eligible routes. A localized `humanOnly` reason excludes all keys, including Same as me, and in-app Agents. Require a sign-in session for sensitive account and credential changes. Scope `objectSources` pickers and counts as the issuer. Set `objectSlot` for multi-table record limits. An Agent uses the invoking user’s rows and the intersection of caller, optional key and Agent actions. Keep settings off by default. Reserve `agentDefault` for suitable business actions.
+Opt explicitly into `auth.required({ scopedKeys: true })` only on eligible routes. `risk: 'sensitive'` keeps an action out of select-all and templates, and `risk: 'high'` also asks for a confirmation and keeps it from Agents that follow their person; either still works for a key or Agent ticked for it and for a Same as me key, so accept scoped credentials on its route. Only page access (`page:*`) uses `humanOnly`. Require a sign-in session only for browser protocol steps and a person's own account settings. Scope `objectSources` pickers and counts as the issuer. Set `objectSlot` for multi-table record limits. An Agent uses the invoking user’s rows and the intersection of caller, optional key and Agent actions. Keep settings off by default. Reserve `agentDefault` for suitable business actions.
 
 ## 7. Integrate a portal when installed
 
@@ -73,7 +73,7 @@ Use the extension's `definePortalRoutes`, `portalAccess(id)` outer grant and `po
 
 ## 8. Trace User management
 
-`pageAccess('settings.users')` opens the module. `actionAccess('users', 'view')` is a sensitive read on collection `user`. Creating an account and assigning roles use separate human-only actions. Test a manager who can view their department plus shared users but cannot edit protected accounts. Keep business user selectors on separate minimal APIs.
+`pageAccess('settings.users')` opens the module. `actionAccess('users', 'view')` is a sensitive read on collection `user`. Creating an account is a separate sensitive action and assigning roles a high-risk one. Test a manager who can view their department plus shared users but cannot edit protected accounts. Keep business user selectors on separate minimal APIs.
 
 ## 9. Extend administration
 

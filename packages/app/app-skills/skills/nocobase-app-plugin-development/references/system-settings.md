@@ -14,10 +14,12 @@ authz.resources.define({
   usedOn: ['settings.delivery'],
   actions: {
     read: { title: label('delivery.read'), defaultFor: ['settings.delivery'] },
-    manage: { title: label('delivery.manage'), requires: ['read'], humanOnly: label('delivery.reason') },
+    manage: { title: label('delivery.manage'), requires: ['read'], risk: 'high' },
   },
 });
 ```
+
+Choose `risk: 'sensitive'` for a change that is easy to undo and `risk: 'high'` for one that changes permissions, secrets or data that cannot be recovered. The permission editors never tick either automatically, and a `high` one asks first.
 
 For a table use `view`, `create`, `edit` and `delete` with [collection policies](authorization.md). Omit `usedOn` for a standalone capability.
 
@@ -26,7 +28,7 @@ For a table use `view`, `create`, `edit` and `delete` with [collection policies]
 In the isolated `defineApiRoutes` router authenticate before guarding each operation. Keep the page grant independent.
 
 ```ts
-router.use('*', authentication.required());
+router.use('*', authentication.required({ scopedKeys: true }));
 router.get(
   '/delivery/configuration',
   authz.guard(actionAccess('delivery.configuration', 'read')),

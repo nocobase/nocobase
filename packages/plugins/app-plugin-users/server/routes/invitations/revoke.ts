@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -27,14 +28,14 @@ const usersRevokeInvitation: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).delete(
       '/users/invitations/:invitationId',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeInvitationAudit('revokeInvitation'),
       guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'Revoke an invitation',
         operationId: 'usersRevokeInvitation',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/invite',
           requiresAll: ['users/view'],

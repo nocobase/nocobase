@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -13,6 +14,7 @@ import {
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -70,11 +72,13 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
         },
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/edit` }),
         tags,
         summary: 'Update a restriction rule',
         operationId: 'authorizationUpdateRestrictionRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.restrictionRules` `edit`.',
+          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.restrictionRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,

@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -5,6 +6,7 @@ import {
   RESTRICTION_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponses,
   dataResponse,
   describeRoute,
@@ -31,10 +33,12 @@ const authorizationListRestrictionRuleOptions: AppApiRouteContribution<AppPlugin
       '/authorization/restrictionRules/options',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/view` }),
         tags,
         summary: `List what a restriction rule can target`,
         operationId: 'authorizationListRestrictionRuleOptions',
-        description: `The workspace catalogue narrowed to resources with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
+        description: `The workspace catalogue narrowed to resources with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,

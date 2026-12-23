@@ -54,7 +54,10 @@ import { directoryDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
 import type { DistConfig } from '../distribution/index.js';
 import { resolveAgentCli, type AgentCli } from '../core/runs/index.js';
-import { runCredentialResolver } from '../cli/run-credential.js';
+import {
+  runCredentialResolver,
+  withGrantedActions,
+} from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../route-support/openapi.js';
 import { agentsToken } from '../tokens.js';
@@ -223,20 +226,6 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         offeredTo: (document, caller) =>
           resolver.resolve(cliToken).manifestFor(document, caller).commands,
         callerOf: async (identity) => this.surface?.callerOf(identity),
-        humanOnly: (action) => {
-          if (!resolver.has(authorizationToken)) return false;
-          const separator = action.lastIndexOf('/');
-          if (separator < 1) return false;
-          // Normalizes old aliases and reads the action of the resource type, not only the resource's own.
-          return (
-            resolver
-              .resolve(authorizationToken)
-              .humanOnly(
-                { type: 'resource', id: action.slice(0, separator) },
-                action.slice(separator + 1),
-              ) !== undefined
-          );
-        },
         dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),
         basePath: this.app.publicBasePath,
       }),
@@ -561,9 +550,14 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     if (!container.has(authenticationToken)) return;
     const auth = container.resolve(authenticationToken);
     this.releases.push(
-      auth.addCredentialResolver(runCredentialResolver(services)),
       auth.addCredentialResolver(
-        container.resolve(onlineAgentCredentialsToken).resolve,
+        withGrantedActions(runCredentialResolver(services), services.gate),
+      ),
+      auth.addCredentialResolver(
+        withGrantedActions(
+          container.resolve(onlineAgentCredentialsToken).resolve,
+          services.gate,
+        ),
       ),
     );
     if (!container.has(authorizationToken)) return;

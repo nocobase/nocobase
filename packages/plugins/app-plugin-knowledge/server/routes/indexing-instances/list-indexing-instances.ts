@@ -18,6 +18,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -39,7 +40,11 @@ export function knowledgeListIndexingInstancesRoute(
       tags,
       summary: 'List configured Knowledge index instances',
       operationId: 'knowledgeListIndexingInstances',
-      ...cliRoute({ command: 'kb indexing instance list' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing instance list',
+        action: 'kb.indexing/read',
+      }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: listResponse(

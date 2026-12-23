@@ -20,7 +20,6 @@ const accessJaJP: typeof accessEnUS = {
           },
           delete: {
             title: '承認フローを削除',
-            humanOnly: '承認フローの削除は元に戻せません。',
           },
         },
       },
@@ -32,8 +31,6 @@ const accessJaJP: typeof accessEnUS = {
           view: { title: 'すべての申請を表示' },
           manage: {
             title: '申請を管理',
-            humanOnly:
-              '申請の終了などの管理者操作は他の人の作業に影響するため、人が判断します。',
           },
         },
       },

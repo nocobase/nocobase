@@ -416,7 +416,12 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     exact: true,
   });
   // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
-  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alice',
+      expanded: false,
+    }),
+  );
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Edit']);

@@ -6,7 +6,8 @@ import {
   memberApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   tags,
   manageAccess,
   MemberKeyParams,
@@ -38,7 +39,7 @@ const apiKeysRevokeMemberKey: AppApiRouteContribution<AppPluginApplication> =
     const members = container.resolve(memberApiKeysToken);
     return router.onError(handleApiKeysRouteError).delete(
       '/apiKeys/members/:keyId',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       describeAudit({
         operationName: auditOperationName('revokeMemberKey'),
@@ -49,7 +50,13 @@ const apiKeysRevokeMemberKey: AppApiRouteContribution<AppPluginApplication> =
         }),
       }),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key member revoke',
+          action: 'apiKeys/manage',
+          args: ['keyId'],
+          confirm: 'Revoke this key? Whatever uses it stops working.',
+        }),
         tags,
         summary: "Revoke a member's personal key",
         operationId: 'apiKeysRevokeMemberKey',

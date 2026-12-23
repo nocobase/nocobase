@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -13,6 +14,7 @@ import {
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -71,11 +73,13 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
         },
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/edit` }),
         tags,
         summary: 'Update a sharing rule',
         operationId: 'authorizationUpdateSharingRule',
         description:
-          'Every update requires the full `subjects` list with at least one recipient, even when renaming the rule. Omitted fields other than `subjects` keep their previous values. Set `title` or `reason` to `null` to clear it. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
+          'Every update requires the full `subjects` list with at least one recipient, even when renaming the rule. Omitted fields other than `subjects` keep their previous values. Set `title` or `reason` to `null` to clear it. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.sharingRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,

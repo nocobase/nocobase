@@ -29,7 +29,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: '現在のユーザーに従う（業務操作のみ）',
         description:
-          '実行中のユーザーの業務権限を動的に引き継ぎます（システム設定とユーザー専用操作は除外）。新しい業務モジュールも自動で有効になります。',
+          '実行中のユーザーの業務権限を動的に引き継ぎます（システム設定と高リスクの操作は除外）。新しい業務モジュールも自動で有効になります。',
       },
       custom: {
         title: 'カスタム範囲',
@@ -2496,14 +2496,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     actions: {
       read: '表示',
       manage: '管理する',
-    },
-    humanOnly: {
-      servicesManage:
-        'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
-      cliUse:
-        'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
-      mcpManage:
-        'MCP アクセスの公開範囲の変更はサインインしたユーザー本人が行う必要があり、API キーでは行えません。',
     },
     keyScopes: {
       agents: {

@@ -10,7 +10,13 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -114,6 +120,20 @@ function useListParams() {
     pageSize,
     update,
   };
+}
+
+/** Lets a department path wrap after each "/", so a deep one does not widen its column. */
+function breakable(path: string): ReactElement[] {
+  return path.split('/').map((name, position, names) => (
+    <Fragment key={names.slice(0, position + 1).join('/')}>
+      {position > 0 ? (
+        <>
+          /<wbr />
+        </>
+      ) : null}
+      {name}
+    </Fragment>
+  ));
 }
 
 export function MembersView(): ReactElement {
@@ -462,13 +482,14 @@ export function MembersView(): ReactElement {
     <Table className={cn(members.loading && 'opacity-60')}>
       <TableHeader>
         <TableRow>
-          <TableHead className='w-1/6'>{t('members.columns.name')}</TableHead>
-          <TableHead className='w-1/6'>
+          {/* The minimal width shrinks a column to its unwrapped content; department and job title share the rest. */}
+          <TableHead className='w-px'>{t('members.columns.name')}</TableHead>
+          <TableHead className='w-px'>
             {t('members.columns.username')}
           </TableHead>
           <TableHead>{t('members.columns.department')}</TableHead>
           <TableHead>{t('members.columns.jobTitle')}</TableHead>
-          <TableHead className='w-20'>
+          <TableHead className='w-px'>
             <span className='sr-only'>{t('common.actions')}</span>
           </TableHead>
         </TableRow>
@@ -477,7 +498,7 @@ export function MembersView(): ReactElement {
         {rows.map((row) => (
           <TableRow key={row.user.id} className='align-top'>
             <TableCell>
-              <span className='inline-flex flex-wrap items-center gap-2'>
+              <span className='inline-flex items-center gap-2'>
                 {row.user.name}
                 {leaderHere(row) ? (
                   <StatusBadge tone='info'>
@@ -502,7 +523,7 @@ export function MembersView(): ReactElement {
                     key={item.id}
                     className={cn(position > 0 && 'text-muted-foreground')}
                   >
-                    {item.departmentPath}
+                    {breakable(item.departmentPath)}
                   </div>
                 ))
               )}
@@ -512,7 +533,12 @@ export function MembersView(): ReactElement {
                 // ui-component-exception: lines of one cell, one per assignment
                 <div
                   key={item.id}
-                  className={cn(position > 0 && 'text-muted-foreground')}
+                  // The title asks for its own width up to 12rem, so a usual one keeps one line, and then fills the column;
+                  // one that still does not fit wraps, inside a long word if need be.
+                  className={cn(
+                    'w-max max-w-48 min-w-full wrap-anywhere',
+                    position > 0 && 'text-muted-foreground',
+                  )}
                 >
                   {item.jobTitleName ?? '—'}
                   {item.jobTitleName && !item.jobTitleEnabled ? (

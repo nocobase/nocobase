@@ -127,8 +127,6 @@ const deDE: AuthLdapResource = {
   permissions: {
     directory: 'LDAP-Verzeichnis',
     testConnection: 'Verbindung testen',
-    humanOnly:
-      'Der Test bindet das Dienstkonto des Verzeichnisses; nur eine Person darf ihn ausführen.',
   },
   audit: {
     operations: {

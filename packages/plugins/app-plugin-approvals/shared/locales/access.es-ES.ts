@@ -21,7 +21,6 @@ const accessEsES: typeof accessEnUS = {
           },
           delete: {
             title: 'Eliminar flujos de aprobación',
-            humanOnly: 'Eliminar un flujo de aprobación no se puede deshacer.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessEsES: typeof accessEnUS = {
           view: { title: 'Ver todas las solicitudes' },
           manage: {
             title: 'Gestionar solicitudes',
-            humanOnly:
-              'Finalizar una solicitud y otras acciones de administración afectan al trabajo de otras personas; lo decide una persona.',
           },
         },
       },

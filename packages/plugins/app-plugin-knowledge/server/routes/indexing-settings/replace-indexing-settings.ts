@@ -23,6 +23,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -44,7 +45,11 @@ export function knowledgeReplaceIndexingSettingsRoute(
       tags,
       summary: 'Replace global Knowledge index settings',
       operationId: 'knowledgeReplaceIndexingSettings',
-      ...cliRoute({ command: 'kb indexing settings set' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing settings set',
+        action: 'kb.indexing/manage',
+      }),
       description:
         'Requires kb.indexing/manage. A non-null configuration acknowledges reindexing all spaces and possible model costs. A receipt confirms durable acceptance, not completion.',
       responses: {
@@ -73,7 +78,7 @@ const knowledgeReplaceIndexingSettings: AppApiRouteContribution<AppPluginApplica
     return knowledgeReplaceIndexingSettingsRoute(
       container.resolve(knowledgeIndexingToken),
       container.resolve(authorizationToken).middleware(),
-      container.resolve(authenticationToken).required(),
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
     );
   });
 

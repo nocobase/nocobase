@@ -279,7 +279,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
         this.upgrade ??= this.upgradeLegacyScopes(keys);
         const session: unknown = request.http.get('auth' as never);
         if (session && typeof session === 'object' && 'session' in session) {
-          // Any key, with permissions or not, so that no key takes an action a person's only.
+          // Any key, with permissions or not, so that none takes an action a person's only.
           const scope = await keys.credentialScope(
             session as Parameters<typeof keys.resolve>[0],
             request.http.req.raw,

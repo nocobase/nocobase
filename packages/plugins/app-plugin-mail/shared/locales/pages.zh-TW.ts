@@ -26,7 +26,6 @@ const pagesZhTW: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired: '管理郵件工作需要本人登入。',
       title: '信箱',
       actions: {
         read: '檢視',
@@ -34,7 +33,6 @@ const pagesZhTW: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: '修改信箱設定需要本人登入。',
       title: '信箱設定',
       actions: {
         manage: '修改提供者和執行設定',

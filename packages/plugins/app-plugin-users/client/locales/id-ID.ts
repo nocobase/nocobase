@@ -262,10 +262,6 @@ const idID: LocaleResource<typeof enUS> = {
     send: 'Kirim undangan',
     title: 'Undangan ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Hanya pengguna yang masuk yang dapat mengubah akun. Kunci API memerlukan izin eksplisit untuk membaca direktori pengguna.',
-  },
   page: {
     roles: 'Peran',
     loading: 'Memuat',

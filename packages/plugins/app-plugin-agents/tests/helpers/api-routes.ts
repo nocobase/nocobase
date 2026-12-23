@@ -47,7 +47,6 @@ function disabledMcpService(app: AppPluginApplication) {
     commandsOf: () => [],
     offeredTo: () => [],
     callerOf: () => Promise.resolve(undefined),
-    humanOnly: () => false,
     dispatch: () => Promise.resolve(new Response(null, { status: 404 })),
     basePath: app.publicBasePath ?? '',
   });

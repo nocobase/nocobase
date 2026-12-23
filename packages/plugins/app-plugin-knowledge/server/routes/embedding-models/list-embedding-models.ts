@@ -18,6 +18,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -39,7 +40,11 @@ export function knowledgeListEmbeddingModelsRoute(
       tags,
       summary: 'List embedding models available to Knowledge',
       operationId: 'knowledgeListEmbeddingModels',
-      ...cliRoute({ command: 'kb embedding-model list' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb embedding-model list',
+        action: 'kb.indexing/read',
+      }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: listResponse(

@@ -29,7 +29,7 @@ const deDE: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Aktuellem Benutzer folgen (nur Geschäftsaktionen)',
         description:
-          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und rein manuelle Aktionen). Neue Geschäftsmodule funktionieren automatisch.',
+          'Folgt dynamisch den Geschäftsrechten des aktiven Benutzers (ohne Systemeinstellungen und Aktionen mit hohem Risiko). Neue Geschäftsmodule funktionieren automatisch.',
       },
       custom: {
         title: 'Benutzerdefinierter Umfang',
@@ -2557,14 +2557,6 @@ const deDE: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Anzeigen',
       manage: 'Verwalten',
-    },
-    humanOnly: {
-      servicesManage:
-        'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
-      cliUse:
-        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
-      mcpManage:
-        'Um festzulegen, was der MCP-Zugriff freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
     },
     keyScopes: {
       agents: {

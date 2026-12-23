@@ -4,6 +4,9 @@ import { describeAudit } from '@nocobase/audit';
 import { auditOperationName } from './audit-operation-name.js';
 import {
   authenticationToken,
+  credentialHolds,
+  credentialRouteSecurity,
+  isServiceAccount,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -12,8 +15,13 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import { apiErrorHandler, apiErrorResponse } from '@nocobase/app-server/router';
 import { type Context, type MiddlewareHandler, type ErrorHandler } from 'hono';
-import { requireSignInSession } from './key-sessions.js';
-import { type ScopedApiKeys, API_KEYS_SETTINGS } from './scoped-keys.js';
+import { isApiKeySession, requireSignInSession } from './key-sessions.js';
+import {
+  ApiKeyRequestError,
+  type ScopedApiKeys,
+  API_KEYS_SETTINGS,
+  PERSONAL_API_KEYS_SETTINGS,
+} from './scoped-keys.js';
 import { toApiKeysApiError } from './route-support/errors.js';
 import { KeyPermissionsSchema } from './route-support/schemas.js';
 import type {
@@ -32,6 +40,17 @@ export const tags: string[] = ['ApiKeys'];
 export const signInOnly =
   'Takes a signed-in session: a request made with any API key is refused (`403`).';
 
+/** What the personal key endpoints take. */
+export const personalKeyAccess =
+  'Takes a signed-in person, or a credential of theirs that was given `personalApiKeys/create`, which makes and renews only keys that can do no more than itself. A service account has no keys of its own to manage (`PERSON_REQUIRED`).';
+
+/**
+ * A signed-in person, an API key or an agent acting for a person. A route listing it checks what an agent was given:
+ * `access()` for the administration endpoints, `personalKeyGuards()` for a person's own keys.
+ */
+export const keyManagementSecurity: typeof credentialRouteSecurity =
+  credentialRouteSecurity;
+
 export const keyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
     404,
@@ -49,9 +68,11 @@ export type ApiKeysRouteEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 };
 
-export const readAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`read\`.`;
+export const readAccess: string =
+  'Requires `resource:apiKeys` `read`, from a person or among the permissions of the key or agent asking.';
 
-export const manageAccess: string = `${signInOnly} Requires \`resource:apiKeys\` \`manage\`.`;
+export const manageAccess: string =
+  'Requires `resource:apiKeys` `manage`, from a person or given by name to the key or agent asking, which gives and renews no permissions beyond its own.';
 
 export const systemKeyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(404, 'No system key with this id (`SYSTEM_KEY_NOT_FOUND`).');
@@ -397,12 +418,27 @@ export const TotalMeta: z.ZodObject<{ total: z.ZodNumber }> = z.object({
   total: z.number().int(),
 });
 
+/** Requires an action from the caller and, for an issued credential such as an agent's, from what it was given. */
+async function requireSettingsAction(
+  context: Context<ApiKeysRouteEnv>,
+  item: string,
+  action: string,
+): Promise<void> {
+  await context.get('authz').require(actionAccess(item, action));
+  if (!(await credentialHolds(context.get('auth'), `${item}/${action}`)))
+    throw new ApiKeyRequestError(
+      403,
+      'API_KEY_SESSION_FORBIDDEN',
+      `The credential of this request was not given ${item} ${action}.`,
+    );
+}
+
 /** Checks the API key settings grant before input validation. */
 export function access(
   action: 'read' | 'manage',
 ): MiddlewareHandler<ApiKeysRouteEnv> {
   return async (context, next) => {
-    await context.get('authz').require(actionAccess(API_KEYS_SETTINGS, action));
+    await requireSettingsAction(context, API_KEYS_SETTINGS, action);
     await next();
   };
 }
@@ -423,7 +459,7 @@ export async function canManageApiKeys(context: {
 export const userId = (context: Context<ApiKeysRouteEnv>): string =>
   context.get('auth')!.user.id;
 
-/** Initializes the sign-in boundary for a key-management endpoint. */
+/** Takes a signed-in session only: no API key or issued credential. */
 export function keyRouteGuards(
   container: ServiceContainer,
 ): MiddlewareHandler<ApiKeysRouteEnv> {
@@ -436,16 +472,66 @@ export function keyRouteGuards(
   );
 }
 
+/**
+ * Takes a person or a credential, for an administration endpoint: `access()` after it checks the settings action, which
+ * a credential holds only when it was given it.
+ */
+export function keyAdministrationGuards(
+  container: ServiceContainer,
+): MiddlewareHandler<ApiKeysRouteEnv> {
+  return every(
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
+    container.resolve(authorizationToken).middleware(),
+  );
+}
+
+/**
+ * Takes a person, whose own keys these are, or a credential of theirs given `personalApiKeys/create`. A service account
+ * is refused with `PERSON_REQUIRED`: its key belongs to the settings page, which bounds and records what it may do.
+ */
+export function personalKeyGuards(
+  container: ServiceContainer,
+): MiddlewareHandler<ApiKeysRouteEnv> {
+  if (!container.has(authorizationToken)) return keyRouteGuards(container);
+  return every(
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
+    container.resolve(authorizationToken).middleware(),
+    (async (context, next) => {
+      const auth = context.get('auth')!;
+      if (
+        auth.credential ||
+        context.get('authz').identity.keyScope ||
+        isApiKeySession(auth, context.req.raw.headers)
+      )
+        await requireSettingsAction(
+          context,
+          PERSONAL_API_KEYS_SETTINGS,
+          'create',
+        );
+      if (isServiceAccount(auth.user))
+        throw new ApiKeyRequestError(
+          400,
+          'PERSON_REQUIRED',
+          'A service account has no personal API keys: create a system key instead, or sign in as a person.',
+        );
+      await next();
+    }) as MiddlewareHandler<ApiKeysRouteEnv>,
+  );
+}
+
 /** Renders key-management errors with the standard API response. */
 export const handleApiKeysRouteError: ErrorHandler = (error, context) =>
   apiErrorHandler(toApiKeysApiError(error), context);
 
-/** The caller's identity from authorization middleware or the key service. */
+/** The caller's identity, bounded by the credential the request was made with: what it may give a key. */
 export async function identity(
   context: Context<ApiKeysRouteEnv>,
   keys: ScopedApiKeys,
 ): Promise<Awaited<ReturnType<ScopedApiKeys['identityOf']>>> {
-  return context.get('authz')?.identity ?? keys.identityOf(userId(context));
+  const own =
+    context.get('authz')?.identity ?? (await keys.identityOf(userId(context)));
+  const credential = context.get('auth')?.credential;
+  return credential ? keys.issuedIdentity(own, credential) : own;
 }
 
 /** Requires the caller to be allowed to create a personal key before reading the request. */

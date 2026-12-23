@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -20,6 +21,7 @@ import {
   ReplaceUserRoleScopeInput,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
   UserRoleScopeParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -34,14 +36,14 @@ const usersReplaceUserRoleScope: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).put(
       '/users/:userId/roleScopes/:scope',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('replaceUserRoles'),
       guardUsers(container, 'assignRole'),
       describeRoute({
         tags: ['Users'],
         summary: "Replace a user's roles in one role scope",
         operationId: 'usersReplaceUserRoleScope',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/assignRole',
           requiresAll: ['users/view'],
@@ -80,7 +82,7 @@ const usersReplaceUserRoleScope: AppApiRouteContribution<AppPluginApplication> =
           roleScope: scope,
           roles: typeof value === 'string' ? [value] : [...value],
         });
-        return context.json({ data: user });
+        return context.json({ data: userView(context, user) });
       },
     ),
   );

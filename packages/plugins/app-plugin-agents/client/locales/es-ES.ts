@@ -29,7 +29,7 @@ const esES: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Seguir al usuario actual (solo acciones de negocio)',
         description:
-          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y acciones solo para personas). Los nuevos módulos funcionan automáticamente.',
+          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y las acciones de alto riesgo). Los nuevos módulos funcionan automáticamente.',
       },
       custom: {
         title: 'Ámbito personalizado',
@@ -2570,14 +2570,6 @@ const esES: LocaleResource<typeof enUS> = {
     actions: {
       read: 'Ver',
       manage: 'Administrar',
-    },
-    humanOnly: {
-      servicesManage:
-        'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
-      cliUse:
-        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
-      mcpManage:
-        'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
     },
     keyScopes: {
       agents: {

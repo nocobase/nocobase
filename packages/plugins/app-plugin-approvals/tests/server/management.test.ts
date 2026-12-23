@@ -2,6 +2,7 @@
 // version listing, copy, activate, rollback, enable switch, initiators, and deliveries.
 import { randomUUID } from 'node:crypto';
 
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
@@ -527,4 +528,128 @@ test('deliveries route enforces authentication and flows/view permission', async
   const deliveries = '/approvalFlows/hidden/deliveries';
   expect((await testApp.request(deliveries)).status).toBe(401);
   await failure(await get(staff.session, deliveries), 403, 'PERMISSION_DENIED');
+});
+
+test('an agent works with approvals by the actions it was given and its person holds', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, publisher, staff } = await setUp(app, testApp);
+  await role(admin, 'deleters', [flows(['view', 'delete'])]);
+  const deleter = await person(admin, testApp, 'mgmtdeleter', 'deleters');
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  for (const key of ['purchase', 'travel'])
+    await definitions.importPackage(buildPackage(key, key));
+
+  // The credential the agents plugin issues: `actions()` answers what the agent was given that its person holds.
+  const holdings = new Map([
+    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/manage']],
+    [deleter.id, ['approvalFlows.flows/view', 'approvalFlows.flows/delete']],
+    [staff.id, []],
+  ]);
+  const release = app.container
+    .resolve(authenticationToken)
+    .addCredentialResolver(async (headers) => {
+      const userId = headers.get('x-test-agent-for');
+      if (!userId) return undefined;
+      const given = headers.get('x-test-agent-actions');
+      return {
+        type: 'run',
+        id: 'run-1',
+        userId,
+        scheme: 'runToken',
+        ...(given === null
+          ? {}
+          : {
+              actions: async () =>
+                new Set(
+                  given
+                    .split(',')
+                    .filter((key) => holdings.get(userId)?.includes(key)),
+                ),
+            }),
+      };
+    });
+  const agent = (
+    userId: string,
+    given: readonly string[] | undefined,
+    path: string,
+    method = 'GET',
+    body?: unknown,
+  ) =>
+    testApp.request(path, {
+      ...request(body, { method }),
+      headers: {
+        ...request(body).headers,
+        'x-test-agent-for': userId,
+        ...(given ? { 'x-test-agent-actions': given.join(',') } : {}),
+      },
+    });
+  const view = 'approvalFlows.flows/view';
+  const remove = 'approvalFlows.flows/delete';
+  const manage = 'approvalFlows.flows/manage';
+  try {
+    // Reading alone, which is what an agent that follows its person keeps of these, never deletes.
+    expect(
+      (await agent(deleter.id, [view], '/approvalFlows/purchase/overview'))
+        .status,
+    ).toBe(200);
+    await failure(
+      await agent(deleter.id, [view], '/approvalFlows/purchase', 'DELETE'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    // The agent was given the action and its person does not hold it.
+    for (const person of [publisher.id, staff.id])
+      await failure(
+        await agent(
+          person,
+          [view, remove],
+          '/approvalFlows/purchase',
+          'DELETE',
+        ),
+        403,
+        'PERMISSION_DENIED',
+      );
+    // A credential that does not say what it was given has nothing.
+    await failure(
+      await agent(deleter.id, undefined, '/approvalFlows/purchase/overview'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    // Nobody gives an agent what a person does in their own name, nor lets it reach that through a listing.
+    await failure(
+      await agent(staff.id, [view], '/approvalFlows?startable=true'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expect(
+      (await agent(deleter.id, [view, remove], '/approvalFlows/tasks')).status,
+    ).toBe(403);
+
+    // Both hold it.
+    expect(
+      (
+        await agent(
+          deleter.id,
+          [view, remove],
+          '/approvalFlows/purchase',
+          'DELETE',
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      await data(
+        await agent(
+          publisher.id,
+          [view, manage],
+          '/approvalFlows/travel/versions/1/activate',
+          'POST',
+          { revision: 0 },
+        ),
+      ),
+    ).toMatchObject({ no: 1, current: true });
+  } finally {
+    release();
+  }
 });
