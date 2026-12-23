@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/plugin-collection-fdw",
-  "version": "2.2.63",
+  "version": "2.2.64",
   "main": "./dist/server/index.js",
   "keywords": [
     "Collections"
