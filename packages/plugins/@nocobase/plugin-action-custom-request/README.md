@@ -9,6 +9,16 @@
 <a href="https://www.producthunt.com/posts/nocobase?embed=true&utm_source=badge-top-post-topic-badge&utm_medium=badge&utm_souce=badge-nocobase" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/top-post-topic-badge.svg?post_id=456520&theme=light&period=weekly&topic_id=267" alt="NocoBase - Scalability&#0045;first&#0044;&#0032;open&#0045;source&#0032;no&#0045;code&#0032;platform | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
 
+## Custom request configuration
+
+Save the destination, method, authentication and HTTP options on the request. When executing a request, omit `options` or leave it empty. The server rejects runtime overrides with HTTP 400.
+
+Use record, form, selection or V2 `ctx.*` placeholders in the path, query, body and configured business headers such as `X-Order-ID`. For example, `{{$nSelectedRecord.id}}` can produce `11,12` in a URL and an array in a JSON body. Header names, authentication and routing headers use server-side values.
+
+For an older button that supplies the entire URL, save a fixed address or a non-secret server environment variable such as `{{$env.EXPORT_URL}}`. With a saved `baseURL`, a button can supply a relative path such as `2026/A%20B.pdf`. Slashes and existing URL escapes are preserved.
+
+Relative requests to the current app's API can use the current session. The API also inherits `X-Locale` and `X-Timezone` unless the saved request sets them. Cross-origin downloads can follow signed links without the original headers or HTTP Basic credentials. The request stops before replaying a nonempty body or sending recognized login credentials to another origin.
+
 ## What is NocoBase
 
 NocoBase is the most extensible AI-powered no-code platform.   
