@@ -398,6 +398,7 @@ describe('[UI] Mail settings page', () => {
     );
     const dialog = await screen.findByRole('dialog', { name: 'Add Provider' });
     const note = within(dialog).getByRole('note');
+    expect(note).toHaveTextContent('Outlook.com');
     expect(note).toHaveTextContent('Microsoft 365 (OAuth)');
     await user.click(within(dialog).getByRole('combobox', { name: 'Preset' }));
     expect(
@@ -415,7 +416,7 @@ describe('[UI] Mail settings page', () => {
     ]);
     await user.click(screen.getByRole('option', { name: 'QQ Mail' }));
     expect(note).toHaveTextContent('authorization code');
-    expect(note).toHaveTextContent('Microsoft 365 (OAuth)');
+    expect(note).not.toHaveTextContent('Outlook.com');
     if (typed) {
       const name = within(dialog).getByRole('textbox', { name: /^Name/ });
       await user.clear(name);

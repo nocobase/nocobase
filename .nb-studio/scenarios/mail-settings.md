@@ -153,7 +153,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.provider-preset",
     "title": "An administrator adds a common mail service from a preset",
-    "expected": "For IMAP / SMTP, Add Provider offers Gmail (IMAP), Yahoo Mail, iCloud Mail, Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail, QQ Mail and Custom. A preset fills in the servers, ports and encryption, which stay editable, and the note below it says which password members need and that Outlook.com takes the Microsoft 365 (OAuth) type. The saved Provider has the preset's key, such as qq-mail, or a numbered one when it is taken. Unless it was renamed or its key is numbered, its name follows the display language."
+    "expected": "For IMAP / SMTP, Add Provider offers Gmail (IMAP), Yahoo Mail, iCloud Mail, Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail, QQ Mail and Custom. A preset fills in the servers, ports and encryption, which stay editable, and the note below it gives only that service's requirements. With Custom chosen, the note asks for the mail service's own servers and says that Outlook.com and Hotmail take the Microsoft 365 (OAuth) type. The saved Provider has the preset's key, such as qq-mail, or a numbered one when it is taken. Unless it was renamed or its key is numbered, its name follows the display language."
   },
   {
     "key": "mail-settings.filter-accounts",

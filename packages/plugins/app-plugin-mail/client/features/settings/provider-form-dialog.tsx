@@ -590,7 +590,12 @@ function PresetField({
         <p className='text-foreground'>
           {t(`pages.settings.form.presetHints.${value}`, { defaultValue: '' })}
         </p>
-        <p>{t('pages.settings.outlookNote', { defaultValue: OUTLOOK_NOTE })}</p>
+        {/* Only somebody filling in the servers may be about to enter Outlook.com's. */}
+        {value === CUSTOM_PRESET ? (
+          <p>
+            {t('pages.settings.outlookNote', { defaultValue: OUTLOOK_NOTE })}
+          </p>
+        ) : null}
       </div>
     </Field>
   );
