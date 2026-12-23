@@ -696,9 +696,7 @@ describe('the todo center', () => {
   });
 
   it("changes only its own parameters of the host page's URL", async () => {
-    const calls: ApiCall[] = [];
     const answer = (call: ApiCall) => {
-      calls.push(call);
       if (call.path === 'approvalFlows/tasks/counts')
         return { data: { pending: 3, ccUnread: 1 } };
       if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
@@ -742,12 +740,16 @@ describe('the todo center', () => {
     rendered.unmount();
 
     // Without the filter the view neither reads nor writes `approval`, and its search stays on the page.
-    calls.length = 0;
+    // Its requests are recorded apart: the page just left may still send one for the approval chosen there.
+    const calls: ApiCall[] = [];
     await renderSignedIn(host({ showFlowFilter: false }), {
       route: '/host?tab=tasks&approval=trip',
       namespace: PACKAGE_NAME,
       plugins: [approvalFlows()],
-      fetch: answerApi(answer),
+      fetch: answerApi((call) => {
+        calls.push(call);
+        return answer(call);
+      }),
     });
     await waitFor(() =>
       expect(calls.some((call) => call.path === 'approvalFlows/tasks')).toBe(
