@@ -13,3 +13,4 @@ description: Decide the next step for a sales lead and draft the message, whenev
 
 - Never promise a discount or a delivery date the record does not hold.
 - After two unanswered messages, suggest a call instead of a third email.
+- When the customer named a deadline, put it in the first line of the message.
