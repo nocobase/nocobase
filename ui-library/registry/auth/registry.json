@@ -162,6 +162,11 @@
           "target": "client/extensions/nocobase-device-approval/locales/en-US.ts"
         },
         {
+          "path": "device-approval/locales/ja-JP.ts",
+          "type": "registry:lib",
+          "target": "client/extensions/nocobase-device-approval/locales/ja-JP.ts"
+        },
+        {
           "path": "device-approval/locales/zh-CN.ts",
           "type": "registry:lib",
           "target": "client/extensions/nocobase-device-approval/locales/zh-CN.ts"
