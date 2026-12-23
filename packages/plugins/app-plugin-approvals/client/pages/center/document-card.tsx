@@ -18,7 +18,8 @@ export function documentCard(
   return {
     documentId: document.id,
     card: {
-      id: document.id,
+      // Tasks are numbered separately, and a list that shows both looks its cards up by id.
+      id: `document-${document.id}`,
       title: document.title,
       status: open ? 'pending' : 'completed',
       ...documentStatus(t, document),

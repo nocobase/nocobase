@@ -535,7 +535,8 @@ describe('the todo center', () => {
       if (call.path === 'approvalFlows/documents')
         return {
           data: [
-            mine('8', 'My withdrawn trip', 'withdraw'),
+            // Document and task ids are separate sequences, so the two lists can hold the same one.
+            mine(task().id, 'My withdrawn trip', 'withdraw'),
             mine('9', 'My returned trip', 'return'),
           ],
           meta: { page: 1, pageSize: 20, total: 2 },
@@ -553,6 +554,14 @@ describe('the todo center', () => {
     expect(
       screen.getByRole('link', { name: /Waiting for me/ }),
     ).toHaveTextContent('3');
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'My withdrawn trip' }),
+    );
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain(
+        `approvalFlows/documents/${task().id}`,
+      ),
+    );
   });
 
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
