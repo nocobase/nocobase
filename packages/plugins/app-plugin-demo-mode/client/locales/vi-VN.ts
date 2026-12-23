@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Chế độ dùng thử',
+    shortLabel: 'Demo',
     switchAccount: 'Chuyển tài khoản',
     title: 'Đây là môi trường dùng thử',
     description:

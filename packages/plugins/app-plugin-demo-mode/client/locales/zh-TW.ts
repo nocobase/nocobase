@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: '示範模式',
+    shortLabel: '示範',
     switchAccount: '切換帳戶',
     title: '這是示範環境',
     description: '資料每天自動重設，修改不會儲存。',

@@ -9,6 +9,7 @@ const resource = {
   },
   menu: {
     label: 'Demo mode',
+    shortLabel: 'Demo',
     switchAccount: 'Switch account',
     title: 'This is a demo environment',
     description: 'Data resets automatically every day. Changes are not saved.',

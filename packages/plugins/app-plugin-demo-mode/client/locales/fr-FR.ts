@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Mode démo',
+    shortLabel: 'Démo',
     switchAccount: 'Changer de compte',
     title: 'Ceci est un environnement de démonstration',
     description:

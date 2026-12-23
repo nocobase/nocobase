@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: '演示模式',
+    shortLabel: '演示',
     switchAccount: '切换账户',
     title: '这是演示环境',
     description: '数据每天自动重置，修改不会保存。',

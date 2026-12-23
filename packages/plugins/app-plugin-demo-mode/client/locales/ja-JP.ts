@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'デモモード',
+    shortLabel: 'デモ',
     switchAccount: 'アカウントを切り替え',
     title: 'これはデモ環境です',
     description: 'データは毎日自動的にリセットされ、変更は保存されません。',

@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Mode demo',
+    shortLabel: 'Demo',
     switchAccount: 'Ganti akun',
     title: 'Ini adalah lingkungan demo',
     description:
