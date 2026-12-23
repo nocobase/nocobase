@@ -18,12 +18,12 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address."
+    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters."
   },
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and a reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
   },
   {
     "key": "approvals.document-keeps-list",
@@ -39,6 +39,11 @@ function: Approval requests and tasks
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
     "expected": "/approvals/new lists the approvals the person may start. Choosing one opens its form at /approvals/new/<key>, and submitting it opens the new approval's details at /approvals/<id>."
+  },
+  {
+    "key": "approvals.hook-history",
+    "title": "A person follows a pending hook in approval history",
+    "expected": "History shows the completed hook automatically. If the hook stays pending, automatic refreshes slow down and stop, and reloading the page shows its latest status."
   },
   {
     "key": "approvals.resume-draft",

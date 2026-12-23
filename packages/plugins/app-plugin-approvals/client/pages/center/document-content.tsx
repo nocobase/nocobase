@@ -90,7 +90,7 @@ import {
   fieldViolations,
   isNetworkError,
 } from '#lib/errors';
-import { returnedChanges } from '#lib/document-history';
+import { eventPollInterval, returnedChanges } from '#lib/document-history';
 import { formatTime } from '#lib/format';
 import {
   combineContributions,
@@ -234,7 +234,10 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     refetchOnReconnect: 'always',
     enabled: document.isSuccess && document.data.status !== 'draft',
     refetchInterval: (query) =>
-      history && query.state.data?.some(history.pending) ? 2000 : false,
+      eventPollInterval(
+        Boolean(history && query.state.data?.some(history.pending)),
+        query.state.dataUpdateCount + query.state.errorUpdateCount,
+      ),
     queryFn: async () => {
       const all: ApprovalEventView[] = [];
       let token: string | undefined;

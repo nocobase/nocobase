@@ -51,3 +51,13 @@ export function returnedChanges(
   }
   return fields;
 }
+
+// The initial read counts as one update. Errors with cached pending events also consume the budget.
+const pollDelays = [2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000];
+
+export function eventPollInterval(
+  pending: boolean,
+  updates: number,
+): number | false {
+  return pending ? (pollDelays[updates - 1] ?? false) : false;
+}
