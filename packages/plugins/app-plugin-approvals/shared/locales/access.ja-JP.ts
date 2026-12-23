@@ -32,6 +32,8 @@ const accessJaJP: typeof accessEnUS = {
           manage: {
             title: '申請を管理',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: '承認タスクを引き継ぎ' },
         },
       },
     },

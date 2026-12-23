@@ -185,6 +185,8 @@ describe('approval business actions', () => {
     expect(documents['handover']?.description?.key).toBe(
       'access.retainedAction',
     );
+    for (const { access } of [enUS, zhCN])
+      expect(access.businesses.documents.actions.handover.title).toBeTruthy();
     expect(enUS.access.retainedAction).toBeTruthy();
     expect(zhCN.access.retainedAction).toBeTruthy();
   });

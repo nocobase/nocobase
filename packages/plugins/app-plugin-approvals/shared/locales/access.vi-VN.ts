@@ -33,6 +33,8 @@ const accessViVN: typeof accessEnUS = {
           manage: {
             title: 'Quản lý yêu cầu phê duyệt',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Bàn giao việc phê duyệt' },
         },
       },
     },

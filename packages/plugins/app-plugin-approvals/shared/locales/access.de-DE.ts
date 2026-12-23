@@ -33,6 +33,8 @@ const accessDeDE: typeof accessEnUS = {
           manage: {
             title: 'Anträge verwalten',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Genehmigungsaufgaben übergeben' },
         },
       },
     },

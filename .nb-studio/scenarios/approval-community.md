@@ -96,13 +96,13 @@ function: Community approval management
   {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
-    "expected": "In the role editor, System settings → Approval management lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",
+    "expected": "In the role editor, System settings → Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",
     "permission": true
   },
   {
     "key": "approvals.community-role-review",
     "title": "An administrator reviews the approval permissions about to be added to a role",
-    "expected": "Approval permissions appear only under System settings → Approval management, not under Business operations. After turning on Manage approval flows for an empty role and confirming the high-risk notice, Review changes lists exactly three additions (Allow access, View approval flows and Manage approval flows) and counts one high-risk permission.",
+    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. After turning on Manage approval flows for an empty role, confirming the high-risk notice and choosing Open the page in the same row, Review changes lists exactly three additions (Allow access, View approval flows and Manage approval flows) and counts one high-risk permission.",
     "permission": true
   },
   {
@@ -159,7 +159,7 @@ function: Community approval management
   {
     "key": "approvals.pages",
     "title": "A person opens approval management according to their permissions",
-    "expected": "With Allow access on for Approval management, a person who may view flows lands on Flows and one who may only view all approvals lands on Items. With Allow access alone, the page says there is nothing to view yet and names the permissions to ask for. Without Allow access, the menu entry is absent and a direct link shows Access denied.",
+    "expected": "With Allow access on for System settings → Approvals, a person who may view flows lands on Flows and one who may only view all approvals lands on Items. With Allow access alone, the page says there is nothing to view yet and names the permissions to ask for. Without Allow access, the menu entry is absent and a direct link shows Access denied.",
     "permission": true
   },
   {

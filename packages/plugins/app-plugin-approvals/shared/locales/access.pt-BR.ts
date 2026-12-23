@@ -33,6 +33,8 @@ const accessPtBR: typeof accessEnUS = {
           manage: {
             title: 'Gerenciar solicitações',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Transferir tarefas de aprovação' },
         },
       },
     },
