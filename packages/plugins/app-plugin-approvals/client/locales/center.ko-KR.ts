@@ -4,6 +4,8 @@ import display from '../../shared/locales/document-display.ko-KR.js';
 import type center from './center.en-US.js';
 
 const centerKoKR: LocaleResource<typeof center> = {
+  unavailableNode:
+    '{{type}} 플러그인을 사용할 수 없어 단계가 일시 중지되었습니다.',
   copy: {
     markRead: '읽음으로 표시',
     markUnread: '읽지 않음으로 표시',

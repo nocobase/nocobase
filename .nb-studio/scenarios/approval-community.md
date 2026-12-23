@@ -212,6 +212,11 @@ function: Community approval management
     "permission": true
   },
   {
+    "key": "approvals.reenable-used",
+    "title": "An administrator re-enables a previously used approval with only built-in steps and no scripts",
+    "expected": "The approval accepts submissions again even if a department referenced by a reviewer condition was removed."
+  },
+  {
     "key": "approvals.community-people-described",
     "title": "An administrator reads whom a step names on the read-only flow",
     "expected": "For a step assigned to the leaders of the department two levels above the applicant's, the diagram, the node list and the step's settings all read \"Leaders of the applicant's level-2 parent department\". A step assigned to chosen departments names those departments."

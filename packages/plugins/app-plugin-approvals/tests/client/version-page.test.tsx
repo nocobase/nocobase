@@ -16,6 +16,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ServiceContainer } from '@nocobase/service-provider';
+import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
@@ -403,11 +404,19 @@ describe('community version page', () => {
     const extended = {
       ...flow,
       settings: { dedupe: true },
-      nodes: flow.nodes.map((node) =>
-        node.key === 'lead'
-          ? { ...node, actions: { addSigner: 'back' } }
-          : node,
-      ),
+      nodes: [
+        {
+          key: 'vendor',
+          type: 'verification',
+          name: 'Verify vendor',
+          config: 'Procurement',
+        },
+        ...flow.nodes.map((node) =>
+          node.key === 'lead'
+            ? { ...node, actions: { addSigner: 'back' } }
+            : node,
+        ),
+      ],
     };
     const withExtension = (version: ApprovalVersionView) => {
       const found = detail(version, { nodes: { lead: { users: [ALICE] } } });
@@ -481,7 +490,26 @@ describe('community version page', () => {
       const base = useApprovalSlots();
       return (
         <ApprovalSlotContext.Provider
-          value={{ ...base, flowDescribers: [describer] }}
+          value={{
+            ...base,
+            flowDescribers: [describer],
+            nodeTypes: [
+              {
+                type: 'verification',
+                icon: BadgeCheck,
+                name: 'Verification',
+                description: 'Check the vendor',
+                defaultConfig: () => '',
+                summary: (config) => String(config),
+                tags: () => ['External review'],
+                Settings: ({ config, readOnly }) => (
+                  <p>
+                    {readOnly ? 'Assigned to ' + String(config) : 'Editable'}
+                  </p>
+                ),
+              },
+            ],
+          }}
         >
           {page}
         </ApprovalSlotContext.Provider>
@@ -506,6 +534,9 @@ describe('community version page', () => {
       within(after.lead).getByRole('switch', { name: /Adding signers/ }),
     ).toBeChecked();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
+    expect(within(after.diagram).getByText('External review')).toBeVisible();
+    fireEvent.click(within(after.diagram).getByText('Verify vendor'));
+    expect(await screen.findByText('Assigned to Procurement')).toBeVisible();
   });
 
   it('says whom a condition type another plugin registers names, on the diagram, in the step’s details and in the node list', async () => {

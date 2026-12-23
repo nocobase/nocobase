@@ -247,7 +247,8 @@ export interface PathStep {
   };
   readonly nodeKey: string;
   readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
+  readonly type: string;
+  readonly description?: string;
   /** User ids, in the order tasks would be created. */
   readonly assignees: readonly string[];
   /** What happens when nobody is found. */

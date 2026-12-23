@@ -4,6 +4,8 @@ import display from '../../shared/locales/document-display.ja-JP.js';
 import type center from './center.en-US.js';
 
 const centerJaJP: LocaleResource<typeof center> = {
+  unavailableNode:
+    '{{type}} プラグインが利用できなかったため、このステップは一時停止しました。',
   copy: {
     markRead: '既読にする',
     markUnread: '未読にする',

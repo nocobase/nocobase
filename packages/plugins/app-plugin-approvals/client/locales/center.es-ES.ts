@@ -4,6 +4,8 @@ import display from '../../shared/locales/document-display.es-ES.js';
 import type center from './center.en-US.js';
 
 const centerEsES: LocaleResource<typeof center> = {
+  unavailableNode:
+    'El paso se pausó porque el complemento {{type}} no estaba disponible.',
   copy: {
     markRead: 'Marcar como leído',
     markUnread: 'Marcar como no leído',

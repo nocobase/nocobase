@@ -172,3 +172,9 @@ export {
   SETTINGS_APPROVALS_PAGE,
   SETTINGS_APPROVALS_PAGE_ID,
 } from '../shared/access.js';
+
+export type {
+  ApprovalClientNodeType,
+  DocumentBanner,
+} from './extensions/slots.js';
+export type { Flow, FlowNode, PluginNode } from '../shared/definition/types.js';

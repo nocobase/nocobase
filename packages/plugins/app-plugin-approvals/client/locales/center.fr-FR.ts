@@ -4,6 +4,7 @@ import display from '../../shared/locales/document-display.fr-FR.js';
 import type center from './center.en-US.js';
 
 const centerFrFR: LocaleResource<typeof center> = {
+  unavailableNode: 'Étape suspendue car le plugin {{type}} était indisponible.',
   copy: {
     markRead: 'Marquer comme lu',
     markUnread: 'Marquer comme non lu',

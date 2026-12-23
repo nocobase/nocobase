@@ -4,6 +4,8 @@ import display from '../../shared/locales/document-display.de-DE.js';
 import type center from './center.en-US.js';
 
 const centerDeDE: LocaleResource<typeof center> = {
+  unavailableNode:
+    'Der Schritt wurde angehalten, weil das Plugin {{type}} nicht verfügbar war.',
   copy: {
     markRead: 'Als gelesen markieren',
     markUnread: 'Als ungelesen markieren',

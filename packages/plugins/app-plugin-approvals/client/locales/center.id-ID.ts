@@ -4,6 +4,7 @@ import display from '../../shared/locales/document-display.id-ID.js';
 import type center from './center.en-US.js';
 
 const centerIdID: LocaleResource<typeof center> = {
+  unavailableNode: 'Langkah dijeda karena plugin {{type}} tidak tersedia.',
   copy: {
     markRead: 'Tandai sudah dibaca',
     markUnread: 'Tandai belum dibaca',

@@ -124,3 +124,107 @@ pnpm --filter @nocobase/app-plugin-approvals typecheck
 pnpm --filter @nocobase/app-plugin-approvals test
 pnpm --filter @nocobase/app-plugin-approvals build
 ```
+
+## Register a plugin step
+
+Register the same type on the server and client before importing an approval. The server owns execution. The client supplies labels and components. Keep both registrations available for the lifetime of versions that use them.
+
+A plugin step uses the normal key, name and description fields. Put its settings in `config`. Do not create an assignee column in `permissions.json` or an entry in `env.nodes` for it.
+
+```json
+{
+  "type": "verification",
+  "key": "vendor",
+  "name": "Verify vendor",
+  "config": "Procurement"
+}
+```
+
+### Server
+
+Resolve the tokens from `@nocobase/app-plugin-approvals/server/tokens` in the plugin's provider after Approvals has registered its services. Register once per application. Use the same registry in any isolated validator or simulation that loads these definitions.
+
+```ts
+const registry = app.container.resolve(approvalExtensionsToken);
+registry.nodeTypes.set('verification', {
+  type: 'verification',
+  schema: { type: 'string', minLength: 1 },
+  outcomes: ['verified', 'unconfirmed'],
+  compile: (team) => String(team).trim(),
+  async preview(team) {
+    return { description: String(team), outcome: 'verified' };
+  },
+  async enter({ db, nodeRun, compiled, afterCommit }) {
+    await saveVerification(db, String(nodeRun.id), compiled);
+    afterCommit(() => notifyTeam(String(nodeRun.id)));
+    return { kind: 'wait' };
+  },
+  async leave({ db, nodeRun }, reason) {
+    await closeVerification(db, String(nodeRun.id), reason);
+  },
+  async view(run, viewer) {
+    return visibleVerification(String(run.id), viewer.id);
+  },
+});
+
+const { kernel } = app.container.resolve(approvalEngineToken);
+await kernel.resumeNode({
+  nodeRunId,
+  requestId,
+  result: { kind: 'complete', outcome: 'verified' },
+});
+```
+
+The example's persistence, notification and visibility functions belong to the plugin. Validate `config` with JSON Schema and optionally return definition problems from `check(config, context)` using `context.path`. Compilation is synchronous and cached. Keep preview read-only. Its outcome defaults to the first declared outcome. A following branch can use `steps.vendor.outcome == "verified"`. Optional completion `values` are stored in `run.ext.values`. Return only data authorized for the viewer from `view`. The client receives it as `node.pluginView`.
+
+Use the supplied transaction connection for all writes in `enter` and `leave`. Schedule external work with `afterCommit` or persist an outbox entry. Return a final result directly from `enter` for synchronous work. A waiting step accepts a final result in a separate transaction through `resumeNode`. Reuse the request ID on retries. Completion continues the flow, `{ kind: 'reject', comment }` rejects the document and `{ kind: 'return', comment }` returns it to the applicant. These results call `leave` with `completed`. Withdrawal and termination call it with `cancelled`. Later callbacks for closed nodes have no effect. A missing type prevents activation. A running document stops when it reaches the missing type and displays the reason. If the plugin was absent at entry, reinstalling it preserves the pause. The engine never called `enter`, so it skips `leave` and ignores `resumeNode` for that attempt. After restoring the plugin, withdraw or terminate the paused request and submit a new one. A step that already entered and was waiting before removal can still receive its normal callback after reinstallation.
+
+### Start or terminate a document
+
+Only trusted server code can call these methods. Authenticate and authorize the initiating operation in the caller. Use a stable request ID per operation and a source label safe to display in activity.
+
+```ts
+const { documentId } = await kernel.startDocument({
+  key: 'equipment',
+  applicantId,
+  requestId,
+  submit: false,
+  values: { item: 'Laptop' },
+  source: 'Procurement',
+});
+await kernel.terminateDocument({
+  documentId: runningId,
+  requestId: stopId,
+  reason: 'Order canceled',
+  source: 'Procurement',
+});
+```
+
+Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
+
+### Client
+
+Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. Translate the strings in the contributing plugin.
+
+```tsx
+const verification: ApprovalClientNodeType = {
+  type: 'verification',
+  icon: BadgeCheck,
+  name: 'Vendor verification',
+  description: 'Confirm vendor eligibility',
+  defaultConfig: () => 'Procurement',
+  summary: (team) => String(team),
+  tags: () => ['External check'],
+  Settings: ({ config, readOnly, onChange }) => (
+    <input
+      aria-label='Team'
+      value={String(config)}
+      readOnly={readOnly}
+      onChange={(e) => onChange?.(e.target.value)}
+    />
+  ),
+  activity: (event) => String(event.data.outcome ?? 'Verification requested'),
+  step: (node) =>
+    String(node.pluginView ?? node.description ?? 'Vendor verification'),
+};
+```

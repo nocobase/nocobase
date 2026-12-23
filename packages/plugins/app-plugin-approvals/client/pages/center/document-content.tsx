@@ -1143,6 +1143,9 @@ function DocumentView({
       >
         ← {t('center.detail.back')}
       </Link>
+      {approvalClientSlots.documentBanners.map(({ component: Banner, key }) => (
+        <Banner key={key} document={document} />
+      ))}
       <header className='flex items-start gap-3'>
         <ApprovalMark name={document.name} icon={document.icon} />
         <div className='min-w-0 flex-1'>

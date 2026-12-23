@@ -38,7 +38,161 @@ import {
 } from './types.js';
 
 import type { EngineContext } from './context.js';
+import type { ApprovalKernel } from './kernel.js';
+import type { ApprovalNodeContext, NodeResult } from '../node-types.js';
 export class Progression {
+  private pluginContext(
+    op: Operation,
+    nodeRun: NodeRunRow,
+    compiled: unknown,
+  ): ApprovalNodeContext<unknown> {
+    return {
+      db: op.db,
+      documentId: String(op.run.documentId),
+      initiatorId: op.run.initiatorId,
+      nodeRun,
+      compiled,
+      afterCommit: (callback) => op.tx.afterCommit(callback),
+    };
+  }
+  private async settlePlugin(
+    op: Operation,
+    context: ApprovalNodeContext<unknown>,
+    result: Exclude<NodeResult, { kind: 'wait' }>,
+  ): Promise<void> {
+    const { nodeRun } = context;
+    const plugin = this.ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
+    if (!plugin)
+      fail(
+        'FEATURE_UNAVAILABLE',
+        'Missing approval node type: ' + nodeRun.nodeType,
+      );
+    if (result.kind === 'complete') {
+      if (!plugin.outcomes.includes(result.outcome))
+        fail('INVALID_ARGUMENT', 'Undeclared approval node outcome.');
+    } else {
+      op.conclusion = result.kind;
+      op.conclusionComment = result.comment ?? null;
+      op.action = {
+        type: result.kind,
+        comment: op.conclusionComment,
+        actorId: null,
+      };
+    }
+    const outcome = result.kind === 'complete' ? result.outcome : result.kind;
+    const ext =
+      result.kind === 'complete' && result.values
+        ? { values: result.values }
+        : undefined;
+    await this.ctx.store.finishNodeRun(
+      op,
+      nodeRun,
+      'completed',
+      outcome,
+      null,
+      ext,
+    );
+    await this.ctx.store.event(
+      op,
+      'extension',
+      {
+        nodeType: nodeRun.nodeType,
+        outcome,
+        ...(result.kind !== 'complete' && result.comment
+          ? { comment: result.comment }
+          : {}),
+      },
+      undefined,
+      nodeRun.nodeKey,
+      nodeRun,
+      null,
+    );
+    await plugin.leave?.(
+      {
+        ...context,
+        nodeRun: {
+          ...nodeRun,
+          status: 'completed',
+          outcome,
+          endedAt: op.now,
+          ...(ext ? { ext } : {}),
+        },
+      },
+      'completed',
+    );
+  }
+  public async resume({
+    nodeRunId,
+    requestId,
+    result,
+  }: Parameters<ApprovalKernel['resumeNode']>[0]): Promise<void> {
+    const { transitions, store } = this.ctx;
+    const db = this.ctx.options.database.connection();
+    const row = await db
+      .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+      .findOne({ filter: { id: nodeRunId } });
+    if (row?.status !== 'active' || row.ext?.missingAtEntry) return;
+    const runId = String(row.runId);
+    const before = await store.run(db, runId);
+    const model = await this.ctx.options.definitions.model(before.versionId);
+    const node = model.places.get(row.nodeKey)?.node;
+    if (
+      node?.type !== 'plugin' ||
+      !this.ctx.options.extensions?.nodeTypes.has(node.pluginType)
+    )
+      return;
+    const actor = { id: 'system' };
+    const prepared = await transitions.prepare(
+      model,
+      actor,
+      before.initiatorId,
+    );
+    const lock = await transitions.runLock(runId);
+    await transitions.transaction(async (tx) => {
+      const connection = tx.handle as DatabaseConnection;
+      await lock(connection);
+      const run = await store.run(connection, runId);
+      if (
+        !run.latest ||
+        run.status !== 'running' ||
+        run.currentNodeKey !== row.nodeKey
+      )
+        return;
+      const active = await connection
+        .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+        .findOne({ filter: { id: nodeRunId, status: 'active' } });
+      const operation = 'resume:' + nodeRunId;
+      if (
+        !active ||
+        (await transitions.request(connection, runId, requestId, operation))
+      )
+        return;
+      const op = transitions.operation(
+        connection,
+        tx,
+        await transitions.bump(connection, run),
+        actor,
+        this.ctx.clock(),
+        prepared,
+      );
+      await this.settlePlugin(
+        op,
+        this.pluginContext(op, active, node.compiled),
+        result,
+      );
+      if (!op.conclusion) await this.walk(op, nodeAfter(model, node.key));
+      await transitions.finish(op);
+      await transitions.saveRequest(
+        connection,
+        runId,
+        requestId,
+        operation,
+        {},
+        op.now,
+      );
+    });
+  }
+
   public constructor(private readonly ctx: EngineContext) {}
   // ---------------------------------------------------------------------------------------------------------------
   // Advancing (sections 3.3–3.5, 4.1).
@@ -69,6 +223,33 @@ export class Progression {
     node: CompiledNode,
   ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
     switch (node.type) {
+      case 'plugin': {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(
+          node.pluginType,
+        );
+        const row = await this.ctx.store.createNodeRun(
+          op,
+          node,
+          'active',
+          null,
+          plugin ? undefined : { missingAtEntry: true },
+        );
+        await this.ctx.store.event(
+          op,
+          'extension',
+          { nodeType: node.pluginType },
+          undefined,
+          node.key,
+          row,
+          null,
+        );
+        if (!plugin) return 'wait';
+        const context = this.pluginContext(op, row, node.compiled);
+        const result = await plugin.enter(context);
+        if (result.kind === 'wait') return 'wait';
+        await this.settlePlugin(op, context, result);
+        return { next: nodeAfter(op.model, node.key) };
+      }
       case 'branch': {
         const record = JSON.parse(
           (await this.ctx.transitions.documentOf(op)).data,

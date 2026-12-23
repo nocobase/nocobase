@@ -68,7 +68,7 @@ export function* selections(flow: Flow): Generator<{
           position: 'cc',
           key: node.key,
         };
-    } else if (node.type !== 'branch')
+    } else if (node.type === 'approve' || node.type === 'handle')
       for (const [i, condition] of [node.assignee].flat().entries())
         yield {
           condition,

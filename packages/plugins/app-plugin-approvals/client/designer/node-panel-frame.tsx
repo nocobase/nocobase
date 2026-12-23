@@ -25,7 +25,7 @@ export interface NodePanelTab<T extends string = string> {
 
 export interface NodePanelFrameProps<T extends string = string> {
   readonly variant: NodePanelVariant;
-  readonly type?: 'start' | 'approve' | 'handle' | 'branch' | 'cc' | undefined;
+  readonly type?: string | undefined;
   readonly title: string;
   readonly subtitle?: string | undefined;
   /** Shown instead of the title, such as a field that renames the step. */
@@ -73,7 +73,11 @@ export function NodePanelFrame<T extends string = string>({
             {type && (
               <TypeChip
                 type={type}
-                label={t(`admin.flowView.nodeTypes.${type}`)}
+                label={
+                  ['start', 'approve', 'handle', 'cc', 'branch'].includes(type)
+                    ? t(`admin.flowView.nodeTypes.${type}`)
+                    : type
+                }
               />
             )}
             <h2 aria-label={title} className='min-w-0 text-base font-semibold'>

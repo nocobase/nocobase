@@ -31,7 +31,9 @@ function permissionSteps(nodes: readonly FlowNode[]): FlowNode[] {
   return nodes.flatMap((node) =>
     node.type === 'branch'
       ? (node.branches ?? []).flatMap((branch) => permissionSteps(branch.nodes))
-      : [node],
+      : ['approve', 'handle', 'cc'].includes(node.type)
+        ? [node]
+        : [],
   );
 }
 

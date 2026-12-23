@@ -4,6 +4,7 @@ import display from '../../shared/locales/document-display.ru-RU.js';
 import type center from './center.en-US.js';
 
 const centerRuRU: LocaleResource<typeof center> = {
+  unavailableNode: 'Шаг приостановлен, так как плагин {{type}} был недоступен.',
   copy: {
     markRead: 'Отметить как прочитанное',
     markUnread: 'Отметить как непрочитанное',

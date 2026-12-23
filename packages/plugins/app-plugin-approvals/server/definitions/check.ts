@@ -658,15 +658,20 @@ function checkFlow(
   };
   checkBranches(flow.nodes, '/nodes', new Set());
 
-  // 6: at least one approve or handle node.
+  // 6: at least one approval, handling or plugin step.
   if (
-    !nodes.some(({ node }) => node.type === 'approve' || node.type === 'handle')
+    !nodes.some(
+      ({ node }) =>
+        node.type === 'approve' ||
+        node.type === 'handle' ||
+        context.extensions?.some((e) => e.runtime.nodeTypes.has(node.type)),
+    )
   )
     problems.add(
       'error',
       'NO_ASSIGNEE_NODE',
       file,
-      'The flow needs at least one approve or handle node',
+      'The flow needs at least one approve, handle or registered plugin node',
       {
         check: 6,
         path: '/nodes',

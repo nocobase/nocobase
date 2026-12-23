@@ -2,6 +2,7 @@ import display from '../../shared/locales/document-display.zh-CN.js';
 import type center from './center.en-US.js';
 
 const centerZhCN: typeof center = {
+  unavailableNode: '流程因当时缺少 {{type}} 节点插件而暂停。',
   copy: {
     markRead: '标为已读',
     markUnread: '标为未读',
