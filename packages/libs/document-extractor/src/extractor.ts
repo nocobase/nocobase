@@ -40,6 +40,8 @@ class Extractor {
   private readonly maxInputBytes: number;
   constructor(options: WorkerExtractorOptions) {
     this.timeoutMs = positive(options.timeoutMs ?? 300_000, 'timeoutMs');
+    if (this.timeoutMs > 2147483647)
+      throw new RangeError('timeoutMs must not exceed 2147483647.');
     this.concurrency = positive(options.concurrency ?? 2, 'concurrency');
     this.maxQueue = positive(options.maxQueue ?? 32, 'maxQueue', true);
     this.maxInputBytes = positive(
@@ -140,10 +142,15 @@ class Extractor {
     const index = this.queue.indexOf(task);
     if (index >= 0) this.queue.splice(index, 1);
     // Keep the slot occupied and the caller waiting until termination actually finishes.
-    if (task.worker) await task.worker.terminate();
-    if (task.running) this.active -= 1;
-    task.resolve(response);
-    this.drain();
+    try {
+      if (task.worker) await task.worker.terminate();
+    } catch {
+      response = failure('The document parser could not terminate.');
+    } finally {
+      if (task.running) this.active -= 1;
+      task.resolve(response);
+      this.drain();
+    }
   }
 }
 

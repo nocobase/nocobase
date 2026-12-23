@@ -64,15 +64,20 @@ export async function people(
     disabled = false,
     detailed = false,
     excludeId,
+    allowedIds,
+    excludeIds = [],
     byName = false,
   }: {
     disabled?: boolean;
     detailed?: boolean;
     excludeId?: string;
+    allowedIds?: readonly string[];
+    excludeIds?: readonly string[];
     /** Matches the display name only (the account name for an account without one), never the email. */
     byName?: boolean;
   } = {},
 ): Promise<ApprovalPerson[]> {
+  if (allowedIds?.length === 0) return [];
   // People who sign in: not disabled (unless asked, for a handover), not deleted, not service accounts (which only
   // act through API keys).
   const users = ctx.db().repository<{
@@ -88,6 +93,8 @@ export async function people(
         ...(disabled ? [] : [f.date('disabledAt').empty()]),
         f.date('deletedAt').empty(),
         f.string('kind').eq('person'),
+        ...(allowedIds ? [f.string('id').in([...allowedIds])] : []),
+        ...excludeIds.map((id) => f.string('id').ne(id)),
         ...(excludeId ? [f.string('id').ne(excludeId)] : []),
         ...(q
           ? [

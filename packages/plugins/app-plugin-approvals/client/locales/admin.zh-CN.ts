@@ -14,6 +14,10 @@ const adminZhCN: typeof admin = {
     enabled: '已启用',
     disabled: '已停用',
   },
+  home: {
+    denied: '没有可查看的内容',
+    deniedHint: '请联系管理员授予「查看审批流程」或「查看全部审批」权限。',
+  },
   list: {
     open: '查看',
     denied: '没有查看审批流程的权限',
@@ -29,14 +33,14 @@ const adminZhCN: typeof admin = {
     initiators: '可发起人员',
     status: '当前状态',
     draftVersion: 'V{{no}} 草稿',
-    subtitle: '设计审批流程、管理版本与启停，处理停滞的审批',
+    subtitle: '设计审批流程、管理版本与启停，处理停滞的审批。',
     version: '版本',
     unpublishedHint: '启用后才能发起',
     draftPending_one: '{{count}} 个草稿版本',
     draftPending_other: '{{count}} 个草稿版本',
     publishedSame: '创建于 {{time}}',
     uiBrokenLong: '自定义界面加载失败',
-    missingPeopleLong: 'V{{no}} 缺处理人，不能启用',
+    missingPeopleLong: 'V{{no}} 缺处理人，不能使用',
     noInitiators: '未设置可发起人员',
     noMatches: '没有符合条件的审批',
     clearFilters: '清除筛选',
@@ -340,7 +344,7 @@ const adminZhCN: typeof admin = {
     statusNote: '启用状态独立于版本管理，修改后立即生效。',
     enabled: '启用',
     enabledHint: '停用后将无法发起新审批，进行中的审批仍可正常流转至结束。',
-    enabledNoVersion: '启用已确认的版本后即可发起审批。',
+    enabledNoVersion: '使用已确认的版本后即可发起审批。',
     record: '记录',
     current: '新审批使用',
     versions: '版本数',
@@ -386,7 +390,7 @@ const adminZhCN: typeof admin = {
     allDocuments: '查看全部',
     documents: {
       inFlight: '进行中',
-      returned: '退回修改',
+      returned: '待修改',
       finished: '已结束',
     },
     setup: {
@@ -400,8 +404,8 @@ const adminZhCN: typeof admin = {
       flowProblems_other: '有 {{count}} 个问题要处理',
       initiators: '设置谁能发起',
       initiatorsMissing: '还没有人能发起',
-      publish: '启用此版本',
-      publishHint: '启用此版本后即可发起',
+      publish: '使用此版本',
+      publishHint: '使用此版本后即可发起',
       go: '去设置',
     },
     deleteConfirm:
@@ -427,14 +431,14 @@ const adminZhCN: typeof admin = {
   documents: {
     tabs: {
       running: '进行中',
-      returned: '退回修改',
+      returned: '待修改',
       finished: '已结束',
       all: '全部',
       unassigned: '待指定处理人',
     },
     empty: {
       running: '没有进行中的审批',
-      returned: '没有退回修改的审批',
+      returned: '没有待修改的审批',
       finished: '没有已结束的审批',
       all: '还没有审批',
     },

@@ -8,7 +8,7 @@ import type {
 // The files of an approval package (package.md section 2). flow.json and env.json follow docs/approval/spec/flow.ts,
 // which this file must stay in step with; their structure is checked by the schemas in ../schemas.
 
-export interface Flow {
+export interface Flow<Extra extends PluginNode = never> {
   $schema?: string;
   description?: string;
   start?: {
@@ -18,7 +18,7 @@ export interface Flow {
     initiators?: UserScopeCondition[];
   };
   settings?: FlowSettings;
-  nodes: FlowNode[];
+  nodes: FlowNode<Extra>[];
 }
 
 export interface FlowSettings extends ApprovalFlowSettings {
@@ -27,7 +27,12 @@ export interface FlowSettings extends ApprovalFlowSettings {
   onApplicant?: 'normal' | 'autoApprove'; // D15, default normal
 }
 
-export type FlowNode = ApproveNode | HandleNode | BranchNode | CcNode;
+export interface PluginNode<C = unknown> extends NodeBase {
+  type: string;
+  config: C;
+}
+export type FlowNode<Extra extends PluginNode = never> =
+  ApproveNode | HandleNode | BranchNode<Extra> | CcNode | Extra;
 
 export interface NodeBase {
   key: string; // ^[a-z][a-z0-9_-]*$, unique across the whole tree
@@ -70,17 +75,17 @@ export interface HandleNode extends NodeBase {
   };
 }
 
-export interface BranchNode extends NodeBase {
+export interface BranchNode<Extra extends PluginNode = never> extends NodeBase {
   type: 'branch';
   notifications?: never;
-  branches?: Branch[]; // Omitted or empty continues after the node. Otherwise at least two, with one final else.
+  branches?: Branch<Extra>[]; // Omitted or empty continues after the node. Otherwise at least two, with one final else.
 }
 
-export type Branch = {
+export type Branch<Extra extends PluginNode = never> = {
   key: string; // unique within its branch node
   name?: string;
   description?: string;
-  nodes: FlowNode[];
+  nodes: FlowNode<Extra>[];
 } & ({ when: string; else?: never } | { else: true; when?: never });
 
 export interface CcNode extends NodeBase {
@@ -93,13 +98,13 @@ export interface CcNode extends NodeBase {
 export interface FlowEnv {
   scopes?: Record<string, UserScopeCondition[]>;
   $schema?: string;
-  start?: { users?: string[] }; // usernames, when start.initiators contains env
+  start?: NodeEnv; // Initiators and extension lists by username.
   nodes?: Record<string, NodeEnv>; // node key -> its type's x-env fields
 }
 
-// Official node types declare one x-env field; extension node types add their own (url, secret, record...).
+// Official node types declare users. Extensions may declare independent lists.
 export interface NodeEnv {
-  users?: string[]; // usernames; approve / handle when assignee.type is env (order = seq order), cc when to contains env
+  [field: string]: string[]; // usernames; approve / handle when assignee.type is env (order = seq order), cc when to contains env
 }
 
 /** How many fields a document's card shows from `summary`. */

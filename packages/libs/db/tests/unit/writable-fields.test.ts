@@ -33,6 +33,12 @@ const posts: CollectionDefinition = {
       otherKey: 'tagId',
     },
     { name: 'ghost', type: 'belongsTo', target: 'missing' },
+    {
+      name: 'labels',
+      type: 'belongsToMany',
+      target: 'tags',
+      through: 'postLabels',
+    },
   ],
   constraints: [{ type: 'primary', fields: ['id'] }],
   optimisticLock: { field: 'version', strategy: 'increment' },
@@ -107,6 +113,7 @@ describe('writePolicyProblems', () => {
           create: { fields: ['id'], through: { fields: ['postId', 'role'] } },
         },
         ghost: { connect: {} },
+        labels: { set: { through: { fields: ['role'] } } },
         unknown: { connect: {} },
       },
     });
@@ -122,17 +129,40 @@ describe('writePolicyProblems', () => {
       ['relations', 'tags', 'create', 'fields', 0],
       ['relations', 'tags', 'create', 'through', 'fields', 0],
       ['relations', 'ghost'],
+      ['relations', 'labels', 'set', 'through'],
       ['relations', 'unknown'],
     ]);
     expect(problems[0].message).toBe(
       'Field "id" is not a writable scalar field of "posts".',
     );
-    expect(problems.at(-2)?.message).toBe(
+    expect(problems.at(-3)?.message).toBe(
       'Relation target "missing" does not exist.',
     );
     expect(problems.at(-1)?.message).toBe(
       'Relation "unknown" does not exist on "posts".',
     );
+    expect(
+      [0, 7, 9, 10, 11, 12].map((index) => problems[index].problem),
+    ).toEqual([
+      { code: 'FIELD_NOT_WRITABLE', field: 'id', collection: 'posts' },
+      { code: 'THROUGH_NOT_SUPPORTED', relation: 'author' },
+      {
+        code: 'FIELD_NOT_WRITABLE',
+        field: 'postId',
+        collection: 'postTags',
+      },
+      {
+        code: 'RELATION_TARGET_NOT_FOUND',
+        relation: 'ghost',
+        target: 'missing',
+      },
+      {
+        code: 'THROUGH_COLLECTION_NOT_FOUND',
+        relation: 'labels',
+        through: 'postLabels',
+      },
+      { code: 'RELATION_NOT_FOUND', relation: 'unknown', collection: 'posts' },
+    ]);
   });
 
   it('reports nothing for a policy without field lists or relations', async () => {

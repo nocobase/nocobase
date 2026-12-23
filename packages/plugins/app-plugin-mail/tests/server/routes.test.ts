@@ -1322,41 +1322,54 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     expect(listSubmissionsPage).toHaveBeenCalledTimes(1);
   });
 
-  it('starts OAuth with the configured public callback URL and binds it to the browser', async () => {
-    const startAuthorization = vi.fn<MailService['startAuthorization']>(
-      async () => ({
-        authorizationUrl: 'https://accounts.example.com/authorize',
-        state: 'state-1',
-      }),
-    );
-    const router = await createRouter(true, service({ startAuthorization }));
-    const response = await router.request('/api/me/mail/authorizations', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        type: 'gmail',
-        name: 'google',
-        initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
-      }),
-    });
+  it.each([
+    ['the public origin', undefined],
+    ['no mail section registered', null],
+  ])(
+    'starts OAuth at the default callback with %s and binds it to the browser',
+    async (_name, oauthCallbackUrl) => {
+      const startAuthorization = vi.fn<MailService['startAuthorization']>(
+        async () => ({
+          authorizationUrl: 'https://accounts.example.com/authorize',
+          state: 'state-1',
+        }),
+      );
+      const router = await createRouter(
+        true,
+        service({ startAuthorization }),
+        true,
+        oauthCallbackUrl,
+      );
+      const response = await router.request('/api/me/mail/authorizations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'gmail',
+          name: 'google',
+          initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+        }),
+      });
 
-    expect(response.status).toBe(201);
-    expect(startAuthorization).toHaveBeenCalledWith(
-      expect.objectContaining({ actorId: 'user-1' }),
-      {
-        provider: { type: 'gmail', name: 'google' },
-        redirectUri: 'https://mail.example.com/test/mail/oauth/callback',
-        initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
-        browserBinding: expect.stringMatching(/^[\w-]{43}$/u),
-      },
-    );
-    const { browserBinding } = startAuthorization.mock.calls[0][1];
-    // The token reaches the browser only as an HttpOnly cookie for the callback path, never in the body.
-    expect(response.headers.get('set-cookie')).toBe(
-      `${mailOAuthBrowserBindingCookieName('state-1')}=${browserBinding}; Max-Age=600; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
-    );
-    expect(JSON.stringify(await response.json())).not.toContain(browserBinding);
-  });
+      expect(response.status).toBe(201);
+      expect(startAuthorization).toHaveBeenCalledWith(
+        expect.objectContaining({ actorId: 'user-1' }),
+        {
+          provider: { type: 'gmail', name: 'google' },
+          redirectUri: 'https://mail.example.com/test/mail/oauth/callback',
+          initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+          browserBinding: expect.stringMatching(/^[\w-]{43}$/u),
+        },
+      );
+      const { browserBinding } = startAuthorization.mock.calls[0][1];
+      // The token reaches the browser only as an HttpOnly cookie for the callback path, never in the body.
+      expect(response.headers.get('set-cookie')).toBe(
+        `${mailOAuthBrowserBindingCookieName('state-1')}=${browserBinding}; Max-Age=600; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
+      );
+      expect(JSON.stringify(await response.json())).not.toContain(
+        browserBinding,
+      );
+    },
+  );
 
   it('uses a Mail-configured OAuth callback URL', async () => {
     const startAuthorization = vi.fn<MailService['startAuthorization']>(
@@ -2421,7 +2434,8 @@ async function createRouter(
   authenticated: boolean,
   mail: MailService,
   allowed: boolean | ((resource: string, action: string) => boolean) = true,
-  oauthCallbackUrl?: string,
+  /** `null` leaves the `mail` section unregistered. */
+  oauthCallbackUrl?: string | null,
   publicOrigin = 'https://mail.example.com',
   contribution = mailApiRoutes,
 ): Promise<Hono> {
@@ -2460,12 +2474,15 @@ async function createRouter(
     appName: 'test',
     publicBasePath: '/test',
     config: {
-      get: () => ({
-        name: 'test',
-        publicBasePath: '/test',
-        publicOrigin,
-        oauthCallbackUrl,
-      }),
+      get: (key: string) =>
+        key === 'mail' && oauthCallbackUrl === null
+          ? undefined
+          : {
+              name: 'test',
+              publicBasePath: '/test',
+              publicOrigin,
+              ...(oauthCallbackUrl ? { oauthCallbackUrl } : {}),
+            },
     },
     paths: createAppPaths({ rootDir: '/missing' }),
     router: new Hono(),

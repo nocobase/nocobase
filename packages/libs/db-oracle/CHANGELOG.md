@@ -1,5 +1,13 @@
 # @nocobase/db-oracle
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- c3c9b2a: Fix Oracle comparisons, SQL Server foreign keys, PostgreSQL backup errors, installer checks, shared package scaffolding and authorization plugin peer dependencies.
+- Updated dependencies [3900b4a]
+  - @nocobase/db@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

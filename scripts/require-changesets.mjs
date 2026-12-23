@@ -138,7 +138,14 @@ function loadPackages() {
 
 const packages = loadPackages();
 const base = diffBase(BASE_SHA, HEAD_SHA);
-const changed = git('diff', '--name-only', '--diff-filter=ACMR', base, HEAD_SHA)
+const changed = git(
+  'diff',
+  '--name-only',
+  '--no-renames',
+  '--diff-filter=ACDM',
+  base,
+  HEAD_SHA,
+)
   .split('\n')
   .filter(Boolean);
 
@@ -156,8 +163,8 @@ for (const file of changed) {
 
 // 收集本 PR 新增的 changeset 覆盖了哪些包
 const declared = new Set();
-const changesetFiles = changed.filter(
-  (f) => f.startsWith('.changeset/') && f.endsWith('.md'),
+const changesetFiles = changed.filter((f) =>
+  /^\.changeset\/(?!README\.md$)[^/]+\.md$/.test(f),
 );
 for (const file of changesetFiles) {
   const full = path.join(root, file);

@@ -11,7 +11,6 @@ const messages = {
     read: 'View system keys, member keys and key rules',
     manage: 'Manage system keys, revoke member keys and edit rules',
     create: 'Create personal API keys',
-    humanOnly: 'Keys never manage keys: only a person may do this.',
   },
   templates: {
     readOnly: 'Read only',
@@ -35,6 +34,7 @@ const messages = {
     recordsLimited_one: '{{count}} selected record',
     recordsLimited_other: '{{count}} selected records',
     cancel: 'Cancel',
+    done: 'Done',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
@@ -75,18 +75,21 @@ const messages = {
     revokeFailed: 'Could not revoke the key.',
     rotateTitle: 'Rotate “{{name}}”?',
     rotateDescription:
-      'The key gets a new value and the old value stops working at once. Its name, permissions and lifetime stay.',
+      'The old value stops working at once. The name and permissions stay the same. The lifetime starts over and may be shorter if the current limit applies.',
     rotateFailed: 'Could not rotate the key.',
     rotated: 'New value for “{{name}}”',
   },
   system: {
     title: 'API keys',
+    refresh: 'Refresh',
     description:
       'Manage system keys, member review and key rules. Use Personal API keys for your own calls.',
+    descriptionWithLink:
+      'Manage system keys, member review and key rules. Use {{link}} for your own calls.',
     tabs: {
       system: 'System keys',
     },
-    personalKeys: 'Personal keys',
+    personalKeys: 'Personal API keys',
     more: 'More actions',
     memberReview: 'Review member keys',
     keyRules: 'Key rules',
@@ -294,14 +297,15 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Choose from your current permissions; they cannot be changed after creation. To read the user directory, select View users yourself.',
+      'Choose from your current permissions; they cannot be changed after creation. Select sensitive and high-risk actions yourself.',
     sameAsMe: 'Same as me',
+    highRisk: 'High risk',
     sameAsMeHint:
-      'The key’s permissions follow your roles as they change, except page access, reading the user directory and people-only actions.',
+      'The key can do everything your roles allow through the API, and follows them as they change.',
     sameAsMeKeeps:
-      'Keeps in step with the actions your roles allow, except people-only actions and reading the user directory, under all four layers of data rules, exactly as for you.',
+      'Includes every API action your roles allow, sensitive and high-risk ones too, under all your data rules.',
     sameAsMeNever:
-      'Never includes page access or people-only actions such as managing accounts, roles, data rules, API keys or model service keys. To read the user directory, create a Custom key and select View users.',
+      'Does not include page access or approving device codes in the browser.',
     sameAsMeOff:
       'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
     sameAsMeOffManager:
@@ -310,14 +314,12 @@ const messages = {
     sameAsMeWarning:
       'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
     expiry: 'Expires in',
-    days: '{{count}} days',
+    days_one: '{{count}} day',
+    days_other: '{{count}} days',
     never: 'Never',
     neverDiscouraged: 'Never expiring is not recommended.',
-    maxDays: 'Your administrator allows at most {{count}} days.',
-    riskyTemplateTitle: 'Turn on high-risk permissions?',
-    riskyTemplate:
-      'This template turns on {{actions}}, which are high risk. A key that leaks can do them in your name.',
-    riskyTemplateApply: 'Apply template',
+    maxDays_one: 'Your administrator allows at most {{count}} day.',
+    maxDays_other: 'Your administrator allows at most {{count}} days.',
     template: 'Start from a template…',
     quick: 'Quick settings',
     everything: 'Everything I can do',
@@ -379,7 +381,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or people-only actions, and it cannot read the user directory: that needs a Custom key with View users selected.',
+      'This key can take every API action your roles allow, sensitive and high-risk ones too, including what you are given later, under the same data rules as you. It does not include page access or approving device codes in the browser.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

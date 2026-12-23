@@ -118,13 +118,21 @@ describe('Job titles', () => {
       expect(await screen.findByText('No matching job titles')).toBeTruthy();
       setPhone(true);
       expect(searchBox().value).toBe('Engineer');
+      await userEvent.click(screen.getByRole('button', { name: 'Status (1)' }));
+      const sheet = await screen.findByRole('dialog');
       expect(
-        screen
+        within(sheet)
           .getByRole('button', { name: /^Disabled/ })
           .getAttribute('aria-pressed'),
       ).toBe('true');
       await userEvent.click(
-        screen.getByRole('button', { name: 'Clear filters' }),
+        within(sheet).getByRole('button', { name: 'Clear filters' }),
+      );
+      expect(
+        within(sheet).getByRole('button', { name: 'Clear filters' }),
+      ).toBeDisabled();
+      await userEvent.click(
+        within(sheet).getByRole('button', { name: 'Done' }),
       );
       expect(
         await screen.findByRole('button', {
@@ -431,5 +439,22 @@ describe('Job titles', () => {
         screen.queryByRole('heading', { name: 'No job titles yet' }),
       ).toBeNull();
     });
+  });
+
+  it('keeps the table mounted while refreshing job titles in place', async () => {
+    const { calls } = await renderDepartmentPage(JOB_TITLES);
+    await rowOf('Chief Executive Officer');
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    const before = calls.filter(
+      (call) => call.path === 'departments/job-titles',
+    ).length;
+    await userEvent.click(refresh);
+    expect(screen.getByText('Chief Executive Officer')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'departments/job-titles').length,
+      ).toBe(before + 1),
+    );
   });
 });

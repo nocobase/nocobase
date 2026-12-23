@@ -129,7 +129,7 @@ export function DataTable<TData>({
                     <TableCell
                       key={cell.id}
                       className={cn(
-                        'px-3 py-2.5 align-top whitespace-normal',
+                        'px-3 py-2.5 whitespace-normal',
                         columnClassName[cell.column.id],
                       )}
                     >

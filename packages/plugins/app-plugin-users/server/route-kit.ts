@@ -16,7 +16,9 @@ export { USERS_ACTIONS };
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
+  credentialHolds,
   type AuthEnv,
+  type AuthSession,
 } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -84,6 +86,17 @@ export function toDirectoryUser(
     updatedAt: user.updatedAt,
     roleScopes: user.roleScopes,
   };
+}
+
+/** A user as the caller sees it: a request made with a key or by an agent gets the documented directory fields only. */
+export function userView(
+  context: Context<UsersApiEnv>,
+  user: ManagedUser,
+): ManagedUser | ReturnType<typeof toDirectoryUser> {
+  return context.get('authz').identity.keyScope ||
+    context.get('auth')?.credential
+    ? toDirectoryUser(user)
+    : user;
 }
 
 /** An operation the user-management audit log names, with its translated label. */
@@ -172,13 +185,17 @@ export async function authorizeUserUpdate(
   input: { readonly roleScopes?: unknown },
 ): Promise<void> {
   const policies: RepositoryPolicy[] = [];
+  const bind = async (action: 'edit' | 'assignRole') => {
+    if (!(await credentialHolds(context.get('auth'), `users/${action}`)))
+      throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+    policies.push(await context.get('authz').policy(USERS_ACTIONS[action]));
+  };
   if (
     input.roleScopes === undefined ||
     Object.keys(input).some((key) => key !== 'roleScopes')
   )
-    policies.push(await context.get('authz').policy(USERS_ACTIONS.edit));
-  if (input.roleScopes !== undefined)
-    policies.push(await context.get('authz').policy(USERS_ACTIONS.assignRole));
+    await bind('edit');
+  if (input.roleScopes !== undefined) await bind('assignRole');
   context.set('userPolicies', policies);
 }
 
@@ -211,8 +228,10 @@ export function actorOf(context: AuthorizedContext): string {
 
 // An invitation has no account yet against which to evaluate a record filter.
 export async function requireInvitationRoleAccess(
-  context: AuthorizedContext,
+  context: AuthorizedContext & { get(key: 'auth'): AuthSession | undefined },
 ): Promise<void> {
+  if (!(await credentialHolds(context.get('auth'), 'users/assignRole')))
+    throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
   const { read } = await context.get('authz').policy(USERS_ACTIONS.assignRole);
   if (read !== true && (!read || read.scope !== true))
     throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });

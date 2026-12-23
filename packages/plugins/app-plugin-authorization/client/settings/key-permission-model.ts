@@ -2,6 +2,7 @@
 import {
   applyQuickSetMany,
   higherRisk,
+  requirementsOf,
   viewActionOf,
   type PermissionGrants,
 } from '#components/permission-editor-model';
@@ -71,8 +72,25 @@ function narrowSlot(
 }
 
 /**
+ * A scope slot of a system key's action. One following View keeps following it only when the giver holds every record
+ * for the action itself: View may reach further than they may give this action, so it otherwise has a scope of its own.
+ */
+function systemSlot(
+  slot: PermissionScopeSlot,
+  held: readonly string[] | undefined,
+): PermissionScopeSlot {
+  if (!slot.followsView || !held || held.includes(ALL_RECORDS)) return slot;
+  const { followsView: _follows, ...own } = slot;
+  return { ...own, defaultValue: slot.defaultValue ?? NO_SCOPE };
+}
+
+/** An action on the records related to whoever takes it, which the server refuses a system key: it has no person. */
+const personRelated = (action: string): boolean => action.endsWith('.related');
+
+/**
  * The workspace's objects and settings pages limited to what may be shown, with the actions marked, and the actions only
- * a person may take, which no key holds, by object.
+ * a person may take, which no key holds, by object. `bindings` are the workspace's, with the defaults and
+ * followed Views of a system key's scopes as its table shows them, so what is stored is what is shown.
  */
 export function keyWorkspace(
   workspace: PermissionWorkspace,
@@ -90,6 +108,7 @@ export function keyWorkspace(
   readonly objects: readonly PermissionObject[];
   readonly settings: readonly PermissionSettingsPage[];
   readonly hidden: readonly KeyHiddenObject[];
+  readonly bindings: PermissionWorkspace['bindings'];
 } {
   const held = new Map<string, KeyPermissionCeilingAction>();
   for (const grant of options.ceiling?.grants ?? [])
@@ -99,6 +118,8 @@ export function keyWorkspace(
     workspace.bindings.get(action.id);
   const limit = (object: PermissionObject): PermissionObject | undefined => {
     const missing: string[] = [];
+    // Views of other objects that actions no longer following them still need.
+    const needed = new Map<string, readonly string[]>();
     const actions = object.actions.flatMap((action): PermissionAction[] => {
       const binding = bindingOf(action);
       if (!binding || binding.resource.type === 'page') return [];
@@ -114,6 +135,7 @@ export function keyWorkspace(
         const base = stripScopes(action);
         return [options.lapsed.has(key) ? { ...base, lapsed: true } : base];
       }
+      if (options.systemKey && personRelated(binding.action)) return [];
       const entry = held.get(key);
       if (!entry && !options.ceiling?.unrestricted) {
         missing.push(action.label);
@@ -136,13 +158,22 @@ export function keyWorkspace(
       // Whichever says higher, the table or the server, so a high-risk action always asks first.
       const risk = higherRisk(action.risk, entry?.risk);
       const base = stripScopes(action);
+      const slots = action.scopes?.map((slot) =>
+        options.systemKey ? systemSlot(slot, entry?.scopes?.[slot.id]) : slot,
+      );
+      const views = (action.scopes ?? []).flatMap((slot, index) =>
+        typeof slot.followsView === 'string' && !slots?.[index]?.followsView
+          ? [slot.followsView]
+          : [],
+      );
+      if (views.length) needed.set(action.id, views);
       return [
         {
           ...base,
           ...(risk ? { risk } : {}),
-          ...(options.showScopes !== false && action.scopes
+          ...(options.showScopes !== false && slots
             ? {
-                scopes: action.scopes.map((slot) =>
+                scopes: slots.map((slot) =>
                   narrowSlot(
                     slot,
                     entry?.scopes?.[slot.id],
@@ -156,9 +187,15 @@ export function keyWorkspace(
       ];
     });
     if (!actions.length) return undefined;
+    const kept = { ...object, actions };
     return {
-      ...object,
-      actions,
+      ...kept,
+      actions: actions.map((action) => {
+        const views = needed.get(action.id);
+        return views
+          ? { ...action, requires: [...requirementsOf(kept, action), ...views] }
+          : action;
+      }),
       ...(missing.length ? { footnote: options.missing(missing) } : {}),
     };
   };
@@ -186,7 +223,41 @@ export function keyWorkspace(
     objects,
     settings,
     hidden: [],
+    bindings:
+      options.systemKey && !options.shown
+        ? withSlots(workspace.bindings, [
+            ...objects,
+            ...settings.flatMap((page) => page.objects),
+          ])
+        : workspace.bindings,
   };
+}
+
+/** The bindings with each scope's default and followed View replaced by those of its slot among `objects`. */
+function withSlots(
+  bindings: PermissionWorkspace['bindings'],
+  objects: readonly PermissionObject[],
+): PermissionWorkspace['bindings'] {
+  const next = new Map(bindings);
+  for (const action of objects.flatMap((object) => object.actions)) {
+    const binding = bindings.get(action.id);
+    if (!binding || !action.scopes) continue;
+    const slots = new Map(action.scopes.map((slot) => [slot.id, slot]));
+    next.set(action.id, {
+      ...binding,
+      scopes: binding.scopes.map((scope) => {
+        const slot = slots.get(scope.key);
+        return slot
+          ? {
+              ...scope,
+              defaultValue: slot.defaultValue ?? scope.defaultValue,
+              follows: slot.followsView ? scope.follows : undefined,
+            }
+          : scope;
+      }),
+    });
+  }
+  return next;
 }
 
 function partitionConfigurable<T>(

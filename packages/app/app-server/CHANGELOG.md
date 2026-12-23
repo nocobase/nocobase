@@ -1,5 +1,49 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.26
+
+### Minor Changes
+
+- ae95a11: Let a configuration section mark a group of named entries as `isolated`, so an error in one entry is a warning at startup and on reload instead of stopping the application, while `config check` still reports it and saving a new invalid value is still refused.
+- 23d57bf: Tell a project's own plugins from official and third-party ones: the plugins page marks and filters them, `GET /api/foundation/plugins` and `plugin inspect` return `source`, and `pnpm build` records it for deployments.
+
+### Patch Changes
+
+- 9e91683: Answer every `/api` request, errors included, with `X-Content-Type-Options: nosniff` unless the route sets the header itself.
+- e15894b: Let a plugin list exported entries it has deprecated in `nocobase.deprecatedEntries`. The plugins page and `plugin inspect` no longer report such an entry as missing, `plugin register` no longer writes it, and applications that still register it keep working. The Scheduled jobs plugin declares its `./cli` entry deprecated, so new applications no longer see it reported as only partly enabled.
+- 4ba202d: `nocobase openapi check` accepts a route open to agents that lists alternative actions in `requiresAny` and names no single `action`. The default policy for agents already enforced such a list.
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- Updated dependencies [eac8722]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [2bab457]
+- Updated dependencies [cd4302f]
+- Updated dependencies [89c33e2]
+- Updated dependencies [c3c9b2a]
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.2
+  - @nocobase/message-broker@3.0.0-beta.2
+  - @nocobase/session@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-websocket@3.0.0-beta.2
+  - @nocobase/backup@3.0.0-beta.2
+  - @nocobase/db-mssql@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.2
+  - @nocobase/db-oracle@3.0.0-beta.2
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/queue@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 5.0.0-beta.25
 
 ### Minor Changes

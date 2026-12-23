@@ -1,6 +1,6 @@
 # Test cases
 
-An approval's test cases live in its `tests/` directory, next to `flow.json`. Each version carries its own tests. Editing cases on an unfrozen version updates its revision. Importing only case changes creates no new version, and a test diagnostic never prevents enabling the version. Each case runs on a throwaway database with test people of its own, so it never touches the application's data and needs nobody real.
+An approval's test cases live in its `tests/` directory, next to `flow.json`. Each version carries its own tests. Editing cases on a version without submissions updates its revision. Importing only case changes creates no new version, and a test diagnostic never prevents using the version. Each case runs on a throwaway database with test people of its own, so it never touches the application's data and needs nobody real.
 
 Quote the user's original request in your working notes. Give every explicit rule a case with a recognizable title, including equality at a threshold, denied actions, and each promised business effect. In Pro, when a browser is unavailable, use `approvals simulate <key> <no> --file <json>` online or `pnpm nocobase approvals simulate <key> <no> --file <json>` locally and `path` and `visible` cases to verify routing, assignees and field access. Report any custom page rendering that still needs a browser.
 
@@ -81,7 +81,7 @@ Top level: `title` and `steps` are required; `tags`, `applicant` (an alias), `sk
 
 For extensions see [action steps and isolated simulations](actions.md).
 
-**Actions** (`action`, by `as`, the applicant when left out): `submit` (starts and submits a document, or submits the draft `save` made), `save`, `resubmit`, `withdraw`, `cancel`, `terminate`, and on the actor's open task `approve`, `reject`, `complete`, `return` (`target`: `applicant` or a node key), `markRead`, and with Pro only `transfer`, `assign` (`userId`: an alias), `addSigners` (`userIds`) and `opine` (`agree`). `node` picks the task when the actor has several. `values` / `valuesFrom` give form values; on a task they are the fields that step may write. `view` with `saveAs` remembers the revision someone saw, and a later action with `opened` acts on it, to test a decision made on a stale page.
+**Actions** (`action`, by `as`, the applicant when left out): `submit` (starts and submits a document, or submits the draft `save` made), `save`, `resubmit`, `withdraw`, `cancel`, `terminate`, and on the actor's open task `approve`, `reject`, `complete`, `return` (`target`: `applicant` or a node key), `markRead`, and with Pro only `transfer`, `assign` (`userId`: an alias), `addSigners` (`userIds`) and `opine` (`agree`). `withdraw` leaves the document `returned`, to `resubmit` or `cancel`; `cancel` ends it `withdrawn`. `node` picks the task when the actor has several. `values` / `valuesFrom` give form values; on a task they are the fields that step may write. `view` with `saveAs` remembers the revision someone saw, and a later action with `opened` acts on it, to test a decision made on a stale page.
 
 **Files**: an attachment field takes `{ "$file": "invoice.pdf" }` (optionally with `size`) in `values`: the runner records it as a file the actor uploaded and puts its reference in the document, so required attachments and who may change them can be tested without uploading anything.
 

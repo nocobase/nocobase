@@ -13,8 +13,8 @@ Unlike the other authentication blocks, it wires itself to the backend: `useDevi
 
 ## Prerequisites
 
-- The server enables `deviceAuthorization()` (with `bearer()` for the device to use the session it receives) in `server/config/auth.ts`, and the application has the migration that creates Better Auth's `deviceCode` table; the authentication plugin's Skill, `references/better-auth-plugins.md`, describes both.
-- `client/config/auth.ts` registers `deviceAuthorizationClient()` from `better-auth/client/plugins`. The block reaches the endpoints through the client's `$fetch`, so it compiles without the plugin in the client's type, but the plugin is what tells the client how to call them.
+- The server enables the `device-authorization` authenticator (with `bearer` for the device to use the session it receives) under `auth.authenticators`, or `deviceAuthorization()` and `bearer()` in `plugins`, and the application has the migration that creates Better Auth's `deviceCode` table; the authentication plugin's Skill, `references/better-auth-plugins.md`, describes both.
+- The authentication plugin adds `deviceAuthorizationClient()` to the client itself; with a version that has no authenticators, register it in `client/config/auth.ts`. The block reaches the endpoints through the client's `$fetch`, so it compiles without the plugin in the client's type, but the plugin is what tells the client how to call them.
 
 ## Flow
 

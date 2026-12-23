@@ -106,6 +106,37 @@ class DefaultSessionManager<
     return new RequestSession<Data>(this.config, this.store, options);
   }
 
+  private cursor?: AsyncGenerator<string>;
+  private cleanup?: Promise<void>;
+
+  scheduleCleanup(): void {
+    // Redis expires keys itself. Only one batch may be in flight per store.
+    if (!this.store.cleanupKeys || this.cleanup) return;
+    this.cleanup = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(() => this.cleanBatch())
+      .catch(() => {
+        // Best effort. A later draw resumes cleanup even after a storage error.
+      })
+      .finally(() => {
+        this.cleanup = undefined;
+      });
+  }
+
+  private async cleanBatch(): Promise<void> {
+    const cursor = (this.cursor ??= this.store.cleanupKeys!());
+    const now = Date.now();
+    for (let i = 0; i < 100; i++) {
+      const next = await cursor.next();
+      if (next.done) {
+        this.cursor = undefined;
+        break;
+      }
+      const stored = await this.store.get(next.value);
+      if (stored && isStoredSessionExpired(stored, now))
+        await this.store.delete(next.value);
+    }
+  }
+
   async sweepExpiredSessions(now: number = Date.now()): Promise<number> {
     if (!this.store.keys) {
       return 0;
@@ -124,6 +155,8 @@ class DefaultSessionManager<
   }
 
   async dispose(): Promise<void> {
+    await this.cleanup;
+    await this.cursor?.return(undefined);
     await this.store.dispose?.();
   }
 }
@@ -135,7 +168,6 @@ class RequestSession<Data extends SessionData>
   private dataValue: Data | null = null;
   private loaded = false;
   private dirty = false;
-  private destroyed = false;
   private deleteCookie = false;
   private storedValue: StoredSession<Data> | undefined;
   private readonly now: number;
@@ -163,7 +195,8 @@ class RequestSession<Data extends SessionData>
     this.ensureSessionId();
     this.dataValue = nextData;
     this.dirty = true;
-    this.destroyed = false;
+    // There is a session to keep again, whatever became of the one the cookie named.
+    this.deleteCookie = false;
   }
 
   async set(key: string, value: unknown): Promise<void> {
@@ -192,7 +225,6 @@ class RequestSession<Data extends SessionData>
     this.idValue = generateSessionId();
     this.storedValue = undefined;
     this.dirty = true;
-    this.destroyed = false;
   }
 
   async destroy(): Promise<void> {
@@ -203,35 +235,38 @@ class RequestSession<Data extends SessionData>
     this.idValue = null;
     this.dataValue = null;
     this.storedValue = undefined;
-    this.destroyed = true;
     this.dirty = false;
     this.deleteCookie = true;
   }
 
   async persist(): Promise<PersistSessionResult> {
-    if (!this.loaded && !this.destroyed && !this.dirty) {
+    if (this.deleteCookie) {
+      return { action: 'delete-cookie' };
+    }
+
+    // A session that was only read stays as stored: writing it would postpone its idle expiry, and bring it back when
+    // another request has destroyed it meanwhile.
+    if (!this.dirty || !this.idValue || !this.dataValue) {
       return { action: 'none' };
     }
 
-    if (
-      this.destroyed ||
-      this.deleteCookie ||
-      !this.idValue ||
-      !this.dataValue
-    ) {
-      return { action: this.deleteCookie ? 'delete-cookie' : 'none' };
-    }
-
-    const now = Date.now();
+    const now = this.now;
     const stored = createStoredSession(
       this.dataValue,
       this.config,
       now,
       this.storedValue,
     );
-    const ttl = Math.max(1, Math.ceil((stored.expiresAt - now) / 1000));
+    const ttl = Math.max(
+      1,
+      Math.ceil(
+        (Math.min(stored.expiresAt, stored.idleExpiresAt ?? Infinity) - now) /
+          1000,
+      ),
+    );
     await this.store.set(this.idValue, stored, { ttl });
     this.storedValue = stored;
+    this.dirty = false;
 
     return {
       action: 'set-cookie',
@@ -255,10 +290,11 @@ class RequestSession<Data extends SessionData>
       return;
     }
 
-    const payload = await decryptSessionCookie(cookieValue, [
-      this.config.secret,
-      ...this.config.previousSecrets,
-    ]);
+    const payload = await decryptSessionCookie(
+      cookieValue,
+      [this.config.secret, ...this.config.previousSecrets],
+      this.now,
+    );
     if (!payload) {
       this.deleteCookie = true;
       return;

@@ -12,6 +12,7 @@ export {
   ApprovalFunctions,
   type ApprovalFunction,
   type ApprovalFunctionContext,
+  type AsyncApprovalFunctionContext,
 } from './code/functions.js';
 export {
   registerApprovalNoticeEvent,
@@ -28,3 +29,8 @@ export {
   type DefineApprovalsConfigOptions,
 } from './settings/config.js';
 export * from './spi.js';
+// The page grant that opens approval management, for an application's seed or checks.
+export {
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+} from '../shared/access.js';

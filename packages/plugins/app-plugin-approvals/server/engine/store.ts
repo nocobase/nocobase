@@ -146,6 +146,7 @@ export class EngineStore {
     node: CompiledNode,
     status: 'active' | 'completed',
     outcome: string | null,
+    ext?: NodeRunRow['ext'],
   ): Promise<NodeRunRow> {
     const repository = op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns);
     const attempt =
@@ -155,10 +156,11 @@ export class EngineStore {
     const values = {
       runId: op.run.id,
       nodeKey: node.key,
-      nodeType: node.type,
+      nodeType: node.type === 'plugin' ? node.pluginType : node.type,
       attempt,
       status,
       outcome,
+      ...(ext ? { ext } : {}),
       auto: null,
       startedAt: op.now,
       endedAt: status === 'completed' ? op.now : null,
@@ -173,10 +175,17 @@ export class EngineStore {
     status: 'completed' | 'cancelled',
     outcome: string | null,
     auto: AutoReason | null = null,
+    ext?: NodeRunRow['ext'],
   ): Promise<void> {
     await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
       filter: { id: nodeRun.id },
-      values: { status, outcome, auto, endedAt: op.now },
+      values: {
+        status,
+        outcome,
+        auto,
+        endedAt: op.now,
+        ...(ext ? { ext } : {}),
+      },
     });
   }
 

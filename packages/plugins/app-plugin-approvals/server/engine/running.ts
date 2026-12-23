@@ -101,6 +101,7 @@ export class RunningLifecycle {
         .repository(COLLECTIONS.flows)
         .findOne({ filter: { key: approvalKey, currentVersionId: versionId } });
       if (
+        !document.ext?.pluginStart?.skipEnabled &&
         !(await db.repository(COLLECTIONS.settings).exists({
           filter: { key: approvalKey, enabled: true },
         }))
@@ -255,6 +256,9 @@ export class RunningLifecycle {
     };
     op.changes = prepared.changes;
     await this.ctx.store.event(op, resubmit ? 'resubmit' : 'submit', {
+      ...(document.ext?.pluginStart
+        ? { source: document.ext.pluginStart.source }
+        : {}),
       ...(useTemplate && refKey ? { templateRef: refKey } : {}),
       ...(op.changes && Object.keys(op.changes).length
         ? { changes: op.changes }
@@ -274,10 +278,48 @@ export class RunningLifecycle {
     const runId = context.record.runId ?? context.previous?.runId;
     if (runId === null || runId === undefined) return;
     const status = RUN_STATUS[context.to];
+    const withdrawn = context.transition === 'withdraw';
+    if (
+      (withdrawn || status === 'terminated') &&
+      this.ctx.options.extensions?.nodeTypes.size
+    ) {
+      const active = await db
+        .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+        .findOne({ filter: { runId, status: 'active' } });
+      if (active && !active.ext?.missingAtEntry) {
+        const plugin = this.ctx.options.extensions.nodeTypes.get(
+          active.nodeType,
+        );
+        if (plugin?.leave) {
+          const model =
+            this.ctx.prepared.getStore()?.data.model ??
+            (await this.ctx.options.definitions.model(
+              String(context.record.versionId),
+              db,
+            ));
+          const node = model.places.get(active.nodeKey)?.node;
+          if (node?.type === 'plugin')
+            await plugin.leave(
+              {
+                nodeRun: active,
+                db,
+                compiled: node.compiled,
+                documentId: String(context.record.id),
+                initiatorId: context.record.applicantId,
+                afterCommit: (callback) => context.tx.afterCommit(callback),
+              },
+              'cancelled',
+            );
+        }
+      }
+    }
     await db.repository<RunRow>(COLLECTIONS.runs).updateMany({
       filter: { id: runId },
       values: {
         ...(status ? { status } : {}),
+        ...(status === 'returned'
+          ? { revisionCause: withdrawn ? 'withdraw' : 'return' }
+          : {}),
         currentNodeKey: null,
         endedAt: context.now,
       },

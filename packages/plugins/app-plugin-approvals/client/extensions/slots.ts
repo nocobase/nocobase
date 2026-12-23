@@ -181,7 +181,12 @@ export interface MethodOption {
  */
 export interface FlowDescriber {
   readonly defaultEmpty?: string;
-  readonly scopeLabel?: (type: string, params: unknown) => string | undefined;
+  /** Whom a condition of the extension's own type names; `fieldTitle` titles a form field where the form is known. */
+  readonly scopeLabel?: (
+    type: string,
+    params: unknown,
+    fieldTitle?: (name: string) => string,
+  ) => string | undefined;
   /** How several people decide under a completion policy the extension provides. */
   readonly settlement?: (node: HandlingNode) => string | undefined;
   /** What the extension's settings allow at a step, as tags on its card and in its details. */
@@ -225,7 +230,29 @@ export interface TaskSummary {
  * the previous ones contributed, and the first contribution that answers wins where only one answer can show.
  * Contributions word themselves in their own namespace; none receives this plugin's translator.
  */
+export interface ApprovalClientNodeType {
+  readonly type: string;
+  readonly icon: import('lucide-react').LucideIcon;
+  readonly name: string;
+  readonly description: string;
+  defaultConfig(): unknown;
+  summary(config: unknown): ReactNode;
+  tags?(config: unknown): readonly string[];
+  readonly Settings: ComponentType<{
+    config: unknown;
+    readOnly: boolean;
+    onChange?: (config: unknown) => void;
+  }>;
+  activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
+  step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+}
+export interface DocumentBanner {
+  key: string;
+  component: ComponentType<{ document: ApprovalDocument }>;
+}
 export interface ApprovalClientSlots {
+  readonly nodeTypes: readonly ApprovalClientNodeType[];
+  readonly documentBanners: readonly DocumentBanner[];
   readonly histories: readonly HistoryExtension[];
   readonly adminQueues: readonly AdminQueue[];
   readonly documentOperations: readonly ((
@@ -281,7 +308,10 @@ export interface ApprovalClientSlots {
   readonly adminSections: readonly AdminSectionExtension[];
   /** The version page's workbench; one page shows one, so the last extension's applies. */
   readonly versionWorkbench?: ComponentType<VersionWorkbenchProps>;
+  /** Entries of the document page's more-actions menu, shown once the document is submitted. */
   readonly documentDetailActions: readonly ComponentType<DocumentDetailActionProps>[];
+  /** Controls in the document page's header, before the more-actions menu, shown once the document is submitted. */
+  readonly documentHeaderActions: readonly ComponentType<DocumentDetailActionProps>[];
   /** A step's form; one step shows one, so the last extension's applies. */
   readonly stepRenderer?: ComponentType<StepRendererProps>;
   readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];
@@ -304,6 +334,8 @@ export function firstAnswer<A extends readonly unknown[], R>(
 }
 
 const defaults: ApprovalClientSlots = {
+  nodeTypes: [],
+  documentBanners: [],
   histories: [],
   adminQueues: [],
   documentOperations: [],
@@ -318,6 +350,7 @@ const defaults: ApprovalClientSlots = {
   centerNavItems: [],
   adminSections: [],
   documentDetailActions: [],
+  documentHeaderActions: [],
   adminFlowsHeaderActions: [],
   adminFlowsRowActions: [],
   adminDocumentsActions: [],

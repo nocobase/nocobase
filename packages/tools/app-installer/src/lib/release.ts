@@ -10,7 +10,11 @@ import {
   stagingDir,
   type Layout,
 } from './layout.ts';
-import { currentNodeMajor, rebuildCommandLine } from './prechecks.ts';
+import {
+  currentLibc,
+  currentNodeMajor,
+  rebuildCommandLine,
+} from './prechecks.ts';
 import { CommandFailedError, tail } from './run-command.ts';
 import type { BuildTarget } from './state.ts';
 
@@ -30,21 +34,25 @@ export type Dialect = (typeof DIALECTS)[number];
 
 export function verifyBuildTarget(
   target: BuildTarget | undefined,
-  expected: { platform: string; arch: string; nodeMajor: number } = {
+  expected: BuildTarget = {
     platform: process.platform,
     arch: process.arch,
     nodeMajor: currentNodeMajor(),
+    libc: currentLibc(),
   },
 ): BuildTarget {
   if (
     !target ||
     target.platform !== expected.platform ||
     target.arch !== expected.arch ||
-    target.nodeMajor !== expected.nodeMajor
+    target.nodeMajor !== expected.nodeMajor ||
+    (expected.platform === 'linux' &&
+      target.libc &&
+      target.libc !== expected.libc)
   ) {
     throw new InstallerError(
       'BUILD_TARGET_MISMATCH',
-      `The build targets ${target ? `${target.platform}-${target.arch} on Node ${target.nodeMajor}` : 'an unknown platform'}, but this machine is ${expected.platform}-${expected.arch} on Node ${expected.nodeMajor}.`,
+      `The build targets ${target ? `${target.platform}-${target.arch}${target.libc ? ` (${target.libc})` : ''} on Node ${target.nodeMajor}` : 'an unknown platform'}, but this machine is ${expected.platform}-${expected.arch}${expected.libc ? ` (${expected.libc})` : ''} on Node ${expected.nodeMajor}.`,
     );
   }
   return target;

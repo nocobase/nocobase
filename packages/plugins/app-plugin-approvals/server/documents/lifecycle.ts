@@ -45,6 +45,9 @@ export const FINAL_STATES: readonly DocumentState[] = [
 /** A row of `approvalFlowDocuments` (data-model.md section 4.1). */
 /** A row of the documents table (data-model.md section 4.1). */
 export interface DocumentFields {
+  readonly ext?: {
+    pluginStart?: import('../node-types.js').PluginStart;
+  } | null;
   readonly id: string | number;
   readonly approvalKey: string;
   readonly refKey: string | null;
@@ -113,7 +116,8 @@ const TRANSITIONS: Readonly<
   >
 > = {
   submit: { from: 'draft', to: 'running', manual: true },
-  withdraw: { from: 'running', to: 'withdrawn', manual: true },
+  // The applicant takes the document back to change it; `cancel` is what ends it.
+  withdraw: { from: 'running', to: 'returned', manual: true },
   cancel: { from: 'returned', to: 'withdrawn', manual: true },
   resubmit: { from: 'returned', to: 'running', manual: true },
   approve: { from: 'running', to: 'approved', manual: false },

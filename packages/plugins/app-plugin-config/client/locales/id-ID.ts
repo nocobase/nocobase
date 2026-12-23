@@ -69,9 +69,9 @@ const idID: ConfigClientResource = {
       watermarkNone: 'Kosong: tanpa tanda air',
       watermarkHide: 'Sembunyikan tanda air',
       fallbacks: {
-        dark: 'Belum diatur: memakai logo terang',
-        mark: 'Belum diatur: memakai logo terang',
-        markDark: 'Belum diatur: memakai tanda terang',
+        dark: 'Logo mode terang',
+        mark: 'Logo mode terang',
+        markDark: 'Tanda mode terang',
       },
       image: {
         upload: 'Unggah',

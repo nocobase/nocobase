@@ -150,6 +150,13 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
     within(sheet).getByRole('textbox', { name: words.sharingRules.name }),
     'Team projects',
   );
+  // Nothing about operations or scopes shows before there is a business object to set them for.
+  expect(
+    within(sheet).getByText(words.defaultAccess.scopesAfterResource),
+  ).toBeVisible();
+  expect(
+    within(sheet).queryByText(words.sharingRules.scopeHint),
+  ).not.toBeInTheDocument();
   // The key follows the name until it is typed.
   expect(within(sheet).getByRole('textbox', { name: words.key })).toHaveValue(
     'team-projects',
@@ -195,9 +202,31 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   const picker = await screen.findByRole('dialog', {
     name: words.ruleSubjects.addSubjectTitle,
   });
-  await user.click(
-    await within(picker).findByRole('button', { name: 'Add Alice' }),
+  // The description names only the kinds this application has.
+  expect(picker).toHaveAccessibleDescription(
+    'Choose one or more: Users or Signed-in users.',
   );
+  const everyone = within(picker).getByRole('button', {
+    name: 'Signed-in users',
+  });
+  const alice = await within(picker).findByRole('button', { name: 'Alice' });
+  // Several are picked in one go, and the sheet says at once whom the rule then covers.
+  await user.click(alice);
+  await user.click(everyone);
+  expect(alice).toHaveAttribute('aria-pressed', 'true');
+  expect(everyone).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    within(subjects)
+      .getAllByRole('listitem', { hidden: true })
+      .map((item) => item.textContent),
+  ).toEqual(['UsersAlice', 'Signed-in users']);
+  expect(subjects).toHaveTextContent(
+    '“Signed-in users” already covers everyone else listed here',
+  );
+  // Picking again takes the subject out.
+  await user.click(everyone);
+  expect(everyone).toHaveAttribute('aria-pressed', 'false');
+  expect(subjects).not.toHaveTextContent('already covers');
   // Everyone fits on the first page, so the list offers nothing more to load.
   expect(
     within(picker).queryByRole('button', { name: /Load more/ }),
@@ -276,7 +305,12 @@ it('edits a restriction rule and asks once before discarding a draft', async () 
   // One question, not one from the sheet and another from the page.
   const confirm = await screen.findByRole('alertdialog');
   expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
-  await user.click(within(confirm).getByRole('button', { name: words.cancel }));
+  expect(
+    within(confirm).getByRole('button', { name: words.discardChanges }),
+  ).toBeVisible();
+  await user.click(
+    within(confirm).getByRole('button', { name: words.keepEditing }),
+  );
   expect(sheet).toBeInTheDocument();
   await user.click(within(sheet).getByRole('button', { name: words.save }));
   await waitFor(() =>

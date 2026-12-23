@@ -14,7 +14,7 @@ Keep Markdown notes at the package root or under `docs/` and supporting assets u
 
 > Note: `notifications.json`, custom step pages (`steps/<key>.tsx`), `components/ui/*.tsx`, and commercial `flow.json` options such as `onEmpty: "admin"` require the commercial extension (see its companion Skill).
 
-To try the purchase example, copy the first JSON block under each of `approval.json`, `model.json`, `flow.json` and `permissions.json` into `approvals/purchase/`. Add the locale and environment files below. Replace the example role keys (`staff`, `managers`, `finance`) with keys from `pnpm nocobase approvals options --json` before delivery. Online checks warn about unknown roles.
+To try the purchase example, copy the first JSON block under each of `approval.json`, `model.json`, `flow.json` and `permissions.json` into `approvals/purchase/`. Add the locale and environment files below. Replace the example role keys (`staff`, `managers`, `finance`) with keys from the application’s role settings before delivery. Online checks warn about unknown roles.
 
 ## approval.json
 
@@ -153,8 +153,8 @@ The person filling out the form selects files from their device. The form upload
 - **`start.allUsers`**: new approvals set this to `true` to allow every active person to start. Set it to `false` to apply `start.initiators`. Existing definitions that omit it keep their restrictions.
 - `start.initiators` takes one or more users conditions or environment placeholders. Anyone matching one may start it. `start.draft` defaults to true.
 - A CC node's `to` accepts users conditions, `env` and `applicant`.
-- **`settings`**: `withdraw` `beforeFirstAction` (default) / `beforeEnd` / `never`; `onApplicant` `normal` (default) / `autoApprove` when the applicant handles a step. When a step resolves to no active assignees, Community fails fast with `NO_ASSIGNEE`. Community accepts `onEmpty: "fail"`. Pro adds `dedupe` and the `admin` and `autoApprove` empty policies.
-- **`actions.extensions`** enables [registered actions](actions.md) per approval or handling node. Use the keys and supported node types from `approvals options`.
+- **`settings`**: `withdraw` `beforeFirstAction` (default) / `beforeEnd` / `never`, when the applicant may take the document back to change and resubmit or cancel it; `onApplicant` `normal` (default) / `autoApprove` when the applicant handles a step. When a step resolves to no active assignees, Community fails fast with `NO_ASSIGNEE`. Community accepts `onEmpty: "fail"`. Pro adds `dedupe` and the `admin` and `autoApprove` empty policies.
+- **`actions.extensions`** enables [registered actions](actions.md) per approval or handling node. Use the keys and supported node types from the Pro remote command `approvals options`.
 - **`actions`** on `approve` / `handle`: `approveNeedsComment` (false), `rejectNeedsComment` (true), `reject` (true, approve only), `doneNeedsComment` (false, handle only), `return` (Community supports `false` and all targets, including `["applicant"]`, `["previous"]` and `["visited"]`), and, with Pro only, `transfer` (true), `delegate` and `addSigner` (`false`, `"next"` or `"back"`).
 
 ## permissions.json
@@ -234,4 +234,4 @@ From the application root, run `pnpm nocobase approvals check approvals/purchase
 
 ## The version's people
 
-In development, both editions allow assigning people on unfrozen versions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before enabling the version.
+With configure permission, both editions allow assigning people on versions without submissions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people list`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before using the version.

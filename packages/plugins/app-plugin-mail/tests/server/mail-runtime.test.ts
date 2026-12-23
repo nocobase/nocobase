@@ -4,9 +4,9 @@ import { EventEmitter } from 'node:events';
 import type { ImapFlow } from 'imapflow';
 import * as imapConnection from '../../server/adapters/imap-smtp/connection.js';
 import {
-  createMailTestDatabase,
-  destroyMailTestDatabase,
-} from '../helpers/database.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@nocobase/app-testing/server';
 import { MailAccountRemovals } from '../../server/runtime/account-removals.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -78,6 +78,7 @@ function orderedFixtureIds(length: number): string[] {
 }
 
 describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', () => {
+  let fixture: TestDatabase;
   let database: DatabaseManager;
   let store: MailStore;
   let executor: InlineJobExecutor | undefined;
@@ -144,7 +145,16 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     expect(await store.recoverExpiredSubmissions(now)).toBe(0);
   });
   beforeEach(async () => {
-    database = await createMailTestDatabase();
+    fixture = await createTestDatabase({
+      template: true,
+      migrations: [
+        {
+          directory: join(import.meta.dirname, '../../database/migrations'),
+          packageName: '@nocobase/app-plugin-mail',
+        },
+      ],
+    });
+    database = fixture.database;
     store = createDatabaseMailStore(database);
     await store.saveAccount(account());
     await store.replaceIdentities(ACCOUNT_ID, [
@@ -275,7 +285,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     vi.restoreAllMocks();
     await runtime?.close();
     await executor?.shutdown();
-    await destroyMailTestDatabase(database);
+    await fixture.destroy();
   });
 
   // Team mail cannot reach a member's drafts at all; see the Team mail privacy case.

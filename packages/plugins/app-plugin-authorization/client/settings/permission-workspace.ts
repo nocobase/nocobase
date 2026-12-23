@@ -819,7 +819,15 @@ export function permissionWorkspace(
       );
       const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
       const used = [...resources, ...linked]
-        .filter((resource) => resource.type !== 'page')
+        .filter(
+          (resource) =>
+            resource.type !== 'page' &&
+            // Set under Business operations already, so listing it here would show one grant twice.
+            !(
+              objectIds.has(resourceKey(resource)) &&
+              catalog.get(resourceKey(resource))?.surface !== 'settings'
+            ),
+        )
         .flatMap((resource) => {
           const object = settingsObject(resource);
           return object ? [object] : [];

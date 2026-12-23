@@ -5,8 +5,6 @@
  * opens the approval's flow design and its menu the other places; the designer covers this page as a child page.
  */
 import { usePageBreadcrumb } from '@nocobase/app-client';
-import { useUserScopeTypes } from '@nocobase/app-plugin-users/client';
-import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import {
@@ -30,8 +28,13 @@ import {
 import { Outlet, useMatch, useNavigate, useSearchParams } from 'react-router';
 
 import { ApprovalMark } from '#components/approval-mark';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '#components/mobile-filter-sheet';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RefreshButton } from '#components/refresh-button';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -72,6 +75,7 @@ import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
+import { useScopeDescriber } from '#hooks/use-flow-describers';
 import { errorMessage } from '#lib/errors';
 import { formatTime } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -236,7 +240,9 @@ function Issues({
     const path = designerPath(flow.key, v.no, 'flow');
     items.push(
       <Tag key={v.id} tone='danger' href={path} onNavigate={() => onGo(path)}>
-        V{v.no}, {t('admin.review.conflictBadge')}
+        V{v.no}
+        {t('center.flow.separator')}
+        {t('admin.review.conflictBadge')}
       </Tag>,
     );
   }
@@ -560,7 +566,7 @@ function Stat({
 }): ReactElement {
   const hasAlert = alert && value > 0;
   const className = cn(
-    'group/stat rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
+    'group/stat flex flex-col rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
     hasAlert
       ? active
         ? 'bg-destructive/5 ring-2 ring-destructive'
@@ -593,7 +599,7 @@ function Stat({
       >
         {value}
       </div>
-      <div className='mt-0.5 hidden truncate text-xs text-muted-foreground sm:block'>
+      <div className='mt-0.5 hidden text-xs text-muted-foreground sm:block'>
         {hint}
       </div>
     </>
@@ -778,8 +784,6 @@ function FlowCard({
 export default function ApprovalAdminListPage(): ReactElement {
   const approvalClientSlots = useApprovalSlots();
   const { t } = useApprovalFlowsTranslation();
-  const { t: tGlobal } = useTranslation();
-  const scopeTypes = useUserScopeTypes();
   const api = useManagementApi();
   const navigate = useNavigate();
   const access = useFlowAccess();
@@ -835,18 +839,10 @@ export default function ApprovalAdminListPage(): ReactElement {
     [flows],
   );
   const roleTitle = useRoleTitle(!child && hasRoles);
+  const titleOf = useScopeDescriber();
   const scopeTitle = useCallback(
-    (key: string) => {
-      const def = scopeTypes.find((entry) => entry.key === key);
-      if (!def) return key;
-      return def.titleI18nKey
-        ? tGlobal(def.titleI18nKey, {
-            ns: def.titleI18nNs,
-            defaultValue: def.title,
-          })
-        : def.title;
-    },
-    [scopeTypes, tGlobal],
+    (key: string) => titleOf(key) ?? key,
+    [titleOf],
   );
 
   const categories = useMemo(
@@ -897,6 +893,10 @@ export default function ApprovalAdminListPage(): ReactElement {
     <RowMenu flow={flow} onRefresh={refresh} onExportError={setExportError} />
   );
   const filtered = category !== ALL || status !== 'all' || q.trim() !== '';
+  const filterCount =
+    (category !== ALL ? 1 : 0) +
+    (status !== 'all' ? 1 : 0) +
+    (sort !== 'default' ? 1 : 0);
   let body: ReactNode;
   if (access.loading || list.isLoading)
     body = (
@@ -1122,7 +1122,20 @@ export default function ApprovalAdminListPage(): ReactElement {
       <PageHeader
         title={t('nav.admin')}
         description={t('admin.list.subtitle')}
-        actions={pageHeaderActions}
+        actions={
+          pageHeaderActions || access.view ? (
+            <>
+              {pageHeaderActions}
+              {access.view ? (
+                <RefreshButton
+                  label={t('center.detail.refresh')}
+                  refreshing={list.isFetching}
+                  onRefresh={refresh}
+                />
+              ) : null}
+            </>
+          ) : undefined
+        }
       />
       <AdminSections value='flows' count={list.data ? flows.length : null} />
       {flows.length ? (
@@ -1137,109 +1150,255 @@ export default function ApprovalAdminListPage(): ReactElement {
       ) : null}
       <div className='flex flex-col gap-3'>
         {flows.length ? (
-          <div className='flex flex-wrap items-center gap-2'>
-            {categories.length ? (
-              <Tabs
-                value={category}
+          mobile ? (
+            <div className='space-y-2'>
+              <div className='flex items-center gap-2'>
+                <div className='relative min-w-0 flex-1'>
+                  <Search
+                    aria-hidden
+                    className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+                  />
+                  <Input
+                    type='search'
+                    className='pl-8'
+                    value={q}
+                    placeholder={t('admin.list.search')}
+                    aria-label={t('admin.list.search')}
+                    onChange={(event) =>
+                      updateSearch({ q: event.target.value || undefined })
+                    }
+                  />
+                </div>
+                <MobileFilterSheet
+                  title={t('admin.documents.filters')}
+                  count={filterCount}
+                  clearLabel={t('admin.list.clearFilters')}
+                  onClear={() =>
+                    updateSearch({
+                      category: undefined,
+                      status: undefined,
+                      sort: undefined,
+                    })
+                  }
+                >
+                  {categories.length ? (
+                    <MobileFilterField label={t('admin.basic.category')}>
+                      <Select
+                        items={[
+                          { value: ALL, label: t('admin.list.all') },
+                          ...categories.map((entry) => ({
+                            value: entry,
+                            label: entry,
+                          })),
+                        ]}
+                        value={category}
+                        onValueChange={(value) =>
+                          updateSearch({
+                            category:
+                              !value || value === ALL
+                                ? undefined
+                                : String(value),
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          className='w-full'
+                          aria-label={t('admin.basic.category')}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={ALL}>
+                            {t('admin.list.all')}
+                          </SelectItem>
+                          {categories.map((entry) => (
+                            <SelectItem key={entry} value={entry}>
+                              {entry}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </MobileFilterField>
+                  ) : null}
+                  <MobileFilterField label={t('admin.list.statusFilter.label')}>
+                    <Select
+                      items={STATUS_FILTERS.map((value) => ({
+                        value,
+                        label:
+                          value === 'pending'
+                            ? t('delivery.pending')
+                            : t(`admin.list.statusFilter.${value}`),
+                      }))}
+                      value={status}
+                      onValueChange={(value) =>
+                        updateSearch({
+                          status: !value || value === 'all' ? undefined : value,
+                        })
+                      }
+                    >
+                      <SelectTrigger
+                        className='w-full'
+                        aria-label={t('admin.list.statusFilter.label')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_FILTERS.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {value === 'pending'
+                              ? t('delivery.pending')
+                              : t(`admin.list.statusFilter.${value}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </MobileFilterField>
+                  <MobileFilterField label={t('admin.list.sort.label')}>
+                    <Select
+                      items={SORT_OPTIONS.map((value) => ({
+                        value,
+                        label: t(`admin.list.sort.${value}`),
+                      }))}
+                      value={sort}
+                      onValueChange={(value) =>
+                        updateSearch({
+                          sort:
+                            !value || value === 'default' ? undefined : value,
+                        })
+                      }
+                    >
+                      <SelectTrigger
+                        className='w-full'
+                        aria-label={t('admin.list.sort.label')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SORT_OPTIONS.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {t(`admin.list.sort.${value}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </MobileFilterField>
+                </MobileFilterSheet>
+              </div>
+              {filtered ? (
+                <p className='text-xs text-muted-foreground tabular-nums'>
+                  {t('admin.list.shown', {
+                    count: shown.length,
+                    total: flows.length,
+                  })}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className='flex flex-wrap items-center gap-2'>
+              {categories.length ? (
+                <Tabs
+                  value={category}
+                  onValueChange={(value) =>
+                    updateSearch({
+                      category:
+                        String(value) === ALL ? undefined : String(value),
+                    })
+                  }
+                  className='max-w-full overflow-x-auto'
+                >
+                  <TabsList>
+                    <TabsTrigger value={ALL}>{t('admin.list.all')}</TabsTrigger>
+                    {categories.map((entry) => (
+                      <TabsTrigger key={entry} value={entry}>
+                        {entry}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              ) : null}
+              <Select
+                items={STATUS_FILTERS.map((value) => ({
+                  value,
+                  label:
+                    value === 'pending'
+                      ? t('delivery.pending')
+                      : t(`admin.list.statusFilter.${value}`),
+                }))}
+                value={status}
                 onValueChange={(value) =>
                   updateSearch({
-                    category: String(value) === ALL ? undefined : String(value),
+                    status: !value || value === 'all' ? undefined : value,
                   })
                 }
-                className='max-w-full overflow-x-auto'
               >
-                <TabsList>
-                  <TabsTrigger value={ALL}>{t('admin.list.all')}</TabsTrigger>
-                  {categories.map((entry) => (
-                    <TabsTrigger key={entry} value={entry}>
-                      {entry}
-                    </TabsTrigger>
+                <SelectTrigger
+                  className='w-fit min-w-36 max-w-full'
+                  aria-label={t('admin.list.statusFilter.label')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_FILTERS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value === 'pending'
+                        ? t('delivery.pending')
+                        : t(`admin.list.statusFilter.${value}`)}
+                    </SelectItem>
                   ))}
-                </TabsList>
-              </Tabs>
-            ) : null}
-            <Select
-              items={STATUS_FILTERS.map((value) => ({
-                value,
-                label:
-                  value === 'pending'
-                    ? t('delivery.pending')
-                    : t(`admin.list.statusFilter.${value}`),
-              }))}
-              value={status}
-              onValueChange={(value) =>
-                updateSearch({
-                  status: !value || value === 'all' ? undefined : value,
-                })
-              }
-            >
-              <SelectTrigger
-                className='w-fit min-w-36 max-w-full'
-                aria-label={t('admin.list.statusFilter.label')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUS_FILTERS.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {value === 'pending'
-                      ? t('delivery.pending')
-                      : t(`admin.list.statusFilter.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              items={SORT_OPTIONS.map((value) => ({
-                value,
-                label: t(`admin.list.sort.${value}`),
-              }))}
-              value={sort}
-              onValueChange={(value) =>
-                updateSearch({
-                  sort: !value || value === 'default' ? undefined : value,
-                })
-              }
-            >
-              <SelectTrigger
-                className='w-36'
-                aria-label={t('admin.list.sort.label')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(`admin.list.sort.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className='relative w-full sm:ml-auto sm:w-64'>
-              <Search
-                aria-hidden
-                className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-              />
-              <Input
-                type='search'
-                className='pl-8'
-                value={q}
-                placeholder={t('admin.list.search')}
-                aria-label={t('admin.list.search')}
-                onChange={(event) =>
-                  updateSearch({ q: event.target.value || undefined })
+                </SelectContent>
+              </Select>
+              <Select
+                items={SORT_OPTIONS.map((value) => ({
+                  value,
+                  label: t(`admin.list.sort.${value}`),
+                }))}
+                value={sort}
+                onValueChange={(value) =>
+                  updateSearch({
+                    sort: !value || value === 'default' ? undefined : value,
+                  })
                 }
-              />
+              >
+                <SelectTrigger
+                  className='w-fit min-w-36 max-w-full'
+                  aria-label={t('admin.list.sort.label')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`admin.list.sort.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className='relative w-full sm:ml-auto sm:w-64'>
+                <Search
+                  aria-hidden
+                  className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+                />
+                <Input
+                  type='search'
+                  className='pl-8'
+                  value={q}
+                  placeholder={t('admin.list.search')}
+                  aria-label={t('admin.list.search')}
+                  onChange={(event) =>
+                    updateSearch({ q: event.target.value || undefined })
+                  }
+                />
+              </div>
+              {filtered ? (
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {t('admin.list.shown', {
+                    count: shown.length,
+                    total: flows.length,
+                  })}
+                </span>
+              ) : null}
             </div>
-            {filtered ? (
-              <span className='text-xs text-muted-foreground tabular-nums'>
-                {t('admin.list.shown', {
-                  count: shown.length,
-                  total: flows.length,
-                })}
-              </span>
-            ) : null}
-          </div>
+          )
         ) : null}
         {exportError ? (
           <p role='alert' className='text-sm text-destructive'>

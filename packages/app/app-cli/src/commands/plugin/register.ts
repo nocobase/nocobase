@@ -15,6 +15,8 @@ import {
   installedPluginDirectory,
   installedPluginVersion,
 } from '../../lib/plugin-install.ts';
+import { planConfigUnregistration } from '@nocobase/app-server/plugins/config-registration';
+import { pluginConfigIssue } from '../../lib/plugin-config.ts';
 import {
   applyPluginRegistration,
   planPluginRegistration,
@@ -50,6 +52,8 @@ export interface PluginRegisterNoopResult {
   readonly packageName: string;
   readonly checked: readonly string[];
   readonly notChecked: readonly string[];
+  /** Present, with status `partial-success`, when its configuration section still has to be registered by hand. */
+  readonly issues?: readonly PluginCommandIssue[];
 }
 
 /**
@@ -72,7 +76,8 @@ export interface PluginRegisterSkillsSkipped {
 
 /**
  * What a registration did, or with `mode: 'dry-run'` would do. Status `partial-success` when a composition root has to
- * be edited by hand, or when the registration stands but its Skills could not be copied (`issues`).
+ * be edited by hand, or when the registration stands but its configuration section could not be added or its Skills
+ * could not be copied (`issues`).
  */
 export interface PluginRegisterPlanResult {
   readonly mode: 'dry-run' | 'register';
@@ -140,7 +145,7 @@ export default class PluginRegister extends AppCommand {
   static override summary =
     'Install a plugin and wire it into this application.';
   static override description =
-    'Installs a plugin, registers its exported client, server and CLI contributions, and synchronizes its Skills. Use --disabled to preinstall it as a development dependency with its Skills.';
+    'Installs a plugin, registers its exported client, server and CLI contributions and its configuration section, and synchronizes its Skills. Use --disabled to preinstall it as a development dependency with its Skills.';
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %> audit-log',
@@ -293,6 +298,15 @@ export default class PluginRegister extends AppCommand {
         `${packageName} is registered. Run plugin unregister to keep it preinstalled.`,
       );
     }
+    if (flags.disabled)
+      await this.checkConfigUnregistered(
+        appRoot,
+        packageName,
+        // The suggested command has to reach the application this one was pointed at.
+        (flags.dir ?? flags.app ?? flags['workspace-root'])
+          ? ['--dir', appRoot]
+          : [],
+      );
     // Installation can add a dependency, which by itself enables a Skills-only plugin.
     const wasDependency = Object.hasOwn(
       (await readAppPackage(appRoot)).dependencies ?? {},
@@ -357,18 +371,38 @@ export default class PluginRegister extends AppCommand {
     if (!flags.disabled)
       await this.checkRequiredPlugins(appRoot, packageName, manifest);
 
-    const plan = await planPluginRegistration({
-      appRoot,
-      dependencyRange: await this.dependencyRange(appRoot, packageName),
-      enabled: !flags.disabled,
-      packageName,
-      pluginDirectory: installed.directory,
+    let plan: PluginRegistrationPlan;
+    try {
+      plan = await planPluginRegistration({
+        appRoot,
+        dependencyRange: await this.dependencyRange(appRoot, packageName),
+        enabled: !flags.disabled,
+        packageName,
+        pluginDirectory: installed.directory,
+      });
+    } catch (error) {
+      // Nothing was registered, so the dependency the install just added goes as well.
+      await installed.restore?.();
+      throw error;
+    }
+
+    const configIssue = pluginConfigIssue(packageName, {
+      ...(plan.skippedConfig === undefined
+        ? {}
+        : { skipped: plan.skippedConfig }),
+      section: plan.configSection,
+      configFile: plan.configFile,
+      templateText: plan.configTemplateText,
     });
+    const configIssues = configIssue ? [pluginCommandIssue(configIssue)] : [];
 
     // The package manager may have just enabled a Skills-only plugin by adding the dependency.
     if (!plan.changed && !flags.disabled && wasDependency) {
-      this.setStatus('success-noop');
+      this.setStatus(
+        configIssue && !dryRun ? 'partial-success' : 'success-noop',
+      );
       this.log(`${packageName} is already registered.`);
+      if (configIssue) this.warnConfigIssue(configIssue);
       return {
         appRoot,
         packageName,
@@ -377,8 +411,10 @@ export default class PluginRegister extends AppCommand {
           'client/plugins.ts',
           'server/plugins.ts',
           'cli/plugins.ts',
+          ...(plan.configSection === undefined ? [] : ['server/config']),
         ],
         notChecked: ['skills-content', 'runtime-behavior'],
+        ...(configIssues.length ? { issues: configIssues } : {}),
       };
     }
     const skillsPlan = flags['no-skills']
@@ -396,6 +432,7 @@ export default class PluginRegister extends AppCommand {
       // A dry run reports the plan without writing it.
       this.setStatus('success-noop');
       this.log(this.describe(plan, appRoot, true));
+      if (configIssue) this.warnConfigIssue(configIssue);
       return {
         mode: 'dry-run',
         appRoot,
@@ -403,16 +440,22 @@ export default class PluginRegister extends AppCommand {
         plan: pluginPlanForJson(plan),
         skills: skillsPlan ?? skipped,
         commands: installed.commands,
+        ...(configIssues.length ? { issues: configIssues } : {}),
       };
     }
 
     await applyPluginRegistration(appRoot, plan);
     this.log(this.describe(plan, appRoot, false));
+    if (configIssue) {
+      this.warnConfigIssue(configIssue);
+      this.setStatus('partial-success');
+    }
     const registered = {
       mode: 'register',
       appRoot,
       packageName,
       plan: pluginPlanForJson(plan),
+      ...(configIssues.length ? { issues: configIssues } : {}),
     } as const;
 
     if (skillsPlan === undefined) {
@@ -431,8 +474,54 @@ export default class PluginRegister extends AppCommand {
         `${packageName} was registered, but its skills were not copied: ${reason}`,
       );
       this.setStatus('partial-success');
-      return { ...registered, issues: [pluginCommandIssue(error)] };
+      return {
+        ...registered,
+        issues: [...configIssues, pluginCommandIssue(error)],
+      };
     }
+  }
+
+  /**
+   * Refuses to preinstall a plugin whose configuration section is still wired, before anything is installed: left in
+   * place, the section would import a development dependency.
+   */
+  private async checkConfigUnregistered(
+    appRoot: string,
+    packageName: string,
+    location: readonly string[],
+  ): Promise<void> {
+    const { edits, retained } = await planConfigUnregistration(
+      appRoot,
+      packageName,
+    );
+    if (edits.length === 0 && retained.length === 0) return;
+    // `plugin unregister` keeps a declared dependency; without one there is nothing for it to keep.
+    const command =
+      (await declaredDependencyRange(appRoot, packageName)) === undefined
+        ? ['remove', packageName, '--no-install']
+        : ['unregister', packageName];
+    const files = [...edits, ...retained].map((item) => item.path).join(', ');
+    throw new CommandError(
+      `The configuration section of ${packageName} is still registered in ${files}. Nothing was changed.`,
+      {
+        code: 'PLUGIN_CONFIG_STILL_REGISTERED',
+        suggestions: [
+          {
+            message: `Run plugin ${command[0]} to remove it, then run this command again.`,
+            run: {
+              command: 'pnpm',
+              args: ['nocobase', 'plugin', ...command, ...location],
+            },
+          },
+        ],
+      },
+    );
+  }
+
+  /** Says what to register by hand, with the code to add, which a warning's wrapped lines would break up. */
+  private warnConfigIssue(issue: CommandError): void {
+    this.warn(issue.message);
+    for (const { message } of issue.commandSuggestions) this.log(message);
   }
 
   /**
@@ -637,6 +726,27 @@ export default class PluginRegister extends AppCommand {
     }
     if (plan.skippedCliEntry === 'disabled') {
       lines.push('  cli/plugins.ts: skipped, the plugin is disabled');
+    }
+    for (const [file, skipped] of [
+      ['client/plugins.ts', plan.skippedClientEntry],
+      ['server/plugins.ts', plan.skippedServerEntry],
+      ['cli/plugins.ts', plan.skippedCliEntry],
+    ] as const) {
+      if (skipped === 'deprecated')
+        lines.push(`  ${file}: skipped, this plugin's entry is deprecated`);
+    }
+    for (const file of plan.configFiles) {
+      lines.push(`  ${file}: "${plan.configSection}" configuration section`);
+    }
+    if (plan.skippedConfig === 'section-exists') {
+      lines.push(
+        `  server/config: skipped, the application already registers the "${plan.configSection}" configuration section`,
+      );
+    }
+    if (plan.skippedConfig === 'no-template') {
+      lines.push(
+        `  server/config: skipped, this version of the plugin ships no template for its "${plan.configSection}" configuration section; register it as the plugin's README describes`,
+      );
     }
     return lines.join('\n');
   }

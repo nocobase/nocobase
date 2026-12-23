@@ -4,8 +4,10 @@ import accessEnUS from '../../shared/locales/access.en-US.js';
 import notificationsEnUS from '../../shared/locales/notifications.en-US.js';
 import admin from './admin.en-US.js';
 import center from './center.en-US.js';
-import { taskCenterUiEn } from './task-center-ui.js';
-import type { TaskCenterUiLocale } from '../extensions/nocobase-task-center-ui/locales/en-US.js';
+import { todoCenterUi } from './task-center-ui.js';
+import taskCenterUiEnUS, {
+  type TaskCenterUiLocale,
+} from '../extensions/nocobase-task-center-ui/locales/en-US.js';
 
 const delivery = {
   pending: 'Never enabled',
@@ -28,10 +30,16 @@ const enUS: typeof accessEnUS &
     readonly admin: typeof admin;
     readonly timeControl: { readonly hour: string; readonly minute: string };
     /** What the shadcn primitives in `client/components/ui` say. */
-    readonly actions: { readonly close: string };
+    readonly actions: { readonly close: string; readonly done: string };
     readonly status: { readonly loading: string };
   } = {
-  ...taskCenterUiEn,
+  ...todoCenterUi(taskCenterUiEnUS, {
+    label: 'Todo sources',
+    search: 'Search approvals',
+    noMatches: 'No approval matches',
+    subjects: 'Approvals in {{name}}',
+    summary: 'Page {{page}} of {{pages}}, {{total}} approvals',
+  }),
   ...accessEnUS,
   ...notificationsEnUS,
   delivery,
@@ -39,7 +47,7 @@ const enUS: typeof accessEnUS &
   center,
   admin,
   timeControl: { hour: 'Hour', minute: 'Minute' },
-  actions: { close: 'Close' },
+  actions: { close: 'Close', done: 'Done' },
   status: { loading: 'Loading' },
 };
 

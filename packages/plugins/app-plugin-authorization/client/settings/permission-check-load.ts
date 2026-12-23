@@ -16,6 +16,7 @@ import {
 export interface Loaded<T> {
   readonly data: T | undefined;
   readonly error: unknown;
+  readonly loading: boolean;
   readonly retry: () => void;
 }
 
@@ -40,7 +41,13 @@ export function useLoad<T>(load: (() => Promise<T>) | undefined): Loaded<T> {
         if (active) setState({ load, attempt, data });
       },
       (error: unknown) => {
-        if (active) setState({ load, attempt, error: error ?? new Error() });
+        if (active)
+          setState((previous) => ({
+            load,
+            attempt,
+            data: previous?.load === load ? previous.data : undefined,
+            error: error ?? new Error(),
+          }));
       },
     );
     return () => {
@@ -48,11 +55,16 @@ export function useLoad<T>(load: (() => Promise<T>) | undefined): Loaded<T> {
     };
   }, [load, attempt]);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  // Keep previous data for the same `load` while a retry is in flight so refreshing does not unmount the page body.
+  const sameLoad = state && state.load === load ? state : undefined;
   const current =
-    state && state.load === load && state.attempt === attempt
-      ? state
-      : undefined;
-  return { data: current?.data, error: current?.error, retry };
+    sameLoad && sameLoad.attempt === attempt ? sameLoad : undefined;
+  return {
+    data: sameLoad?.data,
+    error: current?.error,
+    loading: Boolean(load) && current === undefined,
+    retry,
+  };
 }
 
 /** The operator names of the filter editor, for a scope's conditions in one line. */

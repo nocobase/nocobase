@@ -5,6 +5,16 @@ function: Schedules
 ```json
 [
   {
+    "key": "schedules.upgrade",
+    "title": "An administrator restarts the application after upgrading Scheduler from 1.x",
+    "expected": "With automatic pruning enabled, the logs list the obsolete rules removed at startup and show no missing-handler errors for them, even when their scheduled time has passed."
+  },
+  {
+    "key": "schedules.upgrade-cleanup-failure",
+    "title": "An administrator starts the application when obsolete schedules cannot be removed",
+    "expected": "The application starts with a cleanup warning and the administrator can open Schedules."
+  },
+  {
     "key": "schedules.maintenance",
     "title": "An administrator checks built-in maintenance tasks in the current language",
     "expected": "API key maintenance and submission receipt cleanup have translated titles and descriptions and offer neither Pause nor Run now. Internal runner and indexing polls are absent.",
@@ -15,6 +25,11 @@ function: Schedules
     "title": "An administrator inspects an automated schedule",
     "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs.",
     "permission": true
+  },
+  {
+    "key": "schedules.switch-language",
+    "title": "An administrator switches the interface language while viewing schedules",
+    "expected": "Without a page reload, task names and descriptions in the task list, the open task, the run history and the open run appear in the new language, and the filters and the open task or run stay as they were."
   },
   {
     "key": "schedules.demo-reset",

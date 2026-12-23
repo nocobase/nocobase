@@ -50,13 +50,13 @@ import { SettingsBack } from './components/settings-back.js';
 import {
   ComposedNavigation,
   SettingsNavigation,
-  SettingsSearch,
 } from './components/settings-navigation.js';
+import { SettingsTop } from './components/settings-top.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   RouteSidebarContent,
   RouteSidebarFooterItems,
-  RouteSidebarPrimaryAction,
+  RouteSidebarTop,
 } from './components/route-sidebar-controls.js';
 import {
   appMenu as defaultAppMenu,
@@ -353,26 +353,23 @@ function AppLayoutShell({
                 workspace={activeSidebarRoute?.id}
                 // Settings keep the way back and the search or the person's identity in view above their menu.
                 top={
-                  inSettings ? (
+                  inPersonalSettings ? (
                     <>
                       <SettingsBack />
-                      {inPersonalSettings ? (
-                        <PersonalSettingsIdentity />
-                      ) : (
-                        <SettingsSearch
-                          value={settingsQuery}
-                          onChange={setSettingsQuery}
-                        />
-                      )}
+                      <PersonalSettingsIdentity />
                     </>
+                  ) : inSettings ? (
+                    <SettingsTop
+                      query={settingsQuery}
+                      onQueryChange={setSettingsQuery}
+                    />
                   ) : activeSidebarRoute ? (
-                    // A route sidebar keeps the way back, then its primary action, above its menu.
-                    <>
-                      <SettingsBack active label={sidebarBackLabel} />
-                      <RouteSidebarPrimaryAction
-                        sidebarRoute={activeSidebarRoute}
-                      />
-                    </>
+                    // A route sidebar keeps the way back and its primary action above its menu.
+                    <RouteSidebarTop
+                      key={activeSidebarRoute.id}
+                      sidebarRoute={activeSidebarRoute}
+                      backLabel={sidebarBackLabel}
+                    />
                   ) : undefined
                 }
                 footer={
@@ -444,7 +441,7 @@ function AppLayoutShell({
                 data-slot='sidebar-inset'
                 className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
               >
-                <LayoutHeader className='sticky top-0 z-40 justify-between'>
+                <LayoutHeader className='sticky top-0 z-40 justify-between gap-2'>
                   <div className='flex min-w-0 items-center gap-3'>
                     <AppSidebarToggle />
                     <div className='h-5 w-px shrink-0 bg-border' />

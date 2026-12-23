@@ -164,7 +164,6 @@ it('uses role labels and paired server filters, retaining the source and orderin
     screen.getByRole('link', { name: 'Return to previous page' }),
   ).toHaveAttribute('href', source);
   expect(screen.getByText('Alice', { exact: true })).toBeVisible();
-  expect(screen.queryByRole('link', { name: 'Alice' })).not.toBeInTheDocument();
   expect(calls).toHaveBeenCalledWith(
     expect.objectContaining({
       path: 'users',

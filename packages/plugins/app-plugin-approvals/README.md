@@ -13,17 +13,20 @@ Register the commercial extension alongside this plugin on both sides for the de
 ## What it provides so far
 
 - **Tables**: all tables use the `approvalFlow` prefix on the default connection. Documents store their JSON data in `approvalFlowDocuments`. An optional `refKey` identifies a related business record.
-- **Permissions** (`shared/access.ts`): the businesses `approvalFlows.flows` (`view`, `manage`, `configure`) and `approvalFlows.documents` (`view`, `manage`), each an authorization resource. `approvalFlows.documents/manage` is the one administrator permission: its holders terminate running or returned approvals and take the `admin` role of registered approval actions, while transferring tasks belongs to the commercial extension, which also adds its own actions to both businesses. Each business also answers grants made on the former `approvalFlows` resource type. The approval center at `/approvals` needs no page grant: every signed-in person opens it and sees only their own approvals and tasks, and the plugin adds no grant to the built-in member set. Approval management at `/settings/approvals` shows to whoever holds `approvalFlows.documents/view` or `approvalFlows.flows/view` and opens the tab they may view: its flows tab (`/settings/approvals/flows`) and the designer need the second, its items tab (`/settings/approvals/items`) needs the first. The role editor's System settings row for it lists both approval resources. The person pickers come from the users plugin, but in the designer their Users with a role condition lists the roles from `GET /api/approvalFlows/options`, so an approval manager needs neither Users · View users nor the Roles and permissions settings to choose roles.
+- **Permissions** (`shared/access.ts`): the businesses `approvalFlows.flows` (`view`, `manage`, `configure`) and `approvalFlows.documents` (`view`, `manage`), each an authorization resource on the `settings` surface, so an agent that follows its person’s business permissions never takes them and has to be given them by name. `approvalFlows.documents/manage` is the one administrator permission: its holders terminate running or returned approvals and take the `admin` role of registered approval actions, while transferring tasks belongs to the commercial extension, which also adds its own actions to both businesses. Each business also answers grants made on the former `approvalFlows` resource type. The approval center at `/approvals` needs no page grant: every signed-in person opens it and sees only their own approvals and tasks, and the plugin adds no grant to the built-in member set. Approval management at `/settings/approvals` shows to whoever holds the page grant `page:settings.approvals/access` (`SETTINGS_APPROVALS_PAGE_ID`, and the whole check as `SETTINGS_APPROVALS_PAGE`, both exported from `/server` and `/client` for an application’s seed) and opens the first tab they may view: its flows tab (`/settings/approvals/flows`) and the designer also need `approvalFlows.flows/view`, its items tab (`/settings/approvals/items`) also needs `approvalFlows.documents/view`, and an extension's tab follows; with none of them the page says which permission is missing. The role editor lists the page and both approval resources under System settings only, and opening the page turns on `approvalFlows.flows/view` when neither view is on yet; turning on an action only offers to open the page. The migration `202612230001_approval_settings_page_access` gives the page to roles that held either view, or the handover action, before it existed, and moves grants stored under the former type to the current one, which the role editor matches; API keys and agents never hold pages. The person pickers come from the users plugin, but in the designer their Users with a role condition lists the roles from `GET /api/approvalFlows/options`, so an approval manager needs neither Users · View users nor the Roles and permissions settings to choose roles.
 - **Approval center** (`/approvals/pending`, `/approvals/mine`, `/approvals/done`, `/approvals/cc`, `/approvals/new`, `/approvals/<id>`): `/approvals` declares its own route sidebar (`route.sidebar`), so on every center page, a document's included, the shell shows Back, Start an approval, the lists Waiting for me, Started by me, Handled by me and Copied to me under the Approvals heading with their pending and unread counts, and Approval management in the footer for people who may view it. The center appears in the main menu by default with its pending badge (`hide('@nocobase/app-plugin-approvals:approvals')` in `appMenu` hides it); the header button (`approval-flows-todo`) is registered as optional (`headerAction('approval-flows-todo')` in `client/config/header-menu.ts` adds it) and counts pending tasks plus any vacant seats an extension reports (`delegatedVacant`). Each list shows its title over one toolbar row: the All approvals filter, which searches the approvals of the list (`GET /approvalFlows/tasks/groups`) and shows counts only where the server gives them (waiting and unread), and the search by title or number. Copies have All, Unread and Read tabs; Started by me has All, In progress, Drafts and Finished. The source is the path, and the approval (`approval`) and the status tab (`status`) are query parameters; the search stays on the page, so typing changes neither the URL nor the history. A document opened from a list keeps that list selected in the sidebar, a draft's form included. In a shell without the route sidebar, or where `sidebarMenus` turns it off, the list pages link the boxes and offer Start an approval themselves. Cards come from the UI Library's `task-center-ui` block, copied into `client/extensions/nocobase-task-center-ui/` with local changes. It needs no Task Center plugin.
 - **Extending the center**: `ApprovalTaskBoxView` renders one box's filters and list without a page title, for an extension's page such as delegated tasks; it changes only its own query parameters, can hide the approval filter (`showFlowFilter: false`, then it neither reads nor writes `approval`) and passes `selectionRouteId` and `breadcrumbLabel` to the documents it opens, which keep them for Next item. `useTaskCounts` and `COUNTS_QUERY_KEY` share the counts' polling and refresh, and `CENTER_PATH`, `CENTER_ROUTE_ID`, `tasksPath`, `startPath` and `documentPagePath` name the center's pages. `ApprovalInboxOutlet` still renders the lists for ejected pages; `ApprovalClientSlots.centerNavItems` is deprecated in favor of pages under the center's route.
 - **Copied to me**. Only the recipient can mark a copy as read or unread, from its card or the document, even after a return or final decision. Opening a link leaves all copies unchanged. Upgrade the server and any ejected markRead route before the client. Older clients can still omit `read` to mark a copy read. New clients hide the controls when the response lacks copy metadata. No data migration is needed.
 - **Configuration**: the `approvals` section of `config.yml`, checked at startup.
 - **Definition files** (`shared/schemas/`, `shared/definition/`): the schemas of `approval.json`, `flow.json`, `permissions.json`, optional `notifications.json` and `env.json`, the node types' `configSchema` with their `x-env` environment values, and the condition language of a branch's `when` (`shared/expressions.ts`).
 - **`nocobase approvals check [dir]`**: checks structure and semantics in one approval directory, or on each approval in the approvals directory. With the application it also checks roles and applicant fields. `--offline` checks form fields against `model.json`, `--env prod` checks `env.prod.json` for missing people without importing, `--json` prints the problems. Errors exit with code 1, warnings alone with 0.
-- **Assignees** can be set with `nocobase approvals versions env set <key> <no> --file <json>` in either edition in development. The version must be unfrozen. Only Pro changes definitions, through the designer, agents or `push`; the `flows/manage` permission decides who may.
-- **Local review** follows the [repository workflow](skills/nocobase-app-plugin-approvals/references/repository.md). Use `approvals options` and `people` for roles and people. List revisions with `versions list <key>`, assign people with `versions env set <key> <no> --file <json>`, and with Pro simulate with `simulate <key> <no> --file <json>` and compare with `diff <key> <no> [--against <base-no> | --dir <directory>]`. Online checks can deliver candidates. Use `check <directory> --version <no>` to validate against stored people without delivery. Both offline and online checks compile step pages.
-- **Pro** `nocobase approvals pull / status / push <key>`**: select a version with `pull --version <no>` or `pull --current`. Use `--bind` to keep files already in the directory. Subsequent commands use the same bound version. In development, `push --as version` imports approval directories as candidates for an administrator to enable with **Use this version**.
-- **`nocobase approvals test [dir]`**: runs the JSON test cases under each approval's `tests/`, each on a throwaway SQLite database with the test people of `tests/fixtures/people.json`, without the application. A failed case or an error in the test files exits with code 1; `--only <id>` and `--tag <tag>` select cases. Online, `approvals test run / get / cancel` run the same cases on the selected version or the current version.
+- **Local review** follows the [repository workflow](skills/nocobase-app-plugin-approvals/references/repository.md). Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
+- **Remote management**. In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people. A publisher can confirm `approvals versions enable <key> <no> --revision <revision>` after review. It calls `POST /api/approvalFlows/:key/versions/:versionNo/enable` and opens submissions by default. To keep a closed flow closed, pass `--no-enable-flow`. This preserves the current submission setting even if it is already open.
+
+To change submissions after enabling a version, run `approvals get <key> --json` again. Use `result.data.settingsRevision` as `revision` and `result.data.currentVersion.id` as `currentVersionId` in `settings.json`, for example `{"revision":1,"currentVersionId":"4","enabled":false}`. Run `approvals settings update <key> --file settings.json`. The version's own `revision` is for version changes. On `SETTINGS_CHANGED`, reload the overview and review the changes before retrying.
+
+- **Pro** `nocobase approvals pull / status / push <key>`**: select a version with `pull --version <no>` or `pull --current`. Use `--bind` to keep files already in the directory. Subsequent commands use the same bound version. In development, `push --as version` imports approval directories as candidates that an administrator puts into use with **Use this version**.
+- **`nocobase approvals test [dir]`**: runs the JSON test cases under each approval's `tests/`, each on a throwaway SQLite database with the test people of `tests/fixtures/people.json`, without the application. A failed case or an error in the test files exits with code 1; `--only <id>` and `--tag <tag>` select cases. Online in Pro, `approvals test run / get / cancel` run the same cases on the selected version or the current version.
 - **`nocobase approvals build`**: registered as an `afterServerBuild` command. Checks every approval offline, fails the build on an error, then copies `approvals/` into `dist/approvals/` with a `manifest.json` of each content hash and the commit, which the import at startup records as the version's origin.
 
 Set the application default title and body for each of the eight events and each language in System settings → Notifications → Notification kinds. Each subsequent send reads those defaults, including sends for in-flight documents. Store approval-wide notification overrides in `notifications.json` under `events`. Approve, handle and CC nodes carry their own optional `notifications` in `flow.json`, including inside branches. Renaming or moving the node preserves its locale keys. Check the permission columns, `env.nodes`, `env.scopes` and step filenames separately after a rename.
@@ -32,23 +35,23 @@ In its server provider’s boot phase, an extension may register its own kind wi
 
 ## Delivering approvals from Git
 
-In an application with the package installed, run `pnpm nocobase plugin register approvals`, then verify the package is in `dependencies` and registered in `server/plugins.ts`, `client/plugins.ts` and `cli/plugins.ts`. The CLI registration adds the build command. Without it a build can succeed while omitting the approvals.
+In an application with the package installed, run `pnpm nocobase plugin register approvals`, then verify the package is in `dependencies` and registered in `server/plugins.ts`, `client/plugins.ts` and `cli/plugins.ts`, and its configuration section in `server/config/index.ts`. The CLI registration adds the build command. Without it a build can succeed while omitting the approvals.
 
 Keep each approval in `approvals/<key>/`. Check the directory with `pnpm nocobase approvals check approvals/<key> --offline`, repeat without `--offline` against the development database and run `pnpm nocobase approvals test approvals/<key>`. Commit the reviewed files and follow [Verify a Git delivery](skills/nocobase-app-plugin-approvals/references/delivery.md). Run `sh .agents/skills/nocobase-app-plugin-approvals/scripts/verify-build.sh` from the clean checkout to build and verify the extracted archive with `approvals verify`. Deploy only the archive produced by a successful build. A failed check can leave partial output and an older archive on disk. Compare the Git SHA and the definition hash in `dist/approvals/manifest.json` with `origin.commit` and `hash` in `approvals versions list <key> --json`. Without Git metadata the commit is omitted. Uncommitted edits do not change the recorded SHA.
 
 Imports and online editing coexist in every environment: with Pro, permissions decide who may change definitions online. Set `APPROVALS_ENV_FILE` (or `approvals.env.file`) on every non-development target, even without a matching file. For example, `APPROVALS_ENV_FILE=test` selects only `env.test.json`. The build includes all environment files. Leaving the selector unset reads `env.json` and can assign a real account with the same username as a test user. Keep real personnel out of Git. Check `unknownUsers` and `missing` in the import log and confirm the IDs in `approvals versions get <key> <no> --json`.
 
-With no selector, the default is `env.json`. A missing named file supplies no people and never falls back to the default. Check same-name accounts by username and target ID using `approvals people`. Investigate skipped names in `unknownUsers` even if another person fills the slot. Each entry in `missing` needs a local assignment before the version is enabled.
+With no selector, the default is `env.json`. A missing named file supplies no people and never falls back to the default. Check same-name accounts by username and target ID using `approvals people list`. Investigate skipped names in `unknownUsers` even if another person fills the slot. Each entry in `missing` needs a local assignment before the version can be used.
 
-After a pull, review each environment file separately. For applicant-only CC, remove `nodes.cc.users` when `cc.to` no longer contains `users`. If the joint review now uses the finance role, remove `scopes.joint` after confirming the change. Follow the file and field in each `ENV_UNUSED` warning. Unused entries have no effect on review, delivery or dispatch. Recheck them before restoring a condition. An empty list with a required `users` condition blocks enabling the version.
+After a pull, review each environment file separately. For applicant-only CC, remove `nodes.cc.users` when `cc.to` no longer contains `users`. If the joint review now uses the finance role, remove `scopes.joint` after confirming the change. Follow the file and field in each `ENV_UNUSED` warning. Unused entries have no effect on review, delivery or dispatch. Recheck them before restoring a condition. An empty list with a required `users` condition blocks **Use this version**.
 
 Startup import checks all approvals for changes. `import.only` (`APPROVALS_IMPORT_ONLY`) is deprecated. Its values `new` and `all` still affect the reported environment mode but no longer limit imports. Directory and ZIP imports and `push --as version` also offer independent candidates. A repeated startup never recreates a deleted candidate. To restore it, explicitly import the package or deliver a different definition or resolved assignment. Changing the commit or tests alone has no effect.
 
-In **Version history**, expand **Git deliveries** to see the source, time, commit or ZIP name when available, version number and result of each import. Consecutive startups with the same delivery and skip result share one entry. A skip explains whether the package matches the current version, reuses a candidate, is unchanged or failed validation. Deleting the candidate preserves this record. Choose **Compare with current** to see the changes that enabling it would undo. Existing assignments take priority for matching slots. Check removed nodes and fill any remaining gaps before choosing **Use this version**.
+In **Version history**, expand **Git deliveries** to see the source, time, commit or ZIP name when available, version number and result of each import. Consecutive startups with the same delivery and skip result share one entry. A skip explains whether the package matches the current version, reuses a candidate, is unchanged or failed validation. Deleting the candidate preserves this record. Choose **Compare with current** to see the changes that using it would undo. Existing assignments take priority for matching slots. Check removed nodes and fill any remaining gaps before choosing **Use this version**.
 
-A new approval starts with V1 current and submissions closed. Review the changes, requested data access and latest online tests in the designer before enabling it. Enabling the selected version makes it current. Leave the submission checkbox clear to keep a disabled flow closed. Failed or missing tests trigger a warning and the version history records the reviewed result. In-flight documents keep their original version.
+A new approval starts with V1 current and submissions closed. Review the changes, requested data access and latest online tests in the designer before enabling the approval. **Use this version** makes the selected version current. Leave the submission checkbox clear to keep a disabled flow closed. Failed or missing tests trigger a warning and the version history records the reviewed result. In-flight documents keep their original version.
 
-- Every delivery, at startup, from a directory or ZIP import, or from an online local check or `push --as version`, creates or reuses a candidate for human review; none becomes current by itself. Check directory and ZIP import differences for online changes an older package could undo. An administrator enables a candidate with **Use this version** and opens submissions in approval management. Agents leave this to a person in the designer.
+- Every delivery, at startup, from a directory or ZIP import, or from Pro `push --as version`, creates or reuses a candidate for human review; none becomes current by itself. Check directory and ZIP import differences for online changes an older package could undo. An administrator puts a candidate into use with **Use this version** and opens submissions in approval management. Agents leave this to a person in the designer.
 - Startup tracks the definition and the selected environment file's resolved assignments separately from local edits. Explicit imports leave the startup fingerprint intact. Restarting the same build preserves a manually selected ZIP, online changes and rollbacks. Tests alone never change the definition hash. A changed file can fill empty slots without replacing existing assignments. If the current definition differs from Git, a change to the delivered assignments can deliver the Git definition again.
 - A package that cannot be read or imported is logged by key. Its current version stays in place and startup continues with the remaining packages. Explicit imports still report failures to their caller.
 
@@ -58,9 +61,11 @@ See the [community contract](docs/edition-split.md) and [kernel specification](d
 
 Community supports import, read-only version history, deletion of unused noncurrent versions and deletion of flows without requests. If the flow directory remains in Git, the next startup imports it again. Remove it from the deployed source to keep the flow deleted. Administrators with `approvalFlows.documents/manage` can terminate requests and run registered administrator actions.
 
-The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills, expose online approval commands or grant agents approval actions.
+The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills.
 
-Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment. Both editions reject unregistered selection types.
+An agent can be given the approval permissions like any other business action. Each operation that needs one — reading flows and documents, looking people up, enabling versions, opening and closing submissions, assigning people, deleting flows and versions, terminating requests — then works for it, online and as an `approvals` command of the application's command line, when both the agent was given the permission (with the `view` it requires) and the person it works for holds it. These are System settings permissions, so an agent that follows its person's business permissions takes none of them; select them by name. Starting, approving and the other things a person does in their own name need no permission, so they stay closed to agents, as do registered actions (`executeAction`). An extension's own rules (`routeMetadata`, `requestScope`) take precedence.
+
+Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment, or conditions other plugins register, such as Department's `department.leaders` with `{ from: 'subject', up: 0 }` for the applicant's own leaders. Conditions relative to the applicant resolve when the step is reached; the activity then shows how the people were found, to the applicant and to people who manage approvals. Both editions reject unregistered selection types.
 
 ## Custom actions
 
@@ -72,7 +77,7 @@ Auditing is off by default. With an `audit.transports` destination in `config.ym
 
 A handover moves at most the oldest 200 open tasks at a time: the dialog then previews the rest, totals them by kind and repeats until nothing is left. Copies never move with a handover.
 
-The user and administrator guides are in the NocoBase documentation under [Approvals](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/): [Start and handle approvals](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/participate/), [Manage approval requests](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/manage/), [Custom form pages](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/form-pages/), [Deployment and operations](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/operations/) and the [FAQ](https://docs.nocobase.com/core/using-plugins/collaboration/approvals/faq/).
+The user and administrator guides are in the NocoBase documentation under [Approvals](https://docs.nocobase.com/manual/foundation/approvals/overview/): [Start and handle approvals](https://docs.nocobase.com/manual/foundation/approvals/participate/), [Manage approval requests](https://docs.nocobase.com/manual/foundation/approvals/manage/) and the [FAQ](https://docs.nocobase.com/manual/foundation/approvals/faq/). The developer reference covers [approval files](https://docs.nocobase.com/core/using-plugins/approvals/files/), [hooks and notification events](https://docs.nocobase.com/core/using-plugins/approvals/hooks/), [approval actions](https://docs.nocobase.com/core/using-plugins/approvals/actions/), [custom form pages](https://docs.nocobase.com/core/using-plugins/approvals/form-pages/) and the [command line and configuration](https://docs.nocobase.com/core/using-plugins/approvals/cli/).
 
 ## Configuration
 
@@ -89,25 +94,17 @@ approvals:
   #   packages: [dayjs, react-number-format] # npm packages step pages may import, installed in the application's dependencies
 ```
 
-Register the section in the application's `server/config/index.ts` so `pnpm nocobase config check` knows it, `pnpm nocobase config set approvals.<item>=<value>` writes it and `pnpm nocobase config variables` lists the `APPROVALS_*` variables. Without it those commands report `approvals` as a section nothing reads, although the plugin reads it:
-
-```ts
-import { defineApprovalsConfig } from '@nocobase/app-plugin-approvals/server';
-
-const approvals: ReturnType<typeof defineApprovalsConfig> =
-  defineApprovalsConfig();
-// Add `approvals: ReturnType<typeof approvals>` to the type of defaultAppConfigs and `approvals` to its sections.
-```
+`pnpm nocobase plugin register approvals` registers the section: it creates `server/config/approvals.ts` and adds `approvals` to `server/config/index.ts`. Run it again in an application that registered the plugin without the section. `pnpm nocobase config check` then knows it, `pnpm nocobase config set approvals.<item>=<value>` writes it and `pnpm nocobase config variables` lists the `APPROVALS_*` variables. Without it those commands report `approvals` as a section nothing reads, although the plugin reads it.
 
 `config check` and `config set` then refuse any value that would stop the application from starting, reading the `APPROVALS_*` variables the same way, with their types listed by `config variables`. An `APPROVALS_*` variable that is set but empty or blank is refused rather than replacing the item in `config.yml` or falling back to the default, which could quietly select `env.json` instead of the production people file or turn a disabled import back on. Remove the variable to use `config.yml`, or give it a value. The application refuses to start either way. The offline commands check it only once the section is registered: then `config check` fails and `config set` refuses every write until the variable is removed or filled. Without the registration those commands know neither the section nor its variables, so `config check` only warns that nothing reads `approvals` and `config set` writes without checking it; register the section in every application that uses the plugin.
 
-Treat `flows/manage` as system administrator access: it covers creating, designing and importing approvals, writing their code, running tests and enabling versions, and the role editor marks it high risk. The holder, or an Agent acting for them, can import code that runs inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, including records the acting user cannot access. Grant this permission only to system administrators. Imported code runs in a sandbox without server access. Review the inferred changes to tables and operations before enabling a version.
+Treat `flows/manage` as system administrator access: it covers creating, designing and importing approvals, writing their code, running tests and choosing which version to use, and the role editor marks it high risk. The holder, or an Agent acting for them, can import code that runs inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, including records the acting user cannot access. Grant this permission only to system administrators. Imported code runs in a sandbox without server access. Review the inferred changes to tables and operations before using a version.
 
-When the current version is enabled and still editable, an Agent must ask whether to copy it, have the publisher switch versions, or have the publisher disable the flow. Only people can switch or enable versions.
+When the approval is enabled and its current version is still editable, an Agent must ask whether to copy it, have the publisher switch versions, or have the publisher disable the flow. An Agent can switch versions or enable the approval itself only when it was given `flows/manage` by name and the person it works for holds it.
 
 Importing form fields from a business collection lists only collections a developer registered on the server (migrations or collection definitions), excluding the approval's own tables and system collections such as users and files, and only when the person importing holds `read` on the collection's data, for every record or with a record scope. Neither can be granted from approval management: grant the data permission to the role where the application manages data permissions.
 
-An approval may have several editable database versions. Enable one for new submissions. Its first successful formal run freezes its files and local people, including in test environments. Simulations keep the version editable. Even where definitions change only by import, as in Community, someone with configure permission can assign people on a candidate, directly or through an authorized agent. To replace an assignee on a frozen version, copy the version, change the people on the copy, and have a publisher enable it for new submissions.
+An approval may have several editable database versions. Choose one for new submissions with **Use this version**. After its first successful formal run, including in test environments, the version shows **Used** and its files and local people can no longer be changed. Simulations keep the version editable. Even where definitions change only by import, as in Community, someone with configure permission can assign people on a candidate, directly or through an authorized agent. To replace an assignee on a used version in Pro, copy the version, change the people on the copy, and have a publisher choose **Use this version** on it. In Community, change the approval in the application repository, deliver it again and assign people on the new candidate.
 
 For Pro sync, register both `@nocobase/app-plugin-approvals/cli` and the commercial CLI plugin in the application’s `cli/plugins.ts`. Bind a source directory with `pnpm nocobase approvals pull <key> --version <no> --dir <path>`. For an existing Git checkout add `--bind` to the initial pull to record the remote baseline while keeping local files. Use `status` and `push` with that key and directory to inspect or update the bound version. A new current version leaves the binding in place. Back up local edits and review any drift warnings. Pull the selected version into a fresh directory for comparison, merge the files and use `pull <key> --version <no> --bind` to rebind to the new version without replacing your work. A push keeps the target environment’s personnel configuration. Changed deliveries await review. The approvals directory defaults to `approvals/` beside the application's `database/` directory, so `dist/approvals/` in a dist deployment. `APPROVALS_IMPORT`, `APPROVALS_DIR`, `APPROVALS_ENV_FILE` and `APPROVALS_UI_PACKAGES` (comma-separated) override the items. `ui.packages` adds to `lucide-react`, which pages may always import: each package is compiled into the pages that import it, resolved from the application root, so the application installs it in its `dependencies` (a deployment installs no `devDependencies`); a listed package that is not installed is a warning, and a page importing a package that is not listed fails the version check with `UI_IMPORT`. An invalid value stops the application; items that do not take effect, and the removed `draft`, `activateOnSave`, `editable` and `import.activate`, are logged.
 
@@ -115,9 +112,9 @@ For Pro sync, register both `@nocobase/app-plugin-approvals/cli` and the commerc
 
 Community builds use TypeScript 6 from the application's development tools to check repository hooks against functions registered during provider registration. Keep development dependencies installed for development and builds. Rebuild the application after changing a function signature. The deployment manifest carries the checked scripts and access information. Import saves them with each version, separately from the original package files. Community servers run the scripts in QuickJS without TypeScript.
 
-Running historical versions continue to work. On first use the server caches their executable script in the database. To enable a version without a matching build record, restore its sources in the repository, rebuild and deploy. The same delivery refreshes matching versions without changing their source or revision.
+Running historical versions continue to work. On first use the server caches their executable script in the database. To use a version without a matching build record, restore its sources in the repository, rebuild and deploy. The same delivery refreshes matching versions without changing their source or revision.
 
-Online editing extensions must provide their own `typescript6` dependency and call `registerTypeScript(ts)` from `@nocobase/app-plugin-approvals/server/spi` with the TypeScript default export during provider registration and in standalone CLI or simulation processes. When the compiler is available, enabling a version rechecks the current types.
+Online editing extensions must provide their own `typescript6` dependency and call `registerTypeScript(ts)` from `@nocobase/app-plugin-approvals/server/spi` with the TypeScript default export during provider registration and in standalone CLI or simulation processes. When the compiler is available, **Use this version** rechecks the current types.
 
 ## Verification
 
@@ -126,4 +123,108 @@ pnpm --filter @nocobase/app-plugin-approvals lint
 pnpm --filter @nocobase/app-plugin-approvals typecheck
 pnpm --filter @nocobase/app-plugin-approvals test
 pnpm --filter @nocobase/app-plugin-approvals build
+```
+
+## Register a plugin step
+
+Register the same type on the server and client before importing an approval. The server owns execution. The client supplies labels and components. Keep both registrations available for the lifetime of versions that use them.
+
+A plugin step uses the normal key, name and description fields. Put its settings in `config`. Do not create an assignee column in `permissions.json` or an entry in `env.nodes` for it.
+
+```json
+{
+  "type": "verification",
+  "key": "vendor",
+  "name": "Verify vendor",
+  "config": "Procurement"
+}
+```
+
+### Server
+
+Resolve the tokens from `@nocobase/app-plugin-approvals/server/tokens` in the plugin's provider after Approvals has registered its services. Register once per application. Use the same registry in any isolated validator or simulation that loads these definitions.
+
+```ts
+const registry = app.container.resolve(approvalExtensionsToken);
+registry.nodeTypes.set('verification', {
+  type: 'verification',
+  schema: { type: 'string', minLength: 1 },
+  outcomes: ['verified', 'unconfirmed'],
+  compile: (team) => String(team).trim(),
+  async preview(team) {
+    return { description: String(team), outcome: 'verified' };
+  },
+  async enter({ db, nodeRun, compiled, afterCommit }) {
+    await saveVerification(db, String(nodeRun.id), compiled);
+    afterCommit(() => notifyTeam(String(nodeRun.id)));
+    return { kind: 'wait' };
+  },
+  async leave({ db, nodeRun }, reason) {
+    await closeVerification(db, String(nodeRun.id), reason);
+  },
+  async view(run, viewer) {
+    return visibleVerification(String(run.id), viewer.id);
+  },
+});
+
+const { kernel } = app.container.resolve(approvalEngineToken);
+await kernel.resumeNode({
+  nodeRunId,
+  requestId,
+  result: { kind: 'complete', outcome: 'verified' },
+});
+```
+
+The example's persistence, notification and visibility functions belong to the plugin. Validate `config` with JSON Schema and optionally return definition problems from `check(config, context)` using `context.path`. Compilation is synchronous and cached. Keep preview read-only. Its outcome defaults to the first declared outcome. A following branch can use `steps.vendor.outcome == "verified"`. Optional completion `values` are stored in `run.ext.values`. Return only data authorized for the viewer from `view`. The client receives it as `node.pluginView`.
+
+Use the supplied transaction connection for all writes in `enter` and `leave`. Schedule external work with `afterCommit` or persist an outbox entry. Return a final result directly from `enter` for synchronous work. A waiting step accepts a final result in a separate transaction through `resumeNode`. Reuse the request ID on retries. Completion continues the flow, `{ kind: 'reject', comment }` rejects the document and `{ kind: 'return', comment }` returns it to the applicant. These results call `leave` with `completed`. Withdrawal and termination call it with `cancelled`. A withdrawn document goes back to its applicant, who changes and resubmits it as a new round or cancels it, so end hooks run only when it is canceled, not when it is withdrawn. Later callbacks for closed nodes have no effect. A missing type prevents activation. A running document stops when it reaches the missing type and displays the reason. If the plugin was absent at entry, reinstalling it preserves the pause. The engine never called `enter`, so it skips `leave` and ignores `resumeNode` for that attempt. After restoring the plugin, withdraw the paused request and resubmit it, or terminate it. A step that already entered and was waiting before removal can still receive its normal callback after reinstallation.
+
+### Start or terminate a document
+
+Only trusted server code can call these methods. Authenticate and authorize the initiating operation in the caller. Use a stable request ID per operation and a source label safe to display in activity.
+
+```ts
+const { documentId } = await kernel.startDocument({
+  key: 'equipment',
+  applicantId,
+  requestId,
+  submit: false,
+  values: { item: 'Laptop' },
+  source: 'Procurement',
+});
+await kernel.terminateDocument({
+  documentId: runningId,
+  requestId: stopId,
+  reason: 'Order canceled',
+  source: 'Procurement',
+});
+```
+
+Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
+
+### Client
+
+Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. Translate the strings in the contributing plugin.
+
+```tsx
+const verification: ApprovalClientNodeType = {
+  type: 'verification',
+  icon: BadgeCheck,
+  name: 'Vendor verification',
+  description: 'Confirm vendor eligibility',
+  defaultConfig: () => 'Procurement',
+  summary: (team) => String(team),
+  tags: () => ['External check'],
+  Settings: ({ config, readOnly, onChange }) => (
+    <input
+      aria-label='Team'
+      value={String(config)}
+      readOnly={readOnly}
+      onChange={(e) => onChange?.(e.target.value)}
+    />
+  ),
+  activity: (event) => String(event.data.outcome ?? 'Verification requested'),
+  step: (node) =>
+    String(node.pluginView ?? node.description ?? 'Vendor verification'),
+};
 ```

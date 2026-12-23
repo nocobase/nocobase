@@ -1056,6 +1056,44 @@ describe('role permission workspace', () => {
     expect(users.unlinked).toEqual(['resource:fixture.personalKeys']);
   });
 
+  it('lists a business object under Business operations only, even when a settings page checks it', () => {
+    const contracts = {
+      resource: { type: 'composite', id: 'contracts' },
+      action: 'view',
+    };
+    const archive = defineSystemSettingsRoutes([
+      {
+        parent: SYSTEM_SETTINGS_CATEGORIES.system,
+        name: 'fixtureArchive',
+        path: '/archive',
+        auth: 'required',
+        authz: {
+          resource: { type: 'page', id: 'fixture-archive' },
+          action: 'access',
+        },
+        navigation: { title: 'Fixture archive' },
+        componentLoader: async () => ({ default: () => null }),
+        children: [
+          {
+            name: 'fixtureArchiveList',
+            path: 'list',
+            authz: contracts,
+            componentLoader: async () => ({ default: () => null }),
+          },
+        ],
+      },
+    ]);
+    const ws = menuWorkspace(undefined, [archive]);
+    expect(ws.objects.map((object) => object.id)).toContain(
+      'composite:contracts',
+    );
+    expect(
+      ws.settings
+        .find((item) => item.label === 'Fixture archive')
+        ?.objects.map((object) => object.id),
+    ).toEqual(['page:fixture-archive']);
+  });
+
   it('stores what the editor shows and keeps what it does not', async () => {
     const { workspace: ws } = await workspace();
     const unrelated: PermissionGrant = {

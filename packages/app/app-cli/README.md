@@ -137,6 +137,10 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 `plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
+A plugin that declares a configuration section in `nocobase.appConfig`, `{ "namespace": "mail", "configFile": "server/config/mail.ts" }`, ships the file at `templates/server/config/mail.ts`. `plugin register` copies it unless the application has that file, and adds the section to the `defaultAppConfigs({ ... })` map of `server/config/index.ts`, also for a plugin registered earlier without it. When that file is missing or in a form it cannot edit, the plugin is registered all the same and the command ends as `partial-success` with a `PLUGIN_CONFIG_NOT_REGISTERED` issue that holds the code to add.
+
+`plugin unregister` and `plugin remove` take both back out. They delete the file only while it equals the plugin's template apart from formatting, or only passes on the plugin's factory, and nothing else in the application uses it. Otherwise nothing changes and the command fails with `PLUGIN_STILL_REFERENCED`, naming the file to review and delete before running it again.
+
 The first registration of a plugin marked `nocobase.pluginPolicy: "deprecated"` requires `--allow-deprecated`, including with `--disabled`. The CLI checks the installed manifest before editing the registration lists or copying Skills. On rejection the CLI restores the application manifest and lockfile so a later Skills sync skips the rejected dependency. A plugin already in `devDependencies` stays preinstalled and still requires the flag to enable it. Existing registrations can be repeated or updated without the flag.
 
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
@@ -167,7 +171,7 @@ The command generates `client/overrides/index.ts` and `server/overrides/index.ts
 
 `package remove` uninstalls a directly declared package with the application's package manager and removes the Skills it synchronized; for a plugin it runs the whole `plugin remove` flow. `--dry-run` prints the plan without changing anything.
 
-`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` reads the static registration surface only; it is not a substitute for running, testing or building the application.
+`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` also reports where the plugin comes from in `plugin.source`: `custom` for the application's own source, `official`, `third-party`, or `unknown` in a deployment built before `pnpm build` recorded it. It reads the static registration surface only; it is not a substitute for running, testing or building the application.
 
 ## Application commands
 

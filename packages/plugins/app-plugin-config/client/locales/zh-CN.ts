@@ -61,9 +61,9 @@ const zhCN: ConfigClientResource = {
       watermarkNone: '留空：不显示水印',
       watermarkHide: '不显示水印',
       fallbacks: {
-        dark: '未设置（默认使用浅色 Logo）',
-        mark: '未设置（默认使用浅色 Logo）',
-        markDark: '未设置（默认使用浅色折叠图标）',
+        dark: '默认使用浅色 Logo',
+        mark: '默认使用浅色 Logo',
+        markDark: '默认使用浅色折叠图标',
       },
       image: {
         upload: '上传',

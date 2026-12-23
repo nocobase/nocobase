@@ -224,3 +224,24 @@ test(`default declares server runtime packages in dependencies only`, () => {
     );
   }
 });
+
+test(`default keeps the homepage lines the commercial templates rewrite`, () => {
+  // The Pro repository's `scripts/home-capabilities.mjs` replaces these two passages verbatim to place its own cards
+  // between the open-source ones; any other change to them breaks composing the commercial templates.
+  const source = readFileSync(
+    path.join(directory, 'client/pages/home/capabilities.ts'),
+    'utf8',
+  );
+  assert.ok(
+    source.includes(
+      '  readonly copy?: Readonly<Record<string, CapabilityCopy>>;\n}',
+    ),
+    'Capability ends with its copy field',
+  );
+  assert.ok(
+    source.includes(
+      'export const CAPABILITIES: readonly Capability[] = [\n  ...OPEN_SOURCE_CAPABILITIES,\n  ...EDITION_CAPABILITIES,\n];',
+    ),
+    'CAPABILITIES lists the open-source cards, then the edition ones',
+  );
+});

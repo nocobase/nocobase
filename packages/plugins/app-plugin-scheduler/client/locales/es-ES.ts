@@ -13,10 +13,12 @@ const esES: SchedulerResource = {
     retry: 'Reintentar',
     reset: 'Restablecer',
     refresh: 'Actualizar',
+    filters: 'Filtros',
     newTask: 'Nueva tarea (fase 2)',
     newTaskHint:
       'Crear tareas en esta página llegará en una versión posterior.',
     close: 'Cerrar',
+    done: 'Listo',
     copied: 'Copiado',
     loadMore: 'Cargar más',
     none: '—',
@@ -63,7 +65,7 @@ const esES: SchedulerResource = {
     },
     search: 'Buscar por nombre, scope o job',
     columns: {
-      task: 'Tarea y propietario',
+      task: 'Tarea y ámbito',
       rule: 'Regla',
       next: 'Próxima ejecución',
       last: 'Última ejecución',
@@ -211,7 +213,17 @@ const esES: SchedulerResource = {
     timed_out: 'Tiempo agotado',
     triggered: 'Disparada (registro antiguo)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: 'No tienes permiso para ver las programaciones.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'No tienes permiso para gestionar las programaciones.',
+    SCHEDULE_NOT_FOUND: 'No se encontró la tarea.',
+    OCCURRENCE_NOT_FOUND: 'No se encontró la ejecución.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'La configuración de esta aplicación no se puede cambiar mientras está en funcionamiento.',
+  },
   reason: {
+    paused: 'Omitida: la tarea estaba en pausa',
     overlap: 'Omitida: la ejecución anterior seguía en curso',
     'lease-expired':
       'Interrumpida: su instancia dejó de responder y otra tomó el relevo',

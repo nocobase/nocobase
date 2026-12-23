@@ -30,10 +30,15 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ApprovalSlotContext,
   ApprovalTaskBoxView,
   registerApprovalActionButton,
+  useApprovalSlots,
   type ApprovalTaskBoxViewProps,
+  type DocumentDetailActionProps,
 } from '../../client/index.js';
+import { ActionDialog } from '../../client/components/action-dialog.js';
+import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
@@ -185,6 +190,22 @@ async function open(
     {
       route: start ? '/go' : route,
       namespace: PACKAGE_NAME,
+      // The texts the Users plugin's trace takes from its own namespace.
+      namespaces: {
+        '@nocobase/app-plugin-users': {
+          'en-US': async () => ({
+            default: {
+              userScopes: {
+                trace: {
+                  separator: ', ',
+                  noted: '{{step}} ({{note}})',
+                  nobody: 'nobody',
+                },
+              },
+            },
+          }),
+        },
+      },
       plugins: [approvalFlows()],
       fetch: answerApi(handler),
       services: (app) => {
@@ -218,6 +239,7 @@ const EXTENSION_SOURCE = {
   boxLabel: 'Delegated tasks',
 };
 
+const NO_DOCUMENTS = { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
 const GROUPS = {
   pending: [
     { approvalKey: 'trip', name: 'Business trip', icon: 'plane', count: 2 },
@@ -243,6 +265,7 @@ describe('the todo center', () => {
           data: [{ task: task(), document: summary(), ui: null }],
           meta: {},
         };
+      if (call.path === 'approvalFlows/documents') return NO_DOCUMENTS;
       return Response.json({}, { status: 404 });
     });
     expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
@@ -551,6 +574,52 @@ describe('the todo center', () => {
     expect(calls[2]!.json.requestId).not.toBe(calls[0]!.json.requestId);
   });
 
+  it('lists my withdrawn and returned documents to revise above my tasks and counts them', async () => {
+    const calls: ApiCall[] = [];
+    const mine = (id: string, title: string, cause: 'withdraw' | 'return') =>
+      summary({ id, title, status: 'returned', revisionCause: cause });
+    await open('/approvals/pending', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 1, toRevise: 2, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/documents')
+        return {
+          data: [
+            // Document and task ids are separate sequences, so the two lists can hold the same one.
+            mine(task().id, 'My withdrawn trip', 'withdraw'),
+            mine('9', 'My returned trip', 'return'),
+          ],
+          meta: { page: 1, pageSize: 20, total: 2 },
+        };
+      return Response.json({}, { status: 404 });
+    });
+    const section = await screen.findByRole('region', { name: 'To revise' });
+    expect(section).toHaveTextContent('Withdrawn, to revise');
+    expect(section).toHaveTextContent('Returned for changes');
+    expect(within(section).queryByText('Trip to Berlin')).toBeNull();
+    expect(screen.getByText('Trip to Berlin')).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.path === 'approvalFlows/documents')?.query,
+    ).toMatchObject({ mine: 'true', status: 'returned' });
+    expect(
+      screen.getByRole('link', { name: /Waiting for me/ }),
+    ).toHaveTextContent('3');
+    fireEvent.click(
+      within(section).getByRole('button', { name: 'My withdrawn trip' }),
+    );
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain(
+        `approvalFlows/documents/${task().id}`,
+      ),
+    );
+  });
+
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
     const calls: ApiCall[] = [];
     let pending = 0;
@@ -577,6 +646,7 @@ describe('the todo center', () => {
               : [],
             meta: {},
           };
+        if (call.path === 'approvalFlows/documents') return NO_DOCUMENTS;
         return Response.json({}, { status: 404 });
       },
       (queryClient) => {
@@ -820,6 +890,8 @@ describe('the todo center', () => {
               : [{ task: task(), document: summary(), ui: null }],
           meta: {},
         };
+      if (call.path === 'approvalFlows/documents')
+        return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
       return Response.json({}, { status: 404 });
     });
     const location = await screen.findByRole('status', { name: 'Location' });
@@ -889,6 +961,8 @@ describe('the todo center', () => {
           ],
           meta: {},
         };
+      if (call.path === 'approvalFlows/documents')
+        return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
       return Response.json({}, { status: 404 });
     });
     expect(await screen.findByText('¥12,345.6')).toBeInTheDocument();
@@ -939,7 +1013,8 @@ describe('the todo center', () => {
     });
     try {
       const calls: ApiCall[] = [];
-      await open('/approvals/pending', (call) => {
+      let revisions = Promise.resolve();
+      const answer = async (call: ApiCall) => {
         calls.push(call);
         if (call.path === 'approvalFlows/tasks/counts')
           return { data: { pending: 1, ccUnread: 0 } };
@@ -951,8 +1026,10 @@ describe('the todo center', () => {
           };
         if (call.path === 'approvalFlows/documents/7')
           return { data: document() };
+        if (call.path === 'approvalFlows/documents') await revisions;
         return { data: [], meta: {} };
-      });
+      };
+      const list = await open('/approvals/pending', answer);
       fireEvent.change(
         await screen.findByRole('searchbox', {
           name: 'Search by title or number',
@@ -986,6 +1063,25 @@ describe('the todo center', () => {
       expect(
         screen.getByRole('searchbox', { name: 'Search by title or number' }),
       ).toHaveValue('Berlin');
+      await waitFor(() => expect(scroller.scrollTop).toBe(480));
+
+      // Without the cached list, the position waits for the approvals to revise, which stand above the tasks.
+      fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      list.unmount();
+      scroller.scrollTop = 0;
+      calls.length = 0;
+      let loaded = (): void => undefined;
+      revisions = new Promise((resolve) => {
+        loaded = resolve;
+      });
+      await open('/approvals/pending', answer);
+      await waitFor(() =>
+        expect(calls.map((call) => call.path)).toContain('approvalFlows/tasks'),
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      loaded();
+      expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
       await waitFor(() => expect(scroller.scrollTop).toBe(480));
     } finally {
       Reflect.deleteProperty(document_(), 'scrollingElement');
@@ -1680,6 +1776,27 @@ describe('starting an approval', () => {
 });
 
 describe("a document's page", () => {
+  it('says who withdrew a document and warns that canceling it cannot be undone', async () => {
+    const withdrawn = document({
+      status: 'returned',
+      revisionCause: 'withdraw',
+      myTasks: [],
+      actions: { ...document().actions, resubmit: true, cancel: true },
+    });
+    await open('/approvals/7', (call) =>
+      call.path.endsWith('/documents/7')
+        ? { data: withdrawn }
+        : { data: [], meta: {} },
+    );
+    expect(await screen.findByText(/Alice withdrew it/)).toBeInTheDocument();
+    expect(screen.getByText('Withdrawn, to revise')).toBeInTheDocument();
+    expect(screen.queryByText(/returned it/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'It cannot be restored',
+    );
+  });
+
   it('retries a resubmission on the original run and shows a later return', async () => {
     const returned = document({
       status: 'returned',
@@ -1729,6 +1846,24 @@ describe("a document's page", () => {
     );
   });
 
+  it('updates the extension picker when another task is selected', async () => {
+    await renderWithApp(
+      <ActionDialog
+        operation={{
+          kind: 'approve',
+          people: 'one',
+          choices: [task({ id: '501' }), task({ id: '502' })],
+          picker: ({ taskId }) => <output>Picking for {taskId}</output>,
+        }}
+        onClose={() => {}}
+        onConfirm={async () => {}}
+      />,
+      { namespace: PACKAGE_NAME, plugins: [approvalFlows()] },
+    );
+    expect(await screen.findByText('Picking for 501')).toBeVisible();
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    expect(await screen.findByText('Picking for 502')).toBeVisible();
+  });
   it('submits a registered action only for the selected task and refreshes its availability', async () => {
     const unregister = registerApprovalActionButton({
       key: 'test.note',
@@ -2050,6 +2185,26 @@ describe("a document's page", () => {
       if (call.path.endsWith('/events'))
         return {
           data: [
+            {
+              ...event('1', 'resolve', '2026-11-28T01:00:00.000Z'),
+              nodeName: 'Lead',
+              actor: null,
+              data: {
+                traces: [
+                  {
+                    condition: 0,
+                    steps: [
+                      { label: { text: 'Sales' }, note: { text: 'vacant' } },
+                      { label: { text: 'Head office' } },
+                    ],
+                    users: [{ id: '9', name: 'Wang Qiang' }],
+                    total: 1,
+                  },
+                ],
+              },
+            },
+            // Without a trace, as events of earlier versions are, there is nothing to say.
+            event('4', 'resolve', '2026-11-28T01:10:00.000Z'),
             // Written a moment after the first tasks, but still the first line.
             event('2', 'submit', '2026-11-28T01:00:00.100Z'),
             event('3', 'comment', '2026-11-28T03:00:00.000Z'),
@@ -2071,8 +2226,12 @@ describe("a document's page", () => {
         line.getAttribute('data-task') ??
         `${line.getAttribute('data-node')}:${line.getAttribute('data-node-status')}`,
     );
+    expect(
+      document_().querySelector('[data-event="resolve"]'),
+    ).toHaveTextContent('Alice → Sales (vacant) → Head office → Wang Qiang');
     expect(lines).toEqual([
       'submit',
+      'resolve',
       '400',
       'comment',
       'manager:active',
@@ -2190,3 +2349,76 @@ describe('on a phone', () => {
 });
 
 const document_ = (): Document => globalThis.document;
+
+describe('document header actions', () => {
+  function HeaderAction({ document }: DocumentDetailActionProps): ReactElement {
+    return <button type='button'>Print {document.id}</button>;
+  }
+  function DetailAction(): ReactElement {
+    return <DropdownMenuItem>Export records</DropdownMenuItem>;
+  }
+  function WithActions({
+    children,
+  }: {
+    readonly children: ReactElement;
+  }): ReactElement {
+    const base = useApprovalSlots();
+    return (
+      <ApprovalSlotContext.Provider
+        value={{
+          ...base,
+          documentHeaderActions: [HeaderAction],
+          documentDetailActions: [DetailAction],
+        }}
+      >
+        {children}
+      </ApprovalSlotContext.Provider>
+    );
+  }
+  function renderDocument(shown: ReturnType<typeof document>): void {
+    renderWithApp(
+      <WithActions>
+        <Routes>
+          <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+        </Routes>
+      </WithActions>,
+      {
+        route: '/approvals/7',
+        namespace: PACKAGE_NAME,
+        plugins: [approvalFlows()],
+        fetch: answerApi((call) => {
+          if (call.path.endsWith('/documents/7')) return { data: shown };
+          if (call.path.endsWith('/documents/7/events'))
+            return { data: [], meta: {} };
+          return Response.json({}, { status: 404 });
+        }),
+        services: (app) => {
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockImplementation(() => ({
+            state: 'subscribed',
+            error: undefined,
+            retry: () => {},
+            close: () => {},
+          }));
+        },
+      },
+    );
+  }
+
+  it("shows an extension's header control beside the more-actions menu once the document is submitted", async () => {
+    renderDocument(document());
+    const control = await screen.findByRole('button', { name: 'Print 7' });
+    expect(control.closest('header')).not.toBeNull();
+    // The detail actions keep their place in the more-actions menu.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Export records' }),
+    ).toBeTruthy();
+  });
+
+  it('leaves the header control out while the document has no run', async () => {
+    renderDocument(document({ run: null }));
+    await screen.findByText('#7');
+    expect(screen.queryByRole('button', { name: 'Print 7' })).toBeNull();
+  });
+});

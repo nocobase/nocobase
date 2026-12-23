@@ -17,7 +17,9 @@ import {
 } from '../../engine/rows.js';
 import { visibleValues, type VisibleAccess } from '../fields.js';
 import { userRefs } from '../users.js';
+import type { AssigneeTrace } from '../../engine/types.js';
 import type {
+  ApprovalAssigneeTrace,
   ApprovalProgress,
   ApprovalEventView,
   DocumentListQuery,
@@ -37,6 +39,15 @@ import {
 } from './shared.js';
 import type { ViewContext } from './context.js';
 import { nodeName, draftTitle } from './presentation.js';
+
+/** How many of the people a condition found the record names; the rest are counted. */
+const TRACED_PEOPLE = 20;
+
+/** How a `resolve` event's conditions found their people; events written before this was kept have none. */
+function tracesOf(payload: Row): readonly AssigneeTrace[] {
+  const traces = payload['traces'];
+  return Array.isArray(traces) ? (traces as AssigneeTrace[]) : [];
+}
 
 /** The timeline: every run's events in order. */
 export async function events(
@@ -148,6 +159,10 @@ export async function events(
         row.actorId,
         originals[index],
         typeof owner === 'string' ? owner : null,
+        ...tracesOf(payload).flatMap(({ steps, userIds }) => [
+          ...userIds,
+          ...steps.flatMap((step) => step.userIds ?? []),
+        ]),
         ...(namesPeople(row.action)
           ? [payload['from'], payload['to']].filter(
               (id): id is string => typeof id === 'string',
@@ -163,6 +178,8 @@ export async function events(
     if (page.length)
       await spec.present(db, documentId, !!viewer.canManage, page);
   }
+  const people = (ids: readonly string[]) =>
+    ids.map((id) => ({ id, name: refs.get(id)?.nickname ?? id }));
   const runById = new Map(runs.map((run) => [String(run.id), run]));
   const models = new Map<string, FlowModel>();
   const accessByVersion = new Map<string, ReadonlyMap<string, VisibleAccess>>();
@@ -203,6 +220,20 @@ export async function events(
         if (hidden)
           for (const key of Object.keys(eventData))
             if (key !== 'attempt') delete eventData[key];
+        const traces = tracesOf(eventData);
+        if (traces.length)
+          eventData['traces'] = traces.map(
+            ({ condition, steps, userIds }): ApprovalAssigneeTrace => ({
+              condition,
+              steps: steps.map(({ label, note, userIds: passed }) => ({
+                label,
+                ...(note ? { note } : {}),
+                ...(passed ? { users: people(passed) } : {}),
+              })),
+              users: people(userIds.slice(0, TRACED_PEOPLE)),
+              total: userIds.length,
+            }),
+          );
       }
       if (snapshot)
         eventData['initialValues'] = visibleValues(

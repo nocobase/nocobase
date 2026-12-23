@@ -60,6 +60,31 @@ export class EngineContext {
   private createKernel(): ApprovalKernel {
     return {
       options: this.options,
+      documentOf: (op) => this.transitions.documentOf(op),
+      resolveAssignees: this.progression.resolveAssignees.bind(
+        this.progression,
+      ),
+      resumeNode: (input) => this.progression.resume(input),
+      startDocument: ({
+        source,
+        skipEnabled = false,
+        skipInitiator = false,
+        applicantId,
+        ...input
+      }) => {
+        if (!source.trim()) throw new Error('An approval source is required.');
+        return this.documents.start(
+          { ...input, actor: { id: applicantId } },
+          { source, skipEnabled, skipInitiator },
+        );
+      },
+      terminateDocument: ({ source, ...input }) => {
+        if (!source.trim()) throw new Error('An approval source is required.');
+        return this.documents.terminate(
+          { ...input, actor: { id: 'system', admin: true } },
+          source,
+        );
+      },
       events: (db) => db.repository<EventRow>(COLLECTIONS.events),
       nodeRecords: (db) => db.repository<NodeRunRow>(COLLECTIONS.nodeRuns),
       beforeTaskAction: this.taskActions.beforeTaskAction.bind(

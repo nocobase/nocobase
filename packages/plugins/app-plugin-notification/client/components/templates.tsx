@@ -1,4 +1,5 @@
 import { useToaster } from '@nocobase/app-client';
+import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
 import { LockIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -29,17 +30,15 @@ import {
   ToneBadge,
 } from '../settings/shared.js';
 import { failureMessage, useNotificationText } from '../text.js';
-import {
-  languageName,
-  listLanguages,
-  pickPreviewLocale,
-} from '../template-language.js';
+import { listLanguages, pickPreviewLocale } from '../template-language.js';
 import {
   savedDraft,
   unknownVariables,
   type TemplateDraft,
 } from './template-draft.js';
 import { TemplateEditor } from './template-editor.js';
+import { MobileFilterField, MobileFilterSheet } from './mobile-filter-sheet.js';
+import { useIsPhone } from './use-is-phone.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,7 +77,7 @@ import {
 
 /** Header and cell spacing of the settings page's tables, as in `DataTable`. */
 const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
-const CELL = 'px-3 py-2.5 align-top whitespace-normal';
+const CELL = 'px-3 py-2.5 whitespace-normal';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
@@ -125,6 +124,7 @@ export function NotificationKinds({
 }): ReactElement {
   const api = useSettingsApi();
   const { t, text } = useNotificationText();
+  const isPhone = useIsPhone();
   const [ownLoaded, ownReload] = useLoaded<
     readonly NotificationKindListItem[] | undefined
   >(
@@ -158,7 +158,7 @@ export function NotificationKinds({
         !CHANNEL_FAMILIES.includes(value as (typeof CHANNEL_FAMILIES)[number]),
     ),
   ];
-  const display = useChannelTypeDisplay();
+  const display = useChannelTypeDisplay(channels);
   const query = search.trim().toLowerCase();
   const visible = items?.filter(
     (item) =>
@@ -187,108 +187,187 @@ export function NotificationKinds({
   // A kind whose sender selects its channels spans the family columns, or takes one of its own when there are none.
   const channelColumns = Math.max(families.length, 1);
   const filtered = Boolean(query) || category !== 'all' || family !== 'all';
+  const filterCount = (category !== 'all' ? 1 : 0) + (family !== 'all' ? 1 : 0);
   const close = () => {
     if (dirty) setConfirmClose(true);
     else onSelect(null);
   };
+  const searchInput = (className: string) => (
+    <div className={className}>
+      <SearchIcon
+        aria-hidden
+        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+      />
+      <Input
+        className='pr-8 pl-8'
+        aria-label={t('templates.search')}
+        placeholder={t('templates.search')}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {search ? (
+        <Button
+          variant='ghost'
+          size='icon-xs'
+          className='absolute top-1/2 right-1.5 -translate-y-1/2'
+          aria-label={t('deliveries.clearSearch')}
+          onClick={() => setSearch('')}
+        >
+          <XIcon />
+        </Button>
+      ) : null}
+    </div>
+  );
   return (
     <div className='min-w-0 space-y-4'>
       {loaded.state !== 'ready' ? (
         <LoadState loaded={loaded} onRetry={reload} />
       ) : (
         <>
-          <div
-            role='toolbar'
-            aria-label={t('templates.filters')}
-            className='flex flex-wrap items-center gap-2'
-          >
-            <div className='relative w-full sm:w-72'>
-              <SearchIcon
-                aria-hidden
-                className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-              />
-              <Input
-                className='pr-8 pl-8'
-                aria-label={t('templates.search')}
-                placeholder={t('templates.search')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              {search ? (
-                <Button
-                  variant='ghost'
-                  size='icon-xs'
-                  className='absolute top-1/2 right-1.5 -translate-y-1/2'
-                  aria-label={t('deliveries.clearSearch')}
-                  onClick={() => setSearch('')}
-                >
-                  <XIcon />
-                </Button>
-              ) : null}
-            </div>
-            <Select
-              value={category}
-              onValueChange={(value) => setCategory(value ?? 'all')}
+          {isPhone ? (
+            <div
+              role='toolbar'
+              aria-label={t('templates.filters')}
+              className='flex items-center gap-2'
             >
-              <SelectTrigger
-                aria-label={t('templates.category')}
-                className='w-full sm:w-auto sm:min-w-36'
-              >
-                <SelectValue>
-                  {categoryLabel
-                    ? text(categoryLabel)
-                    : t('templates.allCategories')}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='all'>
-                  {t('templates.allCategories')}
-                </SelectItem>
-                {categories.map(([key, label]) => (
-                  <SelectItem key={key} value={key}>
-                    {text(label)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={family}
-              onValueChange={(value) => setFamily(value ?? 'all')}
-            >
-              <SelectTrigger
-                aria-label={t('templates.channel')}
-                className='w-full sm:w-auto sm:min-w-36'
-              >
-                <SelectValue>
-                  {family === 'all'
-                    ? t('templates.allChannels')
-                    : display.familyName(family)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='all'>
-                  {t('templates.allChannels')}
-                </SelectItem>
-                {families.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {display.familyName(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {filtered ? (
-              <Button
-                variant='ghost'
-                onClick={() => {
+              {searchInput('relative min-w-0 flex-1')}
+              <MobileFilterSheet
+                title={t('templates.filters')}
+                count={filterCount}
+                clearLabel={t('deliveries.clearFilters')}
+                onClear={() => {
                   setSearch('');
                   setCategory('all');
                   setFamily('all');
                 }}
               >
-                {t('deliveries.clearFilters')}
-              </Button>
-            ) : null}
-          </div>
+                <MobileFilterField label={t('templates.category')}>
+                  <Select
+                    value={category}
+                    onValueChange={(value) => setCategory(value ?? 'all')}
+                  >
+                    <SelectTrigger
+                      aria-label={t('templates.category')}
+                      className='w-full'
+                    >
+                      <SelectValue>
+                        {categoryLabel
+                          ? text(categoryLabel)
+                          : t('templates.allCategories')}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='all'>
+                        {t('templates.allCategories')}
+                      </SelectItem>
+                      {categories.map(([key, label]) => (
+                        <SelectItem key={key} value={key}>
+                          {text(label)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </MobileFilterField>
+                <MobileFilterField label={t('templates.channel')}>
+                  <Select
+                    value={family}
+                    onValueChange={(value) => setFamily(value ?? 'all')}
+                  >
+                    <SelectTrigger
+                      aria-label={t('templates.channel')}
+                      className='w-full'
+                    >
+                      <SelectValue>
+                        {family === 'all'
+                          ? t('templates.allChannels')
+                          : display.familyName(family)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='all'>
+                        {t('templates.allChannels')}
+                      </SelectItem>
+                      {families.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {display.familyName(value)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </MobileFilterField>
+              </MobileFilterSheet>
+            </div>
+          ) : (
+            <div
+              role='toolbar'
+              aria-label={t('templates.filters')}
+              className='flex flex-wrap items-center gap-2'
+            >
+              {searchInput('relative w-full sm:w-72')}
+              <Select
+                value={category}
+                onValueChange={(value) => setCategory(value ?? 'all')}
+              >
+                <SelectTrigger
+                  aria-label={t('templates.category')}
+                  className='w-full sm:w-auto sm:min-w-36'
+                >
+                  <SelectValue>
+                    {categoryLabel
+                      ? text(categoryLabel)
+                      : t('templates.allCategories')}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>
+                    {t('templates.allCategories')}
+                  </SelectItem>
+                  {categories.map(([key, label]) => (
+                    <SelectItem key={key} value={key}>
+                      {text(label)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={family}
+                onValueChange={(value) => setFamily(value ?? 'all')}
+              >
+                <SelectTrigger
+                  aria-label={t('templates.channel')}
+                  className='w-full sm:w-auto sm:min-w-36'
+                >
+                  <SelectValue>
+                    {family === 'all'
+                      ? t('templates.allChannels')
+                      : display.familyName(family)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>
+                    {t('templates.allChannels')}
+                  </SelectItem>
+                  {families.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {display.familyName(value)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {filtered ? (
+                <Button
+                  variant='ghost'
+                  onClick={() => {
+                    setSearch('');
+                    setCategory('all');
+                    setFamily('all');
+                  }}
+                >
+                  {t('deliveries.clearFilters')}
+                </Button>
+              ) : null}
+            </div>
+          )}
           {groups.length ? (
             <div className='overflow-hidden rounded-lg border'>
               <Table>
@@ -565,7 +644,7 @@ function KindDetail({
 }): ReactElement {
   const api = useSettingsApi();
   const { t, text, language } = useNotificationText();
-  const display = useChannelTypeDisplay();
+  const display = useChannelTypeDisplay(channels);
   const canManage = useCanManageNotifications();
   const toaster = useToaster();
   const [loaded, reload] = useLoaded(() => api.kind(id), `kind:${id}`);
@@ -680,7 +759,9 @@ function KindDetail({
       setSaving(false);
     }
   };
-  const names = detail?.locales.map((code) => languageName(code, language));
+  const names = detail?.locales.map((code) =>
+    getLocaleDisplayName(code, language),
+  );
   const policies = detail?.policies?.filter(
     ({ policy }) => policy !== 'sender',
   );
@@ -846,7 +927,7 @@ function KindDetail({
                       label={t('templates.language')}
                       value={locale}
                       options={detail.locales}
-                      display={(code) => languageName(code, language)}
+                      display={(code) => getLocaleDisplayName(code, language)}
                       disabled={saving}
                       onChange={(value) => switchTemplate({ locale: value })}
                     />
@@ -1023,7 +1104,7 @@ function KindDetail({
                 </strong>
               ) : null}
               {t('templates.restoreDescription', {
-                language: languageName(locale, language),
+                language: getLocaleDisplayName(locale, language),
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

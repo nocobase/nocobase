@@ -37,7 +37,7 @@ import {
   MoreHorizontalIcon,
   Share2Icon,
   PanelRightIcon,
-  SquarePenIcon,
+  PlusIcon,
 } from 'lucide-react';
 import {
   useCallback,
@@ -238,7 +238,7 @@ function PageBar({
         onClick={onNew}
         data-testid='chat-page-new'
       >
-        <SquarePenIcon />
+        <PlusIcon />
       </Button>
       <Button
         variant='ghost'

@@ -6,7 +6,8 @@ if [ ! -d approvals ]; then
   echo 'Expected approvals/ in this release. Check the application checkout.' >&2
   exit 1
 fi
-if ! pnpm nocobase approvals info --json; then
+if ! inspection=$(pnpm nocobase plugin inspect approvals --json) ||
+  ! printf '%s' "$inspection" | node -e 'const { result } = JSON.parse(require("node:fs").readFileSync(0, "utf8")); if (result?.composition?.cli?.registered !== true) process.exit(1)'; then
   echo 'Check the approvals registration in cli/plugins.ts before building.' >&2
   exit 1
 fi

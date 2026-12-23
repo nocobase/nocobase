@@ -36,6 +36,21 @@ export class PathPreview {
         outputs.set(row.nodeKey, { outcome: row.outcome });
       else if (
         row.status === 'active' &&
+        model.places.get(row.nodeKey)?.node.type === 'plugin'
+      ) {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(row.nodeType);
+        const node = model.places.get(row.nodeKey)?.node;
+        if (row.ext?.missingAtEntry || !plugin || node?.type !== 'plugin')
+          return [];
+        const preview = await plugin.preview?.(node.compiled, {
+          initiatorId,
+          record,
+        });
+        outputs.set(row.nodeKey, {
+          outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
+        });
+      } else if (
+        row.status === 'active' &&
         (row.nodeType === 'approve' || row.nodeType === 'handle')
       )
         outputs.set(row.nodeKey, {
@@ -45,6 +60,28 @@ export class PathPreview {
     const steps: PathStep[] = [];
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
+      if (node.type === 'plugin') {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(
+          node.pluginType,
+        );
+        const preview = await plugin?.preview?.(node.compiled, {
+          initiatorId,
+          record,
+        });
+        steps.push({
+          nodeKey: node.key,
+          name: text(model, node.name),
+          type: node.pluginType,
+          assignees: [],
+          ...(preview?.description ? { description: preview.description } : {}),
+        });
+        if (!plugin) break;
+        outputs.set(node.key, {
+          outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
+        });
+        node = nodeAfter(model, node.key);
+        continue;
+      }
       if (node.type === 'branch') {
         const { branch } = chooseBranch(node, {
           values: numericDocumentValues(model, record),

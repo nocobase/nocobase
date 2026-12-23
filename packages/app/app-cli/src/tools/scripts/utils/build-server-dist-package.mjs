@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { resolvePluginSource } from '@nocobase/app-server/plugins/plugin-source';
 import { parse, stringify } from 'yaml';
 import { resolveBuildWorkspace } from './workspace-packages.mjs';
 
@@ -220,7 +221,6 @@ const writeDistWorkspace = () => {
       '  better-sqlite3: false',
       '  oracledb: true',
       '  esbuild: true',
-      '  tesseract.js: false',
       '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
       "  '@mongodb-js/zstd': false",
       '  node-liblzma: false',
@@ -459,12 +459,19 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
     continue;
   }
   const manifest = readJson(manifestPath);
-  const { title, description, docs, edition, pluginPolicy } =
+  const { title, description, docs, edition, pluginPolicy, deprecatedEntries } =
     manifest.nocobase ?? {};
   const entries = manifest.publishConfig?.exports ?? manifest.exports ?? {};
   developmentPlugins[name] = {
     version: manifest.version,
-    nocobase: { title, description, docs, edition, pluginPolicy },
+    nocobase: {
+      title,
+      description,
+      docs,
+      edition,
+      pluginPolicy,
+      deprecatedEntries,
+    },
     exports: Object.fromEntries(
       ['./client', './server', './cli']
         // `null` excludes a subpath, so `{ './client': null }` has no client entry.
@@ -478,6 +485,27 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
   };
 }
 
+// The deployment vendors every workspace package, so where a plugin comes from can only be told, and recorded, here.
+const pluginSources = {};
+for (const packageName of [
+  ...new Set([
+    ...Object.keys(dependencies),
+    ...Object.keys(rootPackage.devDependencies ?? {}),
+  ]),
+]
+  .filter(isPluginPackageName)
+  .sort()) {
+  pluginSources[packageName] = await resolvePluginSource({
+    appRoot: rootDir,
+    manifest: rootPackage,
+    packageName,
+    // A vendored package another one depends on may not be linked into the application's own node_modules.
+    ...(workspacePackageNames.has(packageName)
+      ? { packageDirectory: workspacePackages.get(packageName) }
+      : {}),
+  });
+}
+
 const distPackage = {
   name: rootPackage.name,
   // The server publishes both to the client, which shows them as the application's name and version.
@@ -488,6 +516,7 @@ const distPackage = {
   nocobase: {
     ...rootPackage.nocobase,
     developmentPlugins,
+    pluginSources,
   },
   main: './server/embedded.js',
   exports: {

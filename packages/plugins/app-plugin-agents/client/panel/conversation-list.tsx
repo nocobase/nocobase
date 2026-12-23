@@ -1,7 +1,7 @@
 /**
  * The viewer's conversations, newest message first, grouped by day, for the chat workspace: search over titles and
- * messages (on the server), filters by agent and by where a conversation started, All / Needs me / In progress with
- * counts, unread dots, the agent and what waits for the viewer on each row, and each row's actions (archive on hover or
+ * messages (on the server) and filters by agent and by where a conversation started, both behind icons on the title's
+ * row, All / Needs me / In progress as tabs with counts, unread dots, the agent and what waits for the viewer on each row, and each row's actions (archive on hover or
  * E; rename, share, archive or restore and delete in its menu), with the switch between open and archived ones at the
  * foot.
  * An application adds what only it knows through narrow slots: `row.extra` (a line under the title),
@@ -58,15 +58,9 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
 import { Input } from '../components/ui/input.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { LoadError } from './chat-ui.js';
+import { ConversationFilters } from './conversation-filters.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
 import { ShareConversation } from './share-conversation.js';
 import { useChatTranslation } from './chat-i18n.js';
@@ -174,6 +168,8 @@ export function ConversationList({
   const [archived, setArchived] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
+  // The search opens over the title's row; left empty, it closes again.
+  const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
   const [agentId, setAgentId] = useState(ALL);
   const [source, setSource] = useState(ALL);
@@ -258,8 +254,30 @@ export function ConversationList({
     { value: PANEL_SOURCE, label: t('chat.sources.panel') },
     ...sources.map((item) => ({ value: item.key, label: item.label })),
   ];
-  const selectContent =
-    'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
+  const listFilters = [
+    ...(byAgent
+      ? [
+          {
+            key: 'agent',
+            label: t('chat.history.agent'),
+            value: agentId,
+            items: agentItems,
+            onChange: setAgentId,
+          },
+        ]
+      : []),
+    ...(bySource
+      ? [
+          {
+            key: 'source',
+            label: t('chat.history.source'),
+            value: source,
+            items: sourceItems,
+            onChange: setSource,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <section
@@ -273,7 +291,7 @@ export function ConversationList({
       data-archived={archived ? '' : undefined}
     >
       <div className='flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2'>
-        <div className='flex items-center gap-1'>
+        <div className='relative flex items-center gap-1'>
           {archived && (
             <Button
               variant='ghost'
@@ -294,6 +312,21 @@ export function ConversationList({
             </h2>
           )}
           <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            className='shrink-0'
+            aria-label={t('chat.history.search')}
+            title={t('chat.history.search')}
+            aria-expanded={searching}
+            onClick={() => setSearching(true)}
+            data-testid='session-list-search-open'
+          >
+            {/* Search and filters fill their box where plus and fold do not: sized to look alike, strokes equally thick. */}
+            <SearchIcon className='size-3' strokeWidth={2.5} />
+          </Button>
+          <ConversationFilters filters={listFilters} inline />
+          <Button
             variant='ghost'
             size='icon-sm'
             className='shrink-0'
@@ -305,7 +338,7 @@ export function ConversationList({
             }}
             data-testid='chat-new-conversation'
           >
-            <PlusIcon />
+            <PlusIcon className='size-[15.5px]' strokeWidth={1.94} />
           </Button>
           {headerActions}
           {onFold && (
@@ -318,101 +351,80 @@ export function ConversationList({
               onClick={onFold}
               data-testid='session-list-fold'
             >
-              <ChevronsLeftIcon />
+              <ChevronsLeftIcon className='size-[15.5px]' strokeWidth={1.94} />
             </Button>
           )}
+          {searching ? (
+            <div className='absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 rounded-lg bg-background ring-4 ring-background'>
+              <SearchIcon
+                className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+                aria-hidden='true'
+              />
+              <Input
+                autoFocus
+                type='search'
+                className='h-8 bg-card pl-8 text-base md:text-sm'
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onBlur={() => {
+                  if (!text.trim()) setSearching(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || event.nativeEvent.isComposing)
+                    return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setText('');
+                  setSearching(false);
+                }}
+                placeholder={t('chat.history.search')}
+                aria-label={t('chat.history.search')}
+                data-testid='session-list-search'
+              />
+            </div>
+          ) : null}
         </div>
-        <div className='relative'>
-          <SearchIcon
-            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            aria-hidden='true'
-          />
-          <Input
-            type='search'
-            className='h-8 bg-card pl-8 text-base md:text-sm'
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={t('chat.history.search')}
-            aria-label={t('chat.history.search')}
-            data-testid='session-list-search'
-          />
-        </div>
-        {byAgent || bySource ? (
-          <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-            {byAgent ? (
-              <Select
-                items={agentItems}
-                value={agentId}
-                onValueChange={(next: string | null) => setAgentId(next ?? ALL)}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='h-7.5 max-w-40 min-w-0 text-xs'
-                  aria-label={t('chat.history.agent')}
-                  data-testid='session-list-agent'
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={selectContent}>
-                  {agentItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-            {bySource ? (
-              <Select
-                items={sourceItems}
-                value={source}
-                onValueChange={(next: string | null) => setSource(next ?? ALL)}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='h-7.5 max-w-40 min-w-0 text-xs'
-                  aria-label={t('chat.history.source')}
-                  data-testid='session-list-source'
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className={selectContent}>
-                  {sourceItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-          </div>
-        ) : null}
         {!archived && (
           <div
-            className='flex flex-wrap gap-1'
+            className='-mx-3.5 flex min-w-0 gap-4.5 border-b px-3.5'
             role='group'
             aria-label={t('chat.list.filters')}
           >
             {(['all', 'waiting', 'active'] as const).map((value) => {
-              const label =
-                value === 'all'
-                  ? t('chat.list.all')
-                  : t(`chat.list.${value}`, { count: counts[value] });
+              const count = value === 'all' ? 0 : counts[value];
               return (
                 <button
                   key={value}
                   type='button'
                   aria-pressed={filter === value}
-                  title={label}
                   onClick={() => setFilter(value)}
                   className={cn(
-                    'h-7.5 max-w-full truncate rounded-full border px-2.5 text-xs whitespace-nowrap',
+                    '-mb-px inline-flex h-8.5 min-w-0 items-center gap-1.5 border-b-2 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                     filter === value
-                      ? 'border-transparent bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'border-primary font-medium text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {label}
+                  <span className='truncate'>
+                    {value === 'all'
+                      ? t('chat.list.all')
+                      : value === 'waiting'
+                        ? t('chat.list.needsMe')
+                        : t('chat.list.working')}
+                  </span>
+                  {count > 0 ? (
+                    <span
+                      className={cn(
+                        'h-4.5 min-w-4.5 shrink-0 rounded-full px-1 text-center text-[11px] leading-4.5 font-medium tabular-nums',
+                        // What waits for the viewer stands out.
+                        value === 'waiting'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -607,10 +619,8 @@ function ConversationRow({
       data-conversation={conversation.id}
       className={cn(
         'group relative rounded-lg',
-        // The navigation's own colors for the current and the hovered item.
-        active
-          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-          : 'hover:bg-sidebar-accent',
+        // A tint, so the current title keeps the text's own color.
+        active ? 'bg-primary/10' : 'hover:bg-sidebar-accent',
       )}
     >
       {renaming ? (
@@ -803,8 +813,12 @@ function StatusChip({
       <span
         className={cn(
           chip,
-          // The template's warning color; amber where the application defines none.
-          'font-medium text-[var(--status-warning,var(--color-amber-800))] dark:text-[var(--status-warning,var(--color-amber-300))]',
+          'font-medium',
+          // What waits for the viewer has the color of its count; a failure the template's warning color, amber where
+          // the application defines none.
+          conversation.needsYou?.reason === 'failed'
+            ? 'text-[var(--status-warning,var(--color-amber-800))] dark:text-[var(--status-warning,var(--color-amber-300))]'
+            : 'text-primary',
         )}
         data-testid='session-status-warning'
       >

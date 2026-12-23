@@ -409,7 +409,9 @@ Test with a list, a detail and a count of the same entity: create, edit from the
 
 ## Page data freshness
 
-A page needs no Refresh action that only reads its data again (R4 in [the rules](../ui-rules.md)): writes keep views current as above, and a failed read offers a Retry that repeats that read, never a possibly committed write. A browser reload restores the route, the record and the URL-backed search, filters, ordering and page without replaying a write. Do not assume mobile pull-to-refresh is available or install a custom gesture. Keep existing realtime subscriptions, reconnect and visibility recovery; a progress view receives completion through its event or snapshot mechanism, not through added high-frequency polling.
+A business page needs no Refresh action that only reads its data again (R4 in [the rules](../ui-rules.md)): writes keep views current as above, and a failed read offers a Retry that repeats that read, never a possibly committed write. A browser reload restores the route, the record and the URL-backed search, filters, ordering and page without replaying a write. Do not assume mobile pull-to-refresh is available or install a custom gesture. Keep existing realtime subscriptions, reconnect and visibility recovery; a progress view receives completion through its event or snapshot mechanism, not through added high-frequency polling.
+
+Non-form System settings pages (lists, directories, logs, dashboards and diagnostics) provide one uniform outline icon Refresh button at the far right of `PageHeader` actions (never inside a filter toolbar, and never on unsaved-draft configuration forms): `Button variant='outline' size='icon'`, `RefreshCw` with `animate-spin motion-reduce:animate-none` while busy, `aria-label`, `aria-busy`, `disabled` with `focusableWhenDisabled`, and a shadcn `Tooltip` (`side='bottom'`).
 
 Rescan, synchronize, recheck, regenerate and reset sample data are business operations, not reads: keep their authorization, confirmation where required, pending state and automatic result update, name the actual operation, and distinguish their requests from pure reads.
 

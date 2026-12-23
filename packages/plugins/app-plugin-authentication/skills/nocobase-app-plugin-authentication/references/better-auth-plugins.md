@@ -6,14 +6,14 @@ The authentication plugin is Better Auth with NocoBase storage, so every officia
 
 When a requirement touches authentication, look for an official Better Auth plugin before writing anything. Read the plugin list and the plugin's page in the documentation of the Better Auth version the application has installed (the version in the lockfile; the published source is in `node_modules/better-auth/dist/plugins/<plugin>/`), not from memory: options, endpoints and schema change between releases. An official plugin brings its endpoints, rate limits, error codes and OpenAPI description, and its security handling has been reviewed upstream. Write a custom plugin only when no official one fits, and say which official plugins were ruled out and why.
 
-Enabling one takes four steps, all in the application:
+Username, bearer token, device authorization and API key sign-in, and social and OIDC providers, need no plugin in code: they are [authenticators](authenticators.md), turned on in configuration. For any other plugin, enabling it takes four steps, all in the application:
 
 1. Add the plugin to `plugins` in `server/config/auth.ts`, keeping the plugins already there, and its client counterpart, when it has one, to `client/config/auth.ts`.
 2. Write the migration its schema needs ([below](#schema)).
 3. Add the UI it needs, preferring a UI Library block when one exists.
 4. Test the flow end to end through `/api/auth/*`, including the migration.
 
-System settings › Authentication reports `deviceAuthorization()`, `twoFactor()` and `passkey()` as enabled once they are in `plugins`; it does not check their migrations. A `genericOAuth()` or `socialProviders` provider that lacks a required setting (client id, client secret unless the token endpoint needs none, or for `genericOAuth()` a discovery or authorization URL) is named on its method's row with what it lacks, and `GET /api/authentication/settings` returns it in that method's `incompleteProviders`; the method's status is `incomplete` while none of its providers is complete.
+System settings › Authentication reports device authorization, `twoFactor()` and `passkey()` as enabled once they are in `plugins` or an authenticator adds them; it does not check their migrations. A `genericOAuth()` or `socialProviders` provider that lacks a required setting (client id, client secret unless the token endpoint needs none, or for `genericOAuth()` a discovery or authorization URL) is named on its method's row with what it lacks, and `GET /api/authentication/settings` returns it in that method's `incompleteProviders`; the method's status is `incomplete` while none of its providers is complete.
 
 Every endpoint the plugin adds is served under `/api/auth/*` at once and documented in the application's API document; do not write a Hono route for it. Do not add `openAPI()`, which would publish an unauthenticated reference page of its own.
 
@@ -36,23 +36,23 @@ Inside `Auth.withTransaction()` it returns the caller's transaction, or the save
 
 ## Common cases
 
-| Requirement                                          | Use                                                                                                                                                                                                              |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A CLI or another device signs in through the browser | `deviceAuthorization()` with `bearer()` on the server, `deviceAuthorizationClient()` on the client, the `device-approval` UI Library block on a signed-in `/device` route, and a migration creating `deviceCode` |
-| Scripts and integrations call the API for years      | The NocoBase API Keys plugin (the `nocobase-app-plugin-api-keys` Skill), not Better Auth's `apiKey()` on its own: it adds scopes, service accounts, key management pages and the rule that no key manages keys   |
-| Organizations, teams and invitations                 | `organization()` and its schema; decide first whether NocoBase's own authorization and team model already covers the need                                                                                        |
-| A second factor or passwordless sign-in              | `twoFactor()`, `passkey()`, `magicLink()` or `emailOTP()`, each with its schema and its client plugin                                                                                                            |
+| Requirement                                          | Use                                                                                                                                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A CLI or another device signs in through the browser | The `device-authorization` and `bearer` authenticators, the `device-approval` UI Library block on a signed-in `/device` route, and a migration creating `deviceCode`                                           |
+| Scripts and integrations call the API for years      | The NocoBase API Keys plugin (the `nocobase-app-plugin-api-keys` Skill), not Better Auth's `apiKey()` on its own: it adds scopes, service accounts, key management pages and the rule that no key manages keys |
+| Organizations, teams and invitations                 | `organization()` and its schema; decide first whether NocoBase's own authorization and team model already covers the need                                                                                      |
+| A second factor or passwordless sign-in              | `twoFactor()`, `passkey()`, `magicLink()` or `emailOTP()`, each with its schema and its client plugin                                                                                                          |
 
 ### Device login for a CLI
 
-RFC 8628 through `deviceAuthorization()`: the CLI posts its client id to `/api/auth/device/code`, shows the user code and opens `verification_uri_complete`; the person approves the code on the application's `/device` page while signed in; the CLI polls `/api/auth/device/token` (`authorization_pending`, `slow_down`, `access_denied`, `expired_token`) until it receives a session token, which it sends as `Authorization: Bearer` because `bearer()` turns that header into the session cookie. The CLI holds an ordinary session: Better Auth's sliding renewal (seven days, renewed daily while used) keeps it signed in, a disabled account loses it like a cookie, and `POST /api/auth/sign-out` with the token ends it.
+RFC 8628 through Better Auth's `deviceAuthorization()`, which the `device-authorization` authenticator configures: the CLI posts its client id to `/api/auth/device/code`, shows the user code and opens `verification_uri_complete`; the person approves the code on the application's `/device` page while signed in; the CLI polls `/api/auth/device/token` (`authorization_pending`, `slow_down`, `access_denied`, `expired_token`) until it receives a session token, which it sends as `Authorization: Bearer` because the `bearer` authenticator turns that header into the session cookie. The CLI holds an ordinary session: Better Auth's sliding renewal (seven days, renewed daily while used) keeps it signed in, a disabled account loses it like a cookie, and `POST /api/auth/sign-out` with the token ends it.
 
-- Set `validateClient` to accept only the client ids of the application's CLIs. `@nocobase/app-cli-client` sends `nocobase-cli` unless a branded CLI configures its own (`AppCliConfig.auth.clientId`).
+- Set `clientIds` to the client ids of the application's CLIs; every other id is refused. `@nocobase/app-cli-client` sends `nocobase-cli` unless a branded CLI configures its own (`AppCliConfig.auth.clientId`).
 - Give `verificationUri` as an app-local path such as `/device`: the authentication provider places it below the application's public base path, which Better Auth itself would drop.
 - Install the `device-approval` block and render it from a `/device` page. The templates route it as `auth: 'optional'`, so it renders outside the shell like the sign-in pages, and the page sends a person who is not signed in to `/login?redirect=<the /device address with its code>`, from which the guest guard brings them back.
 - Create the `deviceCode` model: `deviceCode` and `userCode` (strings, required, each unique), `userId` (string, optional), `expiresAt` (date, required), `status` (string, required), `lastPolledAt` (date, optional), `pollingInterval` (number, optional, milliseconds), `clientId` and `scope` (strings, optional), plus `id`. That is the shape in better-auth 1.7.21; check the installed version's `schema.mjs`.
 - The plugin needs no join queries. With the API Keys plugin installed, no API key reaches the approval endpoints: approving issues a session, which takes a sign-in.
-- Adding `bearer()` documents a `bearerAuth` security scheme beside `cookieAuth` in the API document.
+- The `bearer` authenticator documents a `bearerAuth` security scheme beside `cookieAuth` in the API document.
 
 ### Two-factor authentication and passkeys
 

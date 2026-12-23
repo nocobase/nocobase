@@ -553,7 +553,9 @@ export function chatRequestHelpers(services: Agents): {
       (fallback ? usableChatAgent(usable, fallback) : null) ?? usable[0];
     // With no chat model at all, the answer stays what it was before Chat Agents.
     if (!agent && !catalog?.services.some((service) => service.models.length))
-      throw invalid('No enabled chat model is configured.');
+      throw invalid('No enabled chat model is configured.', {
+        reason: 'NO_CHAT_MODEL',
+      });
     if (!agent)
       throw invalid(
         'No Chat Agent is available to you: ask an administrator to add one on the Agent page.',

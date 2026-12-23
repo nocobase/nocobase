@@ -146,7 +146,7 @@ const shellZhCN: typeof shellEnUS = {
         empty: '请填写模型 ID。',
         added: '{{title}} 已有这个模型，已添加为 {{agent}}。',
         listed: '{{title}} 已有这个模型，已在列表里为你勾选。',
-        done: '已在 {{title}} 下加入 {{id}} 并勾选',
+        done: '已在 {{title}} 下选中 {{id}}，添加 Agent 时会一并加入该模型服务。',
         tag: '按 ID 添加',
         remove: '移除',
         onSubmit: '提交时加入 {{title}} 的模型并建 Agent',
@@ -174,7 +174,7 @@ const shellZhCN: typeof shellEnUS = {
         askOwner: '请运行环境的所有者重新检测。',
         keyPlaceholder: '粘贴 {{title}} 的 API 密钥',
         saveKey: '保存并连接',
-        connectFailed: '连接失败：{{message}}。没有保存。',
+        connectFailed: '连接失败：{{message}}。当前内容尚未保存。',
         enable: '启用这个服务',
         runOnRuntime: '在运行环境上运行下面的命令，然后重新检测：',
         recheck: '重新检测',
@@ -192,13 +192,18 @@ const shellZhCN: typeof shellEnUS = {
       firstStep: '先完成这一步',
       askAdminService: '还没有可用的模型服务，请联系管理员添加。',
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
+      unreachable: {
+        title: '无法连接到 {{title}}',
+        hint: '应用服务器没有收到响应，因此还没有验证 API 密钥。请检查服务器的网络、代理或 Base URL 后重试。当前内容尚未保存。',
+        detail: '详细信息：{{message}}',
+      },
       serviceForm: {
         addedById: '已添加模型服务 {{title}}，通过 {{id}} 连接，已在下面勾选',
         byIdLabel: '服务商不提供模型列表？用模型 ID 连接',
         connectById: '用这个模型连接',
         byIdHint: '用这个密钥向该模型发一个简短问题，回答成功才保存。',
         addedNoModels:
-          '已添加模型服务 {{title}}，没有获取到模型，可以按 ID 添加',
+          '已添加模型服务 {{title}}，没有找到对话模型，可以按 ID 添加。',
         intro:
           '还没有模型服务。选服务商、填 API 密钥，连上后它的对话模型会出现在下面。',
         provider: '服务商',
@@ -212,7 +217,7 @@ const shellZhCN: typeof shellEnUS = {
         connecting: '正在连接并获取模型…',
         savedAs:
           '保存为「{{title}}」，默认启用。名称和其余设置可在「模型服务」里改。',
-        failed: '连接失败：{{message}}。没有保存。',
+        failed: '连接失败：{{message}}。当前内容尚未保存。',
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },
       runtime: {
@@ -354,7 +359,7 @@ const shellZhCN: typeof shellEnUS = {
     teamDefault: {
       label: '团队默认 Agent',
       none: '不设置（自动取首个可用 Chat Agent）',
-      hint: '成员没有选择自己的默认 Agent 时，新对话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
+      hint: '新对话没有本次或上次的选择，也没有设置个人默认时，使用这个 Agent。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
       saved: '已保存团队默认 Agent',
       badge: '团队默认',
       stale: '已不符合条件',

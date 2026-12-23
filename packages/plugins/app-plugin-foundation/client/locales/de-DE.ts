@@ -35,6 +35,13 @@ const deDE: LocaleResource<typeof enUS> = {
     attention: 'Braucht Aufmerksamkeit',
     reset: 'Zurücksetzen',
   },
+  source: {
+    label: 'Herkunft',
+    all: 'Alle Herkünfte',
+    official: 'Offiziell',
+    custom: 'Eigenentwicklung',
+    'third-party': 'Drittanbieter',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Version',
@@ -93,6 +100,7 @@ const deDE: LocaleResource<typeof enUS> = {
     enable: 'So aktivieren',
     enableFor: 'So aktivieren Sie {{title}}',
     close: 'Schließen',
+    done: 'Fertig',
   },
   commands: {
     title: 'Befehle für {{title}}',

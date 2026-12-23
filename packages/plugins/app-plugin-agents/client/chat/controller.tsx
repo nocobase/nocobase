@@ -1,8 +1,6 @@
-/* eslint-disable react-refresh/only-export-components -- shared controller provider and hooks */
 import type { OnlineAgentResendOptions } from '../../shared/resend.js';
 import type {
   ConversationChanged,
-  ConversationSummary,
   ConversationPage,
   ConversationListQuery,
 } from '../../shared/conversations.js';
@@ -20,18 +18,8 @@ type HistoryReplacement = Extract<
 import { CancelledError, hashKey } from '@tanstack/react-query';
 import { isToolUIPart } from 'ai';
 import { Chat, useChat as useSDKChat } from '@ai-sdk/react';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { useApiClient, useRealtimeReadiness } from '@nocobase/app-client';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useRealtimeReadiness } from '@nocobase/app-client';
 import {
   CONVERSATIONS_TOPIC,
   type ConversationDetail,
@@ -40,11 +28,11 @@ import type {
   AppUIMessage,
   AppUIToolApprovalInput,
 } from '../../shared/online-agent.js';
-import { ChatApi } from './api.js';
-import {
-  CHAT_INVALIDATION_MS,
-  coalescedInvalidation,
-} from './coalesced-invalidation.js';
+import type { ChatApi } from './api.js';
+import { useChatControllerHost } from './controller-host.js';
+import { ChatQueries } from './queries.js';
+import { chatTransport } from './transport.js';
+import { CHAT_INVALIDATION_MS } from './coalesced-invalidation.js';
 import { chatIsRunning } from './feedback.js';
 import { ChatSubmissions, type SubmissionSend } from './submissions.js';
 import { agentsQueryClient } from '../query.js';
@@ -97,23 +85,11 @@ type History = {
 };
 /** Application coordination around one SDK Chat per conversation, shared by every surface. */
 export class ChatController {
-  private invalidations?: ReturnType<typeof coalescedInvalidation>;
   invalidateQuery(key: readonly unknown[], exact = false): void {
-    (this.invalidations ??= coalescedInvalidation(agentsQueryClient())).add(
-      key,
-      exact,
-    );
+    this.queries.invalidateQuery(key, exact);
   }
   invalidateLists(): void {
-    for (const query of agentsQueryClient()
-      .getQueryCache()
-      .findAll({ queryKey: chatKeys.lists })) {
-      if (
-        (query.queryKey[3] as ConversationListQuery | undefined)?.archived !==
-        true
-      )
-        this.invalidateQuery(query.queryKey, true);
-    }
+    this.queries.invalidateLists();
   }
   /** Reuse a detail snapshot when replacing its row cannot change membership, order or a page cursor. */
   private syncLists(
@@ -256,7 +232,10 @@ export class ChatController {
     { seenSeq: number; refresh?: () => void }
   >();
   private commandVersions = new Map<string, number>();
-  constructor(readonly api: ChatApi) {
+  constructor(
+    readonly api: ChatApi,
+    private readonly queries: ChatQueries = new ChatQueries(),
+  ) {
     this.submissions = new ChatSubmissions(
       {
         createConversation: (input) => api.createConversation(input),
@@ -281,7 +260,8 @@ export class ChatController {
     if (!chat) {
       chat = new Chat<AppUIMessage>({
         id,
-        transport: this.api.transport(
+        transport: chatTransport(
+          this.api,
           id,
           (clientId) => {
             const admission = this.admissions.get(id);
@@ -1748,35 +1728,7 @@ export class ChatController {
   }
   /** The HTTP receipt supplies this tab's snapshot; retain a newer read position for a trailing read. */
   observeReceipt(id: string, seenSeq: number): void {
-    const update = (item: ConversationSummary): ConversationSummary => {
-      if (item.id !== id || (item.seenSeq ?? -1) >= seenSeq) return item;
-      return {
-        ...item,
-        seenSeq,
-        read: seenSeq >= (item.lastSeq ?? 0) || item.read,
-        needsYou:
-          item.needsYou &&
-          item.needsYou.reason !== 'confirm' &&
-          item.needsYou.seq <= seenSeq
-            ? null
-            : item.needsYou,
-      };
-    };
-    agentsQueryClient().setQueriesData<
-      { pages: ConversationPage[] } | ConversationSummary[]
-    >({ queryKey: chatKeys.lists }, (old) =>
-      !old
-        ? old
-        : Array.isArray(old)
-          ? old.map(update)
-          : {
-              ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                items: page.items.map(update),
-              })),
-            },
-    );
+    this.queries.observeReceipt(id, seenSeq);
   }
   deferReadReceipt(id: string, seenSeq: number, refresh: () => void): boolean {
     const pending = this.pendingReceipts.get(id);
@@ -1886,8 +1838,7 @@ export class ChatController {
     this.disposed = false;
   }
   invalidate(): void {
-    this.invalidations?.stop();
-    this.invalidations = undefined;
+    this.queries.stop();
     if (this.disposed) return;
     this.disposed = true;
     this.generation++;
@@ -1935,53 +1886,12 @@ export class ChatController {
     this.listeners.clear();
   }
 }
-const ControllerContext = createContext<ChatController | null>(null);
-export function ChatClientProvider({
-  children,
-  controllerRef,
-}: {
-  children?: ReactNode;
-  /** Receives the controller, for `ChatProvider`, which renders this provider inside itself. */
-  controllerRef?: { current: ChatController | null };
-}): ReactElement {
-  const host = useApiClient();
-  const controller = useMemo(
-    () => new ChatController(new ChatApi(host)),
-    [host],
-  );
-  useLayoutEffect(() => {
-    if (!controllerRef) return undefined;
-    controllerRef.current = controller;
-    return () => {
-      if (controllerRef.current === controller) controllerRef.current = null;
-    };
-  }, [controllerRef, controller]);
-  const lifetimesRef = useRef(new Map<ChatController, number>());
-  useLayoutEffect(() => {
-    controller.activate();
-    const lifetimes = lifetimesRef.current;
-    lifetimes.set(controller, (lifetimes.get(controller) ?? 0) + 1);
-    return () => {
-      controller.invalidate();
-      lifetimes.set(controller, (lifetimes.get(controller) ?? 1) - 1);
-      queueMicrotask(() => {
-        if (lifetimes.get(controller) === 0) {
-          controller.dispose();
-          lifetimes.delete(controller);
-        }
-      });
-    };
-  }, [controller]);
-  return (
-    <ControllerContext.Provider value={controller}>
-      {children}
-    </ControllerContext.Provider>
-  );
-}
+const createController = (api: ChatApi, queries: ChatQueries) =>
+  new ChatController(api, queries);
+
+/** The signed-in person's controller, created by the first surface that shows or sends messages. */
 export function useChatController(): ChatController {
-  const controller = useContext(ControllerContext);
-  if (!controller) throw new Error('ChatProvider is required.');
-  return controller;
+  return useChatControllerHost().open(createController);
 }
 export function useChatStream(id: string | null): StreamState | undefined {
   const controller = useChatController();

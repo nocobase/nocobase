@@ -292,18 +292,14 @@ describe('Mail API document', () => {
       const cli = (
         operation(document, method, path) as unknown as Record<string, unknown>
       )['x-cli'];
-      if (['mail.admin/manage', 'mail.settings/manage'].includes(required)) {
-        expect(cli).toBe(false);
-      } else {
-        expect(cli).toEqual({
-          action: required,
-          ...(path.endsWith('/original') ? { hidden: true } : {}),
-        });
-      }
+      expect(cli).toEqual({
+        action: required,
+        ...(path.endsWith('/original') ? { hidden: true } : {}),
+      });
     }
   });
 
-  it('keeps the configuration and every change to it from the built-in Agent', () => {
+  it('keeps only the configuration overview from an Agent that was given the settings', () => {
     for (const [method, path] of expectedOperations) {
       if (!path.startsWith('/api/mail/settings/')) continue;
       const declared = operation(document, method, path);
@@ -313,12 +309,9 @@ describe('Mail API document', () => {
         schemes: declared.security?.flatMap((entry) => Object.keys(entry)),
       }).toEqual({
         path,
-        schemes:
-          method !== 'get'
-            ? ['cookieAuth']
-            : overview
-              ? ['cookieAuth', 'apiKeyAuth']
-              : ['cookieAuth', 'apiKeyAuth', 'runToken'],
+        schemes: overview
+          ? ['cookieAuth', 'apiKeyAuth']
+          : ['cookieAuth', 'apiKeyAuth', 'runToken'],
       });
       if (overview)
         expect(declared).toHaveProperty(

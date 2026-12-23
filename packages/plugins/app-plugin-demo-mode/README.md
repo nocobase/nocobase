@@ -23,16 +23,9 @@ import demoMode from '@nocobase/app-plugin-demo-mode/client';
 // defineClientPlugins([..., demoMode()])
 ```
 
-Register the configuration factory in the application's existing `defaultAppConfigs()` map as well as registering the Server plugin:
+`pnpm nocobase plugin register demo-mode` writes these entries and registers the configuration factory: it creates `server/config/demo-mode.ts` and adds `demoMode` to the `defaultAppConfigs()` map of `server/config/index.ts`. Run it again in an application that registered the plugin without the section.
 
-```ts
-import { defineDemoModeConfig } from '@nocobase/app-plugin-demo-mode/config';
-
-// Add to the existing map; retain every other application section.
-defaultAppConfigs({ demoMode: defineDemoModeConfig() });
-```
-
-The factory declares defaults, validation and environment mappings. The runtime resolves them from the owning application's environment: environment values override configuration-file values, which override defaults. There is no process-global fallback in the plugin. Registration of the Server plugin alone does not register the configuration factory. Restart after changing deployment configuration.
+The factory declares defaults, validation and environment mappings. The runtime resolves them from the owning application's environment: environment values override configuration-file values, which override defaults. There is no process-global fallback in the plugin. An entry in `server/plugins.ts` alone does not register the configuration factory. Restart after changing deployment configuration.
 
 The plugin is off until the deployment switches it on:
 
@@ -199,7 +192,7 @@ When Demo Mode is enabled and `app.publicOrigin` is an HTTPS URL, the Server plu
 
 Quick sign-in expires matching legacy unpartitioned authentication cookies before issuing their partitioned replacements. Automatic entry verifies the next request has a usable session before reloading, so browsers that reject cookies fall back to normal entry instead of repeatedly reloading.
 
-Place `DemoModeMenu` in the application's top header actions, before the assistant, appearance and avatar controls. It is a standalone “Demo mode · Switch account” button, with the environment explanation and account list in one dropdown. Hovering or clicking opens it; selecting an account reloads the current location, and a check marks the current account. Use the same component in the guest header when the application has one:
+Place `DemoModeMenu` in the application's top header actions, before the assistant, appearance and avatar controls. It is a standalone “Demo mode · Switch account” button, with the environment explanation and account list in one dropdown; below 640px it shows only “Demo”. Hovering or clicking opens it; selecting an account reloads the current location, and a check marks the current account. Use the same component in the guest header when the application has one:
 
 ```tsx
 // client/plugins.ts
@@ -275,7 +268,7 @@ The command waits for completion. `--dry-run` previews only the operation and ar
 
 ## Demo configuration
 
-When Demo Mode is enabled, the administration page displays the deployment-owned schedule. `GET /api/demoMode/configuration` and `PUT /api/demoMode/configuration/collections|mocks|chat` remain available (`demoMode.configuration/read` for reads and human-only `demoMode.configuration/manage` for updates); collections, mocks and chat have no settings UI. Every save carries `expectedRevision` and is refused with `DEMO_CONFIGURATION_CONFLICT` when another administrator saved first. Explicit saved overrides, including disabled chat or adapters, remain effective; defaults apply when no override exists.
+When Demo Mode is enabled, the administration page displays the deployment-owned schedule. `GET /api/demoMode/configuration` and `PUT /api/demoMode/configuration/collections|mocks|chat` remain available (`demoMode.configuration/read` for reads and the sensitive `demoMode.configuration/manage` for updates); collections, mocks and chat have no settings UI. Every save carries `expectedRevision` and is refused with `DEMO_CONFIGURATION_CONFLICT` when another administrator saved first. Explicit saved overrides, including disabled chat or adapters, remain effective; defaults apply when no override exists.
 
 - **Simulations.** `registerMock` registers model/tool/Runner adapters, enabled by default unless `defaultEnabled: false` or a saved override disables them. `registerAgent({ id, title, defaultEnabled, execute })` supplies an environment-wide Agent proxy with the same default: demo mode always uses the application’s replacement when the proxy is called, while `NOCOBASE_DEMO_MODE=false` uses the normal Agent. Registration alone does not execute or intercept anything. Disabled adapters fail closed; unmarked or visitor-created business records never fall through to a real Agent in demo mode.
 - **Daily reset.** The application's jobs service triggers one reset per day independently of HTTP traffic. Register `defineDemoModeConfig()` and configure `NOCOBASE_DEMO_RESET_HOUR`, `NOCOBASE_DEMO_RESET_MINUTE`, `NOCOBASE_DEMO_RESET_TIMEZONE` and `NOCOBASE_DEMO_RESET_LANGUAGE`; their defaults are `3`, `0`, `UTC` and `en-US`. Choose a language supported by the registered dataset. The schedule is always enabled in Demo Mode and never follows the last manually generated language or the dataset's time zone. Restart after changing the environment. Previously saved schedules, including disabled schedules, are ignored; schedule writes through the configuration API/service are no longer supported. The host composes `JobExecutorServiceProvider`, as generated applications do. Demo Mode replaces its `daily-reset` cron rule in the `@nocobase/app-plugin-demo-mode` jobs scope at startup with the resolved deployment values. A durable claim permits one reset per local day, including across processes and repeated DST minutes. Resets run as the administrator who generated the data last, so nothing resets before the first generation. The server supplies `nextRun` for the read-only management view; normal request policy checks do not calculate previews. Failed resets appear in data status and the `demo-mode` log. A firing missed during downtime is skipped; a failed claimed run is not retried automatically that day.

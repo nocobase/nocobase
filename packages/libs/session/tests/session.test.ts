@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   assertDefaultSessionStore,
@@ -9,6 +9,7 @@ import {
   createSessionMiddleware,
   parseSessionDuration,
   type AppSessionConfig,
+  type NocoBaseSessionManager,
   type SessionData,
   type SessionEnv,
 } from '../src/index.js';
@@ -151,7 +152,130 @@ describe('createSessionManager', () => {
     await expect(me.json()).resolves.toBeNull();
     expect(me.headers.get('set-cookie')).toContain('Max-Age=0');
   });
+
+  it.each([
+    ['rolling is off', false, HOUR - 1],
+    ['the renewal window has not begun', true, HOUR / 2],
+  ])('leaves a session it only read alone when %s', async (_, rolling, at) => {
+    const manager = createIdleManager(rolling);
+    const cookieValue = await signIn(manager, 0);
+    const set = vi.spyOn(manager.store, 'set');
+
+    const read = manager.createRequestSession({ cookieValue, now: at });
+    await expect(read.get()).resolves.toEqual({ userId: 1 });
+    await expect(read.persist()).resolves.toEqual({ action: 'none' });
+    expect(set).not.toHaveBeenCalled();
+
+    // The read did not postpone the idle expiry either.
+    const late = manager.createRequestSession({ cookieValue, now: HOUR });
+    await expect(late.get()).resolves.toBeNull();
+  });
+
+  it('renews a rolling session once half its idle time has passed, by the request’s clock', async () => {
+    const manager = createIdleManager(true);
+    const cookieValue = await signIn(manager, 0);
+    const now = HOUR / 2 + 1;
+
+    const read = manager.createRequestSession({ cookieValue, now });
+    await read.get();
+    await expect(read.persist()).resolves.toMatchObject({
+      action: 'set-cookie',
+      maxAge: 3600,
+    });
+    await expect(manager.store.get(read.id!)).resolves.toEqual({
+      data: { userId: 1 },
+      createdAt: 0,
+      updatedAt: now,
+      expiresAt: 24 * HOUR,
+      idleExpiresAt: now + HOUR,
+    });
+  });
+
+  it('does not bring back a session signed out while another request was reading it', async () => {
+    const manager = createIdleManager(false);
+    const cookieValue = await signIn(manager, 0);
+    const reading = manager.createRequestSession({ cookieValue, now: 1 });
+    await reading.get();
+    const leaving = manager.createRequestSession({ cookieValue, now: 1 });
+    await leaving.destroy();
+    await expect(leaving.persist()).resolves.toEqual({
+      action: 'delete-cookie',
+    });
+
+    await reading.persist();
+    const after = manager.createRequestSession({ cookieValue, now: 2 });
+    await expect(after.get()).resolves.toBeNull();
+  });
+
+  it.each([
+    ['an invalid cookie', () => Promise.resolve('not-a-session'), 0],
+    [
+      'the cookie of an expired session',
+      (manager: Manager) => signIn(manager, 0),
+      HOUR,
+    ],
+  ])('signs in again over %s', async (_, cookie, now) => {
+    const manager = createIdleManager(true);
+    const cookieValue = await cookie(manager);
+
+    for (const regenerate of [false, true]) {
+      const session = manager.createRequestSession({ cookieValue, now });
+      await expect(session.get()).resolves.toBeNull();
+      if (regenerate) await session.regenerate();
+      await session.update({ userId: 2 });
+      const persisted = await session.persist();
+      expect(persisted.action).toBe('set-cookie');
+      const next = manager.createRequestSession({
+        cookieValue: persisted.cookieValue,
+        now,
+      });
+      await expect(next.get()).resolves.toEqual({ userId: 2 });
+    }
+
+    // With nothing signed in, the useless cookie still goes.
+    const empty = manager.createRequestSession({ cookieValue, now });
+    await empty.regenerate();
+    await expect(empty.persist()).resolves.toEqual({ action: 'delete-cookie' });
+  });
+
+  it('keeps a session started after signing out in the same request', async () => {
+    const manager = createIdleManager(true);
+    const cookieValue = await signIn(manager, 0);
+    const session = manager.createRequestSession({ cookieValue, now: 1 });
+    await session.destroy();
+    await session.regenerate();
+    await session.update({ userId: 2 });
+    const persisted = await session.persist();
+    expect(persisted.action).toBe('set-cookie');
+
+    const old = manager.createRequestSession({ cookieValue, now: 2 });
+    await expect(old.get()).resolves.toBeNull();
+    const next = manager.createRequestSession({
+      cookieValue: persisted.cookieValue,
+      now: 2,
+    });
+    await expect(next.get()).resolves.toEqual({ userId: 2 });
+  });
 });
+
+const HOUR = 60 * 60 * 1000;
+
+type Manager = NocoBaseSessionManager<TestSessionData>;
+
+/** Sessions that last a day, or an hour unused. */
+function createIdleManager(rolling: boolean): Manager {
+  return createSessionManager<TestSessionData>({
+    ...createConfig(),
+    lifetime: { absolute: '24h', inactivity: '1h', rolling },
+  });
+}
+
+/** Starts a session at `now` and returns its cookie. */
+async function signIn(manager: Manager, now: number): Promise<string> {
+  const session = manager.createRequestSession({ now });
+  await session.update({ userId: 1 });
+  return (await session.persist()).cookieValue!;
+}
 
 function createTestRouter(
   config: Partial<AppSessionConfig> = {},
@@ -232,3 +356,35 @@ function firstCookie(response: Response): string {
   expect(setCookie).toBeTruthy();
   return setCookie?.split(';')[0] ?? '';
 }
+
+it('defers lottery cleanup, coalesces draws and resumes after a bounded batch', async () => {
+  const manager = createSessionManager({
+    ...createConfig(),
+    gcLottery: [1, 1],
+  });
+  const app = new Hono()
+    .use(createSessionMiddleware(manager))
+    .get('/', (c) => c.text('ok'));
+  for (let i = 0; i < 101; i++) {
+    await manager.store.set(String(i), {
+      data: {},
+      createdAt: 1,
+      updatedAt: 1,
+      expiresAt: Date.now() + 60000,
+      idleExpiresAt: i === 100 ? 2 : undefined,
+    });
+  }
+  const read = vi.spyOn(manager.store, 'get');
+  const keys = vi.spyOn(manager.store, 'keys');
+  await Promise.all([app.request('/'), app.request('/')]);
+  expect(read).not.toHaveBeenCalled();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(read).toHaveBeenCalledTimes(100);
+  await app.request('/');
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(keys).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledTimes(101);
+  await expect(manager.store.get('100')).resolves.toBeNull();
+  await expect(manager.store.get('0')).resolves.toBeTruthy();
+  await manager.dispose();
+});

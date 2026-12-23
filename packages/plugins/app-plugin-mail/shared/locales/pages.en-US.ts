@@ -26,14 +26,14 @@ const pagesEnUS = {
     section: 'Mailboxes',
     team: {
       title: 'Team mailboxes',
-      description: "Members' synchronized mail, read only.",
+      description: "Members' synchronized mail, except unsent drafts.",
       actions: {
         view: 'View',
-        process: 'Process (mark read, star, archive)',
+        process:
+          'Process (mark read or unread, star, archive; move or delete through the API)',
       },
     },
     settings: {
-      sessionRequired: 'Managing mail jobs requires a sign-in session.',
       title: 'Mailboxes',
       actions: {
         read: 'View',
@@ -41,8 +41,6 @@ const pagesEnUS = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Changing the mailbox configuration requires a sign-in session.',
       title: 'Mailbox configuration',
       actions: {
         manage: 'Change Providers and runtime settings',
@@ -63,7 +61,7 @@ const pagesEnUS = {
     accounts: {
       title: 'Mail settings',
       description:
-        'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
+        'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
       reauthorizationNotice:
         'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
       reauthorize: 'Reconnect',
@@ -122,7 +120,7 @@ const pagesEnUS = {
       confirmArchive_one: 'Archive {{count}} message?',
       confirmArchive_other: 'Archive {{count}} messages?',
       confirmDescription:
-        'This changes the members’ own mailboxes, and their mail providers on the next synchronization.',
+        'This changes the members’ own mailboxes. The changes are sent to their mail providers right away.',
       confirmMarkRead_one: 'Mark {{count}} message as read?',
       confirmMarkRead_other: 'Mark {{count}} messages as read?',
       download: 'Download {{name}}',
@@ -200,6 +198,18 @@ const pagesEnUS = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com and Hotmail no longer accept passwords over IMAP/SMTP. To connect them, choose the Microsoft 365 (OAuth) type instead.',
       alerts: {
         reauthorization_one:
           '{{count}} account needs reauthorization and will not sync or send until its member reconnects',
@@ -476,6 +486,28 @@ const pagesEnUS = {
         keepSecret: 'Unchanged',
         conflict:
           'Someone else changed the configuration first. It has been loaded again; save once more to apply your changes.',
+        preset: 'Preset',
+        presetCustom: 'Custom',
+        presetHints: {
+          'gmail-imap':
+            'Members turn on 2-Step Verification and connect with an app password. For a team or Google Workspace, prefer the Gmail (OAuth) type.',
+          'yahoo-mail':
+            'Members connect with an app password generated in their Yahoo account security settings.',
+          'icloud-mail':
+            'SMTP works only on port 587 with STARTTLS, already filled in. Members connect with an Apple app-specific password.',
+          'zoho-mail':
+            'These are the servers for US (.com) accounts. For accounts in the EU, India or China, change the host suffix to .eu, .in or .com.cn.',
+          fastmail:
+            'Members connect with an app password created for third-party apps in Fastmail settings.',
+          'tencent-exmail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'aliyun-qiye':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'qq-mail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          custom:
+            'Enter the server addresses, ports and encryption your mail service gives.',
+        },
         typeFixed: 'The type cannot be changed once added.',
         advanced: 'Advanced',
         port: 'Port',

@@ -31,7 +31,7 @@ An App owns its page composition, business models, call sites, and permission co
 
 ## Product plugin manifests in the source repository
 
-For each product package directly under `packages/plugins/`, provide nonblank `en-US` and `zh-CN` strings in both `nocobase.title` and `nocobase.description`. Set `nocobase.pluginPolicy` in the same package manifest and align the Default template with that policy in the same change.
+For each product package directly under `packages/plugins/`, provide `nocobase.title` and `nocobase.description` in all twelve [supported languages](i18n.md#ship-all-twelve-supported-languages); `pnpm i18n:check --strict` enforces it. Set `nocobase.pluginPolicy` in the same package manifest and align the Default template with that policy in the same change.
 
 | Policy | Default template dependency | Default registration |
 | --- | --- | --- |
@@ -40,7 +40,11 @@ For each product package directly under `packages/plugins/`, provide nonblank `e
 | `do-not-preinstall` | Neither dependency group | Leave all entries unregistered. |
 | `deprecated` | Neither dependency group | Leave all entries unregistered. Use this policy for a retired plugin. |
 
-Run `pnpm plugins:check` from the source repository root. It checks these manifests against the Default template’s direct dependencies and registration arrays. The check covers product plugins only; application-local plugins and packages under `packages/examples/` have their own composition.
+To retire one entry of a plugin without breaking applications that still register it, keep its export and list it in `nocobase.deprecatedEntries`, such as `"deprecatedEntries": ["cli"]`. The plugins page and `plugin inspect` then never report that entry as missing, `plugin register` never writes it, an existing registration keeps working, and the Default template must not register it. Remove the export itself only in the next major version.
+
+A plugin that reads a configuration section of its own declares it in `nocobase.appConfig` and ships its template under `templates/`, as described in [configuration](configuration.md#let-plugin-register-add-the-section).
+
+Run `pnpm plugins:check` from the source repository root. It checks these manifests against the Default template’s direct dependencies and registration arrays, and each declared configuration template. The check covers product plugins only; application-local plugins and packages under `packages/examples/` have their own composition.
 
 ### Commercial plugins in nocobase3-pro
 
@@ -198,7 +202,7 @@ Treat changed public names, paths, inputs, outputs, options, and permissions as 
 
 ## Name and description for people
 
-An application's System settings › System › Plugins page lists each plugin by the name and one-line description its `package.json` declares under `nocobase`, next to `appConfig`, `cli` and `skills`. `title` and `description` are either one string or one string per locale; `docs` is an optional documentation link in the same form. Without a `title` the page shows the short package name, and it never shows the package's own `description`, which is written for developers. Write the description as what a user gets, in a few words, and give at least `en-US` and `zh-CN`:
+An application's System settings › System › Plugins page lists each plugin by the name and one-line description its `package.json` declares under `nocobase`, next to `appConfig`, `cli` and `skills`. `title` and `description` are either one string or one string per locale; `docs` is an optional documentation link in the same form. Without a `title` the page shows the short package name, and it never shows the package's own `description`, which is written for developers. Write the description as what a user gets, in a few words, and give one string for each of the [supported languages](i18n.md#ship-all-twelve-supported-languages); a language left out shows another one's text. Two of them, as an example:
 
 ```json
 {

@@ -122,6 +122,7 @@ export const run = async ({ name, before, context, probe }, host) => {
       return rejection;
     },
   } : {
+    enqueue: (name,args,options = {}) => host('enqueue',name,args,options),
     setRefKey: async (value) => {
       await host('setRefKey', value);
       document = { ...document, refKey: value };
@@ -476,7 +477,7 @@ export async function checkApprovalHooks(
     return [
       problem(
         'HOOKS_TYPE',
-        'Put this approval back in the repository and rebuild the application before activating it.',
+        'Put this approval back in the repository and rebuild the application before using this version.',
         { file: 'flow.json' },
         { rebuild: 'required' },
       ),
@@ -577,12 +578,14 @@ export async function checkApprovalHooks(
     actions: extensionHookActions(context.extensions),
   });
   problems.push(...projection.problems);
-  if (problems.some(({ level }) => level === 'error')) return problems;
   const permissions = parse<FieldPermissions>(
     pkg.files.get('permissions.json'),
   );
   problems.push(
     ...inspectHookSource(sources, model, permissions, messages, context),
+  );
+  if (problems.some(({ level }) => level === 'error')) return problems;
+  problems.push(
     ...(await checkHookData(sources, context)),
     ...(await checkWriteBackCalls(
       sources,

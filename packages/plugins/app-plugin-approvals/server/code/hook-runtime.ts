@@ -33,7 +33,15 @@ export interface HookConnectionAdapter {
     args: unknown[],
     signal: AbortSignal,
   ): Promise<unknown>;
-  effect(): import('@nocobase/lifecycle').EffectDefinition<
+  enqueueFunction?(
+    input: Parameters<HookConnectionAdapter['execute']>[0],
+    name: string,
+    args: unknown,
+    optional: boolean,
+  ): Promise<void>;
+  effect(
+    deliver: import('./functions.js').ApprovalDeliveryHandler,
+  ): import('@nocobase/lifecycle').EffectDefinition<
     import('../documents/lifecycle.js').ApprovalLifecycleTypes
   >;
 }
@@ -150,6 +158,42 @@ export class ApprovalHookRuntime {
           },
         },
         async (method, args, signal) => {
+          if (method === 'enqueue') {
+            const adapter = this.options.outbox;
+            if (!adapter?.enqueueFunction)
+              throw new ApprovalFlowsError(
+                'FEATURE_UNAVAILABLE',
+                'Function delivery requires a registered adapter.',
+              );
+            try {
+              const [target, data, options] = z
+                .tuple([
+                  z.string(),
+                  z.json(),
+                  z.strictObject({ optional: z.boolean().optional() }),
+                ])
+                .parse(args);
+              const fn = this.options.functions.get(target);
+              if (
+                before ||
+                !fn ||
+                !['async', 'both'].includes(fn.view.delivery ?? 'sync')
+              )
+                throw new Error('This function cannot be queued.');
+              await fn.parseArgs(data);
+              signal.throwIfAborted();
+              await adapter.enqueueFunction(
+                input,
+                target,
+                data,
+                options.optional ?? false,
+              );
+              return;
+            } catch (error) {
+              kind = 'function';
+              throw error;
+            }
+          }
           if (method === 'fn') {
             try {
               const key = eventIdempotencyKey(
@@ -276,7 +320,8 @@ export class ApprovalHookRuntime {
     } catch (error) {
       if (
         error instanceof ApprovalFlowsError &&
-        (error.code === 'HOOK_REJECTED' ||
+        (error.code === 'FEATURE_UNAVAILABLE' ||
+          error.code === 'HOOK_REJECTED' ||
           error.code === 'DOCUMENT_CHANGED' ||
           error.code === 'INVALID_ARGUMENT')
       )
@@ -373,7 +418,11 @@ export class ApprovalHookRuntime {
   ): Promise<unknown> {
     const name = z.string().parse(args[0]);
     const fn = this.options.functions.get(name);
-    if (!fn || (input.before && !fn.view.readOnly))
+    if (
+      !fn ||
+      fn.view.delivery === 'async' ||
+      (input.before && !fn.view.readOnly)
+    )
       throw new Error('The approval function is not available to this hook.');
     const requirePost = () => {
       signal.throwIfAborted();
@@ -382,6 +431,7 @@ export class ApprovalHookRuntime {
     };
     return fn.invoke(
       {
+        delivery: 'sync',
         db: input.db,
         transaction: input.db,
         container: this.options.container,

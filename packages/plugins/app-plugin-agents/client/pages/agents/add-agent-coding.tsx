@@ -81,9 +81,6 @@ const WAIT_POLL_MS = 3000;
 /** The coding tools shown before "More". */
 const TOOLS_SHOWN = 6;
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 /** What fixes a tool no runtime can run now: sign in, set it up, upgrade, or look at why it failed; then detect again. */
 export function ToolFix({
   group,
@@ -567,7 +564,7 @@ export function RuntimeForm({
           </p>
           {create.isError ? (
             <p role='alert' className='text-xs text-destructive'>
-              {errorText(t, create.error, messageOf(create.error))}
+              {errorText(t, create.error, t('common.requestFailed'))}
             </p>
           ) : null}
           <Button

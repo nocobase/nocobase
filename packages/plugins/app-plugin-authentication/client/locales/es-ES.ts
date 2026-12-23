@@ -9,11 +9,11 @@ const esES: LocaleResource<typeof enUS> = {
     generic: 'Algo salió mal. Por favor inténtalo de nuevo.',
     network:
       'No se pudo comunicar con el servidor. Comprueba tu conexión y vuelve a intentarlo.',
-    rateLimited: 'Demasiados intentos. Espere un momento e inténtelo de nuevo.',
+    rateLimited: 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
     INVALID_EMAIL_OR_PASSWORD: 'Correo electrónico o contraseña incorrectos.',
     INVALID_USERNAME_OR_PASSWORD: 'Nombre de usuario o contraseña incorrectos.',
     INVALID_PASSWORD: 'Contraseña incorrecta.',
-    INVALID_EMAIL: 'Ingrese una dirección de correo electrónico válida.',
+    INVALID_EMAIL: 'Introduce una dirección de correo electrónico válida.',
     INVALID_USERNAME:
       'Los nombres de usuario pueden contener solo letras, dígitos, guiones bajos y puntos.',
     USERNAME_TOO_SHORT: 'Este nombre de usuario es demasiado corto.',
@@ -24,20 +24,20 @@ const esES: LocaleResource<typeof enUS> = {
       'Ya existe una cuenta con este correo electrónico. Utilice otro correo electrónico.',
     PASSWORD_TOO_SHORT: 'Esta contraseña es demasiado corta.',
     RESET_PASSWORD_DISABLED:
-      'El restablecimiento de contraseña de autoservicio no está habilitado. Póngase en contacto con un administrador para restablecer su contraseña.',
+      'El restablecimiento de contraseña por cuenta propia no está activado. Ponte en contacto con un administrador para restablecer tu contraseña.',
     PASSWORD_TOO_LONG: 'Esta contraseña es demasiado larga.',
     EMAIL_NOT_VERIFIED:
-      'Verifique su dirección de correo electrónico antes de iniciar sesión.',
+      'Verifica tu dirección de correo electrónico antes de iniciar sesión.',
     INVALID_TOKEN: 'Este enlace no es válido o ha caducado.',
     TOKEN_EXPIRED: 'Este enlace ha caducado.',
     ACCOUNT_DISABLED:
-      'Esta cuenta está deshabilitada. Póngase en contacto con su administrador.',
+      'Esta cuenta está desactivada. Ponte en contacto con tu administrador.',
     SERVICE_ACCOUNT_NO_LOGIN:
       'Una cuenta de servicio no puede iniciar sesión; actúa únicamente a través de claves API.',
     invalidOriginWithAddress:
-      'No se confía en este origen. Configure app.publicOrigin en config.yml en {{origin}}, reinicie la aplicación y vuelva a intentarlo.',
+      'Este origen no es de confianza. Establece app.publicOrigin en config.yml como {{origin}}, reinicia la aplicación e inténtalo de nuevo.',
     INVALID_ORIGIN:
-      'No se confía en este origen. Verifique app.publicOrigin en config.yml, reinicie la aplicación e inténtelo nuevamente.',
+      'Este origen no es de confianza. Revisa app.publicOrigin en config.yml, reinicia la aplicación e inténtalo de nuevo.',
     FAILED_TO_UNLINK_LAST_ACCOUNT:
       'No puedes desvincular tu única forma de iniciar sesión.',
     INVALID_CSRF_ORIGIN:
@@ -113,16 +113,17 @@ const esES: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Activado',
       incomplete: 'Incompleto',
+      disabled: 'Desactivado',
+      error: 'Sin uso',
       notConfigured: 'Sin configurar',
     },
     methods: {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
-      addProvider: 'Añadir un proveedor',
       missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
-      noteRedeploy:
-        'Activar un método de inicio de sesión requiere cambiar el código o la configuración y volver a desplegar; los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) también requieren una migración de la base de datos.',
+      noteMigration:
+        'Los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) requieren una migración de la base de datos.',
       noteUsers:
         'Desactiva a un usuario, restablece su contraseña o revoca sus sesiones desde el menú de acciones de su fila en Usuarios.',
       password: {
@@ -348,49 +349,60 @@ const esES: LocaleResource<typeof enUS> = {
       '(la URL de descubrimiento OIDC que publica {{name}}, que termina en /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Activa el inicio de sesión único con {{name}} en esta aplicación NocoBase (Better Auth genericOAuth, OIDC).',
-      add: 'En server/config/auth.ts, añade genericOAuth de better-auth/plugins a los plugins, conservando los que ya haya, con providerId {{id}} y discoveryUrl {{discovery}}. Lee clientId y clientSecret de las variables de entorno {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET; nunca las escribas en el código. El navegador no necesita ningún plugin de cliente: el inicio de sesión y la vinculación pasan por signIn.social y linkSocial.',
+        'Activa el inicio de sesión único con {{name}} en esta aplicación NocoBase (auth.authenticators, type: oidc).',
+      add: 'En server/config/auth.ts, añade a authenticators {{id}} con type: oidc y discoveryUrl {{discovery}}, conservando las entradas que ya haya.',
     },
     application: 'La aplicación es {{appName}}, accesible en {{origin}}.',
     oauth: {
       intro:
-        'Activa el inicio de sesión con {{name}} en esta aplicación NocoBase. {{name}} no es uno de los proveedores sociales integrados de Better Auth, así que conéctalo con el plugin genérico de OAuth (genericOAuth, OAuth 2.0 u OIDC) en lugar de socialProviders, que solo acepta los id integrados.',
-      add: 'En server/config/auth.ts, añade genericOAuth de better-auth/plugins a los plugins, conservando los que ya haya, con providerId {{id}}. Si {{name}} publica el descubrimiento OIDC, define su discoveryUrl y no uses accountSubject: Better Auth toma el id de la cuenta del claim sub. En caso contrario, define authorizationUrl, tokenUrl y userInfoUrl a partir de la documentación de {{name}}: Better Auth leerá entonces el id de la cuenta del campo id de la información del usuario y, solo cuando {{name}} nombre de otra forma su id de cuenta estable, como user_id, añade accountSubject leyendo ese campo, por ejemplo ({ profile }) => String(profile.user_id). Usa mapProfileToUser solo para datos del perfil como email, name e image. Lee clientId y clientSecret de las variables de entorno {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET; nunca las escribas en el código. El navegador no necesita ningún plugin de cliente: el inicio de sesión y la vinculación pasan por signIn.social y linkSocial.',
+        'Activa el inicio de sesión con {{name}} en esta aplicación NocoBase. type: social no incluye {{name}}, así que conéctalo en auth.authenticators con type: oidc, que también acepta los endpoints de un proveedor OAuth 2.0.',
+      add: 'En server/config/auth.ts, añade a authenticators {{id}} con type: oidc, conservando las entradas que ya haya. Si {{name}} publica el descubrimiento OIDC, define su discoveryUrl. En caso contrario, define authorizationUrl, tokenUrl y userInfoUrl a partir de la documentación de {{name}}; la información del usuario debe devolver entonces el id de la cuenta como sub o id, y un correo electrónico. Si {{name}} funciona de otra manera, registra un tipo de autenticador propio como describe «Provide a type from the application» en la referencia authenticators de la Skill.',
     },
     social: {
       intro:
-        'Activa el inicio de sesión con {{name}} en esta aplicación NocoBase (Better Auth socialProviders.{{id}}).',
-      add: 'En server/config/auth.ts, añade {{id}} a socialProviders. Lee clientId y clientSecret de las variables de entorno {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET; nunca las escribas en el código.',
+        'Activa el inicio de sesión con {{name}} en esta aplicación NocoBase (auth.authenticators, type: social).',
+      add: 'En server/config/auth.ts, añade a authenticators {{id}} con type: social y provider: {{id}}, conservando las entradas que ya haya.',
     },
+    custom: {
+      intro:
+        'Activa el inicio de sesión único con {{name}} en esta aplicación NocoBase. El inicio de sesión de {{name}} no sigue el estándar OIDC, así que type: oidc no puede conectarlo: registra un tipo de autenticador propio y configúralo en auth.authenticators.',
+      add: 'Como describe «Provide a type from the application» en la referencia authenticators de la Skill, registra el tipo {{type}} mediante authenticatorTypesToken en server/providers/{{id}}-sign-in.ts y añade ese proveedor a server/providers/index.ts. Después añade {{id}} con este tipo a authenticators en server/config/auth.ts, conservando las entradas que ya haya.',
+      feishu:
+        'El ID de cliente es el App ID de la aplicación de Feishu y el secreto de cliente, el App Secret; las cuentas se identifican por union_id. Para recibir el correo electrónico, activa el permiso contact:user.email:readonly en la aplicación de Feishu y solicítalo en scopes.',
+      dingtalk:
+        'El ID y el secreto de cliente son los de la aplicación de DingTalk, que necesita el permiso Contact.User.Read; las cuentas se identifican por unionId. Para admitir solo a tu organización, solicita los scopes openid y corpid y rechaza los tokens con otro corpId.',
+      wecom:
+        'El ID de cliente es el CorpID de la empresa, el secreto de cliente es el Secret de la aplicación y agentId es su AgentId; las cuentas se identifican por userid. En la consola de administración de WeCom, define el dominio de {{origin}} como dominio de retorno de la aplicación para el inicio de sesión web y añade la IP de salida del servidor a las IP de confianza.',
+    },
+    credentials:
+      'Asigna clientId y clientSecret en env desde las variables de entorno {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET; nunca los escribas en el código.',
     firstSignIn: {
       create:
-        'Primer inicio de sesión: crear una cuenta automáticamente, con los mismos roles que el autorregistro (disableSignUp: false).',
+        'Primer inicio de sesión: crear una cuenta automáticamente, con los mismos roles que el autorregistro (signUp: create).',
       existing:
-        'Primer inicio de sesión: solo cuentas existentes (disableSignUp: true). Primero se invita a las personas en Usuarios y vinculan {{name}} en Cuenta y seguridad antes de iniciar sesión con él.',
+        'Primer inicio de sesión: solo cuentas existentes (signUp: existing). Primero se invita a las personas en Usuarios y vinculan {{name}} en Cuenta y seguridad antes de iniciar sesión con él.',
     },
     matching:
-      'Haz coincidir las cuentas por la identidad del proveedor (issuer + subject) y nunca las fusiones con un usuario existente por correo electrónico: define account.accountLinking.disableImplicitLinking: true.',
+      'authenticators hace coincidir las cuentas por la identidad del proveedor y nunca las fusiona con un usuario existente por correo electrónico, así que deja account.accountLinking como está.',
     callback:
       'La URL de retorno es {{callback}}. Asegúrate de que app.publicOrigin sea {{origin}}.',
     checkProvider:
-      'Comprueba que la página de inicio de sesión muestre «Iniciar sesión con {{name}}» (nombra también al proveedor en authentication({ signInButtons })) y que Cuenta y seguridad pueda vincular y desvincular {{name}}.',
+      'Comprueba que la página de inicio de sesión muestre «Iniciar sesión con {{name}}» y que Cuenta y seguridad pueda vincular y desvincular {{name}}. Ambas lo muestran por sí solas, así que client/plugins.ts no cambia; solo una página de inicio de sesión que aún no llame a useAuthenticatorSignInButtons() tiene que añadirlo.',
     testsProvider:
       'Añade una prueba del flujo de inicio de sesión y ejecuta lint, typecheck, test y build. No hace falta ninguna migración de la base de datos.',
     configIntro: 'Configuración de partida:',
     config: {
-      noImplicitLinking:
-        'no vincular nunca un inicio de sesión a un usuario existente por correo electrónico',
-      chooseOne: 'Usa una de las dos.',
-      discovery:
-        'A. El proveedor publica el descubrimiento OIDC: Better Auth toma el ID de cuenta de la declaración sub; no definas accountSubject.',
-      plainOauth:
-        'B. OAuth 2.0 simple: Better Auth lee el ID de cuenta del campo id de la información de usuario.',
-      accountSubject:
-        'Solo cuando el proveedor nombra de otro modo su ID de cuenta estable, como user_id:',
-      profileOnly:
-        'Solo datos de perfil: el ID de cuenta nunca proviene de aquí.',
-      noClientPlugin:
-        'El navegador no necesita ningún plugin de cliente: el inicio de sesión y la vinculación pasan por signIn.social y linkSocial.',
+      merge:
+        'combinar con el defineAuthConfig() existente y conservar las entradas que ya haya',
+      discovery: 'A. El proveedor publica el descubrimiento OIDC.',
+      endpoints:
+        'B. OAuth 2.0 simple: usa esta entrada en su lugar. La información de usuario debe devolver sub o id, y email.',
+      placeholderEmail:
+        'Better Auth exige una dirección de correo; las que terminan en .invalid nunca reciben mensajes.',
+      authCode:
+        'DingTalk devuelve el código como authCode; Better Auth lee code.',
+      corpToken:
+        'Nunca devuelvas el token de acceso de la empresa: Better Auth lo guardaría como si fuera de esta persona.',
     },
     doneProvider:
       'Cuando termines, dime qué archivos has cambiado y qué variables de entorno debe definir el despliegue.',
@@ -434,7 +446,7 @@ const esES: LocaleResource<typeof enUS> = {
     other: 'Otro',
     id: 'Identificador',
     idLocked:
-      'El id propio de Better Auth para {{name}}, que socialProviders exige. Para otro proveedor, elige Otro.',
+      'El id de {{name}}, que forma parte de la URL de retorno. Para otro proveedor, elige Otro.',
     idHint:
       'Forma parte de la URL de retorno. No lo cambies después del despliegue o las cuentas vinculadas dejarán de funcionar.',
     createApp: '1. Crea la aplicación en {{name}}',
@@ -459,6 +471,69 @@ const esES: LocaleResource<typeof enUS> = {
       'Define {{prefix}}_CLIENT_ID y {{prefix}}_CLIENT_SECRET en el despliegue y vuelve a desplegar. En Métodos de inicio de sesión la fila muestra Activado y la página de inicio de sesión muestra «Iniciar sesión con {{name}}».',
     back: 'Volver',
   },
+  authenticatorUi: {
+    listFailed: 'No se pudieron cargar los métodos.',
+    loadFailed: 'No se pudo cargar esta parte de la página.',
+    edit: 'Editar',
+    editNamed: 'Editar {{name}}',
+    view: 'Ver',
+    viewNamed: 'Ver {{name}}',
+    close: 'Cerrar',
+    copy: 'Copiar {{name}}',
+    copied: 'Copiado',
+    copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo usted.',
+    columns: {
+      name: 'Nombre',
+      type: 'Tipo',
+    },
+    signIn: {
+      failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
+      notLinked:
+        'Esta cuenta todavía no está vinculada a un usuario. Inicie sesión de otra forma y vincúlela en Cuenta y seguridad.',
+      signUpDisabled:
+        'Ningún usuario corresponde a esta cuenta. Pida acceso a un administrador.',
+      cancelled: 'Se canceló el inicio de sesión.',
+    },
+    form: {
+      addTitle: 'Añadir un método',
+      editTitle: 'Editar {{name}}',
+      addDescription: 'Se usa en cuanto se guarda, sin reiniciar.',
+      nameHint:
+        'Letras minúsculas, dígitos y guiones, empezando por una letra. No se puede cambiar después.',
+      enabled: 'Activado',
+      usernameHint:
+        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
+      callbackUrl: 'URL de retorno',
+      callbackHint: 'Registre esta dirección en el proveedor de identidad.',
+      locked: 'Lo fija el despliegue, así que no se puede cambiar aquí.',
+      onePerLine: 'Escriba uno por línea.',
+      choose: 'Elegir',
+      keepSecret: 'Guardado. Déjelo vacío para conservarlo.',
+      test: 'Probar conexión',
+      testPassed: 'La conexión funciona.',
+      testFailed: 'No se pudo probar la conexión. Inténtelo de nuevo.',
+      saved: 'Se guardó {{name}}',
+      saveFailed: 'No se pudo guardar el método. Inténtelo de nuevo.',
+      errors: {
+        required: 'Rellene este campo.',
+        name: 'Use hasta 32 letras minúsculas, dígitos y guiones, empezando por una letra.',
+        nameTaken: 'Este nombre ya está en uso.',
+      },
+    },
+    restore: {
+      title: '¿Restaurar {{name}}?',
+      description:
+        'Se quitan los ajustes guardados aquí y vuelven a usarse los del despliegue.',
+      action: 'Restaurar los ajustes del despliegue',
+      done: 'Se restauró {{name}}',
+    },
+    identityChange: {
+      title: '¿Cambiar cómo se reconocen las cuentas?',
+      description:
+        'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
+      action: 'Cambiar de todos modos',
+    },
+  },
   account: {
     title: 'Cuenta y seguridad',
     navigationDescription:
@@ -469,6 +544,12 @@ const esES: LocaleResource<typeof enUS> = {
     save: 'Guardar',
     failed: 'Algo salió mal. Por favor inténtalo de nuevo.',
     loadFailed: 'No se pudieron cargar tus cuentas de inicio de sesión.',
+    profile: {
+      title: 'Perfil',
+      name: 'Nombre para mostrar',
+      change: 'Cambiar nombre para mostrar',
+      changed: 'Nombre para mostrar actualizado',
+    },
     signIn: {
       title: 'Datos de inicio de sesión',
       username: 'Nombre de usuario',

@@ -36,6 +36,13 @@ const ptBR: LocaleResource<typeof enUS> = {
     attention: 'Precisam de atenção',
     reset: 'Redefinir',
   },
+  source: {
+    label: 'Origem',
+    all: 'Todas as origens',
+    official: 'Oficial',
+    custom: 'Personalizado',
+    'third-party': 'De terceiros',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Versão',
@@ -98,6 +105,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     enable: 'Como ativar',
     enableFor: 'Como ativar {{title}}',
     close: 'Fechar',
+    done: 'Concluir',
   },
   commands: {
     title: 'Comandos de {{title}}',

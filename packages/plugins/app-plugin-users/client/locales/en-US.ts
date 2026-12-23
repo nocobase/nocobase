@@ -10,10 +10,11 @@ const messages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     firstPage: 'Go to first page',
     hideColumn: 'Hide',
     lastPage: 'Go to last page',
@@ -31,6 +32,8 @@ const messages = {
     view: 'View',
   },
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     denied:
       'You cannot submit this form with your current access. Your input has been kept.',
     failed: 'Unable to save. Your input has been kept. Try again.',
@@ -139,7 +142,11 @@ const messages = {
     disabled: 'Disabled',
     discardHint: 'Your unsaved changes will be lost.',
     discardTitle: 'Discard changes?',
+    keepEditing: 'Keep editing',
+    discardChanges: 'Discard changes',
     editUser: 'Edit user',
+    userDetails: 'User details',
+    close: 'Close',
     email: 'Email',
     enable: 'Enable',
     enableHint: 'This user will be able to sign in again.',
@@ -190,6 +197,7 @@ const messages = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    clearSearch: 'Clear search',
     outcomeUnresolved:
       'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
     outcomeNotSaved: 'Not saved, continue',
@@ -251,10 +259,6 @@ const messages = {
     send: 'Send invitations',
     title: 'Invitations ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Only signed-in people can change accounts. API keys can read the directory only with explicit permission.',
-  },
   page: {
     roles: 'Roles',
     loading: 'Loading',
@@ -289,21 +293,34 @@ const messages = {
       users: 'Specific users',
       role: 'Users with a role',
     },
-    conditions: 'Conditions',
-    conditionLabel: 'Condition {{position}}: {{title}}',
-    empty: 'No conditions yet. Add one to choose who is included.',
-    addCondition: 'Add condition',
-    anyCondition:
-      'Anyone who matches any condition is included; people who match several are counted once.',
+    conditions: 'Selected people',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      'No people selected yet. Choose specific users, or add people by role, department and more.',
+    addCondition: 'Add people',
+    anyCondition: 'Everyone below is included; duplicates are counted once.',
     reorder: 'Reorder {{label}}',
     remove: 'Remove {{label}}',
     unknownType:
-      'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
+      'The way of choosing people “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
     preview: 'Preview users',
     previewing: 'Previewing…',
     previewResult: 'Preview result',
+    subject: 'the person concerned',
+    previewFor: 'Preview for',
+    previewForPlaceholder: 'Search people by name',
+    trace: {
+      title: 'How they were found',
+      separator: ', ',
+      more: 'and {{count}} more',
+      nobody: 'nobody',
+      withheld:
+        'You may preview for this person, but not see the people this condition reached.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'A condition could not be resolved. Fix the marked condition and preview again.',
+      'A selection could not be resolved. Fix the marked selection and preview again.',
     resolvedCount_one: '{{count}} user',
     resolvedCount_other: '{{count}} users',
     andMore_one: 'and {{count}} more',
@@ -325,18 +342,23 @@ const messages = {
     missingRole: 'Deleted role: {{role}}',
     missingRoleScope: 'The role type “{{scope}}” no longer exists.',
     invalidCondition:
-      "This condition's saved settings are invalid. Reset it or remove it.",
-    resetCondition: 'Reset condition',
+      "This selection's saved settings are invalid. Reset it or remove it.",
+    resetCondition: 'Reset selection',
     errors: {
-      incomplete: 'Complete this condition or remove it.',
-      unavailable: 'This condition is unavailable here.',
-      typeNotFound: 'This condition type is not available on the server.',
+      incomplete: 'Complete this selection or remove it.',
+      unavailable: 'This way of choosing people is unavailable here.',
+      typeNotFound:
+        'This way of choosing people is not available on the server.',
       subjectRequired:
-        'This condition depends on who starts the work, and there is no such person to preview it for.',
+        'This selection depends on the person it is worked out for, and nobody was chosen.',
       referenceNotFound:
-        'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
-      invalidParams: 'This condition is incomplete or invalid.',
+        'Something this selection refers to no longer exists, such as a deleted role. Update or remove it.',
+      invalidParams: 'This selection is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
+      previewForbidden: 'Previewing users needs permission to view users.',
+      previewForForbidden:
+        'Previewing for someone else needs permission to edit that user.',
+      previewSubjectMissing: 'This user no longer exists. Choose someone else.',
     },
   },
   accept: {

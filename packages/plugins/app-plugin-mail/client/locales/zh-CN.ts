@@ -39,6 +39,7 @@ const zhCN: MailResource = {
   },
   actions: {
     refresh: '刷新',
+    done: '完成',
   },
   workspace: {
     pagination: '会话分页',
@@ -431,6 +432,11 @@ const zhCN: MailResource = {
       configurationRequired: '请联系管理员先配置此邮件服务商',
       emailAddress: '邮箱地址',
       username: '登录名（选填）',
+      passwordHints: {
+        appPassword: '请填写应用专用密码，而不是账号密码。',
+        authorizationCode: '请填写授权码或客户端专用密码，而不是登录密码。',
+        generic: '如邮箱开启了两步验证或安全登录，请填写应用专用密码或授权码。',
+      },
       usernameDescription: '通常为邮箱地址；留空则使用已填写的邮箱地址。',
       password: '密码',
       displayName: '发件人名称（选填）',
@@ -585,7 +591,8 @@ const zhCN: MailResource = {
     gmailApiNotEnabled:
       '此 Google 项目尚未启用 Gmail API。请联系应用管理员启用该 API。',
     authentication: '邮箱授权无效或已过期。请重新连接邮箱后重试。',
-    configuration: '邮件服务配置不完整或无效。请联系邮件管理员检查账号设置。',
+    configuration:
+      '邮件服务配置不完整或无效。请联系邮件管理员检查邮件服务商设置。',
     recipient: '邮件服务商拒绝了一个或多个收件人，请检查邮箱地址和收件策略。',
     content: '邮件服务商拒绝了邮件内容，请检查正文格式、大小和附件。',
     rateLimit:

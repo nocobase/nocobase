@@ -6,14 +6,15 @@ import type enUS from './en-US.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
   invitationEmail: {
-    subject: '{{inviter}} が {{app}} に招待しました',
-    intro: '{{inviter}} があなたを {{app}} に招待しました。',
-    summary: 'あなたも参加します: {{items}}。',
+    subject: '{{inviter}}さんから {{app}} への招待が届いています',
+    intro: '{{inviter}}さんから {{app}} に招待されました。',
+    summary: 'あわせて以下にも追加されます：{{items}}',
     separator: '、',
-    action: '招待を受ける',
+    action: '招待を承諾',
     validity:
-      'リンクを開いて名前とパスワードを設定してください。{{date}} まで有効で、1 回のみ使用できます。',
-    fallback: 'リンクが開かない場合は、ブラウザにコピーしてください。',
+      'リンクを開いて、名前とパスワードを設定してください。リンクは1回だけ使用でき、有効期限は{{date}}です。',
+    fallback:
+      'リンクを開けない場合は、次の URL をブラウザーに貼り付けてください。',
   },
 };
 

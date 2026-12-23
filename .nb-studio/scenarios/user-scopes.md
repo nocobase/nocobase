@@ -6,8 +6,8 @@ function: User scopes (choosing people)
 [
   {
     "key": "user-scopes.available-conditions",
-    "title": "A user chooses a condition that can run in the current context",
-    "expected": "Add condition lists only the permitted types whose required context is available. A record field condition is offered only with a record, and selecting it hides the generic user preview."
+    "title": "A user adds people in a way that works in the current context",
+    "expected": "Add people lists only the permitted types whose required context is available. A record field condition is offered only with a record, and selecting it hides the generic user preview."
   },
   {
     "key": "user-scopes.repair-context",
@@ -36,8 +36,8 @@ function: User scopes (choosing people)
   },
   {
     "key": "user-scopes.any-condition",
-    "title": "A user sees how several conditions combine",
-    "expected": "With one condition no relation note is shown; after a second condition is added, the note \"Anyone who matches any condition is included; people who match several are counted once.\" appears above the conditions at both desktop and phone width."
+    "title": "A user sees how several ways of choosing people combine",
+    "expected": "With one entry no relation note exists; after a second entry is added, a screen reader announces the note \"Everyone below is included; duplicates are counted once.\" with the list."
   },
   {
     "key": "user-scopes.multiple-roles",
@@ -69,6 +69,12 @@ function: User scopes (choosing people)
     "key": "user-scopes.preview-for-someone",
     "title": "Only people who may edit a user can preview a scope as that user",
     "expected": "A member with Users · View can preview a scope for themselves. For another person, the preview shows matching people if the member can edit that account. A visible account outside the edit scope returns 403. Hidden and missing accounts both return 404 with USER_NOT_FOUND.",
+    "permission": true
+  },
+  {
+    "key": "user-scopes.preview-reasoning",
+    "title": "An administrator previews a condition that depends on a person",
+    "expected": "Preview users first asks whom to preview for. After a person is chosen, it shows the people found and one line with how they were found, from that person through the departments looked in to the people, marking a department without a leader. If the administrator may not edit the chosen user, a message says that previewing for someone else needs permission to edit that user, and nobody is shown.",
     "permission": true
   }
 ]

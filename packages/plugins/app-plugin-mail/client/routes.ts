@@ -7,7 +7,13 @@ import {
   type AppClientRouteNavigation,
   type AppClientRoutePageDefinition,
 } from '@nocobase/app-client/plugins';
-import { Mail, Settings, SlidersHorizontal, UsersRound } from 'lucide-react';
+import {
+  Mail,
+  PenLine,
+  Settings,
+  SlidersHorizontal,
+  UsersRound,
+} from 'lucide-react';
 
 import { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
 import {
@@ -15,6 +21,7 @@ import {
   MAIL_PAGE_PATH,
   MAIL_TEAM_PAGE_PATH,
 } from '../shared/paths.js';
+import { useMailComposeAction } from './hooks/use-mail-compose-action.js';
 import {
   useMailNavigationBadge,
   useMailReauthBadge,
@@ -87,6 +94,11 @@ export function mailRoutes(
           }),
           breadcrumb: { title: 'navigation.mail' },
           sidebar: {
+            primaryAction: {
+              title: 'workspace.compose',
+              icon: PenLine,
+              useAction: useMailComposeAction,
+            },
             contentLoader: () => import('./components/mail-route-sidebar.js'),
             footerItems: [
               // It keeps its icon here when the application leaves its menu entry out.

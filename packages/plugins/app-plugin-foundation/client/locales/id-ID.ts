@@ -24,7 +24,7 @@ const idID: LocaleResource<typeof enUS> = {
     attention_other:
       '{{count}} plugin perlu perhatian dan ditampilkan paling atas.',
     search: 'Cari berdasarkan nama atau paket',
-    refresh: 'Segarkan',
+    refresh: 'Muat ulang',
     empty: 'Tidak ada plugin yang cocok.',
   },
   filters: {
@@ -34,6 +34,13 @@ const idID: LocaleResource<typeof enUS> = {
     disabled: 'Belum aktif',
     attention: 'Perlu perhatian',
     reset: 'Atur ulang',
+  },
+  source: {
+    label: 'Sumber',
+    all: 'Semua sumber',
+    official: 'Resmi',
+    custom: 'Kustom',
+    'third-party': 'Pihak ketiga',
   },
   columns: {
     plugin: 'Plugin',
@@ -92,6 +99,7 @@ const idID: LocaleResource<typeof enUS> = {
     enable: 'Cara mengaktifkan',
     enableFor: 'Cara mengaktifkan {{title}}',
     close: 'Tutup',
+    done: 'Selesai',
   },
   commands: {
     title: 'Perintah untuk {{title}}',

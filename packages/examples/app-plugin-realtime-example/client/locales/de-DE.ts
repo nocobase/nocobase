@@ -36,6 +36,12 @@ const deDE: LocaleResource<typeof enUS> = {
       done: 'Abgeschlossen',
       open: 'Wieder öffnen',
     },
+    discard: {
+      title: 'Änderungen verwerfen?',
+      description: 'Ihre Eingaben wurden nicht gespeichert und gehen verloren.',
+      keep: 'Weiter bearbeiten',
+      confirm: 'Änderungen verwerfen',
+    },
     form: {
       help: 'Beschreiben Sie die Arbeit und entscheiden Sie, wer sie erledigen soll.',
       title: 'Titel',

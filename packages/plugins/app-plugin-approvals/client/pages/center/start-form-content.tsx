@@ -1,3 +1,4 @@
+import { useApprovalSlots } from '#extensions/slots';
 /**
  * The start form (ui.md 4.2), for a new approval (`/approvals/new/:key`) and for a saved draft, which its
  * document page opens here. The fields are the approval's own `steps/start.tsx` when it has one, otherwise the default
@@ -94,6 +95,7 @@ function usePathPreview(
   language: string,
   versionId: string,
   revision: number,
+  draftId?: string,
 ) {
   const api = useApprovalApi();
   const [steps, setSteps] = useState<readonly ApprovalPathStepView[]>();
@@ -114,7 +116,7 @@ function usePathPreview(
           JSON.parse(serialized) as FormValues,
           controller.signal,
           language,
-          { versionId, revision },
+          { versionId, revision, ...(draftId ? { draftId } : {}) },
         )
         .then(
           (next) => {
@@ -140,7 +142,7 @@ function usePathPreview(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, approvalKey, language, serialized, versionId, revision]);
+  }, [api, approvalKey, language, serialized, versionId, revision, draftId]);
   return {
     steps,
     loading,
@@ -163,9 +165,16 @@ export function StartForm({
   const api = useApprovalApi();
   const navigate = useNavigate();
   const form = useQuery({
-    queryKey: ['approvalFlows', 'startForm', approvalKey, i18n.language],
+    queryKey: [
+      'approvalFlows',
+      'startForm',
+      approvalKey,
+      i18n.language,
+      draft?.id,
+    ],
     placeholderData: keepPreviousData,
-    queryFn: () => api.startForm(approvalKey, i18n.language),
+    queryFn: () =>
+      api.startForm(approvalKey, i18n.language, undefined, draft?.id),
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -319,12 +328,14 @@ function StartFormBody({
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
   const guard = useLeaveGuard(dirty || Boolean(confirmed));
+  const banners = useApprovalSlots().documentBanners;
   const preview = usePathPreview(
     form.key,
     values,
     i18n.language,
     form.versionId,
     form.revision,
+    draft?.id,
   );
   const formStale = stale || preview.stale || definitionChanged;
   const formRef = useRef<HTMLDivElement | null>(null);
@@ -383,7 +394,12 @@ function StartFormBody({
   const refreshForm = async () => {
     setBusy('refresh');
     try {
-      const next = await api.startForm(form.key, i18n.language);
+      const next = await api.startForm(
+        form.key,
+        i18n.language,
+        undefined,
+        draft?.id,
+      );
       setValues((previous) =>
         Object.fromEntries(
           next.fields.flatMap((field) => {
@@ -422,7 +438,7 @@ function StartFormBody({
         ),
       );
       queryClient.setQueryData(
-        ['approvalFlows', 'startForm', form.key, i18n.language],
+        ['approvalFlows', 'startForm', form.key, i18n.language, draft?.id],
         next,
       );
       setPinned(next);
@@ -671,6 +687,10 @@ function StartFormBody({
   );
   return (
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+      {draft &&
+        banners.map(({ component: Banner, key }) => (
+          <Banner key={key} document={draft} />
+        ))}
       <div className='flex items-start gap-3'>
         <ApprovalMark name={form.name} icon={form.icon} />
         <div className='min-w-0 flex-1'>

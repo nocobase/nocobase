@@ -104,8 +104,8 @@ describe('with indexing off', () => {
       usedOn: ['knowledge'],
       actions: {
         'read.related': { agentDefault: true },
-        'edit.related': { humanOnly: expect.anything() },
-        'manage.all': { humanOnly: expect.anything() },
+        'edit.related': { risk: 'sensitive' },
+        'manage.all': { risk: 'high' },
       },
     });
     const ids = await operationIds(app, createApiRoutes({ indexing: false }));
@@ -190,7 +190,7 @@ describe('with indexing on (the default)', () => {
       surface: 'settings',
       actions: {
         read: expect.anything(),
-        manage: { humanOnly: expect.anything() },
+        manage: { risk: 'sensitive' },
         rebuild: expect.anything(),
       },
     });

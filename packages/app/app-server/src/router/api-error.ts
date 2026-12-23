@@ -388,18 +388,38 @@ export function getRequestId(context: Context): string {
   return requestId;
 }
 
+function setResponseHeader(
+  context: Context,
+  name: string,
+  value: string,
+): void {
+  try {
+    context.res.headers.set(name, value);
+  } catch {
+    // A response passed through from upstream can carry immutable headers.
+    context.res = new Response(context.res.body, context.res);
+    context.res.headers.set(name, value);
+  }
+}
+
 /** Echo the request id in the `x-request-id` response header, so a user reporting a failure can quote it. */
 export function requestIdMiddleware(): MiddlewareHandler {
   return createMiddleware(async (context, next): Promise<void> => {
     const requestId = getRequestId(context);
     await next();
-    try {
-      context.res.headers.set(requestIdHeader, requestId);
-    } catch {
-      // A response passed through from upstream can carry immutable headers.
-      context.res = new Response(context.res.body, context.res);
-      context.res.headers.set(requestIdHeader, requestId);
-    }
+    setResponseHeader(context, requestIdHeader, requestId);
+  });
+}
+
+/**
+ * Tell browsers to keep the declared content type of every `/api` response, errors included, instead of guessing one
+ * from the body. A route that sets `X-Content-Type-Options` itself keeps its value.
+ */
+export function noSniffMiddleware(): MiddlewareHandler {
+  return createMiddleware(async (context, next): Promise<void> => {
+    await next();
+    if (!context.res.headers.has('x-content-type-options'))
+      setResponseHeader(context, 'x-content-type-options', 'nosniff');
   });
 }
 

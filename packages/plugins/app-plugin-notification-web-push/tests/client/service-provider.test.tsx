@@ -8,7 +8,7 @@ import {
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it } from 'vitest';
 
-import { PushPreferences } from '../../client/components/preferences.js';
+import { LazyPushPreferences } from '../../client/components/lazy-preferences.js';
 import { WebPushClientServiceProvider } from '../../client/service-provider.js';
 
 const boot = (container: ServiceContainer) =>
@@ -25,7 +25,7 @@ describe('web push client service provider', () => {
     container.instance(notificationChannelTypesToken, types);
     await boot(container);
     expect(sections.list()).toEqual([
-      { key: 'web-push.devices', order: 100, component: PushPreferences },
+      { key: 'web-push.devices', order: 100, component: LazyPushPreferences },
     ]);
     expect(types.get('web-push')?.title).toMatchObject({
       key: 'channelType.title',

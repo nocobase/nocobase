@@ -24,6 +24,7 @@ import { activeCollection } from './model.js';
 import { ContributorScope, InboxRegistryProvider } from './registry-scope.js';
 import {
   defaultInboxRegistry,
+  fillableRegistry,
   useFeedItems,
   useProvidedInboxRegistry,
   type InboxRegistry,
@@ -110,16 +111,20 @@ export function InboxWorkspace({
   const provided = useProvidedInboxRegistry();
   const renderers = useInboxRenderers();
   const registered = useInboxSource();
+  const effectiveSource = source ?? registered;
   const effective = useMemo(
     () =>
-      registry ??
-      provided ?? { ...defaultInboxRegistry, renderers: [...renderers] },
-    [registry, provided, renderers],
+      fillableRegistry(
+        registry ??
+          provided ?? { ...defaultInboxRegistry, renderers: [...renderers] },
+        effectiveSource,
+      ),
+    [registry, provided, renderers, effectiveSource],
   );
   return (
     <NamespaceScope ns={IN_APP_NOTIFICATION_CLIENT_NAMESPACE}>
       <InboxRegistryProvider registry={effective}>
-        <InboxPageContent {...props} source={source ?? registered} />
+        <InboxPageContent {...props} source={effectiveSource} />
       </InboxRegistryProvider>
     </NamespaceScope>
   );

@@ -44,7 +44,17 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   usePasswordResetRequest: () => passwordResetRequest,
 }));
 
+const authenticators = vi.hoisted(() => ({
+  buttons: [] as { id: string; label: string; onClick: () => void }[],
+  methods: [] as { id: string; label: string; content: string }[],
+}));
+
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthenticatorSignInButtons: () => authenticators.buttons,
+  useAuthenticatorSignInMethods: (methods: readonly unknown[]) => [
+    ...methods,
+    ...authenticators.methods,
+  ],
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
@@ -95,6 +105,28 @@ describe('application authentication pages', () => {
     expect(
       screen.getByRole('link', { name: 'Forgot password?' }),
     ).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it('shows the forms and buttons of enabled authenticators beside the password form', () => {
+    const onClick = vi.fn();
+    authenticators.buttons = [{ id: 'corp', label: 'Acme SSO', onClick }];
+    authenticators.methods = [
+      { id: 'ldap', label: 'Directory', content: 'Directory form' },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Password',
+        'Directory',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      );
+      expect(onClick).toHaveBeenCalledOnce();
+    } finally {
+      authenticators.buttons = [];
+      authenticators.methods = [];
+    }
   });
 
   it('puts the brand panel beside the form on wide screens', () => {

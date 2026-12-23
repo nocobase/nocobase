@@ -1,6 +1,7 @@
 import display from '../../shared/locales/document-display.en-US.js';
 /** The todo center's wording: lists, the start form, a document's page and the operation dialog (ui.md 3–4). */
 const messages = {
+  unavailableNode: 'Step paused because the {{type}} plugin was unavailable.',
   copy: {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
@@ -41,6 +42,7 @@ const messages = {
     draft: 'Drafts',
   },
   list: {
+    toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -171,6 +173,7 @@ const messages = {
     unread: 'marked as unread',
     branch: 'entered a branch',
     emptyBranch: 'skipped an empty branch',
+    resolve: 'handlers found',
   },
   steps: {
     label: 'Progress',
@@ -186,8 +189,13 @@ const messages = {
     waitingFor: 'Waiting for {{people}}',
     unassigned: 'No assignee found; awaiting administrator assignment',
     system: 'System',
+    /** Between the parts of one line: a person and what they did, a time, a step. */
+    separator: ', ',
+    /** `status` is one of `taskStatus`. */
+    personStatus: '{{name}} {{status}}',
     notStarted: 'The approval has not started yet.',
     earlierRun: 'Submission {{seq}}, returned',
+    earlierRunWithdrawn: 'Submission {{seq}}, withdrawn',
     end: 'End',
     ccTo: 'copied to {{people}}',
     applicant: 'Applicant',
@@ -226,6 +234,7 @@ const messages = {
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
     resubmit: 'Change and resubmit',
     returnedBy: '{{name}} returned it: {{comment}}',
+    withdrawnBy: '{{name}} withdrew it',
     content: 'Content',
     myTask: 'My task',
     flow: 'Flow',
@@ -233,6 +242,8 @@ const messages = {
     handleHintFields:
       'You handle this step. Fill in or change what it asks for below.',
     resubmitHint: 'Make the changes the return asked for, then resubmit.',
+    resubmitHintWithdrawn:
+      'Change what you need below, then resubmit. The approval starts again from the first step.',
     opinionLabel: 'Approval comment',
     opinionPlaceholder: 'Optional; required when rejecting or returning',
     nextStep: 'Approving moves it to “{{node}}”',
@@ -296,13 +307,13 @@ const messages = {
     withdraw: {
       title: 'Withdraw',
       description:
-        'Withdrawing ends the approval. Start it again if you need to.',
+        'Approvers will no longer see it. You can then change it and resubmit, or cancel it.',
       hint: '',
     },
     cancel: {
       title: 'Cancel request',
       description:
-        'Canceling ends the approval. Submit a new request if needed.',
+        'Canceling ends the request for good. It cannot be restored, changed or resubmitted.',
       hint: '',
     },
     comment: {
@@ -377,9 +388,10 @@ const messages = {
     VERSION_NOT_FOUND: 'This version has been deleted.',
     VERSION_ACTIVE:
       'The Agent cannot edit the active version. Copy it, switch versions, or disable the approval.',
-    VERSION_FROZEN: 'This version is frozen. Copy it to continue editing.',
+    VERSION_FROZEN:
+      'This version has been used for submissions and cannot be changed. Change the approval in the application repository and deliver it again.',
     rebuildApproval:
-      'Restore this approval flow to the repository and rebuild the application before enabling this version.',
+      'Restore this approval flow to the repository and rebuild the application before using this version.',
     DEFINITION_INVALID: 'Validation failed. Review the version diagnostics.',
     formChanged:
       'The approval form has been updated. After refreshing, entries in fields that are still editable and unchanged in type are kept.',
@@ -397,7 +409,8 @@ const messages = {
     NOT_INITIATOR: 'Only the applicant can perform this action.',
     NOT_ASSIGNEE: 'This task is not assigned to you.',
     PERMISSION_DENIED: 'You do not have permission to perform this action.',
-    ENV_MISSING: 'Required assignees are missing. Assign them before enabling.',
+    ENV_MISSING:
+      'Required assignees are missing. Assign them before using this version.',
     CODE_NOT_ALLOWED:
       'Editing interface code requires the “Manage approval flows” permission.',
     VERSION_NOT_PENDING:

@@ -37,6 +37,13 @@ const frFR: LocaleResource<typeof enUS> = {
     attention: 'À vérifier',
     reset: 'Réinitialiser',
   },
+  source: {
+    label: 'Origine',
+    all: 'Toutes les origines',
+    official: 'Officiel',
+    custom: 'Personnalisé',
+    'third-party': 'Tiers',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Version',
@@ -99,6 +106,7 @@ const frFR: LocaleResource<typeof enUS> = {
     enable: 'Comment l’activer',
     enableFor: 'Comment activer {{title}}',
     close: 'Fermer',
+    done: 'Terminé',
   },
   commands: {
     title: 'Commandes pour {{title}}',

@@ -20,8 +20,8 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Nhóm tác nhân',
-    businessSection: 'Nhóm tác nhân',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Đại lý và kỹ năng',
@@ -32,7 +32,7 @@ const viVN: LocaleResource<typeof enUS> = {
             description:
               'Thay đổi cài đặt, kỹ năng và biến của Agent, lưu trữ, khôi phục và xóa nó cũng như chỉnh sửa kỹ năng. Một Agent không được cấp khả năng nào ngoài khả năng của người biên tập',
             related:
-              'Thay đổi Agents và kỹ năng (Agents họ sở hữu và kỹ năng họ tạo ra)',
+              'Thay đổi tác nhân và kỹ năng (tác nhân họ sở hữu và kỹ năng họ tạo)',
             relatedLabel: 'Đại lý tôi sở hữu và kỹ năng tôi tạo',
             relatedHint:
               'Đại lý mà tôi là chủ sở hữu và các kỹ năng tôi đã tạo',
@@ -60,7 +60,7 @@ const viVN: LocaleResource<typeof enUS> = {
           use: {
             title: 'Sử dụng MCP',
             description:
-              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua truy cập MCP, giới hạn trong quyền của người dùng.',
             all: 'Sử dụng MCP',
           },
         },
@@ -70,30 +70,19 @@ const viVN: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
-        prices: 'Giá mẫu',
-        services: 'Dịch vụ kiểu mẫu',
+        prices: 'Mức sử dụng',
+        services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
-        mcp: 'Máy chủ MCP',
+        mcp: 'Truy cập MCP',
       },
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
-    actions: {
-      read: 'Xem',
-      manage: 'Quản lý',
-    },
-    humanOnly: {
-      servicesManage:
-        'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
-      cliUse:
-        'Việc cài đặt CLI ứng dụng yêu cầu người dùng đã đăng nhập; khóa API không thể tạo mã tải xuống.',
-      mcpManage:
-        'Thay đổi những gì Máy chủ MCP mở ra cần một người đã đăng nhập; khóa API không thể làm việc này.',
-    },
+    actions: { read: 'Xem', manage: 'Quản lý' },
     keyScopes: {
       agents: {
         title: 'Tác nhân',
         description:
-          'Xem các Agents, kỹ năng và cách chạy; thay đổi Agents và kỹ năng, hủy và thử lại.',
+          'Xem tác nhân, kỹ năng và lần chạy; thay đổi tác nhân và kỹ năng, hủy và chạy lại các lần chạy.',
       },
       runners: {
         title: 'Môi trường chạy',
@@ -101,12 +90,12 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem môi trường chạy và mã thông báo đăng ký; quản lý môi trường chạy.',
       },
       prices: {
-        title: 'Giá mẫu',
+        title: 'Mức sử dụng',
         description:
-          'Xem mô hình giá chi phí được ước tính từ; thay đổi chúng.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
-        title: 'Dịch vụ kiểu mẫu',
+        title: 'Dịch vụ mô hình',
         description:
           'Xem các dịch vụ mẫu và các mẫu họ cung cấp, không bao giờ xem chìa khóa của họ.',
       },

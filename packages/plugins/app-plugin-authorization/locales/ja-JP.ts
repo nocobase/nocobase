@@ -13,10 +13,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   sections: {
-    pages: 'ページ権限',
+    pages: 'ページアクセス',
     page: 'ページ',
-    business: '営業許可',
-    administration: '管理',
+    business: '業務操作',
+    administration: 'システムとツール',
     other: 'その他',
   },
   options: {
@@ -26,44 +26,42 @@ const jaJP: LocaleResource<typeof enUS> = {
       create: '作成',
       edit: '編集',
       delete: '削除',
-      assign: 'メンバーを割り当て',
-      humanOnly:
-        'ロールの変更はメンバーができることを変えるため、サインインした人だけが行えます。',
+      assign: 'メンバーの割り当て',
     },
-    defaultAndSharing: 'デフォルトのデータスコープを使用する',
+    defaultAndSharing: '既定のデータ範囲を使用',
     actions: {
       assign: '割り当ての管理',
-      configure: '設定する',
-      read: '読み取り',
+      configure: '設定',
+      read: '閲覧',
       create: '作成',
       update: '更新',
       delete: '削除',
       access: 'アクセス',
     },
     settingsModules: {
-      authorization: '認可',
+      authorization: '権限管理',
     },
     pages: {
-      all: '全ページ',
+      all: 'すべてのページ',
       allDescription:
-        '後で追加されたページも含め、すべてのページへのアクセスを許可します。',
+        '今後追加されるページも含め、すべてのページへのアクセスを許可します。',
     },
     settings: {
       'permission-sets': '権限セット',
-      'authentication-settings': 'サインインと認証',
+      'authentication-settings': '認証',
     },
     subjectTypes: {
-      authenticated: 'サインインしているすべてのユーザー',
+      authenticated: 'サインイン中のすべてのユーザー',
       authenticatedDescription:
-        '有効なサインイン セッションを持つすべてのユーザーに適用されます。',
+        '有効なセッションでサインインしているすべてのユーザーに適用されます。',
       user: 'ユーザー',
     },
     recordAccessPolicies: {
-      allRecords: '全記録',
-      recordsIOwn: '私が所有するレコード',
-      recordsICreated: '私が作った記録',
-      customFilter: 'カスタムフィルター',
-      customFilterHint: 'カスタムフィルター条件でレコードを選択します。',
+      allRecords: 'すべてのレコード',
+      recordsIOwn: '自分が所有するレコード',
+      recordsICreated: '自分が作成したレコード',
+      customFilter: 'カスタム条件',
+      customFilterHint: '絞り込み条件を指定してレコードを選びます。',
     },
   },
 };

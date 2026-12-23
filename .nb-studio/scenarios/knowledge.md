@@ -61,7 +61,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.reparse",
     "title": "An editor requests parsing for an uploaded document",
-    "expected": "The document shows updated extracted content when parsing completes.",
+    "expected": "The document shows updated extracted content when parsing completes. For PPTX files, slide sections appear in order and include text from grouped shapes and table cells. Compatibility fallbacks do not duplicate text, and presentations without slides finish parsing with empty content.",
     "permission": true
   },
   {
@@ -115,19 +115,36 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.indexing-settings",
     "title": "An administrator changes global knowledge indexing settings",
-    "expected": "When indexing is enabled, a signed-in manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them.",
+    "expected": "When indexing is enabled, a manager sees the saved configuration after reload. A key with Read can inspect settings without the Knowledge page but cannot change them; a key also given Manage can.",
     "permission": true
   },
   {
     "key": "knowledge.rebuild-index",
     "title": "An administrator requests a knowledge index rebuild",
-    "expected": "The indexing page reports the new rebuild's progress.",
+    "expected": "After a temporary document failure clears, the rebuilt index becomes available with all documents indexed.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.first-index-failure",
+    "title": "An administrator diagnoses a failed first indexing run",
+    "expected": "With no serving index and document retries exhausted, the indexing page shows Unavailable and the failure reason.",
     "permission": true
   },
   {
     "key": "knowledge.retry-index",
     "title": "An administrator retries an unsuccessful indexing run",
     "expected": "The failed document is scheduled for another indexing attempt.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.resume-chunking",
+    "title": "An administrator resumes a space update after a document could not be processed",
+    "expected": "The space stays marked for reprocessing until a restart successfully processes the remaining document."
+  },
+  {
+    "key": "knowledge.agent-edit-grant",
+    "title": "An administrator lets an agent edit knowledge",
+    "expected": "An agent proposes changes at most, including one that follows the current user who may edit. After Edit knowledge is checked in its custom actions, it edits, archives and restores documents where the person it works for may edit, and is refused elsewhere. Changing who may access a document also needs Manage knowledge, which asks for confirmation.",
     "permission": true
   }
 ]

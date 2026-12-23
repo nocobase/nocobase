@@ -3,7 +3,7 @@
  * entries: a node in `inherit` mode takes its parent's level (the space's at the root) plus its own entries, the highest
  * winning; a node in `custom` mode takes its own entries alone. Whoever manages the space manages every node. An actor
  * acting for a person is evaluated with its own subjects and with the person's, and gets the lower of the two, capped
- * at `propose`.
+ * at `propose` unless it was explicitly given more.
  *
  * Retrieval filters by access keys: a node's `aclKey` is its nearest ancestor-or-self with entries or in `custom` mode
  * (null: the space's access decides), and the gate of a section is `space:<spaceId>` or `node:<aclKey>`.
@@ -57,8 +57,8 @@ export interface EvaluateInput {
   readonly space: KnowledgeLevel;
   /** The subject keys (`type:id`) of each party: the person, and the actor acting for them when there is one. */
   readonly parties: readonly ReadonlySet<string>[];
-  /** An actor (not a person): capped at `propose`, and never a manager. */
-  readonly actor: boolean;
+  /** The most the reader may hold here: `manage` for a person, what it was given for an actor (`propose` by default). */
+  readonly ceiling: KnowledgeLevel;
 }
 
 const NONE: NodeAccess = { level: 'none', source: { kind: 'none' } };
@@ -77,7 +77,7 @@ export function minLevel(a: KnowledgeLevel, b: KnowledgeLevel): KnowledgeLevel {
 /** Each node's level for the reader, and where it comes from. */
 export function evaluateNodes(input: EvaluateInput): Map<string, NodeAccess> {
   const result = new Map<string, NodeAccess>();
-  if (!input.actor && input.space === 'manage') {
+  if (input.space === 'manage' && input.ceiling === 'manage') {
     for (const node of input.nodes)
       result.set(node.id, { level: 'manage', source: { kind: 'manager' } });
     return result;
@@ -141,19 +141,11 @@ export function evaluateNodes(input: EvaluateInput): Map<string, NodeAccess> {
     let access = evaluators
       .map((of) => of(node.id))
       .reduce((a, b) => lower(a, b));
-    if (input.actor && levelRank(access.level) > levelRank('propose'))
-      access = { ...access, level: 'propose' };
+    if (levelRank(access.level) > levelRank(input.ceiling))
+      access = { ...access, level: input.ceiling };
     result.set(node.id, access);
   }
   return result;
-}
-
-/** The space's default level for a party, capped for an actor. */
-export function spaceLevelFor(
-  level: KnowledgeLevel,
-  actor: boolean,
-): KnowledgeLevel {
-  return actor ? minLevel(level, 'propose') : level;
 }
 
 /** The ids of nodes that carry access of their own: entries, or `custom` mode. */

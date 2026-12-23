@@ -643,6 +643,22 @@ describe('InMemoryScheduler', () => {
     await expect(second.countJob()).resolves.toBe(1);
   });
 
+  it.each(['namespace', 'scope'])(
+    'rejects schedule state with another %s',
+    async (field) => {
+      await writeFile(
+        stateFile(),
+        JSON.stringify({
+          version: 1,
+          namespace: 'crm',
+          scope: '@nocobase/app-plugin-scheduler',
+          [field]: 'other',
+          jobs: {},
+        }),
+      );
+      await expect(create().setup()).rejects.toThrow(/namespace or scope/u);
+    },
+  );
   it('refuses a state file of an unknown version', async () => {
     await writeFile(stateFile(), JSON.stringify({ version: 99, jobs: {} }));
     const executor = create();

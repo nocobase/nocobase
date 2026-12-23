@@ -32,11 +32,27 @@ function clientPlugins(
   ];
 }
 
+export interface UsePluginsOptions {
+  /**
+   * `false` sends no request, such as for a viewer who may not see the plugins page: the API answers them 403.
+   * Defaults to `true`.
+   */
+  readonly enabled?: boolean;
+  /**
+   * How long, in milliseconds, a list already read counts as current, so a page that only needs it in passing does not
+   * read it again on every visit; a source checkout reads every plugin's manifest and the application's source for it.
+   * Defaults to `0`: read again on every mount.
+   */
+  readonly staleTime?: number;
+}
+
 /**
  * Reads `GET /api/foundation/plugins`, telling the server which plugins this browser application registers: only the
  * browser knows that half of a registration.
  */
-export function usePlugins(): UseQueryResult<FoundationPlugins> {
+export function usePlugins(
+  options: UsePluginsOptions = {},
+): UseQueryResult<FoundationPlugins> {
   const api = useApiClient();
   const { runtime } = useClientApplication();
   const client = clientPlugins(runtime.registeredPlugins);
@@ -48,6 +64,8 @@ export function usePlugins(): UseQueryResult<FoundationPlugins> {
         ...(client ? { query: { client } } : {}),
         signal,
       }),
+    enabled: options.enabled ?? true,
+    staleTime: options.staleTime ?? 0,
     retry: false,
     refetchOnWindowFocus: false,
   });

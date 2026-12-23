@@ -1,11 +1,17 @@
+import { useTranslation } from '@nocobase/i18n/client';
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 
+import { findMailProviderPreset } from '../../shared/provider-presets.js';
 import type { MailAccountView, MailProviderView } from '../mail-client.js';
 import { useMailExtensions } from '../extensions.js';
-import { mailProviderLabel } from '../lib/mail-provider-label.js';
+import {
+  mailProviderLabel,
+  type MailTranslate,
+} from '../lib/mail-provider-label.js';
+import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
@@ -85,15 +91,17 @@ export function MailAccountConnector({
   onConnected,
   actionContainer,
 }: MailAccountConnectorProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
   const providerTypes = useMailExtensions().providerTypes;
   const titleOf = (provider: MailProviderView): string =>
     providerTypes.get(provider.type)?.title ?? provider.label;
   const usernameDescriptionId = useId();
   const accountTypeLabelId = useId();
   const passwordId = useId();
+  const passwordHintId = useId();
   const formId = useId();
   const optionLabel = (provider: MailProviderView): string =>
-    mailProviderLabel(provider, titleOf(provider));
+    mailProviderLabel(provider, titleOf(provider), t);
   const [selectedKey, setSelectedKey] = useState('');
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
@@ -120,6 +128,10 @@ export function MailAccountConnector({
   const Icon = registered?.icon;
   const usesCredentials =
     !CustomConnect && selectedProvider?.connection === 'credentials';
+  const passwordHint =
+    usesCredentials && selectedProvider
+      ? mailPasswordHint(selectedProvider, t)
+      : undefined;
   const credentialsReady =
     address.trim().length > 0 &&
     password.length > 0 &&
@@ -271,6 +283,7 @@ export function MailAccountConnector({
             <label htmlFor={passwordId}>{labels.password ?? 'Password'}</label>
             <InputGroup>
               <InputGroupInput
+                aria-describedby={passwordHint ? passwordHintId : undefined}
                 autoComplete='current-password'
                 id={passwordId}
                 onChange={(event) => setPassword(event.target.value)}
@@ -301,6 +314,14 @@ export function MailAccountConnector({
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
+            {passwordHint ? (
+              <p
+                className='text-xs font-normal text-muted-foreground'
+                id={passwordHintId}
+              >
+                {passwordHint}
+              </p>
+            ) : null}
           </div>
           <label className='grid gap-2 text-sm font-medium'>
             <span>{labels.displayName ?? 'Sender name (optional)'}</span>
@@ -348,6 +369,35 @@ export function MailAccountConnector({
       ) : null}
     </div>
   );
+}
+
+/** Which password an IMAP/SMTP service expects, as its preset tells; other Provider types explain their own. */
+function mailPasswordHint(
+  provider: MailProviderView,
+  t: MailTranslate,
+): string | undefined {
+  if (provider.type !== 'imap-smtp') return undefined;
+  switch (findMailProviderPreset(provider)?.key) {
+    case 'gmail-imap':
+    case 'yahoo-mail':
+    case 'icloud-mail':
+    case 'fastmail':
+      return t('settings.providers.passwordHints.appPassword', {
+        defaultValue: 'Enter an app password, not your account password.',
+      });
+    case 'tencent-exmail':
+    case 'aliyun-qiye':
+    case 'qq-mail':
+      return t('settings.providers.passwordHints.authorizationCode', {
+        defaultValue:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+      });
+    default:
+      return t('settings.providers.passwordHints.generic', {
+        defaultValue:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      });
+  }
 }
 
 function providerKey(provider: MailProviderView): string {

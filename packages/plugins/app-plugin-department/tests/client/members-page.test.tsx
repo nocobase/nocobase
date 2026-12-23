@@ -25,11 +25,11 @@ async function chooseDepartment(field: HTMLElement, name: string) {
   await userEvent.click(await screen.findByRole('option', { name }));
 }
 
-/** Sends every member of the department being deleted out of the organization by default. */
+/** Removes every member from the department being deleted, without a transfer, by default. */
 async function leaveAll(drawer: HTMLElement) {
   await chooseDepartment(
     within(drawer).getByRole('button', { name: 'Set for all' }),
-    'Leave the organization',
+    'Remove from this department only',
   );
 }
 

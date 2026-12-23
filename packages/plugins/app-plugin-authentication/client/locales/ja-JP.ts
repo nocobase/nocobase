@@ -6,64 +6,65 @@ import type enUS from './en-US.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
   errors: {
-    generic: '問題が発生しました。もう一度試してください。',
+    generic: '問題が発生しました。もう一度お試しください。',
     network:
-      'サーバーに接続できませんでした。接続を確認して、もう一度試してください。',
+      'サーバーに接続できませんでした。ネットワーク接続を確認して、もう一度お試しください。',
     rateLimited:
-      '試行回数が多すぎます。しばらく待ってから、もう一度試してください。',
+      '試行回数が多すぎます。しばらくしてからもう一度お試しください。',
     INVALID_EMAIL_OR_PASSWORD:
-      'メールアドレスまたはパスワードが間違っています。',
+      'メールアドレスまたはパスワードが正しくありません。',
     INVALID_USERNAME_OR_PASSWORD:
       'ユーザー名またはパスワードが正しくありません。',
     INVALID_PASSWORD: 'パスワードが正しくありません。',
-    INVALID_EMAIL: '有効なメールアドレスを入力してください。',
+    INVALID_EMAIL: '正しいメールアドレスを入力してください。',
     INVALID_USERNAME:
-      'ユーザー名には文字、数字、アンダースコア、ドットのみを含めることができます。',
-    USERNAME_TOO_SHORT: 'このユーザー名は短すぎます。',
-    USERNAME_TOO_LONG: 'このユーザー名は長すぎます。',
+      'ユーザー名に使えるのは、半角の英数字、アンダースコア、ピリオドだけです。',
+    USERNAME_TOO_SHORT: 'ユーザー名が短すぎます。',
+    USERNAME_TOO_LONG: 'ユーザー名が長すぎます。',
     USERNAME_IS_ALREADY_TAKEN: 'このユーザー名はすでに使用されています。',
-    USER_ALREADY_EXISTS: 'このメールアドレスのアカウントはすでに存在します。',
+    USER_ALREADY_EXISTS: 'このメールアドレスのアカウントはすでにあります。',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
-      'このメールアドレスのアカウントはすでに存在します。別のメールアドレスを使用してください。',
-    PASSWORD_TOO_SHORT: 'このパスワードは短すぎます。',
+      'このメールアドレスのアカウントはすでにあります。別のメールアドレスを使ってください。',
+    PASSWORD_TOO_SHORT: 'パスワードが短すぎます。',
     RESET_PASSWORD_DISABLED:
-      'セルフサービスによるパスワードのリセットが有効になっていません。管理者に連絡してパスワードをリセットしてください。',
-    PASSWORD_TOO_LONG: 'このパスワードは長すぎます。',
-    EMAIL_NOT_VERIFIED: 'サインインする前にメールアドレスを確認してください。',
-    INVALID_TOKEN: 'このリンクは無効であるか、有効期限が切れています。',
-    TOKEN_EXPIRED: 'このリンクの有効期限は切れています。',
+      '自分でパスワードをリセットする機能は無効になっています。管理者に依頼してください。',
+    PASSWORD_TOO_LONG: 'パスワードが長すぎます。',
+    EMAIL_NOT_VERIFIED:
+      'サインインする前に、メールアドレスの確認を完了してください。',
+    INVALID_TOKEN: 'リンクが正しくないか、有効期限が切れています。',
+    TOKEN_EXPIRED: 'リンクの有効期限が切れています。',
     ACCOUNT_DISABLED:
-      'このアカウントは無効になっています。管理者に連絡してください。',
+      'このアカウントは無効になっています。管理者に問い合わせてください。',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'サービス アカウントはサインインできません。 API キーを通じてのみ機能します。',
+      'サービスアカウントではサインインできません。API キーでのみ使えます。',
     invalidOriginWithAddress:
-      'この発信元は信頼できません。 config.yml の app.publicOrigin を {{origin}} に設定し、アプリケーションを再起動して、再試行してください。',
+      'このアドレスからのアクセスは許可されていません。config.yml の app.publicOrigin を {{origin}} に設定し、アプリケーションを再起動してから、もう一度お試しください。',
     INVALID_ORIGIN:
-      'この発信元は信頼できません。 config.yml の app.publicOrigin を確認し、アプリケーションを再起動して、再試行してください。',
+      'このアドレスからのアクセスは許可されていません。config.yml の app.publicOrigin を確認し、アプリケーションを再起動してから、もう一度お試しください。',
     FAILED_TO_UNLINK_LAST_ACCOUNT:
-      'サインインに使える唯一の方法は、連携を解除できません。',
+      'ほかにサインイン方法がないため、連携を解除できません。',
     INVALID_CSRF_ORIGIN:
-      'このリクエストは別のサイトから来たもので拒否されました。ページをリロードして、もう一度お試しください。',
+      '別のサイトから送信されたため、リクエストを受け付けませんでした。ページを再読み込みして、もう一度お試しください。',
     SESSION_NOT_FRESH:
-      'セキュリティのため、いったんサインアウトして再度サインインしてから、もう一度お試しください。',
+      'セキュリティ保護のため、いったんサインアウトし、サインインし直してからもう一度お試しください。',
     ACCOUNT_NOT_FOUND:
-      'このアカウントが見つかりません。ページを再読み込みして、もう一度お試しください。',
+      'アカウントが見つかりませんでした。ページを再読み込みして、もう一度お試しください。',
     APP_ACCESS_DENIED:
-      'このアカウントには、このアプリケーションへのアクセス権がありません。',
+      'このアカウントでは、このアプリケーションにアクセスできません。',
     SESSION_EXPIRED:
-      'セッションの有効期限が切れました。もう一度サインインしてから、再度お試しください。',
+      'セッションが切れました。もう一度サインインしてからお試しください。',
     SOCIAL_ACCOUNT_ALREADY_LINKED:
-      'この外部アカウントは別のユーザーにリンクされています。',
-    LINKED_ACCOUNT_ALREADY_EXISTS: 'このアカウントはすでにリンクされています。',
+      'この外部アカウントは、すでに別のユーザーと連携されています。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'このアカウントはすでに連携されています。',
     CREDENTIAL_ACCOUNT_NOT_FOUND:
       'このアカウントにはパスワードが設定されていません。',
   },
   settings: {
     title: '認証',
     navigationDescription:
-      'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
+      'サインイン、登録、パスワードの再設定、サインインの有効期間を設定します。',
     description:
-      'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
+      'サインイン、登録、パスワードの再設定、サインインの有効期間を設定します。',
     loadFailed: '認証設定を読み込めませんでした。',
     retry: '再試行',
     yes: 'はい',
@@ -72,25 +73,25 @@ const jaJP: LocaleResource<typeof enUS> = {
       env: '環境変数',
       file: 'config.yml',
       code: 'コード',
-      default: 'デフォルト',
-      store: 'このページで設定',
+      default: '既定',
+      store: 'この画面で保存',
     },
     columns: {
       actions: '操作',
-      source: '取得元',
+      source: '設定元',
       method: '方法',
       config: '設定',
-      status: 'ステータス',
+      status: '状態',
     },
     duration: {
-      days_one: '{{count}} 日',
-      days_other: '{{count}} 日',
-      hours_one: '{{count}} 時間',
-      hours_other: '{{count}} 時間',
-      minutes_one: '{{count}} 分',
-      minutes_other: '{{count}} 分',
-      seconds_one: '{{count}} 秒',
-      seconds_other: '{{count}} 秒',
+      days_one: '{{count}}日',
+      days_other: '{{count}}日',
+      hours_one: '{{count}}時間',
+      hours_other: '{{count}}時間',
+      minutes_one: '{{count}}分',
+      minutes_other: '{{count}}分',
+      seconds_one: '{{count}}秒',
+      seconds_other: '{{count}}秒',
     },
     tabs: {
       methods: 'サインイン方法',
@@ -99,41 +100,46 @@ const jaJP: LocaleResource<typeof enUS> = {
       session: 'セッションとセキュリティ',
     },
     issues: {
-      title_one: '対応が必要な項目が {{count}} 件あります',
-      title_other: '対応が必要な項目が {{count}} 件あります',
+      title_one: '確認が必要な項目：{{count}}件',
+      title_other: '確認が必要な項目：{{count}}件',
       passwordResetUnavailable:
-        'パスワードの再設定が無効です。パスワードを忘れた場合は、管理者にリセットを依頼する必要があります。',
+        'パスワードの再設定が無効になっています。パスワードを忘れた人は、管理者にリセットを依頼する必要があります。',
       publicOriginMissing:
-        'app.publicOrigin が設定されていないため、メール内のリンクと外部サインインのコールバック URL を作成できません。',
+        'app.publicOrigin が設定されていないため、メールに載せるリンクと、外部サービスでのサインインに使うコールバック URL を作成できません。',
       registrationFeedback:
-        'すでにアカウントがあるメールアドレスで登録しても、本人には何も案内されません。登録後のサインイン、メール確認、または既存ユーザーへの通知を有効にしてください。',
+        'すでにアカウントがあるメールアドレスで登録しても、本人には何も表示されません。登録後の自動サインイン、メールアドレスの確認、既存ユーザーへの通知のいずれかを有効にしてください。',
       view: '表示',
     },
-    status: { enabled: 'オン', incomplete: '未完了', notConfigured: '未設定' },
+    status: {
+      enabled: '有効',
+      incomplete: '設定に不足あり',
+      disabled: '無効',
+      error: '使用されていません',
+      notConfigured: '未設定',
+    },
     methods: {
       details: '詳細',
       howToEnable: '有効にする方法',
-      addProvider: 'プロバイダーを追加',
-      missingSettings: '{{provider}} に {{settings}} がありません',
-      migration: 'データベース移行',
-      noteRedeploy:
-        'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイします。新しいテーブルが必要な方法（2 要素認証、パスキー）はデータベースの移行も必要です。',
+      missingSettings: '「{{provider}}」に不足している設定：{{settings}}',
+      migration: 'データベースのマイグレーション',
+      noteMigration:
+        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースのマイグレーションが必要です。',
       noteUsers:
-        'ユーザーの無効化、パスワードのリセット、セッションの取り消しは、ユーザー一覧の各行のアクションメニューから行えます。',
+        'ユーザーを無効にする、パスワードをリセットする、セッションを終了するには、「ユーザー」で該当する行の操作メニューを使います。',
       password: {
         title: 'パスワード',
         descriptionEmail: 'メールアドレスとパスワード',
         description: 'メールアドレスまたはユーザー名とパスワード',
       },
       device: {
-        title: 'コマンドラインのサインイン',
+        title: 'コマンドラインからのサインイン',
         description:
-          'コマンドラインツールのサインインをブラウザーで承認します（/device）',
+          'コマンドラインツールのサインインをブラウザーで承認（/device）',
       },
       apiKey: {
         title: 'API キー',
         description:
-          'サインインページを経由せず、プログラムから API を呼び出します',
+          'サインインページを使わずに、プログラムから API を呼び出し',
       },
       sso: {
         title: 'シングルサインオン（OIDC）',
@@ -144,36 +150,36 @@ const jaJP: LocaleResource<typeof enUS> = {
         description: 'Google、GitHub、Microsoft など',
       },
       twoFactor: {
-        title: '2 要素認証',
-        description: 'パスワードの後にワンタイムコードを入力します',
+        title: '2要素認証',
+        description: 'パスワードに続けてワンタイムコードを入力',
       },
       passkey: {
         title: 'パスキー',
-        description: '指紋、顔、セキュリティキーでサインインします',
+        description: '指紋、顔、セキュリティキーでサインイン',
       },
     },
     signInPage: {
-      title: 'サインインページの構成',
+      title: 'サインインページの内容',
       password: 'メールアドレスまたはユーザー名とパスワード',
-      signUp: 'アカウントをお持ちでない場合は、登録',
+      signUp: 'アカウントをお持ちでない場合は登録',
       forgotPassword: 'パスワードを忘れた場合',
-      providers: '{{names}} でサインイン',
+      providers: '「{{names}}」でサインイン',
       noProviders: '外部サービスのサインインボタン',
-      noButton: '設定済み、サインインページにボタンなし',
+      noButton: '設定済みですが、サインインページにボタンがありません',
       notRendered: '有効ですが、サインインページに表示されていません',
-      hidden: '表示しない',
+      hidden: '非表示',
     },
     registration: {
       title: 'セルフ登録',
-      selfSignUp: 'ユーザーが自分で登録できる',
+      selfSignUp: 'ユーザー自身による登録',
       allowed: '許可',
       notAllowed: '許可しない',
       autoSignIn: '登録後すぐにサインイン',
-      requireEmailVerification: 'メール確認',
+      requireEmailVerification: 'メールアドレスの確認',
       required: '必須',
       notRequired: '不要',
       invite: '招待',
-      inviteAction: 'ユーザーで招待する',
+      inviteAction: '「ユーザー」で招待',
       inviteLabel: '招待リンク',
       inviteValue: '「ユーザー」から送信',
       inviteEmail: '招待メール',
@@ -182,23 +188,23 @@ const jaJP: LocaleResource<typeof enUS> = {
       title: 'パスワードのルール',
       username: 'ユーザー名',
       usernameValue:
-        '{{min}}～{{max}} 文字の英字、数字、アンダースコア、ドット（大文字と小文字は区別しません）',
-      minLength: '最小の長さ',
-      maxLength: '最大の長さ',
+        '半角の英数字、アンダースコア、ピリオドで{{min}}〜{{max}}文字（大文字と小文字は区別しません）',
+      minLength: '最小文字数',
+      maxLength: '最大文字数',
       characters: '文字',
     },
     reset: {
       title: 'パスワードを忘れた場合（メールで再設定）',
-      off: 'オフ',
+      off: '無効',
       enabled: 'メールで再設定',
-      senderMailer: 'メーラー {{name}} を使用',
+      senderMailer: '送信サービス「{{name}}」を使用',
       senderInline: 'auth.email（{{provider}}）を使用',
-      sender_legacyChannel: '従来の通知チャンネルを使用',
-      sender_custom: 'アプリケーション独自のコールバック',
-      sender_none: 'メール送信元が設定されていません',
+      sender_legacyChannel: '以前の形式の通知チャネルを使用',
+      sender_custom: 'アプリケーション独自の送信処理',
+      sender_none: 'メールの送信サービスが設定されていません',
       publicOrigin: 'アプリケーションの公開アドレス',
-      publicOriginMissing: '未設定のため、再設定リンクを作成できません',
-      customLabel: '再設定メール',
+      publicOriginMissing: '未設定のため、再設定用のリンクを作成できません',
+      customLabel: 'パスワード再設定メール',
       mailer: '送信サービス',
       mailerDefault: '既定の送信サービス（{{name}}）',
       mailerDefaultNone: '既定の送信サービス',
@@ -206,9 +212,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     session: {
       title: 'セッション',
-      expiresIn: 'サインイン状態を維持する期間',
+      expiresIn: 'サインインの有効期間',
       updateAge: '更新間隔',
-      updateAgeValue: '{{duration}} に最大 1 回',
+      updateAgeValue: '{{duration}}に1回まで',
       storage: '保存先',
       storage_database: 'データベース',
       storage_cache: 'キャッシュのみ',
@@ -220,22 +226,22 @@ const jaJP: LocaleResource<typeof enUS> = {
     security: {
       title: '鍵と Cookie',
       signingKeys: '署名キー',
-      keys_authSecret: 'バージョンなしの単一の auth.secret',
+      keys_authSecret: 'auth.secret を1つだけ使用（バージョン管理なし）',
       keys_authSecrets_one:
-        'auth.secrets で設定 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
+        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_authSecrets_other:
-        'auth.secrets で設定 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
+        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_one:
-        'secrets.keys から導出 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
+        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_other:
-        'secrets.keys から導出 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
+        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
       oauthTokens: '外部サービスのトークン',
       encrypted: '暗号化して保存',
       notEncrypted: '暗号化せずに保存',
-      rateLimit: 'サインインのレート制限',
-      rateLimitEnabled: 'リクエストを制限',
-      rateLimitWindow: '時間枠',
-      rateLimitMax: '時間枠あたりのリクエスト数',
+      rateLimit: 'サインインの回数制限',
+      rateLimitEnabled: 'リクエスト数を制限',
+      rateLimitWindow: '集計する時間',
+      rateLimitMax: '時間内の最大リクエスト数',
       requests: '回',
     },
     blocked: {
@@ -243,22 +249,25 @@ const jaJP: LocaleResource<typeof enUS> = {
       disabled: '無効なユーザー',
       service: 'サービスアカウント',
       none: 'なし',
-      count_one: '{{count}} 件',
-      count_other: '{{count}} 件',
+      count_one: '{{count}}件',
+      count_other: '{{count}}件',
     },
-    off: 'オフ',
+    off: '無効',
     form: {
-      unsaved: '未保存の変更があります',
+      unsaved: '保存していない変更があります',
       discard: '変更を破棄',
       save: '保存',
       saved: '設定を保存しました',
-      savedNow: '新しいサインインとリクエストに適用されています。',
-      shadowed: 'まだ使われていません：環境変数 {{name}} が設定しています。',
-      overridden: 'まだ使われていません：デプロイ設定が設定しています。',
-      discardTitle: '未保存の変更を破棄しますか？',
-      discardDescription: '変更はまだ保存されていません。続けると失われます。',
+      savedNow: 'これ以降のサインインとリクエストに適用されます。',
+      shadowed:
+        'まだ適用されていません。環境変数の設定が優先されています：{{name}}',
+      overridden:
+        'まだ適用されていません。デプロイ時の設定が優先されています。',
+      discardTitle: '保存していない変更を破棄しますか？',
+      discardDescription:
+        '変更はまだ保存されていません。このまま続けると失われます。',
       keepEditing: '編集を続ける',
-      readOnlyFrom: 'ここでは変更できません · 設定元',
+      readOnlyFrom: 'ここでは変更できません · 設定元：',
       unit: '単位',
       units: {
         seconds: '秒',
@@ -267,248 +276,329 @@ const jaJP: LocaleResource<typeof enUS> = {
         days: '日',
       },
       viewOnly:
-        'これらの設定は表示できますが変更できません。変更には「認証」の「設定」権限が必要です。',
+        'これらの設定は閲覧のみ可能です。変更するには、「認証」の「設定」の権限が必要です。',
       storeDisabled:
-        'アプリケーションに設定ストアがないため、ここでは保存できません。config.yml で変更して再起動してください。',
+        'このアプリケーションは設定を保存する仕組みを使っていないため、ここでは保存できません。config.yml を編集して再起動してください。',
       noStore:
-        'アプリケーションの実行中はこれらの設定を変更できません。config.yml で変更して再起動してください。',
+        'アプリケーションの実行中は、これらの設定を変更できません。config.yml を編集して再起動してください。',
       errors: {
-        range: '{{min}} から {{max}} までの整数を入力してください。',
-        durationRange: '{{min}} から {{max}} までの時間を入力してください。',
-        minAboveMax: '最小の長さは最大の長さを超えられません。',
-        updateAgeAboveExpiry: 'サインインの有効期間より長くはできません。',
+        range: '{{min}}〜{{max}}の整数を入力してください。',
+        durationRange: '{{min}}〜{{max}}の範囲で入力してください。',
+        minAboveMax: '最小文字数は、最大文字数以下にしてください。',
+        updateAgeAboveExpiry: 'サインインの有効期間以下にしてください。',
         noVerificationSender:
-          '確認メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
+          '確認メールを送る送信サービスがまだありません。先にメールチャネルを追加してください。',
         noResetSender:
-          '再設定メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
-        invalid: 'この値は受け付けられませんでした。',
+          '再設定メールを送る送信サービスがまだありません。先にメールチャネルを追加してください。',
+        invalid: 'この値は使用できません。',
         conflict:
-          '他のユーザーが先に設定を変更しました。最新の値を読み込み、入力内容は残しています。確認してもう一度保存してください。',
-        readOnly: 'これらの設定はここでは保存できません。',
+          'ほかの人が先にこの設定を変更しました。最新の値を読み込みましたが、入力した変更は残っています。確認してもう一度保存してください。',
+        readOnly: 'この設定はここでは保存できません。',
         locked:
-          '変更した設定の一部はデプロイ設定で固定されているため、ここでは変更できません。',
-        forbidden: 'これらの設定を変更する権限がありません。',
+          '変更した設定の中に、デプロイ時の設定で固定されているものがあります。ここでは変更できません。',
+        forbidden: 'この設定を変更する権限がありません。',
         failed: '設定を保存できませんでした。もう一度お試しください。',
       },
     },
   },
   guide: {
-    handOver: 'エージェントに引き継ぐ',
+    handOver: 'エージェントに依頼',
     promptHint:
-      'このアプリケーションの設定から入力済みです。必要に応じて、コピーする前に編集してください。',
+      'このアプリケーションの設定をもとに作成しています。必要に応じて編集してからコピーしてください。',
     publicOriginMissing:
-      'app.publicOrigin が設定されていないため、プロンプトでは現在閲覧しているアドレス（{{origin}}）を使用しています。これが公開アドレスであることを確認してください。',
+      'app.publicOrigin が設定されていないため、プロンプトでは現在表示中のアドレス（{{origin}}）を使っています。公開アドレスと同じか確認してください。',
     notes: '注意事項',
     after: 'デプロイ後',
     twoFactor: {
-      title: '2 要素認証を有効にする',
+      title: '2要素認証を有効にする',
       description:
-        '有効にすると、ユーザーはアカウントとセキュリティで認証アプリを設定し、パスワードの後に 6 桁のコードを入力します。コードの変更、データベースのマイグレーション、再デプロイが必要です。以下のプロンプトを開発用エージェント（アプリケーションのリポジトリで動作する Claude Code、Codex など）に渡してください。このページでは何も保存されません。',
+        '有効にすると、「アカウントとセキュリティ」で認証アプリを設定し、パスワードに続けて6桁のコードを入力できるようになります。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
       note1:
-        '利用を強制されることはありません。各ユーザーがアカウントとセキュリティで自分で設定します。',
+        '利用は任意です。使いたい人が「アカウントとセキュリティ」で各自設定します。',
       after:
-        'サインイン方法の該当行が「オン」になり、アカウントとセキュリティに「2 要素認証」セクションが表示されます。',
+        '「サインイン方法」の該当する行が「有効」になり、「アカウントとセキュリティ」に「2要素認証」が表示されます。',
     },
     passkey: {
       title: 'パスキーを有効にする',
       description:
-        '有効にすると、ユーザーはアカウントとセキュリティでパスキー（指紋、顔、セキュリティキー）を追加でき、サインインページに「パスキーでサインイン」が表示されます。コードの変更、データベースのマイグレーション、再デプロイが必要です。以下のプロンプトを開発用エージェント（アプリケーションのリポジトリで動作する Claude Code、Codex など）に渡してください。このページでは何も保存されません。',
+        '有効にすると、「アカウントとセキュリティ」でパスキー（指紋、顔、セキュリティキー）を追加でき、サインインページに「パスキーでサインイン」が表示されます。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
       note1:
-        'パスキーは HTTPS（localhost を除く）でのみ動作します。それ以外では、ブラウザーが拒否します。',
+        'パスキーは HTTPS でのみ使えます（localhost は例外）。それ以外では、ブラウザーに拒否されます。',
       note2:
-        'デプロイ後にドメインを変更すると、追加済みのパスキーはすべて無効になります。',
+        'デプロイ後にドメインを変更すると、追加済みのパスキーはすべて使えなくなります。',
       after:
-        'サインイン方法の該当行が「オン」になり、サインインページに「パスキーでサインイン」が表示され、アカウントとセキュリティに「パスキー」セクションが表示されます。',
+        '「サインイン方法」の該当する行が「有効」になります。サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
     },
   },
   prompt: {
     title: 'プロンプト',
     copy: 'プロンプトをコピー',
-    label: '開発用エージェントに渡すプロンプト',
+    label: '開発用エージェントへのプロンプト',
     followSignIn:
-      'nocobase-app-plugin-authentication Skill の「Adding sign-in methods」リファレンスに従ってください。',
+      'nocobase-app-plugin-authentication スキルのリファレンス「Adding sign-in methods」に従ってください：',
     followPlugin:
-      'nocobase-app-plugin-authentication Skill の「Enabling an official Better Auth plugin」リファレンスに従ってください。',
+      'nocobase-app-plugin-authentication スキルのリファレンス「Enabling an official Better Auth plugin」に従ってください：',
     discoveryUnknown:
-      '（{{name}} が公開している OIDC ディスカバリー URL。/.well-known/openid-configuration で終わります）',
+      '（{{name}} が公開している OIDC ディスカバリー URL。末尾は /.well-known/openid-configuration）',
     sso: {
       intro:
-        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください（Better Auth genericOAuth、OIDC）。',
-      add: 'server/config/auth.ts で、better-auth/plugins の genericOAuth を plugins に追加してください。すでにあるプラグインは残し、providerId は {{id}}、discoveryUrl は {{discovery}} にします。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。ブラウザー側にクライアントプラグインは不要です。サインインとアカウント連携は signIn.social と linkSocial を通じて行います。',
+        'この NocoBase アプリケーションで、{{name}} によるシングルサインオンを有効にしてください（auth.authenticators、type: oidc）。',
+      add: 'server/config/auth.ts の authenticators に、type: oidc、discoveryUrl {{discovery}} の {{id}} を追加し、すでにある項目は残してください。',
     },
     application:
-      'アプリケーションは {{appName}} で、{{origin}} からアクセスします。',
+      'アプリケーション名は {{appName}}、アドレスは {{origin}} です。',
     oauth: {
       intro:
-        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください。{{name}} は Better Auth 組み込みのソーシャルプロバイダーではないため、組み込みの ID しか受け付けない socialProviders ではなく、汎用 OAuth プラグイン（genericOAuth、OAuth 2.0 または OIDC）で接続します。',
-      add: 'server/config/auth.ts で、better-auth/plugins の genericOAuth を plugins に追加してください。すでにあるプラグインは残し、providerId は {{id}} にします。{{name}} が OIDC ディスカバリーを公開している場合は、discoveryUrl を設定し、accountSubject は設定しないでください。Better Auth は sub クレームからアカウント ID を取得します。公開していない場合は、{{name}} のドキュメントに従って authorizationUrl、tokenUrl、userInfoUrl を設定してください。この場合、Better Auth はユーザー情報の id フィールドからアカウント ID を読み取ります。{{name}} が安定したアカウント ID を user_id などの別の名前で返す場合に限り、そのフィールドを読む accountSubject を追加してください（例: ({ profile }) => String(profile.user_id)）。mapProfileToUser は、メールアドレス、名前、画像などのプロフィール情報にのみ使用してください。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。ブラウザー側にクライアントプラグインは不要です。サインインとアカウント連携は signIn.social と linkSocial を通じて行います。',
+        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください。type: social は {{name}} に対応していないため、auth.authenticators で type: oidc を使って接続します。これは OAuth 2.0 プロバイダーのエンドポイントも受け付けます。',
+      add: 'server/config/auth.ts の authenticators に type: oidc の {{id}} を追加し、すでにある項目は残してください。{{name}} が OIDC ディスカバリーを公開している場合は discoveryUrl を設定します。公開していない場合は、{{name}} のドキュメントに従って authorizationUrl、tokenUrl、userInfoUrl を設定してください。この場合、ユーザー情報はアカウント ID を sub または id で返し、メールアドレスも返す必要があります。{{name}} の仕様がこれと異なる場合は、Skill の authenticators リファレンスの「Provide a type from the application」に従って、専用の認証方法のタイプを登録してください。',
     },
     social: {
       intro:
-        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください（Better Auth socialProviders.{{id}}）。',
-      add: 'server/config/auth.ts で、socialProviders に {{id}} を追加してください。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。',
+        'この NocoBase アプリケーションで、{{name}} によるサインインを有効にしてください（auth.authenticators、type: social）。',
+      add: 'server/config/auth.ts の authenticators に、type: social、provider: {{id}} の {{id}} を追加し、すでにある項目は残してください。',
     },
+    custom: {
+      intro:
+        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください。{{name}} のサインインは OIDC 標準に従っていないため、type: oidc では接続できません。専用の認証方法のタイプを登録し、auth.authenticators で設定してください。',
+      add: 'Skill の authenticators リファレンスの「Provide a type from the application」に従い、server/providers/{{id}}-sign-in.ts で authenticatorTypesToken を通じてタイプ {{type}} を登録し、そのプロバイダーを server/providers/index.ts に追加してください。次に、server/config/auth.ts の authenticators にこのタイプの {{id}} を追加し、すでにある項目は残してください。',
+      feishu:
+        'クライアント ID は Feishu アプリの App ID、クライアントシークレットは App Secret です。アカウントは union_id で識別します。メールアドレスが必要な場合は、Feishu アプリで権限 contact:user.email:readonly を有効にし、scopes で要求してください。',
+      dingtalk:
+        'クライアント ID とクライアントシークレットは DingTalk アプリのものを使います。アプリには権限 Contact.User.Read が必要です。アカウントは unionId で識別します。自分の組織だけに限定する場合は、scopes で openid と corpid を要求し、corpId が異なるトークンを拒否してください。',
+      wecom:
+        'クライアント ID は企業の CorpID、クライアントシークレットはアプリの Secret、agentId はアプリの AgentId です。アカウントは userid で識別します。WeCom の管理コンソールで、{{origin}} のドメインをアプリの Web サインイン用コールバックドメインに設定し、サーバーの送信元 IP アドレスを信頼済み IP に追加してください。',
+    },
+    credentials:
+      'clientId と clientSecret は、env で環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から割り当て、コードには決して書き込まないでください。',
     firstSignIn: {
       create:
-        '初回サインイン: セルフ登録と同じロールでアカウントを自動作成します（disableSignUp: false）。',
+        '初回サインイン：アカウントを自動で作成し、セルフ登録と同じロールを割り当てます（signUp: create）。',
       existing:
-        '初回サインイン: 既存のアカウントのみ（disableSignUp: true）。ユーザーはまずユーザー一覧で招待され、アカウントとセキュリティで {{name}} を連携してから、それでサインインします。',
+        '初回サインイン：既存のアカウントのみ許可します（signUp: existing）。先に「ユーザー」で招待し、本人が「アカウントとセキュリティ」で {{name}} を連携してからサインインします。',
     },
     matching:
-      'アカウントはプロバイダーの ID（issuer + subject）で照合し、メールアドレスで既存ユーザーに統合することは決してしないでください。account.accountLinking.disableImplicitLinking: true を設定します。',
+      'authenticators はプロバイダー側の ID でアカウントを照合し、メールアドレスで既存ユーザーに統合することはありません。account.accountLinking は変更しないでください。',
     callback:
       'コールバック URL は {{callback}} です。app.publicOrigin が {{origin}} であることを確認してください。',
     checkProvider:
-      'サインインページに「{{name}} でサインイン」が表示されること（authentication({ signInButtons }) にもプロバイダー名を指定）と、アカウントとセキュリティで {{name}} の連携と連携解除ができることを確認してください。',
+      'サインインページに「{{name}} でサインイン」が表示されることと、アカウントとセキュリティで {{name}} の連携と連携解除ができることを確認してください。どちらにも自動で表示されるため、client/plugins.ts の変更は不要です。サインインページがまだ useAuthenticatorSignInButtons() を呼び出していない場合だけ、追加してください。',
     testsProvider:
-      'サインインフローのテストを追加し、lint, typecheck, test and build を実行してください。データベースのマイグレーションは不要です。',
-    configIntro: '出発点となる設定:',
+      'サインインの流れを確認するテストを追加し、lint、typecheck、test、build を実行してください。データベースのマイグレーションは不要です。',
+    configIntro: '設定例：',
     config: {
-      noImplicitLinking:
-        'メールアドレスで、サインインを既存ユーザーに自動で紐付けない',
-      chooseOne: 'どちらか一方を使用します。',
-      discovery:
-        'A. プロバイダーが OIDC discovery を公開している場合: Better Auth は sub クレームからアカウント ID を取得します。accountSubject は設定しません。',
-      plainOauth:
-        'B. 通常の OAuth 2.0: Better Auth はユーザー情報の id フィールドからアカウント ID を読み取ります。',
-      accountSubject:
-        'プロバイダーが安定したアカウント ID を別の名前で提供している場合のみ（例: user_id）:',
-      profileOnly:
-        'プロフィールデータ専用: アカウント ID はここからは取得されません。',
-      noClientPlugin:
-        'ブラウザーにクライアントプラグインは不要です。サインインとリンクは signIn.social と linkSocial を通じて行われます。',
+      merge: '既存の defineAuthConfig() に統合し、すでにある項目は残す',
+      discovery: 'A. プロバイダーが OIDC discovery を公開している場合。',
+      endpoints:
+        'B. 通常の OAuth 2.0: 代わりにこの項目を使います。ユーザー情報は sub または id と、email を返す必要があります。',
+      placeholderEmail:
+        'Better Auth にはメールアドレスが必要です。.invalid で終わるアドレスにメールは届きません。',
+      authCode:
+        'DingTalk は認可コードを authCode で返しますが、Better Auth は code を読み取ります。',
+      corpToken:
+        '企業のアクセストークンは返さないでください。Better Auth が本人のトークンとして保存してしまいます。',
     },
     doneProvider:
       '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
     twoFactor: {
       intro:
-        'この NocoBase アプリケーションで 2 要素認証を有効にしてください（Better Auth 公式プラグイン twoFactor）。',
-      add: 'server/config/auth.ts で、better-auth/plugins の twoFactor({ issuer: {{appName}} }) を plugins に追加し、client/config/auth.ts で、better-auth/client/plugins の twoFactorClient() を追加してください。すでにあるプラグインは残します。',
+        'この NocoBase アプリケーションで2要素認証を有効にしてください（Better Auth の公式プラグイン twoFactor）。',
+      add: 'server/config/auth.ts の plugins に better-auth/plugins の twoFactor({ issuer: {{appName}} }) を、client/config/auth.ts に better-auth/client/plugins の twoFactorClient() を追加してください。既存のプラグインは残します。',
       migration:
-        'database/main/migrations/ に、インストール済みの better-auth バージョンの twoFactor スキーマに沿ったマイグレーションを追加してください（Skill に 1.7.21 用のものがあります）。twoFactor テーブルを作成し、user に twoFactorEnabled を追加します。down も含めてください。better-auth 自身の migrate やスキーマ生成は実行しないでください。',
+        'インストール済みの better-auth の twoFactor スキーマ（1.7.21 用はスキルに記載）に沿ったマイグレーションを database/main/migrations/ に追加してください。twoFactor テーブルを作成し、user に twoFactorEnabled を追加します。down も実装してください。better-auth 自体の migrate やスキーマ生成は実行しないでください。',
       account:
-        'アカウントとセキュリティに「2 要素認証」セクションを追加してください（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で置き換えます）。ユーザーはパスワードで有効化し、認証アプリでコードをスキャンして確認し、バックアップコードを保管し、再び無効にできます。全員にとって任意のままにします。',
+        '「アカウントとセキュリティ」に「2要素認証」のセクションを追加してください（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で差し替え）。パスワードを入力して有効にし、認証アプリでコードを読み取って確認し、バックアップコードを保管し、あとから無効にもできるようにします。利用は全員任意のままとします。',
       signIn:
-        'サインインページで、サインインが twoFactorRedirect を返したらコードを求め、twoFactor.verifyTotp で完了してください。バックアップコードの場合は twoFactor.verifyBackupCode を使います。',
+        'サインインページでは、サインインの応答が twoFactorRedirect の場合にコードの入力を求め、twoFactor.verifyTotp で完了してください。バックアップコードの場合は twoFactor.verifyBackupCode を使います。',
       tests:
-        'アカウントとセキュリティに「2 要素認証」セクションが表示されることを確認してください。マイグレーションのテストとサインインフローのテストを追加し、lint, typecheck, test and build を実行してください。',
+        '「アカウントとセキュリティ」に「2要素認証」が表示されることを確認してください。マイグレーションとサインインの流れのテストを追加し、lint、typecheck、test、build を実行してください。',
     },
     passkey: {
       intro:
-        'この NocoBase アプリケーションでパスキーを有効にしてください（Better Auth 公式プラグイン passkey、@better-auth/passkey パッケージ）。',
-      add: "better-auth と同じバージョンの @better-auth/passkey をインストールしてください。server/config/auth.ts で、@better-auth/passkey の passkey を plugins に追加し、rpName は {{appName}} にします。rpID（ホスト名）と origin はハードコードせず app.publicOrigin から読み取ってください。公開アドレスは {{origin}} なので、app.publicOrigin をそれに設定します。snake_case のカラム名では credentialID を元に戻せないため、schema: { passkey: { fields: { credentialID: 'credentialId' } } } を渡してください。client/config/auth.ts では、@better-auth/passkey/client の passkeyClient を追加してください。すでにあるプラグインは残します。",
+        'この NocoBase アプリケーションでパスキーを有効にしてください（Better Auth の公式プラグイン passkey、パッケージは @better-auth/passkey）。',
+      add: "better-auth と同じバージョンの @better-auth/passkey をインストールしてください。server/config/auth.ts の plugins に @better-auth/passkey の passkey を追加し、rpName は {{appName}} とします。rpID（ホスト名）と origin はコードに直接書かず、app.publicOrigin から読み取ってください。公開アドレスは {{origin}} なので、app.publicOrigin にはこの値を設定します。snake_case の列名からは credentialID という名前に戻せないため、schema: { passkey: { fields: { credentialID: 'credentialId' } } } を渡してください。client/config/auth.ts には @better-auth/passkey/client の passkeyClient を追加します。既存のプラグインは残してください。",
       migration:
-        'database/main/migrations/ に、インストール済みバージョンの passkey スキーマに沿ったマイグレーションを追加してください（Skill に 1.7.21 用のものがあります）。credentialID は credentialId として保存します。passkey テーブルを作成し、down も含めてください。better-auth 自身の migrate やスキーマ生成は実行しないでください。',
+        'インストール済みのバージョンの passkey スキーマ（1.7.21 用はスキルに記載）に沿ったマイグレーションを database/main/migrations/ に追加してください。credentialID は credentialId として保存します。passkey テーブルを作成し、down も実装してください。better-auth 自体の migrate やスキーマ生成は実行しないでください。',
       account:
-        'アカウントとセキュリティに「パスキー」セクションを追加してください（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で置き換えます）。ユーザーはここでパスキーの追加、名前の変更、削除を行います。',
+        '「アカウントとセキュリティ」に「パスキー」のセクションを追加し（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で差し替え）、パスキーの追加、名前の変更、削除をできるようにしてください。',
       signIn:
         'サインインページに「パスキーでサインイン」を追加してください（signIn.passkey）。',
       tests:
-        'アカウントとセキュリティに「パスキー」セクションが表示され、サインインページにパスキーのボタンが表示されることを確認してください。マイグレーションのテストを追加し、lint, typecheck, test and build を実行してください。',
+        '「アカウントとセキュリティ」に「パスキー」、サインインページにパスキーのボタンが表示されることを確認してください。マイグレーションのテストを追加し、lint、typecheck、test、build を実行してください。',
     },
     doneMethod:
       '完了したら、変更したファイルと、デプロイ時の注意点を教えてください。',
   },
   sso: {
-    breadcrumb: 'シングルサインオンまたはソーシャルサインインを有効にする',
+    breadcrumb:
+      'シングルサインオンまたは外部アカウントでのサインインを有効にする',
     title: 'シングルサインオン（OIDC）を有効にする',
-    socialTitle: 'ソーシャルサインインを有効にする',
+    socialTitle: 'ソーシャルアカウントでのサインインを有効にする',
     description:
-      'ID プロバイダーでアプリケーションを作成し、以下のプロンプトを開発用エージェント（アプリケーションのリポジトリで動作する Claude Code、Codex など）に渡してください。クライアントシークレットはデプロイ環境の環境変数に置き、ここには入力しません。このページでは何も保存されません。',
+      'ID プロバイダーでアプリケーションを作成してから、次のプロンプトをアプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。クライアントシークレットはデプロイ環境の環境変数に保存し、ここには入力しません。このページでは何も保存されません。',
     provider: 'ID プロバイダー',
     presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
     other: 'その他',
     id: '識別子',
     idLocked:
-      '{{name}} 用の Better Auth 固有の ID で、socialProviders に必要です。別のプロバイダーを使う場合は「その他」を選んでください。',
+      '{{name}} の ID で、コールバック URL の一部になります。別のプロバイダーを使う場合は「その他」を選んでください。',
     idHint:
-      'コールバック URL の一部です。デプロイ後に変更すると、連携済みのアカウントが使えなくなります。',
+      'コールバック URL の一部になります。デプロイ後に変更すると、連携済みのアカウントが使えなくなります。',
     createApp: '1. {{name}} でアプリケーションを作成',
     copy: 'コピー',
     copied: 'コピーしました',
     callbackHint:
-      'このコールバック URL を {{name}} の開発者コンソールにリダイレクト URL として入力し、クライアント ID とクライアントシークレットを控えてください。',
+      '{{name}} の開発者コンソールで、このコールバック URL をリダイレクト URL に設定し、クライアント ID とクライアントシークレットを控えておいてください。',
     publicOriginMissing:
-      'app.publicOrigin が設定されていないため、コールバック URL には現在閲覧しているアドレスを使用しています。これが公開アドレスであることを確認してください。',
+      'app.publicOrigin が設定されていないため、コールバック URL には現在表示中のアドレスを使っています。公開アドレスと同じか確認してください。',
     firstSignIn: '2. 初回サインイン',
-    create: 'アカウントを自動作成する',
+    create: 'アカウントを自動で作成',
     createHint:
-      '{{name}} での初回サインイン時に、セルフ登録と同じロールで新しいユーザーを作成します。',
+      '{{name}} で初めてサインインすると、セルフ登録と同じロールで新しいユーザーを作成します。',
     existing: '既存のアカウントのみ',
     existingHint:
-      'まずユーザー一覧でユーザーを招待します。ユーザーはアカウントとセキュリティで {{name}} を連携してから、それでサインインします。',
-    handOver: '3. エージェントに引き継ぐ',
+      '先に「ユーザー」で招待します。招待された人は「アカウントとセキュリティ」で {{name}} を連携すると、サインインに使えるようになります。',
+    handOver: '3. エージェントに依頼',
     promptHint:
-      '上の選択内容に合わせて更新されます。必要に応じて、コピーする前に編集してください。',
+      '上で選んだ内容が反映されます。必要に応じて編集してからコピーしてください。',
     deploy: '4. デプロイ',
     deployDescription:
-      'デプロイ環境に {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET を設定して再デプロイしてください。サインイン方法の該当行が「オン」になり、サインインページに「{{name}} でサインイン」が表示されます。',
+      'デプロイ環境に {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET を設定し、再デプロイしてください。「サインイン方法」の該当する行が「有効」になり、サインインページに「{{name}} でサインイン」が表示されます。',
     back: '戻る',
+  },
+  authenticatorUi: {
+    listFailed: '認証方法を読み込めませんでした。',
+    loadFailed: 'ページのこの部分を読み込めませんでした。',
+    edit: '編集',
+    editNamed: '{{name}} を編集',
+    view: '表示',
+    viewNamed: '{{name}} を表示',
+    close: '閉じる',
+    copy: '{{name}}をコピー',
+    copied: 'コピーしました',
+    copyFailed:
+      'コピーできませんでした。テキストを選択してコピーしてください。',
+    columns: {
+      name: '名前',
+      type: 'タイプ',
+    },
+    signIn: {
+      failed: 'サインインできませんでした。もう一度お試しください。',
+      notLinked:
+        'このアカウントはまだユーザーと連携されていません。別の方法でサインインし、「アカウントとセキュリティ」で連携してください。',
+      signUpDisabled:
+        'このアカウントに対応するユーザーがいません。管理者に依頼してください。',
+      cancelled: 'サインインはキャンセルされました。',
+    },
+    form: {
+      addTitle: '認証方法を追加',
+      editTitle: '{{name}} を編集',
+      addDescription: '保存するとすぐに使用されます。再起動は不要です。',
+      nameHint:
+        '英小文字、数字、ハイフンを使用し、英字で始めます。後から変更できません。',
+      enabled: '有効にする',
+      usernameHint:
+        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
+      callbackUrl: 'コールバック URL',
+      callbackHint: 'この URL を ID プロバイダーに登録してください。',
+      locked: 'デプロイで設定されているため、ここでは変更できません。',
+      onePerLine: '1 行に 1 つ入力します。',
+      choose: '選択してください',
+      keepSecret: '保存済みです。変更しない場合は空のままにします。',
+      test: '接続テスト',
+      testPassed: '接続できました。',
+      testFailed: '接続をテストできませんでした。もう一度お試しください。',
+      saved: '{{name}} を保存しました',
+      saveFailed: '認証方法を保存できませんでした。もう一度お試しください。',
+      errors: {
+        required: 'この項目を入力してください。',
+        name: '英小文字、数字、ハイフンを 32 文字以内で使用し、英字で始めてください。',
+        nameTaken: 'この名前はすでに使用されています。',
+      },
+    },
+    restore: {
+      title: '{{name}} を元に戻しますか？',
+      description:
+        'ここで保存した設定を削除し、デプロイの設定を再び使用します。',
+      action: 'デプロイの設定に戻す',
+      done: '{{name}} を元に戻しました',
+    },
+    identityChange: {
+      title: 'アカウントの識別方法を変更しますか？',
+      description:
+        '{{name}} には連携済みのアカウントが {{total}} 件あります。変更後はプロバイダーがこれらの人を別の ID で識別し、サインインできなくなる可能性があります。',
+      action: '変更する',
+    },
   },
   account: {
     title: 'アカウントとセキュリティ',
-    navigationDescription: 'サインイン情報、パスワード、デバイスです。',
+    navigationDescription: 'サインイン情報、パスワード、デバイスを管理します。',
     description:
-      'サインイン情報、パスワード、サインインしているデバイスを確認できます。ここでの変更は自分にのみ影響します。',
+      'サインイン情報、パスワード、デバイスを管理します。変更は自分のアカウントだけに適用されます。',
     cancel: 'キャンセル',
     save: '保存',
-    failed: '問題が発生しました。もう一度試してください。',
-    loadFailed: 'サインインに使うアカウントを読み込めませんでした。',
+    failed: '問題が発生しました。もう一度お試しください。',
+    loadFailed: 'サインイン情報を読み込めませんでした。',
+    profile: {
+      title: 'プロフィール',
+      name: '表示名',
+      change: '表示名を変更',
+      changed: '表示名を変更しました',
+    },
     signIn: {
       title: 'サインイン情報',
       username: 'ユーザー名',
       email: 'メールアドレス',
       contactAdmin:
-        'ユーザー名またはメールアドレスの変更は、管理者に依頼してください。',
+        'ユーザー名やメールアドレスを変更するには、管理者に依頼してください。',
     },
     password: {
       title: 'パスワード',
-      changedAt: '最終変更: {{date}}',
+      changedAt: '最終変更：{{date}}',
       change: 'パスワードを変更',
-      none: '連携したアカウントを通じて、パスワードなしでサインインしています。',
+      none: '連携したアカウントでサインインしているため、パスワードはありません。',
       mismatch: '新しいパスワードが一致しません。',
       changed: 'パスワードを変更しました',
       current: '現在のパスワード',
       new: '新しいパスワード',
       confirm: '新しいパスワード（確認）',
-      revokeOthers: '他のデバイスからサインアウト',
-      revokeOthersCount_one: '他のデバイスからサインアウト（{{count}}）',
-      revokeOthersCount_other: '他のデバイスからサインアウト（{{count}}）',
+      revokeOthers: 'ほかのデバイスからサインアウト',
+      revokeOthersCount_one: 'ほかのデバイスからサインアウト（{{count}}台）',
+      revokeOthersCount_other: 'ほかのデバイスからサインアウト（{{count}}台）',
     },
     devices: {
       title: 'サインイン中のデバイス',
-      count_one: '{{count}} 台のデバイス',
-      count_other: '{{count}} 台のデバイス',
-      signOutOthers: '他のすべてのデバイスからサインアウト',
-      signedOutOthers: '他のすべてのデバイスからサインアウトしました',
-      signOutOthersTitle: '他のすべてのデバイスからサインアウトしますか？',
+      count_one: '{{count}}台のデバイス',
+      count_other: '{{count}}台のデバイス',
+      signOutOthers: 'ほかのすべてのデバイスからサインアウト',
+      signedOutOthers: 'ほかのすべてのデバイスからサインアウトしました',
+      signOutOthersTitle: 'ほかのすべてのデバイスからサインアウトしますか？',
       signOutOthersDescription_one:
-        '他の {{count}} 台のデバイスは、再度サインインする必要があります。このデバイスはサインインしたままです。',
+        'ほかの{{count}}台のデバイスでは、もう一度サインインが必要になります。このデバイスはサインインしたままです。',
       signOutOthersDescription_other:
-        '他の {{count}} 台のデバイスは、再度サインインする必要があります。このデバイスはサインインしたままです。',
+        'ほかの{{count}}台のデバイスでは、もう一度サインインが必要になります。このデバイスはサインインしたままです。',
       loadFailed: 'デバイスを読み込めませんでした。',
       commandLine: '{{client}} · コマンドライン',
       unknown: '不明なデバイス',
-      noAddress: 'アドレス不明',
+      noAddress: 'IP アドレス不明',
       current: 'このデバイス',
-      lastUsed: '最終使用: {{date}}',
+      lastUsed: '最終使用：{{date}}',
       signOut: 'サインアウト',
-      signedOut: 'デバイスをサインアウトしました',
-      note: '/device で承認したコマンドラインツールもここに表示されます。サインアウトすると、そのサインインは取り消されます。API キーはここには表示されません。',
+      signedOut: 'デバイスからサインアウトしました',
+      note: '/device で承認したコマンドラインツールもここに表示されます。サインアウトすると、そのツールは再度サインインするまで使えません。API キーは表示されません。',
     },
     linked: {
-      title: '連携アカウント',
+      title: '連携しているアカウント',
       description: 'サインインに使えるシングルサインオンとソーシャルアカウント',
       linkedAs: '連携済み · {{id}}',
       notLinked: '未連携',
-      link: '連携',
-      unlink: '連携解除',
+      link: '連携する',
+      unlink: '連携を解除',
       unlinked: 'アカウントの連携を解除しました',
-      unlinkTitle: '{{name}} の連携を解除しますか？',
+      unlinkTitle: '「{{name}}」の連携を解除しますか？',
       unlinkDescription:
-        '再び連携するまで、{{name}} ではサインインできなくなります。',
-      loadFailed: '連携アカウントを読み込めませんでした。',
-      lastMethod: 'サインインに使える唯一の方法は、連携を解除できません。',
+        'もう一度連携するまで、{{name}} ではサインインできなくなります。',
+      loadFailed: '連携しているアカウントを読み込めませんでした。',
+      lastMethod: 'ほかにサインイン方法がないため、連携を解除できません。',
     },
   },
 };

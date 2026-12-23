@@ -111,8 +111,9 @@ function RunContent({
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
   const { occurrence, schedule } = run;
+  // The run is kept as it was when opened; the task loads again when the language changes, so its title comes first.
   const title =
-    occurrence.scheduleTitle ?? schedule?.title ?? occurrence.scheduleId;
+    schedule?.title ?? occurrence.scheduleTitle ?? occurrence.scheduleId;
   const at = (iso: string | undefined) =>
     formatFullTime(iso, locale) ?? t('page.none');
   const reason = reasonText(t, occurrence.reason);

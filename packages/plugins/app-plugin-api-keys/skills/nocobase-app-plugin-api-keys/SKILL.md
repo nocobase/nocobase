@@ -19,7 +19,7 @@ are Better Auth's, and Better Auth's documentation applies unchanged.
 
 ## Ejectable pages and endpoints
 
-All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use. The key rules page uses `useKeyRules`, which lets an application add validation before saving its draft.
+All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint keeps the original settings or key permissions: a signed-in person, or a key or Agent given `apiKeys/read`, `apiKeys/manage` or `personalApiKeys/create`. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use. The key rules page uses `useKeyRules`, which lets an application add validation before saving its draft.
 
 In an ejected list or detail page, use the hook exported from that page's `client/page-parts/*` entry to keep permission checks, loading, and lifecycle actions. The copied JSX owns the columns and detail fields. `client/key-components` provides components such as `KeyExpiry` and `KeyScopeSummary`. The creation pages compose fields with `usePersonalKeyForm` or `useSystemKeyForm`; pass `validate` to return a message before the create request. `useKeyRules` also accepts a validator before saving.
 
@@ -44,21 +44,25 @@ The key rules are `apiKeys.allowSameAsMe`, `apiKeys.personalMaxDays`, `apiKeys.p
 - `ApiKeySummary` and the expiry helpers, for apps that build custom key pages on `useAuthenticationClient().apiKey` (typed through the authentication plugin's `AuthClientPluginRegistry`).
 - Better Auth endpoints: `POST /api/auth/api-key/create`, `GET /api/auth/api-key/list`, `GET /api/auth/api-key/get`, `POST /api/auth/api-key/update`, and `POST /api/auth/api-key/delete`. All five act only on the caller's own keys and require a signed-in session.
 
-Its server also registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
+Its server also registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while the `api-key` authenticator is enabled or `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
 
 ## Register it
 
-Both halves are required, and each fails differently on its own.
+Registration and the authenticator are both required, and each fails differently on its own.
 
 1. Add the default export to the App's `server/plugins.ts` and
    `client/plugins.ts`.
-2. Add `apiKey()` to `plugins` in `server/config/auth.ts`, and `apiKeyClient()`
-   to `plugins` in `client/config/auth.ts`.
+2. Add `'api-key': { type: 'api-key', enabled: true }` to `authenticators` in
+   `server/config/auth.ts`. The client plugin adds `apiKeyClient()` itself.
 3. Run `pnpm nocobase db apply`.
 
 Only step 1 leaves the `apikey` table created and no endpoints mounted. Only
-step 2 mounts endpoints against a table that does not exist, and every call
-fails at the database.
+step 2 names a type no plugin provides, so the entry is logged and left out.
+
+`auth.authenticators.api-key.enabled` can be changed without a restart; while it
+is `false` no key authenticates, and the keys are kept. To pass options such as
+a rate limit or several configurations, add `apiKey(options)` to `plugins` in
+`server/config/auth.ts` instead: it wins over the authenticator.
 
 ### The four defaults
 
@@ -106,13 +110,13 @@ An unscoped key authenticates as its owner, but some Better Auth endpoints requi
 | `POST /delete-user`, `POST /change-email`, `POST /revoke-sessions`                                              | 401 `UNAUTHORIZED`                                                                                                                           |
 | `POST /change-password`                                                                                         | 401 `UNAUTHORIZED` with a valid body, even with the correct `currentPassword`; omitting `currentPassword` gives 400 `VALIDATION_ERROR` first |
 
-**No key manages keys directly.** This plugin refuses every `/api-key/*` endpoint to a request authenticated by a key, scoped or not, with `API_KEY_SESSION_FORBIDDEN`. App-owned key-management routes apply `requireSignInSession()` after `auth.required()`.
+**No key uses Better Auth's own key endpoints.** This plugin refuses every `/api-key/*` endpoint, and the browser steps of device sign-in (`/device`, `/device/approve`, `/device/deny`), to a request authenticated by a key, scoped or not, with `API_KEY_SESSION_FORBIDDEN`. Keys are managed through this plugin's `/api/apiKeys` and `/api/systemApiKeys`, which a key or Agent calls only when it was given `apiKeys/read`, `apiKeys/manage` or `personalApiKeys/create`, and which never let it issue more than it holds itself: a wider scope answers 403 `KEY_SCOPE_EXCEEDS_YOURS`.
 
 **`/list-sessions` turns an unscoped key into a sign-in session.** It returns each session's `token`, the unsigned half of the `token.signature` session cookie. Replayed as a cookie the token alone does not authenticate, but the Default template enables Better Auth's `bearer()` plugin (for CLI device sign-in), and with its default `requireSignature: false` it signs a bearer token itself. `Authorization: Bearer <token>` is therefore the owner's full sign-in session, not a key session: the guards above do not apply to it, so it can create new keys, revoke sessions and reach every endpoint a sign-in reaches. The regression suite pins this. A leaked unscoped key must be treated as a leaked sign-in: revoke the key, revoke the owner's sessions, and review every key the owner holds.
 
 In an App with the default templates' `bearer()`, close this path in one of two ways: give every key a scope (a scoped key cannot use account endpoints other than `/get-session`), or reject `/list-sessions` in the App's Better Auth `hooks.before` when an API key header is present. Check the configured key header names (`x-api-key` by default) rather than a resolved Session: the App's hook runs before plugin hooks resolve the key.
 
-**Key permissions.** A key's permissions take the shape of a permission set's grants (`permissions` on `POST /api/apiKeys`, stored as format `2`) and are intersected with the holder's current permission on every request. A plugin marks an action no key may hold with `humanOnly: <reason>` where it registers the action; every key, with permissions or without, is then denied it (`KEY_HUMAN_ONLY`) while a signed-in person keeps it. A plugin offers key templates and the records a key may be limited to through `authz.credentials.templates.add` and `authz.credentials.objectSources.add`. Scope groups (`KeyScopeGroupDeclaration`, `apiKeyScopesToken`, `scope` on `POST /api/apiKeys`) are deprecated; see the plugin README's "Format 1, deprecated" for the migration.
+**Key permissions.** A key's permissions take the shape of a permission set's grants (`permissions` on `POST /api/apiKeys`, stored as format `2`) and are intersected with the holder's current permission on every request. A plugin marks an action that can do harm with `risk: 'sensitive'` or `risk: 'high'` where it registers it: neither is ever ticked automatically, and a `high` one asks for a confirmation. A Same as me key takes both as its owner does. `humanOnly` is for page access (`page:*`) only, which every key is denied (`KEY_HUMAN_ONLY`). A plugin offers key templates and the records a key may be limited to through `authz.credentials.templates.add` and `authz.credentials.objectSources.add`. Scope groups (`KeyScopeGroupDeclaration`, `apiKeyScopesToken`, `scope` on `POST /api/apiKeys`) are deprecated; see the plugin README's "Format 1, deprecated" for the migration.
 
 ## Other constraints
 

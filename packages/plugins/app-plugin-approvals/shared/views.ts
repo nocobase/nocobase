@@ -28,6 +28,9 @@ import type {
 
 export type TaskKind = 'main' | 'addsign' | 'cc';
 
+/** Why a `returned` document is back with its applicant: they withdrew it, or an approver or a step returned it. */
+export type RevisionCause = 'withdraw' | 'return';
+
 export type VisibleAccess = Exclude<FieldAccess, 'hide'>;
 
 export interface ApprovalUserRef {
@@ -115,7 +118,8 @@ export interface ApprovalPathStepView extends Pick<
 > {
   readonly nodeKey: string;
   readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
+  readonly type: string;
+  readonly description?: string;
   readonly assignees: readonly ApprovalUserRef[];
   readonly deferred?: boolean;
   readonly empty?: string;
@@ -178,6 +182,9 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly pluginView?: unknown;
+  readonly unavailable?: boolean;
+  readonly description?: string;
   /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
   readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
   readonly tasks: readonly ApprovalTaskView[];
@@ -221,6 +228,8 @@ export interface ApprovalDocument {
   readonly name: string;
   readonly icon: string;
   readonly status: DocumentState;
+  /** While `returned`: whether the applicant withdrew it or it was returned to them. */
+  readonly revisionCause?: RevisionCause;
   readonly title: string;
   readonly summary: Readonly<Record<string, unknown>>;
   readonly initiator: ApprovalUserRef | null;
@@ -257,6 +266,8 @@ export interface ApprovalDocumentSummary {
     Record<string, ApprovalSummaryFieldDisplay>
   >;
   readonly status: string;
+  /** While `returned`: whether the applicant withdrew it or it was returned to them. */
+  readonly revisionCause?: RevisionCause;
   readonly initiator: ApprovalUserRef | null;
   readonly versionNo: number | null;
   readonly currentNodeKey: string | null;
@@ -295,6 +306,25 @@ export interface ApprovalTaskListItem {
   readonly ui: { readonly js: string; readonly css: string } | null;
 }
 
+interface ApprovalTraceText {
+  readonly text: string;
+  readonly i18nKey?: string;
+  readonly i18nNs?: string;
+  readonly values?: Readonly<Record<string, string | number>>;
+}
+
+/** How one condition of a step found its people, as the `traces` of a `resolve` event's data. */
+export interface ApprovalAssigneeTrace {
+  readonly condition: number;
+  readonly steps: readonly {
+    readonly label: ApprovalTraceText;
+    readonly note?: ApprovalTraceText;
+    readonly users?: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly users: readonly { readonly id: string; readonly name: string }[];
+  readonly total: number;
+}
+
 export interface ApprovalEventView {
   readonly id: string;
   readonly runId: string;
@@ -322,7 +352,7 @@ export interface ApprovalTaskGroup {
   readonly approvalKey: string;
   readonly name: string;
   readonly icon: string;
-  /** Pending tasks, unread copies or unassigned tasks; 0 for what was handled or started. */
+  /** Pending tasks with the viewer's own documents to revise, unread copies or unassigned tasks; 0 for what was handled or started. */
   readonly count: number;
 }
 
@@ -367,6 +397,7 @@ export type DocumentSort = (typeof DOCUMENT_SORTS)[number];
 export interface DocumentCounts {
   /** In flight: `running` and `returned`. */
   readonly running: number;
+  /** Waiting for the applicant's changes, withdrawn by them or returned to them. */
   readonly returned: number;
   /** `approved`, `rejected`, `withdrawn` and `terminated`. */
   readonly finished: number;

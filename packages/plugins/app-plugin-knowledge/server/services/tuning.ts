@@ -1,4 +1,3 @@
-import { authorizationReader } from './access.js';
 /**
  * How documents are cut and searched, as the application sets it (`KnowledgeSettingsSource`, the defaults until it
  * binds its own with `Knowledge.bindSettings`), and each space's own chunking (`kbSpaces.settings.chunking`, set by
@@ -205,16 +204,18 @@ export function createChunkingService(
       const ids = (
         await docsRepo(context.read()).findMany({ filter: { spaceId } })
       ).map((doc) => doc.id);
+      let failed = false;
       for (const id of ids)
         try {
           await rechunkDoc(id);
         } catch (error) {
+          failed = true;
           context.onError(
             `Could not cut the knowledge entry ${id} again.`,
             error,
           );
         }
-      if (!again.has(spaceId)) await mark(spaceId, false);
+      if (!failed && !again.has(spaceId)) await mark(spaceId, false);
     } finally {
       running = null;
       queued.delete(spaceId);
@@ -249,8 +250,7 @@ export function createChunkingService(
       effective: own ?? defaults,
       rechunking:
         record !== null && settingsOf(record.settings).rechunk === true,
-      canManage:
-        rights.manage && !authorizationReader(context.access, viewer).actor,
+      canManage: rights.manage,
     };
   }
 
@@ -260,7 +260,7 @@ export function createChunkingService(
     async set(viewer, space, override) {
       const access = createAccessCheck(context, viewer);
       const rights = await access.requireRead(space);
-      if (!rights.manage || authorizationReader(context.access, viewer).actor)
+      if (!rights.manage)
         throw forbidden(
           'Only someone who manages the space may change how it is cut.',
         );

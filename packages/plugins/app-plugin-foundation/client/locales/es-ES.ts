@@ -34,6 +34,13 @@ const esES: LocaleResource<typeof enUS> = {
     attention: 'Requieren atención',
     reset: 'Restablecer',
   },
+  source: {
+    label: 'Origen',
+    all: 'Todos los orígenes',
+    official: 'Oficial',
+    custom: 'Personalizado',
+    'third-party': 'De terceros',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Versión',
@@ -96,6 +103,7 @@ const esES: LocaleResource<typeof enUS> = {
     enable: 'Cómo habilitar',
     enableFor: 'Cómo habilitar {{title}}',
     close: 'Cerrar',
+    done: 'Listo',
   },
   commands: {
     title: 'Comandos de {{title}}',

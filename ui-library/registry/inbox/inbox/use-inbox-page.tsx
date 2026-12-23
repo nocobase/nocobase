@@ -1,13 +1,19 @@
 // Generated from packages/plugins/app-plugin-notification-in-app/client/inbox-page/use-inbox-page.tsx: edit it there, then run `node scripts/sync-ui-library-inbox.mjs`.
 import { ApiClientError, useToaster } from '@nocobase/app-client';
 import {
+  inboxKeys,
   useInboxActions,
   useInboxItems,
   useInboxRefresh,
   useInboxUnreadCount,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+  type MutationFilters,
+} from '@tanstack/react-query';
 import {
   type ComponentProps,
   useEffect,
@@ -23,13 +29,16 @@ import { InboxRail } from './inbox-rail.js';
 import { InboxList, type InboxListCollection } from './inbox-list.js';
 import {
   activeCollection,
+  categoriesOf,
   collectionCategories,
   entriesOf,
+  entryCategories,
   entryLink,
   entryUrl,
   freshIds,
   groupEntries,
   inboxFilterParams,
+  isSettled,
   mergeWaiting,
   readInboxFilter,
   shownEntries,
@@ -47,6 +56,7 @@ import {
 } from './registry.js';
 import {
   inboxSourceKeys,
+  useCompletePending,
   useInboxNotices,
   useInboxPending,
   useInboxWaiting,
@@ -66,6 +76,18 @@ function isEditableTarget(target: EventTarget | null): boolean {
     (target.isContentEditable ||
       ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
   );
+}
+
+/** Whether a mark of the item is on its way, from this page or the header's popover. */
+function readPending(id: string | null): MutationFilters {
+  return {
+    mutationKey: inboxKeys.mark,
+    predicate: ({ state }) => {
+      const variables = state.variables as
+        { readonly id?: string; readonly action?: InboxAction } | undefined;
+      return variables?.id === id && variables?.action === 'read';
+    },
+  };
 }
 
 function useDefaultNotify(): InboxNotify {
@@ -180,6 +202,21 @@ export function useInboxPage({
     Object.values(waitingCounts).reduce((sum, count) => sum + count, 0) +
     feedCount;
   const visible = shownEntries(filter, groups, categories);
+  // Pending needs no more pages once it lists as many items as wait, so an empty one does not read the whole inbox. That
+  // takes a complete count: while a source gives none, its items may still be on a later page.
+  const pendingCategories = entryCategories(categoriesOf('todo', categories));
+  const pendingCounts = useCompletePending(
+    source,
+    pendingCategories,
+    view === 'todo',
+  );
+  const pendingListed =
+    view === 'todo' &&
+    pendingCategories.every(
+      ({ id }, index) =>
+        (groups[id] ?? []).filter((entry) => !isSettled(entry)).length >=
+        (pendingCounts[index] ?? Infinity),
+    );
 
   function replaceParams(next: URLSearchParams): void {
     setParams(next, { replace: true });
@@ -263,8 +300,11 @@ export function useInboxPage({
     [entries, initialIds],
   );
 
+  // The items marked on this page or shown read by address: each once, so one marked unread while shown stays so.
+  const handledRef = useRef(new Set<string>());
   const waitingKey = inboxSourceKeys(source).waiting();
   function act(entry: InboxEntry, action: InboxAction): void {
+    handledRef.current.add(entry.item.id);
     // The plugin's hook updates the cached pages and count; what the source listed as waiting is updated here.
     queryClient.setQueryData<readonly InboxEntry[]>(waitingKey, (data) =>
       action === 'delete'
@@ -311,6 +351,22 @@ export function useInboxPage({
         t('inbox.allRead', { defaultValue: 'All marked as read.' }),
       ),
     onError: (error) => notify.error(error),
+  });
+
+  // An item the address names (a click in the header's popover, a link in a notification) is read by being shown; the
+  // default selection is not.
+  const reading = useIsMutating(readPending(selectedParam)) > 0;
+  useEffect(() => {
+    const handled = handledRef.current;
+    if (!selectedParam) handled.clear();
+    if (!selected || selected.item.id !== selectedParam) return;
+    if (handled.has(selectedParam)) return;
+    // The popover's own mark may still be on its way, already shown as read but undone if it fails; `reading` runs this
+    // again once it settles.
+    if (reading || queryClient.isMutating(readPending(selectedParam)) > 0)
+      return;
+    if (selected.item.readAt) handled.add(selectedParam);
+    else act(selected, 'read');
   });
 
   function select(entry: InboxEntry): void {
@@ -456,10 +512,12 @@ export function useInboxPage({
       query: {
         isError: pages.isError,
         error: pages.error,
+        isFetching: pages.isFetching,
         isFetchingNextPage: pages.isFetchingNextPage,
         refetch: pages.refetch,
         fetchNextPage: pages.fetchNextPage,
-        hasNextPage: pages.hasNextPage,
+        hasNextPage: pages.hasNextPage && !pendingListed,
+        nextPageToken: pages.data?.pages.at(-1)?.nextPageToken,
       },
       selectedId:
         feedSelection || collectionId ? null : (selected?.item.id ?? null),

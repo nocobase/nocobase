@@ -39,6 +39,37 @@ import type {
 } from './types.js';
 
 export interface ApprovalKernel {
+  documentOf(
+    op: Operation,
+  ): Promise<Readonly<import('../documents/lifecycle.js').DocumentRow>>;
+  resolveAssignees(
+    db: DatabaseConnection,
+    model: FlowModel,
+    node: WorkNode,
+    values: Readonly<Record<string, unknown>>,
+    initiatorId: string,
+  ): Promise<readonly string[]>;
+  resumeNode(input: {
+    nodeRunId: string;
+    requestId: string;
+    result: Exclude<import('../node-types.js').NodeResult, { kind: 'wait' }>;
+  }): Promise<void>;
+  startDocument(
+    input: import('../node-types.js').PluginStart & {
+      applicantId: string;
+      key: string;
+      submit: boolean;
+      requestId: string;
+      values: Readonly<Record<string, unknown>>;
+      refKey?: string;
+    },
+  ): Promise<EngineResult>;
+  terminateDocument(input: {
+    documentId: string;
+    source: string;
+    reason: string;
+    requestId: string;
+  }): Promise<EngineResult>;
   readonly options: Pick<
     EngineOptions,
     'people' | 'extensions' | 'definitions' | 'database' | 'notifier'
@@ -125,8 +156,8 @@ export interface ApprovalKernel {
     check: (op: Operation) => Promise<void>,
     end?: {
       status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
+      reason: string | null;
+      notify?: (op: Operation) => Promise<void>;
     },
   ) => Promise<EngineResult>;
   readonly event: (

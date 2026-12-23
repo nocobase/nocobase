@@ -26,7 +26,6 @@ const zhCN: AuthorizationServerResource = {
       edit: '编辑',
       delete: '删除',
       assign: '分配成员',
-      humanOnly: '修改角色会改变其成员能做的事，因此只能由登录的人操作。',
     },
     defaultAndSharing: '沿用默认数据范围',
     actions: {

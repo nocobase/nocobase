@@ -40,7 +40,11 @@ import {
 import { Textarea } from '../../../components/ui/textarea.js';
 import { useSetting } from '../../../hooks/use-access.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
-import { errorText, useNotify } from '../../../hooks/use-notify.js';
+import {
+  errorText,
+  modelFailureText,
+  useNotify,
+} from '../../../hooks/use-notify.js';
 import { useAgentActions } from '../../../lib/action-catalog.js';
 import { AgentActionEditor } from '../agent-action-editor.js';
 import { ChatRolesField, EffortField } from '../agent-fields.js';
@@ -337,6 +341,7 @@ function AgentDetailBody({
 
       <form
         id='agent-detail-form'
+        noValidate
         className='min-w-0 space-y-6'
         onSubmit={(event) => {
           event.preventDefault();
@@ -383,12 +388,15 @@ function AgentDetailBody({
                 >
                   <FieldLabel htmlFor='agent-name'>
                     {t('agents.settings.name')}
+                    <span aria-hidden='true' className='text-destructive'>
+                      *
+                    </span>
                   </FieldLabel>
                   <Input
                     id='agent-name'
                     value={name}
                     maxLength={200}
-                    required
+                    aria-required='true'
                     aria-invalid={submitted && nameMissing ? true : undefined}
                     aria-describedby={
                       submitted && nameMissing ? 'agent-name-error' : undefined
@@ -696,7 +704,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
       : {
           ok: false,
           text: t('agents.source.testFailed', {
-            message: result.message ?? '',
+            message: modelFailureText(t, result),
           }),
         }
     : unavailable

@@ -176,6 +176,7 @@ const systemEnUS = {
   'routeOverlay.keepEditing': 'Keep editing',
   'routeOverlay.discard': 'Discard',
   'status.deniedDescription': 'You do not have permission to access {{label}}.',
+  'status.deniedPage': 'You do not have permission to access this page.',
   'status.routeFailedDescription':
     'Route {{label}} from {{packageName}} could not be loaded.',
   shell: {
@@ -213,6 +214,10 @@ const systemEnUS = {
     capabilitiesTitle: 'Built-in capabilities',
     capabilitiesDescription:
       'These features are ready to use, and your agent reuses them when it builds the business.',
+    capabilitiesDescriptionWithNotEnabled:
+      'These features come with the application, and your agent reuses them when it builds the business. The ones marked Not enabled are preinstalled: open one to see how to enable it.',
+    notEnabled: 'Not enabled',
+    notEnabledLabel: '{{title}}, not enabled. See how to enable it',
     prompt: {
       copy: 'Copy',
       copiedShort: 'Copied',
@@ -220,22 +225,12 @@ const systemEnUS = {
       copyFailed: 'Unable to copy. Select the text and copy it manually.',
     },
     capabilities: {
-      agents: {
-        title: 'AI Agent',
-        description:
-          'The built-in business agent to chat with, with skills, model choice, and usage tracking.',
-      },
-      knowledge: {
-        title: 'Knowledge base',
-        description:
-          'Organize documents and team guidelines, search them by meaning, and give them to the AI Agent as context.',
-      },
       users: {
         title: 'Users',
         description: 'Invite members and manage accounts and departments.',
       },
       authorization: {
-        title: 'Permissions',
+        title: 'Roles & permissions',
         description:
           'Control who opens which pages, takes which actions, and sees which data.',
       },
@@ -249,13 +244,18 @@ const systemEnUS = {
         description:
           'Issue keys for integrations and scripts, and review or revoke them at any time.',
       },
+      agents: {
+        title: 'AI',
+        description:
+          'The built-in business agent to chat with, with skills, model choice, and usage tracking.',
+      },
       notification: {
         title: 'Notifications',
         description:
           'Send messages through the inbox, email or chat bots when business events happen.',
       },
       mail: {
-        title: 'Email',
+        title: 'Mailboxes',
         description:
           'Connect Gmail, Microsoft 365 or IMAP mailboxes to read, reply to and send business email.',
       },
@@ -264,8 +264,13 @@ const systemEnUS = {
         description:
           'Move business records through stages, with waits, timeouts and retries.',
       },
+      approvals: {
+        title: 'Approvals',
+        description:
+          'Submit and handle approvals, review approval records and manage versioned approval flows.',
+      },
       scheduler: {
-        title: 'Scheduled jobs',
+        title: 'Schedules',
         description:
           'Run business work on a schedule, and see when each job runs next and how it went.',
       },
@@ -274,14 +279,19 @@ const systemEnUS = {
         description: 'Choose where attachments and uploaded files are kept.',
       },
       databaseExplorer: {
-        title: 'Database Explorer',
+        title: 'Database',
         description:
           "Browse the tables, fields, indexes and constraints of the application's databases, read-only.",
       },
       appearance: {
-        title: 'Appearance and language',
+        title: 'Appearance',
         description:
-          'Switch the theme, light or dark mode, and the interface language.',
+          "Set the application's name, logo and default look, and switch your own theme, light or dark mode and language.",
+      },
+      knowledge: {
+        title: 'Knowledge base',
+        description:
+          'Organize documents and team guidelines, search them by meaning, and give them to the AI Agent as context.',
       },
     },
   },
@@ -301,6 +311,7 @@ const systemEnUS = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
     save: 'Save',
     cancel: 'Cancel',
     confirm: 'Confirm',
@@ -342,7 +353,7 @@ const systemEnUS = {
     sort: 'Sort',
     sortBy: 'Sort by',
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     selectPage: 'Select all on this page',
     hideColumn: 'Hide',
     view: 'View',

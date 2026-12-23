@@ -1,7 +1,7 @@
 /**
  * The application shell in miniature, drawn from the values the form shows, in a browser window whose tab carries the
- * icon and the title. Its light and dark colors are the Default template's own, fixed rather than tokens, so either
- * scheme can be looked at whatever scheme the page itself is in.
+ * icon and the title. Either scheme can be looked at whatever scheme the page itself is in, so its neutral colors are the
+ * Default template's own, fixed rather than tokens, and its brand colors the theme's in that scheme (`useThemeColors`).
  */
 import { Bell, Globe, Settings } from 'lucide-react';
 import { cn } from 'cn';
@@ -24,7 +24,7 @@ import type { Translate } from '../../lib/format.js';
 import { imageSrc, type ResolvedLogo } from './brand-images.js';
 import { BrandMark } from './brand-mark.js';
 
-/** The Default template's light and dark colors: the page, its surfaces, lines, text and brand. */
+/** The Default template's light and dark page, surfaces, lines and text, and the theme's brand in each scheme. */
 const PALETTES = {
   light: {
     chrome: 'bg-[#f4f4f5] border-[#e4e4e7]',
@@ -34,10 +34,11 @@ const PALETTES = {
     surface: 'bg-white',
     line: 'border-[#e4e4e7]',
     bar: 'bg-[#e4e4e7]',
-    brand: 'bg-[#002ad1]',
-    brandText: 'text-white',
+    brand: 'bg-(--preview-light-primary,var(--primary))',
+    brandText:
+      'text-(--preview-light-primary-foreground,var(--primary-foreground))',
     muted: 'text-[#71717a]',
-    watermark: 'text-[#002ad1]',
+    watermark: 'text-(--preview-light-primary,var(--primary))',
   },
   dark: {
     chrome: 'bg-[#18181b] border-white/10',
@@ -47,10 +48,11 @@ const PALETTES = {
     surface: 'bg-[#27272a]',
     line: 'border-white/10',
     bar: 'bg-[#3f3f46]',
-    brand: 'bg-[#8ca9ff]',
-    brandText: 'text-[#1c1c1e]',
+    brand: 'bg-(--preview-dark-primary,var(--primary))',
+    brandText:
+      'text-(--preview-dark-primary-foreground,var(--primary-foreground))',
     muted: 'text-[#a1a1aa]',
-    watermark: 'text-[#8ca9ff]',
+    watermark: 'text-(--preview-dark-primary,var(--primary))',
   },
 } as const;
 

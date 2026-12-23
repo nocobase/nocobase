@@ -45,6 +45,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Segarkan',
+    done: 'Selesai',
   },
   workspace: {
     pagination: 'Halaman percakapan',
@@ -456,6 +457,13 @@ const idID: LocaleResource<typeof enUS> = {
         'Minta administrator untuk mengkonfigurasi penyedia email ini terlebih dahulu',
       emailAddress: 'Alamat email',
       username: 'Nama Pengguna (opsional)',
+      passwordHints: {
+        appPassword: 'Masukkan sandi aplikasi, bukan kata sandi akun Anda.',
+        authorizationCode:
+          'Masukkan kode otorisasi atau kata sandi khusus klien, bukan kata sandi masuk Anda.',
+        generic:
+          'Jika kotak surat memakai verifikasi dua langkah atau proses masuk aman, masukkan sandi aplikasi atau kode otorisasi.',
+      },
       usernameDescription:
         'Biasanya alamat email Anda. Biarkan kosong untuk menggunakan alamat email yang Anda masukkan.',
       password: 'Kata sandi',
@@ -499,7 +507,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan tanda tangan',
       name: 'Nama tanda tangan',
       add: 'Tambahkan tanda tangan',
-      default: 'Default',
+      default: 'Bawaan',
       clearDefault: 'Hapus default',
       makeDefault: 'Jadikan default',
       delete: 'Hapus tanda tangan',
@@ -619,7 +627,7 @@ const idID: LocaleResource<typeof enUS> = {
     authentication:
       'Otorisasi akun email tidak valid atau kedaluwarsa. Hubungkan kembali akun dan coba lagi.',
     configuration:
-      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan akun.',
+      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan penyedia.',
     recipient:
       'Penyedia email menolak satu atau lebih penerima. Periksa alamat dan kebijakan penerima.',
     content:

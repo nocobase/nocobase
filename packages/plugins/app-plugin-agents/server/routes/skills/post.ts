@@ -11,6 +11,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -29,6 +30,7 @@ const agentsCreateSkill: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       can('agents.skills', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Create a skill',
         operationId: 'agentsCreateSkill',

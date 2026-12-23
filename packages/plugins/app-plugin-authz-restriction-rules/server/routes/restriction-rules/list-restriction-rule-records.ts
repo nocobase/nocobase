@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -5,6 +6,7 @@ import {
   RESTRICTION_RULES_SETTINGS,
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -36,10 +38,12 @@ const authorizationListRestrictionRuleRecords: AppApiRouteContribution<AppPlugin
       '/authorization/restrictionRules/records/:collection',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/view` }),
         tags,
         summary: `List a collection's records for the restriction rule record picker`,
         operationId: 'authorizationListRestrictionRuleRecords',
-        description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
+        description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: listResponse(RecordOptionSchema, PageMetaSchema),
           ...apiErrorResponses,

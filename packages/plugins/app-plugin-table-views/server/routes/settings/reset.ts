@@ -7,7 +7,6 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import {
   type TableView,
   Header,
@@ -35,7 +34,6 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       '/tableViewSettings',
       auth.required({ scopedKeys: true }),
       authz.middleware(),
-      bodyLimit({ maxSize: 64 * 1024 }),
       describeRoute({
         tags: ['TableViews'],
         operationId: 'tableViewsResetSettings',

@@ -23,6 +23,7 @@ import {
 } from '@nocobase/app-plugin-knowledge/server/route-kit';
 import type { KnowledgeIndexing } from '@nocobase/app-plugin-knowledge/server/indexing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server/route-kit';
 import {
   authenticationToken,
   type AuthEnv,
@@ -44,7 +45,11 @@ export function knowledgeRebuildIndexingRoute(
       tags,
       summary: 'Rebuild the Knowledge index across all spaces',
       operationId: 'knowledgeRebuildIndexing',
-      ...cliRoute({ command: 'kb indexing rebuild' }),
+      security: credentialRouteSecurity,
+      ...cliRoute({
+        command: 'kb indexing rebuild',
+        action: 'kb.indexing/rebuild',
+      }),
       description: 'Requires kb.indexing/rebuild.',
       responses: {
         202: dataResponse(KnowledgeIndexingReceiptSchema),

@@ -68,9 +68,9 @@ const viVN: ConfigClientResource = {
       watermarkNone: 'Để trống: không có hình mờ',
       watermarkHide: 'Ẩn hình mờ',
       fallbacks: {
-        dark: 'Chưa đặt: dùng logo sáng',
-        mark: 'Chưa đặt: dùng logo sáng',
-        markDark: 'Chưa đặt: dùng biểu tượng sáng',
+        dark: 'Logo chế độ sáng',
+        mark: 'Logo chế độ sáng',
+        markDark: 'Biểu tượng chế độ sáng',
       },
       image: {
         upload: 'Tải lên',

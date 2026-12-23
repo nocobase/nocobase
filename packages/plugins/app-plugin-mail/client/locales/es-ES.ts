@@ -47,6 +47,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Actualizar',
+    done: 'Listo',
   },
   workspace: {
     pagination: 'Páginas de conversaciones',
@@ -467,6 +468,14 @@ const esES: LocaleResource<typeof enUS> = {
         'Solicite a un administrador que configure este proveedor de correo primero',
       emailAddress: 'Dirección de correo electrónico',
       username: 'Nombre de usuario (opcional)',
+      passwordHints: {
+        appPassword:
+          'Introduzca una contraseña de aplicación, no la contraseña de su cuenta.',
+        authorizationCode:
+          'Introduzca un código de autorización o una contraseña específica del cliente, no su contraseña de inicio de sesión.',
+        generic:
+          'Si el buzón usa la verificación en dos pasos o el inicio de sesión seguro, introduzca una contraseña de aplicación o un código de autorización.',
+      },
       usernameDescription:
         'Generalmente su dirección de correo electrónico. Déjelo en blanco para utilizar la dirección de correo electrónico que ingresó.',
       password: 'Contraseña',
@@ -632,7 +641,7 @@ const esES: LocaleResource<typeof enUS> = {
     authentication:
       'La autorización de la cuenta de correo no es válida o ha caducado. Vuelve a conectar la cuenta e inténtalo de nuevo.',
     configuration:
-      'La configuración del proveedor de correo está incompleta o no es válida. Pídale al administrador de correo que verifique la configuración de la cuenta.',
+      'La configuración del proveedor de correo está incompleta o no es válida. Pide al administrador de correo que revise la configuración del proveedor.',
     recipient:
       'El proveedor de correo rechazó uno o más destinatarios. Consulta las direcciones y política de destinatarios.',
     content:

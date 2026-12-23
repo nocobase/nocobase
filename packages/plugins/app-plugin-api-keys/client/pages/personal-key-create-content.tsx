@@ -100,6 +100,7 @@ export function Choice({
   disabled = false,
   describedBy,
   title,
+  tag,
   hint,
   onSelect,
 }: {
@@ -107,6 +108,8 @@ export function Choice({
   readonly disabled?: boolean;
   readonly describedBy?: string;
   readonly title: string;
+  /** A warning label beside the title, such as High risk. */
+  readonly tag?: string;
   readonly hint: string;
   readonly onSelect: () => void;
 }): ReactElement {
@@ -125,7 +128,14 @@ export function Choice({
         className={`mt-0.5 size-4 shrink-0 rounded-full border ${checked ? 'border-4 border-primary' : ''}`}
       />
       <span className='grid min-w-0 gap-0.5'>
-        <span className='text-sm font-medium'>{title}</span>
+        <span className='flex flex-wrap items-center gap-1.5 text-sm font-medium'>
+          {title}
+          {tag ? (
+            <span className='inline-flex shrink-0 rounded bg-destructive/10 px-1.5 text-[11px] leading-[1.125rem] whitespace-nowrap text-destructive'>
+              {tag}
+            </span>
+          ) : null}
+        </span>
         <span className='text-xs text-muted-foreground'>{hint}</span>
       </span>
     </button>

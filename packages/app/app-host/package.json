@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-host",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "description": "Standalone runtime host for NocoBase apps.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -81,7 +81,7 @@
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "koa": "^3.2.1",
+    "koa": "^3.3.1",
     "prettier": "catalog:",
     "tar": "catalog:",
     "tsx": "catalog:",

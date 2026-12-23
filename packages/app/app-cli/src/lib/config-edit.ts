@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
+  dynamicEntryOf,
   isSecret,
   isVisibleConfigLeaf,
   resolveConfigStoreType,
@@ -393,8 +394,15 @@ export function sensitivePath(
     isVisibleConfigLeaf(rules, relative, sectionValue)
   )
     return false;
+  // Whoever adds a named entry chooses its name, such as `corp-token`; the fields below it decide what is a secret.
+  const entry = rules && dynamicEntryOf(rules, relative);
+  const entryName =
+    entry?.valid && (entry.field || isMapping(value))
+      ? entry.path.split('.').length
+      : undefined;
   return [section, ...parts].some(
-    (part) => SENSITIVE.test(part) || isSecretPath(part),
+    (part, index) =>
+      index !== entryName && (SENSITIVE.test(part) || isSecretPath(part)),
   );
 }
 

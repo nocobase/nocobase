@@ -1,30 +1,8 @@
+import directory from '../../shared/directory-locales/de-DE.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const deDE: DepartmentClientResource = {
-  Departments: 'Abteilungen',
-  Read: 'Lesen',
-  Manage: 'Verwalten',
-  recordAccess: {
-    myDepartment: 'Meine Abteilungen',
-    myDepartmentHint:
-      'Datensätze, die einer Ihrer Abteilungen zugewiesen sind.',
-    myDepartmentAndBelow: 'Meine Abteilungen und Unterabteilungen',
-    myDepartmentAndBelowHint:
-      'Datensätze, die einer Ihrer Abteilungen oder deren Unterabteilungen zugewiesen sind.',
-  },
-  userScopes: {
-    members: 'Abteilungsmitglieder',
-    leaders: 'Abteilungsleitungen',
-    subjectLeaders: 'Leitung der Hauptabteilung der Bezugsperson',
-    subjectSuperiors: 'Vorgesetzte der Bezugsperson',
-  },
-  choose: 'Abteilungen auswählen',
-  noDepartmentOptions: 'Keine Abteilungen gefunden',
-  missing: 'Abteilung nicht gefunden ({{id}})',
-  loadError: 'Abteilungen konnten nicht geladen werden.',
-  below: 'Unterabteilungen einbeziehen',
-  level: 'Ebene',
-  direct: 'Direkte Vorgesetzte bevorzugen',
+  ...directory,
   navigation: {
     department: 'Abteilungen',
   },
@@ -50,12 +28,14 @@ const deDE: DepartmentClientResource = {
   },
   actions: {
     close: 'Schließen',
+    done: 'Fertig',
     panel: 'Mitgliederaktion',
   },
   routeOverlay: {
     close: 'Schließen',
   },
   common: {
+    refresh: 'Aktualisieren',
     save: 'Speichern',
     cancel: 'Abbrechen',
     confirm: 'Bestätigen',
@@ -177,11 +157,11 @@ const deDE: DepartmentClientResource = {
     choose: 'Verbleib wählen…',
     targetOf: 'Verbleib von {{name}}',
     thisDepartment: 'Die zu löschende Abteilung',
-    leave: 'Organisation verlassen',
+    leave: 'Nur aus dieser Abteilung entfernen',
     noMembers: 'Diese Abteilung hat keine Mitglieder',
     loadMore: 'Mehr laden ({{shown}} von {{total}})',
     moveHint:
-      'Positionen wechseln mit den Personen; Leitungspersonen werden in der neuen Abteilung zu regulären Mitgliedern.',
+      'Wer in der neuen Abteilung bereits eine Position hat, behält diese; andernfalls wird die aktuelle Position übernommen. Die Leitungsfunktion wird nicht übertragen, wer die neue Abteilung bereits leitet, behält sie jedoch.',
     records: 'Bestehende Datensätze',
     transfer: 'An eine andere Abteilung übertragen',
     archive: 'Schreibgeschützt archivieren',

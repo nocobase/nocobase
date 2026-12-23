@@ -30,7 +30,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeUploadDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -42,6 +42,7 @@ export function knowledgeUploadDocRoute(
       tags,
       summary: 'Upload a file as a new document',
       operationId: 'knowledgeUploadDoc',
+      ...readSecurity,
       description:
         "Requires `edit` on the parent, or on the space at the top. A multipart body of one `file` and the entry's fields. The title is the file's name unless given; the text of a parsed type is extracted in the background (`file.parseStatus`).",
       requestBody: multipartBody(UploadForm),
@@ -61,6 +62,7 @@ export function knowledgeUploadDocRoute(
         415: notMultipartResponse,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc upload',
         flags: { scopeId: OWNER_FLAG, parentId: { name: 'parent' } },
         examples: ['kb doc upload --file ./runbook.pdf --scope system'],
@@ -76,7 +78,10 @@ export function knowledgeUploadDocRoute(
 
 const knowledgeUploadDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeUploadDocRoute(context, authenticate);
   });
 

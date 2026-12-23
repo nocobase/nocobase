@@ -133,7 +133,7 @@ describe('short private run temporary directories', () => {
       stopTool: async () => {},
       updateRecord: async () => {},
     });
-    await worker['saveLocal'](false);
+    await worker['saveLocal']();
     expect(existsSync(allocation.dir)).toBe(true);
   });
 

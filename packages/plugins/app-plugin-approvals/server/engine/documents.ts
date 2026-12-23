@@ -74,7 +74,11 @@ export class Documents {
       .repository<RequestRow>(COLLECTIONS.requests)
       .findOne({ filter: { runId: '0', requestId: input.requestId } });
     if (creation?.response.documentId === documentId) reused();
-    const model = await this.ctx.data.startable(before.approvalKey, actor.id);
+    const model = await this.ctx.data.startable(
+      before.approvalKey,
+      actor.id,
+      before.ext?.pluginStart,
+    );
     if (
       (input.versionId !== undefined && input.versionId !== model.versionId) ||
       (input.revision !== undefined && input.revision !== model.revision)
@@ -139,16 +143,19 @@ export class Documents {
    * `start` column before anything is written. A replay of the same `requestId` by the same person answers with the
    * document it created.
    */
-  public async start(input: {
-    readonly versionId?: string | undefined;
-    readonly revision?: number | undefined;
-    readonly key: string;
-    readonly actor: EngineActor;
-    readonly requestId: string;
-    readonly submit: boolean;
-    readonly values: RecordValues;
-    readonly refKey?: string | undefined;
-  }): Promise<EngineResult> {
+  public async start(
+    input: {
+      readonly versionId?: string | undefined;
+      readonly revision?: number | undefined;
+      readonly key: string;
+      readonly actor: EngineActor;
+      readonly requestId: string;
+      readonly submit: boolean;
+      readonly values: RecordValues;
+      readonly refKey?: string | undefined;
+    },
+    pluginStart?: import('../node-types.js').PluginStart,
+  ): Promise<EngineResult> {
     const { actor } = input;
     const operation = `start:${input.key}:${actor.id}`;
     const outside = this.ctx.options.database.connection();
@@ -158,6 +165,7 @@ export class Documents {
       revision: input.revision,
       values: input.values,
       refKey: input.refKey,
+      ...(pluginStart ? { pluginStart } : {}),
     });
     const receipt = async (db: DatabaseConnection) => {
       const seen = await this.ctx.transitions.request(
@@ -178,7 +186,11 @@ export class Documents {
     };
     const seen = await receipt(outside);
     if (seen) return this.ctx.transitions.result(seen.documentId, true);
-    const model = await this.ctx.data.startable(input.key, actor.id);
+    const model = await this.ctx.data.startable(
+      input.key,
+      actor.id,
+      pluginStart,
+    );
     if (
       (input.versionId !== undefined && input.versionId !== model.versionId) ||
       (input.revision !== undefined && input.revision !== model.revision)
@@ -212,14 +224,17 @@ export class Documents {
             COLLECTIONS.documents,
           );
           const { record: created } = await documents.createOne({
-            values: newDocument({
-              approvalKey: input.key,
-              data: '{}',
-              title: input.key,
-              refKey: input.refKey ?? null,
-              applicantId: actor.id,
-              now,
-            }),
+            values: {
+              ...(pluginStart ? { ext: { pluginStart } } : {}),
+              ...newDocument({
+                approvalKey: input.key,
+                data: '{}',
+                title: input.key,
+                refKey: input.refKey ?? null,
+                applicantId: actor.id,
+                now,
+              }),
+            },
           });
           const id = String(created.id);
           // Reserve the unique key before any hook, task or write-back. A losing insert rolls back the new document.
@@ -505,7 +520,10 @@ export class Documents {
     return result(outcome);
   }
 
-  /** `running` → `withdrawn`, as `settings.withdraw` allows (section 2.2). */
+  /**
+   * `running` → `returned`, as `settings.withdraw` allows (section 2.2): the round ends and the applicant changes the
+   * document and resubmits it, or cancels it. The document has not ended, so no end hook runs.
+   */
   public async withdraw(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -558,7 +576,7 @@ export class Documents {
     return acted ? 'beforeFirstAction' : undefined;
   }
 
-  /** `returned` → `withdrawn`: the applicant gives up a returned document. */
+  /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */
   public async cancel(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -578,8 +596,12 @@ export class Documents {
           );
         this.ctx.transitions.requireApplicant(op);
         await this.ctx.store.event(op, 'cancel', {});
-        await this.ctx.store.setRun(op, { status: 'withdrawn' });
+        await this.ctx.store.setRun(op, {
+          status: 'withdrawn',
+          endedAt: op.now,
+        });
       },
+      { status: 'withdrawn', reason: null },
     );
   }
 
@@ -587,12 +609,15 @@ export class Documents {
    * `running` or `returned` → `terminated`: an administrator ends the document with a reason, and the applicant is
    * notified. The route checks `approvalFlows.documents/manage` and says so with `actor.admin`.
    */
-  public async terminate(input: {
-    readonly documentId: string;
-    readonly actor: EngineActor;
-    readonly requestId: string;
-    readonly reason: string;
-  }): Promise<EngineResult> {
+  public async terminate(
+    input: {
+      readonly documentId: string;
+      readonly actor: EngineActor;
+      readonly requestId: string;
+      readonly reason: string;
+    },
+    source?: string,
+  ): Promise<EngineResult> {
     return this.ctx.transitions.documentTransition(
       input,
       'terminate',
@@ -614,9 +639,15 @@ export class Documents {
           comment: input.reason,
           actorId: op.actor.id,
         };
-        await this.ctx.store.event(op, 'terminate', { reason: input.reason });
+        await this.ctx.store.event(op, 'terminate', {
+          reason: input.reason,
+          ...(source ? { source } : {}),
+        });
         if (op.run.status === 'returned')
-          await this.ctx.store.setRun(op, { status: 'terminated' });
+          await this.ctx.store.setRun(op, {
+            status: 'terminated',
+            endedAt: op.now,
+          });
       },
       {
         status: 'terminated',

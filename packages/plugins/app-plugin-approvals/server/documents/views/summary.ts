@@ -29,6 +29,7 @@ import {
   type ListRun,
   iso,
   fail,
+  revisionCauseOf,
 } from './shared.js';
 import type { ViewContext } from './context.js';
 import { nodeName } from './presentation.js';
@@ -171,6 +172,7 @@ export function summaryOf(
     ),
     ...summaryFields(model, document.values, columns, locale),
     status: run.status,
+    ...revisionCauseOf(run),
     initiator: refs.get(run.initiatorId) ?? null,
     versionNo,
     currentNodeKey: run.currentNodeKey,

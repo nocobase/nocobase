@@ -47,6 +47,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Actualiser',
+    done: 'Terminé',
   },
   workspace: {
     pagination: 'Pages de conversations',
@@ -468,6 +469,14 @@ const frFR: LocaleResource<typeof enUS> = {
         "Demandez d'abord à un administrateur de configurer ce fournisseur de messagerie",
       emailAddress: 'Adresse e-mail',
       username: "Nom d'utilisateur (facultatif)",
+      passwordHints: {
+        appPassword:
+          'Saisissez un mot de passe d’application, pas celui de votre compte.',
+        authorizationCode:
+          'Saisissez un code d’autorisation ou un mot de passe propre au client, pas votre mot de passe de connexion.',
+        generic:
+          'Si la boîte mail utilise la validation en deux étapes ou la connexion sécurisée, saisissez un mot de passe d’application ou un code d’autorisation.',
+      },
       usernameDescription:
         "Généralement votre adresse e-mail. Laissez vide pour utiliser l'adresse e-mail que vous avez saisie.",
       password: 'Mot de passe',
@@ -634,7 +643,7 @@ const frFR: LocaleResource<typeof enUS> = {
     authentication:
       "L'autorisation du compte de messagerie est invalide ou a expiré. Reconnectez le compte et réessayez.",
     configuration:
-      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du compte.",
+      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du fournisseur.",
     recipient:
       'Le fournisseur de messagerie a rejeté un ou plusieurs destinataires. Vérifiez les adresses et la politique des destinataires.',
     content:

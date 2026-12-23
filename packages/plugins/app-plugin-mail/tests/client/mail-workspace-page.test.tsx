@@ -33,6 +33,7 @@ import {
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -105,6 +106,7 @@ import MailWorkspacePage from '../../client/pages/mail-workspace-page.js';
 import MailTeamPage from '../../client/pages/mail-team-page.js';
 import { mailRoutes } from '../../client/routes.js';
 import MailRouteSidebar from '../../client/components/mail-route-sidebar.js';
+import { useMailComposeAction } from '../../client/hooks/use-mail-compose-action.js';
 import { MailWorkspaceProvider } from '../../client/components/mail-workspace-provider.js';
 import { MAIL_ROUTE_ID } from '../../client/hooks/use-mail-workspace.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../../client/components/mail-navigation-icon.js';
@@ -340,6 +342,35 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers only connecting an account on a phone while there is no mailbox', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe(): void {
+          this.report(
+            [{ contentRect: new DOMRect(0, 0, 358, 600) } as never],
+            this as never,
+          );
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      mail.listAccounts.mockResolvedValue([]);
+      await renderPage(
+        <MailWorkspacePage accountsHref='/mailboxes/accounts' />,
+      );
+      await screen.findByRole('link', { name: 'Connect mail account' });
+      expect(
+        screen.queryByRole('button', { name: 'Compose' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows no setup link when the application names no accounts page', async () => {
     mail.listAccounts.mockResolvedValue([]);
     await renderPage(<MailWorkspacePage />);
@@ -467,7 +498,96 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(closeMobile).toHaveBeenCalled();
   });
 
+  it('leaves Compose to the shell that draws the sidebar action, which opens the shared composer', async () => {
+    const { result } = renderHook(() => useMailComposeAction());
+    // Outside the Mail pages, and for people who may not use Mail, there is nothing to offer.
+    expect(result.current).toBeUndefined();
+
+    function Shell(): ReactElement {
+      const action = useMailComposeAction();
+      return (
+        <>
+          {action ? (
+            <button
+              disabled={action.disabled}
+              onClick={action.onSelect}
+              type='button'
+            >
+              Shell compose
+            </button>
+          ) : null}
+          <MailRouteSidebar
+            closeMobile={() => undefined}
+            collapsed={false}
+            primaryActionShown
+            routeId={MAIL_ROUTE_ID}
+          />
+        </>
+      );
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Shell />
+      </MailWorkspaceProvider>,
+      '/mailboxes/team',
+    );
+    const compose = await screen.findByRole('button', {
+      name: 'Shell compose',
+    });
+    await waitFor(() => expect(compose).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Starred' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Compose' })).toBeNull();
+    await user.click(compose);
+    expect(
+      await screen.findByRole('dialog', { name: 'New message' }),
+    ).toBeVisible();
+    // One composer at a time.
+    expect(compose).toBeDisabled();
+  });
+
+  it('offers no Compose without a connected account', async () => {
+    mail.listAccounts.mockResolvedValue([]);
+    const seen = vi.fn();
+    function Probe(): null {
+      seen(useMailComposeAction());
+      return null;
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Probe />
+      </MailWorkspaceProvider>,
+      '/mailboxes',
+    );
+    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(seen.mock.calls.every(([action]) => action === undefined)).toBe(
+      true,
+    );
+  });
+
+  it('marks each row with its account only among several accounts', async () => {
+    const [account] = await mail.listAccounts();
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [ACCOUNT_MARK_MESSAGE] }),
+    );
+    const marks = () =>
+      document.querySelectorAll('[data-slot=mail-message-row-account]');
+    const single = await renderPage(<MailWorkspacePage />);
+    expect(await screen.findByText('Quarterly plan')).toBeVisible();
+    expect(marks()).toHaveLength(0);
+    await single.unmount();
+
+    mail.listAccounts.mockResolvedValue([
+      account,
+      { ...account, id: 'account-2', address: 'sales@example.com' },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    expect(await screen.findByText('Quarterly plan')).toBeVisible();
+    await waitFor(() => expect(marks()).toHaveLength(1));
+  });
+
   it('loads the shared navigation only on the Mail pages', async () => {
+    vi.useFakeTimers();
     const { container } = await renderPage(
       <MailWorkspaceProvider>
         <MailRouteSidebar
@@ -478,9 +598,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/orders',
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(mail.listAccounts).not.toHaveBeenCalled();
     expect(container).toBeEmptyDOMElement();
   });
@@ -577,6 +695,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('follows mail and account changes made in other windows while another Mail page is open', async () => {
+    vi.useFakeTimers();
     await renderPage(
       <MailWorkspaceProvider>
         <MailRouteSidebar
@@ -587,7 +706,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/mailboxes/accounts',
     );
-    await screen.findByRole('button', { name: 'Starred' });
+    await vi.waitFor(() => screen.getByRole('button', { name: 'Starred' }));
     expect(mail.listAccounts).toHaveBeenCalledTimes(1);
     const countCalls = mail.countMessages.mock.calls.length;
     const watch = realtime.watch as unknown as {
@@ -619,18 +738,18 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       options.onEvent({ payload: { kind: 'mail.changed' } });
       options.onEvent({ payload: { kind: 'mail.changed' } });
     });
-    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(countCalls),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(mail.countMessages.mock.calls.length).toBeGreaterThan(countCalls);
+    await act(async () => vi.advanceTimersByTimeAsync(400));
+    vi.useRealTimers();
     expect(mail.listAccounts).toHaveBeenCalledTimes(2);
   });
 
   it('loads one navigation when the route sidebar is turned off and the page draws its own column', async () => {
     // Without the route sidebar, the page shows its navigation column but the provider still owns its state.
+    vi.useFakeTimers();
     const earlierWatches = realtime.watch.mock.calls.length;
     const { container } = await renderPage(
       <MailWorkspaceProvider>
@@ -638,24 +757,19 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/mailboxes',
     );
-    await waitFor(() =>
+    await vi.waitFor(() =>
       expect(
         container.querySelector('[data-slot=mail-navigation-pane]'),
       ).not.toBeNull(),
     );
-    await screen.findByRole('button', { name: 'Starred' });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
+    await vi.waitFor(() => screen.getByRole('button', { name: 'Starred' }));
+    await act(async () => vi.advanceTimersByTimeAsync(200));
     expect(mail.listAccounts).toHaveBeenCalledTimes(1);
     expect(mail.listProviders).toHaveBeenCalledTimes(1);
     expect(mail.listLabels).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(0),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.countMessages.mock.calls.length).toBeGreaterThan(0);
+    await act(async () => vi.advanceTimersByTimeAsync(200));
     const firstCounts = mail.countMessages.mock.calls.length;
     const watch = realtime.watch as unknown as {
       mock: {
@@ -675,10 +789,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         options.onEvent({ payload: { kind: 'mail.changed' } });
       }
     });
-    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(400));
+    vi.useRealTimers();
     expect(mail.listAccounts).toHaveBeenCalledTimes(2);
     expect(mail.listProviders).toHaveBeenCalledTimes(2);
     expect(mail.listLabels).toHaveBeenCalledTimes(2);
@@ -4647,24 +4761,29 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         ),
       );
       const calls = mail.listManagedMessages.mock.calls.length;
-      await user.type(
+      vi.useFakeTimers();
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Address or @domain' }),
-        'alice',
+        {
+          target: { value: 'alice' },
+        },
       );
       expect(
-        await screen.findByText(
+        screen.getByText(
           'Enter a full email address or @domain. The list is not filtered until it is valid.',
         ),
       ).toBeInTheDocument();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
-      });
+      await act(async () => vi.advanceTimersByTimeAsync(350));
       expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
       // The subject search still applies while the participant waits to be corrected.
-      await user.type(
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Subject keyword' }),
-        'renewal',
+        {
+          target: { value: 'renewal' },
+        },
       );
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      vi.useRealTimers();
       await waitFor(() =>
         expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
           expect.objectContaining({ q: 'renewal' }),
@@ -5017,6 +5136,24 @@ async function renderPage(
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
   useCan: () => ({ can: true }),
 }));
+
+const ACCOUNT_MARK_MESSAGE = {
+  id: 'message-plan',
+  accountId: 'account-1',
+  providerMessageId: 'provider-plan',
+  folderIds: ['INBOX'],
+  labelIds: [],
+  from: { address: 'ada@example.com', name: 'Ada' },
+  to: [{ address: 'user@example.com' }],
+  cc: [],
+  subject: 'Quarterly plan',
+  snippet: 'The plan',
+  receivedAt: '2026-09-06T00:00:00.000Z',
+  read: true,
+  starred: false,
+  draft: false,
+  hasAttachments: false,
+};
 
 const DEMO_TEMPLATE = {
   id: 'template-demo',

@@ -3,11 +3,12 @@
  * holds `documents/view`. Commercial extensions inject admin actions (handover, unassigned queue, etc.) via slots.
  */
 import { usePageBreadcrumb } from '@nocobase/app-client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RefreshButton } from '#components/refresh-button';
 import {
   Empty,
   EmptyDescription,
@@ -27,8 +28,12 @@ export default function ApprovalDocumentsPage(): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const access = useFlowAccess();
   const queryClient = useQueryClient();
+  const fetching = useIsFetching({ queryKey: ['approvalFlows'] }) > 0;
   const onRefresh = (): void => {
-    void queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
+    void queryClient.refetchQueries({
+      queryKey: ['approvalFlows'],
+      type: 'active',
+    });
   };
   usePageBreadcrumb(
     useMemo(
@@ -55,6 +60,15 @@ export default function ApprovalDocumentsPage(): ReactElement {
       <PageHeader
         title={t('nav.admin')}
         description={t('admin.list.subtitle')}
+        actions={
+          access.documents ? (
+            <RefreshButton
+              label={t('center.detail.refresh')}
+              refreshing={fetching}
+              onRefresh={onRefresh}
+            />
+          ) : undefined
+        }
       />
       <AdminSections value='documents' />
       {access.loading ? (

@@ -14,6 +14,7 @@ export {
 export { Button } from './components/ui/button.js';
 export { PageContainer } from './components/page-container.js';
 export { PageHeader } from './components/page-header.js';
+export { RefreshButton } from './components/refresh-button.js';
 export { StatusBadge } from './components/status-badge.js';
 export { ListFeedback } from './components/list-feedback.js';
 export { LoadError } from './pages/schedules/parts.js';

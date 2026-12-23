@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-server",
-  "version": "5.0.0-beta.25",
+  "version": "5.0.0-beta.26",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -73,6 +73,18 @@
     "./plugins": {
       "types": "./src/plugins/index.ts",
       "import": "./src/plugins/index.ts"
+    },
+    "./plugins/config-entries": {
+      "types": "./src/plugins/config-entries.ts",
+      "import": "./src/plugins/config-entries.ts"
+    },
+    "./plugins/config-registration": {
+      "types": "./src/plugins/config-registration.ts",
+      "import": "./src/plugins/config-registration.ts"
+    },
+    "./plugins/plugin-source": {
+      "types": "./src/plugins/plugin-source.ts",
+      "import": "./src/plugins/plugin-source.ts"
     },
     "./plugins/source-entries": {
       "types": "./src/plugins/source-entries.ts",
@@ -191,6 +203,18 @@
       "./plugins": {
         "types": "./dist/plugins/index.d.ts",
         "import": "./dist/plugins/index.js"
+      },
+      "./plugins/config-entries": {
+        "types": "./dist/plugins/config-entries.d.ts",
+        "import": "./dist/plugins/config-entries.js"
+      },
+      "./plugins/config-registration": {
+        "types": "./dist/plugins/config-registration.d.ts",
+        "import": "./dist/plugins/config-registration.js"
+      },
+      "./plugins/plugin-source": {
+        "types": "./dist/plugins/plugin-source.d.ts",
+        "import": "./dist/plugins/plugin-source.js"
       },
       "./plugins/source-entries": {
         "types": "./dist/plugins/source-entries.d.ts",

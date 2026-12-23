@@ -1,30 +1,8 @@
+import directory from '../../shared/directory-locales/es-ES.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const esES: DepartmentClientResource = {
-  Departments: 'Departamentos',
-  Read: 'Leer',
-  Manage: 'Gestionar',
-  recordAccess: {
-    myDepartment: 'Mis departamentos',
-    myDepartmentHint: 'Registros asignados a cualquiera de tus departamentos.',
-    myDepartmentAndBelow: 'Mis departamentos y subdepartamentos',
-    myDepartmentAndBelowHint:
-      'Registros asignados a cualquiera de tus departamentos o a sus subdepartamentos.',
-  },
-  userScopes: {
-    members: 'Miembros del departamento',
-    leaders: 'Responsables del departamento',
-    subjectLeaders:
-      'Responsables del departamento principal de la persona de referencia',
-    subjectSuperiors: 'Superiores de la persona de referencia',
-  },
-  choose: 'Seleccionar departamentos',
-  noDepartmentOptions: 'No se encontraron departamentos',
-  missing: 'Departamento no encontrado ({{id}})',
-  loadError: 'No se pudieron cargar los departamentos.',
-  below: 'Incluir subdepartamentos',
-  level: 'Nivel',
-  direct: 'Dar prioridad a los superiores directos',
+  ...directory,
   navigation: {
     department: 'Departamentos',
   },
@@ -50,12 +28,14 @@ const esES: DepartmentClientResource = {
   },
   actions: {
     close: 'Cerrar',
+    done: 'Listo',
     panel: 'Acción de miembro',
   },
   routeOverlay: {
     close: 'Cerrar',
   },
   common: {
+    refresh: 'Actualizar',
     save: 'Guardar',
     cancel: 'Cancelar',
     confirm: 'Confirmar',
@@ -177,11 +157,11 @@ const esES: DepartmentClientResource = {
     choose: 'Elige el destino…',
     targetOf: 'Destino de {{name}}',
     thisDepartment: 'El departamento que se elimina',
-    leave: 'Salir de la organización',
+    leave: 'Quitar solo de este departamento',
     noMembers: 'No hay miembros en este departamento',
     loadMore: 'Cargar más ({{shown}} de {{total}})',
     moveHint:
-      'Los puestos se trasladan con las personas; los responsables pasan a ser miembros normales en el nuevo departamento.',
+      'Quien ya tiene un puesto en el nuevo departamento lo conserva; si no, se traslada su puesto actual. La función de responsable no se traslada, pero quien ya es responsable del nuevo departamento lo sigue siendo.',
     records: 'Registros existentes',
     transfer: 'Transferir a otro departamento',
     archive: 'Archivar como solo lectura',

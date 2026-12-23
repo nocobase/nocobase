@@ -31,6 +31,7 @@ import type {
   SubjectOption,
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
+import { RefreshButton } from '#components/refresh-button';
 import { AuthorizationPage } from './authorization-page.js';
 import type { DataRule } from './default-access-model.js';
 import {
@@ -224,6 +225,16 @@ export function PermissionCheckContent({
     <AuthorizationPage
       tab={PERMISSION_CHECK_TAB}
       description={t('settings.permissionCheck.description')}
+      actions={
+        <RefreshButton
+          label={t('settings.refresh')}
+          refreshing={catalog.loading || rules.loading}
+          onRefresh={() => {
+            catalog.retry();
+            rules.retry();
+          }}
+        />
+      }
     >
       <SettingsError error={catalog.error} retry={catalog.retry} />
       {!context ? (

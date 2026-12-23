@@ -13,10 +13,12 @@ const frFR: SchedulerResource = {
     retry: 'Réessayer',
     reset: 'Réinitialiser',
     refresh: 'Actualiser',
+    filters: 'Filtres',
     newTask: 'Nouvelle tâche (phase 2)',
     newTaskHint:
       'La création de tâches sur cette page arrivera dans une version ultérieure.',
     close: 'Fermer',
+    done: 'Terminé',
     copied: 'Copié',
     loadMore: 'Charger plus',
     none: '—',
@@ -65,7 +67,7 @@ const frFR: SchedulerResource = {
     },
     search: 'Rechercher par nom, scope ou job',
     columns: {
-      task: 'Tâche et propriétaire',
+      task: 'Tâche et portée',
       rule: 'Règle',
       next: 'Prochaine exécution',
       last: 'Dernière exécution',
@@ -210,7 +212,18 @@ const frFR: SchedulerResource = {
     timed_out: 'Délai dépassé',
     triggered: 'Déclenchée (ancien enregistrement)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED:
+      'Vous n’êtes pas autorisé à consulter les planifications.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Vous n’êtes pas autorisé à gérer les planifications.',
+    SCHEDULE_NOT_FOUND: 'La tâche est introuvable.',
+    OCCURRENCE_NOT_FOUND: 'L’exécution est introuvable.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'La configuration de cette application ne peut pas être modifiée pendant son fonctionnement.',
+  },
   reason: {
+    paused: 'Ignorée : la tâche était en pause',
     overlap: 'Ignorée : l’exécution précédente était encore en cours',
     'lease-expired':
       'Interrompue : son instance a cessé de répondre et une autre a pris le relais',
@@ -336,19 +349,23 @@ const frFR: SchedulerResource = {
     },
   },
   every: {
-    milliseconds_one: 'Chaque milliseconde',
+    milliseconds_one: 'Intervalle de {{count}} ms',
     milliseconds_other: 'Toutes les {{count}} millisecondes',
     milliseconds_many: 'Toutes les {{count}} millisecondes',
     seconds_one: 'Toutes les secondes',
+    seconds_zero: 'Toutes les {{count}} secondes',
     seconds_other: 'Toutes les {{count}} secondes',
     seconds_many: 'Toutes les {{count}} secondes',
     minutes_one: 'Toutes les minutes',
+    minutes_zero: 'Toutes les {{count}} minutes',
     minutes_other: 'Toutes les {{count}} minutes',
     minutes_many: 'Toutes les {{count}} minutes',
     hours_one: 'Toutes les heures',
+    hours_zero: 'Toutes les {{count}} heures',
     hours_other: 'Toutes les {{count}} heures',
     hours_many: 'Toutes les {{count}} heures',
     days_one: 'Tous les jours',
+    days_zero: 'Tous les {{count}} jours',
     days_other: 'Tous les {{count}} jours',
     days_many: 'Tous les {{count}} jours',
   },

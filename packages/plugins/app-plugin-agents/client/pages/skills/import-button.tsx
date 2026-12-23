@@ -24,11 +24,13 @@ export function ImportSkillButton({
   skill,
   onImported,
   variant = 'outline',
+  compactOnPhone = false,
 }: {
   /** Import as a new version of this skill, made against its current version. */
   readonly skill?: Pick<SkillDetail, 'id' | 'version'>;
   readonly onImported: (skill: SkillView) => void;
   readonly variant?: 'outline' | 'default';
+  readonly compactOnPhone?: boolean;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
@@ -37,13 +39,6 @@ export function ImportSkillButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const run = useMutation({
     mutationFn: async (file: File) => {
-      if (file.size > SKILL_UPLOAD_MAX_BYTES)
-        throw new Error(
-          t('skills.uploadTooLarge', {
-            name: file.name,
-            max: formatBytes(SKILL_UPLOAD_MAX_BYTES),
-          }),
-        );
       const stored = await api.uploadSkillFile(file);
       return api.importSkill({
         archive: stored.id,
@@ -80,10 +75,17 @@ export function ImportSkillButton({
       else notify.error(error);
     },
   });
+  const label = skill ? t('skills.importVersion') : t('skills.import');
   return (
     <>
       <Button
         variant={variant}
+        className={
+          compactOnPhone
+            ? 'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+            : undefined
+        }
+        aria-label={compactOnPhone ? label : undefined}
         disabled={run.isPending}
         onClick={() => inputRef.current?.click()}
       >
@@ -92,7 +94,9 @@ export function ImportSkillButton({
         ) : (
           <FileArchiveIcon data-icon='inline-start' />
         )}
-        {skill ? t('skills.importVersion') : t('skills.import')}
+        <span className={compactOnPhone ? 'max-sm:sr-only' : undefined}>
+          {label}
+        </span>
       </Button>
       <input
         ref={inputRef}
@@ -103,7 +107,16 @@ export function ImportSkillButton({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) run.mutate(file);
+          if (!file) return;
+          if (file.size > SKILL_UPLOAD_MAX_BYTES)
+            notify.error(
+              null,
+              t('skills.uploadTooLarge', {
+                name: file.name,
+                max: formatBytes(SKILL_UPLOAD_MAX_BYTES),
+              }),
+            );
+          else run.mutate(file);
         }}
       />
     </>

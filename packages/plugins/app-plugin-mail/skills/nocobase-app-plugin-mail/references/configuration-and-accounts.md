@@ -12,9 +12,9 @@
 
 ## Registration and configuration ownership
 
-Inspect the application's Client, Server, and configuration composition roots before adding Mail. `pnpm nocobase plugin register mail` installs the package, wires Client/Server composition entries, and synchronizes this Skill, but it does not register the application-owned `mail` configuration. Add `server/config/mail.ts`, import it from `server/config/index.ts`, and complete the required migrations through the application's migration workflow. Configuration and credential work alone do not require creating another plugin or another migration. Background synchronization and scheduled sending require the application jobs service: `JobExecutorServiceProvider` from `@nocobase/app-server/jobs` in `server/app.ts`, which the application templates already compose. Mail runs them on its `@nocobase/app-plugin-mail` scope. `mail.jobs` (override `MAIL_JOBS`) names the `jobs` configuration they run on, for example one with its own `concurrency`; left out, they follow `jobs.default`, and a name that `jobs` does not define stops the application from starting. The memory adapter serves one process, so an application running more than one instance needs a `redis` jobs configuration.
+Inspect the application's Client, Server, and configuration composition roots before adding Mail. `pnpm nocobase plugin register mail` installs the package, wires Client/Server composition entries, synchronizes this Skill, and registers the `mail` configuration section: it creates `server/config/mail.ts` and adds it to `server/config/index.ts`. Run it again in an application that registered Mail without the section. Then complete the required migrations through the application's migration workflow. Configuration and credential work alone do not require creating another plugin or another migration. Background synchronization and scheduled sending require the application jobs service: `JobExecutorServiceProvider` from `@nocobase/app-server/jobs` in `server/app.ts`, which the application templates already compose. Mail runs them on its `@nocobase/app-plugin-mail` scope. `mail.jobs` (override `MAIL_JOBS`) names the `jobs` configuration they run on, for example one with its own `concurrency`; left out, they follow `jobs.default`, and a name that `jobs` does not define stops the application from starting. The memory adapter serves one process, so an application running more than one instance needs a `redis` jobs configuration.
 
-Use this minimal configuration registration in an application that does not already provide it:
+The file only passes on the plugin's factory. Change it only to set other defaults in code; `plugin unregister mail` then keeps it and asks for it to be reviewed and deleted first:
 
 ```ts
 // server/config/mail.ts
@@ -23,7 +23,7 @@ import { mailConfig } from '@nocobase/app-plugin-mail/server';
 export default mailConfig;
 ```
 
-Register this factory under `mail` in `server/config/index.ts` through `defaultAppConfigs()`. The Mail plugin falls back to built-in defaults when the whole namespace is absent, but provider instances still require this registration. `mailConfig` already declares all thirteen `MAIL_*` environment overrides using section-relative paths (listed in the [public API inventory](public-api.md#plugin-and-configuration)), and `pnpm nocobase config env` discovers them. No application-level environment file or duplicated mappings are needed. `mailEnvironmentMappings` remains a compatibility export with fully prefixed `mail.*` paths for older application-level providers; never pass it directly as a section's `env`.
+When the command reports `PLUGIN_CONFIG_NOT_REGISTERED`, `server/config/index.ts` is not in a form it can edit: add the file and the entry it prints by hand. The Mail plugin falls back to built-in defaults when the whole namespace is absent, but provider instances still require this registration. `mailConfig` already declares all thirteen `MAIL_*` environment overrides using section-relative paths (listed in the [public API inventory](public-api.md#plugin-and-configuration)), and `pnpm nocobase config env` discovers them. No application-level environment file or duplicated mappings are needed. `mailEnvironmentMappings` remains a compatibility export with fully prefixed `mail.*` paths for older application-level providers; never pass it directly as a section's `env`.
 
 Environment values override configuration files and code defaults. Before upgrading, review existing OAuth, sync, webhook and jobs variables that may previously have been inert. Undefined values keep defaults; empty or invalid integer values fail configuration loading, and Mail retains its numeric bounds. Existing application-level providers can coexist when their mappings match; section rules take priority over their custom transformations, so migrate custom parsers into the section rules when needed. A variable mapped to different paths in different sections is rejected even when unset. Mail configuration is not public browser configuration, and webhook secrets must not be exposed.
 
@@ -70,6 +70,38 @@ Use one of the following instance shapes; inspect the installed provider types f
 | `gmail`     | `clientId`, `clientSecret`; connect through Google OAuth                                                                              |
 | `microsoft` | `clientId`, `clientSecret`; optional `tenant` defaults to `common`; connect through Microsoft OAuth                                   |
 | `imap-smtp` | `imap` and `smtp`, each with `host`, `port`, and `secure`; the user supplies mailbox address, username and password during connection |
+
+### Presets for common mail services
+
+`MAIL_PROVIDER_PRESETS`, exported from `@nocobase/app-plugin-mail/server` and `/client`, holds the servers of common IMAP/SMTP services: `gmail-imap`, `yahoo-mail`, `icloud-mail`, `zoho-mail`, `fastmail`, `tencent-exmail`, `aliyun-qiye` and `qq-mail`. **Add Provider** offers them as presets. None is enabled by default: `DEFAULT_MAIL_CONFIG.providers` stays empty. An application that wants some of them out of the box adds them to its own defaults in `server/config/mail.ts`:
+
+```ts
+import type { AppConfigFactory } from '@nocobase/app-server/config';
+import {
+  MAIL_PROVIDER_PRESETS,
+  mailConfig,
+  type MailConfig,
+} from '@nocobase/app-plugin-mail/server';
+
+const presets = MAIL_PROVIDER_PRESETS.filter(({ key }) =>
+  ['icloud-mail', 'qq-mail'].includes(key),
+);
+
+const mail: AppConfigFactory<MailConfig> = Object.assign(
+  (runtime: Parameters<typeof mailConfig>[0]) => ({
+    ...mailConfig(runtime),
+    providers: Object.fromEntries(
+      presets.map(({ key, config }) => [key, config]),
+    ),
+  }),
+  // Keeps the environment variables and what the settings page may change.
+  { rules: mailConfig.rules },
+);
+
+export default mail;
+```
+
+Use the preset's `key` as the entry name and leave `title` out: an `imap-smtp` entry with one of these names is then shown by its name in each person's language, in `config.yml` too. A `title` always wins. Each preset sets `sentCopyMode`: `client` for iCloud, whose SMTP server does not file sent messages, and `server` for the others, which save them unless the mailbox turned that off (Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail and QQ Mail each have such a setting). Zoho accounts outside the US region need the host suffix `.eu`, `.in` or `.com.cn`. Outlook.com and Hotmail refuse passwords over IMAP/SMTP, so connect them through a `microsoft` entry.
 
 ## Gmail quota configuration
 

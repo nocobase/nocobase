@@ -20,6 +20,8 @@ const test = createAppTest({
   config: {
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    // The key below follows its administrator, which the key rules refuse by default.
+    apiKeys: { allowSameAsMe: true },
   },
 });
 
@@ -167,7 +169,7 @@ test('agent settings and user scope commands follow the signed-in user’s resou
   }
 });
 
-test('an administrator’s API key and agent can read agent settings but cannot manage them', async ({
+test('an administrator’s API key and agent can manage the agent settings they hold', async ({
   testApp,
   app,
   onTestFinished,
@@ -181,7 +183,7 @@ test('an administrator’s API key and agent can read agent settings but cannot 
   expect(created.status).toBe(200);
   const { key } = (await created.json()) as { key: string };
 
-  // Even a stale agent configuration naming the human-only action cannot grant it.
+  // The agent was given both management actions by name; the key follows its administrator.
   const actions = new Set([
     'agents.services/manage',
     'agents.runners/manage',
@@ -238,20 +240,18 @@ test('an administrator’s API key and agent can read agent settings but cannot 
     expect(
       (await testApp.request('/agents/services', { headers })).status,
     ).toBe(200);
-    expect(data.identity.actions).not.toContain('agents.services/manage');
-    expect(data.identity.actions).not.toContain('agents.runners/manage');
-    expect(data.commands.map(({ id }) => id)).not.toContain('service:create');
-    expect(data.commands.map(({ id }) => id)).not.toContain(
-      'runtime:token:create',
+    // Managing model services is high risk, managing runtimes sensitive: a key following its person holds both.
+    expect(data.identity.actions).toContain('agents.services/manage');
+    expect(data.identity.actions).toContain('agents.runners/manage');
+    const commands = data.commands.map(({ id }) => id);
+    expect(commands).toContain('service:create');
+    expect(commands).toContain('runtime:token:create');
+    const denied = async (path: string) =>
+      (await testApp.request(path, { method: 'POST', headers })).status === 403;
+    expect(await denied('/agents/services')).toBe(false);
+    expect(await denied('/settings/agents/runners/registrationTokens')).toBe(
+      false,
     );
-    for (const path of [
-      '/agents/services',
-      '/settings/agents/runners/registrationTokens',
-    ]) {
-      expect(
-        (await testApp.request(path, { method: 'POST', headers })).status,
-      ).toBe(403);
-    }
   }
 
   actions.delete('agents.services/read');

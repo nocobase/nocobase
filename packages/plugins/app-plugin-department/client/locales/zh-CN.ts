@@ -27,12 +27,14 @@ const zhCN: DepartmentClientResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
     panel: '成员操作',
   },
   routeOverlay: {
     close: '关闭',
   },
   common: {
+    refresh: '刷新',
     save: '保存',
     cancel: '取消',
     confirm: '确定',
@@ -147,10 +149,11 @@ const zhCN: DepartmentClientResource = {
     choose: '选择去向…',
     targetOf: '{{name}} 的去向',
     thisDepartment: '即将删除的部门',
-    leave: '离开组织',
+    leave: '仅移出本部门',
     noMembers: '部门里没有成员',
     loadMore: '加载更多（{{shown}}/{{total}}）',
-    moveHint: '调到别的部门时职位跟着带过去；负责人到了新部门是普通成员。',
+    moveHint:
+      '成员在新部门已有职位的，保留该职位；没有的，沿用当前职位。负责人身份不会带过去，但本来就是新部门负责人的不受影响。',
     records: '历史单据去向',
     transfer: '划归其他部门',
     archive: '封存只读',

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,13 +91,54 @@ describe('the single sign-on guide in Chinese', () => {
     settings.current = read;
     renderGuide('sso');
     for (const name of ['飞书', '钉钉', '企业微信']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
     }
   });
 });
 
+describe('the prompt of the single sign-on guide', () => {
+  it.each([
+    ['Feishu', 'feishu-oauth'],
+    ['DingTalk', 'dingtalk-oauth'],
+    ['WeCom', 'wecom-oauth'],
+    ['Okta', 'oidc'],
+    ['Microsoft Entra ID', 'oidc'],
+    ['OIDC', 'oidc'],
+  ])('configures %s with type %s', (name, type) => {
+    settings.current = read;
+    renderGuide('sso');
+    fireEvent.click(screen.getByRole('radio', { name }));
+    const prompt = (screen.getByTestId('agent-prompt') as HTMLTextAreaElement)
+      .value;
+    expect(prompt).toContain(`{\n      type: '${type}',`);
+    expect(prompt.includes('authenticatorTypesToken')).toBe(type !== 'oidc');
+  });
+});
+
+describe.each([
+  ['sso', 'Feishu', 'Okta', 'okta'],
+  ['social', 'GitHub', 'Google', 'google'],
+] as const)('choosing a provider in the %s guide', (type, first, other, id) => {
+  it('offers one choice at a time, and the guide follows it', () => {
+    settings.current = read;
+    renderGuide(type);
+    const group = screen.getAllByRole('radiogroup')[0]!;
+    expect(within(group).getByRole('radio', { name: first })).toBeChecked();
+    fireEvent.click(within(group).getByRole('radio', { name: other }));
+    expect(
+      within(group)
+        .getAllByRole('radio', { checked: true })
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual([other]);
+    expect(screen.getByLabelText('Identifier')).toHaveValue(id);
+    expect(screen.getByTestId('sso-callback')).toHaveTextContent(
+      `https://crm.example.com/api/auth/callback/${id}`,
+    );
+  });
+});
+
 describe('the social sign-in guide', () => {
-  it('keeps a built-in provider’s id, so it never writes a key socialProviders refuses', () => {
+  it('keeps a built-in provider’s id, which is also its callback URL', () => {
     settings.current = read;
     renderGuide();
     const id = screen.getByLabelText('Identifier');
@@ -106,7 +147,9 @@ describe('the social sign-in guide', () => {
     fireEvent.change(id, { target: { value: 'github-work' } });
     expect(id).toHaveValue('github');
     const prompt = screen.getByTestId('agent-prompt');
-    expect((prompt as HTMLTextAreaElement).value).toContain("'github': {");
+    expect((prompt as HTMLTextAreaElement).value).toContain(
+      "github: {\n      type: 'social',\n      provider: 'github',",
+    );
     expect((prompt as HTMLTextAreaElement).value).not.toContain('github-work');
     expect(screen.getByTestId('sso-callback')).toHaveTextContent(
       'https://crm.example.com/api/auth/callback/github',
@@ -121,20 +164,33 @@ describe('the social sign-in guide', () => {
     expect(box.className).not.toMatch(/zinc|gray|slate|neutral/u);
   });
 
-  it('lets Other take any id, through genericOAuth', () => {
+  it('lets Other take any id, with type: oidc', () => {
     settings.current = read;
     renderGuide();
-    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
     const id = screen.getByLabelText('Identifier');
     expect(id).not.toHaveAttribute('readonly');
     fireEvent.change(id, { target: { value: 'acme-id' } });
     const prompt = (screen.getByTestId('agent-prompt') as HTMLTextAreaElement)
       .value;
-    expect(prompt).toContain("providerId: 'acme-id'");
-    expect(prompt).not.toContain('socialProviders: {');
+    expect(prompt).toContain("'acme-id': {\n      type: 'oidc',");
+    expect(prompt).not.toContain("type: 'social'");
     expect(screen.getByTestId('sso-callback')).toHaveTextContent(
       'https://crm.example.com/api/auth/callback/acme-id',
     );
+  });
+
+  it('connects a provider type: social takes with it, though Other names it', () => {
+    settings.current = read;
+    renderGuide();
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
+    fireEvent.change(screen.getByLabelText('Identifier'), {
+      target: { value: 'GitLab' },
+    });
+    expect(screen.getByLabelText('Identifier')).toHaveValue('gitlab');
+    expect(
+      (screen.getByTestId('agent-prompt') as HTMLTextAreaElement).value,
+    ).toContain("type: 'social',\n      provider: 'gitlab',");
   });
 
   it('builds no prompt when the settings cannot be read', () => {
@@ -204,7 +260,7 @@ describe('the Other identifier', () => {
   it('stays empty while it is cleared, and the callback and configuration fall back to custom', () => {
     settings.current = read;
     renderGuide();
-    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }));
     const id = screen.getByLabelText('Identifier');
     fireEvent.change(id, { target: { value: '' } });
     expect(id).toHaveValue('');
@@ -213,7 +269,7 @@ describe('the Other identifier', () => {
     );
     expect(
       (screen.getByTestId('agent-prompt') as HTMLTextAreaElement).value,
-    ).toContain("providerId: 'custom'");
+    ).toContain("custom: {\n      type: 'oidc',");
     fireEvent.change(id, { target: { value: 'a' } });
     expect(id).toHaveValue('a');
   });

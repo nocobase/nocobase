@@ -18,6 +18,7 @@ import type {
   ApprovalPageAssets as RuntimeModuleAssets,
   ApprovalTaskGroups,
 } from '../../../shared/views.js';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import { useApprovalSlots } from '#extensions/slots';
 import type {
   TaskBadgeVariant,
@@ -39,6 +40,7 @@ const DOCUMENT_VARIANTS: Readonly<Record<string, TaskBadgeVariant>> = {
   draft: 'outline',
   running: 'secondary',
   returned: 'secondary',
+  withdrawnToRevise: 'secondary',
   approved: 'default',
   rejected: 'destructive',
   withdrawn: 'outline',
@@ -136,11 +138,10 @@ export function documentStatus(
   document: ApprovalDocumentSummary,
 ): { statusLabel: string; statusVariant: TaskBadgeVariant } {
   // The badge stays short so a phone keeps the title; the current step is in the summary.
+  const status = documentStatusKey(document);
   return {
-    statusLabel: t(`center.status.${document.status}`, {
-      defaultValue: document.status,
-    }),
-    statusVariant: DOCUMENT_VARIANTS[document.status] ?? 'outline',
+    statusLabel: t(`center.status.${status}`, { defaultValue: status }),
+    statusVariant: DOCUMENT_VARIANTS[status] ?? 'outline',
   };
 }
 

@@ -6,7 +6,11 @@ import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
 import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
-import { chatAudienceOf, mayChat } from '../shared/agents.js';
+import {
+  chatAudienceOf,
+  mayChat,
+  type ChatAudience,
+} from '../shared/agents.js';
 import { forbidden, invalid } from './kernel/errors.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { usableChatAgents } from './core/agents/chat-agents.js';
@@ -571,11 +575,14 @@ export function createAgents(deps: AgentsDeps): Agents {
   });
   const nativeAvailable = async () =>
     Boolean((await modelServices.defaults()).effectiveChat);
+  const chatAgentsFor = async (audience: ChatAudience) =>
+    usableChatAgents(await agents.list(), await modelServices.list(), audience);
   const chat = createChatSettingsService({
     tx,
     clock,
     agents,
     nativeAvailable,
+    chatAgents: () => chatAgentsFor('all'),
   });
   const basePath = deps.basePath ?? (() => '');
   const chatAttachments = createChatAttachments({
@@ -604,12 +611,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     settings: chat,
     nativeAvailable,
     onlineAgent: () => onlineAgent,
-    chatAgents: async (audience) =>
-      usableChatAgents(
-        await agents.list(),
-        await modelServices.list(),
-        audience,
-      ),
+    chatAgents: chatAgentsFor,
     modelServiceTitles: async () =>
       new Map(
         (await modelServices.list()).map((service) => [

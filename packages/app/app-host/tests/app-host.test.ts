@@ -1,4 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { getEventListeners } from 'node:events';
+import { Socket } from 'node:net';
+import { toFetchRequest } from '../dist/http-adapter.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -850,3 +853,26 @@ function fetchAndDisconnectAfterFirstChunk(url: URL): Promise<void> {
       });
   });
 }
+
+it('propagates request and runtime aborts without accumulating runtime listeners', () => {
+  const runtime = new AbortController();
+  const request = () => {
+    const req = new http.IncomingMessage(new Socket());
+    req.headers.host = 'localhost';
+    return {
+      req,
+      signal: toFetchRequest(req, { basePath: '/', signal: runtime.signal })
+        .signal,
+    };
+  };
+  const active = request();
+  for (let i = 0; i < 20; i++) {
+    const { req, signal } = request();
+    req.emit('aborted');
+    expect(signal.aborted).toBe(true);
+  }
+  expect(getEventListeners(runtime.signal, 'abort')).toHaveLength(0);
+  expect(active.signal.aborted).toBe(false);
+  runtime.abort();
+  expect(active.signal.aborted).toBe(true);
+});

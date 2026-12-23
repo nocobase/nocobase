@@ -126,7 +126,7 @@ const DEFAULT_EXTENSIONS: Required<InstallScriptExtensions> = {
   name: ``,
   prefix: ``,
   variables: ``,
-  parseServer: `    --server) server="\${2:-}"; shift 2 ;;`,
+  parseServer: `    --server) require_value "$@"; server="\${2:-}"; shift 2 ;;`,
   parseRunner: ``,
   parsePrefix: ``,
   parseService: ``,
@@ -171,14 +171,17 @@ prefix="\${NOCOBASE_CLI_INSTALL_DIR:-}"
 bin_dir="\${NOCOBASE_CLI_BIN_DIR:-}"
 @variables@
 dry_run=0
+require_value() {
+  [ $# -ge 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
+}
 while [ $# -gt 0 ]; do
   case "$1" in
 @parseServer@
-    --token) token="\${2:-}"; shift 2 ;;
+    --token) require_value "$@"; token="\${2:-}"; shift 2 ;;
 @parseRunner@
-    --prefix) prefix="\${2:-}"; shift 2 ;;
+    --prefix) require_value "$@"; prefix="\${2:-}"; shift 2 ;;
 @parsePrefix@
-    --bin-dir) bin_dir="\${2:-}"; shift 2 ;;
+    --bin-dir) require_value "$@"; bin_dir="\${2:-}"; shift 2 ;;
 @parseService@
     --dry-run) dry_run=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -194,6 +197,16 @@ server="\${server%/}"
 prefix="\${prefix:-$HOME/.local/share/$cli}"
 @defaultPrefix@
 bin_dir="\${bin_dir:-$HOME/.local/bin}"
+
+# Escape control bytes, quotes and backslashes even for a standalone package without Node.
+json_string() {
+  printf '%s' "$1" | LC_ALL=C od -An -v -tu1 | LC_ALL=C awk '{
+    for (i=1; i<=NF; i++) {
+      if ($i < 32 || $i == 34 || $i == 92) printf "%cu%04x", 92, $i
+      else printf "%c", $i
+    }
+  }'
+}
 
 say() { printf '%s\\n' "$*"; }
 fail() { printf '%s install: %s\\n' "$cli" "$*" >&2; exit 1; }
@@ -310,7 +323,7 @@ ${npmLauncherScript()}LAUNCHER
   kind="$(field kind)"
   version="$(field version)"
   case "$version" in
-    ''|*[!0-9A-Za-z.+-]*) fail "The server named an unexpected version: $version" ;;
+    ''|.|..|*[!0-9A-Za-z.+-]*) fail "The server named an unexpected version: $version" ;;
   esac
   universal=""
   if [ "$kind" = npm ]; then
@@ -378,7 +391,7 @@ ${npmLauncherScript()}LAUNCHER
   run mkdir -p "$bin_dir"
   run ln -sfn "$dir/current/bin/$product" "$bin_dir/$product"
   if [ "$dry_run" = 0 ]; then
-    printf '{\\n  "prefix": "%s",\\n  "binLink": "%s",\\n  "mode": "%s"\\n}\\n' "$dir" "$bin_dir/$product" "$mode" >"$dir/install.json"
+    printf '{\\n  "prefix": "%s",\\n  "binLink": "%s",\\n  "mode": "%s"\\n}\\n' "$(json_string "$dir")" "$(json_string "$bin_dir/$product")" "$mode" >"$dir/install.json"
   fi
 }
 

@@ -1,8 +1,15 @@
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import type { TestDatabase } from '@nocobase/app-testing/server';
 import type { ScheduleEvent } from '@nocobase/jobs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LEASE_TTL_MS, SCHEDULE_OUTCOME } from '../server/governor.js';
+import {
+  LEASE_TTL_MS,
+  SCHEDULE_OUTCOME,
+  SCHEDULER_SCOPE,
+} from '../server/governor.js';
 import { LegacySchedulerService } from '../server/legacy-compat.js';
 import {
   ScheduleStore,
@@ -43,6 +50,157 @@ afterEach(async () => {
 });
 
 const scheduleId = definitionIdOf('main', 'reports', 'nightly');
+
+describe('Scheduler upgrades', () => {
+  const scope = SCHEDULER_SCOPE;
+  const legacy = {
+    definitionHash: 'old',
+    target: { type: 'api-keys.idle', config: {} },
+  };
+
+  it('removes overdue rules before memory consumption and preserves the current schedules and runs', async () => {
+    const first = await instance();
+    const job = visibleJob({ options: { cron: '0 0 1 1 *', limit: 3 } });
+    const paused = visibleJob({ name: 'paused' });
+    await first.executor(scope).addJob(job);
+    await first.executor(scope).addJob(paused);
+    await first.executor(scope).setup();
+    const ended = first.recorded('ScheduleEnd');
+    await first.executor(scope).triggerNow(job.name);
+    await ended;
+    const history = await occurrences(db.database);
+    const id = definitionIdOf('main', scope, job.name);
+    await db.database
+      .query()
+      .updateTable('schedule_definitions')
+      .set({ scheduledCount: 1 })
+      .where('id', '=', id)
+      .execute();
+    await db.database
+      .query()
+      .updateTable('schedule_definitions')
+      .set({ enabled: false })
+      .where('jobName', '=', paused.name)
+      .execute();
+
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    };
+    const next = await instance({ logger });
+    const expired = {
+      options: { every: 60000 },
+      nextRunAt: Date.now() - 1000,
+      fired: 0,
+      settings: { attempts: 1 },
+    };
+    const moved = 'a'.repeat(64);
+    await writeFile(
+      path.join(next.directory, 'main.' + encodeURIComponent(scope) + '.json'),
+      JSON.stringify({
+        version: 1,
+        namespace: 'main',
+        scope,
+        jobs: {
+          [id]: { ...expired, payload: null },
+          [moved]: { ...expired, payload: legacy },
+        },
+      }),
+    );
+    const executor = next.executor(scope);
+    await executor.addJob(job);
+    await executor.addJob(paused);
+    const internal = 'b'.repeat(64);
+    await executor.addJob(
+      visibleJob({ name: internal, meta: undefined, payload: legacy }),
+    );
+    await executor.setup();
+    await settle();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      { scope, removed: expect.arrayContaining([id, moved]) },
+      'Removed legacy Scheduler rules',
+    );
+    expect(await executor.getJob(id)).toBeUndefined();
+    expect(await executor.getJob(moved)).toBeUndefined();
+    expect(await executor.getJob(internal)).toBeDefined();
+    expect(await executor.getJob(paused.name)).toBeUndefined();
+    expect((await executor.getJob(job.name))?.options.limit).toBe(2);
+    expect(await occurrences(db.database)).toEqual(history);
+  });
+
+  it('warns without blocking startup when removal fails and retries on the next startup', async () => {
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    };
+    const error = new Error('Backend unavailable');
+    const jobName = 'a'.repeat(64);
+    const context = {
+      hasHandler: () => false,
+      listRules: async () => [
+        { jobName, payload: legacy, options: { every: 60000 } },
+      ],
+      removeRule: vi
+        .fn()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce(true),
+    };
+    const first = await instance({ logger });
+    await first.governor.onScopeReady(scope, [], context);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      { error, scope },
+      expect.stringContaining('legacy Scheduler rules'),
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+
+    const next = await instance({ logger });
+    await next.governor.onScopeReady(scope, [], context);
+    expect(context.removeRule.mock.calls).toEqual([[jobName], [jobName]]);
+    expect(logger.info).toHaveBeenCalledWith(
+      { scope, removed: [jobName] },
+      'Removed legacy Scheduler rules',
+    );
+  });
+
+  it('scans all pages before deletion and skips unrelated scopes, partial signatures and rolling upgrades', async () => {
+    let autoPrune = false;
+    const { governor } = await instance({ autoPrune: () => autoPrune });
+    const keep = new Map<string, unknown>([
+      ['custom', legacy],
+      ['A'.repeat(64), legacy],
+      ['c'.repeat(64), { target: legacy.target }],
+      ['d'.repeat(64), { definitionHash: 'old', target: { type: 1 } }],
+    ]);
+    const rules = new Map(keep);
+    for (let i = 0; i < 205; i++)
+      rules.set(String(i).padStart(64, '0'), legacy);
+    const context = {
+      hasHandler: () => false,
+      listRules: vi.fn(async (start: number, end: number) =>
+        [...rules].slice(start, end + 1).map(([jobName, payload]) => ({
+          jobName,
+          payload,
+          options: { every: 60000 },
+        })),
+      ),
+      removeRule: vi.fn(async (name: string) => rules.delete(name)),
+    };
+    await governor.onScopeReady(scope, [], context);
+    autoPrune = true;
+    await governor.onScopeReady('another-plugin', [], context);
+    expect(context.listRules).not.toHaveBeenCalled();
+    await governor.onScopeReady(scope, [], context);
+    expect(rules).toEqual(keep);
+    await governor.onScopeReady(scope, [], context);
+    expect(context.removeRule).toHaveBeenCalledTimes(205);
+  });
+});
 
 describe('SchedulerGovernor registration', () => {
   it('records visible schedules with their meta and leaves internal ones out', async () => {

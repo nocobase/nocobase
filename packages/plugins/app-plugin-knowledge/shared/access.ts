@@ -32,7 +32,7 @@ export const SETTINGS_ACTIONS = {} as const;
  *
  * Folders and articles may narrow or widen a space's access with entries of their own (`docs/permissions.md`); whoever
  * may `manage` a space keeps managing every node in it. An actor that is not a person (an agent acting for someone)
- * holds at most `read` and `propose`: it never edits.
+ * holds at most `read` and `propose` unless it was given `edit` or `manage` by name.
  */
 export const BUSINESS_ACTIONS = {
   'kb.knowledge': ['read', 'propose', 'edit', 'manage'],
@@ -75,7 +75,7 @@ export const RELATIONS: Readonly<Record<BusinessKey, Relation | null>> = {
   'kb.knowledge/manage': 'related',
 };
 
-/** The actions an actor that is not a person may hold at most. */
+/** The actions an actor that is not a person may hold without being given more by name. */
 export const ACTOR_ACTIONS: readonly BusinessKey[] = [
   'kb.knowledge/read',
   'kb.knowledge/propose',

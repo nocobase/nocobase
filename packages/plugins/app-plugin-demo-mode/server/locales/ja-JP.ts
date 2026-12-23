@@ -2,19 +2,20 @@ import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
   scheduler: {
     reset: {
-      title: 'デモデータのリセット',
-      description: '毎日のリセット時刻を確認し、デモデータを復元します。',
+      title: 'デモデータをリセット',
+      description:
+        '毎日のリセット時刻になっているかを確認し、デモデータを初期状態に戻します。',
     },
   },
   authorization: {
     title: 'デモデータ',
-    read: '表示',
+    read: '閲覧',
     manage: '生成と消去',
-    configuration: 'デモ設定',
-    configure: '設定',
+    configuration: 'デモの設定',
+    configure: '設定を変更',
   },
   errors: {
-    readOnly: 'デモのため変更を保存できません。',
+    readOnly: 'デモ環境のため、変更は保存できません。',
   },
 };
 export default resource;

@@ -80,10 +80,10 @@ export {
 export {
   clonePageUIContext,
   PAGE_UI_CONTEXT_LIMITS,
-  pageUIContextSchema,
   type PageUIItem,
   type PageUIContext,
 } from '../shared/page-ui-context.js';
+export { pageUIContextSchema } from '../shared/page-ui-context-schema.js';
 export {
   CHAT_PANEL_ATTRIBUTE,
   CHAT_PANEL_ID,
@@ -108,8 +108,6 @@ export {
   useChatAgents,
   useChatAgentsAvailable,
   useChatModels,
-  useChatApi,
-  useChatRealtime,
   useConversation,
   useConversationActions,
   useConversationList,
@@ -124,6 +122,8 @@ export {
   type ConversationMessages,
   type SendInput,
 } from './chat/use-chat.js';
+export { useChatApi } from './chat/use-chat-api.js';
+export { useChatRealtime } from './chat/use-chat-realtime.js';
 export { ChatApi } from './chat/api.js';
 export {
   modelFailureReasons,

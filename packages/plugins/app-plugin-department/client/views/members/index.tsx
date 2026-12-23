@@ -10,7 +10,13 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -21,6 +27,8 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
+import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import {
   DirectoryEmpty,
   DirectoryLoading,
@@ -114,6 +122,20 @@ function useListParams() {
   };
 }
 
+/** Lets a department path wrap after each "/", so a deep one does not widen its column. */
+function breakable(path: string): ReactElement[] {
+  return path.split('/').map((name, position, names) => (
+    <Fragment key={names.slice(0, position + 1).join('/')}>
+      {position > 0 ? (
+        <>
+          /<wbr />
+        </>
+      ) : null}
+      {name}
+    </Fragment>
+  ));
+}
+
 export function MembersView(): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const access = useDepartmentAccess();
@@ -127,8 +149,7 @@ export function MembersView(): ReactElement {
   const list = useListParams();
   const [query, setQuery] = useState('');
   const [sheet, setSheet] = useState(false);
-  const [version, setVersion] = useState(0);
-  const tree = useLoad(() => api.tree(), `tree#${version}`, {
+  const tree = useLoad(() => api.tree(), 'tree', {
     enabled: access.read,
   });
   // The last tree that arrived, kept while a reload is on its way, so the page decides between the empty box and the
@@ -155,7 +176,6 @@ export function MembersView(): ReactElement {
     list.includeDescendants,
     list.page,
     list.pageSize,
-    version,
   ]);
   const members = useLoad(
     () =>
@@ -178,7 +198,26 @@ export function MembersView(): ReactElement {
     membersKey,
     { enabled: access.read },
   );
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reloadTree = tree.reload;
+  const reloadMembers = members.reload;
+  const reload = useCallback(() => {
+    reloadTree();
+    reloadMembers();
+  }, [reloadTree, reloadMembers]);
+  const refreshLabel = t('common.refresh');
+  const refreshing = tree.loading || members.loading;
+  const headerActions = useMemo(
+    () =>
+      access.read ? (
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={refreshing}
+          onRefresh={reload}
+        />
+      ) : null,
+    [access.read, refreshLabel, refreshing, reload],
+  );
+  useDepartmentFrameActions(headerActions);
   const select = useCallback(
     (next: TreeSelection) => {
       setQuery('');
@@ -443,13 +482,14 @@ export function MembersView(): ReactElement {
     <Table className={cn(members.loading && 'opacity-60')}>
       <TableHeader>
         <TableRow>
-          <TableHead className='w-1/6'>{t('members.columns.name')}</TableHead>
-          <TableHead className='w-1/6'>
+          {/* The minimal width shrinks a column to its unwrapped content; department and job title share the rest. */}
+          <TableHead className='w-px'>{t('members.columns.name')}</TableHead>
+          <TableHead className='w-px'>
             {t('members.columns.username')}
           </TableHead>
           <TableHead>{t('members.columns.department')}</TableHead>
           <TableHead>{t('members.columns.jobTitle')}</TableHead>
-          <TableHead className='w-20'>
+          <TableHead className='w-px'>
             <span className='sr-only'>{t('common.actions')}</span>
           </TableHead>
         </TableRow>
@@ -458,7 +498,7 @@ export function MembersView(): ReactElement {
         {rows.map((row) => (
           <TableRow key={row.user.id} className='align-top'>
             <TableCell>
-              <span className='inline-flex flex-wrap items-center gap-2'>
+              <span className='inline-flex items-center gap-2'>
                 {row.user.name}
                 {leaderHere(row) ? (
                   <StatusBadge tone='info'>
@@ -483,7 +523,7 @@ export function MembersView(): ReactElement {
                     key={item.id}
                     className={cn(position > 0 && 'text-muted-foreground')}
                   >
-                    {item.departmentPath}
+                    {breakable(item.departmentPath)}
                   </div>
                 ))
               )}
@@ -493,7 +533,12 @@ export function MembersView(): ReactElement {
                 // ui-component-exception: lines of one cell, one per assignment
                 <div
                   key={item.id}
-                  className={cn(position > 0 && 'text-muted-foreground')}
+                  // The title asks for its own width up to 12rem, so a usual one keeps one line, and then fills the column;
+                  // one that still does not fit wraps, inside a long word if need be.
+                  className={cn(
+                    'w-max max-w-48 min-w-full wrap-anywhere',
+                    position > 0 && 'text-muted-foreground',
+                  )}
                 >
                   {item.jobTitleName ?? '—'}
                   {item.jobTitleName && !item.jobTitleEnabled ? (

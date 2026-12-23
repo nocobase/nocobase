@@ -1,4 +1,5 @@
-import { createStorage, type Storage } from 'unstorage';
+import { opendir } from 'node:fs/promises';
+import { createStorage, normalizeBaseKey, type Storage } from 'unstorage';
 import fsDriver from 'unstorage/drivers/fs';
 import memoryDriver from 'unstorage/drivers/memory';
 import nullDriver from 'unstorage/drivers/null';
@@ -20,22 +21,39 @@ export function createSessionStore<Data extends SessionData = SessionData>(
   config: AppSessionStoreConfig,
 ): NocoBaseSessionStore<Data> {
   if (config.driver === 'memory') {
-    return createUnstorageSessionStore(
-      createStorage<SessionStorageValue<Data>>({
-        driver: memoryDriver(),
-      }),
-      config.base,
+    const driver = memoryDriver() as import('unstorage').Driver<
+      void,
+      Map<string, unknown>
+    >;
+    const prefix = normalizeBaseKey(config.base);
+    const store = createUnstorageSessionStore<Data>(
+      createStorage<SessionStorageValue<Data>>({ driver }),
+      prefix,
     );
+    store.cleanupKeys = async function* () {
+      for (const key of driver.getInstance!().keys())
+        yield key.slice(prefix.length);
+    };
+    return store;
   }
 
   if (config.driver === 'fs') {
-    return createUnstorageSessionStore(
+    const store = createUnstorageSessionStore<Data>(
       createStorage<SessionStorageValue<Data>>({
-        driver: fsDriver({
-          base: config.base,
-        }),
+        driver: fsDriver({ base: config.base }),
       }),
     );
+    store.cleanupKeys = async function* () {
+      // Session IDs are UUIDs stored directly under the session directory.
+      try {
+        for await (const entry of await opendir(config.base)) {
+          if (entry.isFile()) yield entry.name;
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    };
+    return store;
   }
 
   if (config.driver === 'redis') {

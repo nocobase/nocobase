@@ -13,10 +13,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Đóng',
+    done: 'Xong',
   },
   dataTable: {
     filters: 'Bộ lọc',
-    filtersApplied: 'Bộ lọc · {{count}}',
+    filtersApplied: 'Bộ lọc ({{count}})',
     firstPage: 'Đến trang đầu',
     hideColumn: 'Ẩn',
     lastPage: 'Đến trang cuối',
@@ -34,6 +35,8 @@ const viVN: LocaleResource<typeof enUS> = {
     view: 'Hiển thị',
   },
   formFeedback: {
+    required: 'Hãy điền vào trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
     denied:
       'Bạn không thể gửi biểu mẫu này với quyền truy cập hiện tại. Dữ liệu bạn nhập đã được giữ lại.',
     failed: 'Không thể lưu. Dữ liệu bạn nhập đã được giữ lại. Hãy thử lại.',
@@ -142,7 +145,11 @@ const viVN: LocaleResource<typeof enUS> = {
     disabled: 'Đã vô hiệu hóa',
     discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
     discardTitle: 'Hủy bỏ thay đổi?',
+    keepEditing: 'Tiếp tục chỉnh sửa',
+    discardChanges: 'Hủy bỏ thay đổi',
     editUser: 'Sửa người dùng',
+    userDetails: 'Chi tiết người dùng',
+    close: 'Đóng',
     email: 'Email',
     enable: 'Kích hoạt',
     enableHint: 'Người dùng này sẽ có thể đăng nhập lại.',
@@ -194,6 +201,7 @@ const viVN: LocaleResource<typeof enUS> = {
       revokeSessions: 'Đã thu hồi các phiên đang hoạt động của "{{name}}"',
     },
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
+    clearSearch: 'Xóa tìm kiếm',
     outcomeUnresolved:
       'Không rõ kết quả của lần lưu trước từ biểu mẫu này, và dữ liệu đã nhập không còn ở đây. Hãy kiểm tra danh sách người dùng trước xem đã lưu chưa. Nếu chưa, chọn “Chưa lưu, tiếp tục” để điền lại biểu mẫu.',
     outcomeNotSaved: 'Chưa lưu, tiếp tục',
@@ -256,10 +264,6 @@ const viVN: LocaleResource<typeof enUS> = {
     send: 'Gửi lời mời',
     title: 'Lời mời ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Chỉ người đã đăng nhập mới có thể thay đổi tài khoản. Khóa API chỉ có thể đọc danh bạ người dùng khi được cấp quyền rõ ràng.',
-  },
   page: {
     roles: 'Vai trò',
     loading: 'Đang tải',
@@ -293,22 +297,34 @@ const viVN: LocaleResource<typeof enUS> = {
       users: 'Người dùng cụ thể',
       role: 'Người dùng có vai trò',
     },
-    conditions: 'Điều kiện',
-    conditionLabel: 'Điều kiện {{position}}: {{title}}',
+    conditions: 'Những người đã chọn',
+    conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Chưa có điều kiện nào. Thêm một điều kiện để chọn những ai được bao gồm.',
-    addCondition: 'Thêm điều kiện',
+      'Chưa chọn ai. Bạn có thể chỉ định người dùng cụ thể hoặc thêm người theo vai trò, phòng ban, v.v.',
+    addCondition: 'Thêm người',
     anyCondition:
-      'Bất kỳ ai khớp với một điều kiện bất kỳ đều được chọn; người khớp nhiều điều kiện chỉ được tính một lần.',
+      'Tất cả những người dưới đây đều được chọn; người trùng lặp chỉ được tính một lần.',
     reorder: 'Sắp xếp lại {{label}}',
     remove: 'Xóa {{label}}',
     unknownType:
-      'Loại điều kiện “{{type}}” không có trong ứng dụng này. Hãy xóa nó hoặc cài plugin cung cấp loại này.',
+      'Cách chọn người “{{type}}” không có trong ứng dụng này. Hãy xóa mục này hoặc cài plugin cung cấp cách chọn này.',
     preview: 'Xem trước người dùng',
     previewing: 'Đang xem trước…',
     previewResult: 'Kết quả xem trước',
+    subject: 'người liên quan',
+    previewFor: 'Xem trước cho',
+    previewForPlaceholder: 'Tìm người theo tên',
+    trace: {
+      title: 'Cách xác định',
+      separator: ', ',
+      more: 'và {{count}} người khác',
+      nobody: 'không có ai',
+      withheld: 'Bạn không có quyền xem những người và phòng ban của mục này.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'Không thể phân giải một điều kiện. Hãy sửa điều kiện được đánh dấu rồi xem trước lại.',
+      'Không thể xác định người dùng cho một mục. Hãy sửa mục được đánh dấu rồi xem trước lại.',
     resolvedCount_one: '{{count}} người dùng',
     resolvedCount_other: '{{count}} người dùng',
     andMore_one: 'và {{count}} người khác',
@@ -330,18 +346,23 @@ const viVN: LocaleResource<typeof enUS> = {
     missingRole: 'Vai trò đã xóa: {{role}}',
     missingRoleScope: 'Loại vai trò “{{scope}}” không còn tồn tại.',
     invalidCondition:
-      'Thiết lập đã lưu của điều kiện này không hợp lệ. Hãy đặt lại hoặc xóa nó.',
-    resetCondition: 'Đặt lại điều kiện',
+      'Thiết lập đã lưu của mục này không hợp lệ. Hãy đặt lại hoặc xóa mục này.',
+    resetCondition: 'Đặt lại mục này',
     errors: {
-      incomplete: 'Hãy hoàn thành hoặc xóa điều kiện này.',
-      unavailable: 'Không thể dùng điều kiện này ở đây.',
-      typeNotFound: 'Máy chủ không có loại điều kiện này.',
+      incomplete: 'Hãy hoàn thành hoặc xóa mục này.',
+      unavailable: 'Không thể dùng cách chọn người này ở đây.',
+      typeNotFound: 'Máy chủ không có cách chọn người này.',
       subjectRequired:
-        'Điều kiện này phụ thuộc vào người bắt đầu công việc và không có người nào để xem trước.',
+        'Mục này phụ thuộc vào người được xét và chưa có ai được chọn.',
       referenceNotFound:
-        'Thứ mà điều kiện này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa điều kiện.',
-      invalidParams: 'Điều kiện này chưa đầy đủ hoặc không hợp lệ.',
+        'Nội dung mà mục này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa mục này.',
+      invalidParams: 'Mục này chưa đầy đủ hoặc không hợp lệ.',
       previewFailed: 'Không thể xem trước người dùng. Hãy thử lại.',
+      previewForbidden: 'Cần quyền xem người dùng để xem trước người dùng.',
+      previewForForbidden:
+        'Xem trước cho người khác cần quyền chỉnh sửa người dùng đó.',
+      previewSubjectMissing:
+        'Người dùng này không còn tồn tại. Hãy chọn người khác.',
     },
   },
   accept: {

@@ -3,11 +3,8 @@ import { isCodeFile } from '../../../shared/definition/code-files.js';
 import { envFileName } from '../../settings/config.js';
 import { resolveApprovalScope } from '../../engine/people.js';
 import type { DatabaseConnection } from '@nocobase/db';
-import {
-  envFields,
-  nodeType,
-  START_CONFIG_SCHEMA,
-} from '../../../shared/definition/node-types.js';
+import { listFields } from '../env.js';
+
 import {
   isTestProblem,
   type ApprovalProblem,
@@ -195,7 +192,7 @@ export async function saveVersion(
   if (version.firstUsedAt)
     throw new ApprovalFlowsError(
       'VERSION_FROZEN',
-      'Copy the frozen version before editing.',
+      'This version has been used for submissions and cannot be changed.',
       { key, id },
     );
   if (version.revision !== revision) throw draftChanged(key, version.revision);
@@ -312,7 +309,7 @@ export async function saveVersion(
       if (latest?.firstUsedAt)
         throw new ApprovalFlowsError(
           'VERSION_FROZEN',
-          'Copy the frozen version before editing.',
+          'This version has been used for submissions and cannot be changed.',
           { key, id },
         );
       throw draftChanged(key, latest?.revision ?? revision);
@@ -331,7 +328,7 @@ export async function applyEnvPatch(
   const violations: { field: string; description: string }[] = [];
   const nodes = new Map(flowNodes(files).map((node) => [node.key, node]));
   const startFields = new Set(
-    envFields(START_CONFIG_SCHEMA).map((field) => field.name),
+    listFields(ctx.usesScope, 'start').map((field) => field.name),
   );
   const next: {
     start: Record<string, string[]>;
@@ -382,9 +379,7 @@ export async function applyEnvPatch(
       continue;
     }
     const declared = new Set(
-      envFields(nodeType(node.type)?.configSchema ?? {}).map(
-        (field) => field.name,
-      ),
+      listFields(ctx.usesScope, node.type).map((field) => field.name),
     );
     for (const [field, value] of Object.entries(fields))
       if (!declared.has(field))

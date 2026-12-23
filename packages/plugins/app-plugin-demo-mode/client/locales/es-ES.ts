@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Modo de demostración',
+    shortLabel: 'Demo',
     switchAccount: 'Cambiar de cuenta',
     title: 'Este es un entorno de demostración',
     description:
@@ -37,7 +38,7 @@ const resource: DemoModeResource = {
     refresh: 'Actualizar',
     retry: 'Reintentar',
     busy: 'Se están generando o borrando los datos de demostración',
-    busyHelp: 'Espere a que finalice la operación de datos actual.',
+    busyHelp: 'Espera a que finalice la operación de datos actual.',
     disabled: {
       title: 'Esta aplicación no es una demostración',
       help: 'El modo de demostración está desactivado. El despliegue lo activa con NOCOBASE_DEMO_MODE=true.',
@@ -70,6 +71,12 @@ const resource: DemoModeResource = {
       unavailable: 'Sin datos de demostración',
       unavailableHelp:
         'Esta aplicación no registra un conjunto de datos de demostración.',
+      failures: {
+        DEMO_DATA_INTERRUPTED:
+          'La operación se interrumpió. Ejecútala de nuevo.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Los datos de demostración no se borraron por completo. Inténtalo de nuevo para terminar.',
+      },
     },
     visitors: {
       unavailable: 'No hay cuentas disponibles en este momento.',

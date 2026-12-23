@@ -86,34 +86,8 @@ A new demo database starts with only the initial administrator, created on first
 
 Complete these steps in order, preserving existing registrations and configuration sections:
 
-1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
-2. **Register the configuration section.** Without it, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section is read. Follow the application's one-file-per-section layout: create `server/config/demo-mode.ts`,
-
-   ```ts
-   import type { AppConfigFactory } from '@nocobase/app-server/config';
-   import {
-     defineDemoModeConfig,
-     type DemoModeConfig,
-   } from '@nocobase/app-plugin-demo-mode/config';
-
-   const demoMode: AppConfigFactory<DemoModeConfig> = defineDemoModeConfig();
-
-   export default demoMode;
-   ```
-
-   then add it to `server/config/index.ts` in both places the other sections appear, keeping the existing entries:
-
-   ```ts
-   import demoMode from './demo-mode.js';
-
-   const defaultConfigs: AppConfigFactory<{
-     // ...existing sections
-     demoMode: ReturnType<typeof demoMode>;
-   }> = defaultAppConfigs({
-     // ...existing sections
-     demoMode,
-   });
-   ```
+1. **Install and register.** Run `pnpm nocobase plugin register demo-mode --dry-run`, review the plan, then run it without `--dry-run`. While the package is not installed yet, the dry run only prints the install command and asks to run `register` again; that is expected, so run it without `--dry-run`, which installs and then registers. It adds the dependency, registers the Server, Client and CLI entries and the configuration section, and synchronizes this Skill. Do not edit only one of `server/plugins.ts`, `client/plugins.ts` or `cli/plugins.ts` by hand. Keep the Client registration as `demoMode()` and add the [required header entry](references/visitor-entry.md#required-header-entry) in the application's layout.
+2. **Confirm the configuration section.** The same command creates `server/config/demo-mode.ts` and adds `demoMode` to `server/config/index.ts`; without the section, neither `NOCOBASE_DEMO_MODE` nor a `demoMode` section of `config.yml` is read. Run it again when an application registered the plugin without the section. When it reports `PLUGIN_CONFIG_NOT_REGISTERED`, add the file and the entry it prints by hand.
 
 3. **Switch it on.** Set `NOCOBASE_DEMO_MODE=true` in this deployment's environment (its process environment or environment file), or set it in this deployment's `config.yml`:
 
@@ -134,7 +108,7 @@ Use the plugin defaults for quick sign-in and scheduling. Customize only what th
 
 ## Management access
 
-While Demo Mode is enabled, root, including the initial administrator, is unrestricted and can open the management page without grants. Give viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. The page is read-only for every account, including root: it shows status, the reset schedule and account entry links, with no data operations or language selector. Grant the human-only `demoMode.data/manage` or `demoMode.configuration/manage` only for the corresponding API mutations. A dataset account may hold these actions too when the demo should show administration, through the dataset's `createPermissionSet`; reset restores whatever a visitor changes. Clear and failed reset automatically preserve the executing administrator's existing access; see [administrator lifecycle](references/adapting-data.md#keep-the-executing-administrator-available).
+While Demo Mode is enabled, root, including the initial administrator, is unrestricted and can open the management page without grants. Give viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. The page is read-only for every account, including root: it shows status, the reset schedule and account entry links, with no data operations or language selector. Grant the high-risk `demoMode.data/manage` or the sensitive `demoMode.configuration/manage` only for the corresponding API mutations. A dataset account may hold these actions too when the demo should show administration, through the dataset's `createPermissionSet`; reset restores whatever a visitor changes. Clear and failed reset automatically preserve the executing administrator's existing access; see [administrator lifecycle](references/adapting-data.md#keep-the-executing-administrator-available).
 
 These settings items are registered only while Demo Mode is enabled. In an ordinary deployment of the same application, `authz.settings.grant('demoMode.data', …)` throws `Unknown settings item`, and `demoModeRoutes()` omits the management menu and route. Do not add these grants to seeds or migrations that also run in ordinary deployments: assign them in the demo deployment through permission administration, through the dataset's Permission Sets, or from code that runs only when `demoModeServiceToken` reports `enabled`.
 

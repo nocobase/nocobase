@@ -92,11 +92,11 @@ With --runner:
 runner=0
 runner_only=""
 service=1`,
-  parseServer: `    --server) server="\${2:-}"; server_explicit=1; shift 2 ;;`,
+  parseServer: `    --server) require_value "$@"; server="\${2:-}"; server_explicit=1; shift 2 ;;`,
   parseRunner: `    --runner) runner=1; shift ;;
-    --name) name="\${2:-}"; runner_only="$1"; shift 2 ;;`,
-  parsePrefix: `    --runner-prefix) runner_prefix="\${2:-}"; runner_only="$1"; shift 2 ;;`,
-  parseService: `    --label) label="\${2:-}"; runner_only="$1"; shift 2 ;;
+    --name) require_value "$@"; name="\${2:-}"; runner_only="$1"; shift 2 ;;`,
+  parsePrefix: `    --runner-prefix) require_value "$@"; runner_prefix="\${2:-}"; runner_only="$1"; shift 2 ;;`,
+  parseService: `    --label) require_value "$@"; label="\${2:-}"; runner_only="$1"; shift 2 ;;
     --no-service) service=0; runner_only="$1"; shift ;;`,
   validate: `if [ "$runner" = 1 ] && { [ "$server_explicit" = 0 ] || [ -z "$server" ]; }; then
   echo '--runner requires --server <url>. Run: curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --runner --server <server> --token <registration token>' >&2

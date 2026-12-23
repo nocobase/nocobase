@@ -240,9 +240,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       key: 'settings.' + key,
       ns: '@nocobase/app-plugin-authorization',
     });
+    // Every write is marked; deleting an account and assigning roles say `high` themselves.
     const management = {
       requires: ['view'],
-      humanOnly: title('humanOnly.manageAccounts'),
+      risk: 'sensitive' as const,
     };
     registerUserRecordAccess(authorization.recordAccess, () =>
       this.app.container.has(databaseManagerToken)
@@ -281,7 +282,6 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         disable: {
           title: title('management.disable'),
           ...management,
-          risk: 'sensitive',
         },
         enable: { title: title('management.enable'), ...management },
         assignRole: {
@@ -292,12 +292,10 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         resetPassword: {
           title: title('management.resetPassword'),
           ...management,
-          risk: 'sensitive',
         },
         revokeSessions: {
           title: title('management.revokeSessions'),
           ...management,
-          risk: 'sensitive',
         },
       } satisfies Record<UsersAction, ResourceAction>,
     });

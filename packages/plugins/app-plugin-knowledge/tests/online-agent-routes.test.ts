@@ -1,3 +1,4 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { ONLINE_AGENT_CREDENTIAL } from '@nocobase/app-plugin-agents/server/tokens';
 import { createClaimedRun } from '../../app-plugin-agents/tests/helpers/claimed-run.js';
@@ -84,7 +85,34 @@ test('production required/guard admits only native execution reads and preserves
       )
       .map((operation) => operation.operationId)
       .sort(),
-  ).toEqual(['knowledgeGetDoc', 'knowledgeSearchDocs']);
+  ).toEqual([
+    // Two reads for any online agent, and what an agent may be ticked for: editing, managing and the index settings.
+    'knowledgeAcceptProposal',
+    'knowledgeArchiveDoc',
+    'knowledgeCreateDoc',
+    'knowledgeGetDoc',
+    'knowledgeGetDocPermissions',
+    'knowledgeGetIndexingSettings',
+    'knowledgeGetIndexingStatus',
+    'knowledgeListEmbeddingModels',
+    'knowledgeListIndexingInstances',
+    'knowledgeListSubjects',
+    'knowledgeMoveDoc',
+    'knowledgeRebuildIndexing',
+    'knowledgeReindexDoc',
+    'knowledgeRejectProposal',
+    'knowledgeReparseDoc',
+    'knowledgeReplaceDocFile',
+    'knowledgeReplaceDocPermissions',
+    'knowledgeReplaceIndexingSettings',
+    'knowledgeRestoreDoc',
+    'knowledgeRetryIndexing',
+    'knowledgeSearchDocs',
+    'knowledgeUpdateChunking',
+    'knowledgeUpdateDoc',
+    'knowledgeUploadDoc',
+    'knowledgeVerifyDoc',
+  ]);
   expect(
     document.paths?.['/api/knowledge/search']?.get?.['x-cli'],
   ).toMatchObject({ command: 'kb search', identities: ['person'] });
@@ -261,4 +289,80 @@ test('application-admitted runs retain the executing reader permissions and hidd
     (await request(`/knowledge/docs/${f.documents[0]!.id}`, { headers }))
       .status,
   ).toBe(403);
+});
+
+test('a run whose agent was ticked for editing or managing does so where its person may', async ({
+  app,
+  fetch,
+  request,
+}) => {
+  const f = await knowledgeAgentFixture(app, fetch);
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({
+    key: 'editors',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'kb.knowledge' },
+        actions: [{ action: 'edit.all' }, { action: 'manage.all' }],
+      },
+    ],
+  });
+  await sets.assign({
+    subject: { type: 'user', id: f.user.id },
+    permissionSet: 'editors',
+  });
+  f.managed.add('one');
+  const [mine, other] = f.documents;
+  const headersOf = async (actions: string[]) => {
+    const { payload } = await createClaimedRun(f.agents, f.user.id, actions);
+    return {
+      'x-nocobase-run-token': String(payload.cli.credential.content.token),
+      'content-type': 'application/json',
+    };
+  };
+  const update = (id: string, headers: Record<string, string>) =>
+    request(`/knowledge/docs/${id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ expectedVersion: 1, content: 'By the agent.' }),
+    });
+  const permissions = (id: string, headers: Record<string, string>) =>
+    request(`/knowledge/docs/${id}/permissions`, { headers });
+
+  const none = await headersOf([]);
+  expect((await update(mine!.id, none)).status).toBe(403);
+
+  const editor = await headersOf(['kb.knowledge/edit.all']);
+  expect((await update(mine!.id, editor)).status).toBe(200);
+  // The person may not edit this one, so neither may the agent.
+  expect((await update(other!.id, editor)).status).toBe(403);
+  expect((await permissions(mine!.id, editor)).status).toBe(403);
+
+  const manager = await headersOf(['kb.knowledge/manage.all']);
+  expect((await permissions(mine!.id, manager)).status).toBe(200);
+  expect((await permissions(other!.id, manager)).status).toBe(403);
+
+  // Following the person's business permissions is not being given editing.
+  const list = vi
+    .spyOn(f.agents.gate, 'allowed')
+    .mockResolvedValue(new Set(['kb.knowledge/edit.all']));
+  const session = await f.auth.getSession(new Headers(editor));
+  const credential = session!.credential!;
+  const data = credential.data as { agent: { actionScope?: string } };
+  const getSession = vi.spyOn(f.auth, 'getSession').mockResolvedValue({
+    ...session!,
+    credential: {
+      ...credential,
+      data: {
+        ...data,
+        agent: { ...data.agent, actionScope: 'caller_business' },
+      },
+    },
+  });
+  try {
+    expect((await update(mine!.id, editor)).status).toBe(403);
+  } finally {
+    getSession.mockRestore();
+    list.mockRestore();
+  }
 });

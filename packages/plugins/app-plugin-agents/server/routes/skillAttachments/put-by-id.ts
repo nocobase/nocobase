@@ -12,6 +12,7 @@ import {
 import { Hono } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -34,6 +35,7 @@ const agentsReplaceSkillAttachments: AppApiRouteContribution<AppPluginApplicatio
       agentsGuards(container).settings('agents.skills', 'manage'),
       scopeOf(false, true),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Replace a scope's default skills",
         operationId: 'agentsReplaceSkillAttachments',

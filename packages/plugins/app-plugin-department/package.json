@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-department",
   "displayName": "Departments",
   "description": "Provide shared department directory services and extension points",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -167,11 +167,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Departments",
-      "zh-CN": "部门"
+      "zh-CN": "部门",
+      "zh-TW": "部門",
+      "ja-JP": "部署",
+      "ko-KR": "부서",
+      "ru-RU": "Отделы",
+      "de-DE": "Abteilungen",
+      "es-ES": "Departamentos",
+      "fr-FR": "Services",
+      "pt-BR": "Departamentos",
+      "id-ID": "Departemen",
+      "vi-VN": "Phòng ban"
     },
     "description": {
       "en-US": "Provide shared department directory services and extension points",
-      "zh-CN": "提供部门目录服务和扩展入口"
+      "zh-CN": "提供部门目录服务和扩展入口",
+      "zh-TW": "提供共用的部門目錄服務和擴充入口",
+      "ja-JP": "部署ディレクトリの共通サービスと拡張ポイントを提供",
+      "ko-KR": "공용 부서 디렉터리 서비스와 확장 지점 제공",
+      "ru-RU": "Общий справочник отделов и точки расширения",
+      "de-DE": "Gemeinsames Abteilungsverzeichnis und Erweiterungspunkte",
+      "es-ES": "Directorio de departamentos compartido y puntos de extensión",
+      "fr-FR": "Annuaire des services partagé et points d’extension",
+      "pt-BR": "Diretório de departamentos compartilhado e pontos de extensão",
+      "id-ID": "Direktori departemen bersama dan titik ekstensi",
+      "vi-VN": "Danh bạ phòng ban dùng chung và các điểm mở rộng"
     },
     "ejectable": {
       "client": {

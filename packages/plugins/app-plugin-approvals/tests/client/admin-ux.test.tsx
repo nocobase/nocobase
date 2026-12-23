@@ -15,7 +15,7 @@ import {
 } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -24,6 +24,7 @@ import {
   type ApprovalClientSlots,
 } from '../../client/extensions/slots.js';
 import ApprovalFlowsListPage from '../../client/pages/admin/list-content.js';
+import ApprovalManagementHome from '../../client/pages/admin/home-content.js';
 import { AdminSections } from '../../client/pages/admin/sections.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
@@ -133,6 +134,61 @@ function setupApp(
   });
 }
 
+function Address(): ReactElement {
+  const { pathname, search } = useLocation();
+  return <p>{pathname + search}</p>;
+}
+
+describe('approval management entry', () => {
+  it.each([
+    ['flows first', ['view'], ['view'], true, '/settings/approvals/flows'],
+    ['items without flows', [], ['view'], true, '/settings/approvals/items'],
+    ['an extension tab', [], [], true, '/settings/approvals/tools'],
+  ])(
+    'opens the first tab the person may view: %s',
+    async (_name, flows, documents, visible, expected) => {
+      setupApp(
+        <WithAdminSection visible={visible}>
+          <Routes>
+            <Route
+              path='/settings/approvals'
+              element={<ApprovalManagementHome />}
+            />
+            <Route path='*' element={<Address />} />
+          </Routes>
+        </WithAdminSection>,
+        '/settings/approvals?from=menu',
+        (call) =>
+          call.path.includes('permissions')
+            ? grants(flows, documents)
+            : { data: {} },
+      );
+      expect(await screen.findByText(`${expected}?from=menu`)).toBeTruthy();
+    },
+  );
+
+  it('says what is missing when the page grant is all the person holds', async () => {
+    setupApp(
+      <WithAdminSection visible={false}>
+        <Routes>
+          <Route
+            path='/settings/approvals'
+            element={<ApprovalManagementHome />}
+          />
+          <Route path='*' element={<Address />} />
+        </Routes>
+      </WithAdminSection>,
+      '/settings/approvals',
+      (call) =>
+        call.path.includes('permissions') ? grants([], []) : { data: {} },
+    );
+    expect(
+      await screen.findByText('You cannot view anything here yet'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^\/settings\/approvals/)).toBeNull();
+  });
+});
+
 describe('admin UX fixes', () => {
   it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {
     const calls: ApiCall[] = [];
@@ -170,7 +226,7 @@ describe('admin UX fixes', () => {
             ],
           };
         if (
-          call.path === 'approvalFlows/leave/versions/1/activate' &&
+          call.path === 'approvalFlows/leave/versions/1/enable' &&
           call.method === 'POST'
         ) {
           activated = true;
@@ -196,7 +252,7 @@ describe('admin UX fixes', () => {
       const activateCall = calls.find(
         (call) =>
           call.method === 'POST' &&
-          call.path === 'approvalFlows/leave/versions/1/activate',
+          call.path === 'approvalFlows/leave/versions/1/enable',
       );
       expect(activateCall).toBeDefined();
       expect(activateCall?.json).toMatchObject({

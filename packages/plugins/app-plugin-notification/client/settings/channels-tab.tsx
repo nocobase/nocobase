@@ -8,10 +8,16 @@ import {
   EllipsisVerticalIcon,
   SearchIcon,
   TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { DataTable } from '../components/data-table/index.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../components/use-is-phone.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import {
   AlertDialog,
@@ -42,6 +48,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from '../components/ui/input-group.js';
 import { Spinner } from '../components/ui/spinner.js';
@@ -144,7 +151,12 @@ const CHANNEL_COLUMNS: ColumnDef<NotificationChannelView, unknown>[] = [
     id: 'status',
     header: ({ table }) =>
       (table.options.meta as ChannelTableMeta).t('channels.columns.status'),
-    cell: ({ row }) => <HealthBadge channel={row.original} />,
+    // A flex box, so the badge is centered in the row instead of sitting on a text baseline.
+    cell: ({ row }) => (
+      <span className='flex'>
+        <HealthBadge channel={row.original} />
+      </span>
+    ),
   },
   {
     id: 'last24h',
@@ -227,6 +239,7 @@ export function ChannelsTab({
   const { t } = useNotificationText();
   const display = useChannelTypeDisplay();
   const canManage = useCanManageNotifications();
+  const isPhone = useIsPhone();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [health, setHealth] = useState('');
@@ -261,6 +274,7 @@ export function ChannelsTab({
     (pageIndex + 1) * page.pageSize,
   );
   const filtered = Boolean(query || type || health);
+  const filterCount = (type ? 1 : 0) + (health ? 1 : 0);
   const clear = () => {
     setQuery('');
     setType('');
@@ -269,6 +283,49 @@ export function ChannelsTab({
   };
   const openChannel = channels.find((channel) => channel.name === opened);
   const healthLabel = (value: ChannelHealth) => t(`channels.health.${value}`);
+  const typeOptions = [
+    { value: '', label: t('channels.allTypes') },
+    ...[...new Map(channels.map((item) => [item.type, item]))].map(
+      ([value, item]) => ({ value, label: display.typeName(item) }),
+    ),
+  ];
+  const healthOptions = [
+    { value: '', label: t('channels.allStatuses') },
+    ...(['normal', 'attention', 'disabled'] as const).map((value) => ({
+      value,
+      label: healthLabel(value),
+    })),
+  ];
+  const searchInput = (className: string) => (
+    <InputGroup className={className}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden='true' />
+      </InputGroupAddon>
+      <InputGroupInput
+        aria-label={t('channels.search')}
+        placeholder={t('channels.search')}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setPage((current) => ({ ...current, pageIndex: 0 }));
+        }}
+      />
+      {query ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('deliveries.clearSearch')}
+            onClick={() => {
+              setQuery('');
+              setPage((current) => ({ ...current, pageIndex: 0 }));
+            }}
+          >
+            <XIcon aria-hidden='true' />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
+  );
   const tableMeta: ChannelTableMeta = {
     t,
     typeName: display.typeName,
@@ -281,58 +338,71 @@ export function ChannelsTab({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='sm:w-72'>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden='true' />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t('channels.search')}
-            placeholder={t('channels.search')}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
+      {isPhone ? (
+        <div className='flex items-center gap-2'>
+          {searchInput('min-w-0 flex-1')}
+          <MobileFilterSheet
+            title={t('channels.filters')}
+            count={filterCount}
+            clearLabel={t('deliveries.clearFilters')}
+            onClear={clear}
+          >
+            <MobileFilterField label={t('channels.columns.type')}>
+              <OptionSelect
+                aria-label={t('channels.columns.type')}
+                className='w-full'
+                value={type}
+                onValueChange={(next) => {
+                  setType(next);
+                  setPage((current) => ({ ...current, pageIndex: 0 }));
+                }}
+                options={typeOptions}
+              />
+            </MobileFilterField>
+            <MobileFilterField label={t('channels.columns.status')}>
+              <OptionSelect
+                aria-label={t('channels.columns.status')}
+                className='w-full'
+                value={health}
+                onValueChange={(next) => {
+                  setHealth(next);
+                  setPage((current) => ({ ...current, pageIndex: 0 }));
+                }}
+                options={healthOptions}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+      ) : (
+        <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+          {searchInput('sm:w-72')}
+          <OptionSelect
+            aria-label={t('channels.columns.type')}
+            className='sm:w-44'
+            value={type}
+            onValueChange={(next) => {
+              setType(next);
               setPage((current) => ({ ...current, pageIndex: 0 }));
             }}
+            options={typeOptions}
           />
-        </InputGroup>
-        <OptionSelect
-          aria-label={t('channels.columns.type')}
-          className='sm:w-44'
-          value={type}
-          onValueChange={(next) => {
-            setType(next);
-            setPage((current) => ({ ...current, pageIndex: 0 }));
-          }}
-          options={[
-            { value: '', label: t('channels.allTypes') },
-            ...[...new Map(channels.map((item) => [item.type, item]))].map(
-              ([value, item]) => ({ value, label: display.typeName(item) }),
-            ),
-          ]}
-        />
-        <OptionSelect
-          aria-label={t('channels.columns.status')}
-          className='sm:w-44'
-          value={health}
-          onValueChange={(next) => {
-            setHealth(next);
-            setPage((current) => ({ ...current, pageIndex: 0 }));
-          }}
-          options={[
-            { value: '', label: t('channels.allStatuses') },
-            ...(['normal', 'attention', 'disabled'] as const).map((value) => ({
-              value,
-              label: healthLabel(value),
-            })),
-          ]}
-        />
-        {filtered ? (
-          <Button variant='ghost' onClick={clear}>
-            {t('deliveries.clearFilters')}
-          </Button>
-        ) : null}
-      </div>
+          <OptionSelect
+            aria-label={t('channels.columns.status')}
+            className='sm:w-44'
+            value={health}
+            onValueChange={(next) => {
+              setHealth(next);
+              setPage((current) => ({ ...current, pageIndex: 0 }));
+            }}
+            options={healthOptions}
+          />
+          {filtered ? (
+            <Button variant='ghost' onClick={clear}>
+              {t('deliveries.clearFilters')}
+            </Button>
+          ) : null}
+        </div>
+      )}
       <DataTable
         columns={CHANNEL_COLUMNS}
         meta={tableMeta}
@@ -819,9 +889,14 @@ export function ChannelGuide({
           value={tab.key}
           onValueChange={(value) => setCurrent(String(value))}
         >
-          <TabsList className='h-auto max-w-full flex-wrap justify-start'>
+          {/* The list's own height is set per orientation, so it takes the same variant to let the tabs wrap. */}
+          <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
             {tabs.map((item) => (
-              <TabsTrigger key={item.key} value={item.key}>
+              <TabsTrigger
+                key={item.key}
+                value={item.key}
+                className='h-7 flex-none'
+              >
                 {item.label}
               </TabsTrigger>
             ))}

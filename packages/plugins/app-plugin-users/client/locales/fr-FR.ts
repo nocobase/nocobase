@@ -13,10 +13,11 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Fermer',
+    done: 'Terminé',
   },
   dataTable: {
     filters: 'Filtres',
-    filtersApplied: 'Filtres · {{count}}',
+    filtersApplied: 'Filtres ({{count}})',
     firstPage: 'Aller à la première page',
     hideColumn: 'Masquer',
     lastPage: 'Aller à la dernière page',
@@ -34,6 +35,8 @@ const frFR: LocaleResource<typeof enUS> = {
     view: 'Affichage',
   },
   formFeedback: {
+    required: 'Remplissez ce champ.',
+    invalidValue: 'Vérifiez cette valeur.',
     denied:
       'Vous ne pouvez pas envoyer ce formulaire avec vos accès actuels. Votre saisie a été conservée.',
     failed:
@@ -149,7 +152,11 @@ const frFR: LocaleResource<typeof enUS> = {
     disabled: 'Désactivé',
     discardHint: 'Vos modifications non enregistrées seront perdues.',
     discardTitle: 'Abandonner les modifications ?',
+    keepEditing: 'Continuer la modification',
+    discardChanges: 'Abandonner les modifications',
     editUser: 'Modifier l’utilisateur',
+    userDetails: 'Détails de l’utilisateur',
+    close: 'Fermer',
     email: 'E-mail',
     enable: 'Activer',
     enableHint: 'Cet utilisateur pourra de nouveau se connecter.',
@@ -202,6 +209,7 @@ const frFR: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sessions actives de « {{name}} » révoquées',
     },
     userSearch: 'Rechercher par nom, nom d’utilisateur ou e-mail',
+    clearSearch: 'Effacer la recherche',
     outcomeUnresolved:
       'Le résultat d’un enregistrement précédent de ce formulaire est inconnu et la saisie n’est plus disponible. Vérifiez d’abord dans la liste des utilisateurs s’il a été enregistré. Sinon, choisissez « Non enregistré, continuer » pour remplir à nouveau le formulaire.',
     outcomeNotSaved: 'Non enregistré, continuer',
@@ -264,10 +272,6 @@ const frFR: LocaleResource<typeof enUS> = {
     send: 'Envoyer les invitations',
     title: 'Invitations ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Seules les personnes connectées peuvent modifier les comptes. Une clé API nécessite une autorisation explicite pour consulter l’annuaire des utilisateurs.',
-  },
   page: {
     roles: 'Rôles',
     loading: 'Chargement',
@@ -302,22 +306,35 @@ const frFR: LocaleResource<typeof enUS> = {
       users: 'Utilisateurs précis',
       role: 'Utilisateurs ayant un rôle',
     },
-    conditions: 'Conditions',
-    conditionLabel: 'Condition {{position}} : {{title}}',
+    conditions: 'Personnes sélectionnées',
+    conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Aucune condition pour l’instant. Ajoutez-en une pour choisir qui est inclus.',
-    addCondition: 'Ajouter une condition',
+      'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, service, etc.',
+    addCondition: 'Ajouter des personnes',
     anyCondition:
-      'Toute personne qui remplit l’une des conditions est incluse ; une personne qui en remplit plusieurs n’est comptée qu’une fois.',
+      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
     reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
-      'Le type de condition « {{type}} » n’est pas disponible dans cette application. Supprimez-la ou installez le plugin qui le fournit.',
+      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
     preview: 'Aperçu des utilisateurs',
     previewing: 'Aperçu en cours…',
     previewResult: 'Résultat de l’aperçu',
+    subject: 'la personne concernée',
+    previewFor: 'Aperçu pour',
+    previewForPlaceholder: 'Rechercher une personne par nom',
+    trace: {
+      title: 'Comment ils ont été trouvés',
+      separator: ', ',
+      more: 'et {{count}} de plus',
+      nobody: 'personne',
+      withheld:
+        'Vous n’êtes pas autorisé à voir les personnes et les services de cette sélection.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'Une condition n’a pas pu être résolue. Corrigez la condition signalée et relancez l’aperçu.',
+      'Une sélection n’a pas pu être résolue. Corrigez la sélection signalée et relancez l’aperçu.',
     resolvedCount_one: '{{count}} utilisateur',
     resolvedCount_other: '{{count}} utilisateurs',
     andMore_one: 'et {{count}} de plus',
@@ -341,19 +358,25 @@ const frFR: LocaleResource<typeof enUS> = {
     missingRole: 'Rôle supprimé : {{role}}',
     missingRoleScope: 'Le type de rôle « {{scope}} » n’existe plus.',
     invalidCondition:
-      'Les paramètres enregistrés de cette condition ne sont pas valides. Réinitialisez-la ou supprimez-la.',
-    resetCondition: 'Réinitialiser la condition',
+      'Les paramètres enregistrés de cette sélection ne sont pas valides. Réinitialisez-la ou supprimez-la.',
+    resetCondition: 'Réinitialiser la sélection',
     errors: {
-      incomplete: 'Complétez cette condition ou supprimez-la.',
-      unavailable: 'Cette condition est indisponible ici.',
-      typeNotFound: 'Ce type de condition n’est pas disponible sur le serveur.',
+      incomplete: 'Complétez cette sélection ou supprimez-la.',
+      unavailable: 'Ce mode de sélection est indisponible ici.',
+      typeNotFound: 'Ce mode de sélection n’est pas disponible sur le serveur.',
       subjectRequired:
-        'Cette condition dépend de la personne qui lance le travail, et aucune personne n’est disponible pour la prévisualiser.',
+        'Cette sélection dépend de la personne pour laquelle elle est calculée, et personne n’a été choisi.',
       referenceNotFound:
-        'Un élément auquel cette condition fait référence n’existe plus, comme un rôle supprimé. Modifiez-la ou supprimez-la.',
-      invalidParams: 'Cette condition est incomplète ou invalide.',
+        'Un élément auquel cette sélection fait référence n’existe plus, comme un rôle supprimé. Modifiez-la ou supprimez-la.',
+      invalidParams: 'Cette sélection est incomplète ou invalide.',
       previewFailed:
         'Impossible d’afficher l’aperçu des utilisateurs. Réessayez.',
+      previewForbidden:
+        'L’aperçu des utilisateurs nécessite l’autorisation de voir les utilisateurs.',
+      previewForForbidden:
+        'L’aperçu pour une autre personne nécessite l’autorisation de modifier cet utilisateur.',
+      previewSubjectMissing:
+        'Cet utilisateur n’existe plus. Choisissez quelqu’un d’autre.',
     },
   },
   accept: {

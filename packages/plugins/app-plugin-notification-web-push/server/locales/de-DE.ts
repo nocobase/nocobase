@@ -10,7 +10,7 @@ const deDE: WebPushServerResource = {
   'summary.proxy': 'Proxy',
   'settings.title': 'Browser-Push',
   'issues.placeholderContact':
-    'Der Push-Kontakt nennt noch example.com. Setzen Sie unter {{link}} eine mailto:-Adresse oder https://-URL, die Sie lesen.',
+    'Der Push-Kontakt nennt noch example.com. Setzen Sie unter {{link}} eine mailto:-Adresse oder https://-URL, die Sie regelmäßig prüfen.',
 };
 
 export default deDE;

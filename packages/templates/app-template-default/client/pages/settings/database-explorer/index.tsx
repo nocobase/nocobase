@@ -89,7 +89,7 @@ export default function DatabaseExplorerPage(): ReactElement {
     <PageContainer
       className={cn(
         // The gap spaces the header and the browser; the container's own section spacing would add to it.
-        'flex flex-col gap-4 space-y-0 sm:space-y-0 [&>header]:shrink-0',
+        'flex flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0 [&>header]:shrink-0',
         // On a wide screen the browser fills the view and its panels scroll on their own,
         // falling back to page scrolling when the view is too short for that.
         explorer && 'lg:h-full lg:min-h-[36rem]',
@@ -153,7 +153,8 @@ function RefreshButton({
             size='icon'
             aria-label={label}
             aria-busy={refreshing}
-            aria-disabled={refreshing || undefined}
+            disabled={refreshing}
+            focusableWhenDisabled
             onClick={() => {
               if (!refreshing) onRefresh();
             }}
@@ -162,7 +163,9 @@ function RefreshButton({
       >
         <RefreshCw
           aria-hidden='true'
-          className={cn(refreshing && 'animate-spin')}
+          className={cn(
+            refreshing && 'animate-spin motion-reduce:animate-none',
+          )}
         />
       </TooltipTrigger>
       <TooltipContent side='bottom'>{label}</TooltipContent>

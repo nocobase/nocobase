@@ -3,7 +3,8 @@ import {
   type DriverDependencyFinding,
 } from './database-driver-dependencies.ts';
 import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
-import { existsSync } from 'node:fs';
+import { readPluginAppConfig } from '@nocobase/app-server/plugins';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -108,8 +109,28 @@ export interface ConfigCheckResult {
   readonly public: Readonly<Record<string, unknown>>;
 }
 
+/** The section `plugin register` adds for an installed plugin, which running it again fills in when it is missing. */
+function pluginConfigSection(
+  rootDir: string,
+  packageName: string,
+): string | undefined {
+  try {
+    return readPluginAppConfig(
+      JSON.parse(
+        readFileSync(
+          path.join(rootDir, 'node_modules', packageName, 'package.json'),
+          'utf8',
+        ),
+      ),
+    )?.namespace;
+  } catch {
+    return undefined;
+  }
+}
+
 function requiredSectionFindings(
   runtime: AppCommandRuntime,
+  rootDir: string,
 ): ConfigCheckFinding[] {
   const registered = runtime.config.sectionRules();
   const findings: ConfigCheckFinding[] = [];
@@ -123,7 +144,11 @@ function requiredSectionFindings(
         section,
         key: section,
         message: `${plugin} requires the "${section}" configuration section.`,
-        fix: `Register the configuration factory for "${section}" in defaultAppConfigs() in server/config/index.ts.`,
+        fix:
+          pluginConfigSection(rootDir, plugin) === section
+            ? // A short name always means the @nocobase scope.
+              `pnpm nocobase plugin register ${plugin.replace(/^@nocobase\/app-plugin-/u, '')}`
+            : `Register the configuration factory for "${section}" in defaultAppConfigs() in server/config/index.ts.`,
       });
     }
   };
@@ -179,7 +204,7 @@ export async function runConfigCheck(
       environment,
     );
 
-    findings.push(...requiredSectionFindings(runtime));
+    findings.push(...requiredSectionFindings(runtime, rootDir));
     findings.push(...secretFindings(runtime, configFile));
 
     const layers = runtime.config.layers({ redacted: false });

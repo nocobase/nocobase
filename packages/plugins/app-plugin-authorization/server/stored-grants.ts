@@ -1,6 +1,9 @@
 import type { AppAuthorization } from './authorization.js';
 import { databaseHost } from './database/api.js';
-import { databaseGrantViolations } from './database/grant-validation.js';
+import {
+  databaseGrantViolations,
+  type GrantFieldViolation,
+} from './database/grant-validation.js';
 
 /** One stored grant that no longer applies, as Permission check's configuration health lists it. */
 export interface StoredGrantIssue {
@@ -13,8 +16,15 @@ export interface StoredGrantIssue {
   readonly action?: string;
   /** Where in the set's grants a write grant's problem is, such as `grants[2].actions[0]`. */
   readonly field?: string;
+  /**
+   * The kind of problem, for a client that words it itself: the operation is no longer declared, the stored policy no
+   * longer fits the operation, or a write grant names a field or relation a write cannot use.
+   */
+  readonly code: 'UNKNOWN_ACTION' | 'INVALID_POLICY' | 'INVALID_WRITE_GRANT';
   /** Why it no longer applies, as the registry or the database check says it. */
   readonly reason: string;
+  /** What `reason` says as a code and the names in it, when the registry or the database check knows the problem. */
+  readonly problem?: GrantFieldViolation['problem'];
   /** The whole problem in one English sentence, as start-up reports it. */
   readonly message: string;
 }
@@ -41,19 +51,23 @@ export async function storedGrantIssues(
           grant.resource.type === 'resource'
             ? authz.resources
             : authz.compositeResources;
-        const reason = registry.validateGrant({
+        const invalid = registry.explainGrant({
           resource: grant.resource,
           action: action.action,
           ...(action.policy === undefined ? {} : { policy: action.policy }),
         });
-        if (reason !== undefined) {
+        if (invalid) {
           issues.push({
             permissionSet: set.key,
             ...(set.title === undefined ? {} : { title: set.title }),
             resource,
             action: action.action,
-            reason,
-            message: `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${reason}`,
+            code: registry.getAction(grant.resource.id, action.action)
+              ? 'INVALID_POLICY'
+              : 'UNKNOWN_ACTION',
+            reason: invalid.message,
+            ...(invalid.problem ? { problem: invalid.problem } : {}),
+            message: `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${invalid.message}`,
           });
           continue;
         }
@@ -74,7 +88,9 @@ export async function storedGrantIssues(
             ...(set.title === undefined ? {} : { title: set.title }),
             resource,
             action: action.action,
+            code: 'INVALID_WRITE_GRANT',
             reason: violation.description,
+            problem: violation.problem,
             message: `Permission set ${set.key} grants ${label}.${action.action}, whose database grants name what a write cannot use: ${violation.description}`,
           });
       }
@@ -85,7 +101,9 @@ export async function storedGrantIssues(
         permissionSet: set.key,
         ...(set.title === undefined ? {} : { title: set.title }),
         field: violation.field,
+        code: 'INVALID_WRITE_GRANT',
         reason: violation.description,
+        problem: violation.problem,
         message: `Permission set ${set.key} has a write grant that no longer applies at ${violation.field}: ${violation.description}`,
       });
   }

@@ -168,12 +168,13 @@ function postgresReader(client: pg.Client, scope?: string): BackupReader {
 }
 
 async function walPosition(client: pg.Client): Promise<string | undefined> {
+  let position: string | undefined;
   await client.query('SAVEPOINT backup_wal');
   try {
     const { rows } = await client.query<{ lsn: string | null }>(
       'SELECT CASE WHEN pg_is_in_recovery() THEN pg_last_wal_replay_lsn() ELSE pg_current_wal_lsn() END::text AS lsn',
     );
-    return rows[0]?.lsn ?? undefined;
+    position = rows[0]?.lsn ?? undefined;
   } catch (error) {
     if (
       !(error instanceof Error) ||
@@ -182,9 +183,9 @@ async function walPosition(client: pg.Client): Promise<string | undefined> {
     )
       throw error;
     await client.query('ROLLBACK TO SAVEPOINT backup_wal');
-  } finally {
-    await client.query('RELEASE SAVEPOINT backup_wal');
   }
+  await client.query('RELEASE SAVEPOINT backup_wal');
+  return position;
 }
 
 // Preserve the pre-created schema, its owner and grants. Drop each kind together so local

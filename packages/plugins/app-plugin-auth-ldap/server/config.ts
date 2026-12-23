@@ -612,13 +612,26 @@ const isObject = (value: unknown): value is object =>
 
 /**
  * The account provider ids the other sign-in methods of an authentication section use, each with where it comes from:
- * `credential` (password sign-in), every social provider, every `genericOAuth()` provider, and the providers an SSO
- * plugin declares in its options (`defaultSSO`). Providers an application only registers at run time, such as ones
+ * `credential` (password sign-in), every social provider, every `genericOAuth()` provider, the `social` and `oidc`
+ * entries of `auth.authenticators`, and the providers an SSO plugin declares in its options (`defaultSSO`). Providers an application only registers at run time, such as ones
  * kept in its database, are not in the configuration and so not here.
  */
 export function otherProviderIds(auth: unknown): ReadonlyMap<string, string> {
   const ids = new Map<string, string>([['credential', 'emailAndPassword']]);
   if (!isObject(auth)) return ids;
+  const authenticators: unknown = Reflect.get(auth, 'authenticators');
+  if (isObject(authenticators))
+    for (const [name, entry] of Object.entries(authenticators)) {
+      if (!isObject(entry)) continue;
+      const type: unknown = Reflect.get(entry, 'type');
+      const id: unknown =
+        type === 'oidc'
+          ? name
+          : type === 'social'
+            ? Reflect.get(entry, 'provider')
+            : undefined;
+      if (typeof id === 'string' && id) ids.set(id, `authenticators.${name}`);
+    }
   const social: unknown = Reflect.get(auth, 'socialProviders');
   if (isObject(social))
     // A configured provider reserves its id even while it is disabled, since its accounts keep their links. Better

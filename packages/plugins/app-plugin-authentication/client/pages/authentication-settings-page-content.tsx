@@ -1,6 +1,6 @@
 import { pageAccess } from '@nocobase/authorization/core/access';
 import { TriangleAlertIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useService } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
@@ -18,13 +18,16 @@ import {
 import { isAppPath } from '../app-path.js';
 import { usePermission } from '../permissions.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
+import { useAuthenticatorList } from '../settings/authenticators.js';
+import { AuthenticatorFormDialog } from './authenticator-form-dialog.js';
 import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
+  useSignInEntries,
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
   type InvitationSenderDescription,
 } from '../settings/data.js';
-import { SourceBadge, StatusBadge } from './shared.js';
+import { SettingsLoadError, StatusBadge } from './shared.js';
 import {
   ChoiceSetting,
   DurationSetting,
@@ -38,8 +41,8 @@ import { SettingsCard, SettingsRow } from './settings-rows.js';
 import { useAuthenticationTranslation, useDuration } from './i18n.js';
 import type { Tab } from './use-authentication-settings-page.js';
 /**
- * The guide each built-in method links to, relative to this page: while it is not configured, and for single sign-on
- * and social sign-in also once it is, since another provider can always be added.
+ * The guide each built-in method links to, relative to this page: while it is not on, and for single sign-on and
+ * social sign-in also once it is, since they take several providers.
  */
 const GUIDE_PATHS: Record<
   NonNullable<AuthenticationSignInMethod['guide']>,
@@ -51,7 +54,7 @@ const GUIDE_PATHS: Record<
   passkey: 'passkey',
 };
 
-const ADDS_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
+const TAKES_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
   new Set(['sso', 'social']);
 
 const READ_USERS = pageAccess('settings.users');
@@ -147,21 +150,33 @@ function methodText(
     : '';
 }
 
-/** Shows the configured sign-in methods and their guides. */
+/** Shows the sign-in methods, edits the authenticators behind them and links their guides. */
 export function MethodsTab({
   settings,
-}: {
-  readonly settings: AuthenticationSettings;
-}): ReactElement {
+  onReload = () => undefined,
+}: Pick<SettingsTabProps, 'settings' | 'onReload'>): ReactElement {
   const { t } = useAuthenticationTranslation();
   const { locale } = useLocale();
   const page = settings.signInPage;
   const declared = useService(authenticationClientSettingsToken);
+  const signIn = useSignInEntries();
+  const list = useAuthenticatorList();
+  const [editing, setEditing] = useState<string>();
+  const edited = list.data?.data.find(({ name }) => name === editing);
   const providers = providerEntries(
     settings.methods,
     declared.signInButtons,
     declared.signInMethods,
+    signIn.data?.map(({ name, provider }) => provider ?? name),
   );
+  const providerNames = (ids: readonly string[]): string =>
+    ids
+      .map(
+        (id) =>
+          signIn.data?.find(({ name, provider }) => (provider ?? name) === id)
+            ?.label ?? id,
+      )
+      .join(', ');
   const entryName = (method: AuthenticationSignInMethod): string =>
     signInEntryName(method.entryLabel, locale) ??
     methodText(t, method.entryTitle ?? method.title);
@@ -180,11 +195,8 @@ export function MethodsTab({
               <TableHead className={HEAD}>
                 {t('settings.columns.status')}
               </TableHead>
-              <TableHead className={HEAD}>
-                {t('settings.columns.source')}
-              </TableHead>
-              <TableHead className={cn(HEAD, 'w-px text-right')}>
-                <span className='sr-only'>{t('settings.columns.actions')}</span>
+              <TableHead className={cn(HEAD, 'w-px')}>
+                {t('settings.columns.actions')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -223,6 +235,20 @@ export function MethodsTab({
                       </span>
                     </p>
                   ))}
+                  {method.failedAuthenticators?.map(({ name, message }) => (
+                    <p
+                      key={name}
+                      className='mt-1 flex max-w-md items-center gap-1 text-xs text-(--status-warning)'
+                    >
+                      <TriangleAlertIcon
+                        className='size-3 shrink-0'
+                        aria-hidden
+                      />
+                      <span className='truncate' title={message}>
+                        {message}
+                      </span>
+                    </p>
+                  ))}
                 </TableCell>
                 <TableCell className={cn(CELL, 'min-w-40')}>
                   {method.config ? (
@@ -242,21 +268,28 @@ export function MethodsTab({
                 <TableCell className={CELL}>
                   <MethodStatus status={method.status} />
                 </TableCell>
-                <TableCell className={CELL}>
-                  {method.origin ? (
-                    <SourceBadge origin={method.origin} />
-                  ) : (
-                    <span className='text-muted-foreground'>—</span>
-                  )}
-                </TableCell>
-                <TableCell className={cn(CELL, 'w-px text-right')}>
-                  <MethodAction method={method} />
+                <TableCell className={cn(CELL, 'w-px')}>
+                  <MethodAction
+                    method={method}
+                    editable={canEditSettings(settings)}
+                    loading={!list.data}
+                    onEdit={setEditing}
+                  />
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
+      {!list.data &&
+      !list.isPending &&
+      settings.methods.some((row) => row.authenticator) ? (
+        <SettingsLoadError
+          message={t('authenticatorUi.listFailed')}
+          retrying={list.isFetching}
+          onRetry={list.refetch}
+        />
+      ) : null}
       <SettingsCard title={t('settings.signInPage.title')}>
         <div
           className='flex flex-wrap gap-2 px-4 py-3'
@@ -284,14 +317,14 @@ export function MethodsTab({
           {providers.shown.length ? (
             <Entry on>
               {t('settings.signInPage.providers', {
-                names: providers.shown.join(', '),
+                names: providerNames(providers.shown),
               })}
             </Entry>
           ) : null}
           {providers.withoutButton.length ? (
             <Entry on={false} note={t('settings.signInPage.noButton')}>
               {t('settings.signInPage.providers', {
-                names: providers.withoutButton.join(', '),
+                names: providerNames(providers.withoutButton),
               })}
             </Entry>
           ) : null}
@@ -304,9 +337,28 @@ export function MethodsTab({
         </div>
       </SettingsCard>
       <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
-        <li>{t('settings.methods.noteRedeploy')}</li>
+        <li>{t('settings.methods.noteMigration')}</li>
         <li>{t('settings.methods.noteUsers')}</li>
       </ul>
+      {list.data && edited ? (
+        <AuthenticatorFormDialog
+          authBase={
+            settings.app.authBaseUrl ??
+            `${window.location.origin}${settings.app.authBasePath}`
+          }
+          authenticator={edited}
+          meta={list.data.meta}
+          names={list.data.data.map(({ name }) => name)}
+          onClose={() => setEditing(undefined)}
+          onConflict={list.refetch}
+          onSaved={() => {
+            setEditing(undefined);
+            list.refetch();
+            onReload();
+            signIn.refetch();
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -345,6 +397,8 @@ const STATUS_TONES: Readonly<
 > = {
   enabled: 'bg-(--status-success-background) text-(--status-success)',
   incomplete: 'bg-(--status-warning-background) text-(--status-warning)',
+  disabled: 'bg-muted text-muted-foreground',
+  error: 'bg-(--status-warning-background) text-(--status-warning)',
   notConfigured: 'bg-muted text-muted-foreground',
 };
 
@@ -357,7 +411,7 @@ function MethodStatus({
   const { t } = useAuthenticationTranslation();
   return (
     <Badge variant='secondary' className={STATUS_TONES[status]}>
-      {status === 'incomplete' ? (
+      {status === 'incomplete' || status === 'error' ? (
         <TriangleAlertIcon aria-hidden />
       ) : (
         <span aria-hidden className='size-1.5 rounded-full bg-current' />
@@ -367,23 +421,48 @@ function MethodStatus({
   );
 }
 
-/** Where a method's row leads: its details, or the guide to enable it or add a provider. */
+/** What a method's row leads to: its details, its authenticator's settings, or the guide to enable it. */
 function MethodAction({
   method,
+  editable,
+  loading,
+  onEdit,
 }: {
   readonly method: AuthenticationSignInMethod;
+  /** Whether the authenticator can be changed here, or only looked at. */
+  readonly editable: boolean;
+  /** The authenticators are still being read. */
+  readonly loading: boolean;
+  readonly onEdit: (authenticator: string) => void;
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   // Another plugin names its details page; only a page in this application is linked.
   const details = isAppPath(method.detailsPath)
     ? method.detailsPath
     : undefined;
-  const to = details
-    ? details
-    : method.guide &&
-        (method.status === 'notConfigured' || ADDS_PROVIDERS.has(method.guide))
+  const { authenticator } = method;
+  if (!details && authenticator)
+    return (
+      <Button
+        className='whitespace-nowrap'
+        size='sm'
+        variant='outline'
+        aria-label={t(
+          editable ? 'authenticatorUi.editNamed' : 'authenticatorUi.viewNamed',
+          { name: methodText(t, method.title) },
+        )}
+        disabled={loading}
+        onClick={() => onEdit(authenticator)}
+      >
+        {t(editable ? 'authenticatorUi.edit' : 'authenticatorUi.view')}
+      </Button>
+    );
+  const to =
+    details ??
+    (method.guide &&
+    (method.status !== 'enabled' || TAKES_PROVIDERS.has(method.guide))
       ? GUIDE_PATHS[method.guide]
-      : undefined;
+      : undefined);
   if (!to) return null;
   return (
     <Button
@@ -393,11 +472,7 @@ function MethodAction({
       render={<Link to={to} />}
       nativeButton={false}
     >
-      {details
-        ? t('settings.methods.details')
-        : method.status === 'enabled'
-          ? t('settings.methods.addProvider')
-          : t('settings.methods.howToEnable')}
+      {t(details ? 'settings.methods.details' : 'settings.methods.howToEnable')}
     </Button>
   );
 }
@@ -772,9 +847,9 @@ export function PasswordTab({
                   {app.publicOrigin.value}
                 </code>
               ) : (
-                <OnOff on={false}>
+                <StatusBadge on={false} tone='warning'>
                   {t('settings.reset.publicOriginMissing')}
-                </OnOff>
+                </StatusBadge>
               )}
             </SettingsRow>
           </SettingsCard>

@@ -1,3 +1,4 @@
+import { COLLECTIONS } from '../../shared/names.js';
 import type { AvailableAction, ExtensionInput } from '../../shared/actions.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
@@ -132,7 +133,7 @@ export class ApprovalEngine {
     return this.ctx.precheck.precheck(documentId, actor, input);
   }
 
-  /** `running` → `withdrawn`, as `settings.withdraw` allows (section 2.2). */
+  /** `running` → `returned`, as `settings.withdraw` allows (section 2.2): back to the applicant, not ended. */
   public withdraw(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -150,7 +151,7 @@ export class ApprovalEngine {
     return this.ctx.documents.withdrawBlocker(db, run, model);
   }
 
-  /** `returned` → `withdrawn`: the applicant gives up a returned document. */
+  /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */
   public cancel(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -239,8 +240,26 @@ export class ApprovalEngine {
   // Checks.
 
   /** The model a new document of `key` starts on, when `userId` may start it (api.md section 2.3). */
-  public startable(key: string, userId: string): Promise<FlowModel> {
-    return this.ctx.data.startable(key, userId);
+  public async startable(
+    key: string,
+    userId: string,
+    draftId?: string,
+  ): Promise<FlowModel> {
+    const draft = draftId
+      ? await this.ctx.options.database
+          .connection()
+          .repository<DocumentRow>(COLLECTIONS.documents)
+          .findOne({
+            filter: {
+              id: draftId,
+              applicantId: userId,
+              approvalKey: key,
+              status: 'draft',
+            },
+            select: (s) => s.fields('ext'),
+          })
+      : undefined;
+    return this.ctx.data.startable(key, userId, draft?.ext?.pluginStart);
   }
 
   public isInitiator(model: FlowModel, userId: string): Promise<boolean> {

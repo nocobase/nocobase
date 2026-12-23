@@ -26,7 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeUpdateDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -38,6 +38,7 @@ export function knowledgeUpdateDocRoute(
       tags,
       summary: 'Save a new version of a document',
       operationId: 'knowledgeUpdateDoc',
+      ...readSecurity,
       description:
         "Requires `edit`. Written against `expectedVersion`, the version read. A file entry's new version keeps its file (replace it with `knowledgeReplaceDocFile`); a folder is renamed, with no version.",
       responses: {
@@ -50,6 +51,7 @@ export function knowledgeUpdateDocRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc update',
         flags: { docId: { name: 'doc' }, content: { contentFile: true } },
         examples: [
@@ -72,7 +74,10 @@ export function knowledgeUpdateDocRoute(
 
 const knowledgeUpdateDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeUpdateDocRoute(context, authenticate);
   });
 

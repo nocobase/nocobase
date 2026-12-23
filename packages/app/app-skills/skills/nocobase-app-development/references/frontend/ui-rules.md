@@ -62,7 +62,7 @@ A failed Should is reported as a suggestion, not a failure.
 - **S7** Loading, failure, retry and route changes do not shift the layout, drop navigation or lose input.
 - **A6** When the focused element goes away, focus moves to a sensible place.
 - **A7** Text inputs handle input methods (Chinese IME), typing character by character and editing in the middle.
-- **M1.1** On a phone the first screen shows the start of the main content.
+- **M1.1** On a phone the first screen shows the start of the main content. `PageHeader` keeps page actions on the right of the title on every viewport (with the description full-width underneath below `sm`); header action buttons collapse to 32×32 icon-only buttons (`max-sm:sr-only` label) below `sm` so they never wrap beneath the description.
 - **M1.3** One vertical scroll per view on a phone.
 - **M1.6** Text keeps its size; long words, emails and URLs wrap. A narrow screen changes the layout, not the type: buttons, list items, tree nodes, menus and picker triggers stay `text-sm`, with no `text-base`, `max-md:text-base` or `max-sm:text-base` on them (the `Input` and `Textarea` primitives already use `text-base md:text-sm` against iOS zoom).
 - **M1.8** Rotating or resizing keeps the route, scroll, selection, open overlay and input.
@@ -79,11 +79,11 @@ A failed Should is reported as a suggestion, not a failure.
 - **L8** A count beside a menu entry is what waits on the viewer, never a total.
 - **T1.1** The search box's placeholder says which fields it searches.
 - **T1.8** Date, number and name columns can be sorted.
-- **T1.13** Phone lists keep the `DataTable`, scrolling sideways inside its own frame, with search and filters on one row; pass `renderCard` only when the business explicitly needs a card layout.
+- **T1.13** Phone lists (`< 768px`) keep search and filters on one single row: the search input (or primary time-range selector when there is no search) fills the remaining width (`min-w-0 flex-1`), followed by one outline icon Filters button (`size='icon'`, `FilterIcon` with a circular primary badge showing the active filter count) that opens a bottom `Sheet`/`Drawer` holding labeled full-width filter controls and the Clear filters button inside the sheet (never wrapping filter controls or an inline Clear button onto extra toolbar rows while results show). Keep the `DataTable` scrolling sideways inside its own frame; pass `renderCard` only when the business explicitly needs a card layout.
 - **T2.5** A record's particulars can be edited in place.
 - **T3.3** Validate on submit, not while typing; after a failed submit, re-check as fields change.
 - **I5** Search runs as typing pauses (about 300 ms), without Enter.
-- **R4** No page Refresh button whose only effect is reading again.
+- **R4** Application business pages omit a pure re-read Refresh button; non-form System settings pages (lists, directories, logs, dashboards and diagnostics) place one standard outline icon Refresh button (`size='icon'`, `RefreshCw`, `TooltipContent side='bottom'`, `focusableWhenDisabled`) at the far right of `PageHeader` actions, never in a filter toolbar or on unsaved-draft configuration forms.
 - **C2** One word for one concept across the application.
 - **C3** Button labels are short verbs naming what happens ("Save", "Delete customer").
 - **C5** A description is one sentence; a toast is about 12 English words (20 Chinese characters) besides the record name.

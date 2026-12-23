@@ -4,7 +4,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { AgentView } from '../../../shared/agents.js';
 import type { ChatSettings } from '../../../shared/conversations.js';
 import { chatKeys } from '../../chat/keys.js';
-import { useChatApi } from '../../chat/use-chat.js';
+import { useChatApi } from '../../chat/use-chat-api.js';
 
 /** The team's chat settings; only agents readers see the configured default. */
 export function useTeamSettings(): UseQueryResult<ChatSettings> {

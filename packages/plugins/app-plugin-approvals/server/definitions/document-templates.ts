@@ -8,7 +8,7 @@ import { placedNodes } from '../../shared/definition/node-paths.js';
 function sharedColumns(nodes: readonly FlowNode[]): string[] {
   const columns = ['start', 'resubmit'];
   for (const { node } of placedNodes(nodes))
-    if (node.type !== 'branch') columns.push(node.key);
+    if (['approve', 'handle', 'cc'].includes(node.type)) columns.push(node.key);
   return columns;
 }
 

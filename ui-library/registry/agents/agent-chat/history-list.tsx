@@ -57,18 +57,12 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
 import { useChatTranslation } from './chat-i18n.js';
 import { LoadError, Pulse } from './chat-ui.js';
+import { ConversationFilters } from './conversation-filters.js';
 import { replaceable } from '@nocobase/app-plugin-agents/client/chat';
 import { HISTORY_GROUPS, historyGroup } from './history-groups.js';
 
@@ -140,6 +134,30 @@ export function HistoryList({
     { value: PANEL_SOURCE, label: t('chat.sources.panel') },
     ...sources.map((source) => ({ value: source.key, label: source.label })),
   ];
+  const listFilters = [
+    ...(byAgent
+      ? [
+          {
+            key: 'agent',
+            label: t('chat.history.agent'),
+            value: agentId,
+            items: agentItems,
+            onChange: setAgentId,
+          },
+        ]
+      : []),
+    ...(bySource
+      ? [
+          {
+            key: 'source',
+            label: t('chat.history.source'),
+            value: source,
+            items: sourceItems,
+            onChange: setSource,
+          },
+        ]
+      : []),
+  ];
   const filtered =
     Boolean(q) || agentId !== ALL || (bySource && source !== ALL);
 
@@ -151,68 +169,23 @@ export function HistoryList({
     >
       {header}
       <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3'>
-        <div className='relative'>
-          <SearchIcon
-            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            aria-hidden='true'
-          />
-          <Input
-            type='search'
-            value={text}
-            className='pl-8'
-            placeholder={t('chat.history.search')}
-            aria-label={t('chat.history.search')}
-            onChange={(event) => setText(event.target.value)}
-          />
-        </div>
-        {byAgent || bySource ? (
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            {byAgent ? (
-              <Select
-                items={agentItems}
-                value={agentId}
-                onValueChange={(next: string | null) => setAgentId(next ?? ALL)}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='max-w-48 min-w-0'
-                  aria-label={t('chat.history.agent')}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                  {agentItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-            {bySource ? (
-              <Select
-                items={sourceItems}
-                value={source}
-                onValueChange={(next: string | null) => setSource(next ?? ALL)}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='max-w-48 min-w-0'
-                  aria-label={t('chat.history.source')}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                  {sourceItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
+        <div className='flex items-center gap-2'>
+          <div className='relative min-w-0 flex-1'>
+            <SearchIcon
+              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+              aria-hidden='true'
+            />
+            <Input
+              type='search'
+              value={text}
+              className='pl-8'
+              placeholder={t('chat.history.search')}
+              aria-label={t('chat.history.search')}
+              onChange={(event) => setText(event.target.value)}
+            />
           </div>
-        ) : null}
+          <ConversationFilters filters={listFilters} />
+        </div>
         {pages.isError && !pages.data ? (
           <LoadError
             title={t('chat.history.loadFailed')}
@@ -351,10 +324,8 @@ export function DefaultConversationListItem({
     <li
       className={cn(
         'group flex min-w-0 items-center gap-1 rounded-md pr-1',
-        // The navigation's own colors for the current and the hovered item.
-        active
-          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
-          : 'hover:bg-sidebar-accent',
+        // A tint, so the current title keeps the text's own color.
+        active ? 'bg-primary/10' : 'hover:bg-sidebar-accent',
       )}
       data-conversation={item.id}
     >

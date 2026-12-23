@@ -27,12 +27,14 @@ const pages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
     panel: 'Member action',
   },
   routeOverlay: {
     close: 'Close',
   },
   common: {
+    refresh: 'Refresh',
     save: 'Save',
     cancel: 'Cancel',
     confirm: 'Confirm',
@@ -152,11 +154,11 @@ const pages = {
     choose: 'Choose where they go…',
     targetOf: 'Where {{name}} goes',
     thisDepartment: 'The department being deleted',
-    leave: 'Leave the organization',
+    leave: 'Remove from this department only',
     noMembers: 'There are no members in this department',
     loadMore: 'Load more ({{shown}} of {{total}})',
     moveHint:
-      'People keep their job titles. Heads become regular members in the new department.',
+      'People who already have a job title in the new department keep that one; otherwise their current job title carries over. Head status does not carry over, but anyone who already heads the new department stays its head.',
     records: 'Existing records',
     transfer: 'Transfer to another department',
     archive: 'Archive as read-only',

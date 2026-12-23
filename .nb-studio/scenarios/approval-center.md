@@ -141,12 +141,27 @@ function: Approval requests and tasks
   {
     "key": "approvals.withdraw",
     "title": "An applicant withdraws a pending request",
-    "expected": "The request is withdrawn and the reviewer no longer has a pending task."
+    "expected": "The reviewer no longer has a pending task. The applicant sees the request as Withdrawn, to revise, with the form open for editing and Resubmit and Cancel request available. The applicant gets no notification of their own withdrawal."
+  },
+  {
+    "key": "approvals.withdraw-and-resubmit",
+    "title": "An applicant changes a withdrawn request and resubmits it",
+    "expected": "The same request, with its number unchanged, starts a new round at the first step with the new values, and Activity keeps the withdrawn round."
+  },
+  {
+    "key": "approvals.withdraw-race",
+    "title": "A reviewer decides on a request the applicant has just withdrawn",
+    "expected": "Only the first action takes effect. The reviewer is told that the approval changed and sees its current state."
+  },
+  {
+    "key": "approvals.to-revise",
+    "title": "An applicant finds requests waiting for their changes",
+    "expected": "Waiting for me lists withdrawn and returned requests under To revise, above approval tasks, and its badge counts them. Opening one shows its editable form. It leaves the list once the request is resubmitted, canceled or terminated."
   },
   {
     "key": "approvals.cancel-returned",
-    "title": "An applicant cancels a returned request",
-    "expected": "The canceled request is closed and no longer offers resubmission."
+    "title": "An applicant cancels a withdrawn or returned request",
+    "expected": "The confirmation says the request cannot be restored. Afterwards the request is Canceled and offers neither editing nor resubmission."
   },
   {
     "key": "approvals.handle",

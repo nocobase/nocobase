@@ -5,6 +5,11 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { MailDataList } from '../../components/mail-data-list.js';
 import { MailSelect } from '../../components/mail-select.js';
 import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../../components/use-is-phone.js';
+import {
   MailStatusBadge,
   type MailStatusTone,
 } from '../../components/mail-status-badge.js';
@@ -140,89 +145,183 @@ export function AccountsTab({
       count: statusCounts[value] ?? 0,
     })),
   ];
+  const isPhone = useIsPhone();
+  const filterCount = (status ? 1 : 0) + (provider ? 1 : 0);
+  const providerOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.allProviders', {
+        defaultValue: 'All Providers',
+      }),
+    },
+    ...providers.map((item) => ({
+      value: item.name,
+      label: mailProviderLabel(item, providerTitle(item), t),
+    })),
+  ];
   return (
     <div className='space-y-4'>
-      {/* Only "All" and no chosen status: there is nothing to choose, so the row is left out. A chosen status stays
-          listed, even at 0, so it can be cleared. */}
-      {statusOptions.length > 1 ? (
-        <StatusFilter
-          label={t('pages.settings.accounts.status', {
-            defaultValue: 'Status',
-          })}
-          onChange={setStatus}
-          options={statusOptions}
-          value={status}
-        />
-      ) : null}
-      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='sm:w-72'>
-          <InputGroupAddon>
-            <Search aria-hidden='true' />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t('pages.settings.accounts.search', {
-              defaultValue: 'Member or address',
-            })}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('pages.settings.accounts.search', {
-              defaultValue: 'Member or address',
-            })}
-            value={query}
-          />
-          {query ? (
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton
-                aria-label={t('pages.settings.clearSearch', {
-                  defaultValue: 'Clear search',
-                })}
-                onClick={() => setQuery('')}
-                size='icon-xs'
-              >
-                <X aria-hidden='true' />
-              </InputGroupButton>
+      {isPhone ? (
+        <div className='flex items-center gap-2'>
+          <InputGroup className='min-w-0 flex-1'>
+            <InputGroupAddon>
+              <Search aria-hidden='true' />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-        <MailSelect
-          aria-label={t('pages.settings.accounts.provider', {
-            defaultValue: 'Provider',
-          })}
-          className='sm:w-60'
-          emptyText={t('pages.settings.noMatches', {
-            defaultValue: 'No matches',
-          })}
-          onValueChange={setProvider}
-          options={[
-            {
-              value: '',
-              label: t('pages.settings.accounts.allProviders', {
-                defaultValue: 'All Providers',
-              }),
-            },
-            ...providers.map((item) => ({
-              value: item.name,
-              label: mailProviderLabel(item, providerTitle(item)),
-            })),
-          ]}
-          searchable
-          value={provider}
-        />
-        {filtered ? (
-          <Button
-            onClick={() => {
+            <InputGroupInput
+              aria-label={t('pages.settings.accounts.search', {
+                defaultValue: 'Member or address',
+              })}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('pages.settings.accounts.search', {
+                defaultValue: 'Member or address',
+              })}
+              value={query}
+            />
+            {query ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  aria-label={t('pages.settings.clearSearch', {
+                    defaultValue: 'Clear search',
+                  })}
+                  onClick={() => setQuery('')}
+                  size='icon-xs'
+                >
+                  <X aria-hidden='true' />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+          <MobileFilterSheet
+            title={t('workspace.filter', { defaultValue: 'Filter' })}
+            count={filterCount}
+            clearLabel={t('pages.settings.clearFilters', {
+              defaultValue: 'Clear filters',
+            })}
+            onClear={() => {
               setStatus('');
               setProvider('');
               setQuery('');
               setSearch('');
             }}
-            variant='ghost'
           >
-            {t('pages.settings.clearFilters', {
-              defaultValue: 'Clear filters',
-            })}
-          </Button>
-        ) : null}
-      </div>
+            {statusOptions.length > 1 ? (
+              <MobileFilterField
+                label={t('pages.settings.accounts.status', {
+                  defaultValue: 'Status',
+                })}
+              >
+                <MailSelect
+                  aria-label={t('pages.settings.accounts.status', {
+                    defaultValue: 'Status',
+                  })}
+                  className='w-full'
+                  onValueChange={setStatus}
+                  options={statusOptions.map((option) => ({
+                    value: option.value,
+                    label:
+                      option.count !== undefined
+                        ? `${option.label} (${option.count})`
+                        : option.label,
+                  }))}
+                  value={status}
+                />
+              </MobileFilterField>
+            ) : null}
+            <MobileFilterField
+              label={t('pages.settings.accounts.provider', {
+                defaultValue: 'Provider',
+              })}
+            >
+              <MailSelect
+                aria-label={t('pages.settings.accounts.provider', {
+                  defaultValue: 'Provider',
+                })}
+                className='w-full'
+                emptyText={t('pages.settings.noMatches', {
+                  defaultValue: 'No matches',
+                })}
+                onValueChange={setProvider}
+                options={providerOptions}
+                searchable
+                value={provider}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+      ) : (
+        <>
+          {/* Only "All" and no chosen status: there is nothing to choose, so the row is left out. A chosen status stays
+              listed, even at 0, so it can be cleared. */}
+          {statusOptions.length > 1 ? (
+            <StatusFilter
+              label={t('pages.settings.accounts.status', {
+                defaultValue: 'Status',
+              })}
+              onChange={setStatus}
+              options={statusOptions}
+              value={status}
+            />
+          ) : null}
+          <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+            <InputGroup className='sm:w-72'>
+              <InputGroupAddon>
+                <Search aria-hidden='true' />
+              </InputGroupAddon>
+              <InputGroupInput
+                aria-label={t('pages.settings.accounts.search', {
+                  defaultValue: 'Member or address',
+                })}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('pages.settings.accounts.search', {
+                  defaultValue: 'Member or address',
+                })}
+                value={query}
+              />
+              {query ? (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton
+                    aria-label={t('pages.settings.clearSearch', {
+                      defaultValue: 'Clear search',
+                    })}
+                    onClick={() => setQuery('')}
+                    size='icon-xs'
+                  >
+                    <X aria-hidden='true' />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+            <MailSelect
+              aria-label={t('pages.settings.accounts.provider', {
+                defaultValue: 'Provider',
+              })}
+              className='sm:w-60'
+              emptyText={t('pages.settings.noMatches', {
+                defaultValue: 'No matches',
+              })}
+              onValueChange={setProvider}
+              options={providerOptions}
+              searchable
+              value={provider}
+            />
+            {filtered ? (
+              <Button
+                onClick={() => {
+                  setStatus('');
+                  setProvider('');
+                  setQuery('');
+                  setSearch('');
+                }}
+                variant='ghost'
+              >
+                {t('pages.settings.clearFilters', {
+                  defaultValue: 'Clear filters',
+                })}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      )}
       {accounts.error ? (
         <TabError message={accounts.error} onRetry={accounts.reload} />
       ) : null}
@@ -257,6 +356,7 @@ export function AccountsTab({
                   type: account.provider.type,
                   label: configured?.label,
                 }),
+                t,
               );
             },
           },

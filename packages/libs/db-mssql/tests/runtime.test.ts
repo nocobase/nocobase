@@ -20,6 +20,20 @@ function createRuntime() {
 }
 
 describe('mssql runtime strategy', () => {
+  it('renders restricted updates as NO ACTION in foreign key DDL', () => {
+    const { client, runtime } = createRuntime();
+    const sql = client.schema
+      .alterTable('children', (table) => {
+        const foreign = table.foreign('parentId').references('parents.id');
+        runtime.schema!.configureForeignKey!({
+          foreign,
+          constraint: { type: 'foreignKey', onUpdate: 'restrict' } as never,
+        });
+      })
+      .toQuery();
+    expect(sql).toMatch(/on update NO ACTION/i);
+  });
+
   it('compiles SQL Server aggregate, schema and predicate behavior', () => {
     const { client, runtime } = createRuntime();
     const aggregate = runtime.numeric!.aggregateSql!({

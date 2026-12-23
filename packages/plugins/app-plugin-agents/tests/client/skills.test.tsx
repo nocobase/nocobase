@@ -203,6 +203,15 @@ describe('skill pages', () => {
     );
   });
 
+  it('keeps the create actions in the header while there is no skill', async () => {
+    api.routes['agents/skills'] = () => [];
+    renderPage(<SkillsPage />);
+    expect(await screen.findByText('skills.emptyTitle')).toBeInTheDocument();
+    const create = screen.getAllByRole('button', { name: 'skills.new' });
+    expect(create).toHaveLength(1);
+    expect(create[0]!.closest('[data-slot="empty"]')).toBeNull();
+  });
+
   it('lists skills with links, compatibility and version', async () => {
     renderPage(<SkillsPage />);
     const row = await screen.findByTestId('skill-s1');
@@ -214,6 +223,147 @@ describe('skill pages', () => {
     expect(
       within(row).getByText('skills.compatibility(value=Needs git)'),
     ).toBeInTheDocument();
+  });
+
+  describe('a skill the application ships', () => {
+    const hash = 'e'.repeat(64);
+    const shipped = {
+      app: { id: 'acme', name: 'Acme' },
+      version: '1.0.0',
+      modified: true,
+      update: { version: '1.1.0', hash },
+    };
+    beforeEach(() => {
+      current = { ...current, shipped };
+      api.routes['agents/skills'] = () => [current];
+      api.routes['agents/skills/s1/shippedUpdate'] = () => ({
+        app: shipped.app,
+        version: '1.1.0',
+        hash,
+        name: 'pr-etiquette',
+        description: 'When to use it',
+        content: CONTENT.replace('small', 'tiny'),
+        files: current.files,
+      });
+      const decided = (update: Partial<typeof shipped>) => () =>
+        (current = {
+          ...current,
+          shipped: { ...shipped, update: null, ...update },
+        });
+      api.routes['POST agents/skills/s1/applyShippedUpdate'] = decided({
+        version: '1.1.0',
+        modified: false,
+      });
+      api.routes['POST agents/skills/s1/dismissShippedUpdate'] = decided({});
+    });
+
+    it('is tagged in the list, with its newer version', async () => {
+      renderPage(<SkillsPage />);
+      const row = await screen.findByTestId('skill-s1');
+      expect(within(row).getByText('skills.shipped.tag')).toBeInTheDocument();
+      expect(
+        within(row).getByText('skills.shipped.available'),
+      ).toBeInTheDocument();
+    });
+
+    it('is updated after comparing the two versions', async () => {
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.compare' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByText(/tiny/u)).toBeInTheDocument();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: /skills.shipped.update/u }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('skill-shipped-update')).toBeNull(),
+      );
+      expect(
+        callsTo('POST', 'agents/skills/s1/applyShippedUpdate')[0]?.json,
+      ).toEqual({ hash, expectedRevision: 2 });
+    });
+
+    it('is kept as it is, which withdraws the offer', async () => {
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.keep' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('skill-shipped-update')).toBeNull(),
+      );
+      expect(
+        callsTo('POST', 'agents/skills/s1/dismissShippedUpdate')[0]?.json,
+      ).toEqual({ hash });
+    });
+
+    it('says what to do when another skill has the name the update restores', async () => {
+      api.routes['POST agents/skills/s1/applyShippedUpdate'] = () => {
+        throw new FakeApiError(400, 'INVALID_REQUEST', {
+          error: {
+            metadata: {
+              problems: [{ field: 'name', reason: 'taken', message: 'Taken.' }],
+            },
+          },
+        });
+      };
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.compare' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText(/tiny/u);
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: /skills.shipped.update/u }),
+      );
+      expect(
+        await within(dialog).findByText(
+          'skills.shipped.nameTaken(name=pr-etiquette)',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('titles and keeps what is being compared, when a release changed the offer meanwhile', async () => {
+      const newer = 'f'.repeat(64);
+      const offered = api.routes['agents/skills/s1/shippedUpdate'];
+      api.routes['agents/skills/s1/shippedUpdate'] = (request) => ({
+        ...(offered(request) as object),
+        version: '1.2.0',
+        hash: newer,
+      });
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'skills.shipped.compare' }),
+      );
+      const dialog = await screen.findByRole('dialog', {
+        name: /compareTitle.*1\.2\.0/u,
+      });
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'skills.shipped.keep' }),
+      );
+      await waitFor(() =>
+        expect(
+          callsTo('POST', 'agents/skills/s1/dismissShippedUpdate')[0]?.json,
+        ).toEqual({ hash: newer }),
+      );
+    });
+
+    it('offers no version to keep once the shipped one is restored', async () => {
+      current = { ...current, shipped: { ...shipped, modified: false } };
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      const offer = await screen.findByTestId('skill-shipped-update');
+      expect(offer).toHaveTextContent('skills.shipped.offerRestored');
+      expect(
+        within(offer).queryByRole('button', { name: 'skills.shipped.keep' }),
+      ).toBeNull();
+    });
+
+    it('offers nothing to someone who may not edit it', async () => {
+      current = { ...current, canEdit: false };
+      renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+      expect(await screen.findByText('skills.shipped.tag')).toBeInTheDocument();
+      expect(screen.queryByTestId('skill-shipped-update')).toBeNull();
+    });
   });
 
   it('shows a skill as a tree of files beside the one selected', async () => {
@@ -619,6 +769,21 @@ describe('skill pages', () => {
     });
     expect(await screen.findByText('elsewhere')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/skills/s9');
+  });
+
+  it('keeps the draft and says above it why creating failed', async () => {
+    api.routes['POST agents/skills'] = () => {
+      throw new FakeApiError(500);
+    };
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    const source = await screen.findByLabelText('skills.content');
+    const draft = `${(source as HTMLTextAreaElement).value}\nMine`;
+    fireEvent.change(source, { target: { value: draft } });
+    fireEvent.click(screen.getByRole('button', { name: 'common.create' }));
+    expect(await screen.findByTestId('skill-create-failed')).toHaveTextContent(
+      'common.requestFailed',
+    );
+    expect(screen.getByLabelText('skills.content')).toHaveValue(draft);
   });
 
   it('creates and links relative to where the library is mounted, such as System settings', async () => {

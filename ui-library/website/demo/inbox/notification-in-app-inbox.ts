@@ -30,6 +30,7 @@ export const inboxKeys: typeof Inbox.inboxKeys = {
   items: ['notificationInApp', 'inbox', 'items'],
   unread: ['notificationInApp', 'inbox', 'unread'],
   unreadByCategory: ['notificationInApp', 'inbox', 'unread-by-category'],
+  mark: ['notificationInApp', 'inbox', 'mark'],
   page: (pageSize, filters) => [
     'notificationInApp',
     'inbox',
@@ -102,6 +103,7 @@ export function useInboxActions(): Inbox.InboxActions {
   const settle = (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: inboxKeys.all });
   const mark = useMutation({
+    mutationKey: inboxKeys.mark,
     mutationFn: async ({
       id,
       action,

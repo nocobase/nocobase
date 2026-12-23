@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-demo-mode",
   "displayName": "Demo Mode",
   "description": "Enables isolated demo deployments with application-owned repeatable datasets, visitor accounts, request-scoped write protection, scheduled resets and optional simulated models for agents.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,35 @@
     "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "Demo mode",
-      "zh-CN": "演示模式"
+      "zh-CN": "演示模式",
+      "zh-TW": "示範模式",
+      "ja-JP": "デモモード",
+      "ko-KR": "데모 모드",
+      "ru-RU": "Деморежим",
+      "de-DE": "Demomodus",
+      "es-ES": "Modo de demostración",
+      "fr-FR": "Mode démo",
+      "pt-BR": "Modo de demonstração",
+      "id-ID": "Mode demo",
+      "vi-VN": "Chế độ demo"
     },
     "description": {
       "en-US": "Sample data and a guided demo of the application",
-      "zh-CN": "示例数据和应用演示"
+      "zh-CN": "示例数据和应用演示",
+      "zh-TW": "範例資料和應用程式示範",
+      "ja-JP": "アプリケーションのサンプルデータとデモ",
+      "ko-KR": "애플리케이션의 샘플 데이터와 데모",
+      "ru-RU": "Демонстрационные данные и знакомство с приложением",
+      "de-DE": "Beispieldaten und eine geführte Demo der Anwendung",
+      "es-ES": "Datos de ejemplo y una demostración guiada de la aplicación",
+      "fr-FR": "Données d’exemple et démonstration guidée de l’application",
+      "pt-BR": "Dados de exemplo e uma demonstração guiada do aplicativo",
+      "id-ID": "Data contoh dan demo terpandu aplikasi",
+      "vi-VN": "Dữ liệu mẫu và phần giới thiệu ứng dụng"
+    },
+    "appConfig": {
+      "namespace": "demoMode",
+      "configFile": "server/config/demo-mode.ts"
     },
     "ejectable": {
       "client": {
@@ -140,6 +164,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "README.md",
     "skills",
     "!dist/client/**/*.js",
@@ -243,7 +268,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/tsconfig.json && tsc -p tsconfig.templates.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

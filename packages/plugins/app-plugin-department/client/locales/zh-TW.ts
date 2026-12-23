@@ -1,29 +1,8 @@
+import directory from '../../shared/directory-locales/zh-TW.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const zhTW: DepartmentClientResource = {
-  Departments: '部門',
-  Read: '檢視',
-  Manage: '管理',
-  recordAccess: {
-    myDepartment: '本部門',
-    myDepartmentHint: '所屬部門為本人任職的任一部門的記錄。',
-    myDepartmentAndBelow: '本部門及下級部門',
-    myDepartmentAndBelowHint:
-      '所屬部門為本人任職的任一部門或其下級部門的記錄。',
-  },
-  userScopes: {
-    members: '部門成員',
-    leaders: '部門負責人',
-    subjectLeaders: '參照人主要部門的負責人',
-    subjectSuperiors: '參照人的上級',
-  },
-  choose: '選擇部門',
-  noDepartmentOptions: '找不到部門',
-  missing: '部門不存在（{{id}}）',
-  loadError: '無法載入部門。',
-  below: '包含下級部門',
-  level: '層級',
-  direct: '優先使用直屬上級',
+  ...directory,
   navigation: {
     department: '部門管理',
   },
@@ -39,7 +18,7 @@ const zhTW: DepartmentClientResource = {
   },
   access: {
     deniedTitle: '沒有權限',
-    denied: '你沒有查看部門的權限，請聯系管理員開通。',
+    denied: '您沒有檢視部門的權限，請聯絡管理員開啟權限。',
   },
   notFound: {
     title: '頁面不存在',
@@ -48,12 +27,14 @@ const zhTW: DepartmentClientResource = {
   },
   actions: {
     close: '關閉',
+    done: '完成',
     panel: '成員操作',
   },
   routeOverlay: {
     close: '關閉',
   },
   common: {
+    refresh: '重新整理',
     save: '儲存',
     cancel: '取消',
     confirm: '確定',
@@ -167,10 +148,11 @@ const zhTW: DepartmentClientResource = {
     choose: '選擇去向…',
     targetOf: '{{name}} 的去向',
     thisDepartment: '即將刪除的部門',
-    leave: '離開組織',
+    leave: '僅移出本部門',
     noMembers: '部門裡沒有成員',
     loadMore: '加載更多（{{shown}}/{{total}}）',
-    moveHint: '調到別的部門時職位跟著帶過去；負責人到了新部門是普通成員。',
+    moveHint:
+      '成員在新部門已有職位的，保留該職位；沒有的，沿用目前職位。負責人身分不會帶過去，但本來就是新部門負責人的不受影響。',
     records: '歷史單據去向',
     transfer: '劃歸其他部門',
     archive: '封存只讀',
@@ -280,7 +262,7 @@ const zhTW: DepartmentClientResource = {
     noMatches: '沒有匹配的職位',
     clearFilters: '清除條件',
     createInline: '新建職位「{{name}}」',
-    existingChosen: '「{{name}}」已存在，已為你選中',
+    existingChosen: '「{{name}}」已存在，已為您選中',
   },
   validation: {
     nameRequired: '請輸入名稱',
@@ -306,7 +288,7 @@ const zhTW: DepartmentClientResource = {
     LOCK_TIMEOUT: '其他人正在修改部門，請稍後重試',
     REFERENCED_RESOURCE_NOT_FOUND: '這次修改引用的內容已不存在，請刷新後重試',
     sessionEnded: '登錄已失效，請重新登錄',
-    denied: '你沒有權限執行此操作',
+    denied: '您沒有權限執行此操作',
     notFound: '該內容已不存在',
     conflict: '內容已被修改，請刷新後重試',
     invalid: '請求無效',
@@ -341,7 +323,7 @@ const zhTW: DepartmentClientResource = {
     alreadyIn: '已在該部門',
     disabled: '已停用',
     noDepartment: '未加入部門',
-    forbidden: '你沒有檢視人員的權限。',
+    forbidden: '您沒有檢視人員的權限。',
     departmentGone: '該部門已無法使用，已改為顯示全部人員。',
     loadMore: '載入更多',
     noMatch: '沒有符合的人員',

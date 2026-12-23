@@ -21,6 +21,11 @@ import {
   AgLoadError,
 } from '../../components/ag-states.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import { cn } from 'cn';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -39,9 +44,11 @@ import {
 } from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useSetting } from '../../hooks/use-access.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
 import { AddAgent } from './add-agent.js';
 import { AgentRowMenu } from './agent-row-menu.js';
+import { PROVIDER_DEFAULT_EFFORT } from './agent-settings.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
   kindOf,
@@ -56,6 +63,9 @@ import { useTeamDefaultAgentId } from './team-default-state.js';
 import type { PageLayoutComponent, PageLayoutProps } from '../page-layout.js';
 
 const NAMESPACE = '@nocobase/app-plugin-agents';
+
+const PHONE_ICON =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 
 /** For a copy of the page from before it passed a layout: the actions above the list. */
 function InlineLayout({ actions, children }: PageLayoutProps): ReactElement {
@@ -86,6 +96,7 @@ export function RunnerAgentsSection({
   const { t } = useTranslation(NAMESPACE);
   const api = useAgentsApi();
   const navigate = useNavigate();
+  const isPhone = useIsPhone();
   const canManage = useSetting('agents.agents', 'manage');
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
   const [kind, setKind] = useState<KindFilter>('all');
@@ -101,6 +112,7 @@ export function RunnerAgentsSection({
   useQuotaExpiry(agents.data ?? []);
   const teamDefaultId = useTeamDefaultAgentId() ?? null;
   const needle = query.trim().toLowerCase();
+  const filterCount = (kind !== 'all' ? 1 : 0) + (shown !== 'enabled' ? 1 : 0);
   const filtered = needle !== '' || kind !== 'all';
   const visible = (agents.data ?? []).filter(
     (agent) =>
@@ -112,18 +124,119 @@ export function RunnerAgentsSection({
           .toLowerCase()
           .includes(needle)),
   );
-  const addButton = canManage ? (
-    <Button onClick={() => setAdding(true)} data-testid='agents-available-open'>
-      <PlusIcon data-icon='inline-start' />
-      {t('agents.available.open')}
-    </Button>
-  ) : null;
+  const addButton = (compact = false) =>
+    canManage ? (
+      <Button
+        className={compact ? PHONE_ICON : undefined}
+        aria-label={compact ? t('agents.available.open') : undefined}
+        onClick={() => setAdding(true)}
+        data-testid='agents-available-open'
+      >
+        <PlusIcon data-icon='inline-start' />
+        <span className={compact ? 'max-sm:sr-only' : undefined}>
+          {t('agents.available.open')}
+        </span>
+      </Button>
+    ) : null;
   const empty = agents.data?.length === 0;
   return (
-    <Layout actions={empty ? null : addButton}>
+    <Layout
+      actions={
+        <>
+          {empty ? null : addButton(true)}
+          <RefreshButton
+            refreshing={agents.isFetching}
+            onRefresh={() => agents.refetch()}
+          />
+        </>
+      }
+    >
       <section className='min-w-0 space-y-3' aria-label={t('agents.title')}>
         {agents.data && !empty ? <TeamDefaultBar agents={agents.data} /> : null}
-        {empty ? null : (
+        {empty ? null : isPhone ? (
+          <div className='flex items-center gap-2'>
+            <InputGroup className='h-9 min-w-0 flex-1'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('agents.search')}
+                aria-label={t('agents.search')}
+                data-testid='agents-search'
+              />
+            </InputGroup>
+            <MobileFilterSheet
+              title={t('common.filters')}
+              count={filterCount}
+              clearLabel={t('agents.clearFilters')}
+              onClear={() => {
+                setKind('all');
+                setShown('enabled');
+              }}
+            >
+              <MobileFilterField label={t('agents.kinds.filterLabel')}>
+                <Tabs
+                  value={kind}
+                  onValueChange={(value) =>
+                    setKind(
+                      value === 'chat'
+                        ? 'chat'
+                        : value === 'coding'
+                          ? 'coding'
+                          : 'all',
+                    )
+                  }
+                >
+                  <TabsList
+                    className='w-full'
+                    aria-label={t('agents.kinds.filterLabel')}
+                  >
+                    {(['all', 'chat', 'coding'] as const).map((value) => (
+                      <TabsTrigger
+                        key={value}
+                        value={value}
+                        className='flex-1'
+                        data-testid={`agents-kind-${value}`}
+                      >
+                        {t(`agents.kinds.${value}`)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              </MobileFilterField>
+              <MobileFilterField label={t('agents.filterLabel')}>
+                <Tabs
+                  value={shown}
+                  onValueChange={(value) =>
+                    setShown(value === 'disabled' ? 'disabled' : 'enabled')
+                  }
+                >
+                  <TabsList
+                    className='w-full'
+                    aria-label={t('agents.filterLabel')}
+                  >
+                    <TabsTrigger
+                      value='enabled'
+                      className='flex-1'
+                      data-testid='agents-filter-enabled'
+                    >
+                      {t('agents.filters.enabledOnly')}
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value='disabled'
+                      className='flex-1'
+                      data-testid='agents-filter-disabled'
+                    >
+                      {t('agents.filters.disabled')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </MobileFilterField>
+            </MobileFilterSheet>
+          </div>
+        ) : (
           <div className='flex flex-wrap items-center gap-2'>
             <InputGroup className='h-9 w-full sm:w-64'>
               <InputGroupAddon>
@@ -203,7 +316,7 @@ export function RunnerAgentsSection({
                 ? t('agents.emptyDescription')
                 : t('agents.emptyReadOnly')
             }
-            action={addButton}
+            action={addButton(false)}
           />
         ) : visible.length === 0 ? (
           <div
@@ -292,7 +405,7 @@ function AgentTable({
 function useEffortLabel(): (agent: AgentView) => string {
   const { t } = useTranslation(NAMESPACE);
   return (agent) =>
-    agent.effort
+    agent.effort && agent.effort !== PROVIDER_DEFAULT_EFFORT
       ? t(`agents.effort.${agent.effort}`, { defaultValue: agent.effort })
       : agent.chat
         ? t('agents.effortModelDefault')

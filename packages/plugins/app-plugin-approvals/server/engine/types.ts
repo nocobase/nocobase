@@ -183,6 +183,12 @@ export type Conclusion = 'approve' | 'reject' | 'return';
  * the operation's transaction opens, from stores outside it (the authorization plugin, the users collection); reading
  * them inside would wait on a second connection, which a one-connection SQLite pool never gives.
  */
+/** The steps by which one condition of a node found its people, as the `resolve` event keeps them. */
+export interface AssigneeTrace {
+  readonly condition: number;
+  readonly steps: readonly import('@nocobase/app-plugin-users/server/tokens').UserScopeTraceStep[];
+  readonly userIds: readonly string[];
+}
 export interface PlanItem {
   condition: import('../../shared/user-scope.js').UserScopeCondition;
   needs?: import('@nocobase/app-plugin-users/server/tokens').UserScopeNeeds;
@@ -241,7 +247,8 @@ export interface PathStep {
   };
   readonly nodeKey: string;
   readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
+  readonly type: string;
+  readonly description?: string;
   /** User ids, in the order tasks would be created. */
   readonly assignees: readonly string[];
   /** What happens when nobody is found. */

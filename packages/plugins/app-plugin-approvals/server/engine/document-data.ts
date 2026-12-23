@@ -19,10 +19,10 @@ import {
   storedDocumentValues,
 } from '../documents/fields.js';
 import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
-import { activePeople } from './people.js';
+import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
-import { type PeopleSnapshot, type PlanItem } from './types.js';
+import { type WorkNode, type PeopleSnapshot, type PlanItem } from './types.js';
 import type { EngineContext } from './context.js';
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
@@ -214,8 +214,12 @@ export class DocumentData {
     model: FlowModel,
     initiatorId: string,
     extra: readonly string[],
+    only?: WorkNode,
+    db?: DatabaseConnection,
   ): Promise<PeopleSnapshot> {
-    const { people } = this.ctx.options;
+    const people = db
+      ? peopleOnConnection(this.ctx.options.people, db)
+      : this.ctx.options.people;
     const users = new Set([initiatorId, ...extra]);
     const setting = unprovidedSetting(model, this.ctx.options.extensions);
     if (setting)
@@ -224,8 +228,8 @@ export class DocumentData {
     const scopes = new Map<string, readonly string[]>();
     const cache = new Map<string, readonly string[]>();
     const enabled = new Set<string>();
-    for (const { node } of model.places.values()) {
-      if (node.type === 'branch') continue;
+    for (const { node } of only ? [{ node: only }] : model.places.values()) {
+      if (node.type === 'branch' || node.type === 'plugin') continue;
       const ids = new Set<string>();
       const plan: PlanItem[] = [];
       const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
@@ -292,6 +296,7 @@ export class DocumentData {
             resolver.params.parse(condition.params),
             {
               people,
+              ...(db ? { db } : {}),
               nodeKey: node.key,
               initiatorId,
               scope: node.type === 'cc' ? [] : (node.scope ?? []),
@@ -335,22 +340,45 @@ export class DocumentData {
   // Checks.
 
   /** The model a new document of `key` starts on, when `userId` may start it (api.md section 2.3). */
-  public async startable(key: string, userId: string): Promise<FlowModel> {
+  public async startable(
+    key: string,
+    userId: string,
+    plugin?: import('../node-types.js').PluginStart,
+  ): Promise<FlowModel> {
     const db = this.ctx.options.database.connection();
     const settings = await db
       .repository<{ key: string; enabled: boolean }>(COLLECTIONS.settings)
       .findOne({ filter: { key } });
     const model =
-      settings?.enabled === true
+      plugin?.skipEnabled || settings?.enabled === true
         ? await this.ctx.options.definitions.versionFor(key, userId)
         : undefined;
+    if (!model && plugin && (plugin.skipEnabled || settings?.enabled))
+      fail(
+        'NO_CURRENT_VERSION',
+        'This approval requires a validated current version.',
+        { key },
+      );
     if (!model)
       fail(
         'APPROVAL_DISABLED',
         `Approval "${key}" is disabled or has no current version.`,
         { key },
       );
-    if (!(await this.isInitiator(model, userId)))
+    for (const { node } of model.places.values())
+      if (
+        node.type === 'plugin' &&
+        !this.ctx.options.extensions?.nodeTypes.has(node.pluginType)
+      )
+        fail(
+          'FEATURE_UNAVAILABLE',
+          'Missing approval node type: ' + node.pluginType,
+        );
+    if (
+      !(plugin?.skipInitiator
+        ? await this.ctx.options.people.isActive(userId)
+        : await this.isInitiator(model, userId))
+    )
       fail('NOT_INITIATOR', `You cannot start approval "${key}".`, { key });
     return model;
   }

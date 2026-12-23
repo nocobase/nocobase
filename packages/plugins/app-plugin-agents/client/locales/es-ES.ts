@@ -1,10 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
-import panelEnUS from './panel.en-US.js';
-import { withPluralForms } from './plural-forms.js';
 
 const esES: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir la configuración de agentes',
@@ -29,7 +25,7 @@ const esES: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Seguir al usuario actual (solo acciones de negocio)',
         description:
-          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y acciones solo para personas). Los nuevos módulos funcionan automáticamente.',
+          'Sigue dinámicamente los permisos de negocio del usuario activo (excluye la configuración del sistema y las acciones de alto riesgo). Los nuevos módulos de negocio funcionan automáticamente.',
       },
       custom: {
         title: 'Ámbito personalizado',
@@ -72,11 +68,13 @@ const esES: LocaleResource<typeof enUS> = {
     back: 'Volver',
     cancel: 'Cancelar',
     close: 'Cerrar',
+    done: 'Listo',
     delete: 'Eliminar',
     edit: 'Editar',
     save: 'Guardar',
   },
   common: {
+    filters: 'Filtros',
     refresh: 'Actualizar',
     cancel: 'Cancelar',
     copy: 'Copiar',
@@ -94,9 +92,7 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Reintentar',
     secretKept: 'Establecer: déjelo vacío para conservarlo',
   },
-  status: {
-    loading: 'Cargando',
-  },
+  status: { loading: 'Cargando' },
   unsavedChanges: {
     description: 'Lo que ingresó no ha sido enviado y se perderá.',
     discard: 'Descartar',
@@ -122,8 +118,44 @@ const esES: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Algunos valores no son válidos.',
     SECRETS_KEY_MISSING:
       'Las variables no se pueden guardar ni mostrar: el servidor no tiene clave secreta. Pídale a un administrador que configure secrets.keys en la configuración de la aplicación.',
+    details: {
+      AGENT_EXISTS: 'Este modelo ya tiene un agente.',
+      AGENT_CHAT_LIMITED:
+        'El agente predeterminado del equipo debe estar disponible para todos.',
+      AGENT_MANAGED: 'Esta acción no está disponible para este agente.',
+      CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent no está disponible.',
+      EFFORT_UNSUPPORTED:
+        'Este agente no admite el nivel de razonamiento elegido. Elige otro.',
+      MODEL_UNAVAILABLE: 'Este modelo no está disponible.',
+      NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
+      SERVICE_UNAVAILABLE:
+        'Este servicio de modelos no existe o está desactivado.',
+      NO_CHAT_MODEL: 'No hay ningún modelo de chat habilitado configurado.',
+      SKILL_ARCHIVE_INVALID: 'Este archivo no es un ZIP que se pueda leer.',
+      SKILL_FILE_MISSING:
+        'El archivo ZIP no tiene SKILL.md en su raíz ni en su única carpeta superior.',
+      SKILL_TOO_LARGE: 'La habilidad supera el tamaño total permitido.',
+      SKILL_TOO_MANY_FILES: 'La habilidad tiene demasiados archivos.',
+      tooLarge: 'Un archivo de la habilidad supera el tamaño permitido.',
+    },
     AGENT_TEAM_DEFAULT:
       'Este agente es el Agent predeterminado del equipo. Elige primero otro predeterminado arriba.',
+  },
+  modelChecks: {
+    timeout: 'se agotó el tiempo de espera',
+    unreachable: 'no se pudo conectar con el proveedor',
+    httpStatus: 'el proveedor respondió HTTP {{status}}',
+    noApiKey: 'el servicio no tiene clave de API',
+    baseUrlRequired: 'el proveedor necesita una URL base',
+    invalidModelList: 'la lista de modelos del proveedor no es JSON válido',
+    badResponse: 'no se pudo leer la respuesta del proveedor',
+    noVector: 'el modelo no devolvió ningún vector',
+    wrongDimensions:
+      'el modelo devolvió vectores de {{size}} dimensiones, no de {{dimensions}}',
+    providerUnavailable:
+      'el proveedor «{{provider}}» no está disponible: su plugin no está instalado o activado',
+    kindUnsupported: '{{provider}} no ofrece modelos de este tipo',
+    unexpected: 'motivo desconocido',
   },
   command: {
     copy: 'Comando de copia',
@@ -164,7 +196,7 @@ const esES: LocaleResource<typeof enUS> = {
       showDisabled: 'Mostrar deshabilitados',
       hideDisabled: 'Ocultar deshabilitados',
     },
-    filterLabel: 'Mostrar Agents',
+    filterLabel: 'Mostrar agentes',
     filters: {
       all: 'Todos {{count}}',
       enabled: 'Habilitado {{count}}',
@@ -172,15 +204,15 @@ const esES: LocaleResource<typeof enUS> = {
       disabled: 'Deshabilitada',
       enabledOnly: 'Habilitada',
     },
-    loadFailed: 'No se pudieron cargar los Agents',
+    loadFailed: 'No se pudieron cargar los agentes',
     loadMore: 'Cargar más',
-    emptyTitle: 'Aún no hay Agents',
+    emptyTitle: 'Aún no hay agentes',
     noneInFilter: 'Ningún Agent aquí.',
     columns: {
       agent: 'Agente',
       goodAt: 'Bueno en',
       where: 'Donde corre',
-      effort: 'Esfuerzo de razonamiento',
+      effort: 'Nivel de razonamiento',
       state: 'Estado',
       chatRoles: 'Quién puede chatear',
     },
@@ -206,6 +238,7 @@ const esES: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Valor predeterminado de la herramienta',
       off: 'Desactivado',
+      none: 'Desactivado',
       minimal: 'Mínimo',
       low: 'Bajo',
       medium: 'Medio',
@@ -216,16 +249,16 @@ const esES: LocaleResource<typeof enUS> = {
     },
     enable: {
       reportedBy_one:
-        'Reportado por el entorno de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
       reportedBy_other:
-        'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
       noRunnerNow:
         'Ningún entorno de ejecución que lo tenga está en línea ahora.',
       effortHint: 'El nivel con el que el agente realiza el trabajo.',
       personalOnly:
         'Solo lo tienen entornos personales: solo acepta trabajo que inician sus propietarios.',
       reportedBy_many:
-        'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
+        'Entornos en línea que lo notifican ({{count}}): {{names}}.',
     },
     edit: {
       title: 'Editar {{name}}',
@@ -309,7 +342,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     search: 'Buscar agentes',
     pageDescription:
-      'Un Chat Agent se conecta con la clave API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
+      'Un Chat Agent se conecta con la clave de API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos del usuario. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
     goodAtHint:
       'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
     unusable: {
@@ -333,7 +366,7 @@ const esES: LocaleResource<typeof enUS> = {
       service: 'Proveedor',
       tool: 'Herramienta de programación',
       keySet: 'Clave API configurada',
-      keyMissing: 'Sin clave API',
+      keyMissing: 'Sin clave de API',
       test: 'Probar conexión',
       testOk: 'La conexión funciona',
       testFailed: 'Error de conexión: {{message}}',
@@ -411,7 +444,7 @@ const esES: LocaleResource<typeof enUS> = {
         empty: 'Escribe un ID de modelo.',
         added: '{{title}} ya tiene este modelo, añadido como {{agent}}.',
         listed: '{{title}} ya tiene este modelo; está marcado en la lista.',
-        done: 'Se añadió {{id}} a {{title}} y se marcó.',
+        done: 'Se seleccionó {{id}} para {{title}}. Se añadirá al servicio cuando añadas el agente.',
         tag: 'Añadido por ID',
         remove: 'Quitar',
         onSubmit: 'Se une a los modelos de {{title}} con un agente al añadir',
@@ -421,10 +454,7 @@ const esES: LocaleResource<typeof enUS> = {
         addTo: '+ Añadir {{id}} a {{title}}',
         count: ' ({{n}} por ID)',
       },
-      unavailable: {
-        keyMissing: 'Sin clave API',
-        disabled: 'Desactivado',
-      },
+      unavailable: { keyMissing: 'Sin clave de API', disabled: 'Desactivado' },
       why: {
         keyMissing:
           'Falta la clave de API: conéctelo para añadir los modelos de abajo.',
@@ -445,7 +475,7 @@ const esES: LocaleResource<typeof enUS> = {
         stillUnavailable: '{{title}} todavía no se puede usar: {{reason}}.',
         askOwner:
           'Pida al propietario del entorno de ejecución que vuelva a detectar.',
-        keyPlaceholder: 'Pega la clave API de {{title}}',
+        keyPlaceholder: 'Pega la clave de API de {{title}}',
         saveKey: 'Guardar y conectar',
         connectFailed: 'Error de conexión: {{message}}. No se guardó nada.',
         enable: 'Activar',
@@ -469,6 +499,11 @@ const esES: LocaleResource<typeof enUS> = {
         'Aún no hay ningún servicio de modelos que puedas usar. Pide a un administrador que añada uno.',
       askAdminRuntime:
         'Aún no hay ningún entorno de ejecución que puedas usar. Pide a un administrador que añada uno.',
+      unreachable: {
+        title: 'No se pudo conectar con {{title}}',
+        hint: 'El servidor de la aplicación no recibió respuesta, así que la clave de API no se comprobó. Revisa la red o el proxy del servidor, o la Base URL, y vuelve a intentarlo. No se guardó nada.',
+        detail: 'Detalles: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Servicio de modelos {{title}} añadido mediante {{id}}, marcado abajo.',
@@ -478,12 +513,12 @@ const esES: LocaleResource<typeof enUS> = {
         byIdHint:
           'Se hace una pregunta corta al modelo con esta clave; no se guarda nada si no responde.',
         addedNoModels:
-          'Servicio de modelos {{title}} añadido: no se obtuvieron modelos. Añádelos por ID.',
+          'Servicio de modelos {{title}} añadido. No se encontraron modelos de chat. Añade uno por ID.',
         intro:
-          'Aún no hay servicios de modelos. Un Chat Agent responde a través de la API de un servicio de modelos: elige un proveedor y pega su clave API; sus modelos de chat aparecerán en esta lista en cuanto se conecte.',
+          'Aún no hay servicios de modelos. Un Chat Agent responde a través de la API de un servicio de modelos: elige un proveedor y pega su clave de API; sus modelos de chat aparecerán en esta lista en cuanto se conecte.',
         provider: 'Proveedor',
         apiKey: 'Clave API',
-        keyPlaceholder: 'Pega la clave API',
+        keyPlaceholder: 'Pega la clave de API',
         baseUrl: 'Base URL',
         baseUrlHint:
           'Déjalo vacío para usar {{url}}. Para un proxy o un despliegue privado.',
@@ -493,7 +528,7 @@ const esES: LocaleResource<typeof enUS> = {
         connect: 'Conectar y obtener modelos',
         connecting: 'Conectando y obteniendo modelos…',
         savedAs:
-          'Guardado como “{{title}}” y activado. Cambia su nombre y otros ajustes en Servicios de modelos.',
+          'Se guardará como «{{title}}» y quedará activado. Puedes cambiar el nombre y otros ajustes en Servicios de modelos.',
         failed: 'Error de conexión: {{message}}. No se guardó nada.',
         added:
           'Servicio de modelos {{title}} añadido: se encontraron {{count}} modelos de chat.',
@@ -552,7 +587,7 @@ const esES: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Nombre',
           goodAt: 'Puntos fuertes',
-          effort: 'Esfuerzo de razonamiento',
+          effort: 'Nivel de razonamiento',
           audience: 'Quién puede chatear',
           actionScope: 'Permisos de acción',
           webSearch: 'Búsqueda web',
@@ -561,7 +596,7 @@ const esES: LocaleResource<typeof enUS> = {
           state: 'Estado',
         },
         chat: {
-          name: '“Servicio · Modelo”, como DeepSeek · DeepSeek V4 Pro',
+          name: '«Servicio · Modelo», como DeepSeek · DeepSeek V4 Pro',
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           effort: 'Predeterminado del modelo',
           audience: 'Todos los miembros',
@@ -570,7 +605,7 @@ const esES: LocaleResource<typeof enUS> = {
           state: 'Habilitado de inmediato',
         },
         coding: {
-          name: '“Herramienta · Modelo”, como Claude · Sonnet 5.5',
+          name: '«Herramienta · Modelo», como Claude · Sonnet 5.5',
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           permission: 'Editar código',
           effort: 'Predeterminado del modelo',
@@ -655,7 +690,7 @@ const esES: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agente predeterminado del equipo',
       none: 'Ninguno (el primer Chat Agent disponible)',
-      hint: 'Recibe las conversaciones nuevas de quienes no han elegido un agente predeterminado. Debe estar habilitado y todos los miembros deben poder chatear con él.',
+      hint: 'Las conversaciones nuevas usan este agente si no hay una selección actual o recordada ni un agente predeterminado personal. Debe estar habilitado y todos los miembros deben poder chatear con él.',
       saved: 'Se ha guardado el agente predeterminado del equipo',
       badge: 'Predeterminado del equipo',
       stale: 'Ya no cumple los requisitos',
@@ -693,7 +728,7 @@ const esES: LocaleResource<typeof enUS> = {
     rendered: 'Renderizado',
     raw: 'Sin procesar',
     platform:
-      'Reglas y tareas de la plataforma · sobre caracteres {{size}} (inglés)',
+      'Reglas de la plataforma y tarea · unos {{size}} caracteres (en inglés)',
     platformNote:
       'Las reglas de la plataforma se envían en inglés; el Agent aún responde en su idioma.',
     agentPrompt: 'Aviso del agente (escrito por usted)',
@@ -780,15 +815,10 @@ const esES: LocaleResource<typeof enUS> = {
   scopeVariables: {
     title: 'Variables y secretos',
     description:
-      'Entregado a todos los Agents que trabajan aquí. Las variables más específicas (las del directorio de trabajo y luego las del Agent) las superan.',
+      'Se aplican a todos los agentes que trabajan aquí. Tienen prioridad las variables del directorio de trabajo y, por encima de estas, las del agente.',
   },
-  scopes: {
-    workdir: 'Directorio de trabajo',
-  },
-  subjects: {
-    conversation: 'Conversación',
-    consultation: 'Consulta',
-  },
+  scopes: { workdir: 'Directorio de trabajo' },
+  subjects: { conversation: 'Conversación', consultation: 'Consulta' },
   usage: {
     refreshFailed:
       'No se pudo actualizar el uso. Las cifras de abajo son de la última carga correcta.',
@@ -876,7 +906,7 @@ const esES: LocaleResource<typeof enUS> = {
       agentType: 'Tipo de agente',
       allGroups: 'Todos: {{group}}',
       agent: 'Agente',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       person: 'Despertado por',
       allPeople: 'Todos',
       range: 'Rango de fechas',
@@ -913,7 +943,7 @@ const esES: LocaleResource<typeof enUS> = {
   defaultSkills: {
     title: 'Habilidades predeterminadas',
     description:
-      'Todos los Agents que trabajan aquí también adquieren estas habilidades.',
+      'Todos los agentes que trabajan aquí también adquieren estas habilidades.',
     save: 'Guardar habilidades',
     saved: 'Habilidades predeterminadas guardadas.',
   },
@@ -930,7 +960,7 @@ const esES: LocaleResource<typeof enUS> = {
     filters: {
       agent: 'Agente',
       status: 'Estado',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       allStatuses: 'Todos los estados',
     },
     noMatch: 'Ninguna ejecución coincide con estos filtros.',
@@ -944,7 +974,7 @@ const esES: LocaleResource<typeof enUS> = {
     viewBrief: 'Ver aviso completo',
     briefTitle: 'Mensaje completo',
     briefDescription:
-      'Lo que se le dijo al Agent la última vez que se reclamó esta ejecución.',
+      'Las instrucciones que recibió el agente la última vez que se asumió esta ejecución.',
     briefOf: 'Intento {{attempt}}, reivindicado {{time}}',
     briefUnavailable:
       'No hay ningún mensaje completo disponible para esta ejecución.',
@@ -966,7 +996,7 @@ const esES: LocaleResource<typeof enUS> = {
       dispatched: 'Despachado',
       running: 'En ejecución',
       completed: 'Turno finalizado',
-      failed: 'Falló',
+      failed: 'Error',
       cancelled: 'Cancelado',
       cancelling: 'Deteniendo',
     },
@@ -1003,8 +1033,8 @@ const esES: LocaleResource<typeof enUS> = {
     took: 'tomó {{duration}}',
     pendingInputs_one: 'Comentario {{count}} esperando al Agent',
     pendingInputs_other: 'Comentarios de {{count}} esperando al Agent',
-    inputDelivered_one: 'Entregado al Agent',
-    inputDelivered_other: 'Entradas {{count}} entregadas al Agent',
+    inputDelivered_one: 'Entregado al agente',
+    inputDelivered_other: '{{count}} entradas entregadas al agente',
     tokens: 'Tokens {{input}} adentro, {{output}} afuera',
     kinds: {
       text: 'Agente',
@@ -1014,18 +1044,18 @@ const esES: LocaleResource<typeof enUS> = {
       allowed: 'Permitido',
       denied: 'Denegado',
       input: 'Entrada',
-      checkout: 'Pagar',
+      checkout: 'Checkout',
       status: 'Estado',
       error: 'Error',
       usage: 'Uso',
     },
     summary_many: 'Eventos {{created}} · {{count}} creados',
     pendingInputs_many: 'Comentarios de {{count}} esperando al agente',
-    inputDelivered_many: 'Entradas {{count}} entregadas al agente',
+    inputDelivered_many: '{{count}} entradas entregadas al agente',
   },
   failures: {
     runnerUpgrade:
-      'Interrumpido por actualización de la máquina de ejecución; la carrera continuará.',
+      'Interrumpido por actualización de la máquina de ejecución; la ejecución continuará.',
     runnerDiskFull: 'La máquina de ejecución se quedó sin espacio en disco.',
     runnerOfflineBeforeStart:
       'El entorno de ejecución se desconectó antes de iniciar la ejecución.',
@@ -1049,7 +1079,7 @@ const esES: LocaleResource<typeof enUS> = {
       'La herramienta de codificación tenía una velocidad limitada.',
     toolNetwork: 'La herramienta de codificación no pudo alcanzar su servicio.',
     toolProcess: 'La herramienta de codificación se cerró inesperadamente.',
-    contextOverflow: 'La conversación se hizo demasiado larga para la modelo.',
+    contextOverflow: 'La conversación supera el límite de contexto del modelo.',
     delegatedQueueTimeout: 'Tiempo de espera de cola de delegación; retirado',
     queuedExpired: 'Ningún entorno de ejecución tomó la ejecución a tiempo.',
     modelUnavailable: 'El modelo del Agent no está disponible.',
@@ -1077,7 +1107,6 @@ const esES: LocaleResource<typeof enUS> = {
         'Introduce un porcentaje entero entre 1 y 100 o déjalo vacío.',
       ceilingPaused:
         'Una ventana alcanzó el límite; el nuevo trabajo afectado espera al reinicio o a un cambio del límite.',
-
       workspaceStatus: {
         active: 'El trabajo continúa',
         ended: 'Finalizado · limpieza permitida',
@@ -1106,8 +1135,8 @@ const esES: LocaleResource<typeof enUS> = {
         'Aún se puede seleccionar un Agent con cuota. El trabajo se pondrá en cola con la fecha límite de espera existente.',
       partial: 'Se ejecuta en {{available}} · {{blocked}} en cuota',
       workspaceSize: 'Tamaño del espacio de trabajo: {{value}}',
-      providers_one: 'Proveedor {{count}} en cuota',
-      providers_other: 'Proveedores {{count}} en cuota',
+      providers_one: '{{count}} proveedor con la cuota agotada',
+      providers_other: '{{count}} proveedores con la cuota agotada',
       models_one: '{{count}} modelo sin cuota',
       models_other: '{{count}} modelos sin cuota',
       models_many: '{{count}} modelos sin cuota',
@@ -1157,13 +1186,13 @@ const esES: LocaleResource<typeof enUS> = {
       noUsage: 'Aún no hay datos de cuota',
       hint: 'Una marca se borra sola a la hora de reinicio conocida o cuando la herramienta vuelve a informar cuota disponible. Bórrela a mano solo después de confirmar que la cuota se ha restablecido. Sólo el propietario y los administradores del entorno de ejecución pueden borrar las marcas.',
       marks_many: 'Marcas de cuota {{count}}',
-      providers_many: 'Proveedores {{count}} en cuota',
+      providers_many: '{{count}} proveedores con la cuota agotada',
       ceilingSaved: '{{tool}} pausará nuevas ejecuciones al {{value}} % de uso',
       ceilingRemoved: '{{tool}} ya no pausa nuevas ejecuciones por uso',
     },
     workspaces: {
       paused:
-        'El nuevo trabajo se pausa hasta que se recupere espacio en el disco. Las carreras existentes continúan.',
+        'El nuevo trabajo se pausa hasta que se recupere espacio en el disco. Las ejecuciones existentes continúan.',
       working: 'Tipo: Directorio de trabajo',
       readOnly: 'Tipo: Copia de sólo lectura',
       size: 'Tamaño: {{value}}',
@@ -1219,12 +1248,12 @@ const esES: LocaleResource<typeof enUS> = {
     },
     title: 'Entornos de ejecución',
     description:
-      'Los entornos de ejecución que ejecutan los Agents y las herramientas de codificación que cada uno reportó.',
+      'Gestiona los entornos de ejecución de los agentes y consulta las herramientas de programación disponibles en cada uno.',
     add: 'Añadir entorno de ejecución',
     loadFailed: 'No se pudieron cargar los entornos de ejecución',
     emptyTitle: 'Aún no hay entornos de ejecución conectados',
     emptyDescription:
-      'Una vez que se conecta un entorno de ejecución, los Agents entornos de ejecución asumen el trabajo allí con sus herramientas de codificación.',
+      'Cuando se conecta un entorno de ejecución, los Coding Agents trabajan allí con sus herramientas de programación.',
     noneConnected: 'No hay ningún entorno de ejecución conectado.',
     revokedList_one: '{{count}} revocó el entorno de ejecución',
     revokedList_other: '{{count}} revocó entornos de ejecución',
@@ -1243,7 +1272,7 @@ const esES: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Límites por herramienta de codificación',
       hint: 'Cuántas ejecuciones de cada herramienta de codificación se necesitan a la vez, como menos para una herramienta cuya suscripción permite menos sesiones. Deje uno vacío para limitarlo únicamente a las ejecuciones simultáneas.',
-      none: 'Sin límite',
+      none: 'Ninguno',
       invalid: 'Ingrese números enteros del 1 al 64, o déjelos vacíos.',
       inputLabel: 'Ejecuciones de {{tool}} a la vez',
       overTotal:
@@ -1356,7 +1385,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     trust: {
       isolationHint:
-        'Tanto en entornos de ejecución personales como compartidos, ejecuta el runner en una máquina virtual o un entorno aislado: los Agents tienen acceso total y el runner no es un sandbox.',
+        'Tanto en entornos de ejecución personales como compartidos, ejecuta el runner en una máquina virtual o un entorno aislado: los agentes tienen acceso total y el runner no es un sandbox.',
       label: 'Para quién funciona',
       team: 'Equipo',
       teamHint:
@@ -1403,7 +1432,7 @@ const esES: LocaleResource<typeof enUS> = {
     delete: {
       title: '¿Eliminar {{name}}?',
       description:
-        'El entorno de ejecución revocado se elimina de la lista. Sus carreras pasadas permanecen.',
+        'El entorno de ejecución revocado se elimina de la lista. Sus ejecuciones pasadas permanecen.',
       confirm: 'Eliminar',
       done: 'Eliminado {{name}}',
     },
@@ -1438,7 +1467,7 @@ const esES: LocaleResource<typeof enUS> = {
     promptWindows:
       'PRIMERO, determina si te ejecutas dentro de WSL Ubuntu. Si NO estás en WSL Ubuntu, DETENTE: no ejecutes ningún comando de instalación ni de registro. Dile al usuario que ejecute wsl --install en PowerShell, reinicie Windows, abra el Agent dentro de WSL Ubuntu y vuelva a ejecutar esta instrucción. Continúa con los pasos siguientes SOLO dentro de WSL Ubuntu. Instala tanto Node.js como las herramientas de programación dentro de WSL. Si WSL no puede acceder a internet, activa la red en modo espejo.\n\n',
     promptBody:
-      'Configura esta máquina como entorno de ejecución de NocoBase. Usa una máquina virtual o un entorno aislado: los Agents tienen acceso total y el runner no es un sandbox.\n\nComprueba que hay Node.js 24 o posterior y que estas herramientas de programación están instaladas y con sesión iniciada: {{tools}}. Usa sus métodos de instalación oficiales, no paquetes snap.\n\nEjecuta este comando de registro de un solo uso para instalar el runner y la CLI de la aplicación, registrarlo e instalar su servicio en segundo plano:\n{{command}}\n\nResuelve los problemas habituales de configuración: asegúrate de que el PATH del servicio contiene las herramientas de programación (comprueba which codex / which claude en el terminal de instalación y vuelve a ejecutar nocobase-runner service install y reinicia el servicio); configura el proxy necesario para las descargas y para el servicio; resuelve los permisos de instalación global de npm con un prefijo propiedad del usuario o un gestor de versiones de Node, sin sudo npm install.\n\nTermina con nocobase-runner status y confirma la conexión y las herramientas de programación. Indícame los pasos de inicio de sesión o de red que queden por hacer. Trata la credencial de registro como un secreto y no la incluyas en tu informe.',
+      'Configura esta máquina como entorno de ejecución de NocoBase. Usa una máquina virtual o un entorno aislado: los agentes tienen acceso total y el runner no es un sandbox.\n\nComprueba que hay Node.js 24 o posterior y que estas herramientas de programación están instaladas y con sesión iniciada: {{tools}}. Usa sus métodos de instalación oficiales, no paquetes snap.\n\nEjecuta este comando de registro de un solo uso para instalar el runner y la CLI de la aplicación, registrarlo e instalar su servicio en segundo plano:\n{{command}}\n\nResuelve los problemas habituales de configuración: asegúrate de que el PATH del servicio contiene las herramientas de programación (comprueba which codex / which claude en el terminal de instalación y vuelve a ejecutar nocobase-runner service install y reinicia el servicio); configura el proxy necesario para las descargas y para el servicio; resuelve los permisos de instalación global de npm con un prefijo propiedad del usuario o un gestor de versiones de Node, sin sudo npm install.\n\nTermina con nocobase-runner status y confirma la conexión y las herramientas de programación. Indícame los pasos de inicio de sesión o de red que queden por hacer. Trata la credencial de registro como un secreto y no la incluyas en tu informe.',
     title: 'Añadir entorno de ejecución',
     description:
       'Ejecute el siguiente comando en un host que tenga una herramienta de codificación instalada: un servidor, una máquina virtual o su propio dispositivo. Los agentes se ejecutan allí con acceso completo, como el usuario que ejecuta el entorno de ejecución, y pueden leer y cambiar cualquier cosa que el usuario pueda, incluidas las claves SSH y otras credenciales. El entorno de ejecución no es un límite de seguridad: ejecútelo como un usuario dedicado, en un contenedor o en una VM.',
@@ -1464,19 +1493,15 @@ const esES: LocaleResource<typeof enUS> = {
     tokenToolSlots: 'Por herramienta de codificación: {{limits}}.',
     connected: '{{name}} está conectado.',
     done: 'Hecho',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: 'Mostrar más', less: 'Mostrar menos' },
     options: {
       title: 'Opciones de la conversación',
       summary: 'Opciones de la conversación: {{summary}}',
-      effort: 'Esfuerzo de razonamiento',
-      effortValue: 'Esfuerzo de razonamiento: {{level}}',
+      effort: 'Nivel de razonamiento',
+      effortValue: 'Nivel de razonamiento: {{level}}',
       providerDefault: 'Predeterminado del proveedor',
       agentDefault: 'Predeterminado',
       defaultEffort: 'Predeterminado',
@@ -1514,21 +1539,137 @@ const esES: LocaleResource<typeof enUS> = {
         ultra: 'Ultra',
       },
     },
-    // Not translated yet: the English wording.
     process: {
-      ...withPluralForms(panelEnUS.chat.process, 'es-ES'),
+      separator: ' · ',
+      plan: 'Plan {{done}}/{{total}}',
+      inProgress: 'En curso…',
+      thinking: 'Pensando…',
+      failed_one: '{{count}} con error',
+      failed_other: '{{count}} con errores',
+      failed_many: '{{count}} con errores',
+      counts: {
+        think_one: 'Pensó {{count}} vez',
+        think_other: 'Pensó {{count}} veces',
+        think_many: 'Pensó {{count}} veces',
+        execute_one: '{{count}} comando ejecutado',
+        execute_other: '{{count}} comandos ejecutados',
+        execute_many: '{{count}} comandos ejecutados',
+        read_one: '{{count}} archivo leído',
+        read_other: '{{count}} archivos leídos',
+        read_many: '{{count}} archivos leídos',
+        skill_one: '{{count}} habilidad leída',
+        skill_other: '{{count}} habilidades leídas',
+        skill_many: '{{count}} habilidades leídas',
+        edit_one: '{{count}} archivo editado',
+        edit_other: '{{count}} archivos editados',
+        edit_many: '{{count}} archivos editados',
+        search_one: '{{count}} búsqueda',
+        search_other: '{{count}} búsquedas',
+        search_many: '{{count}} búsquedas',
+        fetch_one: '{{count}} página consultada',
+        fetch_other: '{{count}} páginas consultadas',
+        fetch_many: '{{count}} páginas consultadas',
+        other_one: '{{count}} herramienta usada',
+        other_other: '{{count}} herramientas usadas',
+        other_many: '{{count}} herramientas usadas',
+      },
+      kinds: {
+        think: 'Pensar',
+        execute: 'Ejecutar',
+        read: 'Leer',
+        skill: 'Habilidad',
+        edit: 'Editar',
+        search: 'Buscar',
+        fetch: 'Consultar',
+        other: 'Herramienta',
+      },
+      actions: {
+        write: 'Escribir',
+        create: 'Crear',
+        delete: 'Eliminar',
+        move: 'Mover',
+      },
+      status: {
+        running: 'En ejecución',
+        stopped: 'Detenido',
+        interrupted: 'Interrumpido',
+        noOutput: 'Sin salida',
+        exitCode: 'Código de salida {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} línea',
+        lines_other: '{{count}} líneas',
+        lines_many: '{{count}} líneas',
+        results_one: '{{count}} resultado',
+        results_other: '{{count}} resultados',
+        results_many: '{{count}} resultados',
+      },
       output: {
-        ...panelEnUS.chat.process.output,
         full: 'Ver la salida completa',
         hideFull: 'Ocultar la salida completa',
         truncated: 'La salida superó los 64 KB y se truncó.',
         unavailable: 'No se pudo leer la salida guardada.',
         loading: 'Cargando la salida guardada…',
+        omitted: '… Líneas anteriores omitidas: {{count}}',
+        tail: '{{total}} líneas · se muestran las últimas {{shown}}',
+      },
+      input: 'Entrada',
+      result: 'Resultado',
+      subAgent: {
+        title: 'Subagente · {{task}}',
+        untitled: 'Subagente',
+        running: 'Trabajando…',
+        done: 'Completado',
+        failed: 'Error',
+        interrupted: 'Interrumpido',
+        steps_one: '{{count}} paso',
+        steps_other: '{{count}} pasos',
+        steps_many: '{{count}} pasos',
+      },
+      turn: {
+        cancelled: 'Detenido',
+        failed: 'Error',
+        seconds_one: 'Tardó {{count}} segundo',
+        seconds_other: 'Tardó {{count}} segundos',
+        seconds_many: 'Tardó {{count}} segundos',
+        minutes: 'Tardó {{minutes}} min {{seconds}} s',
+        input: 'Entrada {{count}}',
+        cached: 'Caché {{count}}',
+        output: 'Salida {{count}}',
+      },
+      phase: {
+        waiting: 'Esperando a que un entorno de ejecución asuma la tarea…',
+        preparing: 'Preparando el espacio de trabajo…',
+        starting: 'Iniciando el agente…',
+        thinking: 'Pensando…',
+      },
+      stages: {
+        waiting: 'Asumir la tarea',
+        preparing: 'Preparar espacio de trabajo',
+        starting: 'Iniciar agente',
+        thinking: 'Pensar',
       },
     },
-    review: withPluralForms(panelEnUS.chat.review, 'es-ES'),
-    queue: withPluralForms(panelEnUS.chat.queue, 'es-ES'),
-    code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
+    review: {
+      waiting: 'Pendiente de tu aprobación · {{action}}',
+      actions: {
+        execute: 'Ejecutar un comando',
+        edit: 'Modificar un archivo',
+        read: 'Leer un archivo',
+        other: 'Usar {{tool}}',
+      },
+      approved: 'Aprobado por ti',
+      denied: 'Denegado por ti',
+      reason: 'Motivo: {{reason}}',
+    },
+    queue: {
+      queued: 'En cola · se atenderá después de este turno',
+      withdrawn: 'Retirado',
+      unanswered: 'Sin respuesta: el turno terminó antes',
+      withdraw: 'Retirar',
+      taken: 'El agente ya lo ha recibido',
+    },
+    code: { copy: 'Copiar', copied: 'Copiado' },
     failure: {
       stepLimit:
         'Este turno se pausó al alcanzar el límite de {{limit}} pasos. La conversación y los resultados de las herramientas se conservan.',
@@ -1624,7 +1765,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     untitled: 'Conversación sin título',
     renamed: 'Renombrado',
-    archivedNamed: 'Archivado “{{title}}”',
+    archivedNamed: 'Archivado «{{title}}»',
     unarchived: 'Conversación restaurada',
     undo: 'Deshacer',
     sendFailed: 'El mensaje no fue enviado. Intentar otra vez.',
@@ -1662,7 +1803,7 @@ const esES: LocaleResource<typeof enUS> = {
       switchedToDefault:
         'Se cambió a {{name}}, el valor predeterminado del sistema, hasta que regrese {{own}}.',
       switchedToOnline:
-        '{{own}} no tiene ningún entorno de ejecución para usted ahora, por lo que {{name}} responde hasta que {{own}} regrese.',
+        '{{own}} no tiene ahora ningún entorno de ejecución para ti, así que {{name}} responde hasta que {{own}} vuelva a estar disponible.',
       onlineFallbackUnavailable:
         'El Chat Agent de reserva no puede responder ({{reason}}). Esta conversación permanece con {{own}} mientras espera un entorno de ejecución.',
       switchedAgent:
@@ -1691,21 +1832,18 @@ const esES: LocaleResource<typeof enUS> = {
       thinking: 'Pensando…',
       reading: 'Mirando a {{subject}}',
       working: 'Trabajando en {{subject}}',
-      ...{
-        count_one: '{{count}} paso',
-        count_other: '{{count}} pasos',
-        count_many: '{{count}} pasos',
-      },
+      count_one: '{{count}} paso',
+      count_other: '{{count}} pasos',
+      count_many: '{{count}} pasos',
       title: 'Pasos',
       waiting: 'Esperando a que un entorno de ejecución acepte el trabajo…',
       starting: 'Iniciando…',
       started: 'El Agent está respondiendo.',
       finished: 'El Agent terminó de responder.',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: 'Solo entornos de ejecución personales',
-      hint: 'Enumera los Agents habilitados y dice por qué uno no puede responderle ahora. Las respuestas se ejecutan en un entorno de ejecución: la primera respuesta espera a que uno la tome, generalmente unos segundos.',
+      hint: 'Muestra los agentes activados y explica por qué alguno no puede responderte ahora. Las respuestas se generan en un entorno de ejecución: la primera espera a que uno la tome, normalmente unos segundos.',
       chooseFor: 'Elige un Agent',
       empty: 'Ningún Agent puedes elegir',
       none: 'Ningún Agent',
@@ -1724,8 +1862,8 @@ const esES: LocaleResource<typeof enUS> = {
       modelHint: 'Elige un modelo en línea con el que chatear.',
       mixedHint:
         'Elige un modelo en línea o un agente de un entorno de ejecución para chatear.',
-      search: 'Buscar modelos o Agents',
-      noResults: 'No hay modelos ni Agents que coincidan',
+      search: 'Buscar modelos o agentes',
+      noResults: 'No hay modelos ni agentes que coincidan',
       switch: 'Agent: {{name}}; elige otro',
       withStatus: '{{name}}, {{status}}',
       chatWith: 'Chatear con',
@@ -1920,7 +2058,7 @@ const esES: LocaleResource<typeof enUS> = {
       active: 'Abiertas',
       archived: 'Archivadas',
       agent: 'Agente',
-      allAgents: 'Todos los Agents',
+      allAgents: 'Todos los agentes',
       source: 'Iniciada desde',
       allSources: 'Cualquier lugar',
       loadFailed: 'No se pudieron cargar las conversaciones',
@@ -1974,7 +2112,7 @@ const esES: LocaleResource<typeof enUS> = {
       truncated:
         'Recortado: el texto completo era demasiado largo para conservarlo.',
       events: 'Transcripción de la ejecución',
-      inputDelivered: '{{count}} entrada(s) entregada(s) al Agent',
+      inputDelivered: 'Entradas entregadas al agente: {{count}}',
       tokens: '{{input}} tokens de entrada, {{output}} de salida',
       kinds: {
         text: 'Agente',
@@ -2035,15 +2173,15 @@ const esES: LocaleResource<typeof enUS> = {
     saved: 'Agent de chat predeterminado guardado',
   },
   models: {
-    title: 'Modelos',
+    title: 'Servicios de modelos',
     description:
-      'Los servicios de modelos que llaman los Chat Agents, y los modelos que ofrece cada uno: modelos de chat para Chat Agents, modelos de incrustación y rerank para búsqueda.',
+      'Administra los modelos de chat, embeddings y reordenación, y los servicios que los ofrecen.',
   },
   defaultModel: {
     title: 'Modelo de chat predeterminado',
     description:
       'Un chat que no indica modelo responde con él: un chat nuevo empieza con su Chat Agent, y las funciones de IA de la aplicación lo usan.',
-    none: 'Aún no hay ningún modelo de chat activado. Añada un servicio modelo y active un modelo de chat: el primero se convierte en el predeterminado.',
+    none: 'Aún no hay ningún modelo de chat activado. Añade un servicio de modelos y activa un modelo de chat: el primero se convierte en el predeterminado.',
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
   },
   services: {
@@ -2072,7 +2210,7 @@ const esES: LocaleResource<typeof enUS> = {
       checkFailed:
         'No se pudo comprobar cuáles ya tienen un agente; al guardar se omiten.',
     },
-    list: 'Servicios modelo',
+    list: 'Servicios de modelos',
     columns: {
       name: 'Nombre',
       provider: 'Tipo de proveedor',
@@ -2083,28 +2221,28 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Aún no hay servicio de modelo',
       description:
         'Una vez que agregas un servicio de modelos, los Chat Agents pueden responder a través de él.',
-      readOnly: 'Pídale a un administrador que añada un servicio modelo.',
+      readOnly: 'Pide a un administrador que añada un servicio de modelos.',
     },
     add: {
       open: 'Añadir servicio',
-      title: 'Añadir un servicio modelo',
+      title: 'Añadir un servicio de modelos',
       provider: 'Tipo de proveedor',
       created: 'Se agregó {{title}}.',
     },
     status: {
-      on: 'En',
+      on: 'Activado',
       off: 'Desactivado',
-      noKey: 'Sin clave API',
-      noModels: 'Ningún modelo en',
+      noKey: 'Sin clave de API',
+      noModels: 'Ningún modelo activado',
     },
     service: {
       edit: 'Editar {{title}}',
       defaultHost: 'Proveedor predeterminado',
       actions: 'Más acciones para {{title}}',
       turnOn: 'Activar',
-      turnOff: 'Apagar',
+      turnOff: 'Desactivar',
       turnedOn: '{{title}} está activado.',
-      turnedOff: '{{title}} está apagado.',
+      turnedOff: '{{title}} está desactivado.',
       name: 'Nombre',
       enabled: 'Habilitado',
       enabledHint:
@@ -2117,8 +2255,8 @@ const esES: LocaleResource<typeof enUS> = {
       deleted: '{{title}} eliminado.',
     },
     connection: {
-      apiKey: 'Tecla API',
-      keyPlaceholder: 'Pegue la clave API',
+      apiKey: 'Clave de API',
+      keyPlaceholder: 'Pega la clave de API',
       baseUrl: 'URL base',
       baseUrlHint:
         'Vacío utiliza el valor predeterminado del proveedor, {{url}}.',
@@ -2136,7 +2274,7 @@ const esES: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modelos',
       description:
-        'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los Agents, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',
+        'Selecciona los modelos que ofrece este servicio e indica para qué sirve cada uno. Los modelos de chat generan las respuestas de los agentes, los de embeddings indexan texto para la búsqueda y los de reordenación ordenan los resultados. Para los de embeddings, puede que tengas que indicar la dimensión de los vectores.',
       fetching: 'Obteniendo los modelos del proveedor…',
       fetchFailed: 'El proveedor no lista sus modelos: {{message}}',
       fetch: 'Obtener modelos',
@@ -2188,11 +2326,7 @@ const esES: LocaleResource<typeof enUS> = {
     search: 'Buscar por nombre, host o proveedor',
   },
   prices: {
-    kinds: {
-      chat: 'Chat',
-      embedding: 'Embedding',
-      rerank: 'Reordenación',
-    },
+    kinds: { chat: 'Chat', embedding: 'Embedding', rerank: 'Reordenación' },
     service: {
       disabled: 'Desactivado',
       deleted: 'Eliminado',
@@ -2242,7 +2376,7 @@ const esES: LocaleResource<typeof enUS> = {
       removed: 'Precio de {{model}} eliminado.',
       unpriced: 'Sin precio',
       unpricedHint:
-        'Su costo se lee “—” en los informes hasta que tenga precio.',
+        'Su costo se lee «—» en los informes hasta que tenga precio.',
       via: 'por {{pattern}}',
       viaHint:
         'Precio según la regla {{pattern}}. Ahorrar aquí le da a este modelo su propio precio.',
@@ -2274,14 +2408,14 @@ const esES: LocaleResource<typeof enUS> = {
     attachments: 'Adjuntos',
     globalMount: 'Adjunto global',
     globalMountDescription:
-      'Guarda inmediatamente. Todas las carreras futuras reciben esta habilidad.',
+      'Se guarda inmediatamente. Todas las ejecuciones futuras reciben esta habilidad.',
     mountSaved: 'Configuración de archivos adjuntos guardada.',
     mountRetry: 'No se pudieron cargar las configuraciones. Reintentar',
     unavailableTarget: 'Objetivo no disponible',
     noAttachments: 'No adjunto a ninguna parte.',
     title: 'Habilidades',
     description:
-      'Instrucciones reutilizables con archivos de respaldo. Adjunte los valores predeterminados del equipo globalmente o a un proyecto o directorio de trabajo.',
+      'Administra las habilidades y define las predeterminadas a nivel global, de proyecto o de directorio de trabajo.',
     new: 'Nueva habilidad',
     newTitle: 'Nueva habilidad',
     newDescription:
@@ -2291,11 +2425,11 @@ const esES: LocaleResource<typeof enUS> = {
     backToList: 'Volver a habilidades',
     emptyTitle: 'Aún no hay habilidades',
     emptyDescription:
-      'Una vez que agrega una habilidad, los Agents leen su SKILL.md cada vez que una tarea lo requiere.',
+      'Cuando añades una habilidad, los agentes leen su archivo SKILL.md cada vez que una tarea lo requiere.',
     emptyReadOnly: 'Pídale a un administrador que añada una habilidad.',
     content: 'SKILL.md',
     contentHint:
-      'El nombre de la portada es el nombre de la carpeta de la habilidad: cambiarlo cambia el nombre de la habilidad. La descripción les dice a los Agents cuándo leerla.',
+      'El campo «name» de la cabecera YAML (front matter) es el nombre de la carpeta de la habilidad: si lo cambias, también cambia el nombre de la habilidad. El campo «description» indica a los agentes cuándo leerla.',
     contentTooLarge: 'SKILL.md es más grande que {{max}}.',
     emptyContent: 'Esta habilidad aún no tiene contenido.',
     created: 'Habilidad creada "{{name}}"',
@@ -2318,7 +2452,7 @@ const esES: LocaleResource<typeof enUS> = {
     conflictDraft:
       'Alguien guardó una nueva versión después de que usted comenzó a editar, por lo que sus cambios no se guardaron. Copie lo que desea conservar, luego cargue la última versión y edítela nuevamente.',
     loadLatest: 'Cargar la última versión',
-    mountedAgents: 'Agents adjuntos',
+    mountedAgents: 'Agentes vinculados',
     noAgents: 'Aún no está vinculado a ningún Agent.',
     defaults: 'Habilidad predeterminada de: {{places}}.',
     defaultsSeparator: ', ',
@@ -2364,8 +2498,8 @@ const esES: LocaleResource<typeof enUS> = {
       name: 'Nombre',
       renameTitle: 'Cambiar el nombre de "{{name}}"',
       conventional: {
-        scripts: 'Código que los Agents pueden ejecutar.',
-        references: 'Los Agents de documentación leen cuando la necesitan.',
+        scripts: 'Código que los agentes pueden ejecutar.',
+        references: 'Documentación que los agentes leen cuando la necesitan.',
         assets: 'Plantillas, imágenes y otros recursos.',
       },
       problems: {
@@ -2424,10 +2558,40 @@ const esES: LocaleResource<typeof enUS> = {
       updated: 'Actualizado',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Incluida en la aplicación',
+      available: 'Nueva versión disponible',
+      follows:
+        'Viene con {{app}} {{version}} y se actualiza con la aplicación.',
+      changed:
+        'Viene con {{app}}. Se modificó aquí, por lo que ya no se actualiza automáticamente.',
+      offerTitle:
+        '{{app}} {{version}} trae una nueva versión de esta habilidad',
+      offerDescription:
+        'Esta habilidad se modificó aquí, por lo que no se actualizó automáticamente. Compara ambas y luego actualiza o conserva la tuya.',
+      offerRestored:
+        'Esta habilidad vuelve a tener la versión incluida en {{app}}, por lo que se actualizará la próxima vez que se inicie {{app}}. Compara ambas para actualizar ahora.',
+      nameTaken:
+        'Otra habilidad se llama ahora {{name}}, el nombre que recupera esta actualización. Cambia el nombre de esa habilidad o elimínala y vuelve a actualizar, o conserva tu versión.',
+      compare: 'Comparar',
+      keep: 'Conservar mi versión',
+      update: 'Actualizar a {{version}}',
+      compareTitle: 'Versión actual → {{app}} {{version}}',
+      compareDescription:
+        'Las líneas que se eliminan en rojo y las que se añaden en verde. La versión actual permanece en el historial.',
+      updated: 'Actualizada a la versión de {{app}} {{version}}.',
+      kept: 'Se conservó tu versión. Cuando {{app}} tenga una más reciente, se mostrará aquí.',
+      stale:
+        'La habilidad o su nueva versión cambió mientras tanto. Vuelve a compararlas.',
+      added: 'Añadida con {{app}} {{version}}',
+      updatedNote: 'Actualizada con {{app}} {{version}}',
+      deleteHint:
+        'Viene con {{app}} y las actualizaciones posteriores no la vuelven a añadir.',
+    },
     versions: {
       title: 'Versiones',
       description:
-        'Cada guardado crea una nueva versión; los Agents siempre reciben la versión más reciente.',
+        'Cada guardado crea una nueva versión; los agentes siempre reciben la versión más reciente.',
       current: 'Actual',
       compare: 'Comparar',
       compareTitle: 'Versión {{version}} → versión {{current}}',
@@ -2437,7 +2601,7 @@ const esES: LocaleResource<typeof enUS> = {
       restore: 'Restaurar',
       restoreTitle: '¿Restaurar versión {{version}}?',
       restoreDescription:
-        'Se guarda nuevamente como la versión más nueva; los Agents lo obtienen en su próxima carrera. No se pierde nada: la versión actual permanece en el historial.',
+        'Se guarda nuevamente como la versión más nueva; los agentes la reciben en su próxima ejecución. No se pierde nada: la versión actual permanece en el historial.',
       restored: 'Versión restaurada {{version}} como versión {{current}}.',
       binaryFile: '[binario · {{size}} · {{hash}}]',
       executableFile: '[ejecutable]',
@@ -2488,7 +2652,8 @@ const esES: LocaleResource<typeof enUS> = {
       missingFeatures: 'Ningún entorno de ejecución admite {{features}}',
       secretsNotAllowed:
         'Necesita un entorno de ejecución en equipo: {{variables}} es solo para entornos de ejecución en equipo',
-      sameWorkActive: 'Después de la ejecución ya en él',
+      sameWorkActive:
+        'A la espera de que termine la ejecución en curso de la misma tarea',
       concurrencyFull: 'Simultaneidad completa ({{active}}/{{limit}})',
       runnersBusy: 'Los entornos de ejecución compatibles están llenos',
       toolSlotsFull: 'Ranuras {{tool}} llenas ({{used}}/{{limit}})',
@@ -2500,23 +2665,23 @@ const esES: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: 'Equipo de agentes',
-    businessSection: 'Equipo de agentes',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agentes y habilidades',
         description: 'Los agentes del equipo y las habilidades que utilizan.',
         actions: {
           edit: {
-            title: 'Agents de cambio y habilidades',
+            title: 'Cambiar agentes y habilidades',
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             related:
-              'Agents de cambio y habilidades (Agents que poseen y habilidades que crearon)',
+              'Gestionar los agentes que posee el usuario y las habilidades que ha creado',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',
-            all: 'Agents de cambio y habilidades (todos)',
+            all: 'Cambiar agentes y habilidades (todos)',
           },
         },
       },
@@ -2540,7 +2705,7 @@ const esES: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+              'Conectar clientes de IA externos a la aplicación mediante el acceso MCP, con los límites de los permisos del usuario.',
             all: 'Usar MCP',
           },
         },
@@ -2550,33 +2715,22 @@ const esES: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agentes',
         runners: 'Entornos de ejecución',
-        prices: 'Precios de los modelos',
-        services: 'Servicios modelo',
+        prices: 'Uso',
+        services: 'Servicios de modelos',
         skills: 'Habilidades',
-        mcp: 'Servidor MCP',
+        mcp: 'Acceso MCP',
       },
     },
     mcpSettings: {
       read: 'Ver configuración',
       manage: 'Administrar configuración',
     },
-    actions: {
-      read: 'Ver',
-      manage: 'Administrar',
-    },
-    humanOnly: {
-      servicesManage:
-        'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
-      cliUse:
-        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
-      mcpManage:
-        'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
-    },
+    actions: { read: 'Ver', manage: 'Administrar' },
     keyScopes: {
       agents: {
         title: 'Agentes',
         description:
-          'Ver Agents, habilidades y carreras; cambiar Agents y habilidades, cancelar y reintentar ejecuciones.',
+          'Ver agentes, habilidades y ejecuciones; cambiar agentes y habilidades, cancelar y reintentar ejecuciones.',
       },
       runners: {
         title: 'Entornos de ejecución',
@@ -2584,14 +2738,14 @@ const esES: LocaleResource<typeof enUS> = {
           'Ver entornos de ejecución y tokens de registro; gestionar entornos de ejecución.',
       },
       prices: {
-        title: 'Precios de los modelos',
+        title: 'Uso',
         description:
-          'Véase el modelo a partir del cual se estiman los precios; cambiarlos.',
+          'Consultar el uso de todas las ejecuciones, y consultar o cambiar los precios de los modelos con los que se estiman los costes.',
       },
       services: {
-        title: 'Servicios modelo',
+        title: 'Servicios de modelos',
         description:
-          'Ver los servicios modelo y los modelos que ofrecen, nunca sus claves.',
+          'Ver los servicios de modelos y los modelos que ofrecen, nunca sus claves.',
       },
     },
   },
@@ -2608,12 +2762,12 @@ const esES: LocaleResource<typeof enUS> = {
       none: 'Aún no tienes ningún agente disponible. Pide a un administrador que añada uno o que te permita chatear con alguno.',
     },
     effort: {
-      title: 'Esfuerzo de razonamiento',
+      title: 'Nivel de razonamiento',
       description:
-        'El esfuerzo de razonamiento en las conversaciones que inicies, salvo que elijas otro en la conversación. Si la herramienta de programación no lo admite, el agente usa su valor predeterminado.',
-      label: 'Mi esfuerzo de razonamiento',
+        'El nivel de razonamiento en las conversaciones que inicies, salvo que elijas otro en la conversación. Si la herramienta de programación no lo admite, el agente usa su valor predeterminado.',
+      label: 'Mi nivel de razonamiento',
       default: 'El valor predeterminado de cada agente',
-      saved: 'Se ha guardado el esfuerzo de razonamiento',
+      saved: 'Se ha guardado el nivel de razonamiento',
     },
     runner: {
       label: 'Preferencia de entorno de ejecución',
@@ -2674,20 +2828,164 @@ const esES: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} de {{pages}}',
     total: '{{count}} en total',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: 'Usar {{appName}} en un agente',
+    dialogTitle: 'Usar {{appName}} en un agente',
+    dialogDescription:
+      'Instala la CLI {{bin}} para que tu agente de programación local (Claude Code, Codex, T3 Code, etc.) acceda a {{appName}} con tus permisos.',
+    unavailableDescription:
+      'Esta instancia aún no tiene un paquete distribuible de la CLI {{bin}}.',
+    unavailableTitle:
+      'El paquete de la CLI de la aplicación aún no se ha compilado',
+    unavailableHint:
+      'Ejecuta el siguiente comando de compilación para generar el paquete universal de la CLI {{bin}} en storage/runners/dist (o enlázalo localmente durante el desarrollo). Las compilaciones de producción lo hacen automáticamente.',
+    buildUniversalLabel: 'Generar un paquete distribuible de la CLI',
+    linkLocalLabel: 'O enlazar la CLI localmente para el desarrollo',
+    prerequisites:
+      'Requiere Node.js 24 o posterior. El token de descarga temporal es válido durante 30 minutos (hasta {{maxDownloads}} descargas).',
+    regenerateToken: 'Regenerar token',
+    mintingToken: 'Generando el token de descarga temporal…',
+    tokenError: 'No se pudo generar el token de descarga de la CLI.',
+    tabs: { agent: 'Prompt para el agente', manual: 'Configuración manual' },
+    agentTabHint:
+      'Pega este prompt en Claude Code, Codex o T3 Code para instalar la CLI, vincular las habilidades e iniciar sesión:',
+    promptIntro:
+      'Configura la CLI de {{appName}} (`{{bin}}`) en este equipo para poder trabajar con {{appName}} en {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Comprueba que Node.js 24 o posterior esté instalado (en Windows, ejecútalo dentro de WSL).',
+      install:
+        'Instala la CLI con este token de descarga temporal (trátalo como un secreto y no lo repitas en tu respuesta):\n{{installCommand}}',
+      skills:
+        'Instala las habilidades incluidas en la CLI con `{{bin}} skills install`.',
+      login:
+        'Ejecuta `{{loginCommand}}` y dame el enlace de verificación y el código para aprobarlo en mi navegador.',
+      verify:
+        'Termina con `{{bin}} whoami` y `{{bin}} --help` para confirmar la conexión.',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: 'En Windows, ejecuta estos comandos dentro de WSL Ubuntu.',
+    steps: {
+      install: 'Instala la CLI',
+      login: 'Inicia sesión en el navegador',
+      apiKeyHint:
+        'En entornos sin interfaz o de CI, también puedes autenticarte con una clave de API ({{prefix}}_API_KEY):',
+      skills: 'Instala las habilidades incluidas para agentes',
+      verify: 'Verifica la sesión y consulta los comandos',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'Acceso MCP',
+    menu: 'MCP',
+    description:
+      'Expone las API de negocio de esta aplicación a clientes de IA externos mediante el protocolo estándar MCP. Se aplican la autenticación de la cuenta, los permisos del rol y las reglas por fila.',
+    status: {
+      enabled: 'Activado',
+      disabled: 'Desactivado',
+      readOnly: 'Solo lectura',
+    },
     readOnlyAccess:
       'Tienes el permiso «Ver configuración». Para cambiar la configuración de MCP necesitas «Administrar configuración».',
+    storeDisabled:
+      'El almacén de configuración está desactivado, por lo que estos ajustes proceden de la configuración del despliegue y no se pueden cambiar aquí.',
+    loadFailed: 'No se pudo cargar la configuración del acceso MCP',
+    enable: {
+      title: 'Activar el acceso MCP',
+      description:
+        'Mientras está desactivado, el punto de conexión {{path}} responde con 404. Puedes elegir los módulos de abajo antes de activarlo.',
+    },
+    readOnly: {
+      title: 'Solo operaciones de lectura',
+      description:
+        'Si se activa, los clientes MCP solo pueden leer datos; no pueden escribir ni cambiar estados.',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'Punto de conexión MCP',
       description:
         'Conéctate con una clave de API. Los miembros y las claves restringidas necesitan el permiso de negocio «Usar MCP».',
+      copy: 'Copiar punto de conexión',
+      copied: 'Punto de conexión copiado',
+      guide: 'Guía de configuración',
+    },
+    metaTools: 'Metaherramientas integradas:',
+    excludedNote:
+      'Las acciones que no se pueden ejecutar desde la línea de comandos nunca se ofrecen por MCP. Las de alto riesgo solo funcionan con una clave en la que se hayan seleccionado expresamente.',
+    modules: {
+      title: 'Acceso a módulos',
+      description:
+        'Define qué módulos están abiertos. Una acción solo está disponible si tanto el usuario como la clave de API tienen permiso.',
+      open: 'Módulos abiertos: {{open}} / {{total}}',
+      readOnlyBanner:
+        '«Solo operaciones de lectura» está activado: el número de acciones de cada módulo no incluye las de escritura.',
+      search: 'Buscar módulos por nombre o ID…',
+      clearSearch: 'Borrar búsqueda',
+      business: 'Módulos de negocio',
+      system: 'Módulos de sistema y administración',
+      groupOpen: 'Abiertos: {{open}} / {{total}}',
+      blocked: 'Bloqueado',
+      actionCount: 'Disponibles: {{count}}',
+      viewActions: 'Ver acciones',
+      hideActions: 'Ocultar acciones',
+      noMatch: 'Ningún módulo coincide.',
+      empty: 'Ningún módulo ofrece acciones todavía.',
+      read: 'LECTURA',
+      write: 'ESCRITURA',
+    },
+    securityHint:
+      'Consejo de seguridad: para limitar más un cliente externo concreto (por ejemplo, ver tickets, pero no modificarlos), emite para él en «Claves de API» una clave restringida con los permisos mínimos.',
+    unsaved: {
+      badge: 'Sin guardar',
+      message: 'La configuración del acceso MCP tiene cambios sin guardar',
+      reset: 'Restablecer',
+      save: 'Guardar',
+      saved: 'Guardado; el cambio se aplica de inmediato.',
+      conflict:
+        'Otra persona ha modificado la configuración mientras editabas. Se muestran los ajustes más recientes; vuelve a hacer tu cambio.',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: 'Usar en un cliente MCP',
+      title: 'Usar {{appName}} en un cliente MCP',
+      description:
+        'Conecta esta aplicación a un cliente de IA externo con tu clave de API; solo accederá a lo que permitan los permisos de tu rol y el alcance de la clave.',
+      disabledTitle: 'El acceso MCP no está activado',
+      disabledDescription:
+        'Esta aplicación aún no tiene activado el acceso MCP. Cuando lo esté, los clientes externos podrán conectarse mediante el punto de conexión estándar Streamable HTTP.',
+      later: 'Más tarde',
+      enableNow: 'Activar el acceso MCP ahora',
+      enabled: 'Acceso MCP activado',
+      step1: 'Punto de conexión MCP',
+      readOnlyBadge: 'Solo operaciones de lectura',
+      step2: 'Prepara una clave de API',
       step2Hint:
         'Crea una clave de API restringida solo con «Usar MCP» y las acciones que necesite el cliente.',
+      manageKeys: 'Administrar claves de API',
+      step3: 'Configuración del cliente',
+      copySnippet: 'Copiar configuración',
+      snippetCopied: 'Configuración copiada',
+      copyPrompt: 'Copiar prompt',
+      promptCopied: 'Prompt copiado',
+      tools: 'Herramientas disponibles tras conectarse:',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Prompt genérico',
+      },
+      snippets: {
+        claudeCodeCli:
+          '# Opción 1: añadirlo desde la línea de comandos (recomendado)',
+        claudeCodeFile: '# Opción 2: escribirlo en el .mcp.json del proyecto',
+        cursor:
+          '// Escríbelo en .cursor/mcp.json (proyecto) o ~/.cursor/mcp.json (global)',
+        keyEnv: '# Guarda la clave de API en la variable de entorno {{env}}',
+        codexCli: '# Opción 1: añadirlo desde la línea de comandos',
+        codexFile: '# Opción 2: escribirlo en ~/.codex/config.toml',
+        opencodeFile:
+          '# Escríbelo en opencode.json (proyecto) o ~/.config/opencode/opencode.json (global)',
+        prompt:
+          'Añade esta aplicación NocoBase como servidor MCP en tu configuración personal, a nivel de usuario, para poder usar sus herramientas:\n\n- Nombre: {{name}}\n- Transporte: Streamable HTTP (remoto, sin estado y sin OAuth)\n- URL: {{url}}\n- Autenticación: cada solicitud envía la cabecera "Authorization: Bearer {{key}}"\n\nPasos:\n1. Sigue tu propia documentación para añadir un servidor MCP remoto y escribe la configuración anterior en tu archivo de configuración de usuario, nunca en un archivo de un proyecto o repositorio compartido. Deja {{key}} exactamente como está.\n2. Dime la ruta completa del archivo que has modificado, el campo que contiene la cabecera y que debo sustituir ahí {{key}} por mi propia clave de API.\n3. No me pidas nunca la clave de API en el chat, ni la muestres o repitas.\n4. Espera a que te diga que ya la he puesto. Después, recarga la configuración si tu cliente lo necesita, conéctate y enumera las herramientas del servidor para comprobar que funciona: deberías ver list_modules, list_actions e invoke_action.',
+      },
     },
   },
 };

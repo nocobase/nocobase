@@ -9,6 +9,7 @@ import type { FlowModel } from '../../compiler/index.js';
 import { modelText } from '../../engine/engine.js';
 import { type RunRow, type TaskRow } from '../../engine/rows.js';
 import { allColumns } from '../fields.js';
+import type { DocumentFields } from '../lifecycle.js';
 import { userRefs } from '../users.js';
 import type {
   ApprovalTaskView,
@@ -321,12 +322,16 @@ async function taskItems(
   return items;
 }
 
-/** The header badge: my pending tasks, my unread copies, and for an administrator the tasks waiting for one. */
+/**
+ * The header badge: my pending tasks, my documents waiting for my changes, my unread copies, and for an administrator
+ * the tasks waiting for one.
+ */
 export async function counts(
   ctx: ViewContext,
   viewer: Viewer,
 ): Promise<{
   pending: number;
+  toRevise: number;
   ccUnread: number;
   unassigned?: number;
 }> {
@@ -335,6 +340,9 @@ export async function counts(
   const pending = await tasks.count({
     filter: { assigneeId: viewer.id, status: 'pending' },
   });
+  const toRevise = await db
+    .repository<DocumentFields>(COLLECTIONS.documents)
+    .count({ filter: { applicantId: viewer.id, status: 'returned' } });
   const ccUnread = await tasks.count({
     filter: { assigneeId: viewer.id, kind: 'cc', status: 'unread' },
   });
@@ -349,7 +357,7 @@ export async function counts(
         ),
       );
   }
-  return { pending, ccUnread, ...badges };
+  return { pending, toRevise, ccUnread, ...badges };
 }
 
 /**
@@ -386,6 +394,18 @@ export async function taskGroups(
     (f) => f.and([mine(f), f.string('status').eq('pending')]),
     () => true,
   );
+  // My documents waiting for my changes are listed with my tasks, but are none.
+  for (const row of await db
+    .repository<DocumentFields>(COLLECTIONS.documents)
+    .groupBy({
+      by: ['approvalKey'],
+      filter: { applicantId: viewer.id, status: 'returned' },
+      aggregate: (a) => ({ total: a.count() }),
+    }))
+    pending.set(
+      row.approvalKey,
+      (pending.get(row.approvalKey) ?? 0) + Number(row.total),
+    );
   const done = await byKey((f) =>
     f.and([
       mine(f),
