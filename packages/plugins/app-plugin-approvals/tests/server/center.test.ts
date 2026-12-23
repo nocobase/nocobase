@@ -3542,12 +3542,10 @@ test('the users service resolves both single and combined assignments on the tra
   const node = model.places.get('lead')!.node;
   if (node.type !== 'approve') throw new Error('Expected approval');
   await connection(app).transaction(async (tx) => {
-    await tx
-      .repository('user')
-      .updateMany({
-        filter: { id: lead.id },
-        values: { disabledAt: new Date() },
-      });
+    await tx.repository('user').updateMany({
+      filter: { id: lead.id },
+      values: { disabledAt: new Date() },
+    });
     expect(
       await engine.kernel.resolveAssignees(tx, model, node, {}, staff.id),
     ).toEqual([]);

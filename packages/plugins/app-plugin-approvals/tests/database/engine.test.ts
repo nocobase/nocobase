@@ -679,12 +679,10 @@ describe('engine', () => {
       await h.engine.kernel.resolveAssignees(db, model, node, {}, USERS.lin),
     ).toEqual([USERS.off1, USERS.off2]);
     await db.transaction(async (tx) => {
-      await tx
-        .repository('user')
-        .updateMany({
-          filter: { id: USERS.off1 },
-          values: { disabledAt: new Date() },
-        });
+      await tx.repository('user').updateMany({
+        filter: { id: USERS.off1 },
+        values: { disabledAt: new Date() },
+      });
       expect(
         await h.engine.kernel.resolveAssignees(tx, model, node, {}, USERS.lin),
       ).toEqual([USERS.off2]);

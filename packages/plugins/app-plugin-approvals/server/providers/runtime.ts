@@ -558,12 +558,10 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
       connection: () => database.connection(),
       scopes: container.resolve(userScopeServiceToken),
       resolveScope: (conditions, subjectId, _nodeKey, connection) =>
-        container
-          .resolve(userScopeServiceToken)
-          .resolve(conditions, {
-            ...(subjectId ? { subjectId } : {}),
-            ...(connection ? { connection } : {}),
-          }),
+        container.resolve(userScopeServiceToken).resolve(conditions, {
+          ...(subjectId ? { subjectId } : {}),
+          ...(connection ? { connection } : {}),
+        }),
       roleMembers: async (role, connection) => {
         if (!container.has(authorizationToken)) return [];
         const { permissionSets } = container.resolve(authorizationToken);
