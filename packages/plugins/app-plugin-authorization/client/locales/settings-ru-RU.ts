@@ -54,6 +54,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Область по умолчанию',
     resource: 'Бизнес-объект',
     chooseResource: 'Выберите бизнес-объект',
+    scopesAfterResource:
+      'Выберите бизнес-объект, чтобы задать область данных для каждого действия.',
     action: 'Действие',
     scope: 'Область данных',
     scopes: 'Действия и области данных',
@@ -365,15 +367,17 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Добавить',
     removeSubject: 'Убрать: {{name}}',
     addSubjectTitle: 'Добавить участников',
-    addSubjectDescription:
-      'Выберите, на кого действует правило: пользователя, роль или другую группу.',
+    addSubjectDescription: 'Выберите один или несколько вариантов: {{types}}.',
     subjectType: 'Тип',
     searchSubjects: 'Поиск',
     noSubjects: 'Ничего не найдено',
-    add: 'Добавить',
-    addNamed: 'Добавить: {{name}}',
-    added: 'Добавлено',
     required: 'Обязательно',
+    coversEveryone:
+      'Охватывает всех, кто может войти, включая тех, кого добавят позже.',
+    coversEveryoneAndOthers:
+      '«{{name}}» уже охватывает остальных в этом списке, включая тех, кого добавят позже. Остальные остаются в правиле и начнут действовать сами по себе, если убрать «{{name}}».',
+    coversAny:
+      'Действует на всех, кто соответствует хотя бы одному из пунктов.',
   },
   unnamedPage: 'Страница без названия ({{path}})',
   keyConflict: 'Этот ключ роли уже используется.',
@@ -410,6 +414,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Есть несохранённые изменения',
   discardTitle: 'Сбросить изменения?',
   discardHint: 'Несохранённые изменения будут потеряны.',
+  keepEditing: 'Продолжить редактирование',
   failed: 'Не удалось выполнить запрос. Повторите попытку.',
   invalidRequest:
     'Некоторые значения недопустимы. Проверьте введённые данные или фильтры и повторите попытку.',

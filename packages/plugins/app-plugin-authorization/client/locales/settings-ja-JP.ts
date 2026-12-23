@@ -55,6 +55,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: '既定の範囲の詳細',
     resource: '業務オブジェクト',
     chooseResource: '業務オブジェクトを選択',
+    scopesAfterResource:
+      '業務オブジェクトを選択すると、操作ごとのデータ範囲を設定できます。',
     action: '操作',
     scope: 'データ範囲',
     scopes: '操作とデータ範囲',
@@ -373,15 +375,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: '追加',
     removeSubject: '{{name}}を外す',
     addSubjectTitle: '対象者を追加',
-    addSubjectDescription:
-      'ルールの対象となるユーザー、ロール、その他のグループを選びます。',
+    addSubjectDescription: '1つ以上選択できます：{{types}}。',
     subjectType: '種類',
     searchSubjects: '検索',
     noSubjects: '該当する項目がありません',
-    add: '追加',
-    addNamed: '{{name}}を追加',
-    added: '追加済み',
     required: '必須',
+    coversEveryone:
+      '今後追加されるユーザーも含め、サインインできるすべてのユーザーが対象です。',
+    coversEveryoneAndOthers:
+      '「{{name}}」には、今後追加されるユーザーも含め、ここにあるほかの対象者がすでに含まれています。ほかの対象者はルールに残り、「{{name}}」を外すとそれぞれ単独で有効になります。',
+    coversAny: 'いずれか1つに当てはまるユーザーが対象です。',
   },
   unnamedPage: '名前のないページ（{{path}}）',
   keyConflict: 'このロール識別子はすでに使用されています。',
@@ -417,6 +420,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: '未保存の変更があります',
   discardTitle: '変更を破棄しますか？',
   discardHint: '保存していない変更は失われます。',
+  keepEditing: '編集を続ける',
   failed: 'リクエストを完了できませんでした。もう一度お試しください。',
   invalidRequest:
     '無効な値があります。入力内容または絞り込み条件を確認して、もう一度お試しください。',

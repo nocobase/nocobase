@@ -144,6 +144,8 @@ const koKR: LocaleResource<typeof enUS> = {
     disabled: '비활성',
     discardHint: '저장하지 않은 변경 사항은 사라집니다.',
     discardTitle: '변경 사항을 버리시겠습니까?',
+    keepEditing: '계속 편집',
+    discardChanges: '변경 사항 버리기',
     editUser: '사용자 편집',
     userDetails: '사용자 상세 정보',
     close: '닫기',

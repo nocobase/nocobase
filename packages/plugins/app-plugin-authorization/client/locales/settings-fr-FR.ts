@@ -56,6 +56,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Détails du périmètre par défaut',
     resource: 'Objet métier',
     chooseResource: 'Choisir un objet métier',
+    scopesAfterResource:
+      'Choisissez un objet métier pour définir le périmètre de données de chaque action.',
     action: 'Action',
     scope: 'Périmètre de données',
     scopes: 'Actions et périmètres de données',
@@ -376,15 +378,17 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Ajouter',
     removeSubject: 'Retirer {{name}}',
     addSubjectTitle: 'Ajouter des personnes',
-    addSubjectDescription:
-      'Choisissez à qui la règle s’applique : un utilisateur, un rôle ou un autre type de groupe.',
+    addSubjectDescription: 'Choisissez une ou plusieurs options : {{types}}.',
     subjectType: 'Catégorie',
     searchSubjects: 'Rechercher',
     noSubjects: 'Aucune correspondance',
-    add: 'Ajouter',
-    addNamed: 'Ajouter {{name}}',
-    added: 'Ajouté',
     required: 'Obligatoire',
+    coversEveryone:
+      'Inclut toutes les personnes qui peuvent se connecter, y compris celles ajoutées plus tard.',
+    coversEveryoneAndOthers:
+      '« {{name}} » inclut déjà les autres éléments de cette liste, y compris les personnes ajoutées plus tard. Les autres restent dans la règle et s’appliquent séparément si vous retirez « {{name}} ».',
+    coversAny:
+      'S’applique à toute personne correspondant à au moins un de ces éléments.',
   },
   unnamedPage: 'Page sans nom ({{path}})',
   keyConflict: 'Cet identifiant de rôle est déjà utilisé.',
@@ -421,6 +425,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Modifications non enregistrées',
   discardTitle: 'Abandonner les modifications ?',
   discardHint: 'Vos modifications non enregistrées seront perdues.',
+  keepEditing: 'Continuer la modification',
   failed: 'La demande n’a pas abouti. Réessayez.',
   invalidRequest:
     'Certaines valeurs ne sont pas valides. Vérifiez votre saisie ou les filtres, puis réessayez.',

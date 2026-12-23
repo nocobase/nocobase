@@ -132,6 +132,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     disabled: '已停用',
     discardHint: '未儲存的變更將遺失。',
     discardTitle: '放棄未儲存的變更？',
+    keepEditing: '繼續編輯',
+    discardChanges: '放棄變更',
     editUser: '編輯使用者',
     userDetails: '使用者詳細資料',
     close: '關閉',

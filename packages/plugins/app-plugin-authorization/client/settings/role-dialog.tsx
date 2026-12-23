@@ -16,6 +16,7 @@ import { useAuthorizationClient } from '../use-authorization-client.js';
 import type { PermissionSet } from '../authorization-client.js';
 import { useLocalizedText } from './localized-text.js';
 import { SettingsError } from './shared.js';
+import { usePageLeave } from './use-page-leave.js';
 
 /** The mark of a required field, read as part of its label. */
 function RequiredMark(): ReactElement {
@@ -46,14 +47,16 @@ export function RoleDialog({
   const { session } = useAuthentication();
   const role = action.kind === 'create' ? undefined : action.role;
   const original = role ? text(role.title ?? role.key) : '';
-  const [name, setName] = useState(() =>
-    action.kind === 'copy'
-      ? t('settings.copyOfRole', { name: original })
-      : original,
-  );
-  const [key, setKey] = useState(
-    action.kind === 'copy' ? `${action.role.key}-copy` : (role?.key ?? ''),
-  );
+  // What the dialog opens with; anything else typed is a change worth asking about before it is dropped.
+  const [initial] = useState(() => ({
+    name:
+      action.kind === 'copy'
+        ? t('settings.copyOfRole', { name: original })
+        : original,
+    key: action.kind === 'copy' ? `${action.role.key}-copy` : (role?.key ?? ''),
+  }));
+  const [name, setName] = useState(initial.name);
+  const [key, setKey] = useState(initial.key);
   const [error, setError] = useState<unknown>();
   const submission = useSubmission({
     scope: `${session?.user.id}:settings:role-dialog:${action.kind}:${role?.key ?? ''}`,
@@ -62,7 +65,14 @@ export function RoleDialog({
   const keyConflict =
     (action.kind === 'create' || action.kind === 'copy') &&
     error instanceof ApiClientError &&
-    error.status === 409;
+    (error.status === 409 || error.reason === 'PROTECTED_PERMISSION_SET');
+  const leave = usePageLeave(
+    !deleting && (name !== initial.name || key !== initial.key),
+    submission.submitting,
+  );
+  async function close() {
+    if (await leave.guard()) onClose();
+  }
   async function save() {
     setError(undefined);
     const saved = await submission.run(
@@ -95,7 +105,9 @@ export function RoleDialog({
         );
       },
     );
-    if (saved !== undefined) await onSaved(saved);
+    if (saved === undefined) return;
+    leave.allow();
+    await onSaved(saved);
   }
   const title = {
     create: 'settings.newRole',
@@ -107,7 +119,7 @@ export function RoleDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !submission.submitting) onClose();
+        if (!open) void close();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -133,7 +145,7 @@ export function RoleDialog({
                 <Input
                   id='dialog-role-name'
                   autoFocus
-                  required
+                  aria-required='true'
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -159,7 +171,7 @@ export function RoleDialog({
                     }
                     aria-invalid={keyConflict || undefined}
                     id='dialog-role-key'
-                    required
+                    aria-required='true'
                     value={key}
                     onChange={(e) => {
                       if (keyConflict) setError(undefined);
@@ -192,7 +204,7 @@ export function RoleDialog({
               type='button'
               variant='outline'
               disabled={submission.submitting}
-              onClick={onClose}
+              onClick={() => void close()}
             >
               {t('settings.cancel')}
             </Button>
@@ -214,6 +226,7 @@ export function RoleDialog({
             </Button>
           </DialogFooter>
         </form>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );

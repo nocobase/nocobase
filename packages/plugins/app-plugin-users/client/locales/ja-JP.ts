@@ -145,6 +145,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     disabled: '無効',
     discardHint: '保存していない変更は失われます。',
     discardTitle: '変更を破棄しますか？',
+    keepEditing: '編集を続ける',
+    discardChanges: '変更を破棄',
     editUser: 'ユーザーを編集',
     userDetails: 'ユーザーの詳細',
     close: '閉じる',

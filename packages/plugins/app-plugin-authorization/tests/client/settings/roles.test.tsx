@@ -115,6 +115,18 @@ function api(roles: PermissionSet[]) {
             },
             { status: 409 },
           );
+        if (method === 'POST' && json?.key === 'administrator')
+          return Response.json(
+            {
+              error: {
+                code: 400,
+                status: 'INVALID_ARGUMENT',
+                message: 'Permission Set "administrator" is protected.',
+                reason: 'PROTECTED_PERMISSION_SET',
+              },
+            },
+            { status: 400 },
+          );
         if (method === 'POST' && json?.key) {
           const role = {
             key: json.key,
@@ -322,7 +334,9 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   await user.click(screen.getByRole('link', { name: /Support/ }));
   const dialog = await screen.findByRole('alertdialog');
   expect(within(dialog).getByText(words.discardTitle)).toBeVisible();
-  await user.click(within(dialog).getByRole('button', { name: words.cancel }));
+  await user.click(
+    within(dialog).getByRole('button', { name: words.keepEditing }),
+  );
   expect(
     screen.getByRole('checkbox', { name: appWords['en-US'].navigation.home }),
   ).not.toBeChecked();
@@ -423,6 +437,22 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   );
   expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
   expect(key).toHaveAttribute('aria-invalid', 'true');
+  // A key the application keeps for a built-in role is taken as well.
+  await user.clear(key);
+  await user.type(key, 'administrator');
+  await user.click(
+    create.getByRole('button', { name: words.createRoleAction }),
+  );
+  expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
+  // Leaving the dialog with something typed asks first, whichever way it is closed.
+  await user.keyboard('{Escape}');
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: words.keepEditing,
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(key).toHaveValue('administrator');
   await user.clear(key);
   await user.type(key, 'staff');
   await user.click(
