@@ -367,6 +367,7 @@ describe('Job titles', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await history.back();
+    await history.restored();
     expect(history.path()).toBe(`${JOB_TITLES}/new?status=enabled`);
     expect(screen.getByDisplayValue('Treasurer')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();

@@ -25,7 +25,12 @@ import {
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Route, Routes, type NavigateFunction } from 'react-router';
+import {
+  Route,
+  Routes,
+  type NavigateFunction,
+  type NavigationType,
+} from 'react-router';
 
 import { expect } from 'vitest';
 
@@ -230,6 +235,11 @@ const EMBEDDED_CHILDREN = departmentPageChildren('members').map((child) => {
 export interface TestHistory {
   readonly open: (path: string) => Promise<void>;
   readonly back: () => Promise<void>;
+  /**
+   * Waits until a refused Back is undone on a page reached with `open`. The navigation boundary returns to the page
+   * after the refusal and drops any navigation until it has arrived; arriving turns the page's PUSH into a POP.
+   */
+  readonly restored: () => Promise<void>;
   readonly path: () => string;
 }
 
@@ -275,6 +285,7 @@ export async function expectBackAsks(
   await edit();
   await history.back();
   await answerDiscard('Cancel');
+  await history.restored();
   expect(history.path()).toBe(path);
   expectEdit();
 
@@ -298,12 +309,14 @@ export async function renderDepartmentPage(
   const calls: ApiCall[] = [];
   let navigate: NavigateFunction | undefined;
   let path = route;
+  let type: NavigationType | undefined;
   const rendered = await renderWithApp(
     <>
       <HistoryProbe
-        onChange={(nextNavigate, nextPath) => {
+        onChange={(nextNavigate, nextPath, nextType) => {
           navigate = nextNavigate;
           path = nextPath;
+          type = nextType;
         }}
       />
       <Routes>
@@ -368,11 +381,8 @@ export async function renderDepartmentPage(
   );
   const history: TestHistory = {
     open: (to) => act(async () => void (await navigate!(to))),
-    back: async () => {
-      await act(async () => void (await navigate!(-1)));
-      // A refused Back is undone in a timer of the navigation boundary, set by now; let it run first.
-      await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
-    },
+    back: () => act(async () => void (await navigate!(-1))),
+    restored: () => waitFor(() => expect(type).toBe('POP')),
     path: () => path,
   };
   return { rendered, directory, calls, history };
