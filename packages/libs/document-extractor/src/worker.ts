@@ -1,12 +1,14 @@
 /**
  * Extracting a file's text as Markdown, run in a worker thread (`index.ts`) so that a large or hostile file never
  * blocks the server: PDF (pdf-parse's pdf.js, a section per page), DOCX (mammoth), DOC (word-extractor), XLSX, XLS, XLSM and CSV
- * (SheetJS, a section per sheet, rows as tables of at most `ROWS_PER_TABLE`), PPTX (officeparser, a section per slide),
+ * (SheetJS, a section per sheet, rows as tables of at most `ROWS_PER_TABLE`), PPTX (a section per slide),
  * and plain text, Markdown and JSON as they are. No OCR: a scanned PDF gives little or no text.
  *
  * Self-contained on purpose: it imports packages only, so the worker loads it as it is, compiled or as TypeScript.
  */
 import { createRequire } from 'node:module';
+import { buffer } from 'node:stream/consumers';
+import { crc32 } from 'node:zlib';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import type { ExtractRequest, ExtractResponse } from './types.js';
@@ -232,35 +234,90 @@ async function doc(bytes: Uint8Array): Promise<string> {
   return extracted.getBody();
 }
 
-interface OfficeNode {
-  readonly type: string;
-  readonly text?: string;
-  readonly children?: readonly OfficeNode[];
+// Only inflate slide XML. yauzl also checks actual output against the declared size while streaming.
+const MAX_SLIDE_BYTES = 8 * 1024 * 1024;
+const MAX_PRESENTATION_BYTES = 64 * 1024 * 1024;
+
+function slideText(
+  data: Buffer,
+  budget: OutputBudget,
+  parser: import('saxes').SaxesParser<{ xmlns: true }>,
+): string {
+  // DrawingML paragraphs occur in text boxes, grouped shapes and table cells alike.
+  let depth = 0;
+  let inText = false;
+  let paragraph = '';
+  const lines: string[] = [];
+  const append = (value: string) => {
+    if (inText) paragraph += value;
+  };
+  parser.on('doctype', () => {
+    throw new Error('Unexpected PPTX document type.');
+  });
+  parser.on('opentag', (tag) => {
+    if (++depth > 128) throw new OutputLimit('PPTX XML is too deeply nested.');
+    if (depth === 1 && tag.local !== 'sld')
+      throw new Error('Invalid PPTX slide.');
+    inText = tag.local === 't';
+    if (tag.local === 'br') paragraph += '\n';
+  });
+  parser.on('text', append);
+  parser.on('cdata', append);
+  parser.on('closetag', (tag) => {
+    depth--;
+    inText = false;
+    if (tag.local !== 'p') return;
+    const text = paragraph.trim();
+    paragraph = '';
+    if (text) {
+      budget.add('\n\n' + text);
+      lines.push(text);
+    }
+  });
+  parser.write(new TextDecoder('utf-8', { fatal: true }).decode(data)).close();
+  return lines.join('\n\n');
 }
 
 async function pptx(bytes: Uint8Array, max?: number): Promise<ExtractedText> {
   const budget = new OutputBudget(max);
-  const { OfficeParser } = await import('officeparser');
-  const ast = await OfficeParser.parseOffice(Buffer.from(bytes), {
-    ocr: false,
-  });
-  const nodes = ast.content as readonly OfficeNode[];
-  const slides = nodes.filter((node) => node.type === 'slide');
-  if (slides.length === 0) {
-    const markdown = ast.toText();
-    return { markdown, hasText: Boolean(markdown.trim()) };
-  }
+  const { fromBufferPromise } = await import('yauzl');
+  const { SaxesParser } = await import('saxes');
+  const archive = await fromBufferPromise(
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  );
+  const slides = new Map<number, string>();
+  let remaining = MAX_PRESENTATION_BYTES;
   let hasText = false;
-  const markdown = slides
-    .map((slide, index) => {
-      const lines = (slide.children ?? [])
-        .map((child) => child.text?.trim() ?? '')
-        .filter(Boolean);
-      hasText ||= lines.length > 0;
-      const part = [`## Slide ${index + 1}`, ...lines].join('\n\n');
-      budget.add((index ? '\n\n' : '') + part);
-      return part;
-    })
+  try {
+    if (archive.entryCount > 100_000)
+      throw new OutputLimit('Too many PPTX entries.');
+    for await (const entry of archive.eachEntry()) {
+      const match = /^ppt\/slides\/slide(\d+)\.xml$/u.exec(entry.fileName);
+      if (!match) continue;
+      const number = Number(match[1]);
+      if (!Number.isSafeInteger(number) || slides.has(number))
+        throw new Error('Invalid PPTX slide number.');
+      remaining -= entry.uncompressedSize;
+      if (entry.uncompressedSize > MAX_SLIDE_BYTES || remaining < 0)
+        throw new OutputLimit('PPTX slide XML exceeds its byte budget.');
+      const data = await buffer(await archive.openReadStreamPromise(entry));
+      if (crc32(data) !== entry.crc32) throw new Error('Corrupt PPTX slide.');
+
+      const text = slideText(data, budget, new SaxesParser({ xmlns: true }));
+      hasText ||= Boolean(text);
+      budget.add((slides.size ? '\n\n' : '') + `## Slide ${slides.size + 1}`);
+      slides.set(number, text);
+    }
+  } finally {
+    archive.close();
+  }
+  if (!slides.size) throw new Error('No PPTX slides found.');
+  const markdown = [...slides.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(
+      ([, text], index) =>
+        `## Slide ${index + 1}` + (text ? '\n\n' + text : ''),
+    )
     .join('\n\n');
   return { markdown, hasText };
 }
