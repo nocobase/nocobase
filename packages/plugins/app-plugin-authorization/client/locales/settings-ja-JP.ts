@@ -128,7 +128,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     search: 'ルール、オブジェクト、ユーザーを検索',
     rule: 'ルール',
     sentenceHeader: '内容',
-    sentence: '{{subjects}} がアクセスできる {{resource}} は最大で {{scopes}}',
+    sentence:
+      '{{subjects}} による {{resource}} へのアクセスを {{scopes}} に制限',
     none: '制限なし',
     nobody: '対象者未設定',
     name: 'ルール名',
