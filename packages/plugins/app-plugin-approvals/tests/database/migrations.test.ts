@@ -198,8 +198,8 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       };
       expect(Object.keys(expected).sort()).toEqual(Object.keys(roles).sort());
       for (const [key, grants] of Object.entries(expected)) {
-        expect(after[key], key).toHaveLength(grants.length);
-        expect(after[key], key).toEqual(expect.arrayContaining(grants));
+        expect(after[key]).toHaveLength(grants.length);
+        expect(after[key]).toEqual(expect.arrayContaining(grants));
       }
       expect(await credentials()).toEqual({
         keys: {
