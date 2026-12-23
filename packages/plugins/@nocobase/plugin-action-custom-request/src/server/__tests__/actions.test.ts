@@ -14,6 +14,7 @@ import Database, { Repository } from '@nocobase/database';
 import { createMockServer, MockServer } from '@nocobase/test';
 import axios from 'axios';
 import { vi } from 'vitest';
+import CustomRequestPlugin from '../plugin';
 
 describe('actions', () => {
   let app: MockServer;
@@ -237,6 +238,64 @@ describe('actions', () => {
 
       expect(res.status).toBe(400);
       expect(params).toBeUndefined();
+    });
+  });
+
+  describe('request logging', () => {
+    let plugin: CustomRequestPlugin;
+
+    beforeAll(() => {
+      plugin = app.pm.get(CustomRequestPlugin);
+    });
+
+    afterEach(() => {
+      app.environment.removeVariable('REQUEST_SECRET');
+      vi.restoreAllMocks();
+    });
+
+    it.each(['Authorization', 'authorization'])('sends resolved values without logging them with %s', async (name) => {
+      const info = vi.spyOn(plugin.logger, 'info');
+      const request = vi.spyOn(axios, 'request').mockResolvedValueOnce({ data: { ok: true }, headers: {} });
+      const secret = 'test-request-secret';
+      app.environment.setVariable('REQUEST_SECRET', secret, { isSecret: true });
+      const value = '{{ $env.REQUEST_SECRET }}';
+      const options = {
+        url: '/api/receive',
+        method: 'POST',
+        headers: [
+          { name, value: `Bearer ${value}` },
+          { name: 'X-Api-Key', value },
+        ],
+        params: [{ name: 'query', value }],
+        data: { nested: { value } },
+      };
+      const config = await repo.create({ values: { options } });
+      const key = config.get('key');
+      const res = await resource.send({ filterByTk: key });
+
+      expect(res.status).toBe(200);
+      const [outgoing] = request.mock.calls[0];
+      expect(outgoing.headers).toMatchObject({ [name]: `Bearer ${secret}`, 'X-Api-Key': secret });
+      expect(outgoing.params).toEqual({ query: secret });
+      expect(outgoing.data).toEqual({ nested: { value: secret } });
+      expect(info.mock.calls).toEqual([
+        [`custom-request:send:${key} method POST`],
+        [`custom-request:send:${key} success`],
+      ]);
+    });
+
+    it.each([
+      { status: 400, error: { isAxiosError: true, response: { status: 400, data: { message: 'echoed value' } } } },
+      { status: 500, error: new Error('request details') },
+    ])('logs only the request key and status on a $status error', async ({ status, error }) => {
+      const log = vi.spyOn(plugin.logger, 'error');
+      vi.spyOn(axios, 'request').mockRejectedValueOnce(error);
+      const config = await repo.create({ values: { options: { url: '/api/receive', method: 'GET' } } });
+      const key = config.get('key');
+      const res = await resource.send({ filterByTk: key });
+
+      expect(res.status).toBe(status);
+      expect(log.mock.calls).toEqual([[`custom-request:send:${key} error. status: ${status}`]]);
     });
   });
 
