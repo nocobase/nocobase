@@ -834,37 +834,18 @@ export const ReplaceFileForm: z.ZodObject<
 
 /** `POST /proposals/upload` as the document shows it. */
 export const ProposeFileForm: z.ZodObject<
-  {
-    file: typeof binaryFile;
-    kind: z.ZodEnum<{ create: 'create'; update: 'update' }>;
-    reason: z.ZodString;
-    docId: z.ZodOptional<z.ZodString>;
-    scope: z.ZodOptional<z.ZodString>;
-    scopeId: z.ZodDefault<z.ZodString>;
-    parentId: z.ZodOptional<z.ZodString>;
-    title: z.ZodOptional<z.ZodString>;
-    slug: z.ZodOptional<z.ZodString>;
-    summary: z.ZodOptional<z.ZodString>;
-    baseVersion: z.ZodOptional<typeof versionNumber>;
-  },
+  typeof ProposeFileFields.shape & { file: typeof binaryFile },
   z.core.$strict
 > = z.strictObject({
   file: binaryFile.describe('The file to upload.'),
+  ...ProposeFileFields.shape,
   kind: z.enum(['create', 'update']).meta({
     description: '`create` a new file entry, or `update` one with this file.',
   }),
-  reason: z.string(),
   docId: z
     .string()
     .optional()
     .meta({ description: 'The file entry an `update` replaces.' }),
-  scope: z.string().optional().describe('The registered knowledge space kind.'),
-  scopeId: z.string().default('').describe('The scope identifier.'),
-  parentId: z.string().optional().describe('The parent identifier.'),
-  title: z.string().optional().describe('The display title.'),
-  slug: z.string().optional().describe('The document’s stable URL slug.'),
-  summary: z.string().optional().describe('A short summary for discovery.'),
-  baseVersion: versionNumber.optional(),
 });
 
 const accessShape = {
