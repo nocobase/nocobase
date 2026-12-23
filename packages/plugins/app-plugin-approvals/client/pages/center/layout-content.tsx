@@ -127,7 +127,11 @@ function CenterTabs({
       onValueChange={(path) => void navigate(String(path))}
     >
       <TabStrip value={current.path} revision={useTaskCounts()}>
-        <TabsList variant='line' aria-label={t('nav.center')}>
+        <TabsList
+          variant='line'
+          className='min-w-max'
+          aria-label={t('nav.center')}
+        >
           {tabs.map((tab) => (
             <CenterTab key={tab.id} tab={tab} />
           ))}

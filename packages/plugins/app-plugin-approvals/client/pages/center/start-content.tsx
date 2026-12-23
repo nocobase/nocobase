@@ -87,7 +87,7 @@ export default function ApprovalStartPage(): ReactElement {
             </h2>
             <ul className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
               {cards.map((flow) => (
-                <li key={flow.key}>
+                <li key={flow.key} className='min-w-0'>
                   <Link
                     to={startPath(flow.key)}
                     className='flex h-full items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
