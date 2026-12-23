@@ -20,13 +20,13 @@ Never write skills into the library with `skills.create` at start. Keep them in 
 
 ```ts
 await container.resolve(agentsToken).skills.declareShipped({
-  app: { id: 'crm', name: 'NocoCRM' },
+  app: { id: 'acme', name: 'Acme' },
   version: packageMetadata.version,
   directory: path.resolve(import.meta.dirname, '../../ai/skills'),
 });
 ```
 
-New skills are added; one nobody changed takes the shipped content whenever it differs, and its history says "Updated with NocoCRM 1.3.0"; one an administrator changed, renamed or deleted is left alone, and a changed one shows "New version available" on the Skills page, to compare and then take or dismiss. Restoring the shipped version or taking the new one makes a skill follow the App again. The call returns `{ name, outcome, skillId }` per skill, throws before writing anything when the directory or a `SKILL.md` is not usable, and accepts `names` (ship only these folders), `previousIds` (ids by name an App recorded when it wrote skills itself, so that earlier renames and deletions are respected) and `retired` (names no longer shipped: deleted when unchanged, otherwise left to the administrator).
+New skills are added; one nobody changed takes the shipped content whenever it differs, and its history says "Updated with Acme 1.3.0"; one an administrator changed, renamed or deleted is left alone, and a changed one shows "New version available" on the Skills page, to compare and then take or dismiss. Restoring the shipped version or taking the new one makes a skill follow the App again. `version` is a semantic version and orders the releases: an older release starting beside or after a newer one, as in a rolling upgrade or a rollback, changes nothing, and neither does the process of a `nocobase` command (`skipped`). The call returns `{ name, outcome, skillId }` per skill, throws before writing anything when the declaration, the directory or a skill in it is not usable, and accepts `names` (ship only these folders), `previousIds` (ids by name an App recorded when it wrote skills itself; the only way to take over a skill already in the library, otherwise a name in use is `nameTaken`) and `retired` (names no longer shipped: deleted when unchanged, otherwise left to the administrator; never a name that is shipped too).
 
 ## Chat attachments
 

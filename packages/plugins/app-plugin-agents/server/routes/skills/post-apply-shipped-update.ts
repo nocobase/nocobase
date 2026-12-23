@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   defineApiRoutes,
   type AppApiRouteContribution,
+  apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   cliRoute,
@@ -53,9 +54,13 @@ const agentsApplySkillShippedUpdate: AppApiRouteContribution<AppPluginApplicatio
           confirm: 'Replace this skill with the version its application ships?',
         }),
         description:
-          'The reviewed content (`shipped.update.hash`) becomes the current version, its name included; the changed version stays in the history. Whoever may edit the skill may. A skill the application protects is refused with 403 `SKILL_PROTECTED`.',
+          'The reviewed content (`shipped.update.hash`) becomes the current version, its name included; the changed version stays in the history. When the skill was renamed and another skill has its shipped name by now, the update answers 400 and changes nothing: rename or delete that skill first, or keep the changed version with `dismissShippedUpdate`. Whoever may edit the skill may. A skill the application protects is refused with 403 `SKILL_PROTECTED`.',
         responses: {
           200: dataResponse(SkillViewSchema),
+          400: apiErrorResponse(
+            400,
+            'The input is not valid, or another skill has the shipped name (`metadata.problems` holds `field` `name` with `reason` `taken`).',
+          ),
           404: noSkill,
           409: revisionConflict('skill'),
           ...apiErrorResponses,

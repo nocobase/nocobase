@@ -274,11 +274,11 @@ function SkillFacts({
       ) : null}
       {shipped ? (
         <span>
-          {shipped.modified || shipped.version === null
+          {shipped.modified
             ? t('skills.shipped.changed', { app: shipped.app.name })
             : t('skills.shipped.follows', {
                 app: shipped.app.name,
-                version: shipped.version,
+                version: shipped.version ?? '',
               })}
         </span>
       ) : null}

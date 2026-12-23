@@ -2,14 +2,18 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKILL_FILE_MAX_BYTES } from '../shared/skills.js';
 import { shippedRepo } from '../server/core/skills/shipped.js';
 import type { ShippedSkillsDeclaration } from '../server/tokens.js';
 import { createHarness, skillMd, type Harness } from './harness.js';
 
 const ADMIN = ['agents.skills/manage', 'agents.skills/read'];
-const CRM = { id: 'crm', name: 'NocoCRM' };
+const ACME = { id: 'acme', name: 'Acme' };
+
+// What the `nocobase` CLI sets in the process a command runs in.
+const CLI_APPLICATION = Symbol.for('@nocobase/app-cli.application');
 
 let h: Harness;
 let root: string;
@@ -22,13 +26,13 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-/** Writes a release's `ai/skills` and declares it, as an application does on start. */
-async function start(
+/** Writes a release's `ai/skills`. */
+async function release(
   version: string,
   skills: Readonly<Record<string, string>>,
-  options: Partial<ShippedSkillsDeclaration> = {},
-) {
+): Promise<void> {
   const directory = path.join(root, version);
+  await mkdir(directory, { recursive: true });
   for (const [name, body] of Object.entries(skills)) {
     await mkdir(path.join(directory, name, 'scripts'), { recursive: true });
     await writeFile(
@@ -39,13 +43,29 @@ async function start(
     await writeFile(script, `echo ${body}\n`);
     await chmod(script, 0o755);
   }
+}
+
+/** Declares a release's skills, as an application does on start. */
+async function declare(
+  version: string,
+  options: Partial<ShippedSkillsDeclaration> = {},
+) {
   const results = await h.services.skills.declareShipped({
-    app: CRM,
+    app: ACME,
     version,
-    directory,
+    directory: path.join(root, version),
     ...options,
   });
   return Object.fromEntries(results.map((item) => [item.name, item.outcome]));
+}
+
+async function start(
+  version: string,
+  skills: Readonly<Record<string, string>>,
+  options: Partial<ShippedSkillsDeclaration> = {},
+) {
+  await release(version, skills);
+  return declare(version, options);
 }
 
 const find = async (slug: string) =>
@@ -70,15 +90,17 @@ describe('skills an application ships', () => {
       version: 1,
       createdById: null,
       scripts: ['scripts/check.sh'],
-      shipped: { app: CRM, version: '1.0.0', modified: false, update: null },
+      shipped: { app: ACME, version: '1.0.0', modified: false, update: null },
     });
     const conn = h.services.tx.read();
     const before = await shippedRepo(conn).findMany({});
     h.clock.advance(60_000);
+    expect(await declare('1.0.0')).toEqual({ leads: 'unchanged' });
+    expect(await shippedRepo(conn).findMany({})).toEqual(before);
+    // A later release that ships the same content makes no version of it.
     expect(await start('1.0.1', { leads: 'One' })).toEqual({
       leads: 'unchanged',
     });
-    expect(await shippedRepo(conn).findMany({})).toEqual(before);
     expect(await h.services.skills.versions(skill.id)).toHaveLength(1);
   });
 
@@ -97,8 +119,8 @@ describe('skills an application ships', () => {
     expect(
       (await h.services.skills.versions(skill.id)).map(({ app }) => app),
     ).toEqual([
-      { name: 'NocoCRM', version: '1.1.0' },
-      { name: 'NocoCRM', version: '1.0.0' },
+      { name: 'Acme', version: '1.1.0' },
+      { name: 'Acme', version: '1.0.0' },
     ]);
   });
 
@@ -139,14 +161,73 @@ describe('skills an application ships', () => {
     });
   });
 
-  it('leaves a skill a person created under the same name', async () => {
-    await h.services.skills.create('alice', {
-      content: skillMd('leads', 'Hers.'),
+  it('leaves a skill already there under the same name, whoever created it', async () => {
+    const content = skillMd('leads', 'Someone else’s.');
+    for (const creator of ['alice', null]) {
+      const { id } = await h.services.skills.create(creator, { content });
+      expect(await start('1.0.0', { leads: 'One' })).toEqual({
+        leads: 'nameTaken',
+      });
+      expect(await find('leads')).toMatchObject({ version: 1, shipped: null });
+      await h.services.skills.remove(id);
+    }
+  });
+
+  it('changes nothing for an older release or a CLI command', async () => {
+    const old = { same: 'One', edited: 'One', dropped: 'One' };
+    await start('1.0.0', old);
+    await edit('edited');
+    await start(
+      '1.10.0',
+      { same: 'Two', edited: 'Two' },
+      { retired: ['dropped'] },
+    );
+    const state = async () => ({
+      skills: await h.services.skills.list(),
+      records: await shippedRepo(h.services.tx.read()).findMany({}),
     });
-    expect(await start('1.0.0', { leads: 'One' })).toEqual({
-      leads: 'nameTaken',
+    const before = await state();
+    const skipped = { same: 'skipped', edited: 'skipped', dropped: 'skipped' };
+    expect(await declare('1.0.0')).toEqual(skipped);
+    // A pre-release comes before its release.
+    expect(await start('1.10.0-beta.2', old)).toEqual(skipped);
+    vi.stubGlobal(CLI_APPLICATION, {});
+    expect(await start('2.0.0', old)).toEqual(skipped);
+    vi.unstubAllGlobals();
+    expect(await state()).toEqual(before);
+    expect(await find('edited')).toMatchObject({
+      shipped: { update: { version: '1.10.0' } },
     });
-    expect(await find('leads')).toMatchObject({ version: 1, shipped: null });
+  });
+
+  it('ends at the newer release when two start together', async () => {
+    await start('1.0.0', { leads: 'One', deals: 'One' });
+    await edit('deals');
+    await release('1.1.0', { leads: 'Two', deals: 'Two' });
+    await release('1.2.0', { leads: 'Three', deals: 'Three' });
+    await Promise.all([declare('1.2.0'), declare('1.1.0')]);
+    expect(await find('leads')).toMatchObject({
+      shipped: { version: '1.2.0', modified: false, update: null },
+    });
+    expect(await find('deals')).toMatchObject({
+      shipped: { update: { version: '1.2.0' } },
+    });
+  });
+
+  it('ships a retired skill again, unless its name is taken', async () => {
+    const both = { again: 'One', kept: 'One' };
+    await start('1.0.0', both);
+    await edit('kept');
+    const retired = { retired: ['again', 'kept'] };
+    expect(await start('1.1.0', {}, retired)).toEqual({
+      again: 'retired',
+      kept: 'kept',
+    });
+    expect(await start('1.2.0', both)).toEqual({
+      again: 'installed',
+      kept: 'nameTaken',
+    });
+    expect(await find('kept')).toMatchObject({ version: 2, shipped: null });
   });
 
   it('takes over skills the application added itself, with what people did to them', async () => {
@@ -194,6 +275,33 @@ describe('skills an application ships', () => {
     });
   });
 
+  it.each<[string, Partial<ShippedSkillsDeclaration>]>([
+    ['an empty application id', { app: { id: ' ', name: 'Acme' } }],
+    ['a long application name', { app: { id: 'acme', name: 'A'.repeat(201) } }],
+    ['a version that has no order', { version: 'latest' }],
+    ['a long version', { version: `1.0.0-${'a'.repeat(64)}` }],
+    ['a skill both shipped and retired', { retired: ['old', 'leads'] }],
+  ])('refuses %s before writing anything', async (_, options) => {
+    await start('1.0.0', { old: 'One' });
+    const before = await h.services.skills.list();
+    await expect(
+      start('1.1.0', { leads: 'One' }, { retired: ['old'], ...options }),
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(await h.services.skills.list()).toEqual(before);
+  });
+
+  it('refuses files a skill cannot hold before writing anything', async () => {
+    await release('1.0.0', { a: 'One', leads: 'One' });
+    await writeFile(
+      path.join(root, '1.0.0/leads/large.bin'),
+      new Uint8Array(SKILL_FILE_MAX_BYTES + 1),
+    );
+    await expect(declare('1.0.0')).rejects.toMatchObject({
+      details: { reason: 'tooLarge', path: 'large.bin' },
+    });
+    expect(await h.services.skills.list()).toEqual([]);
+  });
+
   it('refuses an unusable directory before writing anything', async () => {
     await expect(
       start('1.0.0', { leads: 'One' }, { names: ['leads', 'missing'] }),
@@ -204,7 +312,7 @@ describe('skills an application ships', () => {
     );
     await expect(
       h.services.skills.declareShipped({
-        app: CRM,
+        app: ACME,
         version: '1.0.0',
         directory: path.join(root, '1.0.0'),
       }),
@@ -213,11 +321,8 @@ describe('skills an application ships', () => {
   });
 
   it('installs once when two instances start together', async () => {
-    await mkdir(path.join(root, '1.0.0'));
-    const outcomes = await Promise.all([
-      start('1.0.0', { leads: 'One' }),
-      start('1.0.0', { leads: 'One' }),
-    ]);
+    await release('1.0.0', { leads: 'One' });
+    const outcomes = await Promise.all([declare('1.0.0'), declare('1.0.0')]);
     expect(outcomes.map(({ leads }) => leads).sort()).toEqual([
       'installed',
       'unchanged',
@@ -234,6 +339,21 @@ describe('skills an application ships', () => {
     expect((await h.services.skills.shippedUpdate(id)).files).toEqual([
       expect.objectContaining({ content: 'echo Two\n', executable: true }),
     ]);
+  });
+
+  it('keeps no content of a deleted skill', async () => {
+    await start('1.0.0', { leads: 'One' });
+    await h.services.skills.remove((await find('leads'))!.id);
+    const record = () =>
+      shippedRepo(h.services.tx.read()).findOne({ filter: { name: 'leads' } });
+    const empty = { latestContent: null, latestManifest: null };
+    expect(await record()).toMatchObject(empty);
+    expect(await start('1.1.0', { leads: 'Two' })).toEqual({
+      leads: 'deleted',
+    });
+    expect(await record()).toMatchObject(empty);
+    h.clock.advance(10 * 86_400_000);
+    expect(await h.services.skills.collectGarbage(1000)).toBe(2);
   });
 });
 
@@ -256,7 +376,7 @@ describe('the newer version offered for a changed skill', () => {
   it('is compared, then taken as a new version that follows the application again', async () => {
     const offered = await call('GET', 'shippedUpdate');
     expect(offered.body.data).toMatchObject({
-      app: CRM,
+      app: ACME,
       version: '1.1.0',
       hash,
       name: 'leads',
@@ -275,6 +395,31 @@ describe('the newer version offered for a changed skill', () => {
     expect(await start('1.2.0', { leads: 'Three' })).toEqual({
       leads: 'updated',
     });
+  });
+
+  it('is refused with 400 while another skill has the shipped name', async () => {
+    await edit('leads', 'my-leads');
+    await h.services.skills.create('alice', {
+      content: skillMd('leads', 'Hers.'),
+    });
+    const refused = await call('POST', 'applyShippedUpdate', {
+      hash,
+      expectedRevision: 3,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.metadata.problems).toEqual([
+      expect.objectContaining({ field: 'name', reason: 'taken' }),
+    ]);
+    expect(await find('my-leads')).toMatchObject({ version: 3 });
+  });
+
+  it('is still offered, as an automatic update, once the shipped version is restored', async () => {
+    await h.services.skills.restore(id, 1, 'alice', 2);
+    expect((await h.services.skills.list([id]))[0]?.shipped).toMatchObject({
+      modified: false,
+      update: { version: '1.1.0' },
+    });
+    expect(await declare('1.1.0')).toEqual({ leads: 'updated' });
   });
 
   it('stops being offered once dismissed, until the application ships another', async () => {

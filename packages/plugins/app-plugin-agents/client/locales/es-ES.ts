@@ -2568,6 +2568,10 @@ const esES: LocaleResource<typeof enUS> = {
         '{{app}} {{version}} trae una nueva versión de esta habilidad',
       offerDescription:
         'Esta habilidad se modificó aquí, por lo que no se actualizó automáticamente. Compara ambas y luego actualiza o conserva la tuya.',
+      offerRestored:
+        'Esta habilidad vuelve a tener la versión incluida en {{app}}, por lo que se actualizará la próxima vez que se inicie {{app}}. Compara ambas para actualizar ahora.',
+      nameTaken:
+        'Otra habilidad se llama ahora {{name}}, el nombre que recupera esta actualización. Cambia el nombre de esa habilidad o elimínala y vuelve a actualizar, o conserva tu versión.',
       compare: 'Comparar',
       keep: 'Conservar mi versión',
       update: 'Actualizar a {{version}}',

@@ -2548,6 +2548,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       offerTitle: '{{app}} {{version}} traz uma nova versão desta habilidade',
       offerDescription:
         'Esta habilidade foi alterada aqui e por isso não foi atualizada automaticamente. Compare as duas e depois atualize ou mantenha a sua.',
+      offerRestored:
+        'Esta habilidade voltou à versão fornecida por {{app}} e por isso será atualizada na próxima vez que {{app}} iniciar. Compare as duas para atualizar agora.',
+      nameTaken:
+        'Outra habilidade agora se chama {{name}}, o nome que esta atualização restaura. Renomeie ou exclua essa habilidade e atualize novamente, ou mantenha a sua versão.',
       compare: 'Comparar',
       keep: 'Manter minha versão',
       update: 'Atualizar para {{version}}',

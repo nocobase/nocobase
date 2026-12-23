@@ -4,7 +4,7 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { GitCompareIcon, PackageIcon } from 'lucide-react';
+import { GitCompareIcon, PackageIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type { SkillView } from '../../../../shared/skills.js';
@@ -19,7 +19,12 @@ import { Spinner } from '../../../components/ui/spinner.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import { isRevisionConflict } from '../../../lib/revision.js';
+import { frontMatterProblemsOf } from '../workbench/state.js';
 import { SkillCompareDialog } from './skill-compare.js';
+
+/** The update restores the skill's shipped name, which another skill has by now. */
+const isNameTaken = (error: unknown): boolean =>
+  frontMatterProblemsOf(error).some(({ reason }) => reason === 'taken');
 
 export function ShippedUpdate({
   skill,
@@ -32,25 +37,27 @@ export function ShippedUpdate({
   const queryClient = useQueryClient();
   const [comparing, setComparing] = useState(false);
   const update = skill.shipped?.update;
-  const names = {
-    app: skill.shipped?.app.name ?? '',
-    version: update?.version ?? '',
-  };
   const shipped = useQuery({
     queryKey: [...agentsKeys.skill(skill.id), 'shipped-update', update?.hash],
     queryFn: () => api.skillShippedUpdate(skill.id),
     enabled: comparing && Boolean(update),
   });
+  // While comparing, what is on screen: a release that starts meanwhile may have changed the offer.
+  const shown = (comparing ? shipped.data : undefined) ?? update;
+  const names = {
+    app: skill.shipped?.app.name ?? '',
+    version: shown?.version ?? '',
+  };
   const decide = useMutation({
     mutationFn: (choice: 'update' | 'keep') =>
       choice === 'update'
         ? // What was compared, so a release that starts meanwhile is not taken unseen.
           api.applySkillShippedUpdate(
             skill.id,
-            shipped.data?.hash ?? '',
+            shown?.hash ?? '',
             skill.version,
           )
-        : api.dismissSkillShippedUpdate(skill.id, update?.hash ?? ''),
+        : api.dismissSkillShippedUpdate(skill.id, shown?.hash ?? ''),
     onSuccess: (saved, choice) => {
       setComparing(false);
       notify.success(
@@ -68,6 +75,8 @@ export function ShippedUpdate({
       });
     },
     onError: (error) => {
+      // Said in the dialog, with what to do about it.
+      if (isNameTaken(error)) return;
       if (!isRevisionConflict(error)) {
         notify.error(error);
         return;
@@ -83,7 +92,12 @@ export function ShippedUpdate({
     },
   });
   if (!update) return null;
-  const keep = (
+  const close = () => {
+    setComparing(false);
+    decide.reset();
+  };
+  // Back at what the application shipped, it updates by itself: there is no version of one's own to keep.
+  const keep = skill.shipped?.modified ? (
     <Button
       variant='outline'
       size={comparing ? 'default' : 'sm'}
@@ -92,14 +106,16 @@ export function ShippedUpdate({
     >
       {t('skills.shipped.keep')}
     </Button>
-  );
+  ) : null;
   return (
     <>
       <Alert data-testid='skill-shipped-update'>
         <PackageIcon />
         <AlertTitle>{t('skills.shipped.offerTitle', names)}</AlertTitle>
         <AlertDescription>
-          {t('skills.shipped.offerDescription')}
+          {skill.shipped?.modified
+            ? t('skills.shipped.offerDescription')
+            : t('skills.shipped.offerRestored', names)}
           <span className='mt-2 flex flex-wrap gap-2'>
             <Button size='sm' onClick={() => setComparing(true)}>
               <GitCompareIcon data-icon='inline-start' />
@@ -113,7 +129,7 @@ export function ShippedUpdate({
         open={comparing}
         onClose={() => {
           // The question stays until the answer arrives.
-          if (!decide.isPending) setComparing(false);
+          if (!decide.isPending) close();
         }}
         title={t('skills.shipped.compareTitle', names)}
         description={t('skills.shipped.compareDescription')}
@@ -121,6 +137,16 @@ export function ShippedUpdate({
         after={shipped.data}
         error={shipped.isError && !shipped.data ? shipped.error : null}
         onRetry={() => void shipped.refetch()}
+        notice={
+          isNameTaken(decide.error) ? (
+            <Alert variant='destructive'>
+              <TriangleAlertIcon />
+              <AlertDescription>
+                {t('skills.shipped.nameTaken', { name: shipped.data?.name })}
+              </AlertDescription>
+            </Alert>
+          ) : null
+        }
         footer={
           <>
             {keep}

@@ -67,6 +67,7 @@ export function SkillCompareDialog({
   after,
   error,
   onRetry,
+  notice,
   footer,
 }: {
   readonly open: boolean;
@@ -78,6 +79,8 @@ export function SkillCompareDialog({
   readonly after: ComparedSkill | undefined;
   readonly error: unknown;
   readonly onRetry: () => void;
+  /** Above the buttons, in view however long the comparison is. */
+  readonly notice?: ReactNode;
   readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
@@ -132,6 +135,7 @@ export function SkillCompareDialog({
             })}
           </div>
         )}
+        {notice}
         {footer ? <DialogFooter>{footer}</DialogFooter> : null}
       </DialogContent>
     </Dialog>

@@ -2542,6 +2542,10 @@ const deDE: LocaleResource<typeof enUS> = {
         '{{app}} {{version}} enthält eine neue Version dieser Fähigkeit',
       offerDescription:
         'Diese Fähigkeit wurde hier geändert und daher nicht automatisch aktualisiert. Vergleichen Sie beide und aktualisieren Sie dann oder behalten Sie Ihre Version.',
+      offerRestored:
+        'Diese Fähigkeit entspricht wieder der Version aus {{app}} und wird daher beim nächsten Start von {{app}} aktualisiert. Vergleichen Sie beide, um jetzt zu aktualisieren.',
+      nameTaken:
+        'Eine andere Fähigkeit heißt inzwischen {{name}}, und dieses Update stellt genau diesen Namen wieder her. Benennen Sie die andere Fähigkeit um oder löschen Sie sie und aktualisieren Sie dann erneut, oder behalten Sie Ihre Version.',
       compare: 'Vergleichen',
       keep: 'Meine Version behalten',
       update: 'Auf {{version}} aktualisieren',

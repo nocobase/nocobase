@@ -92,8 +92,13 @@ function: Agent skills
   {
     "key": "agent-skills.shipped-take",
     "title": "An administrator takes the application's newer version of a skill they changed",
-    "expected": "After comparing the two versions and choosing Update, the application's content is the current version, New version available is gone, and the changed version stays in the history.",
+    "expected": "After comparing the two versions and choosing Update, the application's content is the current version, New version available is gone, and the changed version stays in the history. If another skill now has the name the update restores, nothing changes and the page says to rename or delete that skill first.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.shipped-rolling-upgrade",
+    "title": "App-provided skills keep the newer content when an older instance starts again",
+    "expected": "After an instance of the older application version starts beside or after the upgraded one, unchanged skills still show the newer content, and changed ones still offer the newer version."
   },
   {
     "key": "agent-skills.shipped-dismiss",

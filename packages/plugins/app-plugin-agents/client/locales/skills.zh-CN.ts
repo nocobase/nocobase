@@ -152,6 +152,10 @@ const skillsZhCN: typeof skillsEnUS = {
       offerTitle: '{{app}} {{version}} 带来了此技能的新版本',
       offerDescription:
         '此技能在这里改过，所以没有自动更新。对比后可以更新，也可以保留自己的版本。',
+      offerRestored:
+        '此技能已恢复为 {{app}} 自带的版本，{{app}} 下次启动时会自动更新。也可以对比后立即更新。',
+      nameTaken:
+        '更新会恢复名称 {{name}}，但另一个技能已经在用这个名称。请先重命名或删除那个技能再更新，或者保留你的版本。',
       compare: '对比',
       keep: '保留我的版本',
       update: '更新到 {{version}}',

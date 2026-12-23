@@ -2461,6 +2461,10 @@ const koKR: LocaleResource<typeof enUS> = {
       offerTitle: '{{app}} {{version}}에 이 스킬의 새 버전이 있습니다',
       offerDescription:
         '이 스킬은 여기서 변경되어 자동으로 업데이트되지 않았습니다. 비교한 뒤 업데이트하거나 내 버전을 유지하세요.',
+      offerRestored:
+        '이 스킬은 {{app}}에서 제공한 버전으로 돌아왔으므로 {{app}}이(가) 다음에 시작될 때 자동으로 업데이트됩니다. 비교한 뒤 지금 업데이트할 수도 있습니다.',
+      nameTaken:
+        '업데이트하면 이름이 {{name}}(으)로 돌아가지만 다른 스킬이 이미 이 이름을 사용하고 있습니다. 해당 스킬의 이름을 바꾸거나 삭제한 뒤 다시 업데이트하거나 내 버전을 유지하세요.',
       compare: '비교',
       keep: '내 버전 유지',
       update: '{{version}}(으)로 업데이트',

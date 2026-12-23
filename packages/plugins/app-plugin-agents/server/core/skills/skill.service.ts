@@ -18,6 +18,7 @@
  * added, unchanged ones follow the application's release, and what an administrator changed, renamed or deleted stays.
  */
 import {
+  compareVersions,
   RUNNER_ROUTES,
   routePath,
   type RunSkill,
@@ -86,6 +87,8 @@ import {
   type SkillVersionRecord,
 } from './skill.store.js';
 import {
+  checkDeclaration,
+  inCommand,
   readSkillFolders,
   shippedRepo,
   shippedStates,
@@ -295,8 +298,9 @@ export interface SkillService {
   snapshot(slug: string, hash: string): Promise<SkillSnapshot>;
   /**
    * Declares the skills an application ships, on every start: adds the new ones, brings the unchanged ones to the
-   * shipped content, and leaves what an administrator changed, renamed or deleted. Writes nothing when nothing
-   * changed. Throws when the directory or a skill in it is not usable, before anything is written.
+   * shipped content, and leaves what an administrator changed, renamed or deleted. Writes nothing when neither the
+   * release nor its skills changed, when a newer release declared them before, or in the process of a `nocobase`
+   * command. Throws when the declaration, the directory or a skill in it is not usable, before anything is written.
    */
   declareShipped(
     declaration: ShippedSkillsDeclaration,
@@ -409,6 +413,39 @@ const tooLarge = (path: string): ProtocolError =>
     reason: 'tooLarge',
   });
 
+const tooManyFiles = (): ProtocolError =>
+  invalid(`A skill holds at most ${SKILL_MAX_FILES} files.`, {
+    reason: 'SKILL_TOO_MANY_FILES',
+  });
+
+/** Refuses files over the limits or at paths a skill cannot hold; their paths as they are stored. */
+function checkFiles(
+  files: readonly { readonly path: string; readonly size: number }[],
+  content: string,
+): string[] {
+  if (files.length > SKILL_MAX_FILES) throw tooManyFiles();
+  const paths: string[] = [];
+  let total = Buffer.byteLength(content, 'utf8');
+  for (const file of files) {
+    const path = file.path.trim();
+    const problem = skillFilePathProblem(path, paths);
+    if (problem)
+      throw invalid(`The file path ${path || '(empty)'} is ${problem}.`, {
+        path,
+        reason: problem,
+      });
+    if (file.size > SKILL_FILE_MAX_BYTES) throw tooLarge(path);
+    paths.push(path);
+    total += file.size;
+  }
+  if (total > SKILL_MAX_BYTES)
+    throw invalid(
+      `A skill holds at most ${formatBytes(SKILL_MAX_BYTES)} in all.`,
+      { reason: 'SKILL_TOO_LARGE' },
+    );
+  return paths;
+}
+
 /** The zip's skill: its `SKILL.md` and files, from its root or its single top folder. */
 function skillOfArchive(entries: readonly ZipEntry[]): {
   readonly folder: string | null;
@@ -463,55 +500,33 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     inputs: readonly SkillFileInput[],
     content: string,
   ): Promise<ManifestEntry[]> => {
-    if (inputs.length > SKILL_MAX_FILES)
-      throw invalid(`A skill holds at most ${SKILL_MAX_FILES} files.`, {
-        reason: 'SKILL_TOO_MANY_FILES',
-      });
-    const seen: string[] = [];
+    if (inputs.length > SKILL_MAX_FILES) throw tooManyFiles();
     const stored = await blobs.info(
       tx.read(),
       inputs.flatMap((file) => (file.hash ? [file.hash] : [])),
     );
-    let total = Buffer.byteLength(content, 'utf8');
     const planned = inputs.map((file) => {
-      const path = file.path.trim();
-      const problem = skillFilePathProblem(path, seen);
-      if (problem)
-        throw invalid(`The file path ${path || '(empty)'} is ${problem}.`, {
-          path,
-          reason: problem,
-        });
-      seen.push(path);
-      const executable = file.executable ?? false;
-      if (file.hash !== undefined) {
-        const blob = stored.get(file.hash);
-        if (!blob)
-          throw invalid(
-            `The content of ${path} is not stored; upload it first.`,
-            { path, reason: 'unknownContent' },
-          );
-        if (blob.size > SKILL_FILE_MAX_BYTES) throw tooLarge(path);
-        total += blob.size;
-        return { path, executable, blob, bytes: null };
+      if (file.hash === undefined) {
+        const bytes = Buffer.from(file.content ?? '', 'utf8');
+        return { ...file, size: bytes.length, blob: null, bytes };
       }
-      const bytes = Buffer.from(file.content ?? '', 'utf8');
-      if (bytes.length > SKILL_FILE_MAX_BYTES) throw tooLarge(path);
-      total += bytes.length;
-      return { path, executable, blob: null, bytes };
+      const blob = stored.get(file.hash);
+      if (!blob)
+        throw invalid(
+          `The content of ${file.path} is not stored; upload it first.`,
+          { path: file.path, reason: 'unknownContent' },
+        );
+      return { ...file, size: blob.size, blob, bytes: null };
     });
-    if (total > SKILL_MAX_BYTES)
-      throw invalid(
-        `A skill holds at most ${formatBytes(SKILL_MAX_BYTES)} in all.`,
-        { reason: 'SKILL_TOO_LARGE' },
-      );
+    const paths = checkFiles(planned, content);
     const manifest: ManifestEntry[] = [];
-    for (const file of planned) {
+    for (const [index, file] of planned.entries()) {
       const blob = file.blob ?? (await blobs.store(file.bytes));
       manifest.push({
-        path: file.path,
+        path: paths[index],
         blobHash: blob.hash,
         size: blob.size,
-        executable: file.executable,
+        executable: file.executable ?? false,
         text: blob.text,
       });
     }
@@ -620,7 +635,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       attachments.push({ scope: row.scope, scopeId: row.scopeId, name: null });
     }
     return {
-      ...summary(skill, current, (await shippedStates(conn, id)).get(id)),
+      ...summary(skill, current, (await shippedStates(conn, [id])).get(id)),
       content: deliveredMarkdown(
         skill.slug,
         current.description,
@@ -779,6 +794,11 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     await attachmentsRepo(conn).deleteMany({ filter: { skillId: id } });
     await versionsRepo(conn).deleteMany({ filter: { skillId: id } });
     await skillsRepo(conn).deleteMany({ filter: { id } });
+    // An application's record outlives its skill, but what it would be updated to is no longer kept.
+    await shippedRepo(conn).updateMany({
+      filter: { skillId: id },
+      values: { latestContent: null, latestManifest: null },
+    });
   };
 
   const createWith = async (
@@ -821,27 +841,36 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     });
   };
 
-  type ShippedClaim = Pick<
-    ShippedSkillRecord,
-    'skillId' | 'appliedHash' | 'appliedVersion'
-  >;
+  type ShippedClaim = Pick<ShippedSkillRecord, 'appliedHash'> & {
+    readonly skillId: string;
+  };
 
   /**
-   * The library's skill a declared name stands for before it is on record: the one the application recorded itself
-   * (`previousIds`), else one under that name that code added. Its last content no person saved is what it took.
+   * The library's skill a declared name stands for before it is on record: only the one the application recorded itself
+   * (`previousId`), whose last content no person saved is what it took. Any other skill of the name is someone else's.
    */
   const claimShipped = async (
     conn: DatabaseConnection,
+    appId: string,
     name: string,
     previousId: string | undefined,
   ): Promise<ShippedClaim | 'nameTaken' | null> => {
+    if (previousId === undefined) {
+      const other = await skillsRepo(conn).findOne({ filter: { slug: name } });
+      if (!other) return null;
+      // Another instance starting beside this one may have added it since the record was looked for.
+      if (
+        await shippedRepo(conn).findOne({
+          filter: { appId, name, skillId: other.id },
+        })
+      )
+        throw revisionConflict(Number(other.currentVersion));
+      return 'nameTaken';
+    }
     const skill = await skillsRepo(conn).findOne({
-      filter: previousId === undefined ? { slug: name } : { id: previousId },
+      filter: { id: previousId },
     });
-    if (!skill)
-      return previousId === undefined
-        ? null
-        : { skillId: previousId, appliedHash: null, appliedVersion: null };
+    if (!skill) return { skillId: previousId, appliedHash: null };
     if (await shippedRepo(conn).findOne({ filter: { skillId: skill.id } }))
       return 'nameTaken';
     const [own] = await versionsRepo(conn).findMany({
@@ -855,11 +884,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       limit: 1,
     });
     return own
-      ? {
-          skillId: skill.id,
-          appliedHash: own.contentHash,
-          appliedVersion: null,
-        }
+      ? { skillId: skill.id, appliedHash: own.contentHash }
       : 'nameTaken';
   };
 
@@ -874,6 +899,55 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     return { version: Number(skill.currentVersion), hash: contentHash };
   };
 
+  /**
+   * Writes the record of a declared name, new when there was no `row`. A release that declared it since `row` was read
+   * makes it a conflict, so that an older one never undoes it.
+   */
+  const recordShipped = async (
+    conn: DatabaseConnection,
+    { app, version }: ShippedSkillsDeclaration,
+    name: string,
+    row: ShippedSkillRecord | undefined,
+    values: Partial<Omit<ShippedSkillRecord, 'latestManifest'>> & {
+      readonly latestManifest: ManifestEntry[] | null;
+    },
+  ): Promise<void> => {
+    const now = clock.now().toISOString();
+    const written = {
+      ...values,
+      appName: app.name,
+      latestVersion: version,
+      updatedAt: now,
+    };
+    if (!row) {
+      await shippedRepo(conn).createOne({
+        values: {
+          id: ids.next(),
+          appId: app.id,
+          name,
+          createdAt: now,
+          ...written,
+        },
+      });
+      return;
+    }
+    const { updatedCount } = await shippedRepo(conn).updateMany({
+      filter: { id: row.id, latestVersion: row.latestVersion },
+      values: written,
+    });
+    if (updatedCount === 0) throw revisionConflict(0);
+  };
+
+  /** The answer for a skill a newer release declared while this one was starting. */
+  const skippedIn = async (
+    conn: DatabaseConnection,
+    { name, skillId }: ShippedSkillRecord,
+  ): Promise<ShippedSkillResult> => ({
+    name,
+    outcome: 'skipped',
+    skillId: skillId && (await currentOf(conn, skillId)) ? skillId : null,
+  });
+
   const shipOne = async (
     declaration: ShippedSkillsDeclaration,
     folder: SkillFolder & { readonly checked: CheckedSkill },
@@ -886,29 +960,47 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       executable: file.executable,
     }));
     const hash = versionHash(checked.content, planned);
-    const known = await shippedRepo(tx.read()).findOne({
-      filter: { appId: app.id, name },
-      select: (s) =>
-        s.fields('skillId', 'appName', 'appliedHash', 'latestHash'),
-    });
-    if (known) {
-      const current = await currentOf(tx.read(), known.skillId);
-      if (!current) return { name, outcome: 'deleted', skillId: null };
-      if (known.latestHash === hash && known.appName === app.name) {
-        if (current.hash === hash && known.appliedHash === hash)
-          return { name, outcome: 'unchanged', skillId: known.skillId };
-        if (current.hash !== hash && current.hash !== known.appliedHash)
-          return { name, outcome: 'kept', skillId: known.skillId };
-      }
-    } else if (
-      (await claimShipped(tx.read(), name, declaration.previousIds?.[name])) ===
-      'nameTaken'
-    )
-      return { name, outcome: 'nameTaken', skillId: null };
+    const recordOf = (conn: DatabaseConnection) =>
+      shippedRepo(conn).findOne({ filter: { appId: app.id, name } });
+    // A skill retired before is declared anew, by its name alone.
+    const claimOf = (
+      conn: DatabaseConnection,
+      row: ShippedSkillRecord | undefined,
+    ): Promise<ShippedClaim | 'nameTaken' | null> =>
+      row?.skillId
+        ? Promise.resolve({
+            skillId: row.skillId,
+            appliedHash: row.appliedHash,
+          })
+        : claimShipped(
+            conn,
+            app.id,
+            name,
+            row ? undefined : declaration.previousIds?.[name],
+          );
+
+    const known = await recordOf(tx.read());
+    const found = await claimOf(tx.read(), known);
+    if (found === 'nameTaken') return { name, outcome: found, skillId: null };
+    if (
+      known &&
+      found &&
+      known.latestHash === hash &&
+      known.appName === app.name &&
+      compareVersions(version, known.latestVersion) === 0
+    ) {
+      const current = await currentOf(tx.read(), found.skillId);
+      if (!current) {
+        if (known.latestContent === null)
+          return { name, outcome: 'deleted', skillId: null };
+      } else if (current.hash === hash) {
+        if (found.appliedHash === hash)
+          return { name, outcome: 'unchanged', skillId: found.skillId };
+      } else if (current.hash !== found.appliedHash)
+        return { name, outcome: 'kept', skillId: found.skillId };
+    }
     // Something may be written: the files first, outside the transaction, as every save does.
-    for (const file of folder.files)
-      if (file.bytes.length > SKILL_FILE_MAX_BYTES) throw tooLarge(file.path);
-      else await blobs.store(file.bytes);
+    for (const file of folder.files) await blobs.store(file.bytes);
     const manifest = await manifestFor(
       planned.map((file) => ({
         path: file.path,
@@ -918,106 +1010,128 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       checked.content,
     );
     return tx.run(async ({ conn }) => {
-      const now = clock.now().toISOString();
+      const row = await recordOf(conn);
+      if (row && compareVersions(version, row.latestVersion) < 0)
+        return skippedIn(conn, row);
+      const claim = await claimOf(conn, row);
+      if (claim === 'nameTaken') return { name, outcome: claim, skillId: null };
       const content = {
         ...checked,
         manifest,
         note: null,
         app: { name: app.name, version },
       };
-      const row = await shippedRepo(conn).findOne({
-        filter: { appId: app.id, name },
-      });
-      let claim: ShippedClaim | 'nameTaken' | null =
-        row ??
-        (await claimShipped(conn, name, declaration.previousIds?.[name]));
-      if (claim === 'nameTaken') return { name, outcome: claim, skillId: null };
+      let skillId = claim?.skillId ?? '';
       let outcome: ShippedSkillOutcome;
-      const taken = { appliedHash: hash, appliedVersion: version };
       if (!claim) {
         outcome = 'installed';
-        claim = { skillId: await insertSkill(conn, content, null), ...taken };
+        skillId = await insertSkill(conn, content, null);
       } else {
-        const current = await currentOf(conn, claim.skillId);
+        const current = await currentOf(conn, skillId);
         if (!current) outcome = 'deleted';
-        else if (current.hash === hash) {
-          outcome = 'unchanged';
-          if (claim.appliedHash !== hash || !claim.appliedVersion)
-            claim = { skillId: claim.skillId, ...taken };
-        } else if (current.hash === claim.appliedHash) {
+        else if (current.hash === hash) outcome = 'unchanged';
+        else if (current.hash === claim.appliedHash) {
           outcome = 'updated';
           await writeVersion(
             conn,
-            claim.skillId,
+            skillId,
             current.version + 1,
             content,
             null,
-            now,
+            clock.now().toISOString(),
           );
-          claim = { skillId: claim.skillId, ...taken };
         } else outcome = 'kept';
       }
-      const values = {
-        appName: app.name,
-        skillId: claim.skillId,
-        appliedHash: claim.appliedHash,
-        appliedVersion: claim.appliedVersion,
-        ...(row?.latestHash === hash
-          ? {}
-          : {
-              latestHash: hash,
-              latestVersion: version,
-              latestContent: checked.content,
-              latestManifest: manifest.map((entry) => ({ ...entry })),
-            }),
-        updatedAt: now,
-      };
-      if (row)
-        await shippedRepo(conn).updateMany({ filter: { id: row.id }, values });
-      else
-        await shippedRepo(conn).createOne({
-          values: {
-            id: ids.next(),
-            appId: app.id,
-            name,
-            createdAt: now,
-            ...values,
-          },
-        });
-      return {
-        name,
-        outcome,
-        skillId: outcome === 'deleted' ? null : claim.skillId,
-      };
+      const holds = outcome !== 'deleted' && outcome !== 'kept';
+      const gone = outcome === 'deleted';
+      await recordShipped(conn, declaration, name, row, {
+        skillId,
+        // The release that brought the content, not every later one that ships the same.
+        ...(holds && !(row?.appliedHash === hash && row.appliedVersion)
+          ? { appliedHash: hash, appliedVersion: version }
+          : row
+            ? {}
+            : { appliedHash: claim?.appliedHash ?? null }),
+        latestHash: hash,
+        latestContent: gone ? null : checked.content,
+        latestManifest: gone ? null : manifest.map((entry) => ({ ...entry })),
+      });
+      return { name, outcome, skillId: gone ? null : skillId };
     });
   };
 
-  /** A skill no longer shipped: gone when nobody changed it, else no longer the application's. */
+  /**
+   * A skill no longer shipped: gone when nobody changed it, else no longer the application's. Its record stays, without
+   * a skill, so that an older release does not add it again.
+   */
   const retireOne = (
-    { app, previousIds }: ShippedSkillsDeclaration,
+    declaration: ShippedSkillsDeclaration,
     name: string,
   ): Promise<ShippedSkillResult> =>
     tx.run(async ({ conn }) => {
+      const { app, version, previousIds } = declaration;
       const row = await shippedRepo(conn).findOne({
         filter: { appId: app.id, name },
       });
+      if (row && compareVersions(version, row.latestVersion) < 0)
+        return skippedIn(conn, row);
       // Without a record, only the id the application kept says that a skill of this name is its own.
       const previousId = previousIds?.[name];
-      const claim =
-        row ??
-        (previousId === undefined
-          ? null
-          : await claimShipped(conn, name, previousId));
-      if (row) await shippedRepo(conn).deleteMany({ filter: { id: row.id } });
+      const claim = row
+        ? row.skillId && {
+            skillId: row.skillId,
+            appliedHash: row.appliedHash,
+          }
+        : previousId !== undefined &&
+          (await claimShipped(conn, app.id, name, previousId));
       if (!claim || claim === 'nameTaken')
-        return { name, outcome: 'deleted', skillId: null };
+        return { name, outcome: 'retired', skillId: null };
       const current = await currentOf(conn, claim.skillId);
-      if (!current) return { name, outcome: 'deleted', skillId: null };
-      if (current.hash !== claim.appliedHash)
-        return { name, outcome: 'kept', skillId: claim.skillId };
-      await removeSkill(conn, claim.skillId);
-      return { name, outcome: 'retired', skillId: null };
+      const outcome = !current
+        ? 'deleted'
+        : current.hash === claim.appliedHash
+          ? 'retired'
+          : 'kept';
+      if (outcome === 'retired') await removeSkill(conn, claim.skillId);
+      await recordShipped(conn, declaration, name, row, {
+        skillId: null,
+        appliedHash: null,
+        appliedVersion: null,
+        latestHash: null,
+        latestContent: null,
+        latestManifest: null,
+        dismissedHash: null,
+      });
+      return {
+        name,
+        outcome,
+        skillId: outcome === 'kept' ? claim.skillId : null,
+      };
     });
+
+  /** What a declaration that must not change anything answers: the application's skills that are in the library. */
+  const skipShipped = async (
+    names: readonly string[],
+    rows: readonly Pick<ShippedSkillRecord, 'name' | 'skillId'>[],
+  ): Promise<ShippedSkillResult[]> => {
+    const linked = new Map(rows.map((row) => [row.name, row.skillId]));
+    const there = new Set(
+      (
+        await currentSkillRows(
+          tx.read(),
+          [...linked.values()].filter((id) => id !== null),
+        )
+      ).map((skill) => skill.id),
+    );
+    return names.map((name) => {
+      const id = linked.get(name);
+      return {
+        name,
+        outcome: 'skipped',
+        skillId: id && there.has(id) ? id : null,
+      };
+    });
+  };
 
   /** Runs `fn` again when another instance starting beside this one, or a person saving, got there first. */
   const onceMore = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -1063,7 +1177,10 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         tx.read(),
         ids ? [...new Set(ids)] : undefined,
       );
-      const shipped = await shippedStates(tx.read());
+      const shipped = await shippedStates(
+        tx.read(),
+        ids && rows.map((row) => row.id),
+      );
       return rows.map((row) =>
         summary(
           row,
@@ -1395,10 +1512,34 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         const checked = checkedSkill(folder.markdown);
         if (checked.name !== folder.name)
           throw nameMismatch(checked.name, folder.name);
-        return { ...folder, checked };
+        const paths = checkFiles(
+          folder.files.map((file) => ({
+            path: file.path,
+            size: file.bytes.length,
+          })),
+          checked.content,
+        );
+        const files = folder.files.map((file, index) => ({
+          ...file,
+          path: paths[index],
+        }));
+        return { ...folder, files, checked };
       });
+      const retired = [...new Set(declaration.retired)];
+      const names = folders.map((folder) => folder.name);
+      checkDeclaration(declaration, names);
+      const { app, version } = declaration;
+      const rows = await shippedRepo(tx.read()).findMany({
+        filter: { appId: app.id },
+        select: (s) => s.fields('name', 'skillId', 'latestVersion'),
+      });
+      if (
+        inCommand() ||
+        rows.some((row) => compareVersions(version, row.latestVersion) < 0)
+      )
+        return skipShipped([...retired, ...names], rows);
       const results: ShippedSkillResult[] = [];
-      for (const name of declaration.retired ?? [])
+      for (const name of retired)
         results.push(await onceMore(() => retireOne(declaration, name)));
       for (const folder of folders)
         results.push(await onceMore(() => shipOne(declaration, folder)));
@@ -1411,7 +1552,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
       const { name, description } = checkedSkill(row.latestContent);
       return {
         app: { id: row.appId, name: row.appName },
-        version: row.latestVersion ?? '',
+        version: row.latestVersion,
         hash: row.latestHash ?? '',
         name,
         description,
@@ -1434,7 +1575,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
             ...checkedSkill(row.latestContent),
             manifest: manifestOf(row.latestManifest),
             note: null,
-            app: { name: row.appName, version: row.latestVersion ?? '' },
+            app: { name: row.appName, version: row.latestVersion },
           },
           userId,
           now,

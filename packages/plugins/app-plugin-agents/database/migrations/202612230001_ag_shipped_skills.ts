@@ -16,14 +16,17 @@ const migration: MigrationDefinition = defineMigration({
       collection.string('appName', { length: 200 }).notNull();
       // The name it is declared under, whatever an administrator renamed the skill to.
       collection.string('name', { length: 64 }).notNull();
-      // The skill in the library. Not a foreign key: a missing skill means an administrator deleted it.
-      collection.string('skillId', { length: 64 }).notNull();
+      // The skill in the library; null once the application stopped shipping it. Not a foreign key: a missing skill
+      // means an administrator deleted it.
+      collection.string('skillId', { length: 64 }).nullable();
       // `agSkillVersions.contentHash` of the shipped content the library last took, and the release it came with.
       collection.string('appliedHash', { length: 64 }).nullable();
       collection.string('appliedVersion', { length: 64 }).nullable();
-      // The content shipped now, for comparing and updating; the manifest is as in `agSkillVersions`.
+      // The newest release that declared it, which an older one starting later does not undo.
+      collection.string('latestVersion', { length: 64 }).notNull();
+      // The content that release ships, for comparing and updating; the manifest is as in `agSkillVersions`. The content
+      // is null once the skill is gone.
       collection.string('latestHash', { length: 64 }).nullable();
-      collection.string('latestVersion', { length: 64 }).nullable();
       collection.text('latestContent').nullable();
       collection.json('latestManifest').nullable();
       // The shipped content an administrator chose not to take.

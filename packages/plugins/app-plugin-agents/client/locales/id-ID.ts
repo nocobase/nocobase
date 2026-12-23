@@ -2478,6 +2478,10 @@ const idID: LocaleResource<typeof enUS> = {
       offerTitle: '{{app}} {{version}} memiliki versi baru keterampilan ini',
       offerDescription:
         'Keterampilan ini telah diubah di sini sehingga tidak diperbarui otomatis. Bandingkan keduanya, lalu perbarui atau pertahankan versi Anda.',
+      offerRestored:
+        'Keterampilan ini telah kembali ke versi dari {{app}}, sehingga akan diperbarui saat {{app}} dimulai lagi. Bandingkan keduanya untuk memperbarui sekarang.',
+      nameTaken:
+        'Keterampilan lain kini bernama {{name}}, nama yang dipulihkan oleh pembaruan ini. Ubah nama atau hapus keterampilan itu, lalu perbarui lagi, atau pertahankan versi Anda.',
       compare: 'Bandingkan',
       keep: 'Pertahankan versi saya',
       update: 'Perbarui ke {{version}}',

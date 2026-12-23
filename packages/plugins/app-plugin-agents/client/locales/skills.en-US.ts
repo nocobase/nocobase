@@ -160,6 +160,10 @@ const skillsEnUS = {
       offerTitle: '{{app}} {{version}} has a new version of this skill',
       offerDescription:
         'This skill was changed here, so it was not updated automatically. Compare the two, then update or keep yours.',
+      offerRestored:
+        'This skill is back to the version {{app}} shipped, so it updates the next time {{app}} starts. Compare the two to update now.',
+      nameTaken:
+        'Another skill is now named {{name}}, the name this update brings back. Rename or delete that skill, then update again, or keep your version.',
       compare: 'Compare',
       keep: 'Keep my version',
       update: 'Update to {{version}}',

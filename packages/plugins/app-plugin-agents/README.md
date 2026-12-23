@@ -440,7 +440,7 @@ A subject assembly may return `inputs` to select the effective claim inputs. Use
 
 ## Skills an application ships
 
-An application declares the skills in its source on every start with `agentsToken`'s `skills.declareShipped()`. The Skills page tags them **App-provided**; an unchanged one is updated with the application, and one changed here shows **New version available**, to compare and then take or dismiss (`GET /api/agents/skills/:skillId/shippedUpdate`, `POST …/applyShippedUpdate` and `…/dismissShippedUpdate`, for whoever may edit the skill). `agShippedSkills` keeps what each declared skill last took and what is shipped now, also after the skill is deleted, so that it does not come back. [Shipping skills with an application](docs/shipped-skills.md) has the rules and how to replace start-up code that writes skills itself.
+An application declares the skills in its source on every start with `agentsToken`'s `skills.declareShipped()`. The Skills page tags them **App-provided**; an unchanged one is updated with the application, and one changed here shows **New version available**, to compare and then take or dismiss (`GET /api/agents/skills/:skillId/shippedUpdate`, `POST …/applyShippedUpdate` and `…/dismissShippedUpdate`, for whoever may edit the skill). `agShippedSkills` keeps what each declared skill last took and what the newest release ships, also after the skill is deleted, so that it does not come back and an older release starting later changes nothing. [Shipping skills with an application](docs/shipped-skills.md) has the rules, also for rolling upgrades and for taking over skills start-up code added.
 
 ## Team default skills
 

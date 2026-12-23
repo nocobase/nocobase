@@ -2469,6 +2469,10 @@ const viVN: LocaleResource<typeof enUS> = {
       offerTitle: '{{app}} {{version}} có phiên bản mới của kỹ năng này',
       offerDescription:
         'Kỹ năng này đã được sửa tại đây nên không được tự động cập nhật. Hãy so sánh rồi cập nhật hoặc giữ phiên bản của bạn.',
+      offerRestored:
+        'Kỹ năng này đã trở lại phiên bản đi kèm {{app}} nên sẽ được cập nhật vào lần khởi động tiếp theo của {{app}}. Hãy so sánh để cập nhật ngay.',
+      nameTaken:
+        'Một kỹ năng khác hiện có tên {{name}}, đúng tên mà bản cập nhật này khôi phục. Hãy đổi tên hoặc xóa kỹ năng đó rồi cập nhật lại, hoặc giữ phiên bản của bạn.',
       compare: 'So sánh',
       keep: 'Giữ phiên bản của tôi',
       update: 'Cập nhật lên {{version}}',

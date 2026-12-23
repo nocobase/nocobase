@@ -2305,6 +2305,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       offerTitle: '{{app}} {{version}} 帶來了此技能的新版本',
       offerDescription:
         '此技能在這裡改過，所以沒有自動更新。比較後可以更新，也可以保留自己的版本。',
+      offerRestored:
+        '此技能已恢復為 {{app}} 自帶的版本，{{app}} 下次啟動時會自動更新。也可以比較後立即更新。',
+      nameTaken:
+        '更新會恢復名稱 {{name}}，但另一個技能已經在用這個名稱。請先重新命名或刪除那個技能再更新，或者保留你的版本。',
       compare: '比較',
       keep: '保留我的版本',
       update: '更新到 {{version}}',
