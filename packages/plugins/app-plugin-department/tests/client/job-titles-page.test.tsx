@@ -315,24 +315,38 @@ describe('Job titles', () => {
     });
   });
 
-  it('asks once when Cancel or the close button discards changes', async () => {
-    const { history } = await renderDepartmentPage(JOB_TITLES);
-    for (const button of ['Cancel', 'Close']) {
-      await history.open(`${JOB_TITLES}/new`);
-      await userEvent.type(
-        await screen.findByRole('textbox', { name: /Job title$/ }),
-        'Treasurer',
-      );
-      const dialog = screen.getByRole('dialog', { name: 'Add job title' });
-      await userEvent.click(
-        within(dialog).getByRole('button', { name: button }),
-      );
-      await answerDiscard('Discard');
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-      expect(history.path()).toBe(JOB_TITLES);
-    }
-  });
+  it.each([1440, 390])(
+    'asks once and leaves when Cancel or the close button discards changes at %ipx',
+    async (width) => {
+      // On a phone an overlay opened by a tap takes a history entry of its own.
+      vi.stubGlobal('innerWidth', width);
+      Object.defineProperty(navigator, 'userActivation', {
+        configurable: true,
+        value: { isActive: true },
+      });
+      try {
+        const { history } = await renderDepartmentPage(JOB_TITLES);
+        for (const button of ['Cancel', 'Close']) {
+          await history.open(`${JOB_TITLES}/new`);
+          await userEvent.type(
+            await screen.findByRole('textbox', { name: /Job title$/ }),
+            'Treasurer',
+          );
+          const dialog = screen.getByRole('dialog', { name: 'Add job title' });
+          await userEvent.click(
+            within(dialog).getByRole('button', { name: button }),
+          );
+          await answerDiscard('Discard');
+          await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+          expect(screen.queryByRole('alertdialog')).toBeNull();
+          expect(history.path()).toBe(JOB_TITLES);
+        }
+      } finally {
+        Reflect.deleteProperty(navigator, 'userActivation');
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('stays while a save runs, and Back does not ask once it succeeded', async () => {
     let finishSave = () => {};

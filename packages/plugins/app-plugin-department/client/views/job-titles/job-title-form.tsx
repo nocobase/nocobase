@@ -179,7 +179,6 @@ function JobTitleEditor({
           : t('jobTitle.add')
       }
       className={PHONE_SHEET}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           readOnly={readOnly}

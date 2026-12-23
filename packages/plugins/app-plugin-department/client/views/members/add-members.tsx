@@ -121,7 +121,6 @@ export function AddMembers(): ReactElement {
   return (
     <RouteDrawer
       title={t('addMembers.title')}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           pending={pending}

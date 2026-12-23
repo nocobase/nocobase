@@ -253,7 +253,6 @@ function Editor({
       title={t(readOnly ? 'member.view' : 'member.edit', {
         name: member.user.name,
       })}
-      beforeClose={guard.beforeClose}
       className='sm:max-w-3xl'
       footer={
         <OverlayFooter

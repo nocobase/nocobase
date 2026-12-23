@@ -188,7 +188,6 @@ function DepartmentEditor({
   return (
     <RouteDrawer
       title={detail ? t('department.info') : t('department.add')}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           readOnly={readOnly}

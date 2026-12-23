@@ -126,15 +126,16 @@ export function useConfirm(): {
 }
 
 /**
- * The "Discard unsaved changes?" question of a drawer or dialog with changes, asked once whichever way it is left: its
- * own close (`beforeClose`), browser back and forward, or any other navigation. While `saving`, browser back and forward
- * stay, because a failed save still needs the input; the save's own navigation goes ahead. Render `element` once.
+ * The "Discard unsaved changes?" question of a drawer or dialog with changes. Closing the panel is a navigation too, so
+ * this one guard asks once whichever way it is left: Cancel, the close button, browser back and forward, or a link. Do
+ * not ask in the panel's `beforeClose` as well: on a phone a question opened there adds a history entry, which cancels
+ * the close that waits for its answer. While `saving`, browser back and forward stay, because a failed save still needs
+ * the input; the save's own navigation goes ahead. Render `element` once.
  */
 export function useDiscardGuard(
   dirty: boolean,
-  saving = false,
+  saving: boolean,
 ): {
-  readonly beforeClose: () => Promise<boolean>;
   /** Lets the next navigation through without asking, such as leaving after the edited record was deleted. */
   readonly allowLeave: () => void;
   readonly element: ReactElement;
@@ -147,7 +148,13 @@ export function useDiscardGuard(
   const allowLeave = useCallback(() => {
     allowedRef.current = true;
   }, []);
-  const ask = useCallback((): Promise<boolean> => {
+  useNavigationGuard(({ action }) => {
+    if (allowedRef.current) {
+      allowedRef.current = false;
+      return true;
+    }
+    if (saving) return action !== 'pop';
+    if (!dirty) return true;
     questionRef.current ??= confirm({
       title: t('common.discardConfirm'),
       description: t('common.discardHint'),
@@ -158,21 +165,6 @@ export function useDiscardGuard(
       questionRef.current = null;
     });
     return questionRef.current;
-  }, [confirm, t]);
-  const beforeClose = useCallback(async () => {
-    if (!dirty || saving) return true;
-    const discard = await ask();
-    // Closing navigates next, which reaches the navigation guard below.
-    if (discard) allowLeave();
-    return discard;
-  }, [allowLeave, ask, dirty, saving]);
-  useNavigationGuard(({ action }) => {
-    if (allowedRef.current) {
-      allowedRef.current = false;
-      return true;
-    }
-    if (saving) return action !== 'pop';
-    return !dirty || ask();
   });
   // A panel that goes away while asking lets nothing through.
   useEffect(
@@ -181,5 +173,5 @@ export function useDiscardGuard(
     },
     [cancel],
   );
-  return { beforeClose, allowLeave, element };
+  return { allowLeave, element };
 }
