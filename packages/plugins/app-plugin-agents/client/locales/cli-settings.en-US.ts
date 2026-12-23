@@ -62,7 +62,7 @@ const cliSettingsEnUS = {
       system: 'System & administration modules',
       groupOpen: '{{open}} / {{total}} open',
       blocked: 'Blocked',
-      commandCount: '{{count}} commands',
+      commandCount: 'Commands: {{count}}',
       viewCommands: 'View commands',
       hideCommands: 'Hide commands',
       noMatch: 'No module or command matches.',

@@ -2696,7 +2696,7 @@ const esES: LocaleResource<typeof enUS> = {
             title: 'Usar en agentes externos',
             description:
               'Descargar la CLI de la aplicación e iniciar sesión desde agentes de programación externos.',
-            all: 'Usar la CLI de la aplicación',
+            all: 'Usar en agentes externos',
           },
         },
       },
@@ -3075,7 +3075,7 @@ const esES: LocaleResource<typeof enUS> = {
       system: 'Módulos de sistema y administración',
       groupOpen: 'Abiertos: {{open}} / {{total}}',
       blocked: 'Bloqueado',
-      commandCount: '{{count}} comandos',
+      commandCount: 'Comandos: {{count}}',
       viewCommands: 'Ver comandos',
       hideCommands: 'Ocultar comandos',
       noMatch: 'Ningún módulo ni comando coincide.',

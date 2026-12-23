@@ -5,6 +5,7 @@
  */
 import {
   CLI_DISPLAY_NAME_MAX_LENGTH,
+  CLI_DISPLAY_NAME_PATTERN,
   cliBinIssue,
 } from '../../shared/cli-access.js';
 import { isModuleId } from '../mcp/config.js';
@@ -68,7 +69,7 @@ export function cliAccessSettingsOf(
     enabled: config?.enabled === true,
     readOnly: config?.readOnly === true,
     ...(bin && !cliBinIssue(bin) ? { bin } : {}),
-    ...(displayName
+    ...(displayName && CLI_DISPLAY_NAME_PATTERN.test(displayName)
       ? { displayName: displayName.slice(0, CLI_DISPLAY_NAME_MAX_LENGTH) }
       : {}),
     excludedModules: moduleList(config?.excludedModules),
@@ -121,6 +122,11 @@ export function cliAccessConfigProblems(
       problems.push({
         path: CLI_ACCESS_CONFIG_PATHS.displayName,
         message: `Expected at most ${CLI_DISPLAY_NAME_MAX_LENGTH} characters.`,
+      });
+    } else if (!CLI_DISPLAY_NAME_PATTERN.test(config.displayName)) {
+      problems.push({
+        path: CLI_ACCESS_CONFIG_PATHS.displayName,
+        message: 'Expected a single line without control characters.',
       });
     }
   }

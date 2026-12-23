@@ -370,9 +370,67 @@ it('installs a dynamically named CLI from a fixed runtime product tarball and wr
       binLink: path.join(binDir, 'acme'),
       mode: 'cli',
     });
+
+    // Renamed again and installed into the same directory at the same version: the new command works, and so does the
+    // one before it. Then back to the packaged name, which leaves no brand behind.
+    for (const cli of ['northwind', 'nocobase-app']) {
+      await writeFile(
+        scriptPath,
+        installScript({
+          cli,
+          product: 'nocobase-app',
+          server: `http://127.0.0.1:${port}/main`,
+        }),
+      );
+      const { stdout } = await exec(
+        'sh',
+        [
+          scriptPath,
+          '--token',
+          'test-token',
+          '--prefix',
+          prefix,
+          '--bin-dir',
+          binDir,
+        ],
+        { env: { ...process.env, NOCOBASE_CLI_TARGET: 'linux-x64' } },
+      );
+      expect(stdout).toContain('already installed');
+      for (const name of [cli, 'acme'])
+        expect((await exec(path.join(binDir, name))).stdout).toContain('ran:');
+    }
+    await expect(
+      readFile(path.join(prefix, 'brand.json'), 'utf8'),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it.each([
+  "A $' B",
+  'A $` B',
+  'A $& B',
+  'A $$ B',
+  "$'; touch pwned; '",
+  '@DEFAULT_SERVER@ @CLI_ENV_PREFIX@',
+  'A "$(touch pwned)" `touch pwned` \\',
+])('writes the display name %s into the script as it is', async (name) => {
+  const script = installScript({ cli: 'acme', displayName: name });
+  const line = script
+    .split('\n')
+    .find((entry) => entry.startsWith('cli_display_name='))!;
+  const { stdout } = await exec('sh', [
+    '-c',
+    `${line}\nprintf %s "$cli_display_name"`,
+  ]);
+  expect(stdout).toBe(name);
+  expect(script.replace(line, '')).toBe(
+    installScript({ cli: 'acme', displayName: 'x' }).replace(
+      "cli_display_name='x'",
+      '',
+    ),
+  );
 });

@@ -2627,7 +2627,7 @@ const jaJP: LocaleResource<typeof enUS> = {
             title: '外部エージェントで使用',
             description:
               'アプリケーション CLI をダウンロードし、外部のコーディングエージェントからサインインできます。',
-            all: 'アプリケーション CLI を使用',
+            all: '外部エージェントで使用',
           },
         },
       },

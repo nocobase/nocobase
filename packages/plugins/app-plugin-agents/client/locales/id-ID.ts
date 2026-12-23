@@ -2601,7 +2601,7 @@ const idID: LocaleResource<typeof enUS> = {
             title: 'Gunakan di agen eksternal',
             description:
               'Unduh CLI aplikasi dan masuk dari agen pemrograman eksternal.',
-            all: 'Gunakan CLI aplikasi',
+            all: 'Gunakan di agen eksternal',
           },
         },
       },

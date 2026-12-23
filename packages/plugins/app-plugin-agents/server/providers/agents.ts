@@ -29,7 +29,10 @@ import { driveManagerToken } from '@nocobase/app-server/drive';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authenticationToken,
+  type AuthSession,
+} from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
@@ -248,6 +251,8 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
             'client',
           )?.app?.title,
         agents: () => resolver.resolve(agentsToken),
+        npmSources: () =>
+          this.app.config.get<AgentsConfig>('agents')?.dist?.npm,
         document: () => resolver.resolve(apiDocsToken).getDocument(),
         commandsOf: (document) =>
           resolver.resolve(cliToken).commandsOf(document),
@@ -267,14 +272,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
           this.app.container.has(authenticationToken)
             ? this.app.container.resolve(authenticationToken)
             : undefined,
-        authorization: () =>
-          this.app.container.has(authorizationToken)
-            ? this.app.container.resolve(authorizationToken)
-            : undefined,
-        agentsAccess: () =>
-          this.app.container.has(agentsAccessToken)
-            ? this.app.container.resolve(agentsAccessToken)
-            : undefined,
+        canUse: (context, session) => this.canUseCli(context, session),
       }),
     );
     this.app.container.singleton(agentsToken, (resolver) => {
@@ -592,6 +590,45 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
    * Teaches the application's authentication the run token (a scoped session for the person who woke the agent), and
    * its command line who calls and which commands are custom.
    */
+  /** Whether the authorization identity set on `context` holds `agents.cli/use`. */
+  private async holdsCliUse(context: Context): Promise<boolean> {
+    const { container } = this.app;
+    const authz = (context as unknown as Context<AuthorizationEnv>).get(
+      'authz',
+    );
+    if (!authz) return false;
+    if (await authz.can(actionAccess('agents.cli', 'use'))) return true;
+    return (
+      container.has(agentsAccessToken) &&
+      (await container
+        .resolve(agentsAccessToken)
+        .scopeOf(authz.identity, 'agents.cli/use')) !== 'none'
+    );
+  }
+
+  /** `holdsCliUse` for `session` before the route authenticated the request; the route starts from a clean context. */
+  private async canUseCli(
+    context: Context,
+    session: NonNullable<AuthSession>,
+  ): Promise<boolean> {
+    const { container } = this.app;
+    if (!container.has(authorizationToken)) return true;
+    context.set('auth', session);
+    try {
+      let allowed = false;
+      await container.resolve(authorizationToken).middleware()(
+        context as unknown as Context<AuthorizationEnv>,
+        async () => {
+          allowed = await this.holdsCliUse(context);
+        },
+      );
+      return allowed;
+    } finally {
+      context.set('auth', undefined);
+      context.set('authz', undefined);
+    }
+  }
+
   private bindAuthentication(services: Agents): void {
     const { container } = this.app;
     if (!container.has(authenticationToken)) return;
@@ -635,21 +672,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         ? {
             cliAccess: {
               settings: () => cliAccess.settings(),
-              canUse: async (context: Context) => {
-                const authz = (
-                  context as unknown as Context<AuthorizationEnv>
-                ).get('authz');
-                if (!authz) return false;
-                if (await authz.can(actionAccess('agents.cli', 'use')))
-                  return true;
-                if (container.has(agentsAccessToken))
-                  return (
-                    (await container
-                      .resolve(agentsAccessToken)
-                      .scopeOf(authz.identity, 'agents.cli/use')) !== 'none'
-                  );
-                return false;
-              },
+              canUse: (context: Context) => this.holdsCliUse(context),
             },
           }
         : {}),

@@ -101,6 +101,12 @@ service=1`,
   validate: `if [ "$runner" = 1 ] && { [ "$server_explicit" = 0 ] || [ -z "$server" ]; }; then
   echo '--runner requires --server <url>. Run: curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --runner --server <server> --token <registration token>' >&2
   exit 2
+fi
+if [ "$runner" = 1 ]; then
+  # A hosted runtime keeps the packaged command: the external name and brand are for people's own machines.
+  cli="$cli_product"
+  cli_display_name=""
+  cli_env_prefix=""
 fi`,
   defaultPrefix: `runner_prefix="\${runner_prefix:-$HOME/.local/share/$runner_cmd}"`,
   credentials: `# The token says what it is for; the other kind fails here, before anything is installed.

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import {
   CLI_DISPLAY_NAME_MAX_LENGTH,
+  CLI_DISPLAY_NAME_PATTERN,
   cliBinIssue,
   type CliCommandSummary,
   type CliModuleView,
@@ -125,10 +126,18 @@ export const CliSettingsInput: z.ZodType<CliSettingsChange> = z.strictObject({
     description:
       'Custom CLI command name, or empty string to inherit the packaged default.',
   }),
-  displayName: z.string().max(CLI_DISPLAY_NAME_MAX_LENGTH).optional().meta({
-    description:
-      'Custom display name, or empty string to inherit the application title.',
-  }),
+  displayName: z
+    .string()
+    .max(CLI_DISPLAY_NAME_MAX_LENGTH)
+    .regex(
+      CLI_DISPLAY_NAME_PATTERN,
+      'Expected a single line without control characters.',
+    )
+    .optional()
+    .meta({
+      description:
+        'Custom display name in one line, or empty string to inherit the application title.',
+    }),
   excludedModules: z
     .array(ModuleIdSchema)
     .max(500)

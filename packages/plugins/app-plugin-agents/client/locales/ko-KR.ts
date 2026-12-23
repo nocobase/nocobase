@@ -2580,7 +2580,7 @@ const koKR: LocaleResource<typeof enUS> = {
             title: '외부 에이전트에서 사용',
             description:
               '애플리케이션 CLI를 다운로드하고 외부 코딩 에이전트에서 로그인할 수 있습니다.',
-            all: '애플리케이션 CLI 사용',
+            all: '외부 에이전트에서 사용',
           },
         },
       },

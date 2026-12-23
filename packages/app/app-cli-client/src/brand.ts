@@ -5,16 +5,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import {
-  DEFAULT_CLI_CLIENT_ID,
-  type AppCliAuth,
-  type AppCliConfig,
-} from './config.ts';
-import { detectInstallation } from './install.ts';
+import type { AppCliAuth, AppCliConfig } from './config.ts';
+import { BRAND_OVERRIDE_FILENAME, detectInstallation } from './install.ts';
 import { runAppCli } from './run.ts';
 
-/** Filename stored in `<prefix>/brand.json` by the install script when runtime branding overrides the packaged manifest. */
-export const BRAND_OVERRIDE_FILENAME = 'brand.json';
+export { BRAND_OVERRIDE_FILENAME } from './install.ts';
 
 /** Environment variable naming a JSON file carrying an `AppCliBrandOverride`. */
 export const BRAND_OVERRIDE_ENV = 'NOCOBASE_CLI_BRAND_FILE';
@@ -248,10 +243,8 @@ export function applyBrandOverride(
       ? { runCredentialsFile: override.runCredentialsFile }
       : {}),
     ...(base.exampleServer ? { exampleServer: base.exampleServer } : {}),
-    auth: {
-      ...(base.auth ?? {}),
-      clientId: DEFAULT_CLI_CLIENT_ID,
-    },
+    // Renaming the command does not change which client the server accepts.
+    ...(base.auth ? { auth: base.auth } : {}),
     ...(base.manifestPath ? { manifestPath: base.manifestPath } : {}),
   };
 }

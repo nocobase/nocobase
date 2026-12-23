@@ -27,7 +27,7 @@ const accessZhCN: AccessLocale = {
           use: {
             title: '在外部 Agent 中使用',
             description: '下载当前应用 CLI 并在外部 Coding Agent 中登录使用。',
-            all: '使用应用 CLI',
+            all: '在外部 Agent 中使用',
           },
         },
       },

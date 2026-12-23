@@ -122,7 +122,7 @@ describe('a packaged CLI', () => {
       stateDir: '.acme',
       runCredentialsFile: '.acme/run.json',
       envPrefix: 'ACME',
-      auth: { clientId: 'nocobase-cli' },
+      auth: { clientId: 'custom-old' },
       selfUpdate: {
         packageRoot: versionDir,
         product: 'nocobase-app',

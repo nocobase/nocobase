@@ -7,7 +7,7 @@ function: External CLI access and runtime branding
   {
     "key": "cli-access.enable",
     "title": "An administrator turns on external CLI access from System settings › AI › CLI",
-    "expected": "System settings shows CLI under the AI submenu and opens the CLI access page. While off by default, external CLI install scripts (without --runner), download token minting, person /api/cli/manifest requests, and direct CLI calls are rejected, while hosted runners (--runner and run-token calls), online agents, browser sessions, and MCP remain unaffected. After saving Enable external CLI access, the status shows Enabled and external CLI onboarding and commands work.",
+    "expected": "System settings shows CLI under the AI submenu and opens the CLI access page. While off by default, external CLI install scripts (without --runner), download token minting, person /api/cli/manifest requests, and direct CLI calls are rejected, and a CLI sign-in stays rejected when the request also carries an invalid run token, runner key, download token, or cookie, while hosted runners (--runner and run-token calls), online agents, browser sessions, untagged API keys, and MCP remain unaffected. After saving Enable external CLI access, the status shows Enabled and external CLI onboarding and commands work.",
     "permission": true
   },
   {
@@ -19,7 +19,7 @@ function: External CLI access and runtime branding
   {
     "key": "cli-access.brand",
     "title": "An administrator customizes the CLI command name and display name at runtime",
-    "expected": "Changing the command name updates the environment variable prefix preview, built-in command chips, and expanded module commands live, rejects reserved or malformed names before saving, warns existing users to run `<old> update`, and persists without rebuilding the tarball; leaving the display name empty inherits the application title. When the CLI is distributed via npm, the command name input is read-only.",
+    "expected": "Changing the command name updates the environment variable prefix preview, built-in command chips, and expanded module commands live, rejects reserved or malformed names before saving, warns existing users to run `<old> update`, and persists without rebuilding the tarball. Running `<old> update` on a signed-in machine adds the new command even when the version is unchanged, keeps the sign-in and the old command working, and renames the installed Skill; a display name with quotes or `$` characters installs unchanged. Hosted runtimes installed with --runner keep the packaged command name. Leaving the display name empty inherits the application title. When the CLI is distributed via npm, the command name input is read-only.",
     "permission": true
   },
   {

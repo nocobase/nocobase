@@ -2669,7 +2669,7 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'In externen Agents verwenden',
             description:
               'Anwendungs-CLI herunterladen und in externen Coding-Agents anmelden.',
-            all: 'Anwendungs-CLI verwenden',
+            all: 'In externen Agents verwenden',
           },
         },
       },
@@ -3050,7 +3050,7 @@ const deDE: LocaleResource<typeof enUS> = {
       system: 'System- und Verwaltungsmodule',
       groupOpen: 'Freigegeben: {{open}} / {{total}}',
       blocked: 'Gesperrt',
-      commandCount: '{{count}} Befehle',
+      commandCount: 'Befehle: {{count}}',
       viewCommands: 'Befehle anzeigen',
       hideCommands: 'Befehle ausblenden',
       noMatch: 'Kein passendes Modul und kein passender Befehl gefunden.',

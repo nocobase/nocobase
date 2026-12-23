@@ -52,6 +52,8 @@ export interface CliAccessServiceOptions {
   readonly appTitle?: () => string | undefined;
   /** The plugin's agents services (for packaged `cli`, `cliBrand`, and `dist`). */
   readonly agents: () => Pick<Agents, 'cli' | 'cliBrand' | 'dist'>;
+  /** `agents.dist.npm` as configured: the products the deployment names an npm package for. */
+  readonly npmSources?: () => Readonly<Record<string, unknown>> | undefined;
   readonly document: () => Promise<ApiDocument>;
   readonly commandsOf: (document: ApiDocument) => readonly CliCommand[];
   /** The application's base path, such as `/main`, or `''`. */
@@ -78,15 +80,31 @@ export function createCliAccessService(
   const settings = (): CliAccessSettings =>
     cliAccessSettingsOf(options.config());
 
+  /**
+   * An npm package fixes its own command name. One rule for the stored name and the settings page, read from the
+   * configuration alone, so a build appearing in or leaving the distribution directory never renames installed CLIs.
+   */
+  const binEditable = (): boolean => {
+    const { cli } = options.agents();
+    return (
+      cli.package.kind !== 'npm' &&
+      options.npmSources?.()?.[cli.name] === undefined
+    );
+  };
+
   const brand = (): ResolvedCliBrand => {
     const current = settings();
     const { cli, cliBrand } = options.agents();
     const product = cli.name;
     const defaultBin = cliBrand.bin || product;
-    const isExternalNpm = cli.package.kind === 'npm';
-    const configuredBin = !isExternalNpm && current.bin ? current.bin : '';
+    const configuredBin = binEditable() && current.bin ? current.bin : '';
     const bin = configuredBin || defaultBin;
-    const liveTitle = options.appTitle?.()?.trim() || undefined;
+    // The title is configured elsewhere; the brand is one line of text wherever it is written.
+    const liveTitle =
+      options
+        .appTitle?.()
+        ?.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+        .trim() || undefined;
     const defaultDisplayName = liveTitle || cliBrand.displayName || defaultBin;
     const configuredDisplayName = current.displayName ?? '';
     const displayName = configuredDisplayName || defaultDisplayName;
@@ -108,6 +126,7 @@ export function createCliAccessService(
 
   async function artifactInfo(): Promise<CliArtifactInfo> {
     const { cli, dist } = options.agents();
+    const editable = binEditable();
     const product = cli.name;
     const manifest = await dist.manifest();
     const tarball = manifest.products[product];
@@ -116,7 +135,7 @@ export function createCliAccessService(
         available: true,
         source: 'tarball',
         version: tarball.version,
-        binEditable: cli.package.kind !== 'npm',
+        binEditable: editable,
       };
     }
     const npm = await dist.npmPackage(product);
@@ -132,7 +151,7 @@ export function createCliAccessService(
       available: false,
       source: null,
       version: null,
-      binEditable: cli.package.kind !== 'npm',
+      binEditable: editable,
     };
   }
 

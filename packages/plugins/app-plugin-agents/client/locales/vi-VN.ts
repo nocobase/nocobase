@@ -2594,7 +2594,7 @@ const viVN: LocaleResource<typeof enUS> = {
             title: 'Sử dụng trong agent bên ngoài',
             description:
               'Tải CLI của ứng dụng và đăng nhập từ các agent lập trình bên ngoài.',
-            all: 'Sử dụng CLI ứng dụng',
+            all: 'Sử dụng trong agent bên ngoài',
           },
         },
       },

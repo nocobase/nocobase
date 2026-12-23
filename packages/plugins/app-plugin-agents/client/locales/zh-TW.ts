@@ -2415,7 +2415,7 @@ const zhTW: LocaleResource<typeof enUS> = {
             title: '在外部 Agent 中使用',
             description:
               '下載目前應用程式 CLI 並在外部 Coding Agent 中登入使用。',
-            all: '使用應用程式 CLI',
+            all: '在外部 Agent 中使用',
           },
         },
       },

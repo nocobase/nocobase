@@ -72,24 +72,28 @@ export function installScript(options: InstallScriptOptions): string {
   const fallback = SAFE_SERVER.test(server) ? server.replace(/\/+$/u, '') : '';
   const extensions = { ...DEFAULT_EXTENSIONS, ...options.extensions };
   const routes = distRoutes(options.distBase);
+  const values: Readonly<Record<string, string>> = {
+    CLI: options.cli,
+    CLI_PRODUCT: product,
+    CLI_DISPLAY_NAME: shellSingleQuote(displayName),
+    CLI_ENV_PREFIX: shellSingleQuote(envPrefix),
+    DEFAULT_SERVER: fallback,
+    DIST_INSTALL_SCRIPT: routes.installScript,
+    DIST_RESOLVE: routes.resolve
+      .replace(':product', () => '$product')
+      .replace(':target', () => '$target'),
+  };
+  // Values go in through functions, in one pass: a replacement string would interpret `$'` and `$&`, and a later pass
+  // would read a marker inside a value, either of which could end the shell quoting.
   return INSTALL_SCRIPT_TEMPLATE.replace(
     /@([A-Za-z]+)@/gu,
     (marker, key: string) =>
-      key in extensions
+      Object.hasOwn(extensions, key)
         ? (extensions[key as keyof InstallScriptExtensions] ?? '')
         : marker,
-  )
-    .replaceAll('@CLI@', options.cli)
-    .replaceAll('@CLI_PRODUCT@', product)
-    .replace('@CLI_DISPLAY_NAME@', shellSingleQuote(displayName))
-    .replace('@CLI_ENV_PREFIX@', shellSingleQuote(envPrefix))
-    .replace('@DEFAULT_SERVER@', fallback)
-    .replace('@DIST_INSTALL_SCRIPT@', routes.installScript)
-    .replace('@DIST_RESOLVE@', () =>
-      routes.resolve
-        .replace(':product', '$product')
-        .replace(':target', '$target'),
-    );
+  ).replace(/@([A-Z_]+)@/gu, (marker, key: string) =>
+    Object.hasOwn(values, key) ? values[key]! : marker,
+  );
 }
 export interface InstallRoutesOptions {
   readonly cli: () => string;
@@ -383,7 +387,7 @@ ${npmLauncherScript()}LAUNCHER
   fi
 
   dest="$dir/versions/$version"
-  if [ -x "$dest/bin/$cmd" ]; then
+  if [ -x "$dest/bin/$cmd" ] || [ -x "$dest/bin/$product" ]; then
     say "$cmd $version for $target is already installed in $dest."
   elif [ "$kind" = npm ]; then
     say "Installing $package@$version with npm ..."
@@ -397,6 +401,7 @@ ${npmLauncherScript()}LAUNCHER
       write_npm_launcher >"$dest.partial/bin/$product"
       chmod 755 "$dest.partial/bin/$product"
     fi
+    run rm -rf "$dest"
     run mv "$dest.partial" "$dest"
   else
     say "Downloading $cmd $version for $target from $server ..."
@@ -412,10 +417,13 @@ ${npmLauncherScript()}LAUNCHER
     run rm -rf "$dest.partial"
     run mkdir -p "$dest.partial"
     run tar -xzf "$tmp/$product.tar.gz" -C "$dest.partial" --strip-components=1
-    if [ "$dry_run" = 0 ] && [ "$cmd" != "$product" ] && [ -x "$dest.partial/bin/$product" ] && [ ! -e "$dest.partial/bin/$cmd" ]; then
-      ln -sfn "$product" "$dest.partial/bin/$cmd"
-    fi
+    run rm -rf "$dest"
     run mv "$dest.partial" "$dest"
+  fi
+  # The package carries the product's command; the name it is installed as is a link to it, also in a version that was
+  # installed under another name before.
+  if [ "$dry_run" = 0 ] && [ "$cmd" != "$product" ] && [ -x "$dest/bin/$product" ] && [ ! -e "$dest/bin/$cmd" ]; then
+    ln -sfn "$product" "$dest/bin/$cmd"
   fi
   run ln -sfn "versions/$version" "$dir/current"
   if [ "$universal" = true ] || [ "$kind" = npm ]; then
@@ -437,6 +445,9 @@ ${npmLauncherScript()}LAUNCHER
         fi
         printf '\\n}\\n'
       } >"$dir/brand.json"
+    elif [ "$mode" = cli ]; then
+      # Installed as the packaged command: an earlier name must not keep renaming it.
+      rm -f "$dir/brand.json"
     fi
   fi
 }

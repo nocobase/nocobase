@@ -196,7 +196,8 @@ export function matchCliCatalogCommand(
   requestPath: string,
   basePath: string = '',
 ): CliCatalogCommand | undefined {
-  const upper = method.toUpperCase();
+  // Hono answers HEAD with the GET route.
+  const upper = method.toUpperCase().replace(/^HEAD$/u, 'GET');
   const base = basePath.replace(/\/+$/u, '');
   const stripped =
     base && requestPath.startsWith(`${base}/`)

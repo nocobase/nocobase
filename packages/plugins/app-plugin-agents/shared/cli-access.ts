@@ -103,6 +103,12 @@ export const CLI_BIN_PATTERN: RegExp = /^[a-z][a-z0-9-]{1,31}$/u;
 /** Maximum character length of a custom CLI display name. */
 export const CLI_DISPLAY_NAME_MAX_LENGTH = 80;
 
+/**
+ * A display name is one line of text: it is written into the install script, `brand.json` and `llms.txt`. Rejects
+ * control characters and the Unicode line and paragraph separators.
+ */
+export const CLI_DISPLAY_NAME_PATTERN: RegExp = /^[^\p{Cc}\u2028\u2029]*$/u;
+
 /** Names that collide with common shell commands, runtimes or NocoBase platform binaries. */
 export const RESERVED_CLI_BINS: ReadonlySet<string> = new Set([
   'main',

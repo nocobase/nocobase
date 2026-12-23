@@ -88,7 +88,7 @@ const accessEnUS: AccessLocale = {
             title: 'Use in external agents',
             description:
               'Download the application CLI and sign in from external coding agents.',
-            all: 'Use application CLI',
+            all: 'Use in external agents',
           },
         },
       },

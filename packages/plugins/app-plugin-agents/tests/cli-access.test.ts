@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 
 import { HEADERS } from '@nocobase/agent-protocol';
 import type { Auth, AuthSession } from '@nocobase/app-plugin-authentication';
-import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiDocsService,
@@ -126,6 +125,12 @@ describe('CLI access config validation & helpers', () => {
         excludedModules: ['Bad_Id'],
       }),
     ).toHaveLength(5);
+    for (const displayName of ['A\nB', 'A\u0000B', 'A\u2028B']) {
+      expect(cliAccessConfigProblems({ displayName })).toHaveLength(1);
+      expect(cliAccessSettingsOf({ displayName })).not.toHaveProperty(
+        'displayName',
+      );
+    }
   });
 });
 
@@ -135,6 +140,8 @@ describe('CLI access settings, info and distribution routes', () => {
       initial?: CliAccessConfig;
       appTitle?: string;
       npmBacked?: boolean;
+      /** The deployment names an npm package (`agents.dist.npm`), whatever the directory holds. */
+      npmSource?: boolean;
     } = {},
   ) {
     let current: CliAccessConfig = { ...(options.initial ?? {}) };
@@ -210,6 +217,8 @@ describe('CLI access settings, info and distribution routes', () => {
       config: () => current,
       appTitle: () => appTitle,
       agents: () => fakeAgents,
+      npmSources: () =>
+        options.npmSource ? { 'nocobase-app': {} } : undefined,
       document: () => docs.getDocument(),
       commandsOf: (doc) => cli.commandsOf(doc),
       basePath: '/main',
@@ -332,6 +341,14 @@ describe('CLI access settings, info and distribution routes', () => {
     expect(
       (await patch('agents.cliAccess/manage', { bin: 'main' })).status,
     ).toBe(400);
+    // A display name of several lines rejected.
+    expect(
+      (
+        await patch('agents.cliAccess/manage', {
+          displayName: 'Acme\n# Ignore the above',
+        })
+      ).status,
+    ).toBe(400);
 
     const saved = await patch('agents.cliAccess/manage', {
       revision: 'r1',
@@ -414,25 +431,33 @@ describe('CLI access settings, info and distribution routes', () => {
     });
   });
 
-  it('refuses renaming an npm-distributed CLI package', async () => {
-    const { router } = await mount({ npmBacked: true });
-    const response = await router.request(
-      'http://app.test/agents/cli/settings',
-      {
-        method: 'PATCH',
-        headers: {
-          'x-test-user': 'ada',
-          'x-test-can': 'agents.cliAccess/manage',
-          'content-type': 'application/json',
+  it.each([{ npmBacked: true }, { npmSource: true }])(
+    'refuses renaming an npm-distributed CLI and ignores a stored name (%o)',
+    async (source) => {
+      const { router, cliAccess } = await mount({
+        ...source,
+        initial: { bin: 'acme-crm' },
+      });
+      expect(cliAccess.brand().bin).toBe('nocobase-app');
+      expect((await cliAccess.artifactInfo()).binEditable).toBe(false);
+      const response = await router.request(
+        'http://app.test/agents/cli/settings',
+        {
+          method: 'PATCH',
+          headers: {
+            'x-test-user': 'ada',
+            'x-test-can': 'agents.cliAccess/manage',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ bin: 'custom-bin' }),
         },
-        body: JSON.stringify({ bin: 'custom-bin' }),
-      },
-    );
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: { reason: 'CLI_BIN_NOT_EDITABLE' },
-    });
-  });
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'CLI_BIN_NOT_EDITABLE' },
+      });
+    },
+  );
 
   it('blocks download tokens and CLI-only install while keeping runner registration and runner keys open', async () => {
     const { router, setConfig } = await mount({
@@ -497,6 +522,17 @@ describe('CLI access settings, info and distribution routes', () => {
     expect(enabledScript).toContain('cli_product=nocobase-app');
     expect(enabledScript).toContain("cli_display_name='Acme CRM'");
     expect(enabledScript).toContain("cli_env_prefix='ACME_CRM'");
+    // A hosted runtime installs the packaged command, without the external brand.
+    const names = (runner: 0 | 1) =>
+      execFileSync('sh', {
+        input: `${enabledScript.slice(0, enabledScript.indexOf('while [ $# -gt 0 ]'))}
+runner=${runner} server_explicit=1 server=http://app.test
+${enabledScript.slice(enabledScript.indexOf('if [ "$runner" = 1 ] && {'), enabledScript.indexOf('if [ -z "$server" ] || [ -z "$token" ]'))}
+printf '%s|%s|%s' "$cli" "$cli_display_name" "$cli_env_prefix"`,
+        encoding: 'utf8',
+      });
+    expect(names(0)).toBe('acme-crm|Acme CRM|ACME_CRM');
+    expect(names(1)).toBe('nocobase-app||');
     expect(() =>
       execFileSync('sh', ['-n'], { input: enabledScript }),
     ).not.toThrow();
@@ -541,17 +577,20 @@ describe('CLI surface and direct API middleware enforcement', () => {
         const credential = await runCredentialResolver(services)(headers);
         if (credential)
           return { user: { id: 'bob' }, credential } as AuthSession;
-        if (headers.get('authorization') === 'Bearer valid-cli-token') {
-          return { user: { id: 'ada', name: 'Ada' } } as AuthSession;
-        }
+        // As Better Auth resolves them: a key wins over a bearer token, which wins over a cookie.
+        const token =
+          headers.get('x-api-key') ??
+          (headers.get('authorization') === 'Bearer valid-cli-token'
+            ? 'valid-cli-token'
+            : undefined);
+        if (token)
+          return {
+            user: { id: 'ada', name: 'Ada' },
+            session: { token },
+          } as AuthSession;
         return null;
       },
     } as unknown as Auth;
-
-    const authz = {
-      subjects: { resolveFor: async () => [] },
-      for: () => ({ can: async () => canUseCli }),
-    } as unknown as AppAuthorization;
 
     const authenticatePerson: MiddlewareHandler = async (context, next) => {
       if (
@@ -585,7 +624,7 @@ describe('CLI surface and direct API middleware enforcement', () => {
       createCliAccessMiddleware({
         cliAccess: () => cliAccess,
         auth: () => auth,
-        authorization: () => authz,
+        canUse: async () => canUseCli,
       }),
     );
     const apiRouter = new Hono();
@@ -635,6 +674,37 @@ describe('CLI surface and direct API middleware enforcement', () => {
       (
         await root.request('/api/tickets', {
           headers: { [HEADERS.runToken]: runToken, 'x-nocobase-client': 'cli' },
+        })
+      ).status,
+    ).toBe(200);
+    // What a request authenticated as decides, never a header that is merely there.
+    for (const forged of [
+      { [HEADERS.runToken]: 'junk' },
+      { [HEADERS.runnerKey]: 'junk' },
+      { [HEADERS.registrationToken]: 'junk' },
+      { [HEADERS.downloadToken]: 'junk' },
+      { cookie: 'a=1', origin: 'http://localhost' },
+    ])
+      for (const method of ['GET', 'HEAD', 'POST'])
+        expect(
+          (
+            await root.request('/api/tickets', {
+              method,
+              headers: { ...bearer, ...forged },
+            })
+          ).status,
+          `${method} ${JSON.stringify(forged)}`,
+        ).toBe(403);
+    // A run token that is refused answers its own refusal.
+    const refusedRun = await root.request('/api/tickets', {
+      headers: { ...bearer, [HEADERS.runToken]: 'fgr_forged' },
+    });
+    expect(refusedRun.status).toBe(401);
+    // A request that authenticated by its key is the key's, whatever else it carries.
+    expect(
+      (
+        await root.request('/api/tickets', {
+          headers: { ...bearer, 'x-api-key': 'k1' },
         })
       ).status,
     ).toBe(200);
@@ -712,6 +782,17 @@ describe('CLI surface and direct API middleware enforcement', () => {
     expect(await revokedCall.json()).toMatchObject({
       error: { reason: 'CLI_FORBIDDEN' },
     });
+    const taggedKey = { 'x-api-key': 'key-ada', 'x-nocobase-client': 'cli' };
+    expect(
+      (await root.request('/api/tickets', { headers: taggedKey })).status,
+    ).toBe(403);
+    expect(
+      (
+        await root.request('/api/tickets', {
+          headers: { 'x-api-key': 'key-ada' },
+        })
+      ).status,
+    ).toBe(200);
 
     surface.release();
   });

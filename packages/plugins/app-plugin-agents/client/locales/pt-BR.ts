@@ -2676,7 +2676,7 @@ const ptBR: LocaleResource<typeof enUS> = {
             title: 'Usar em agentes externos',
             description:
               'Baixar a CLI da aplicação e entrar a partir de agentes de programação externos.',
-            all: 'Usar a CLI da aplicação',
+            all: 'Usar em agentes externos',
           },
         },
       },
@@ -3055,7 +3055,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       system: 'Módulos de sistema e administração',
       groupOpen: 'Abertos: {{open}} / {{total}}',
       blocked: 'Bloqueado',
-      commandCount: '{{count}} comandos',
+      commandCount: 'Comandos: {{count}}',
       viewCommands: 'Ver comandos',
       hideCommands: 'Ocultar comandos',
       noMatch: 'Nenhum módulo ou comando corresponde.',

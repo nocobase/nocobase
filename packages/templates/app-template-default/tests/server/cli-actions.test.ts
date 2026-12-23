@@ -301,6 +301,47 @@ test('an administrator’s API key and agent can manage the agent settings they 
   ).toBe(403);
 });
 
+it('limits a CLI sign-in whatever headers come with it, and nobody else', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const signedIn = await testApp.request('/auth/sign-in/username', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({
+      username: DEFAULT_ADMIN_CREDENTIALS.username,
+      password: DEFAULT_ADMIN_CREDENTIALS.password,
+    }),
+  });
+  const { token } = (await signedIn.json()) as { token: string };
+  const bearer = { authorization: `Bearer ${token}` };
+  // CLI access is off by default; the token itself is good.
+  expect(
+    (await testApp.request('/auth/get-session', { headers: bearer })).status,
+  ).toBe(200);
+  for (const extra of [
+    {},
+    { cookie: 'a=1', origin: 'http://localhost' },
+    { 'x-nocobase-run-token': 'junk' },
+    { 'x-nocobase-runner-key': 'junk' },
+    { 'x-nocobase-registration-token': 'junk' },
+    { 'x-nocobase-download-token': 'junk' },
+    { 'x-api-key': 'junk' },
+  ])
+    for (const method of ['GET', 'HEAD']) {
+      const response = await testApp.request('/agents/services', {
+        method,
+        headers: { ...bearer, ...extra },
+      });
+      expect(response.status, `${method} ${JSON.stringify(extra)}`).toBe(403);
+      if (method === 'GET')
+        expect(await response.json()).toMatchObject({
+          error: { reason: 'CLI_DISABLED' },
+        });
+    }
+  expect((await admin.fetch('/agents/services')).status).toBe(200);
+});
+
 it('refuses external CLI manifest requests by default while keeping agent run tokens working', async ({
   testApp,
   app,

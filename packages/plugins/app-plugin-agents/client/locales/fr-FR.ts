@@ -2709,7 +2709,7 @@ const frFR: LocaleResource<typeof enUS> = {
             title: 'Utiliser dans des agents externes',
             description:
               'Télécharger la CLI de l’application et se connecter depuis des agents de codage externes.',
-            all: 'Utiliser la CLI de l’application',
+            all: 'Utiliser dans des agents externes',
           },
         },
       },
@@ -3093,7 +3093,7 @@ const frFR: LocaleResource<typeof enUS> = {
       system: 'Modules système et d’administration',
       groupOpen: 'Autorisés : {{open}} / {{total}}',
       blocked: 'Bloqué',
-      commandCount: '{{count}} commandes',
+      commandCount: 'Commandes : {{count}}',
       viewCommands: 'Afficher les commandes',
       hideCommands: 'Masquer les commandes',
       noMatch: 'Aucun module ni aucune commande ne correspond.',

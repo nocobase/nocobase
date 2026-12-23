@@ -1128,6 +1128,52 @@ export async function syncInstalledSkills(
   return { targets, warnings };
 }
 
+/**
+ * `syncInstalledSkills` for a CLI that may have been renamed from `previous`: the Skill named after the command is
+ * another one then, so the tools that had the old one get the new one.
+ */
+export async function syncRenamedSkills(
+  previous: SkillsEnvironment,
+  environment: SkillsEnvironment,
+): Promise<SkillsSyncResult> {
+  if (previous.bin === environment.bin) return syncInstalledSkills(environment);
+  // An unreadable record is reported by the synchronization below.
+  const before = await readRegistry(previous).catch(() => undefined);
+  const synced = await syncInstalledSkills(environment);
+  const shipped = exposedSkills(environment);
+  const tools = new Set(
+    before?.targets
+      .filter((target) => !shipped.includes(target.skill))
+      .map((target) => target.tool),
+  );
+  if (tools.size === 0) return synced;
+  try {
+    const installed = await installSkills(environment, [...tools]);
+    return {
+      targets: [
+        ...synced.targets,
+        ...installed.targets
+          .filter(({ action }) => action !== 'unchanged')
+          .map((target) => ({
+            skill: target.skill,
+            tool: target.tool,
+            path: target.path,
+            action: 'updated' as const,
+          })),
+      ],
+      warnings: synced.warnings,
+    };
+  } catch (error) {
+    return {
+      ...synced,
+      warnings: [
+        ...synced.warnings,
+        `Could not install the renamed Skill: ${error instanceof Error ? error.message : String(error)}. Run \`${environment.bin} skills install\`.`,
+      ],
+    };
+  }
+}
+
 export function skillsCommands(
   app: AppCliConfig,
 ): Record<string, Command.Class> {
