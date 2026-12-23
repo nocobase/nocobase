@@ -44,6 +44,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     draft: '임시 저장',
   },
   list: {
+    toRevise: '수정 대기',
     view: '보기',
     unread: '읽지 않음',
     loadMore: '더 보기',
@@ -195,6 +196,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: '결재가 시작되지 않았습니다.',
     earlierRun: '{{seq}}차 제출, 돌려보냄',
+    earlierRunWithdrawn: '{{seq}}차 제출, 회수됨',
     end: '종료',
     ccTo: '참조: {{people}}',
     applicant: '기안자',
@@ -233,6 +235,7 @@ const centerKoKR: LocaleResource<typeof center> = {
       '“{{node}}” 단계의 담당자입니다. 이 단계에서 작성하거나 수정할 필드만 편집할 수 있습니다.',
     resubmit: '수정 후 다시 제출',
     returnedBy: '{{name}} 님이 돌려보냈습니다: {{comment}}',
+    withdrawnBy: '{{name}} 님이 회수했습니다',
     content: '문서 내용',
     myTask: '내가 처리할 내용',
     flow: '결재선',
@@ -240,6 +243,8 @@ const centerKoKR: LocaleResource<typeof center> = {
     handleHintFields:
       '이 단계의 담당자입니다. 아래 항목을 작성하거나 수정하세요.',
     resubmitHint: '돌려보낸 사유에 맞게 수정한 후 다시 제출하세요.',
+    resubmitHintWithdrawn:
+      '필요한 내용을 수정한 후 다시 제출하세요. 결재는 첫 단계부터 다시 시작됩니다.',
     opinionLabel: '결재 의견',
     opinionPlaceholder: '선택 사항(반려하거나 돌려보낼 때는 필수)',
     nextStep: '승인하면 “{{node}}” 단계로 넘어갑니다',
@@ -302,13 +307,13 @@ const centerKoKR: LocaleResource<typeof center> = {
     withdraw: {
       title: '회수',
       description:
-        '회수하면 결재가 종료됩니다. 필요한 경우 다시 기안해 주세요.',
+        '회수하면 결재자는 더 이상 처리할 수 없습니다. 수정하여 다시 제출하거나 기안을 취소할 수 있습니다.',
       hint: '',
     },
     cancel: {
       title: '기안 취소',
       description:
-        '기안을 취소하면 결재가 종료됩니다. 필요한 경우 새로 기안해 주세요.',
+        '기안을 취소하면 결재가 완전히 종료됩니다. 복원하거나 수정하여 다시 제출할 수 없습니다.',
       hint: '',
     },
     comment: {

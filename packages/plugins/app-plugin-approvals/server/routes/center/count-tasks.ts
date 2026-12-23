@@ -34,7 +34,7 @@ const approvalFlowsCountTasks: AppApiRouteContribution<AppPluginApplication> =
         tags,
         ...operation('approvalFlowsCountTasks'),
         summary: 'Count my open tasks',
-        description: `${PARTICIPANTS} The header badges count pending tasks, unread copies and any registered lists.`,
+        description: `${PARTICIPANTS} The header badges count pending tasks, my documents waiting for my changes, unread copies and any registered lists.`,
         responses: { 200: dataResponse(CountsSchema), ...apiErrorResponses },
       }),
       async (c) => c.json({ data: await views().counts(await viewerOf(c)) }),

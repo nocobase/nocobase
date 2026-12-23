@@ -171,6 +171,7 @@ export {
   type ApprovalSettingsView,
 } from './management-views.js';
 export { type TestRunView } from './test-report.js';
+export { documentStatusKey } from './document-status.js';
 export {
   type ApprovalTaskView,
   type ApprovalPathStepView,

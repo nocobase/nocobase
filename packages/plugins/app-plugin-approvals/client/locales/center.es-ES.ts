@@ -44,6 +44,7 @@ const centerEsES: LocaleResource<typeof center> = {
     draft: 'Borradores',
   },
   list: {
+    toRevise: 'Por corregir',
     view: 'Ver',
     unread: 'No leída',
     loadMore: 'Cargar más',
@@ -203,6 +204,7 @@ const centerEsES: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'La solicitud aún no se ha enviado.',
     earlierRun: 'Envío {{seq}}, devuelto',
+    earlierRunWithdrawn: 'Envío {{seq}}, retirado',
     end: 'Fin',
     ccTo: 'copia a {{people}}',
     applicant: 'Solicitante',
@@ -244,6 +246,7 @@ const centerEsES: LocaleResource<typeof center> = {
       'Te encargas de «{{node}}». Los campos editables son los que se rellenan o cambian en este paso.',
     resubmit: 'Corregir y reenviar',
     returnedBy: 'Devuelta por {{name}}: {{comment}}',
+    withdrawnBy: 'Retirada por {{name}}',
     content: 'Contenido',
     myTask: 'Mi tarea',
     flow: 'Flujo',
@@ -251,6 +254,8 @@ const centerEsES: LocaleResource<typeof center> = {
     handleHintFields:
       'Te encargas de este paso. Rellena o cambia lo que se pide a continuación.',
     resubmitHint: 'Haz los cambios solicitados y vuelve a enviarla.',
+    resubmitHintWithdrawn:
+      'Haz los cambios que necesites y vuelve a enviarla. La aprobación empezará de nuevo desde el primer paso.',
     opinionLabel: 'Comentario de la decisión',
     opinionPlaceholder: 'Opcional; obligatorio al rechazar o devolver',
     nextStep: 'Si la apruebas, pasará a «{{node}}»',
@@ -313,13 +318,13 @@ const centerEsES: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Retirar',
       description:
-        'Retirar pone fin a la solicitud. Iníciala de nuevo si lo necesitas.',
+        'Los aprobadores dejarán de verla. Después podrás modificarla y reenviarla, o anularla.',
       hint: '',
     },
     cancel: {
       title: 'Anular la solicitud',
       description:
-        'Anular pone fin a la solicitud. Envía una nueva si lo necesitas.',
+        'Anular pone fin a la solicitud de forma definitiva. No se puede restaurar, modificar ni reenviar.',
       hint: '',
     },
     comment: {

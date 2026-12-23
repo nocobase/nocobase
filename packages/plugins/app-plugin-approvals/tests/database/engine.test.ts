@@ -152,9 +152,22 @@ describe('engine', () => {
           return: 'returned',
           reject: 'rejected',
           terminate: 'terminated',
-          withdraw: 'withdrawn',
+          withdraw: 'returned',
         }[action],
       );
+      if (action === 'withdraw') {
+        // The next round asks the step again; the withdrawn round's callback cannot answer for it.
+        await h.engine.resubmit({
+          documentId: id,
+          actor: { id: USERS.lin },
+          requestId: requestId(),
+        });
+        await kernel.resumeNode({ ...input, requestId: requestId() });
+        expect(
+          (await h.nodeRuns(id)).map((node) => node.status).slice(-1),
+        ).toEqual(['active']);
+        expect(await h.status(id)).toBe('running');
+      }
       if (action === 'return' || action === 'reject')
         expect(notices.at(-1)?.action).toEqual({
           type: action,
@@ -653,8 +666,23 @@ describe('engine', () => {
     await h.submit(early);
     expect(await reason(withdraw(early, USERS.zhao))).toBe('NOT_INITIATOR');
     await withdraw(early);
-    expect(await h.status(early)).toBe('withdrawn');
+    expect(await h.status(early)).toBe('returned');
+    expect((await h.runs(early))[0]).toMatchObject({
+      status: 'returned',
+      revisionCause: 'withdraw',
+    });
     expect((await h.tasks(early)).map((t) => t.status)).toEqual(['cancelled']);
+    // Canceling ends it: nothing brings it back.
+    const own = (documentId: string) => ({
+      documentId,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    await h.engine.cancel(own(early));
+    expect(await h.status(early)).toBe('withdrawn');
+    expect(await reason(h.engine.resubmit(own(early)))).toBe(
+      'INVALID_DOCUMENT_STATE',
+    );
 
     const late = await h.draft();
     await h.submit(late);
@@ -966,7 +994,7 @@ describe('engine', () => {
     const ok = results.filter((r) => r.status === 'fulfilled');
     expect(ok.length).toBeGreaterThanOrEqual(1);
     const status = await h.status(id);
-    expect(['withdrawn', 'approved']).toContain(status);
+    expect(['returned', 'approved']).toContain(status);
     for (const r of results)
       if (r.status === 'rejected')
         expect([

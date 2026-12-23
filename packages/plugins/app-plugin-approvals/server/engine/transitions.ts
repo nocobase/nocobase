@@ -93,10 +93,11 @@ export class Transitions {
     },
     transition: 'withdraw' | 'cancel' | 'terminate',
     check: (op: Operation) => Promise<void>,
+    /** How the document ends; left out when it goes back to the applicant instead (`withdraw`). */
     end?: {
       status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
+      reason: string | null;
+      notify?: (op: Operation) => Promise<void>;
     },
   ): Promise<EngineResult> {
     return this.onDocument(input, transition, async (op) => {
@@ -140,13 +141,9 @@ export class Transitions {
           (activeNode.type === 'approve' || activeNode.type === 'handle')
         )
           await this.ctx.hooks.afterLeave(op, activeNode, active, 'cancelled');
-        await this.ctx.hooks.endHooks(
-          op,
-          end?.status ?? 'withdrawn',
-          end?.reason ?? null,
-        );
+        if (end) await this.ctx.hooks.endHooks(op, end.status, end.reason);
       }
-      await end?.notify(op);
+      await end?.notify?.(op);
       return {};
     });
   }

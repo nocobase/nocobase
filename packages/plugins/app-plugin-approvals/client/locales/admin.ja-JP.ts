@@ -420,7 +420,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     allDocuments: 'すべて表示',
     documents: {
       inFlight: '進行中',
-      returned: '差し戻し',
+      returned: '修正待ち',
       finished: '終了',
     },
     setup: {
@@ -461,14 +461,14 @@ const adminJaJP: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: '進行中',
-      returned: '差し戻し',
+      returned: '修正待ち',
       finished: '終了',
       all: 'すべて',
       unassigned: '担当者未定',
     },
     empty: {
       running: '進行中の申請はありません',
-      returned: '差し戻し中の申請はありません',
+      returned: '修正待ちの申請はありません',
       finished: '終了した申請はありません',
       all: '申請はまだありません',
     },

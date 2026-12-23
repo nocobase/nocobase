@@ -339,7 +339,9 @@ function OperationBody({
         </Button>
         <Button
           variant={
-            operation.destructive || operation.kind === 'reject'
+            operation.destructive ||
+            operation.kind === 'reject' ||
+            operation.kind === 'cancel'
               ? 'destructive'
               : 'default'
           }

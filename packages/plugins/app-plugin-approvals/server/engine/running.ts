@@ -278,8 +278,9 @@ export class RunningLifecycle {
     const runId = context.record.runId ?? context.previous?.runId;
     if (runId === null || runId === undefined) return;
     const status = RUN_STATUS[context.to];
+    const withdrawn = context.transition === 'withdraw';
     if (
-      (status === 'withdrawn' || status === 'terminated') &&
+      (withdrawn || status === 'terminated') &&
       this.ctx.options.extensions?.nodeTypes.size
     ) {
       const active = await db
@@ -316,6 +317,9 @@ export class RunningLifecycle {
       filter: { id: runId },
       values: {
         ...(status ? { status } : {}),
+        ...(status === 'returned'
+          ? { revisionCause: withdrawn ? 'withdraw' : 'return' }
+          : {}),
         currentNodeKey: null,
         endedAt: context.now,
       },

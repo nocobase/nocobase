@@ -37,7 +37,7 @@ const approvalFlowsWithdrawDocument: AppApiRouteContribution<AppPluginApplicatio
         ...operation('approvalFlowsWithdrawDocument'),
         summary: 'Withdraw a running document',
         description:
-          'The applicant, as the approval’s withdraw rule allows (`WITHDRAW_NOT_ALLOWED`, `metadata.rule`).',
+          'Takes the document back to the applicant (`returned`, `revisionCause` `withdraw`), who changes and resubmits it or cancels it. The applicant, as the approval’s withdraw rule allows (`WITHDRAW_NOT_ALLOWED`, `metadata.rule`).',
         responses: documentActionResponses(app),
       }),
       jsonLimit,

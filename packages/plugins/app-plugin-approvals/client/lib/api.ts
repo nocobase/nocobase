@@ -36,6 +36,8 @@ export interface ActionResult {
 
 export interface TaskCounts {
   readonly pending: number;
+  /** The viewer's own documents waiting for their changes; absent on servers without it. */
+  readonly toRevise?: number;
   readonly ccUnread: number;
   readonly [box: string]: number | undefined;
 }

@@ -146,8 +146,8 @@ export interface ApprovalKernel {
     check: (op: Operation) => Promise<void>,
     end?: {
       status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
+      reason: string | null;
+      notify?: (op: Operation) => Promise<void>;
     },
   ) => Promise<EngineResult>;
   readonly event: (

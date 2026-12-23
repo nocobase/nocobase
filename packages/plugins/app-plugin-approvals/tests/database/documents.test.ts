@@ -50,7 +50,7 @@ describe('documents', () => {
       ),
     ).toEqual({
       submit: [['draft'], ['running'], true],
-      withdraw: [['running'], ['withdrawn'], true],
+      withdraw: [['running'], ['returned'], true],
       cancel: [['returned'], ['withdrawn'], true],
       resubmit: [['returned'], ['running'], true],
       approve: [['running'], ['approved'], false],

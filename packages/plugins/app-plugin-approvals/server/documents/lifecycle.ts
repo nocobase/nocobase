@@ -116,7 +116,8 @@ const TRANSITIONS: Readonly<
   >
 > = {
   submit: { from: 'draft', to: 'running', manual: true },
-  withdraw: { from: 'running', to: 'withdrawn', manual: true },
+  // The applicant takes the document back to change it; `cancel` is what ends it.
+  withdraw: { from: 'running', to: 'returned', manual: true },
   cancel: { from: 'returned', to: 'withdrawn', manual: true },
   resubmit: { from: 'returned', to: 'running', manual: true },
   approve: { from: 'running', to: 'approved', manual: false },

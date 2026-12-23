@@ -394,7 +394,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
     allDocuments: '檢視全部',
     documents: {
       inFlight: '進行中',
-      returned: '已退回',
+      returned: '待修改',
       finished: '已結束',
     },
     setup: {
@@ -435,14 +435,14 @@ const adminZhTW: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: '進行中',
-      returned: '已退回',
+      returned: '待修改',
       finished: '已結束',
       all: '全部',
       unassigned: '待指定處理人',
     },
     empty: {
       running: '沒有進行中的簽核',
-      returned: '沒有已退回的簽核',
+      returned: '沒有待修改的簽核',
       finished: '沒有已結束的簽核',
       all: '尚無簽核',
     },

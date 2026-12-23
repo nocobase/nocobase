@@ -14,6 +14,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { formatPeople, formatTime } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
 import type {
   ApprovalDocument,
   ApprovalNodeView,
@@ -180,7 +181,7 @@ export function FlowSteps({
         : '',
     });
   }
-  const final = !['draft', 'running', 'returned'].includes(document.status);
+  const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   steps.push({
     key: '__end',
     name: t('center.flow.end'),

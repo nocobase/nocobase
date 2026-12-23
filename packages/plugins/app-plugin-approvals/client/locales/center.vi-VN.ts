@@ -43,6 +43,7 @@ const centerViVN: LocaleResource<typeof center> = {
     draft: 'Bản nháp',
   },
   list: {
+    toRevise: 'Cần chỉnh sửa',
     view: 'Xem',
     unread: 'Chưa đọc',
     loadMore: 'Tải thêm',
@@ -196,6 +197,7 @@ const centerViVN: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'Phê duyệt chưa bắt đầu.',
     earlierRun: 'Lần gửi {{seq}}, bị trả lại',
+    earlierRunWithdrawn: 'Lần gửi {{seq}}, đã rút lại',
     end: 'Kết thúc',
     ccTo: 'đã đồng gửi cho {{people}}',
     applicant: 'Người đề nghị',
@@ -234,6 +236,7 @@ const centerViVN: LocaleResource<typeof center> = {
       'Bạn xử lý bước “{{node}}”. Các trường sửa được là những nội dung cần điền hoặc thay đổi ở bước này.',
     resubmit: 'Chỉnh sửa và gửi lại',
     returnedBy: '{{name}} đã trả lại: {{comment}}',
+    withdrawnBy: '{{name}} đã rút lại',
     content: 'Nội dung',
     myTask: 'Tác vụ của tôi',
     flow: 'Quy trình',
@@ -241,6 +244,8 @@ const centerViVN: LocaleResource<typeof center> = {
     handleHintFields:
       'Bạn xử lý bước này. Hãy điền hoặc thay đổi các nội dung cần thiết bên dưới.',
     resubmitHint: 'Chỉnh sửa theo yêu cầu khi bị trả lại, rồi gửi lại.',
+    resubmitHintWithdrawn:
+      'Chỉnh sửa nội dung cần thiết rồi gửi lại. Quy trình phê duyệt sẽ bắt đầu lại từ bước đầu tiên.',
     opinionLabel: 'Ý kiến phê duyệt',
     opinionPlaceholder: 'Không bắt buộc; cần nhập khi từ chối hoặc trả lại',
     nextStep: 'Sau khi phê duyệt sẽ chuyển đến “{{node}}”',
@@ -303,13 +308,13 @@ const centerViVN: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Rút lại',
       description:
-        'Rút lại sẽ kết thúc phê duyệt. Bạn có thể khởi tạo lại nếu cần.',
+        'Người phê duyệt sẽ không còn thấy yêu cầu này. Bạn có thể chỉnh sửa rồi gửi lại, hoặc hủy yêu cầu.',
       hint: '',
     },
     cancel: {
       title: 'Hủy yêu cầu',
       description:
-        'Hủy yêu cầu sẽ kết thúc phê duyệt. Hãy gửi yêu cầu mới nếu cần.',
+        'Hủy sẽ kết thúc hẳn yêu cầu. Không thể khôi phục, chỉnh sửa hay gửi lại.',
       hint: '',
     },
     comment: {

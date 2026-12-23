@@ -43,6 +43,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     draft: '草稿',
   },
   list: {
+    toRevise: '待修改',
     view: '檢視',
     unread: '未讀',
     loadMore: '載入更多',
@@ -189,6 +190,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: '簽核尚未開始。',
     earlierRun: '第 {{seq}} 次提交，已退回',
+    earlierRunWithdrawn: '第 {{seq}} 次提交，已撤回',
     end: '結束',
     ccTo: '副本給 {{people}}',
     applicant: '申請人',
@@ -226,12 +228,15 @@ const centerZhTW: LocaleResource<typeof center> = {
       '您負責處理「{{node}}」。可編輯的欄位即為此關卡要填寫或修改的內容。',
     resubmit: '修改並重新提交',
     returnedBy: '{{name}} 退回：{{comment}}',
+    withdrawnBy: '{{name}} 已撤回',
     content: '內容',
     myTask: '我的任務',
     flow: '流程',
     activity: '動態',
     handleHintFields: '您負責處理此關卡，請在下方填寫或修改所需內容。',
     resubmitHint: '請依退回意見修改後重新提交。',
+    resubmitHintWithdrawn:
+      '請修改以下內容後重新提交，簽核將從第一個節點重新開始。',
     opinionLabel: '簽核意見',
     opinionPlaceholder: '選填；駁回或退回時必填',
     nextStep: '核准後將進入「{{node}}」',
@@ -291,12 +296,13 @@ const centerZhTW: LocaleResource<typeof center> = {
     },
     withdraw: {
       title: '撤回',
-      description: '撤回後簽核即結束，如有需要請重新發起。',
+      description:
+        '撤回後簽核人不再處理此申請，您可以修改後重新提交，也可以取消申請。',
       hint: '',
     },
     cancel: {
       title: '取消申請',
-      description: '取消後簽核即結束，如有需要請重新提交申請。',
+      description: '取消後簽核即徹底結束，無法復原，也不能再修改或提交。',
       hint: '',
     },
     comment: {

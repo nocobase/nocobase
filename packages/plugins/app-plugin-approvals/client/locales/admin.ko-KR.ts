@@ -418,7 +418,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
     allDocuments: '전체 보기',
     documents: {
       inFlight: '진행 중',
-      returned: '보완 요청',
+      returned: '수정 대기',
       finished: '종료',
     },
     setup: {
@@ -459,14 +459,14 @@ const adminKoKR: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: '진행 중',
-      returned: '보완 요청',
+      returned: '수정 대기',
       finished: '종료',
       all: '전체',
       unassigned: '담당자 지정 필요',
     },
     empty: {
       running: '진행 중인 결재 문서가 없습니다',
-      returned: '보완 요청된 문서가 없습니다',
+      returned: '수정 대기 중인 문서가 없습니다',
       finished: '종료된 결재 문서가 없습니다',
       all: '등록된 결재 문서가 없습니다',
     },

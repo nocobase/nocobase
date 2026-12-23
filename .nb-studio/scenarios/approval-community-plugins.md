@@ -32,7 +32,7 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-stop",
     "title": "An applicant withdraws a request while a plugin is waiting",
-    "expected": "The request stays withdrawn after the plugin reports completion."
+    "expected": "The request stays with the applicant for changes after the plugin reports completion, and resubmitting it starts the plugin step again."
   },
   {
     "key": "approvals.plugin-terminate",

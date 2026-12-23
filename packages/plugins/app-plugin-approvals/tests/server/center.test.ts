@@ -1112,7 +1112,7 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
   );
 });
 
-test('ui.document.withdraw ui.document.delete: the applicant withdraws a running document and deletes a draft', async ({
+test('ui.document.withdraw ui.document.delete: the applicant withdraws a running document to change, resubmit or cancel it, and deletes a draft', async ({
   app,
   testApp,
 }) => {
@@ -1145,10 +1145,33 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
         request({ requestId: requestId() }),
       ),
     ),
-  ).toMatchObject({ status: 'withdrawn' });
+  ).toMatchObject({ status: 'returned', revisionCause: 'withdraw' });
   // The step it waited at was not skipped: the run ended while it was in progress.
   const withdrawn = await data(await staff.session.fetch(runningPath));
   expect(withdrawn.run.nodes[0]).toMatchObject({ status: 'stopped' });
+  expect(withdrawn.actions).toMatchObject({ resubmit: true, cancel: true });
+  // It waits for its applicant: counted and listed for them, and gone from the approver's tasks.
+  const counts = async (session: typeof staff.session) =>
+    data(await get(session, '/approvalFlows/tasks/counts'));
+  expect(await counts(lead.session)).toMatchObject({ pending: 0, toRevise: 0 });
+  expect(await counts(staff.session)).toMatchObject({
+    pending: 0,
+    toRevise: 1,
+  });
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups')))
+      .pending,
+  ).toMatchObject([{ approvalKey: 'leave', count: 1 }]);
+  const toRevise = async () =>
+    data(
+      await get(
+        staff.session,
+        '/approvalFlows/documents?mine=true&status=returned',
+      ),
+    );
+  expect(await toRevise()).toMatchObject([
+    { id: running.id, status: 'returned', revisionCause: 'withdraw' },
+  ]);
   expect(
     (
       await staff.session.fetch(runningPath, {
@@ -1157,6 +1180,57 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
       })
     ).status,
   ).toBe(400);
+
+  const again = await data(
+    await staff.session.fetch(
+      `${runningPath}/resubmit`,
+      request({
+        requestId: requestId(),
+        runId: withdrawn.run.id,
+        revision: withdrawn.run.revision,
+        values: { reason: 'Later trip' },
+      }),
+    ),
+  );
+  expect(again).toMatchObject({
+    id: running.id,
+    status: 'running',
+    values: { reason: 'Later trip' },
+    run: { seq: 2 },
+  });
+  expect(again).not.toHaveProperty('revisionCause');
+  expect(await counts(lead.session)).toMatchObject({ pending: 1 });
+  expect(await counts(staff.session)).toMatchObject({ toRevise: 0 });
+
+  // Returned instead of withdrawn: the same list, told apart by the cause; canceling takes it off for good.
+  const [task] = (await data(await get(lead.session, runningPath))).myTasks;
+  await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${task.id}/return`,
+      request({
+        requestId: requestId(),
+        revision: again.run.revision,
+        target: 'applicant',
+        comment: 'Add the dates',
+      }),
+    ),
+  );
+  expect(await toRevise()).toMatchObject([
+    { id: running.id, revisionCause: 'return' },
+  ]);
+  expect(
+    await data(
+      await staff.session.fetch(
+        `${runningPath}/cancel`,
+        request({ requestId: requestId() }),
+      ),
+    ),
+  ).toMatchObject({
+    status: 'withdrawn',
+    actions: { resubmit: false, cancel: false, edit: false },
+  });
+  expect(await toRevise()).toEqual([]);
+  expect(await counts(staff.session)).toMatchObject({ toRevise: 0 });
 
   const draft = await data(await start(false), 201);
   const draftPath = `/approvalFlows/documents/${draft.id}`;

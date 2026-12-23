@@ -40,6 +40,7 @@ const messages = {
     draft: 'Drafts',
   },
   list: {
+    toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -190,6 +191,7 @@ const messages = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'The approval has not started yet.',
     earlierRun: 'Submission {{seq}}, returned',
+    earlierRunWithdrawn: 'Submission {{seq}}, withdrawn',
     end: 'End',
     ccTo: 'copied to {{people}}',
     applicant: 'Applicant',
@@ -228,6 +230,7 @@ const messages = {
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
     resubmit: 'Change and resubmit',
     returnedBy: '{{name}} returned it: {{comment}}',
+    withdrawnBy: '{{name}} withdrew it',
     content: 'Content',
     myTask: 'My task',
     flow: 'Flow',
@@ -235,6 +238,8 @@ const messages = {
     handleHintFields:
       'You handle this step. Fill in or change what it asks for below.',
     resubmitHint: 'Make the changes the return asked for, then resubmit.',
+    resubmitHintWithdrawn:
+      'Change what you need below, then resubmit. The approval starts again from the first step.',
     opinionLabel: 'Approval comment',
     opinionPlaceholder: 'Optional; required when rejecting or returning',
     nextStep: 'Approving moves it to “{{node}}”',
@@ -298,13 +303,13 @@ const messages = {
     withdraw: {
       title: 'Withdraw',
       description:
-        'Withdrawing ends the approval. Start it again if you need to.',
+        'Approvers will no longer see it. You can then change it and resubmit, or cancel it.',
       hint: '',
     },
     cancel: {
       title: 'Cancel request',
       description:
-        'Canceling ends the approval. Submit a new request if needed.',
+        'Canceling ends the request for good. It cannot be restored, changed or resubmitted.',
       hint: '',
     },
     comment: {

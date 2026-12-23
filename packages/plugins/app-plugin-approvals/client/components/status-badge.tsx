@@ -12,6 +12,8 @@ const TONE: Readonly<Record<string, string>> = {
   running: 'bg-primary/10 text-primary border-transparent',
   returned:
     'bg-(--status-warning-background) text-(--status-warning) border-transparent',
+  withdrawnToRevise:
+    'bg-(--status-warning-background) text-(--status-warning) border-transparent',
   approved:
     'bg-(--status-success-background) text-(--status-success) border-transparent',
   rejected: 'bg-destructive/10 text-destructive border-transparent',
@@ -19,7 +21,7 @@ const TONE: Readonly<Record<string, string>> = {
   terminated: 'bg-muted text-muted-foreground',
 };
 
-/** A document or copy status: `running` names the current node, and an unassigned task says so. */
+/** A document (`documentStatusKey`) or copy status: `running` names the current node, and an unassigned task says so. */
 export function StatusBadge({
   status,
   nodeName,

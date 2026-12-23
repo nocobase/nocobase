@@ -435,7 +435,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
     allDocuments: 'Alle ansehen',
     documents: {
       inFlight: 'In Bearbeitung',
-      returned: 'Zurückgegeben',
+      returned: 'Zu überarbeiten',
       finished: 'Abgeschlossen',
     },
     setup: {
@@ -476,14 +476,14 @@ const adminDeDE: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'In Bearbeitung',
-      returned: 'Zurückgegeben',
+      returned: 'Zu überarbeiten',
       finished: 'Abgeschlossen',
       all: 'Alle',
       unassigned: 'Bearbeiter fehlt',
     },
     empty: {
       running: 'Keine laufenden Anträge',
-      returned: 'Keine zurückgegebenen Anträge',
+      returned: 'Keine Anträge zu überarbeiten',
       finished: 'Keine abgeschlossenen Anträge',
       all: 'Noch keine Anträge',
     },

@@ -448,7 +448,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     allDocuments: 'Tout voir',
     documents: {
       inFlight: 'En cours',
-      returned: 'Renvoyées',
+      returned: 'À modifier',
       finished: 'Terminées',
     },
     setup: {
@@ -492,14 +492,14 @@ const adminFrFR: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'En cours',
-      returned: 'Renvoyées',
+      returned: 'À modifier',
       finished: 'Terminées',
       all: 'Toutes',
       unassigned: 'Sans personne chargée',
     },
     empty: {
       running: 'Aucune demande en cours',
-      returned: 'Aucune demande renvoyée',
+      returned: 'Aucune demande à modifier',
       finished: 'Aucune demande terminée',
       all: 'Aucune demande',
     },
