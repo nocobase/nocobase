@@ -52,6 +52,7 @@ const resource: DemoModeResource = {
         'Sie haben keine Berechtigung, die Demo-Einstellungen anzuzeigen.',
     },
     data: {
+      viewOnly: 'Schreibgeschützt',
       title: 'Demo-Daten',
       state: {
         importing: 'Wird erzeugt',

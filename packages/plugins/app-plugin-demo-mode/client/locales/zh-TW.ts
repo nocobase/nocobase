@@ -47,6 +47,7 @@ const resource: DemoModeResource = {
       denied: '您沒有檢視示範設定的權限。',
     },
     data: {
+      viewOnly: '唯讀',
       title: '示範資料',
       state: {
         importing: '產生中',

@@ -47,6 +47,7 @@ const resource: DemoModeResource = {
       denied: '你没有查看演示设置的权限。',
     },
     data: {
+      viewOnly: '只读',
       title: '演示数据',
       state: {
         importing: '生成中',

@@ -49,6 +49,7 @@ const resource: DemoModeResource = {
       denied: 'デモの設定を表示する権限がありません。',
     },
     data: {
+      viewOnly: '閲覧のみ',
       title: 'デモデータ',
       state: {
         importing: '生成中',

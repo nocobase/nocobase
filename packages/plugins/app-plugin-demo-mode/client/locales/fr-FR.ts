@@ -53,6 +53,7 @@ const resource: DemoModeResource = {
         'Vous n’avez pas l’autorisation de consulter les paramètres de démonstration.',
     },
     data: {
+      viewOnly: 'Lecture seule',
       title: 'Données de démonstration',
       state: {
         importing: 'Génération',

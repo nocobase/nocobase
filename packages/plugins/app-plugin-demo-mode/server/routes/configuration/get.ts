@@ -18,6 +18,7 @@ import {
   ConfigurationView,
   demoConfigurationToken,
   configurationAccess,
+  canManageConfiguration,
 } from '@nocobase/app-plugin-demo-mode/server/route-kit/configuration';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { type AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -51,7 +52,13 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         operationId: 'demoModeGetConfiguration',
         responses,
       }),
-      async (c) => c.json({ data: await service.read() }),
+      async (c) =>
+        c.json({
+          data: {
+            ...(await service.read()),
+            canManage: await canManageConfiguration(c),
+          },
+        }),
     );
     return new Hono().route('/', router);
   });
