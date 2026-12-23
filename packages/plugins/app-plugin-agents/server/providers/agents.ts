@@ -586,10 +586,6 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     });
   }
 
-  /**
-   * Teaches the application's authentication the run token (a scoped session for the person who woke the agent), and
-   * its command line who calls and which commands are custom.
-   */
   /** Whether the authorization identity set on `context` holds `agents.cli/use`. */
   private async holdsCliUse(context: Context): Promise<boolean> {
     const { container } = this.app;
@@ -613,11 +609,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
   ): Promise<boolean> {
     const { container } = this.app;
     if (!container.has(authorizationToken)) return true;
+    const identified = context as unknown as Context<AuthorizationEnv, string>;
     context.set('auth', session);
     try {
       let allowed = false;
       await container.resolve(authorizationToken).middleware()(
-        context as unknown as Context<AuthorizationEnv>,
+        identified,
         async () => {
           allowed = await this.holdsCliUse(context);
         },
@@ -629,6 +626,10 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     }
   }
 
+  /**
+   * Teaches the application's authentication the run token (a scoped session for the person who woke the agent), and
+   * its command line who calls and which commands are custom.
+   */
   private bindAuthentication(services: Agents): void {
     const { container } = this.app;
     if (!container.has(authenticationToken)) return;

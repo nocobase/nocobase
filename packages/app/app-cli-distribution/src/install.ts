@@ -92,7 +92,7 @@ export function installScript(options: InstallScriptOptions): string {
         ? (extensions[key as keyof InstallScriptExtensions] ?? '')
         : marker,
   ).replace(/@([A-Z_]+)@/gu, (marker, key: string) =>
-    Object.hasOwn(values, key) ? values[key]! : marker,
+    Object.hasOwn(values, key) ? values[key] : marker,
   );
 }
 export interface InstallRoutesOptions {
