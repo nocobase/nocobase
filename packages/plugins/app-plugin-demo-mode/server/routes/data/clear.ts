@@ -47,7 +47,10 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       requireDataAccess(container, 'manage'),
       describeRoute({
         security: credentialRouteSecurity,
-        ...cliRoute({ action: 'demoMode.data/manage' }),
+        ...cliRoute({
+          action: 'demoMode.data/manage',
+          requiresAll: ['demoMode.data/read'],
+        }),
         tags,
         summary: 'Clear the demo data',
         operationId: 'demoModeClearData',

@@ -48,7 +48,10 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       configurationAccess(service, 'manage'),
       describeRoute({
         security: credentialRouteSecurity,
-        ...cliRoute({ action: 'demoMode.configuration/manage' }),
+        ...cliRoute({
+          action: 'demoMode.configuration/manage',
+          requiresAll: ['demoMode.configuration/read'],
+        }),
         tags: ['DemoMode'],
         summary: 'Configure demo collections',
         operationId: 'demoModeConfigurecollections',
