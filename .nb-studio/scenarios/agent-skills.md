@@ -78,6 +78,11 @@ function: Agent skills
     "title": "An agent restores an earlier skill version for the person it works for",
     "expected": "The earlier content becomes the skill's current content as a new version, and the version it replaced stays in the history, when both the agent and the person may edit that skill. An agent that was not given managing or editing skills is refused and the current version stays, even for a skill its person created.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.create-failure",
+    "title": "An administrator's new skill cannot be saved",
+    "expected": "When creating fails, for example because the server is unreachable, the reason stays above the editor in the interface language and the draft is kept; Create tries again and clears it."
   }
 ]
 ```
