@@ -1370,6 +1370,15 @@ test('ui.todo.list: list summaries keep only what the list may see, with titles;
     ),
     201,
   );
+  const directory = app.container.resolve(approvalViewsToken);
+  expect(await directory.people(undefined, 1, { allowedIds: [] })).toEqual([]);
+  expect(
+    await directory.people(undefined, 1, {
+      allowedIds: [staff.id, lead.id, outsider.id],
+      excludeIds: [staff.id],
+      excludeId: lead.id,
+    }),
+  ).toMatchObject([{ id: outsider.id }]);
   // The summary is projected from stored data: store a field the approvers' columns do not show.
   await connection(app)
     .repository(COLLECTIONS.documents)

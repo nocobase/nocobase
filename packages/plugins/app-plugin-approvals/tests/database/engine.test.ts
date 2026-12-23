@@ -670,6 +670,18 @@ describe('engine', () => {
         settings: { onEmpty: 'fail' },
       }),
     );
+    const model = await h.engine.startable('purchase', USERS.lin);
+    const node = model.places.get('self')!.node;
+    if (node.type !== 'approve') throw new Error('Expected approval');
+    expect(
+      await h.engine.kernel.resolveAssignees(
+        h.testDatabase.connection,
+        model,
+        node,
+        {},
+        USERS.lin,
+      ),
+    ).toEqual([USERS.lin]);
     const id = await h.draft();
     await h.submit(id);
     expect(await h.tasks(id)).toMatchObject([

@@ -229,6 +229,8 @@ export class ApprovalViews {
       disabled?: boolean;
       detailed?: boolean;
       excludeId?: string;
+      allowedIds?: readonly string[];
+      excludeIds?: readonly string[];
       /** Matches the display name only (the account name for an account without one), never the email. */
       byName?: boolean;
     } = {},

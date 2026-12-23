@@ -24,6 +24,31 @@ const codes = (problems: ReturnType<typeof check>) =>
   problems.map((problem) => problem.code);
 
 describe('check.example', () => {
+  it('checks selections and reports problems supplied by installed extensions', () => {
+    const extensions = exampleChecks();
+    const path = '/settings/example';
+    extensions[0].runtime.selectionCollectors.push(() => [
+      {
+        path,
+        position: 'assignee',
+        key: 'start',
+        condition: { type: 'role', params: { roles: ['unknown'] } },
+      },
+    ]);
+    extensions[0].runtime.flowChecks.push(() => [
+      {
+        file: 'flow.json',
+        level: 'warning',
+        path,
+        code: 'EXAMPLE_WARNING',
+        message: 'Example',
+      },
+    ]);
+    expect(codes(check({}, { ...checkContext, extensions }))).toEqual(
+      expect.arrayContaining(['ROLE_UNKNOWN', 'EXAMPLE_WARNING']),
+    );
+  });
+
   it('finds nothing wrong with the example package', () => {
     expect(check()).toEqual([]);
   });

@@ -26,7 +26,7 @@ import {
   START_CONFIG_SCHEMA,
 } from '../../shared/definition/node-types.js';
 import type { Flow, FlowNode } from '../../shared/definition/types.js';
-import type { StoredEnv } from '../compiler/model.js';
+import type { StoredLists, StoredEnv } from '../compiler/model.js';
 
 /** `env.json` and `env.<name>.json`: never part of a version's files or content hash. */
 export const ENV_FILE: RegExp = /^env(?:\.[a-z0-9][a-z0-9_-]{0,63})?\.json$/;
@@ -93,8 +93,10 @@ export async function storeEnv(
   ) => Promise<ReadonlyMap<string, string>>,
 ): Promise<{ readonly env: StoredEnv; readonly unknown: UnknownUser[] }> {
   const usernames = new Set<string>([
-    ...(env?.start?.users ?? []),
-    ...Object.values(env?.nodes ?? {}).flatMap((node) => node.users ?? []),
+    ...Object.values(env?.start ?? {}).flat(),
+    ...Object.values(env?.nodes ?? {}).flatMap((node) =>
+      Object.values(node).flat(),
+    ),
   ]);
   const ids =
     usernames.size > 0
@@ -108,19 +110,43 @@ export async function storeEnv(
       unknown.push({ node, username });
       return [];
     });
-  const stored: {
-    start?: { users: string[] };
-    nodes?: Record<string, { users: string[] }>;
-  } = {};
-  if (env?.start?.users)
-    stored.start = { users: convert('start', env.start.users) };
-  for (const [key, node] of Object.entries(env?.nodes ?? {}))
-    if (node.users)
-      (stored.nodes ??= {})[key] = { users: convert(key, node.users) };
+  const lists = (key: string, fields: StoredLists) =>
+    Object.fromEntries(
+      Object.entries(fields).map(([field, users]) => [
+        field,
+        convert(key, users),
+      ]),
+    );
+  const stored: { start?: StoredLists; nodes?: Record<string, StoredLists> } =
+    {};
+  if (env?.start && Object.keys(env.start).length)
+    stored.start = lists('start', env.start);
+  for (const [key, fields] of Object.entries(env?.nodes ?? {}))
+    if (Object.keys(fields).length)
+      (stored.nodes ??= {})[key] = lists(key, fields);
   return {
     env: { ...stored, ...(env?.scopes ? { scopes: env.scopes } : {}) },
     unknown,
   };
+}
+
+export function listFields(
+  usesScope: UsesScope,
+  owner: string,
+): readonly import('../../shared/definition/node-types.js').EnvField[] {
+  const schema =
+    owner === 'start'
+      ? START_CONFIG_SCHEMA
+      : (nodeType(owner)?.configSchema ?? {});
+  return [
+    ...envFields(schema),
+    ...(usesScope.envLists ?? [])
+      .filter((list) => list.owner === owner)
+      .map(({ name, requiredWhen }) => ({
+        name,
+        env: { kind: 'users' as const, requiredWhen },
+      })),
+  ];
 }
 
 function* walk(nodes: readonly FlowNode[]): Generator<FlowNode> {
@@ -141,7 +167,7 @@ export function referencedEnv(
 ): StoredEnv {
   const selected: {
     start?: NonNullable<StoredEnv['start']>;
-    nodes?: Record<string, { users: readonly string[] }>;
+    nodes?: Record<string, StoredLists>;
     scopes?: Record<string, readonly UserScopeCondition[]>;
   } = {};
   const keepScope = (key: string) => {
@@ -150,11 +176,25 @@ export function referencedEnv(
   };
   if (flow.start?.initiators?.some((entry) => usesScope(entry.type)))
     keepScope('start');
-  if (
-    env.start?.users?.length &&
-    flow.start?.initiators?.some((entry) => entry.type === 'env')
-  )
-    selected.start = env.start;
+  const keepLists = (
+    owner: string,
+    config: unknown,
+    lists: StoredLists | undefined,
+  ) => {
+    const entries = listFields(usesScope, owner).flatMap(({ name, env }) => {
+      const users = lists?.[name];
+      return users?.length &&
+        envApplies(
+          env,
+          owner === 'start' && name !== 'users' ? flow.settings : config,
+        )
+        ? [[name, users] as const]
+        : [];
+    });
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
+  const start = keepLists('start', flow.start, env.start);
+  if (start) selected.start = start;
   for (const node of walk(flow.nodes)) {
     if (
       (node.type === 'approve' || node.type === 'handle') &&
@@ -162,14 +202,8 @@ export function referencedEnv(
       [node.assignee].flat().some((entry) => usesScope(entry.type))
     )
       keepScope(node.key);
-    const users = env.nodes?.[node.key]?.users;
-    if (
-      users?.length &&
-      envFields(nodeType(node.type)?.configSchema ?? {}).some(
-        (field) => field.name === 'users' && envApplies(field.env, node),
-      )
-    )
-      (selected.nodes ??= {})[node.key] = { users };
+    const lists = keepLists(node.type, node, env.nodes?.[node.key]);
+    if (lists) (selected.nodes ??= {})[node.key] = lists;
   }
   return selected;
 }
@@ -219,10 +253,13 @@ export function missingEnv(
     !env.scopes?.start?.length
   )
     missing.push({ node: 'start', field: 'scope' });
-  for (const field of envFields(START_CONFIG_SCHEMA))
+  for (const field of listFields(usesScope, 'start'))
     if (
-      !flow.start?.allUsers &&
-      envRequired(field.env, flow.start ?? {}) &&
+      (field.name !== 'users' || !flow.start?.allUsers) &&
+      envRequired(
+        field.env,
+        field.name === 'users' ? flow.start : flow.settings,
+      ) &&
       empty(env.start, field.name)
     )
       missing.push({ node: 'start', field: field.name });
@@ -235,7 +272,7 @@ export function missingEnv(
       missing.push({ node: node.key, field: 'scope' });
     const type = nodeType(node.type);
     if (!type) continue;
-    for (const field of envFields(type.configSchema))
+    for (const field of listFields(usesScope, node.type))
       if (
         envRequired(field.env, node) &&
         empty(env.nodes?.[node.key], field.name)

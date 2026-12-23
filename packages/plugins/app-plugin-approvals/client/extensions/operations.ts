@@ -65,6 +65,7 @@ export function commentRule(
 }
 
 export interface OperationPickerProps {
+  readonly taskId?: string | undefined;
   id: string;
   value: readonly ApprovalUserRef[];
   onChange: (next: ApprovalUserRef[]) => void;

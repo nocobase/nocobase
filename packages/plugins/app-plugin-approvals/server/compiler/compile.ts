@@ -275,6 +275,7 @@ export function compileVersion(
     key: version.key,
     hash: version.hash,
     envHash: version.envHash,
+    env,
     approval,
     sharedFields,
     unsafeReferences: unsafeDocumentReferences(approval, sharedFields),

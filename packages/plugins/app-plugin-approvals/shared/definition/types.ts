@@ -98,13 +98,13 @@ export interface CcNode extends NodeBase {
 export interface FlowEnv {
   scopes?: Record<string, UserScopeCondition[]>;
   $schema?: string;
-  start?: { users?: string[] }; // usernames, when start.initiators contains env
+  start?: NodeEnv; // Initiators and extension lists by username.
   nodes?: Record<string, NodeEnv>; // node key -> its type's x-env fields
 }
 
-// Official node types declare one x-env field; extension node types add their own (url, secret, record...).
+// Official node types declare users. Extensions may declare independent lists.
 export interface NodeEnv {
-  users?: string[]; // usernames; approve / handle when assignee.type is env (order = seq order), cc when to contains env
+  [field: string]: string[]; // usernames; approve / handle when assignee.type is env (order = seq order), cc when to contains env
 }
 
 /** How many fields a document's card shows from `summary`. */

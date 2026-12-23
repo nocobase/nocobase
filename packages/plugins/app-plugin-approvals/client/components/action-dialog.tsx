@@ -279,6 +279,7 @@ function OperationBody({
             {t('center.dialog.person')}
           </FieldLabel>
           <Picker
+            taskId={chosenTask?.id}
             id='approval-picker'
             value={chosen}
             onChange={setChosen}
