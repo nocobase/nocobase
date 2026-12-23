@@ -27,13 +27,16 @@ const centerFrFR: LocaleResource<typeof center> = {
     approval: 'Approbation',
     allApprovals: 'Toutes les approbations',
     searchApprovals: 'Filtrer les approbations',
+    selectedApproval: 'Approbation sélectionnée',
+    clear: 'Effacer les filtres',
   },
   emptyHint: {
     pending: 'Les demandes s’affichent ici dès qu’elles vous parviennent.',
     done: 'Les demandes que vous avez approuvées, refusées, renvoyées ou traitées s’affichent ici.',
     mine: 'Vos demandes soumises et vos brouillons s’affichent ici.',
     cc: 'Les demandes pour lesquelles vous êtes en copie s’affichent ici.',
-    filtered: 'Essayez une autre approbation ou effacez la recherche.',
+    filtered:
+      'Essayez une autre approbation ou une autre recherche, ou effacez les filtres.',
   },
   statusTabs: {
     unread: 'Non lues',
@@ -43,6 +46,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     draft: 'Brouillons',
   },
   list: {
+    toRevise: 'À modifier',
     view: 'Voir',
     unread: 'Non lu',
     loadMore: 'Afficher plus',
@@ -73,6 +77,8 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vérifiez la demande actuelle. Les valeurs initiales n’ont pas pu être vérifiées.',
     uncertain:
       'La demande a peut-être abouti. Vérifiez le résultat ou réessayez avec les valeurs initiales.',
+    uncertainReloaded:
+      'La demande a peut-être abouti avant le rechargement de la page. Votre saisie n’est pas conservée sur cet appareil, le formulaire est donc vide : vérifiez d’abord le résultat ou saisissez à nouveau les mêmes valeurs pour réessayer.',
     check: 'Vérifier',
     retrySubmit: 'Réessayer l’envoi initial',
     retrySave: 'Réessayer l’enregistrement initial',
@@ -201,6 +207,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'L’approbation n’a pas encore commencé.',
     earlierRun: 'Envoi {{seq}}, demande renvoyée',
+    earlierRunWithdrawn: 'Envoi {{seq}}, demande retirée',
     end: 'Fin',
     ccTo: 'copie à {{people}}',
     applicant: 'Demandeur',
@@ -242,6 +249,7 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vous intervenez à l’étape « {{node}} ». Les champs modifiables sont ceux à remplir ou à modifier à cette étape.',
     resubmit: 'Modifier et soumettre à nouveau',
     returnedBy: 'Renvoyée par {{name}} : {{comment}}',
+    withdrawnBy: 'Retirée par {{name}}',
     content: 'Contenu',
     myTask: 'Ma tâche',
     flow: 'Circuit',
@@ -250,6 +258,8 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vous intervenez à cette étape. Remplissez ou modifiez ci-dessous ce qui est demandé.',
     resubmitHint:
       'Apportez les modifications demandées, puis soumettez à nouveau.',
+    resubmitHintWithdrawn:
+      'Apportez vos modifications, puis soumettez à nouveau. L’approbation reprendra à la première étape.',
     opinionLabel: 'Commentaire d’approbation',
     opinionPlaceholder: 'Facultatif ; obligatoire en cas de refus ou de renvoi',
     nextStep: 'Si vous approuvez, l’étape suivante sera « {{node}} »',
@@ -313,13 +323,13 @@ const centerFrFR: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Retirer',
       description:
-        'Le retrait met fin à l’approbation. Relancez une demande si nécessaire.',
+        'Les approbateurs ne la verront plus. Vous pourrez la modifier et la soumettre à nouveau, ou l’annuler.',
       hint: '',
     },
     cancel: {
       title: 'Annuler la demande',
       description:
-        'L’annulation met fin à l’approbation. Soumettez une nouvelle demande si nécessaire.',
+        'L’annulation met définitivement fin à la demande. Elle ne peut être ni rétablie, ni modifiée, ni soumise à nouveau.',
       hint: '',
     },
     comment: {

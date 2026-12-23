@@ -394,7 +394,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
     allDocuments: '檢視全部',
     documents: {
       inFlight: '進行中',
-      returned: '已退回',
+      returned: '待修改',
       finished: '已結束',
     },
     setup: {
@@ -435,14 +435,14 @@ const adminZhTW: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: '進行中',
-      returned: '已退回',
+      returned: '待修改',
       finished: '已結束',
       all: '全部',
       unassigned: '待指定處理人',
     },
     empty: {
       running: '沒有進行中的簽核',
-      returned: '沒有已退回的簽核',
+      returned: '沒有待修改的簽核',
       finished: '沒有已結束的簽核',
       all: '尚無簽核',
     },
@@ -588,9 +588,9 @@ const adminZhTW: LocaleResource<typeof admin> = {
       todo: '任務進入待處理時通知處理人。',
       unassigned: '找不到處理人且任務待指定時，通知簽核管理員。',
       cc: '副本記錄產生時通知副本收件者。',
-      approved: '簽核申請獲核准時通知申請人。',
-      rejected: '簽核申請遭駁回時通知申請人。',
-      returned: '簽核申請退回修改時通知申請人。',
+      approved: '簽核單獲核准時通知申請人。',
+      rejected: '簽核單遭駁回時通知申請人。',
+      returned: '簽核單退回修改時通知申請人。',
       terminated: '管理員終止簽核時通知申請人。',
     },
   },

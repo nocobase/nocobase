@@ -28,13 +28,16 @@ const centerDeDE: LocaleResource<typeof center> = {
     approval: 'Genehmigung',
     allApprovals: 'Alle Genehmigungen',
     searchApprovals: 'Genehmigungen filtern',
+    selectedApproval: 'Ausgewählte Genehmigung',
+    clear: 'Filter löschen',
   },
   emptyHint: {
     pending: 'Anträge erscheinen hier, sobald sie auf Sie warten.',
     done: 'Hier erscheinen Anträge, die Sie genehmigt, abgelehnt, zurückgegeben oder erledigt haben.',
     mine: 'Hier erscheinen Ihre eingereichten Anträge und Entwürfe.',
     cc: 'Hier erscheinen Anträge, die Sie in Kopie erhalten.',
-    filtered: 'Wählen Sie eine andere Genehmigung oder löschen Sie die Suche.',
+    filtered:
+      'Wählen Sie eine andere Genehmigung oder Suche oder löschen Sie die Filter.',
   },
   statusTabs: {
     unread: 'Ungelesen',
@@ -44,6 +47,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     draft: 'Entwürfe',
   },
   list: {
+    toRevise: 'Zu überarbeiten',
     view: 'Ansehen',
     unread: 'Ungelesen',
     loadMore: 'Mehr laden',
@@ -74,6 +78,8 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Prüfen Sie den aktuellen Antrag. Die ursprünglichen Werte konnten nicht bestätigt werden.',
     uncertain:
       'Der Vorgang war möglicherweise erfolgreich. Prüfen Sie den Status oder versuchen Sie es mit den ursprünglichen Werten erneut.',
+    uncertainReloaded:
+      'Der Vorgang war möglicherweise bereits vor dem Neuladen der Seite erfolgreich. Ihre Eingaben werden nicht auf diesem Gerät gespeichert, daher ist das Formular leer: Prüfen Sie zuerst den Status oder geben Sie dieselben Werte erneut ein, um es noch einmal zu versuchen.',
     check: 'Status prüfen',
     retrySubmit: 'Ursprünglichen Antrag erneut senden',
     retrySave: 'Original erneut speichern',
@@ -202,6 +208,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     personStatus: '{{name}}: {{status}}',
     notStarted: 'Der Antrag wurde noch nicht eingereicht.',
     earlierRun: 'Einreichung {{seq}}, zurückgegeben',
+    earlierRunWithdrawn: 'Einreichung {{seq}}, zurückgezogen',
     end: 'Ende',
     ccTo: 'in Kopie an {{people}}',
     applicant: 'Antragsteller',
@@ -241,6 +248,7 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Sie bearbeiten „{{node}}“. Die bearbeitbaren Felder sind in diesem Schritt auszufüllen oder zu ändern.',
     resubmit: 'Ändern und erneut einreichen',
     returnedBy: 'Zurückgegeben von {{name}}: {{comment}}',
+    withdrawnBy: 'Zurückgezogen von {{name}}',
     content: 'Inhalt',
     myTask: 'Meine Aufgabe',
     flow: 'Ablauf',
@@ -249,6 +257,8 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Sie bearbeiten diesen Schritt. Füllen Sie die Felder unten aus oder ändern Sie sie.',
     resubmitHint:
       'Nehmen Sie die gewünschten Änderungen vor und reichen Sie den Antrag erneut ein.',
+    resubmitHintWithdrawn:
+      'Nehmen Sie Ihre Änderungen vor und reichen Sie den Antrag erneut ein. Die Genehmigung beginnt wieder beim ersten Schritt.',
     opinionLabel: 'Kommentar zur Entscheidung',
     opinionPlaceholder: 'Optional; beim Ablehnen oder Zurückgeben erforderlich',
     nextStep: 'Nach der Genehmigung geht es weiter mit „{{node}}“',
@@ -312,13 +322,13 @@ const centerDeDE: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Zurückziehen',
       description:
-        'Das Zurückziehen beendet den Antrag. Starten Sie ihn bei Bedarf neu.',
+        'Die Genehmigenden sehen den Antrag dann nicht mehr. Sie können ihn ändern und erneut einreichen oder stornieren.',
       hint: '',
     },
     cancel: {
       title: 'Antrag stornieren',
       description:
-        'Das Stornieren beendet den Antrag. Reichen Sie bei Bedarf einen neuen ein.',
+        'Das Stornieren beendet den Antrag endgültig. Er kann nicht wiederhergestellt, geändert oder erneut eingereicht werden.',
       hint: '',
     },
     comment: {

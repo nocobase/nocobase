@@ -27,13 +27,15 @@ const centerIdID: LocaleResource<typeof center> = {
     approval: 'Persetujuan',
     allApprovals: 'Semua persetujuan',
     searchApprovals: 'Saring persetujuan',
+    selectedApproval: 'Persetujuan terpilih',
+    clear: 'Hapus filter',
   },
   emptyHint: {
     pending: 'Pengajuan akan muncul di sini saat menunggu tindakan Anda.',
     done: 'Pengajuan yang Anda setujui, tolak, kembalikan, atau selesaikan akan muncul di sini.',
     mine: 'Pengajuan yang Anda kirim dan draf Anda akan muncul di sini.',
     cc: 'Pengajuan yang ditembuskan kepada Anda akan muncul di sini.',
-    filtered: 'Coba persetujuan lain atau hapus pencarian.',
+    filtered: 'Coba persetujuan atau pencarian lain, atau hapus filter.',
   },
   statusTabs: {
     unread: 'Belum dibaca',
@@ -43,6 +45,7 @@ const centerIdID: LocaleResource<typeof center> = {
     draft: 'Draf',
   },
   list: {
+    toRevise: 'Perlu direvisi',
     view: 'Lihat',
     unread: 'Belum dibaca',
     loadMore: 'Muat lebih banyak',
@@ -73,6 +76,8 @@ const centerIdID: LocaleResource<typeof center> = {
       'Periksa pengajuan saat ini. Nilai awal tidak dapat diverifikasi.',
     uncertain:
       'Permintaan mungkin berhasil. Periksa status atau coba lagi dengan nilai awal.',
+    uncertainReloaded:
+      'Permintaan mungkin sudah berhasil sebelum halaman dimuat ulang. Isian Anda tidak disimpan di perangkat ini, jadi formulirnya kosong: periksa status terlebih dahulu, atau isi kembali nilai yang sama untuk mencoba lagi.',
     check: 'Periksa status',
     retrySubmit: 'Coba kirim lagi seperti semula',
     retrySave: 'Coba simpan lagi seperti semula',
@@ -199,6 +204,7 @@ const centerIdID: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'Persetujuan belum dimulai.',
     earlierRun: 'Pengajuan {{seq}}, dikembalikan',
+    earlierRunWithdrawn: 'Pengajuan {{seq}}, ditarik kembali',
     end: 'Akhir',
     ccTo: 'ditembuskan ke {{people}}',
     applicant: 'Pemohon',
@@ -237,6 +243,7 @@ const centerIdID: LocaleResource<typeof center> = {
       'Anda menangani “{{node}}”. Bidang yang dapat diedit adalah yang perlu diisi atau diubah pada langkah ini.',
     resubmit: 'Ubah dan kirim ulang',
     returnedBy: '{{name}} mengembalikannya: {{comment}}',
+    withdrawnBy: '{{name}} menariknya kembali',
     content: 'Isi',
     myTask: 'Tugas saya',
     flow: 'Alur',
@@ -244,6 +251,8 @@ const centerIdID: LocaleResource<typeof center> = {
     handleHintFields:
       'Anda menangani langkah ini. Isi atau ubah yang diminta di bawah.',
     resubmitHint: 'Lakukan perubahan yang diminta, lalu kirim ulang.',
+    resubmitHintWithdrawn:
+      'Ubah yang diperlukan, lalu kirim ulang. Persetujuan dimulai lagi dari langkah pertama.',
     opinionLabel: 'Komentar persetujuan',
     opinionPlaceholder: 'Opsional; wajib saat menolak atau mengembalikan',
     nextStep: 'Jika disetujui, berlanjut ke “{{node}}”',
@@ -307,13 +316,13 @@ const centerIdID: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Tarik kembali',
       description:
-        'Menarik kembali akan mengakhiri persetujuan. Mulai lagi jika diperlukan.',
+        'Pemberi persetujuan tidak akan melihatnya lagi. Anda dapat mengubah dan mengirimnya ulang, atau membatalkannya.',
       hint: '',
     },
     cancel: {
       title: 'Batalkan pengajuan',
       description:
-        'Membatalkan akan mengakhiri persetujuan. Kirim pengajuan baru jika diperlukan.',
+        'Membatalkan akan mengakhiri pengajuan secara permanen. Pengajuan tidak dapat dipulihkan, diubah, atau dikirim ulang.',
       hint: '',
     },
     comment: {

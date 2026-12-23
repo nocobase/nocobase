@@ -28,13 +28,15 @@ const centerJaJP: LocaleResource<typeof center> = {
     approval: '承認フロー',
     allApprovals: 'すべての承認フロー',
     searchApprovals: '承認フローを絞り込む',
+    selectedApproval: '選択中の承認フロー',
+    clear: '絞り込みを解除',
   },
   emptyHint: {
     pending: '対応が必要な申請が届くと、ここに表示されます。',
     done: '承認、却下、差し戻し、処理完了をした申請が、ここに表示されます。',
     mine: '提出した申請と下書きが、ここに表示されます。',
     cc: 'CC で届いた申請が、ここに表示されます。',
-    filtered: '別の承認フローを選ぶか、検索条件をクリアしてください。',
+    filtered: '別の承認フローや検索語を試すか、絞り込みを解除してください。',
   },
   statusTabs: {
     unread: '未読',
@@ -44,6 +46,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     draft: '下書き',
   },
   list: {
+    toRevise: '修正待ち',
     view: '表示',
     unread: '未読',
     loadMore: 'さらに読み込む',
@@ -74,6 +77,8 @@ const centerJaJP: LocaleResource<typeof center> = {
       '元の入力内容を確認できませんでした。現在の申請内容を確認してください。',
     uncertain:
       '処理はすでに完了している可能性があります。結果を確認するか、元の内容のまま再試行してください。',
+    uncertainReloaded:
+      'ページを再読み込みする前に、処理が完了している可能性があります。入力内容はこの端末に保存されないため、フォームは空になっています。先に結果を確認するか、同じ内容を入力し直して再試行してください。',
     check: '結果を確認',
     retrySubmit: '元の内容で再提出',
     retrySave: '元の内容で再保存',
@@ -196,6 +201,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: '承認はまだ始まっていません。',
     earlierRun: '{{seq}}回目の申請（差し戻し）',
+    earlierRunWithdrawn: '{{seq}}回目の申請（取り下げ）',
     end: '終了',
     ccTo: 'CC：{{people}}',
     applicant: '申請者',
@@ -234,6 +240,7 @@ const centerJaJP: LocaleResource<typeof center> = {
       '「{{node}}」の担当者です。このステップで入力または変更する項目を編集できます。',
     resubmit: '修正して再提出',
     returnedBy: '{{name}}からの差し戻し：{{comment}}',
+    withdrawnBy: '{{name}}が取り下げました',
     content: '申請内容',
     myTask: '自分のタスク',
     flow: 'フロー',
@@ -241,6 +248,8 @@ const centerJaJP: LocaleResource<typeof center> = {
     handleHintFields:
       'このステップの担当者です。以下の項目を入力または変更してください。',
     resubmitHint: '差し戻しのコメントに沿って修正し、再提出してください。',
+    resubmitHintWithdrawn:
+      '必要な箇所を修正し、再提出してください。承認は最初のステップからやり直しになります。',
     opinionLabel: '承認コメント',
     opinionPlaceholder: '任意（却下または差し戻しの場合は必須）',
     nextStep: '承認すると「{{node}}」に進みます',
@@ -303,13 +312,13 @@ const centerJaJP: LocaleResource<typeof center> = {
     withdraw: {
       title: '取り下げ',
       description:
-        '取り下げると、この申請は終了します。必要な場合は、あらためて申請してください。',
+        '取り下げると、承認者は対応できなくなります。内容を修正して再提出するか、申請を取り消すことができます。',
       hint: '',
     },
     cancel: {
       title: '申請を取り消す',
       description:
-        '取り消すと、この申請は終了します。必要な場合は、あらためて申請してください。',
+        '取り消すと、この申請は完全に終了します。元に戻すことも、修正や再提出もできません。',
       hint: '',
     },
     comment: {

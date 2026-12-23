@@ -19,10 +19,10 @@ import {
   storedDocumentValues,
 } from '../documents/fields.js';
 import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
-import { activePeople } from './people.js';
+import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
-import { type PeopleSnapshot, type PlanItem } from './types.js';
+import { type WorkNode, type PeopleSnapshot, type PlanItem } from './types.js';
 import type { EngineContext } from './context.js';
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
@@ -214,8 +214,12 @@ export class DocumentData {
     model: FlowModel,
     initiatorId: string,
     extra: readonly string[],
+    only?: WorkNode,
+    db?: DatabaseConnection,
   ): Promise<PeopleSnapshot> {
-    const { people } = this.ctx.options;
+    const people = db
+      ? peopleOnConnection(this.ctx.options.people, db)
+      : this.ctx.options.people;
     const users = new Set([initiatorId, ...extra]);
     const setting = unprovidedSetting(model, this.ctx.options.extensions);
     if (setting)
@@ -224,7 +228,7 @@ export class DocumentData {
     const scopes = new Map<string, readonly string[]>();
     const cache = new Map<string, readonly string[]>();
     const enabled = new Set<string>();
-    for (const { node } of model.places.values()) {
+    for (const { node } of only ? [{ node: only }] : model.places.values()) {
       if (node.type === 'branch' || node.type === 'plugin') continue;
       const ids = new Set<string>();
       const plan: PlanItem[] = [];
@@ -292,6 +296,7 @@ export class DocumentData {
             resolver.params.parse(condition.params),
             {
               people,
+              ...(db ? { db } : {}),
               nodeKey: node.key,
               initiatorId,
               scope: node.type === 'cc' ? [] : (node.scope ?? []),

@@ -71,7 +71,7 @@ export function writeStoredLocale(locale: Locale): void {
  *
  * Every contribution's resources for that one locale are fetched in parallel before this resolves, so the application
  * renders already translated instead of flashing keys behind a loading state. Other locales stay unfetched until the
- * visitor switches to one.
+ * visitor switches to one, or a key turns out to be missing from this one.
  */
 export async function createAppI18nRuntime(
   options: CreateAppI18nRuntimeOptions,
@@ -83,6 +83,7 @@ export async function createAppI18nRuntime(
     defaultLocale: options.defaultLocale ?? DEFAULT_LOCALE,
     locales: options.locales,
     applicationNamespace: applicationContribution?.packageName,
+    fallbackLoading: 'onDemand',
   });
 
   if (

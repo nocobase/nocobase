@@ -279,6 +279,7 @@ function OperationBody({
             {t('center.dialog.person')}
           </FieldLabel>
           <Picker
+            taskId={chosenTask?.id}
             id='approval-picker'
             value={chosen}
             onChange={setChosen}
@@ -339,7 +340,9 @@ function OperationBody({
         </Button>
         <Button
           variant={
-            operation.destructive || operation.kind === 'reject'
+            operation.destructive ||
+            operation.kind === 'reject' ||
+            operation.kind === 'cancel'
               ? 'destructive'
               : 'default'
           }

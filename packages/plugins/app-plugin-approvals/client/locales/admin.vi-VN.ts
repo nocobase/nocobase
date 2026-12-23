@@ -421,7 +421,7 @@ const adminViVN: LocaleResource<typeof admin> = {
     allDocuments: 'Xem tất cả',
     documents: {
       inFlight: 'Đang xử lý',
-      returned: 'Đã trả lại',
+      returned: 'Cần chỉnh sửa',
       finished: 'Đã kết thúc',
     },
     setup: {
@@ -463,14 +463,14 @@ const adminViVN: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'Đang xử lý',
-      returned: 'Đã trả lại',
+      returned: 'Cần chỉnh sửa',
       finished: 'Đã kết thúc',
       all: 'Tất cả',
       unassigned: 'Cần người xử lý',
     },
     empty: {
       running: 'Không có yêu cầu nào đang xử lý',
-      returned: 'Không có yêu cầu nào bị trả lại',
+      returned: 'Không có yêu cầu nào cần chỉnh sửa',
       finished: 'Không có yêu cầu nào đã kết thúc',
       all: 'Chưa có yêu cầu phê duyệt nào',
     },

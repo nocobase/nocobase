@@ -520,7 +520,10 @@ export class Documents {
     return result(outcome);
   }
 
-  /** `running` → `withdrawn`, as `settings.withdraw` allows (section 2.2). */
+  /**
+   * `running` → `returned`, as `settings.withdraw` allows (section 2.2): the round ends and the applicant changes the
+   * document and resubmits it, or cancels it. The document has not ended, so no end hook runs.
+   */
   public async withdraw(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -573,7 +576,7 @@ export class Documents {
     return acted ? 'beforeFirstAction' : undefined;
   }
 
-  /** `returned` → `withdrawn`: the applicant gives up a returned document. */
+  /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */
   public async cancel(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -593,8 +596,12 @@ export class Documents {
           );
         this.ctx.transitions.requireApplicant(op);
         await this.ctx.store.event(op, 'cancel', {});
-        await this.ctx.store.setRun(op, { status: 'withdrawn' });
+        await this.ctx.store.setRun(op, {
+          status: 'withdrawn',
+          endedAt: op.now,
+        });
       },
+      { status: 'withdrawn', reason: null },
     );
   }
 
@@ -637,7 +644,10 @@ export class Documents {
           ...(source ? { source } : {}),
         });
         if (op.run.status === 'returned')
-          await this.ctx.store.setRun(op, { status: 'terminated' });
+          await this.ctx.store.setRun(op, {
+            status: 'terminated',
+            endedAt: op.now,
+          });
       },
       {
         status: 'terminated',

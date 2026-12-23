@@ -249,6 +249,9 @@ export interface ApprovalEventPresentation {
 import { applicant } from './engine/assignees.js';
 import type { DefinitionFields } from '../shared/schemas/flow.js';
 import type { FlowSettings, ApproveNode } from '../shared/definition/types.js';
+import type { Flow } from '../shared/definition/types.js';
+export type { ApprovalSelection } from './engine/assignees.js';
+export type { ApprovalEnvList } from '../shared/user-scope.js';
 import type { ApprovalProblemCode } from '../shared/definition/problems.js';
 export type { DefinitionFields } from '../shared/schemas/flow.js';
 export {
@@ -331,6 +334,16 @@ export class ApprovalExtensionRegistry {
   public readonly configExtensions: ApprovalsConfigExtension[] = [];
   public viewSchemas: ApprovalViewSchemas = {};
   public readonly fields: DefinitionFields[] = [];
+  public readonly envLists: import('../shared/user-scope.js').ApprovalEnvList[] =
+    [];
+  public readonly selectionCollectors: ((
+    flow: Flow,
+  ) => Iterable<import('./engine/assignees.js').ApprovalSelection>)[] = [];
+  public readonly flowChecks: ((
+    flow: Flow,
+    context: import('./definitions/check.js').ApprovalCheckContext,
+  ) => readonly import('../shared/definition/problems.js').ApprovalProblem[])[] =
+    [];
   /**
    * Declarations added to the hook check's type environment, augmenting `@nocobase/app-plugin-approvals/hooks`
    * with what the extension's actions and seats report.

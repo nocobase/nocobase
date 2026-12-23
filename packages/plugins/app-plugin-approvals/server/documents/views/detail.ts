@@ -40,6 +40,7 @@ import {
   idOf,
   fail,
   type Identity,
+  revisionCauseOf,
 } from './shared.js';
 import type { ViewContext } from './context.js';
 import {
@@ -238,6 +239,7 @@ export async function documentDetail(
     name: model ? modelText(model, model.approval.name, viewer.locale) : '',
     icon: model?.approval.icon ?? 'file-check',
     status,
+    ...revisionCauseOf(run),
     title:
       draft && model
         ? draftTitle(

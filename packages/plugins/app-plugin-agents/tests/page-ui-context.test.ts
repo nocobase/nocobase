@@ -3,8 +3,8 @@ import { runnerUIMessages } from '../server/online/agent/runner/projection.js';
 import {
   clonePageUIContext,
   PAGE_UI_CONTEXT_LIMITS,
-  pageUIContextSchema,
 } from '../shared/page-ui-context.js';
+import { pageUIContextSchema } from '../shared/page-ui-context-schema.js';
 import {
   appUIPageContextSchema,
   publicUIPageContext,

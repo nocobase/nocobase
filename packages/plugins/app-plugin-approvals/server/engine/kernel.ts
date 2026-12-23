@@ -39,6 +39,16 @@ import type {
 } from './types.js';
 
 export interface ApprovalKernel {
+  documentOf(
+    op: Operation,
+  ): Promise<Readonly<import('../documents/lifecycle.js').DocumentRow>>;
+  resolveAssignees(
+    db: DatabaseConnection,
+    model: FlowModel,
+    node: WorkNode,
+    values: Readonly<Record<string, unknown>>,
+    initiatorId: string,
+  ): Promise<readonly string[]>;
   resumeNode(input: {
     nodeRunId: string;
     requestId: string;
@@ -146,8 +156,8 @@ export interface ApprovalKernel {
     check: (op: Operation) => Promise<void>,
     end?: {
       status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
+      reason: string | null;
+      notify?: (op: Operation) => Promise<void>;
     },
   ) => Promise<EngineResult>;
   readonly event: (

@@ -423,7 +423,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     allDocuments: 'Lihat semua',
     documents: {
       inFlight: 'Sedang berjalan',
-      returned: 'Dikembalikan',
+      returned: 'Perlu direvisi',
       finished: 'Selesai',
     },
     setup: {
@@ -465,14 +465,14 @@ const adminIdID: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'Sedang berjalan',
-      returned: 'Dikembalikan',
+      returned: 'Perlu direvisi',
       finished: 'Selesai',
       all: 'Semua',
       unassigned: 'Perlu penanggung jawab',
     },
     empty: {
       running: 'Tidak ada pengajuan yang sedang berjalan',
-      returned: 'Tidak ada pengajuan yang dikembalikan',
+      returned: 'Tidak ada pengajuan yang perlu direvisi',
       finished: 'Tidak ada pengajuan yang selesai',
       all: 'Belum ada pengajuan',
     },

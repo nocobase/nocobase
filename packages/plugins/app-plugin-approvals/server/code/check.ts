@@ -53,7 +53,10 @@ export async function checkApprovalPackageFully(
         }
       }
       if (!service) return;
-      for (const { condition, path, position } of selections(flow)) {
+      for (const { condition, path, position } of selections(
+        flow,
+        context.extensions,
+      )) {
         if (!service.has(condition.type)) continue;
         const normalized = flowCondition(condition);
         try {

@@ -442,7 +442,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
     allDocuments: 'Ver todas',
     documents: {
       inFlight: 'Em andamento',
-      returned: 'Devolvidas',
+      returned: 'Para ajustar',
       finished: 'Finalizadas',
     },
     setup: {
@@ -486,14 +486,14 @@ const adminPtBR: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'Em andamento',
-      returned: 'Devolvidas',
+      returned: 'Para ajustar',
       finished: 'Finalizadas',
       all: 'Todas',
       unassigned: 'Sem pessoa designada',
     },
     empty: {
       running: 'Nenhuma solicitação em andamento',
-      returned: 'Nenhuma solicitação devolvida',
+      returned: 'Nenhuma solicitação para ajustar',
       finished: 'Nenhuma solicitação finalizada',
       all: 'Nenhuma solicitação',
     },

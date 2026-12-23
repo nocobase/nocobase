@@ -27,13 +27,15 @@ const centerViVN: LocaleResource<typeof center> = {
     approval: 'Phê duyệt',
     allApprovals: 'Tất cả phê duyệt',
     searchApprovals: 'Lọc phê duyệt',
+    selectedApproval: 'Phê duyệt đã chọn',
+    clear: 'Xóa bộ lọc',
   },
   emptyHint: {
     pending: 'Yêu cầu phê duyệt sẽ xuất hiện ở đây khi cần bạn xử lý.',
     done: 'Các yêu cầu bạn đã phê duyệt, từ chối, trả lại hoặc hoàn thành sẽ xuất hiện ở đây.',
     mine: 'Các yêu cầu bạn gửi và bản nháp của bạn sẽ xuất hiện ở đây.',
     cc: 'Các yêu cầu được đồng gửi cho bạn sẽ xuất hiện ở đây.',
-    filtered: 'Hãy thử chọn loại phê duyệt khác hoặc xóa tìm kiếm.',
+    filtered: 'Hãy thử phê duyệt hoặc từ khóa khác, hoặc xóa bộ lọc.',
   },
   statusTabs: {
     unread: 'Chưa đọc',
@@ -43,6 +45,7 @@ const centerViVN: LocaleResource<typeof center> = {
     draft: 'Bản nháp',
   },
   list: {
+    toRevise: 'Cần chỉnh sửa',
     view: 'Xem',
     unread: 'Chưa đọc',
     loadMore: 'Tải thêm',
@@ -73,6 +76,8 @@ const centerViVN: LocaleResource<typeof center> = {
       'Kiểm tra yêu cầu phê duyệt hiện tại. Không thể xác minh giá trị ban đầu.',
     uncertain:
       'Thao tác này có thể đã thành công. Kiểm tra trạng thái hoặc thử lại với giá trị ban đầu.',
+    uncertainReloaded:
+      'Thao tác này có thể đã thành công trước khi trang được tải lại. Nội dung bạn nhập không được lưu trên thiết bị này nên biểu mẫu đang trống: hãy kiểm tra trạng thái trước, hoặc nhập lại đúng các giá trị đó để thử lại.',
     check: 'Kiểm tra trạng thái',
     retrySubmit: 'Gửi lại nội dung ban đầu',
     retrySave: 'Lưu lại nội dung ban đầu',
@@ -196,6 +201,7 @@ const centerViVN: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'Phê duyệt chưa bắt đầu.',
     earlierRun: 'Lần gửi {{seq}}, bị trả lại',
+    earlierRunWithdrawn: 'Lần gửi {{seq}}, đã rút lại',
     end: 'Kết thúc',
     ccTo: 'đã đồng gửi cho {{people}}',
     applicant: 'Người đề nghị',
@@ -234,6 +240,7 @@ const centerViVN: LocaleResource<typeof center> = {
       'Bạn xử lý bước “{{node}}”. Các trường sửa được là những nội dung cần điền hoặc thay đổi ở bước này.',
     resubmit: 'Chỉnh sửa và gửi lại',
     returnedBy: '{{name}} đã trả lại: {{comment}}',
+    withdrawnBy: '{{name}} đã rút lại',
     content: 'Nội dung',
     myTask: 'Tác vụ của tôi',
     flow: 'Quy trình',
@@ -241,6 +248,8 @@ const centerViVN: LocaleResource<typeof center> = {
     handleHintFields:
       'Bạn xử lý bước này. Hãy điền hoặc thay đổi các nội dung cần thiết bên dưới.',
     resubmitHint: 'Chỉnh sửa theo yêu cầu khi bị trả lại, rồi gửi lại.',
+    resubmitHintWithdrawn:
+      'Chỉnh sửa nội dung cần thiết rồi gửi lại. Quy trình phê duyệt sẽ bắt đầu lại từ bước đầu tiên.',
     opinionLabel: 'Ý kiến phê duyệt',
     opinionPlaceholder: 'Không bắt buộc; cần nhập khi từ chối hoặc trả lại',
     nextStep: 'Sau khi phê duyệt sẽ chuyển đến “{{node}}”',
@@ -303,13 +312,13 @@ const centerViVN: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Rút lại',
       description:
-        'Rút lại sẽ kết thúc phê duyệt. Bạn có thể khởi tạo lại nếu cần.',
+        'Người phê duyệt sẽ không còn thấy yêu cầu này. Bạn có thể chỉnh sửa rồi gửi lại, hoặc hủy yêu cầu.',
       hint: '',
     },
     cancel: {
       title: 'Hủy yêu cầu',
       description:
-        'Hủy yêu cầu sẽ kết thúc phê duyệt. Hãy gửi yêu cầu mới nếu cần.',
+        'Hủy sẽ kết thúc hẳn yêu cầu. Không thể khôi phục, chỉnh sửa hay gửi lại.',
       hint: '',
     },
     comment: {

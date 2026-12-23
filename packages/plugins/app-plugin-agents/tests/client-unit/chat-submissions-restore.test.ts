@@ -169,7 +169,11 @@ describe('a refused message across a reload of the tab', () => {
     const f = sdkController();
     fixtures.push(f);
     f.setResponse(answer);
-    const controller = new ChatController(f.api, unsentMessages('/', owner));
+    const controller = new ChatController(
+      f.api,
+      undefined,
+      unsentMessages('/', owner),
+    );
     const pending = () =>
       controller.submissions.snapshot().map(({ content, status }) => ({
         content,

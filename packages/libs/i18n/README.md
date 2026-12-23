@@ -55,6 +55,8 @@ the language in use  →  the application's defaultLocale  →  en-US
 
 The second step matters once an application offers a language its plugins have not translated. An application defaulting to `zh-CN` that adds `es-ES` leaves a plugin with neither, and falling back to the application's default alone would show a Spanish speaker Chinese; English is the one language that plugin almost certainly ships. Both fallback languages are loaded alongside the one in use, since a fallback only produces a translation when its resources are present to be read.
 
+A browser application passes `fallbackLoading: 'onDemand'`, which `createAppI18nRuntime` does, so that a visitor downloads only the language in use. A namespace with no file for that language still loads its fallback before the first render. When a translated namespace merely lacks a key, that lookup returns its `defaultValue` or its key, the fallback languages are fetched, and components using `useTranslation` from `@nocobase/i18n/client` render again with the fallback text. The hook of `react-i18next` itself can miss a fallback that arrives before the component has subscribed. Text computed outside a component keeps what the first lookup returned, so pass a `defaultValue` there.
+
 ### Overriding a plugin's wording
 
 An application reroutes a plugin's copy without touching its source, through an `overrides` block in its own locale file:

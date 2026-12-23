@@ -1,3 +1,5 @@
+import { lazy } from 'react';
+
 import type { ApiClient } from '@nocobase/app-client';
 import type {
   UserScopeChoice,
@@ -11,12 +13,6 @@ import {
   NAMES_BATCH_LIMIT,
 } from './lib/directory.js';
 import {
-  LeadersEditor,
-  MembersEditor,
-  PrimaryLeaders,
-  SuperiorEditor,
-} from './people-editors.js';
-import {
   fromSubject,
   peopleTitle,
   type FixedDepartments,
@@ -24,6 +20,20 @@ import {
   type Members,
   type Superiors,
 } from '../shared/people.js';
+
+// The types are registered at startup, on every page; their editors load when a picker shows one.
+const LeadersEditor = lazy(async () => ({
+  default: (await import('./people-editors.js')).LeadersEditor,
+}));
+const MembersEditor = lazy(async () => ({
+  default: (await import('./people-editors.js')).MembersEditor,
+}));
+const PrimaryLeaders = lazy(async () => ({
+  default: (await import('./people-editors.js')).PrimaryLeaders,
+}));
+const SuperiorEditor = lazy(async () => ({
+  default: (await import('./people-editors.js')).SuperiorEditor,
+}));
 
 type Saved = Partial<Record<string, unknown>>;
 

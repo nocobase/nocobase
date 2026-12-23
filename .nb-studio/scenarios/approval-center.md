@@ -18,7 +18,17 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address."
+    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A link naming an approval the list does not hold shows that approval's name, or Selected approval, on the filter button, never its key."
+  },
+  {
+    "key": "approvals.clear-filters",
+    "title": "A person clears an approval filter and a search in one step",
+    "expected": "With both an approval and a search applied, Clear filters in the toolbar clears both at once and shows the whole list; a filtered list with no results offers Clear filters in its message too. It works in all four lists, on a desktop and on a phone."
+  },
+  {
+    "key": "approvals.summary-format",
+    "title": "A person reads an amount on a list card",
+    "expected": "A card's summary shows numbers and money as the approval's page does: an amount of 12345.6 reads ¥12,345.6, in English and in Chinese."
   },
   {
     "key": "approvals.drafts-tab",
@@ -31,6 +41,12 @@ function: Approval requests and tasks
     "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approvals / the approval's name. An approval opened from Approval management stays in System settings."
   },
   {
+    "key": "approvals.list-return",
+    "title": "A person returns from an approval to the list where they left it",
+    "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "permission": true
+  },
+  {
     "key": "approvals.center-without-sidebar",
     "title": "A person switches lists where the application turns off the center's sidebar",
     "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts and a Start an approval button under its heading."
@@ -39,6 +55,11 @@ function: Approval requests and tasks
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
     "expected": "/approvals/new lists the approvals the person may start. Choosing one opens its form at /approvals/new/<key>, and submitting it opens the new approval's details at /approvals/<id>."
+  },
+  {
+    "key": "approvals.start-uncertain-reload",
+    "title": "An initiator reloads the form after a submission whose result is unknown",
+    "expected": "After a reload, the form says the request may have succeeded before the reload and that the values entered are not stored on this device, and offers Check status, Retry original submission once the same values are entered again, and Started by me."
   },
   {
     "key": "approvals.resume-draft",
@@ -69,7 +90,7 @@ function: Approval requests and tasks
   {
     "key": "approval.reject",
     "title": "An approver rejects a request",
-    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history."
+    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history. In Simplified Chinese, the approval status, built-in notification and inbox all show “已拒绝”, distinct from a return for revision."
   },
   {
     "key": "approval.return-and-resubmit",
@@ -120,12 +141,27 @@ function: Approval requests and tasks
   {
     "key": "approvals.withdraw",
     "title": "An applicant withdraws a pending request",
-    "expected": "The request is withdrawn and the reviewer no longer has a pending task."
+    "expected": "The reviewer no longer has a pending task. The applicant sees the request as Withdrawn, to revise, with the form open for editing and Resubmit and Cancel request available. The applicant gets no notification of their own withdrawal."
+  },
+  {
+    "key": "approvals.withdraw-and-resubmit",
+    "title": "An applicant changes a withdrawn request and resubmits it",
+    "expected": "The same request, with its number unchanged, starts a new round at the first step with the new values, and Activity keeps the withdrawn round."
+  },
+  {
+    "key": "approvals.withdraw-race",
+    "title": "A reviewer decides on a request the applicant has just withdrawn",
+    "expected": "Only the first action takes effect. The reviewer is told that the approval changed and sees its current state."
+  },
+  {
+    "key": "approvals.to-revise",
+    "title": "An applicant finds requests waiting for their changes",
+    "expected": "Waiting for me lists withdrawn and returned requests under To revise, above approval tasks, and its badge counts them. Opening one shows its editable form. It leaves the list once the request is resubmitted, canceled or terminated."
   },
   {
     "key": "approvals.cancel-returned",
-    "title": "An applicant cancels a returned request",
-    "expected": "The canceled request is closed and no longer offers resubmission."
+    "title": "An applicant cancels a withdrawn or returned request",
+    "expected": "The confirmation says the request cannot be restored. Afterwards the request is Canceled and offers neither editing nor resubmission."
   },
   {
     "key": "approvals.handle",

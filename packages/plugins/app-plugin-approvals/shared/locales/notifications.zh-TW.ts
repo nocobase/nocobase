@@ -16,7 +16,7 @@ const notificationsZhTW: LocaleResource<typeof notificationsEnUS> = {
     },
     result: {
       name: '簽核結果',
-      trigger: '您的簽核申請已核准、駁回、退回或終止。',
+      trigger: '您的簽核單已核准、駁回、退回或終止。',
     },
     recipients: '處理人、副本收件者或申請人；找不到處理人的任務則通知管理員。',
     businessRule: '每項任務或結果只會透過簽核管理員選擇的管道傳送一次。',

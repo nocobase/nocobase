@@ -25,13 +25,15 @@ const centerZhCN: typeof center = {
     approval: '审批',
     allApprovals: '全部审批',
     searchApprovals: '筛选审批类型…',
+    selectedApproval: '已选审批',
+    clear: '清除筛选',
   },
   emptyHint: {
     pending: '有审批需要你处理时会显示在这里。',
     done: '你同意、拒绝、退回或办理过的审批会显示在这里。',
     mine: '你提交的审批和草稿会显示在这里。',
     cc: '抄送给你的审批会显示在这里。',
-    filtered: '请尝试切换审批类型或清除搜索条件。',
+    filtered: '请尝试切换审批类型或搜索词，或清除筛选。',
   },
   statusTabs: {
     unread: '未读',
@@ -41,6 +43,7 @@ const centerZhCN: typeof center = {
     draft: '草稿',
   },
   list: {
+    toRevise: '待修改',
     view: '查看',
     unread: '未读',
     loadMore: '加载更多',
@@ -69,6 +72,8 @@ const centerZhCN: typeof center = {
   form: {
     reviewCurrent: '无法核验原内容，请核对审批的当前内容。',
     uncertain: '操作可能已成功。请先核对结果，或按原内容重试。',
+    uncertainReloaded:
+      '页面刷新前，这次操作可能已成功。填写的内容不会保存在本设备上，所以表单是空的：请先核对结果，或重新填写相同内容后重试。',
     check: '核对结果',
     retrySubmit: '重试原提交',
     retrySave: '重试原保存',
@@ -185,6 +190,7 @@ const centerZhCN: typeof center = {
     personStatus: '{{name}} {{status}}',
     notStarted: '审批尚未开始。',
     earlierRun: '第 {{seq}} 次提交，已退回',
+    earlierRunWithdrawn: '第 {{seq}} 次提交，已撤回',
     end: '结束',
     ccTo: '抄送给 {{people}}',
     applicant: '申请人',
@@ -222,12 +228,15 @@ const centerZhCN: typeof center = {
       '你是「{{node}}」的处理人，可编辑字段为本节点需填写或修改的内容。',
     resubmit: '修改后重新提交',
     returnedBy: '「{{name}}」退回：{{comment}}',
+    withdrawnBy: '「{{name}}」已撤回',
     content: '审批内容',
     myTask: '我的任务',
     flow: '流程',
     activity: '动态',
     handleHintFields: '你是本节点的处理人，请填写或修改下方内容。',
     resubmitHint: '请根据退回意见修改以下内容后重新提交。',
+    resubmitHintWithdrawn:
+      '请修改以下内容后重新提交，审批将从第一个节点重新开始。',
     opinionLabel: '审批意见',
     opinionPlaceholder: '选填；拒绝或退回时必填',
     nextStep: '同意后将进入「{{node}}」',
@@ -287,12 +296,13 @@ const centerZhCN: typeof center = {
     },
     withdraw: {
       title: '撤回',
-      description: '撤回后审批将结束，如需办理请重新发起。',
+      description:
+        '撤回后审批人不再处理此单据，你可以修改后重新提交，也可以撤销申请。',
       hint: '',
     },
     cancel: {
       title: '撤销申请',
-      description: '撤销后审批将结束，如需办理请重新发起。',
+      description: '撤销后审批将彻底结束，无法恢复，也不能再修改或提交。',
       hint: '',
     },
     comment: {

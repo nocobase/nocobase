@@ -12,7 +12,8 @@ vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
-const { ChatClientProvider } = await import('../../client/chat/controller.js');
+const { ChatClientProvider } =
+  await import('../../client/chat/controller-host.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 const { useConsultationIdentity } =
   await import('../../client/chat/consultation-identity.js');

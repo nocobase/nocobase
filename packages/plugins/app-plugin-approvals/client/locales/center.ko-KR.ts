@@ -28,13 +28,15 @@ const centerKoKR: LocaleResource<typeof center> = {
     approval: '결재 양식',
     allApprovals: '전체 결재 양식',
     searchApprovals: '결재 양식 검색',
+    selectedApproval: '선택한 결재 양식',
+    clear: '필터 지우기',
   },
   emptyHint: {
     pending: '처리할 문서가 도착하면 여기에 표시됩니다.',
     done: '승인, 반려, 돌려보내기 또는 처리 완료한 문서가 여기에 표시됩니다.',
     mine: '제출한 문서와 임시 저장한 문서가 여기에 표시됩니다.',
     cc: '나에게 참조된 문서가 여기에 표시됩니다.',
-    filtered: '다른 결재 양식을 선택하거나 검색어를 지워 보세요.',
+    filtered: '다른 결재 양식이나 검색어를 사용하거나 필터를 지워 보세요.',
   },
   statusTabs: {
     unread: '읽지 않음',
@@ -44,6 +46,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     draft: '임시 저장',
   },
   list: {
+    toRevise: '수정 대기',
     view: '보기',
     unread: '읽지 않음',
     loadMore: '더 보기',
@@ -74,6 +77,8 @@ const centerKoKR: LocaleResource<typeof center> = {
       '원래 내용을 확인할 수 없습니다. 현재 결재 문서의 내용을 확인해 주세요.',
     uncertain:
       '요청이 이미 처리되었을 수 있습니다. 결과를 확인하거나 원래 내용으로 다시 시도해 주세요.',
+    uncertainReloaded:
+      '페이지를 새로 고치기 전에 요청이 이미 처리되었을 수 있습니다. 입력한 내용은 이 기기에 저장되지 않아 양식이 비어 있습니다. 먼저 결과를 확인하거나 같은 내용을 다시 입력해 재시도해 주세요.',
     check: '결과 확인',
     retrySubmit: '원래 내용으로 다시 제출',
     retrySave: '원래 내용으로 다시 저장',
@@ -195,6 +200,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: '결재가 시작되지 않았습니다.',
     earlierRun: '{{seq}}차 제출, 돌려보냄',
+    earlierRunWithdrawn: '{{seq}}차 제출, 회수됨',
     end: '종료',
     ccTo: '참조: {{people}}',
     applicant: '기안자',
@@ -233,6 +239,7 @@ const centerKoKR: LocaleResource<typeof center> = {
       '“{{node}}” 단계의 담당자입니다. 이 단계에서 작성하거나 수정할 필드만 편집할 수 있습니다.',
     resubmit: '수정 후 다시 제출',
     returnedBy: '{{name}} 님이 돌려보냈습니다: {{comment}}',
+    withdrawnBy: '{{name}} 님이 회수했습니다',
     content: '문서 내용',
     myTask: '내가 처리할 내용',
     flow: '결재선',
@@ -240,6 +247,8 @@ const centerKoKR: LocaleResource<typeof center> = {
     handleHintFields:
       '이 단계의 담당자입니다. 아래 항목을 작성하거나 수정하세요.',
     resubmitHint: '돌려보낸 사유에 맞게 수정한 후 다시 제출하세요.',
+    resubmitHintWithdrawn:
+      '필요한 내용을 수정한 후 다시 제출하세요. 결재는 첫 단계부터 다시 시작됩니다.',
     opinionLabel: '결재 의견',
     opinionPlaceholder: '선택 사항(반려하거나 돌려보낼 때는 필수)',
     nextStep: '승인하면 “{{node}}” 단계로 넘어갑니다',
@@ -302,13 +311,13 @@ const centerKoKR: LocaleResource<typeof center> = {
     withdraw: {
       title: '회수',
       description:
-        '회수하면 결재가 종료됩니다. 필요한 경우 다시 기안해 주세요.',
+        '회수하면 결재자는 더 이상 처리할 수 없습니다. 수정하여 다시 제출하거나 기안을 취소할 수 있습니다.',
       hint: '',
     },
     cancel: {
       title: '기안 취소',
       description:
-        '기안을 취소하면 결재가 종료됩니다. 필요한 경우 새로 기안해 주세요.',
+        '기안을 취소하면 결재가 완전히 종료됩니다. 복원하거나 수정하여 다시 제출할 수 없습니다.',
       hint: '',
     },
     comment: {

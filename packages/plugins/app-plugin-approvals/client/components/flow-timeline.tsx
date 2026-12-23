@@ -9,6 +9,7 @@ import {
   type History,
 } from '../extensions/history.js';
 import { useApprovalSlots } from '../extensions/slots.js';
+import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
 import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
 import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
@@ -627,7 +628,7 @@ export function FlowTimeline({
     (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
   );
 
-  const final = !['draft', 'running', 'returned'].includes(document.status);
+  const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   const rows: Row[] = [
     ...happened.map((item) => item.row),
     ...run.nodes
@@ -645,7 +646,7 @@ export function FlowTimeline({
             }
           : activeRow(history, t, node);
       }),
-    // Returned: the applicant has it now.
+    // Withdrawn or returned: the applicant has it now.
     ...(document.status === 'returned'
       ? [
           {
@@ -711,7 +712,12 @@ export function FlowTimeline({
                   openRuns.has(seq) && 'rotate-90',
                 )}
               />
-              {t('center.flow.earlierRun', { seq })}
+              {t(
+                list.some((event) => event.action === 'withdraw')
+                  ? 'center.flow.earlierRunWithdrawn'
+                  : 'center.flow.earlierRun',
+                { seq },
+              )}
             </button>
             {openRuns.has(seq) ? (
               <div className='px-3 pb-3'>

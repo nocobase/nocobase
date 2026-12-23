@@ -47,7 +47,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
   modes: {
     any: '任一人',
     all: '所有人',
-    seq: '依序全員同意',
+    seq: '依序全員核准',
   },
   tags: {
     draft: '可存草稿',

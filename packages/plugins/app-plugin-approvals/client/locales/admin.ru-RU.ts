@@ -455,7 +455,7 @@ const adminRuRU: LocaleResource<typeof admin> = {
     allDocuments: 'Показать все',
     documents: {
       inFlight: 'В работе',
-      returned: 'На доработке',
+      returned: 'Нужно исправить',
       finished: 'Завершённые',
     },
     setup: {
@@ -500,14 +500,14 @@ const adminRuRU: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'В работе',
-      returned: 'На доработке',
+      returned: 'Нужно исправить',
       finished: 'Завершённые',
       all: 'Все',
       unassigned: 'Без исполнителя',
     },
     empty: {
       running: 'Заявок в работе нет',
-      returned: 'Заявок на доработке нет',
+      returned: 'Нет заявок, которые нужно исправить',
       finished: 'Завершённых заявок нет',
       all: 'Заявок пока нет',
     },

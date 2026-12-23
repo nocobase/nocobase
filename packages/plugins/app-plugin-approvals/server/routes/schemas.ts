@@ -629,6 +629,11 @@ const CopySchema = z
     description: 'A copy the caller may mark, identified by its original task.',
   });
 
+const revisionCause = z.enum(['withdraw', 'return']).optional().meta({
+  description:
+    'While `returned`: `withdraw` when the applicant withdrew the document to change it, `return` when it was returned to them.',
+});
+
 const documentStatus = z.enum([
   'draft',
   'running',
@@ -649,7 +654,27 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
     title: z.string(),
     summary: json,
     summaryTitles: z.record(z.string(), z.string()),
+    summaryDisplay: z
+      .record(
+        z.string(),
+        z.object({
+          interface: z.string(),
+          widget: z.enum(FIELD_WIDGETS).optional(),
+          decimals: z.number().int().optional(),
+          currency: z.string().optional(),
+          grouping: z.boolean().optional(),
+          unit: z.string().optional(),
+          trueLabel: z.string().optional(),
+          falseLabel: z.string().optional(),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'How each summary field is shown: its input type and display widget, decimals and currency.',
+      }),
     status: z.string(),
+    revisionCause,
     initiator: UserRefSchema.nullable(),
     versionNo: z.number().int().nullable(),
     currentNodeKey: z.string().nullable(),
@@ -701,7 +726,7 @@ export const TaskGroupSchema: z.ZodType<
     icon: z.string(),
     count: z.number().int().meta({
       description:
-        'What still needs me: pending tasks, unread copies or unassigned tasks; 0 under `done` and `mine`.',
+        'What still needs me: pending tasks with my documents to revise, unread copies or unassigned tasks; 0 under `done` and `mine`.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsTaskGroup' });
@@ -947,6 +972,7 @@ interface CenterSchemas {
   ActionResultSchema: z.ZodType<ApprovalActionResult>;
   CountsSchema: z.ZodType<{
     pending: number;
+    toRevise: number;
     ccUnread: number;
     unassigned?: number | undefined;
   }>;
@@ -1092,6 +1118,7 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       name: z.string(),
       icon: z.string(),
       status: documentStatus,
+      revisionCause,
       title: z.string(),
       summary: json,
       initiator: UserRefSchema.nullable(),
@@ -1202,6 +1229,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
   const CountsSchema = z
     .object({
       pending: z.number().int(),
+      toRevise: z.number().int().meta({
+        description:
+          'My documents I withdrew or got back, waiting for my changes. List them with `mine=true&status=returned`.',
+      }),
       ccUnread: z.number().int(),
       ...fields.counts,
     })

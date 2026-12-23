@@ -28,13 +28,15 @@ const centerPtBR: LocaleResource<typeof center> = {
     approval: 'Aprovação',
     allApprovals: 'Todas as aprovações',
     searchApprovals: 'Filtrar aprovações',
+    selectedApproval: 'Aprovação selecionada',
+    clear: 'Limpar filtros',
   },
   emptyHint: {
     pending: 'As solicitações aparecem aqui quando chegam até você.',
     done: 'As solicitações que você aprovou, rejeitou, devolveu ou concluiu aparecem aqui.',
     mine: 'As solicitações que você envia e seus rascunhos aparecem aqui.',
     cc: 'As solicitações enviadas em cópia para você aparecem aqui.',
-    filtered: 'Tente outra aprovação ou limpe a pesquisa.',
+    filtered: 'Tente outra aprovação ou pesquisa, ou limpe os filtros.',
   },
   statusTabs: {
     unread: 'Não lidas',
@@ -44,6 +46,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     draft: 'Rascunhos',
   },
   list: {
+    toRevise: 'Para ajustar',
     view: 'Ver',
     unread: 'Não lida',
     loadMore: 'Carregar mais',
@@ -74,6 +77,8 @@ const centerPtBR: LocaleResource<typeof center> = {
       'Confira a solicitação atual. Não foi possível verificar os valores originais.',
     uncertain:
       'A solicitação pode ter sido concluída. Confira o status ou tente novamente com os valores originais.',
+    uncertainReloaded:
+      'A solicitação pode ter sido concluída antes de a página ser recarregada. O que você preencheu não fica salvo neste dispositivo, por isso o formulário está vazio: confira primeiro o status ou preencha os mesmos valores para tentar novamente.',
     check: 'Conferir status',
     retrySubmit: 'Repetir envio original',
     retrySave: 'Repetir salvamento original',
@@ -199,6 +204,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     personStatus: '{{name}} {{status}}',
     notStarted: 'A aprovação ainda não começou.',
     earlierRun: 'Envio {{seq}}, devolvido',
+    earlierRunWithdrawn: 'Envio {{seq}}, retirado',
     end: 'Fim',
     ccTo: 'cópia para {{people}}',
     applicant: 'Solicitante',
@@ -240,6 +246,7 @@ const centerPtBR: LocaleResource<typeof center> = {
       'Você é a pessoa designada em “{{node}}”. Os campos editáveis são os que esta etapa preenche ou altera.',
     resubmit: 'Ajustar e reenviar',
     returnedBy: '{{name}} devolveu: {{comment}}',
+    withdrawnBy: '{{name}} retirou',
     content: 'Conteúdo',
     myTask: 'Minha tarefa',
     flow: 'Fluxo',
@@ -247,6 +254,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     handleHintFields:
       'Você é a pessoa designada nesta etapa. Preencha ou altere abaixo o que ela pede.',
     resubmitHint: 'Faça os ajustes pedidos na devolução e reenvie.',
+    resubmitHintWithdrawn:
+      'Faça os ajustes necessários e reenvie. A aprovação recomeça na primeira etapa.',
     opinionLabel: 'Comentário da aprovação',
     opinionPlaceholder: 'Opcional; obrigatório ao rejeitar ou devolver',
     nextStep: 'Ao aprovar, a solicitação segue para “{{node}}”',
@@ -311,13 +320,13 @@ const centerPtBR: LocaleResource<typeof center> = {
     withdraw: {
       title: 'Retirar',
       description:
-        'Retirar a solicitação encerra a aprovação. Inicie outra se precisar.',
+        'Os aprovadores deixarão de vê-la. Depois, você pode ajustá-la e reenviá-la, ou cancelá-la.',
       hint: '',
     },
     cancel: {
       title: 'Cancelar a solicitação',
       description:
-        'Cancelar encerra a aprovação. Envie uma nova solicitação se precisar.',
+        'Cancelar encerra a solicitação de forma definitiva. Não é possível restaurá-la, ajustá-la nem reenviá-la.',
       hint: '',
     },
     comment: {

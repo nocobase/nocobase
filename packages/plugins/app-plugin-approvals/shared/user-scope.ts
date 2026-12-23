@@ -47,7 +47,16 @@ export function roleCondition(roles: readonly string[]): UserScopeCondition {
   return { type: 'role', params: { roles } };
 }
 
-export type UsesScope = (type: string) => boolean;
+export interface ApprovalEnvList {
+  readonly owner: 'start' | 'approve' | 'handle';
+  readonly name: string;
+  /** Match paths relative to flow.settings for start, or to the handling node. */
+  readonly requiredWhen: Readonly<Record<string, unknown>>;
+}
+export interface UsesScope {
+  (type: string): boolean;
+  readonly envLists?: readonly ApprovalEnvList[];
+}
 
 /** Expand only the environment slots referenced by this selection. */
 export function userConditions(

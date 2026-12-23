@@ -446,7 +446,7 @@ const adminEsES: LocaleResource<typeof admin> = {
     allDocuments: 'Ver todas',
     documents: {
       inFlight: 'En curso',
-      returned: 'Devueltas',
+      returned: 'Por corregir',
       finished: 'Concluidas',
     },
     setup: {
@@ -489,14 +489,14 @@ const adminEsES: LocaleResource<typeof admin> = {
   documents: {
     tabs: {
       running: 'En curso',
-      returned: 'Devueltas',
+      returned: 'Por corregir',
       finished: 'Concluidas',
       all: 'Todas',
       unassigned: 'Sin persona asignada',
     },
     empty: {
       running: 'No hay solicitudes en curso',
-      returned: 'No hay solicitudes devueltas',
+      returned: 'No hay solicitudes por corregir',
       finished: 'No hay solicitudes concluidas',
       all: 'Aún no hay solicitudes',
     },

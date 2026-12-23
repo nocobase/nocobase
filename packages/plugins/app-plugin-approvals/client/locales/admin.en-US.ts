@@ -611,7 +611,7 @@ const admin = {
     allDocuments: 'View all',
     documents: {
       inFlight: 'In progress',
-      returned: 'Returned',
+      returned: 'To revise',
       finished: 'Ended',
     },
     setup: {
@@ -652,14 +652,14 @@ const admin = {
   documents: {
     tabs: {
       running: 'In progress',
-      returned: 'Returned',
+      returned: 'To revise',
       finished: 'Finished',
       all: 'All',
       unassigned: 'Needs an assignee',
     },
     empty: {
       running: 'No approvals in progress',
-      returned: 'No returned approvals',
+      returned: 'No approvals waiting for changes',
       finished: 'No finished approvals',
       all: 'No approvals yet',
     },
