@@ -1,7 +1,7 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
 
 const migration: MigrationDefinition = defineMigration({
-  name: '202612230001_ag_shipped_skills',
+  name: '202612230002_ag_shipped_skills',
 
   async up({ builder }) {
     // The application release a version's content came with; null for a version people or other code saved.

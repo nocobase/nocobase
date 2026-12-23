@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 
 const at = new Date('2026-12-20T00:00:00Z');
 
-describeMigration('202612230001_ag_shipped_skills', {
+describeMigration('202612230002_ag_shipped_skills', {
   sources: [
     {
       packageName: '@nocobase/app-plugin-agents',
