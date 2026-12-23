@@ -204,16 +204,16 @@ export class Documents {
     if (!input.submit && !model.start.draft && !pluginStart?.skipDraft)
       fail('ACTION_NOT_ALLOWED', 'This approval does not keep drafts.');
     const initial = jsonObject(input.values);
-    const values = pluginStart?.trustedValues
-      ? initial
-      : await prepareRelationValues(
-          outside,
-          model,
-          'start',
-          actor,
-          initial,
-          {},
-        );
+    const values = await prepareRelationValues(
+      outside,
+      model,
+      'start',
+      actor,
+      initial,
+      {},
+      false,
+      pluginStart?.trustedValues,
+    );
     const prepared = await this.ctx.transitions.prepare(model, actor, actor.id);
     const outcome = await this.ctx.transitions.confirmAfterRollback(
       () => receipt(outside),
@@ -581,10 +581,38 @@ export class Documents {
     const rule = model.settings.withdraw;
     if (rule === 'never') return 'never';
     if (rule === 'beforeEnd') return undefined;
+    return (await this.processedRuns(db, [run.id], model))
+      ? 'beforeFirstAction'
+      : undefined;
+  }
+
+  public async hasProcessed(
+    db: DatabaseConnection,
+    documentId: string,
+  ): Promise<boolean> {
+    const runs = await db.repository<RunRow>(COLLECTIONS.runs).findMany({
+      filter: { documentId },
+      select: (s) => s.fields('id', 'status'),
+    });
+    return (
+      runs.some((run) => run.status === 'approved') ||
+      (runs.length > 0 &&
+        this.processedRuns(
+          db,
+          runs.map((run) => run.id),
+        ))
+    );
+  }
+
+  private async processedRuns(
+    db: DatabaseConnection,
+    runIds: (string | number)[],
+    model?: FlowModel,
+  ): Promise<boolean> {
     const acted = await db.repository<EventRow>(COLLECTIONS.events).exists({
       filter: (f) =>
         f.and([
-          f.number('runId').eq(run.id),
+          f.number('runId').in(runIds),
           f.or(
             [
               ...PROCESSING_ACTIONS,
@@ -593,27 +621,30 @@ export class Documents {
           ),
         ]),
     });
-    if (acted) return 'beforeFirstAction';
+    if (acted) return true;
     const types = this.ctx.options.extensions?.nodeTypes;
     if (
       !this.ctx.options.simulateNodes &&
       types &&
-      [...model.places.values()].some(
-        ({ node }) =>
-          node.type === 'plugin' && types.get(node.pluginType)?.hasProcessed,
-      )
+      (model
+        ? [...model.places.values()].some(
+            ({ node }) =>
+              node.type === 'plugin' &&
+              types.get(node.pluginType)?.hasProcessed,
+          )
+        : [...types.values()].some((type) => type.hasProcessed))
     ) {
       const rows = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-        .findMany({ filter: { runId: run.id } });
+        .findMany({ filter: (f) => f.number('runId').in(runIds) });
       for (const row of rows)
         if (
           !row.ext?.missingAtEntry &&
           (await types.get(row.nodeType)?.hasProcessed?.(db, row))
         )
-          return 'beforeFirstAction';
+          return true;
     }
-    return undefined;
+    return false;
   }
 
   /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */

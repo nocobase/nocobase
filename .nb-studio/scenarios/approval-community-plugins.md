@@ -77,8 +77,13 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-draft",
     "title": "An applicant submits a draft created on their behalf",
-    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The item disappears after submission.",
+    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
     "permission": true
+  },
+  {
+    "key": "approvals.plugin-draft-removal",
+    "title": "An applicant checks pending work after an administrator deletes an approval with a plugin draft",
+    "expected": "The draft disappears from Waiting for me and no longer counts toward the badge."
   },
   {
     "key": "approvals.plugin-start",

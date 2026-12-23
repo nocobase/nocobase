@@ -150,9 +150,14 @@ registry.nodeTypes.set('verification', {
   type: 'verification',
   schema: { type: 'string', minLength: 1 },
   outcomes: ['verified', 'unconfirmed'],
+  resultFields: () => ({ score: 'number' }),
   compile: (team) => String(team).trim(),
   async preview(team) {
-    return { description: String(team), outcome: 'verified' };
+    return {
+      description: String(team),
+      outcome: 'verified',
+      values: { score: 90 },
+    };
   },
   async enter({ db, nodeRun, compiled, afterCommit }) {
     await saveVerification(db, String(nodeRun.id), compiled);
@@ -171,13 +176,21 @@ const { kernel } = app.container.resolve(approvalEngineToken);
 await kernel.resumeNode({
   nodeRunId,
   requestId,
-  result: { kind: 'complete', outcome: 'verified' },
+  result: { kind: 'complete', outcome: 'verified', values: { score: 90 } },
 });
 ```
 
 The example's persistence, notification and visibility functions belong to the plugin. Validate `config` with JSON Schema and optionally return definition problems from `check(config, context)` using `context.path`. Compilation is synchronous and cached. Keep preview read-only. Its outcome defaults to the first declared outcome. A following branch can use `steps.vendor.outcome == "verified"`. Optional completion `values` are stored in `run.ext.values`. Return only data authorized for the viewer from `view`. The client receives it as `node.pluginView`.
 
 Use the supplied transaction connection for all writes in `enter` and `leave`. Schedule external work with `afterCommit` or persist an outbox entry. Return a final result directly from `enter` for synchronous work. A waiting step accepts a final result in a separate transaction through `resumeNode`. Reuse the request ID on retries. Completion continues the flow, `{ kind: 'reject', comment }` rejects the document and `{ kind: 'return', comment }` returns it to the applicant. These results call `leave` with `completed`. Withdrawal and termination call it with `cancelled`. A withdrawn document goes back to its applicant, who changes and resubmits it as a new round or cancels it, so end hooks run only when it is canceled, not when it is withdrawn. Later callbacks for closed nodes have no effect. A missing type prevents activation. A running document stops when it reaches the missing type and displays the reason. If the plugin was absent at entry, reinstalling it preserves the pause. The engine never called `enter`, so it skips `leave` and ignores `resumeNode` for that attempt. After restoring the plugin, withdraw the paused request and resubmit it, or terminate it. A step that already entered and was waiting before removal can still receive its normal callback after reinstallation.
+
+The `values` in the `enter` and `leave` context contain the current document fields. Declare result types with `resultFields(config)` so later conditions can use `steps.<key>.values.<field>`, for example `steps.vendor.values.score >= 80`. Return representative values from `preview` for path simulation.
+
+A complete result may also include `save: { title: 'Verified order' }`. The engine validates and saves these document fields, updates the title and records changes in the same transaction as the step result. The original submission stays intact. **Every `save` is trusted.** It bypasses field write permissions and attachment ownership checks. Authorize the source and construct the patch on the server. Never forward user input directly.
+
+Return `{ kind: 'cancel', comment }` to end the document as `withdrawn`. This calls `leave` with `completed` and uses termination notification settings. In a package test, supply a waiting step's result with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Tests simulate the step without running live callbacks.
+
+Implement `hasProcessed(db, nodeRun)` to count work performed outside the approval as a first action. Use `await kernel.hasProcessed(db, documentId)` with the supplied connection to check another document across all rounds. Approval (even automatic), processing actions, registered processing events and plugin predicates count. Drafting and submitting alone do not. Withdrawal checks the current round under its own rule. Avoid circular lookups.
 
 ### Start or terminate a document
 
@@ -201,6 +214,12 @@ await kernel.terminateDocument({
 ```
 
 Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
+
+Set `skipDraft: true` to create a draft even when personal drafts are disabled. Plugin drafts with a ready current version appear in the applicant's Waiting for me list. Call `await kernel.deleteDraft({ documentId, source })` with the creating source to discard its draft.
+
+`trustedValues: true` accepts server-authorized fields, relation snapshots and attachment references, with the same trust requirements as `save`. Missing fields receive normal defaults. Compatible read-only values survive draft edits and submission. The applicant's own changes still require write access and validation.
+
+Register `registry.beforeDeleteFlow.add(async (db, key) => { ... })` and throw to block deletion of a referenced flow. Use `registry.onDocumentEnd.add(async ({ documentId, actorId, status }) => { ... })` for final states and draft deletion (`deleted`) after commit. A listener may run before `startDocument` returns. Failures are logged, so make handlers idempotent and reconcile missed events.
 
 ### Client
 

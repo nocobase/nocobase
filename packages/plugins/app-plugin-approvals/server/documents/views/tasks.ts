@@ -298,23 +298,33 @@ async function taskItems(
   return items;
 }
 
+function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
+  // Only drafts created by the kernel carry a document extension.
+  return (
+    db.query
+      .selectFrom(COLLECTIONS.documents + ' as d')
+      // Match draftPage's ready version requirement without excluding returned documents.
+      .leftJoin(COLLECTIONS.flows + ' as f', 'f.key', 'd.approvalKey')
+      .leftJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+      .where('d.applicantId', '=', viewer.id)
+      .where((eb) =>
+        eb.or([
+          eb('d.status', '=', 'returned'),
+          eb.and([
+            eb('d.status', '=', 'draft'),
+            eb('d.ext', 'is not', null),
+            eb('v.state', '=', 'ready'),
+          ]),
+        ]),
+      )
+      .select((eb) => [eb.fn.countAll<number | string>().as('total')])
+  );
+}
+
 /**
  * The header badge: my pending tasks, my documents waiting for my changes, my unread copies, and for an administrator
  * the tasks waiting for one.
  */
-function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
-  // Only drafts created by the kernel carry a document extension.
-  return db.query
-    .selectFrom(COLLECTIONS.documents + ' as d')
-    .where('d.applicantId', '=', viewer.id)
-    .where((eb) =>
-      eb.or([
-        eb('d.status', '=', 'returned'),
-        eb.and([eb('d.status', '=', 'draft'), eb('d.ext', 'is not', null)]),
-      ]),
-    )
-    .select((eb) => [eb.fn.countAll<number | string>().as('total')]);
-}
 export async function counts(
   ctx: ViewContext,
   viewer: Viewer,

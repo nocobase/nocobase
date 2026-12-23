@@ -64,6 +64,8 @@ export interface ApprovalKernel {
       refKey?: string;
     },
   ): Promise<EngineResult>;
+  /** Across all rounds, including approval without a manual action. Use the caller's connection. */
+  hasProcessed(db: DatabaseConnection, documentId: string): Promise<boolean>;
   deleteDraft(input: { documentId: string; source: string }): Promise<void>;
   terminateDocument(input: {
     documentId: string;

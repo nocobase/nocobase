@@ -86,6 +86,8 @@ export class EngineContext {
           },
         );
       },
+      hasProcessed: (db, documentId) =>
+        this.documents.hasProcessed(db, documentId),
       deleteDraft: ({ documentId, source }) => {
         if (!source.trim()) throw new Error('An approval source is required.');
         return this.documents.removeDraft(

@@ -124,7 +124,7 @@ export class DocumentData {
     trusted = false,
   ): Promise<DocumentRow> {
     document ??= await this.documentRow(db, documentId);
-    const { edited } = await this.edits(
+    const { edited, snapshots } = await this.edits(
       db,
       model,
       document,
@@ -134,11 +134,13 @@ export class DocumentData {
       required,
       trusted,
     );
-    await checkPersonFields(db, model, edited, trusted ? values : undefined);
+    await checkPersonFields(db, model, edited, snapshots);
     return this.storeValues(
       db,
       document,
-      document.status === 'draft' ? stampDraftRelations(model, edited) : edited,
+      document.status === 'draft'
+        ? stampDraftRelations(model, edited, snapshots)
+        : edited,
     );
   }
 
@@ -151,12 +153,15 @@ export class DocumentData {
     values: JsonObject,
     required: boolean,
     trusted = false,
-  ): Promise<{ previous: JsonObject; edited: JsonObject }> {
+  ): Promise<{
+    previous: JsonObject;
+    edited: JsonObject;
+    snapshots: JsonObject | undefined;
+  }> {
     const stored = JSON.parse(document.data) as JsonObject;
-    const current =
-      document.status === 'draft'
-        ? compatibleDraft(model, stored).values
-        : stored;
+    const draft =
+      document.status === 'draft' ? compatibleDraft(model, stored) : undefined;
+    const current = draft?.values ?? stored;
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
     if (!trusted && column !== 'start') checkWritable(model, column, values);
@@ -171,7 +176,11 @@ export class DocumentData {
     checkValues(model, column, patch, { current, required });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
-    return { previous: current, edited: { ...current, ...normalized } };
+    return {
+      snapshots: trusted ? values : draft?.snapshots,
+      previous: current,
+      edited: { ...current, ...normalized },
+    };
   }
 
   public async storeEdits(

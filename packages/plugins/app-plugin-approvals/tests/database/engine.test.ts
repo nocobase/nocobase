@@ -131,7 +131,11 @@ describe('engine', () => {
       };
     };
     const { id, input, withdraw } = await start();
+    const hasProcessed = () =>
+      h.engine.kernel.hasProcessed(h.testDatabase.connection, id);
+    expect(await hasProcessed()).toBe(false);
     processed = true;
+    expect(await hasProcessed()).toBe(true);
     await expect(withdraw()).rejects.toMatchObject({
       code: 'WITHDRAW_NOT_ALLOWED',
     });
@@ -264,6 +268,85 @@ describe('engine', () => {
     await h.submit((await draft()).documentId);
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
   });
+  it('removes inaccessible plugin drafts from both badge and task groups when a flow is deleted', async () => {
+    await h.install(flowPackage({ nodes: [approve('fin')] }));
+    const viewer = { id: USERS.lin };
+    await h.engine.kernel.startDocument({
+      key: 'purchase',
+      source: 'example',
+      applicantId: viewer.id,
+      submit: false,
+      values: { title: 'Draft', total: 1, supplier: 'Acme' },
+      requestId: requestId(),
+    });
+    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(1);
+    await management().remove('purchase');
+    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(0);
+    expect((await h.views.counts(viewer)).toRevise).toBe(0);
+  });
+  it('applies defaults to trusted starts and protects server fields across draft edits and submission', async () => {
+    const pkg = flowPackage({ nodes: [approve('fin')] });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    model.fields.push({
+      name: 'today',
+      type: 'date',
+      nullable: false,
+      defaultValue: '{{today}}',
+    });
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.today = permissions.fields.supplier = {
+      start: 'read',
+      fin: 'read',
+    };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const actor = { id: USERS.lin };
+    const values = { title: 'Order', total: '1', supplier: 'Acme' };
+    const start = (submit: boolean) =>
+      h.engine.kernel.startDocument({
+        key: 'purchase',
+        source: 'example',
+        applicantId: actor.id,
+        submit,
+        trustedValues: true,
+        values,
+        requestId: requestId(),
+      });
+    const data = async (id: string) => JSON.parse((await h.document(id)).data);
+    const expected = {
+      ...values,
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    };
+    expect(await data((await start(true)).documentId)).toEqual(expected);
+    await expect(h.draft()).rejects.toMatchObject({
+      code: 'FIELD_NOT_WRITABLE',
+    });
+    const { documentId } = await start(false);
+    const draft = await data(documentId);
+    expect(draft).toMatchObject(expected);
+    const edit = { documentId, actor, values: { supplier: 'Tampered' } };
+    await expect(h.engine.save(edit)).rejects.toMatchObject({
+      code: 'FIELD_NOT_WRITABLE',
+    });
+    await expect(
+      h.engine.submit({ ...edit, requestId: requestId() }),
+    ).rejects.toMatchObject({ code: 'FIELD_NOT_WRITABLE' });
+    await expect(
+      h.engine.save({ ...edit, values: { total: 'invalid' } }),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await h.engine.save({ ...edit, values: { total: 3 } });
+    await h.submit(documentId);
+    expect(await data(documentId)).toEqual({
+      ...values,
+      today: draft.today,
+      total: '3',
+    });
+    expect(JSON.parse((await h.runs(documentId))[0].initialData)).toEqual(
+      await data(documentId),
+    );
+  });
   it('guards flow deletion and copies trusted attachments and relation snapshots into a new document', async () => {
     const pkg = flowPackage({ nodes: [approve('fin')] });
     const files = new Map(pkg.files);
@@ -286,20 +369,12 @@ describe('engine', () => {
     );
     files.set('model.json', JSON.stringify(model));
     const permissions = JSON.parse(files.get('permissions.json')!);
-    permissions.fields.owner = { start: 'edit', fin: 'read' };
+    permissions.fields.owner = { start: 'read', fin: 'read' };
     permissions.fields.attachment = { start: 'edit', fin: 'read' };
     permissions.fields.vendor = { start: 'edit', fin: 'read' };
     files.set('permissions.json', JSON.stringify(permissions));
     await h.install({ ...pkg, files });
-    const manager = new ApprovalManagement({
-      extensions,
-      definitions: h.definitions,
-      database: h.testDatabase.database,
-      people: h.people,
-      config: { mode: 'development', agent: false },
-      lock: (_, work) => work(),
-      checkContext: async () => checkContext,
-    });
+    const manager = management();
     extensions.beforeDeleteFlow.add(async (_, key) => {
       throw new Error('Referenced ' + key);
     });
@@ -354,6 +429,16 @@ describe('engine', () => {
       trustedValues: true,
     });
     const copy = JSON.parse((await h.document(documentId)).data);
+    const draft = await h.engine.kernel.startDocument({
+      ...input,
+      submit: false,
+      requestId: requestId(),
+      trustedValues: true,
+    });
+    await h.submit(draft.documentId);
+    expect(
+      JSON.parse((await h.document(draft.documentId)).data).owner,
+    ).toMatchObject(owner);
     expect(copy.owner).toMatchObject(owner);
     expect(copy.vendor).toMatchObject(vendor);
     expect(copy.attachment.fileId).not.toBe(fileId);
@@ -929,11 +1014,38 @@ describe('engine', () => {
       }),
     );
     const documentId = await h.draft();
+    const processed = () =>
+      h.engine.kernel.hasProcessed(h.testDatabase.connection, documentId);
+    expect(await processed()).toBe(false);
     await h.submit(documentId);
+    expect(await processed()).toBe(false);
     await h.act(documentId, USERS.mgr, 'return', {
       target: 'applicant',
       comment: 'Reduce',
     });
+    expect(await processed()).toBe(true);
+    // A fresh round permits withdrawal, but earlier processing still counts for observers.
+    const again = await h.draft();
+    await h.submit(again);
+    await h.act(again, USERS.mgr, 'return', {
+      target: 'applicant',
+      comment: 'Revise',
+    });
+    const own = () => ({
+      documentId: again,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    await h.engine.resubmit(own());
+    expect(
+      await h.engine.kernel.hasProcessed(h.testDatabase.connection, again),
+    ).toBe(true);
+    await h.engine.withdraw(own());
+    const automatic = await h.draft({ total: 10 });
+    await h.submit(automatic);
+    expect(
+      await h.engine.kernel.hasProcessed(h.testDatabase.connection, automatic),
+    ).toBe(true);
     const packet = {
       documentId,
       actor: { id: USERS.lin },
@@ -1514,3 +1626,15 @@ describe('engine', () => {
     expect(await h.status(id)).toBe('draft');
   });
 });
+
+function management() {
+  return new ApprovalManagement({
+    extensions,
+    definitions: h.definitions,
+    database: h.testDatabase.database,
+    people: h.people,
+    config: { mode: 'development', agent: false },
+    lock: (_, work) => work(),
+    checkContext: async () => checkContext,
+  });
+}

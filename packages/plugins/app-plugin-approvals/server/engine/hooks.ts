@@ -228,7 +228,7 @@ export class EngineHooks {
     const actor = prepared.actor!;
     const resubmit = document.status === 'returned';
     const column = resubmit ? 'resubmit' : 'start';
-    const { previous, edited } = await this.ctx.data.edits(
+    const { previous, edited, snapshots } = await this.ctx.data.edits(
       db,
       model,
       document,
@@ -253,7 +253,7 @@ export class EngineHooks {
     });
     if (preview) return this.visibleSet(model, column, set);
     const after = { ...edited, ...set };
-    await checkPersonFields(db, model, after, trusted ? values : undefined);
+    await checkPersonFields(db, model, after, snapshots);
     await this.ctx.data.storeValues(db, document, after);
     return fieldChanges(previous, edited, after);
   }
