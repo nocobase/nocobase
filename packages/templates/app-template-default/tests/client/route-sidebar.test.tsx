@@ -600,11 +600,11 @@ describe('route sidebar', () => {
     vi.stubGlobal('innerWidth', 390);
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    let setState: (state: 'hidden' | 'disabled' | 'ready') => void;
+    let show: (state: 'hidden' | 'disabled' | 'ready') => void;
     function useAction() {
-      const [state, set] = useState<'hidden' | 'disabled' | 'ready'>('hidden');
+      const [state, setState] = useState<'hidden' | 'disabled' | 'ready'>('hidden');
       useEffect(() => {
-        setState = set;
+        show = setState;
       }, []);
       return state === 'hidden'
         ? undefined
@@ -618,7 +618,7 @@ describe('route sidebar', () => {
     expect(topRow()).toBeNull();
     expect(within(sheet).getByRole('link', { name: 'Back' })).toBeVisible();
 
-    act(() => setState('disabled'));
+    act(() => show('disabled'));
     expect(
       within(topRow()!).getByRole('button', { name: 'New demo' }),
     ).toBeDisabled();
@@ -627,7 +627,7 @@ describe('route sidebar', () => {
       'size-[44px]',
     );
 
-    act(() => setState('ready'));
+    act(() => show('ready'));
     await user.click(within(sheet).getByRole('button', { name: 'New demo' }));
     expect(onSelect).toHaveBeenCalledOnce();
     await waitFor(() =>
