@@ -36,6 +36,12 @@ const frFR: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Annuler' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Cette version a déjà servi à des demandes et ne peut pas être modifiée. Modifiez l’approbation dans le dépôt de l’application et livrez-la à nouveau.',
+      rebuildApproval:
+        'Restaurez ce flux d’approbation dans le dépôt et recompilez l’application avant d’utiliser cette version.',
+      ENV_MISSING:
+        'Des responsables obligatoires manquent. Désignez-les avant d’utiliser cette version.',
       VERSION_ACTIVE:
         'L’agent ne peut pas modifier la version active. Copiez-la, changez de version ou désactivez l’approbation.',
       refreshForm: 'Actualiser le formulaire',

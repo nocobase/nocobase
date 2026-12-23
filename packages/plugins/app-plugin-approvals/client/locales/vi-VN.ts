@@ -34,6 +34,12 @@ const viVN: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Hủy' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Phiên bản này đã được dùng cho các yêu cầu nên không thể thay đổi. Hãy sửa quy trình phê duyệt trong kho mã của ứng dụng rồi bàn giao lại.',
+      rebuildApproval:
+        'Hãy khôi phục quy trình phê duyệt này vào kho mã và dựng lại ứng dụng trước khi dùng phiên bản này.',
+      ENV_MISSING:
+        'Thiếu người xử lý bắt buộc. Hãy chỉ định họ trước khi dùng phiên bản này.',
       VERSION_ACTIVE:
         'Agent không thể sửa phiên bản đang dùng. Hãy sao chép, chuyển phiên bản hoặc tắt phê duyệt.',
       refreshForm: 'Làm mới biểu mẫu',

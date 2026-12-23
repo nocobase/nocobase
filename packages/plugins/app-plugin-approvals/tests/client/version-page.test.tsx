@@ -824,7 +824,7 @@ describe('community version page', () => {
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
   });
 
-  it('shows a frozen version without a lock notice or a copy', async () => {
+  it('shows a used version without a lock notice or a copy', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view', 'manage', 'configure'],
       calls: [],
@@ -837,13 +837,13 @@ describe('community version page', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Applicant instructions' }),
     ).toBeDisabled();
-    expect(screen.queryByText(/This version is locked/)).toBeNull();
+    expect(screen.queryByText(/has been used for submissions/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Copy as new version' }),
     ).toBeNull();
   });
 
-  it('offers using another version only to someone who may enable versions', async () => {
+  it('offers using another version only to someone who may manage flows', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
       calls: [],
@@ -1048,7 +1048,7 @@ describe('community version page', () => {
     });
     expect(remove).toHaveAttribute('aria-disabled', 'true');
     expect(remove).toHaveAccessibleDescription(
-      'Enable another version before deleting this one.',
+      'Use another version before deleting this one.',
     );
     opened.unmount();
 

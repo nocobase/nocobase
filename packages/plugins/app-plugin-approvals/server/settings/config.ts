@@ -486,7 +486,7 @@ export function resolveApprovalsConfig(
     'import.activate',
     ENV.importActivate,
     activatePicked,
-    'an imported version waits until an administrator activates it',
+    'an imported version waits until an administrator chooses Use this version',
   );
 
   let dir = path.join(path.dirname(options.databaseDir), 'approvals');

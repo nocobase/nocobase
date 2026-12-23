@@ -34,6 +34,12 @@ const jaJP: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'キャンセル' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'このバージョンは申請に使用されているため変更できません。アプリケーションのリポジトリで承認を変更し、再度デリバリーしてください。',
+      rebuildApproval:
+        'この承認フローをリポジトリに戻してアプリケーションを再ビルドしてから、このバージョンを使用してください。',
+      ENV_MISSING:
+        '必要な担当者が設定されていません。担当者を設定してからこのバージョンを使用してください。',
       VERSION_ACTIVE:
         'Agent は使用中のバージョンを編集できません。コピー、切り替え、承認の無効化から選んでください。',
       refreshForm: 'フォームを更新',

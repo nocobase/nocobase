@@ -35,6 +35,12 @@ const idID: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Batal' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Versi ini sudah digunakan untuk pengajuan dan tidak dapat diubah. Ubah persetujuan di repositori aplikasi, lalu kirimkan kembali.',
+      rebuildApproval:
+        'Pulihkan alur persetujuan ini ke repositori dan bangun ulang aplikasi sebelum menggunakan versi ini.',
+      ENV_MISSING:
+        'Penanggung jawab yang diperlukan belum ada. Tetapkan sebelum menggunakan versi ini.',
       VERSION_ACTIVE:
         'Agen tidak dapat mengedit versi aktif. Salin, ganti versi, atau nonaktifkan persetujuan.',
       refreshForm: 'Muat ulang formulir',

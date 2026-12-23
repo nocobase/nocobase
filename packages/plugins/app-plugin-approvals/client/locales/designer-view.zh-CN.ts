@@ -28,7 +28,7 @@ const designerView: (typeof admin)['designerView'] = {
   state_roleEmpty: '角色无成员',
   versionActive: '当前生效',
   versionCurrent: '当前版本',
-  versionFrozen: '已冻结',
+  versionFrozen: '已使用',
   versionDraft: '草稿',
   revision: '内部修订号 {{revision}}',
   tabSettings: '设置',

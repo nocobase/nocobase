@@ -4,6 +4,11 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint:
+      'Erstellen Sie eine Genehmigung und aktivieren Sie sie, um Anträge anzunehmen.',
+    unpublishedHint: 'Aktivieren Sie die Genehmigung, um Anträge anzunehmen',
+    missingPeopleLong:
+      'In V{{no}} fehlen Personen; sie kann nicht verwendet werden',
     statusFilter: {
       label: 'Status',
     },
@@ -118,6 +123,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: 'Ursprünglicher Titel',
   },
   basic: {
+    enabledNoVersion:
+      'Verwenden Sie die geprüfte Version, um Anträge anzunehmen.',
+    setup: {
+      publish: 'Diese Version verwenden',
+      publishHint: 'Verwenden Sie diese Version, um Anträge anzunehmen',
+    },
     applicantGuide: 'Hinweise für Antragsteller',
     applicantGuideNote:
       'Wird unter der Genehmigung auf der Startseite und oben im Antragsformular angezeigt, damit Antragsteller wissen, wann und wie sie sie nutzen.',
