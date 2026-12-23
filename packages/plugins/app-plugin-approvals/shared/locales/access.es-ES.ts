@@ -39,6 +39,8 @@ const accessEsES: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Gestionar solicitudes',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Traspasar tareas de aprobación' },
         },
       },
     },

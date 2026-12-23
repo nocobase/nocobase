@@ -309,6 +309,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     preview: '対象ユーザーを確認',
     previewing: '対象ユーザーを確認中…',
     previewResult: '対象ユーザー',
+    subject: '対象者',
+    previewFor: '誰を基準に確認するか',
+    previewForPlaceholder: '名前で検索',
+    trace: {
+      title: '決まるまでの流れ',
+      separator: '、',
+      more: 'ほか{{count}}人',
+      nobody: '該当者なし',
+      withheld: 'この項目でたどった部署や人を表示する権限がありません。',
+      passed: '{{step}}（{{people}}）',
+      noted: '{{step}}（{{note}}）',
+    },
     previewRefused:
       '対象を特定できない項目があります。印の付いた項目を修正して、もう一度確認してください。',
     resolvedCount_one: '{{count}}人のユーザー',
@@ -339,7 +351,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       unavailable: 'この選択方法はここでは使えません。',
       typeNotFound: 'この選択方法は、サーバーで使えません。',
       subjectRequired:
-        'この項目の対象は、作業を開始する人によって決まります。現在は該当する人がいないため、対象ユーザーを確認できません。',
+        'この項目は対象者によって決まりますが、対象者が選択されていません。',
       referenceNotFound:
         'この項目で指定しているもの（ロールなど）が削除されています。項目を修正するか、外してください。',
       invalidParams: 'この項目には不足または誤りがあります。',
@@ -347,6 +359,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         '対象ユーザーを確認できませんでした。もう一度お試しください。',
       previewForbidden:
         '対象ユーザーを確認するには、ユーザーの閲覧権限が必要です。',
+      previewForForbidden:
+        '他の人を基準に対象ユーザーを確認するには、その人の編集権限が必要です。',
+      previewSubjectMissing:
+        'このユーザーは存在しません。別の人を選択してください。',
     },
   },
   accept: {

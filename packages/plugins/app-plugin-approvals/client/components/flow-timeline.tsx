@@ -10,6 +10,7 @@ import {
 } from '../extensions/history.js';
 import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
+import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -18,6 +19,7 @@ import { formatPeople, formatValue, formatWaited } from '#lib/format';
 import { buttons as actionRegistry, actionLabel } from '../action-buttons.js';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import type {
+  ApprovalAssigneeTrace,
   ApprovalDocument,
   ApprovalEventView,
   ApprovalNodeView,
@@ -261,6 +263,42 @@ function eventRow(
       event.nodeName
     ),
     comment,
+    data: { 'data-event': event.action },
+  };
+}
+
+const tracesOf = (
+  event: ApprovalEventView,
+): readonly ApprovalAssigneeTrace[] =>
+  event.action === 'resolve' && Array.isArray(event.data['traces'])
+    ? (event.data['traces'] as ApprovalAssigneeTrace[])
+    : [];
+
+/** How a step's people were found when it was reached: from the applicant, through the departments, to the people. */
+function resolvedRow(
+  label: ValueLabel,
+  event: ApprovalEventView,
+  document: ApprovalDocument,
+): Row {
+  return {
+    key: `event-${event.id}`,
+    tone: 'note',
+    title: event.nodeName,
+    action: label('event', event.action),
+    time: event.at,
+    fields: (
+      <div className='mt-0.5 grid gap-0.5 break-words text-xs'>
+        {tracesOf(event).map((trace) => (
+          <UserScopeTrace
+            key={trace.condition}
+            subject={document.initiator?.nickname}
+            steps={trace.steps}
+            users={trace.users}
+            total={trace.total}
+          />
+        ))}
+      </div>
+    ),
     data: { 'data-event': event.action },
   };
 }
@@ -540,7 +578,13 @@ export function FlowTimeline({
     }
   }
   for (const event of events)
-    if (
+    if (event.runSeq === run.seq && tracesOf(event).length)
+      happened.push({
+        at: event.at,
+        first: false,
+        row: resolvedRow(label, event, document),
+      });
+    else if (
       event.runSeq === run.seq &&
       !(history?.moves.has(event.action) && shownDecisions.has(event.id)) &&
       (history?.events[event.action] ||
@@ -637,17 +681,23 @@ export function FlowTimeline({
             {openRuns.has(seq) ? (
               <div className='px-3 pb-3'>
                 <Rows
-                  rows={list.map((event) => ({
-                    ...eventRow(
-                      history,
-                      t,
-                      label,
-                      i18n.language,
-                      event,
-                      document,
-                    ),
-                    fields: <EventFields document={document} event={event} />,
-                  }))}
+                  rows={list.map((event) =>
+                    tracesOf(event).length
+                      ? resolvedRow(label, event, document)
+                      : {
+                          ...eventRow(
+                            history,
+                            t,
+                            label,
+                            i18n.language,
+                            event,
+                            document,
+                          ),
+                          fields: (
+                            <EventFields document={document} event={event} />
+                          ),
+                        },
+                  )}
                 />
               </div>
             ) : null}

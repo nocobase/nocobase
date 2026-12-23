@@ -181,7 +181,12 @@ export interface MethodOption {
  */
 export interface FlowDescriber {
   readonly defaultEmpty?: string;
-  readonly scopeLabel?: (type: string, params: unknown) => string | undefined;
+  /** Whom a condition of the extension's own type names; `fieldTitle` titles a form field where the form is known. */
+  readonly scopeLabel?: (
+    type: string,
+    params: unknown,
+    fieldTitle?: (name: string) => string,
+  ) => string | undefined;
   /** How several people decide under a completion policy the extension provides. */
   readonly settlement?: (node: HandlingNode) => string | undefined;
   /** What the extension's settings allow at a step, as tags on its card and in its details. */

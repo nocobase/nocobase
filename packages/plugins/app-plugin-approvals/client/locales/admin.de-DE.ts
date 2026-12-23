@@ -16,6 +16,11 @@ const adminDeDE: LocaleResource<typeof admin> = {
     enabled: 'Aktiviert',
     disabled: 'Deaktiviert',
   },
+  home: {
+    denied: 'Sie können hier noch nichts sehen',
+    deniedHint:
+      'Bitten Sie einen Administrator um die Berechtigung „Genehmigungsabläufe ansehen“ oder „Alle Anträge ansehen“.',
+  },
   list: {
     open: 'Öffnen',
     denied: 'Sie können keine Genehmigungsabläufe sehen',

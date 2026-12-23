@@ -320,7 +320,7 @@ export function RuntimeEditor({
                             {t('pages.settings.runtime.pushGmailTopic', {
                               defaultValue:
                                 '{{name}} also needs a push topic, under Advanced when you edit it.',
-                              name: mailProviderName(provider),
+                              name: mailProviderName(provider, t),
                             })}
                           </p>
                         ))}
@@ -424,7 +424,7 @@ function GmailPushAddresses({
   return (
     <>
       {providers.map((provider) => {
-        const name = mailProviderName(provider);
+        const name = mailProviderName(provider, t);
         return (
           <span
             className='grid max-w-full gap-1'

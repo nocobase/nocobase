@@ -179,6 +179,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     unread: 'als ungelesen markiert',
     branch: 'Zweig ausgewählt',
     emptyBranch: 'leeren Zweig übersprungen',
+    resolve: 'zuständige Personen ermittelt',
   },
   steps: {
     label: 'Fortschritt',

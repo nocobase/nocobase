@@ -38,6 +38,8 @@ const accessKoKR: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: '결재 문서 관리',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: '결재 작업 인계' },
         },
       },
     },

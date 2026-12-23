@@ -31,6 +31,8 @@ const accessZhCN: typeof accessEnUS = {
           manage: {
             title: '管理审批',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: '交接审批待办' },
         },
       },
     },

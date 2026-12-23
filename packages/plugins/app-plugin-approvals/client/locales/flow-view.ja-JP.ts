@@ -39,6 +39,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     role: 'ロール「{{role}}」',
     specific: '指定：{{names}}',
     applicant: '申請者',
+    subject: '申請者',
     andMore_one: '{{names}}、ほか{{count}}人',
     andMore_other: '{{names}}、ほか{{count}}人',
     separator: '、',

@@ -16,6 +16,11 @@ const adminFrFR: LocaleResource<typeof admin> = {
     enabled: 'Activée',
     disabled: 'Désactivée',
   },
+  home: {
+    denied: 'Vous ne pouvez encore rien voir ici',
+    deniedHint:
+      'Demandez à un administrateur l’autorisation « Voir les circuits d’approbation » ou « Voir toutes les demandes ».',
+  },
   list: {
     open: 'Ouvrir',
     denied: 'Vous ne pouvez pas voir les circuits d’approbation',

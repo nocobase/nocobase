@@ -211,11 +211,12 @@ function HandlingSettings({
   flow,
   env,
   roleTitle,
-}: Pick<ReadOnlyNodePanelProps, 'flow' | 'env' | 'roleTitle'> & {
+  fieldTitle,
+}: Pick<ReadOnlyNodePanelProps, 'flow' | 'env' | 'roleTitle' | 'fieldTitle'> & {
   readonly node: HandlingNode;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const flowDescribers = useFlowDescribers();
+  const flowDescribers = useFlowDescribers(fieldTitle);
   const approve = node.type === 'approve';
   const actions = (node.actions ?? {}) as NonNullable<
     HandlingNode['actions']
@@ -352,11 +353,12 @@ function CcSettings({
   node,
   env,
   roleTitle,
-}: Pick<ReadOnlyNodePanelProps, 'env' | 'roleTitle'> & {
+  fieldTitle,
+}: Pick<ReadOnlyNodePanelProps, 'env' | 'roleTitle' | 'fieldTitle'> & {
   readonly node: Extract<FlowNode, { type: 'cc' }>;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const flowDescribers = useFlowDescribers();
+  const flowDescribers = useFlowDescribers(fieldTitle);
   const others = node.to.filter((to) => to.type !== 'applicant');
   const applicant = node.to.some((to) => to.type === 'applicant');
   return (
@@ -560,9 +562,15 @@ export function ReadOnlyNodePanel({
           flow={flow}
           env={env}
           roleTitle={roleTitle}
+          fieldTitle={fieldTitle}
         />
       ) : node.type === 'cc' ? (
-        <CcSettings node={node} env={env} roleTitle={roleTitle} />
+        <CcSettings
+          node={node}
+          env={env}
+          roleTitle={roleTitle}
+          fieldTitle={fieldTitle}
+        />
       ) : (
         <BranchSettings node={node} text={text} />
       )}

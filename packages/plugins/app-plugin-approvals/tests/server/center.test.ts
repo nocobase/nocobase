@@ -1262,6 +1262,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
           'approvalFlows.documents/manage',
         ])
       : undefined;
+  const given: Record<string, readonly string[]> = {
+    'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
+    'run-view': ['approvalFlows.documents/view'],
+    'run-manage': ['approvalFlows.documents/manage'],
+    extension: [],
+  };
   const release = app.container
     .resolve(authenticationToken)
     .addCredentialResolver(async (headers) =>
@@ -1271,15 +1277,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
             id: headers.get('x-test-agent')!,
             userId: manager.id,
             scheme: 'runToken',
-            actions: async () =>
-              new Set(
-                headers.get('x-test-agent') === 'extension'
-                  ? []
-                  : [
-                      'approvalFlows.documents/view',
-                      'approvalFlows.documents/manage',
-                    ],
-              ),
+            actions: async () => new Set(given[headers.get('x-test-agent')!]),
           }
         : undefined,
     );
@@ -1296,6 +1294,16 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
+    const people = (agent: string) =>
+      testApp.request('/approvalFlows/people?q=stafftest', {
+        headers: { 'x-test-agent': agent },
+      });
+    expect(await data(await people('run-1'))).toEqual([
+      expect.objectContaining({ id: staff.id, username: 'stafftest' }),
+    ]);
+    for (const agent of ['run-view', 'run-manage'])
+      expect((await people(agent)).status).toBe(403);
   } finally {
     release();
   }
@@ -1601,7 +1609,7 @@ test('every approval center route is declared in the API document', async ({
       "approvals:documents:terminate": "approvalFlows.documents/manage",
       "approvals:get": "approvalFlows.flows/view",
       "approvals:list": "approvalFlows.flows/view",
-      "approvals:people:list": "approvalFlows.flows/configure",
+      "approvals:people:list": undefined,
       "approvals:settings:update": "approvalFlows.flows/manage",
       "approvals:versions:delete": "approvalFlows.flows/delete",
       "approvals:versions:enable": "approvalFlows.flows/manage",
@@ -1610,6 +1618,13 @@ test('every approval center route is declared in the API document', async ({
       "approvals:versions:list": "approvalFlows.flows/view",
     }
   `);
+  expect(
+    commands.find((command) => command.id === 'approvals:people:list')
+      ?.requiresAny,
+  ).toEqual([
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
     /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,

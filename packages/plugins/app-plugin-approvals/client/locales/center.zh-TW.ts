@@ -168,6 +168,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     unread: '標為未讀',
     branch: '進入條件分支',
     emptyBranch: '略過空分支',
+    resolve: '已確定處理人',
   },
   steps: {
     label: '進度',

@@ -16,6 +16,10 @@ const adminZhTW: LocaleResource<typeof admin> = {
     enabled: '已啟用',
     disabled: '已停用',
   },
+  home: {
+    denied: '沒有可檢視的內容',
+    deniedHint: '請聯絡管理員授予「檢視簽核流程」或「檢視所有簽核」權限。',
+  },
   list: {
     open: '開啟',
     denied: '沒有檢視簽核流程的權限',

@@ -1211,6 +1211,38 @@ export function settingsPageObject(
   };
 }
 
+/** The View of each object a settings page links; its own entry, other pages and reference-only objects have none. */
+function linkedViews(page: PermissionSettingsPage): readonly string[] {
+  return page.objects.slice(1).flatMap((object) => {
+    if (object.id.startsWith('page:') || page.unlinked?.includes(object.id))
+      return [];
+    const view = viewActionOf(object);
+    return view ? [view.id] : [];
+  });
+}
+
+/**
+ * Whether any one View fills a settings page: it links several objects, such as flows and documents in tabs of their
+ * own, and declares `defaults`. A page that links one object or declares no defaults needs each View it lists.
+ */
+export function settingsPageNeedsAny(page: PermissionSettingsPage): boolean {
+  return Boolean(page.defaults?.length) && linkedViews(page).length > 1;
+}
+
+/**
+ * The actions to offer on an open settings page that shows nothing yet, its `defaults` first; empty when it has
+ * something to show.
+ */
+export function settingsPageMissing(
+  page: PermissionSettingsPage,
+  grants: PermissionGrants,
+): readonly string[] {
+  const defaults = page.defaults ?? [];
+  if (!settingsPageNeedsAny(page)) return defaults.filter((id) => !grants[id]);
+  const actions = [...new Set([...defaults, ...linkedViews(page)])];
+  return actions.some((id) => grants[id]) ? [] : actions;
+}
+
 // Pages and the actions used on them
 
 /** The actions of the objects a menu lists, primary ones or else related ones, for its "x / y operations". */
@@ -1391,8 +1423,12 @@ export function permissionChanges(
       })),
     ),
   ];
+  // An action listed in two places is still one grant, so it is one change, counted where it is listed first.
+  const seenActionIds = new Set<string>();
   for (const { tab, owner, object } of owners)
     for (const action of object.actions) {
+      if (seenActionIds.has(action.id)) continue;
+      seenActionIds.add(action.id);
       const old = before.grants[action.id];
       const next = after.grants[action.id];
       const kind = next

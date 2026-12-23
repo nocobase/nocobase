@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import {
+  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
+} from '@nocobase/app-client/plugins';
 import { answerApi } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -543,6 +547,69 @@ it('lays out what a member may do as the role editor does, reading each part onc
     'delete → deny',
   ]);
   expect(state.writes).toEqual([]);
+});
+
+it('counts a settings action two pages list once', async () => {
+  const user = userEvent.setup();
+  const settingsPage = (name: string) => ({
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    name,
+    path: `/${name}`,
+    auth: 'required' as const,
+    authz: { resource: { type: 'page', id: name }, action: 'access' },
+    navigation: { title: 'navigation.home' },
+    componentLoader: async () => ({ default: () => null }),
+  });
+  const state = fixture({
+    catalog: {
+      ...catalog,
+      sections: [
+        ...catalog.sections,
+        {
+          name: 'settings',
+          title: 'Settings',
+          order: 1,
+          subsections: [
+            {
+              name: 'directory',
+              title: 'Directory',
+              resources: [
+                {
+                  type: 'resource',
+                  id: 'directory',
+                  surface: 'settings',
+                  pageLinks: ['people', 'teams'],
+                  title: 'Directory',
+                  actions: [{ name: 'view', title: 'View directory' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    batch: ({ resource }) =>
+      ['people', 'teams', 'directory'].includes(resource.id) ? permit : deny,
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+    namespaces: appNamespaces,
+    routes: [
+      defineSystemSettingsRoutes([
+        settingsPage('people'),
+        settingsPage('teams'),
+      ]),
+    ],
+  });
+  await user.click(await screen.findByRole('button', { name: /Alice/ }));
+  await screen.findByRole('region', { name: words.summary });
+  // Two pages and the one action both list.
+  expect(
+    document.querySelector(
+      '[data-slot=permission-check-summary-tab][data-tab=settings]',
+    ),
+  ).toHaveTextContent(`3 ${words.allowedCount}`);
 });
 
 it('checks one operation step by step, linking the rules that take part', async () => {

@@ -29,7 +29,9 @@ import {
   useMailDiscardConfirm,
   useMailLeaveGuard,
 } from '../../hooks/use-mail-discard-confirm.js';
+import { mailProviderPresetName } from '../../lib/mail-provider-label.js';
 import { cn } from '../../lib/utils.js';
+import { MAIL_PROVIDER_PRESETS } from '../../../shared/provider-presets.js';
 import {
   mailErrorMessage,
   type MailSettingsProviderType,
@@ -37,10 +39,12 @@ import {
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useProviderTitle, useSavedToast } from './hooks.js';
-import type { MailSettingsProvider } from './model.js';
+import { OUTLOOK_NOTE, type MailSettingsProvider } from './model.js';
 import { FormField } from './form-field.js';
 import {
+  choosePreset,
   createProviderInput,
+  CUSTOM_PRESET,
   defaultProviderTitle,
   keepsEmptied,
   PROVIDER_TEXT_MAX_LENGTH,
@@ -59,6 +63,7 @@ export function ProviderFormDialog({
   provider,
   types,
   names,
+  keys,
   revision,
   callbackUrl,
   onClose,
@@ -70,6 +75,8 @@ export function ProviderFormDialog({
   readonly types: readonly MailSettingsProviderType[];
   /** The names of every other Provider, which this one cannot take. */
   readonly names: readonly string[];
+  /** The configuration keys in use. */
+  readonly keys: readonly string[];
   readonly revision: string;
   readonly callbackUrl: string;
   readonly onClose: () => void;
@@ -84,8 +91,15 @@ export function ProviderFormDialog({
   const formId = useId();
   const newTitle = (type: { readonly type: string; readonly label?: string }) =>
     defaultProviderTitle(typeTitle(type), names);
+  const presetTitle = (preset: string) =>
+    defaultProviderTitle(mailProviderPresetName(preset, t), names);
+  /** What a new Provider is first called: its preset's name or, without one, its type's. */
+  const suggestedTitle = (type: MailSettingsProviderType, preset: string) =>
+    type.type === 'imap-smtp' && preset !== CUSTOM_PRESET
+      ? presetTitle(preset)
+      : newTitle(type);
   const [form, setForm] = useState(() => {
-    const start = providerFormValues(provider, types, newTitle);
+    const start = providerFormValues(provider, types, newTitle, t);
     return { initial: start, values: start };
   });
   const { initial, values } = form;
@@ -140,7 +154,10 @@ export function ProviderFormDialog({
             ),
           )
         : await mail.createSettingsProvider(
-            createProviderInput(values, revision),
+            createProviderInput(values, revision, {
+              taken: [...keys, ...names],
+              presetTitle: (preset) => mailProviderPresetName(preset, t),
+            }),
           );
       showSaved(
         t('pages.settings.providers.saved', {
@@ -152,11 +169,17 @@ export function ProviderFormDialog({
           keepsEmptied(
             initial,
             values,
-            providerFormValues(change, types, newTitle),
+            providerFormValues(change, types, newTitle, t),
           ),
       );
       onSaved();
     } catch (cause) {
+      // Another Provider took this key or name meanwhile, which only the newest configuration tells.
+      if (
+        cause instanceof ApiClientError &&
+        cause.reason === 'MAIL_PROVIDER_NAME_TAKEN'
+      )
+        onConflict();
       // Somebody else saved first: load theirs and keep the form, so saving again goes over the newest configuration.
       if (
         cause instanceof ApiClientError &&
@@ -182,7 +205,10 @@ export function ProviderFormDialog({
   };
 
   const text = (
-    key: Exclude<keyof ProviderFormValues, 'imap' | 'smtp' | 'verify' | 'type'>,
+    key: Exclude<
+      keyof ProviderFormValues,
+      'imap' | 'smtp' | 'verify' | 'type' | 'preset'
+    >,
     title: string,
     options: {
       readonly required?: boolean;
@@ -218,6 +244,20 @@ export function ProviderFormDialog({
       />
     </FormField>
   );
+
+  /** A name nobody typed follows the type and the preset. */
+  const retitled = (
+    nextType: string,
+    nextPreset: string,
+  ): Partial<ProviderFormValues> => {
+    const previous = types.find((item) => item.type === values.type);
+    const next = types.find((item) => item.type === nextType);
+    return previous &&
+      next &&
+      values.title === suggestedTitle(previous, values.preset)
+      ? { title: suggestedTitle(next, nextPreset) }
+      : {};
+  };
 
   const close = () => {
     if (!saving) discard.confirm(onClose);
@@ -273,17 +313,7 @@ export function ProviderFormDialog({
                   aria-labelledby={`${formId}-type`}
                   disabled={Boolean(provider)}
                   onValueChange={(type) => {
-                    const next = types.find((item) => item.type === type)!;
-                    const previous = types.find(
-                      (item) => item.type === values.type,
-                    );
-                    set({
-                      type,
-                      // A name nobody typed follows the type.
-                      ...(previous && values.title === newTitle(previous)
-                        ? { title: newTitle(next) }
-                        : {}),
-                    });
+                    set({ type, ...retitled(type, values.preset) });
                     setSubmitted(false);
                   }}
                   options={types.map((item) => ({
@@ -306,6 +336,19 @@ export function ProviderFormDialog({
                 { required: true },
               )}
             </div>
+            {!provider && values.type === 'imap-smtp' ? (
+              <PresetField
+                id={`${formId}-preset`}
+                onChange={(preset) => {
+                  set({
+                    ...choosePreset(values, preset),
+                    ...retitled(values.type, preset),
+                  });
+                  setSubmitted(false);
+                }}
+                value={values.preset}
+              />
+            ) : null}
             {oauth ? (
               <>
                 {text('clientId', label('clientId', 'Client ID'), {
@@ -504,6 +547,59 @@ const DEFAULT_PORTS = {
   imap: { tls: '993', starttls: '143' },
   smtp: { tls: '465', starttls: '587' },
 } as const;
+
+/** The common mail services to start from, and below them what the chosen one needs from its members. */
+function PresetField({
+  id,
+  value,
+  onChange,
+}: {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (preset: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <Field>
+      <FieldLabel id={id}>
+        {t('pages.settings.form.preset', { defaultValue: 'Preset' })}
+      </FieldLabel>
+      <MailSelect
+        aria-describedby={`${id}-hint`}
+        aria-labelledby={id}
+        onValueChange={onChange}
+        options={[
+          ...MAIL_PROVIDER_PRESETS.map(({ key }) => ({
+            value: key as string,
+            label: mailProviderPresetName(key, t),
+          })),
+          {
+            value: CUSTOM_PRESET,
+            label: t('pages.settings.form.presetCustom', {
+              defaultValue: 'Custom',
+            }),
+          },
+        ]}
+        value={value}
+      />
+      <div
+        className='grid gap-1 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'
+        id={`${id}-hint`}
+        role='note'
+      >
+        <p className='text-foreground'>
+          {t(`pages.settings.form.presetHints.${value}`, { defaultValue: '' })}
+        </p>
+        {/* Only somebody filling in the servers may be about to enter Outlook.com's. */}
+        {value === CUSTOM_PRESET ? (
+          <p>
+            {t('pages.settings.outlookNote', { defaultValue: OUTLOOK_NOTE })}
+          </p>
+        ) : null}
+      </div>
+    </Field>
+  );
+}
 
 /** One server's host, port and encryption; a default port follows the encryption. */
 function ServerFields({

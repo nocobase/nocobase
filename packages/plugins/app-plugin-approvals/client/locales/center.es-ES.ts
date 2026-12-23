@@ -180,6 +180,7 @@ const centerEsES: LocaleResource<typeof center> = {
     unread: 'marcó como no leída',
     branch: 'entró en una rama',
     emptyBranch: 'omitió una rama vacía',
+    resolve: 'encargados determinados',
   },
   steps: {
     label: 'Progreso',

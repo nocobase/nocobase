@@ -456,6 +456,14 @@ const jaJP: LocaleResource<typeof enUS> = {
         '先に、このメールプロバイダーの設定を管理者に依頼してください',
       emailAddress: 'メールアドレス',
       username: 'ユーザー名（任意）',
+      passwordHints: {
+        appPassword:
+          'アカウントのパスワードではなく、アプリパスワードを入力してください。',
+        authorizationCode:
+          'サインイン用のパスワードではなく、認証コードまたはクライアント専用パスワードを入力してください。',
+        generic:
+          '2段階認証やセキュリティ保護されたサインインを有効にしている場合は、アプリパスワードまたは認証コードを入力してください。',
+      },
       usernameDescription:
         '通常はメールアドレスです。空欄の場合は、入力したメールアドレスを使います。',
       password: 'パスワード',

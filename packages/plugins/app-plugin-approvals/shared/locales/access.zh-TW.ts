@@ -37,6 +37,8 @@ const accessZhTW: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: '管理簽核',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: '按人交接簽核任務' },
         },
       },
     },
