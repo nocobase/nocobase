@@ -8,12 +8,14 @@ import {
 } from '@nocobase/app-plugin-users/server';
 import type { DatabaseConnection } from '@nocobase/db';
 import {
-  fromSubject,
   leadersParams,
   membersParams,
-  peopleTitle,
   subjectLeadersParams,
   superiorsParams,
+} from '../../shared/people-params.js';
+import {
+  fromSubject,
+  peopleTitle,
   type SubjectDepartment,
 } from '../../shared/people.js';
 import type { DepartmentQueryService, DepartmentSummary } from '../tokens.js';

@@ -9,6 +9,7 @@ import {
 import { cn } from 'cn';
 import {
   Component,
+  Suspense,
   useId,
   useMemo,
   useRef,
@@ -28,6 +29,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import { USERS_NAMESPACE } from '../namespace.js';
 import {
   UsersClient,
@@ -486,19 +488,23 @@ export function UserScopePicker({
                       }
                     >
                       <AlwaysMultipleContext.Provider value={alwaysMultiple}>
-                        <Editor
-                          scene={scene}
-                          value={condition.params}
-                          label={label}
-                          disabled={disabled}
-                          {...(errors.has(index)
-                            ? {
-                                error: errors.get(index),
-                                errorId: `${idBase}-${index}-error`,
-                              }
-                            : {})}
-                          onChange={(params) => replace(index, params)}
-                        />
+                        <Suspense
+                          fallback={<Skeleton className='h-9 w-full' />}
+                        >
+                          <Editor
+                            scene={scene}
+                            value={condition.params}
+                            label={label}
+                            disabled={disabled}
+                            {...(errors.has(index)
+                              ? {
+                                  error: errors.get(index),
+                                  errorId: `${idBase}-${index}-error`,
+                                }
+                              : {})}
+                            onChange={(params) => replace(index, params)}
+                          />
+                        </Suspense>
                       </AlwaysMultipleContext.Provider>
                     </EditorBoundary>
                   )}

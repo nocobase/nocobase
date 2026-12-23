@@ -151,6 +151,7 @@ export interface UserScopeTypeDefinition<TParams = unknown> {
    * condition, so the picker marks it and previews nothing until it is completed or removed.
    */
   readonly isComplete?: (params: TParams) => boolean;
+  /** Give a `lazy()` component to keep the editor out of the application's first download; the picker waits for it. */
   readonly Editor: ComponentType<UserScopeParamsEditorProps<TParams>>;
 }
 

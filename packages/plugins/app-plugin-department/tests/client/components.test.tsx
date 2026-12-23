@@ -1362,7 +1362,7 @@ it('edits people relative to a person: which department, what a vacant one does,
   );
   const card = (name: string) => within(screen.getByRole('listitem', { name }));
   const leaders = card('1. Department leaders');
-  const level = leaders.getByRole('combobox', {
+  const level = await leaders.findByRole('combobox', {
     name: 'Department of the applicant',
   });
   // A saved level beyond the ones offered by name is shown as a number, and can be changed to another.
