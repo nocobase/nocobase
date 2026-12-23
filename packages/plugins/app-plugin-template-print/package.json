@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-template-print",
   "displayName": "Template Print",
   "description": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "nocobase": {
     "pluginPolicy": "preinstall-and-enable",
     "title": {

@@ -1,5 +1,11 @@
 # @nocobase/document-extractor
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+
 ## 3.0.0-beta.2
 
 ### Patch Changes

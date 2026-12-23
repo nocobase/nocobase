@@ -1,5 +1,33 @@
 # @nocobase/app-plugin-authentication
 
+## 3.0.0-beta.4
+
+### Minor Changes
+
+- f04a12b: Add, edit, test, enable and delete authenticators through `/api/authentication/settings/authenticators`, and turn username sign-in, command line sign-in and API keys on or off, change or restore them from their rows on the Authentication settings page. The page shows which configuration turns each sign-in method on, and tells a method that is off or could not be used from one that is not configured. A change that could cut people off from their accounts asks first, and an authenticator something else uses is not deleted. The sign-in page shows enabled authenticators without code changes through `useAuthenticatorSignInButtons()` and `useAuthenticatorSignInMethods()`, and authenticator types can add panels to the account security page. An authenticator can also manage which accounts it links to people. To adopt the hooks in an existing application, follow the authenticators section of the `nocobase-app-upgrade` Skill.
+
+### Patch Changes
+
+- 0059b6b: The Account and security page shows linked accounts, two-factor authentication and passkeys above the signed-in devices. A provider an authenticator configures is listed there under its sign-in page name, in the person's language, with the icon its type registers. `GET /api/authentication/providers` returns them as the optional `label` and `authenticatorType`; `name` is unchanged.
+- c599f41: The prompts of the single sign-on and social sign-in guides configure `auth.authenticators` instead of `genericOAuth()` and `socialProviders`, and no longer ask for `signInButtons` or an account linking setting, which authenticators make unnecessary. For Feishu, DingTalk and WeCom, which do not follow the OIDC standard, the prompt contains an authenticator type to register in the application. The Skill describes how an application provides a type of its own.
+- 021b633: Export `useSessionIdentity()` from the client entry: who is signed in as `user id:session id`, or `null` while nobody is or outside `AuthenticationProvider`, so a plugin can follow sign-in and sign-out without requiring the provider.
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [f04a12b]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+
 ## 3.0.0-beta.3
 
 ### Minor Changes

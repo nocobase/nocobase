@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-department",
   "displayName": "Departments",
   "description": "Provide shared department directory services and extension points",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
