@@ -48,8 +48,9 @@ export interface SchedulerConfig {
    */
   readonly maxOccurrencesPerSchedule?: number;
   /**
-   * Whether a full start archives the Schedules no loaded plugin registers any more. Defaults to `true`; turn it off
-   * when instances of one application run different plugin sets.
+   * At startup, archive schedules that no loaded plugin registers and remove obsolete Scheduler 1.x rules.
+   * Defaults to `true`. Disable it when instances run different plugin sets or to keep 1.x rules during a rolling
+   * upgrade. Once all instances run 3.x with the same plugins, re-enable it and restart.
    */
   readonly autoPrune?: boolean;
 }
@@ -85,7 +86,7 @@ export const SCHEDULER_ENVIRONMENT: Readonly<
   ),
   SCHEDULER_AUTO_PRUNE: envBoolean('autoPrune', {
     description:
-      'Whether a full start archives schedules that no loaded plugin registers.',
+      'Archive schedules that no loaded plugin registers and remove obsolete Scheduler 1.x rules at startup.',
   }),
 };
 
@@ -147,7 +148,7 @@ export function defineSchedulerConfig(): AppConfigFactory<SchedulerConfig> {
       autoPrune: {
         secret: false,
         description:
-          'Archive schedules that no loaded plugin registers when the application starts.',
+          'Archive schedules that no loaded plugin registers and remove obsolete Scheduler 1.x rules at startup.',
       },
     },
     env: SCHEDULER_ENVIRONMENT,

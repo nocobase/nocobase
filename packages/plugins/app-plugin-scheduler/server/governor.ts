@@ -545,8 +545,16 @@ export class SchedulerGovernor implements ScheduleGovernor {
       context &&
       scope === SCHEDULER_SCOPE &&
       this.options.autoPrune?.() !== false
-    )
-      await this.removeLegacyRules(context);
+    ) {
+      try {
+        await this.removeLegacyRules(context);
+      } catch (error) {
+        this.options.logger?.warn(
+          { error, scope },
+          'Could not clean up legacy Scheduler rules. Cleanup will retry on the next startup.',
+        );
+      }
+    }
 
     // The executor calls this while it sets up, so its rules can only be removed once that finishes: removeJob()
     // waits for the setup in progress. Awaiting it here would wait for itself.

@@ -131,6 +131,43 @@ describe('Scheduler upgrades', () => {
     expect(await occurrences(db.database)).toEqual(history);
   });
 
+  it('warns without blocking startup when removal fails and retries on the next startup', async () => {
+    const logger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    };
+    const error = new Error('Backend unavailable');
+    const jobName = 'a'.repeat(64);
+    const context = {
+      hasHandler: () => false,
+      listRules: async () => [
+        { jobName, payload: legacy, options: { every: 60000 } },
+      ],
+      removeRule: vi
+        .fn()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce(true),
+    };
+    const first = await instance({ logger });
+    await first.governor.onScopeReady(scope, [], context);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      { error, scope },
+      expect.stringContaining('legacy Scheduler rules'),
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+
+    const next = await instance({ logger });
+    await next.governor.onScopeReady(scope, [], context);
+    expect(context.removeRule.mock.calls).toEqual([[jobName], [jobName]]);
+    expect(logger.info).toHaveBeenCalledWith(
+      { scope, removed: [jobName] },
+      'Removed legacy Scheduler rules',
+    );
+  });
+
   it('scans all pages before deletion and skips unrelated scopes, partial signatures and rolling upgrades', async () => {
     let autoPrune = false;
     const { governor } = await instance({ autoPrune: () => autoPrune });

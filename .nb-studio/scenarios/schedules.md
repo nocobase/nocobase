@@ -10,6 +10,11 @@ function: Schedules
     "expected": "With automatic pruning enabled, the logs list the obsolete rules removed at startup and show no missing-handler errors for them, even when their scheduled time has passed."
   },
   {
+    "key": "schedules.upgrade-cleanup-failure",
+    "title": "An administrator starts the application when obsolete schedules cannot be removed",
+    "expected": "The application starts with a cleanup warning and the administrator can open Schedules."
+  },
+  {
     "key": "schedules.maintenance",
     "title": "An administrator checks built-in maintenance tasks in the current language",
     "expected": "API key maintenance and submission receipt cleanup have translated titles and descriptions and offer neither Pause nor Run now. Internal runner and indexing polls are absent.",
