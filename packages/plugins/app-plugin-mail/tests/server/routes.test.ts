@@ -1487,18 +1487,27 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const listMessages = vi.fn<MailService['listMessages']>(async () => ({
       items: [],
     }));
+    const listConversations = vi.fn<MailService['listConversations']>(
+      async () => ({ items: [] }),
+    );
     const listConversationMessages = vi.fn<
       MailService['listConversationMessages']
     >(async () => ({ items: [] }));
     const router = await createRouter(
       true,
-      service({ listFolders, listMessages, listConversationMessages }),
+      service({
+        listFolders,
+        listMessages,
+        listConversations,
+        listConversationMessages,
+      }),
     );
 
     await router.request('/api/me/mail/accounts/account-1/folders');
-    await router.request(
-      '/api/mail/messages?accountId=account-1&folderId=inbox&labelId=label-1&conversationId=thread-1&unread=true&pageToken=token-1&pageSize=25',
-    );
+    const filters =
+      '?accountId=account-1&folderId=inbox&labelId=label-1&conversationId=thread-1&unread=true&starred=false&pageToken=token-1&pageSize=25&q=term&participant=a%40example.com';
+    await router.request('/api/mail/messages' + filters);
+    await router.request('/api/mail/conversations' + filters);
     await router.request(
       '/api/mail/accounts/account-1/conversations/thread-1/messages?pageToken=25&pageSize=25',
     );
@@ -1507,21 +1516,24 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       expect.objectContaining({ actorId: 'user-1' }),
       'account-1',
     );
-    expect(listMessages).toHaveBeenCalledWith(
-      expect.objectContaining({ actorId: 'user-1' }),
-      {
-        accountIds: ['account-1'],
-        folderIds: ['inbox'],
-        labelIds: ['label-1'],
-        conversationId: 'thread-1',
-        query: undefined,
-        cursor: 'token-1',
-        withTotal: true,
-        limit: 25,
-        unread: true,
-        starred: undefined,
-      },
-    );
+    for (const list of [listMessages, listConversations]) {
+      expect(list).toHaveBeenCalledWith(
+        expect.objectContaining({ actorId: 'user-1' }),
+        {
+          accountIds: ['account-1'],
+          folderIds: ['inbox'],
+          labelIds: ['label-1'],
+          conversationId: 'thread-1',
+          query: 'term',
+          participant: 'a@example.com',
+          cursor: 'token-1',
+          withTotal: true,
+          limit: 25,
+          unread: true,
+          starred: false,
+        },
+      );
+    }
     expect(listConversationMessages).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'user-1' }),
       'account-1',
