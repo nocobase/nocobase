@@ -411,6 +411,61 @@ it.each([
   expect(await screen.findByRole('heading', { name: 'Sales' })).toBeVisible();
 });
 
+it.each(['create', 'discard'])(
+  'keeps what is typed at the New role address while the list still loads, then follows %s',
+  async (way) => {
+    const user = userEvent.setup();
+    const answer = api([{ key: 'sales', title: 'Sales', grants: [] }]);
+    let release = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await mount('/settings/roles/create', (async (
+      request: Parameters<typeof answer>[0],
+    ) => {
+      if (
+        request.path === 'authorization/permissionSets' &&
+        request.method === 'GET'
+      )
+        await loaded;
+      return answer(request);
+    }) as never);
+    const create = within(
+      await screen.findByRole('dialog', { name: words.newRole }),
+    );
+    const name = create.getByLabelText(/Role name/);
+    await user.type(name, 'Staff');
+    release();
+    // The list opens its first role by itself; that is not the person leaving the dialog.
+    await screen.findByRole('link', { name: /Sales/, hidden: true });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(name).toHaveValue('Staff');
+    if (way === 'create') {
+      await user.type(
+        create.getByLabelText(new RegExp(`^${words.key}`)),
+        'staff',
+      );
+      await user.click(
+        create.getByRole('button', { name: words.createRoleAction }),
+      );
+    } else {
+      await user.click(create.getByRole('button', { name: words.cancel }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: words.discardChanges,
+        }),
+      );
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await screen.findByRole('heading', {
+        name: way === 'create' ? 'Staff' : 'Sales',
+      }),
+    ).toBeVisible();
+  },
+);
+
 it('creates, copies and deletes roles from the list while targeting the chosen row', async () => {
   const user = userEvent.setup();
   const grants = [

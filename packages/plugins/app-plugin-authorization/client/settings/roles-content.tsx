@@ -89,12 +89,18 @@ export function useRoles(
   );
   const selected =
     matchPath(`${base}/:key/edit`, location.pathname)?.params.key ?? undefined;
-  // Only the bare list opens the first role; any other child route keeps its own content.
-  const atList = Boolean(matchPath(base || '/', location.pathname));
   const first = roles[0];
   const canUpdate = useRolePermission('edit');
   const canDelete = useRolePermission('delete');
   const [action, setAction] = useState<RoleAction>();
+  // The visit that is being left for a role just created.
+  const [leaving, setLeaving] = useState<string>();
+  // Only the bare list opens the first role; any other child route keeps its own content. An open dialog holds it back,
+  // since moving on would ask to discard what is typed, and so does a new role that is about to open instead.
+  const atList =
+    !action &&
+    leaving !== location.key &&
+    Boolean(matchPath(base || '/', location.pathname));
   const [editorLocked, setEditorLocked] = useState(false);
   // The New role address opens the same dialog as the list's New role button, over the list.
   const openCreate = useCallback(() => {
@@ -141,6 +147,7 @@ export function useRoles(
       });
     } else if (result) {
       setSearch('');
+      setLeaving(location.key);
       await navigate(`${base}/${encodeURIComponent(result.key)}/edit`);
     } else if (action?.kind === 'delete' && selected === action.role.key) {
       request.replaceData({
