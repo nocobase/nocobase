@@ -46,7 +46,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function fixture() {
+async function fixture({ chat = true } = {}) {
   let detail = {
     id: 'c1',
     lastSeq: 5,
@@ -78,12 +78,16 @@ async function fixture() {
   let controller!: ReturnType<typeof useChatController>;
   function Watch() {
     controller = useChatController();
+    return null;
+  }
+  function Realtime() {
     useChatRealtime(true);
     return null;
   }
   render(
     <ChatClientProvider>
-      <Watch />
+      <Realtime />
+      {chat ? <Watch /> : null}
     </ChatClientProvider>,
   );
   await act(async () => vi.advanceTimersByTimeAsync(0));
@@ -135,6 +139,23 @@ it.each(['before', 'after'])(
     expect(f.client.getQueryData<ConversationDetail>(f.key)?.seenSeq).toBe(5);
   },
 );
+
+it('keeps the cached queries current before any chat has opened', async () => {
+  const f = await fixture({ chat: false });
+  f.update(5);
+  f.seen(5);
+  await f.settle();
+  expect(f.client.getQueryData<ConversationDetail>(f.key)?.seenSeq).toBe(5);
+  expect(
+    f.client.getQueryData<ConversationDetail[]>(chatKeys.list({}))?.[0]
+      ?.seenSeq,
+  ).toBe(5);
+  expect(f.reads.list).toHaveBeenCalledTimes(1);
+
+  f.seen();
+  await f.settle();
+  expect(f.reads.list).toHaveBeenCalledTimes(2);
+});
 
 it('refreshes another tab’s exact detail without its links or usage', async () => {
   const f = await fixture();

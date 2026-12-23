@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -192,4 +192,29 @@ describe('useTranslation', () => {
     );
     expect(screen.getByTestId('plugin-fallback')).toHaveTextContent('Save');
   });
+});
+
+it('renders a missing key again once its fallback language has loaded', async () => {
+  const runtime = new I18nRuntime({
+    defaultLocale: 'en-US',
+    applicationNamespace: APP,
+    fallbackLoading: 'onDemand',
+  });
+  runtime.registerApplicationNamespace(APP, {
+    'en-US': () => Promise.resolve({ default: { title: 'App title' } }),
+    'zh-CN': () => Promise.resolve({ default: { save: '保存' } }),
+  });
+  await runtime.init('zh-CN');
+
+  render(
+    <I18nProvider runtime={runtime}>
+      <NamespaceScope ns={APP}>
+        <ScopedTitle />
+      </NamespaceScope>
+    </I18nProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByTestId('title')).toHaveTextContent('App title'),
+  );
 });
