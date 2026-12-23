@@ -1283,9 +1283,17 @@ export async function checkPersonFields(
   db: DatabaseConnection,
   model: FlowModel,
   values: JsonObject,
+  trusted?: JsonObject,
 ): Promise<void> {
   for (const { source } of Object.values(model.documentModel.properties)) {
     if (source?.target !== 'users') continue;
+    // Only snapshots supplied by the server are exempt. A hook can still replace one.
+    if (
+      trusted &&
+      Object.hasOwn(trusted, source.name) &&
+      isDeepStrictEqual(trusted[source.name], values[source.name])
+    )
+      continue;
     const raw = values[source.name];
     const ids = [
       ...new Set(

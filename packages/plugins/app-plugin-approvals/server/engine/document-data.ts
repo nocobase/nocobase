@@ -121,6 +121,7 @@ export class DocumentData {
     values: JsonObject,
     required: boolean,
     document?: DocumentRow,
+    trusted = false,
   ): Promise<DocumentRow> {
     document ??= await this.documentRow(db, documentId);
     const { edited } = await this.edits(
@@ -131,8 +132,9 @@ export class DocumentData {
       actorId,
       values,
       required,
+      trusted,
     );
-    await checkPersonFields(db, model, edited);
+    await checkPersonFields(db, model, edited, trusted ? values : undefined);
     return this.storeValues(
       db,
       document,

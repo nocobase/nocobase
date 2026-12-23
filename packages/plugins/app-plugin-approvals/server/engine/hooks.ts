@@ -221,6 +221,7 @@ export class EngineHooks {
     values: JsonObject,
     run?: RunRow,
     preview = false,
+    trusted = false,
   ): Promise<JsonObject> {
     const db = tx.handle as DatabaseConnection;
     const { model } = prepared;
@@ -235,6 +236,7 @@ export class EngineHooks {
       actor.id,
       values,
       true,
+      trusted,
     );
     const set = await this.intercept(tx, prepared, document, {
       key: null,
@@ -251,7 +253,7 @@ export class EngineHooks {
     });
     if (preview) return this.visibleSet(model, column, set);
     const after = { ...edited, ...set };
-    await checkPersonFields(db, model, after);
+    await checkPersonFields(db, model, after, trusted ? values : undefined);
     await this.ctx.data.storeValues(db, document, after);
     return fieldChanges(previous, edited, after);
   }

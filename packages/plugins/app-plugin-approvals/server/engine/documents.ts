@@ -3,10 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
 import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
 import type { FlowModel } from '../compiler/index.js';
-import {
-  bindAttachments,
-  type AttachmentRow,
-} from '../documents/attachments.js';
+import { type AttachmentRow } from '../documents/attachments.js';
 import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
 import {
   sameId,
@@ -254,15 +251,15 @@ export class Documents {
             now,
           );
           const document = created as DocumentRow;
-          const bound = pluginStart?.trustedValues
-            ? await bindAttachments(db, model, id, actor.id, values, true)
-            : values;
           if (input.submit) {
             const changes = await this.ctx.hooks.startValues(
               tx,
               prepared,
               document,
-              bound,
+              values,
+              undefined,
+              false,
+              pluginStart?.trustedValues,
             );
             await this.ctx.transitions.firing(
               id,
@@ -286,9 +283,10 @@ export class Documents {
               id,
               'start',
               actor.id,
-              bound,
+              values,
               false,
               document,
+              pluginStart?.trustedValues,
             );
             await this.ctx.data.updateTitle(
               db,

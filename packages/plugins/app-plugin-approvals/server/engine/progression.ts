@@ -86,7 +86,11 @@ export class Progression {
     }
     let changes: JsonObject | undefined;
     if (result.kind === 'complete' && result.save) {
-      const document = await this.ctx.transitions.documentOf(op);
+      // Submission and preceding edits can already have advanced updatedAt in this transaction.
+      const document = await this.ctx.data.documentRow(
+        op.db,
+        context.documentId,
+      );
       const { previous, edited } = await this.ctx.data.edits(
         op.db,
         op.model,
@@ -97,7 +101,7 @@ export class Progression {
         false,
         true,
       );
-      await checkPersonFields(op.db, op.model, edited);
+      await checkPersonFields(op.db, op.model, edited, result.save);
       changes = fieldChanges(previous, edited);
       await this.ctx.data.storeEdits(op, document, edited);
       context.values = edited;

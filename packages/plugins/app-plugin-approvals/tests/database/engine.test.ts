@@ -147,6 +147,16 @@ describe('engine', () => {
           save: { title: 'Updated' },
         },
       });
+    await expect(
+      kernel.resumeNode({
+        ...input,
+        result: {
+          kind: 'complete',
+          outcome: 'ok',
+          save: { total: 'not a number' },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     await expect(resume()).rejects.toThrow('rollback');
     expect((await h.nodeRuns(id))[0].status).toBe('active');
     expect(JSON.parse((await h.document(id)).data)).toMatchObject({
@@ -259,6 +269,7 @@ describe('engine', () => {
     const files = new Map(pkg.files);
     const model = JSON.parse(files.get('model.json')!);
     model.fields.push(
+      { name: 'owner', type: 'belongsTo', target: 'users' },
       {
         name: 'attachment',
         type: 'belongsTo',
@@ -275,6 +286,7 @@ describe('engine', () => {
     );
     files.set('model.json', JSON.stringify(model));
     const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.owner = { start: 'edit', fin: 'read' };
     permissions.fields.attachment = { start: 'edit', fin: 'read' };
     permissions.fields.vendor = { start: 'edit', fin: 'read' };
     files.set('permissions.json', JSON.stringify(permissions));
@@ -320,13 +332,21 @@ describe('engine', () => {
     });
     const source = await h.draft({ attachment });
     await h.submit(source);
+    const owner = { id: 'former', nickname: 'Former employee' };
     const vendor = { id: 1, name: 'Snapshot' };
     const input = {
       key: 'purchase',
       source: 'example',
       applicantId: USERS.lin,
       submit: true,
-      values: { title: 'B', total: 2, supplier: 'Acme', attachment, vendor },
+      values: {
+        title: 'B',
+        total: 2,
+        supplier: 'Acme',
+        attachment,
+        vendor,
+        owner,
+      },
     };
     const { documentId } = await h.engine.kernel.startDocument({
       ...input,
@@ -334,6 +354,7 @@ describe('engine', () => {
       trustedValues: true,
     });
     const copy = JSON.parse((await h.document(documentId)).data);
+    expect(copy.owner).toMatchObject(owner);
     expect(copy.vendor).toMatchObject(vendor);
     expect(copy.attachment.fileId).not.toBe(fileId);
     expect(
@@ -359,7 +380,11 @@ describe('engine', () => {
       async enter({ compiled }) {
         expect(compiled).toBe('CHECK');
         return immediate
-          ? { kind: 'complete', outcome: 'ok' }
+          ? {
+              kind: 'complete',
+              outcome: 'ok',
+              save: { title: 'Immediately confirmed' },
+            }
           : { kind: 'wait' };
       },
       async leave(_, reason) {
@@ -521,6 +546,9 @@ describe('engine', () => {
       }),
     ).rejects.toMatchObject({ code: 'NO_CURRENT_VERSION' });
     await h.submit(draft.documentId, USERS.gm);
+    expect((await h.document(draft.documentId)).title).toContain(
+      'Immediately confirmed',
+    );
     expect(await h.pending(draft.documentId)).toEqual({ fin: [USERS.mgr] });
     immediate = false;
     const direct = await kernel.startDocument({
