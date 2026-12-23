@@ -7,7 +7,7 @@ function: Departments and members
   {
     "key": "department-members.browse",
     "title": "A department manager browses the members of a department",
-    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows."
+    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line with its Head or Disabled badge."
   },
   {
     "key": "department-members.assignment-filter",
