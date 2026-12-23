@@ -602,7 +602,9 @@ describe('route sidebar', () => {
     const onSelect = vi.fn();
     let show: (state: 'hidden' | 'disabled' | 'ready') => void;
     function useAction() {
-      const [state, setState] = useState<'hidden' | 'disabled' | 'ready'>('hidden');
+      const [state, setState] = useState<'hidden' | 'disabled' | 'ready'>(
+        'hidden',
+      );
       useEffect(() => {
         show = setState;
       }, []);

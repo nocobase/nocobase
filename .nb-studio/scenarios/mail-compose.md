@@ -20,7 +20,7 @@ function: Mail drafts and sending
   {
     "key": "mail-compose.untouched",
     "title": "A user opens a new message without changing it",
-    "expected": "The composer, with or without a default signature, does not say Unsaved changes until the user edits the message."
+    "expected": "The composer, with or without a default signature, does not say Unsaved changes until the user edits the message, and closing it untouched leaves nothing in Drafts."
   },
   {
     "key": "mail-compose.missing-recipient",

@@ -30,6 +30,7 @@ import {
 } from '@nocobase/app-plugin-mail/client/components';
 import { MailWorkspaceComposer } from '../../client/components/mail-workspace-composer.js';
 import { MailComposer } from '../../client/components/mail-composer.js';
+import { readComposerRecovery } from '../../client/lib/mail-composer-state.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
 import {
   readPendingDeliveries,
@@ -336,6 +337,12 @@ describe('Mail composer completion through the actual hook', () => {
       expect(result.current.composerHasUnsavedChanges).toBe(true);
       subject('');
       expect(result.current.composerHasUnsavedChanges).toBe(false);
+
+      // Closed as it opened, it leaves neither a draft nor an offer to restore it.
+      act(() => result.current.closeComposer());
+      await act(async () => {});
+      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(readComposerRecovery('account-1')).toBeUndefined();
     },
   );
 

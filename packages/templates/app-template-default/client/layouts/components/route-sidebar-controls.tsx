@@ -253,7 +253,8 @@ function PrimaryButton({
         <SidebarMenuButton
           render={render}
           tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
-          className='justify-center bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-ring active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground group-data-[collapsible=icon]:justify-center'
+          // In the icon mode the padding centers the icon; centering would count the gap before the hidden label.
+          className='justify-center bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-ring active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground group-data-[collapsible=icon]:justify-start'
         >
           <LinkIcon icon={icon} />
           <span>{label}</span>

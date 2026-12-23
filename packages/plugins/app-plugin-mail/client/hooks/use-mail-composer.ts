@@ -614,7 +614,8 @@ export function useMailComposer({
   const closeComposer = (sent = false): void => {
     if (!sent && (sending || uploading)) return;
     endingRef.current = true;
-    if (!sent) saveInBackground();
+    // An untouched message, a default signature included, leaves no draft behind.
+    if (!sent && composerHasUnsavedChanges) saveInBackground();
     if (sent) clearComposerRecovery(composerAccountId);
     composerSessionRef.current += 1;
     setComposer(undefined);
@@ -1055,7 +1056,10 @@ export function useMailComposer({
   useEffect(() => {
     if (!composer || !composerAccountId || !currentComposerFingerprint) return;
     if (recoveryOffer) return;
-    if (!composerHasContent && !composer.draftMessageId) {
+    if (
+      !composer.draftMessageId &&
+      (!composerHasContent || !composerHasUnsavedChanges)
+    ) {
       clearComposerRecovery(composerAccountId);
       return;
     }
@@ -1076,6 +1080,7 @@ export function useMailComposer({
     composerAccountId,
     composer,
     composerHasContent,
+    composerHasUnsavedChanges,
     currentComposerFingerprint,
     draftSaveStatus,
     identityId,
