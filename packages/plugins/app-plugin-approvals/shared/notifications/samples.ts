@@ -14,6 +14,7 @@ const english: NoticeSample = {
 };
 
 const samples: Readonly<Record<string, NoticeSample>> = {
+  'en-US': english,
   'zh-CN': {
     approval: '请假',
     title: '搬家',

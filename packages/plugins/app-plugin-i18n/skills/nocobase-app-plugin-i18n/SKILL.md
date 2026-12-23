@@ -324,7 +324,7 @@ pnpm nocobase locales check      # a language declared on only one side
 pnpm test                         # if application text changed
 ```
 
-Run these from the application. Inside this monorepo the equivalents are `pnpm --filter <package> typecheck` and `pnpm --filter <app> exec nocobase locales check`. The root `pnpm i18n:check` is a different check: it reads every `locales/` directory under `packages/` and reports languages and keys a plugin or library is missing and English copied into another language.
+Run these from the application. Inside this monorepo the equivalents are `pnpm --filter <package> typecheck` and `pnpm --filter <app> exec nocobase locales check`. The root `pnpm i18n:check` is a different check: it reads every `locales/` directory and every object keyed by locale under `packages/` and reports languages and keys a plugin or library is missing and English copied into another language.
 
 Then switch language in the running application and confirm the new text follows. A string that does not change is still a literal somewhere.
 

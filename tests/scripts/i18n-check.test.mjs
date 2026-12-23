@@ -385,10 +385,167 @@ test('checks the name and description a plugin declares in its manifest', async 
   }
 });
 
+/** Checks a repository made of the given files, by path. */
+async function checkFiles(files, options) {
+  const repoRoot = await mkdtemp(path.join(os.tmpdir(), 'locale-check-'));
+  try {
+    for (const [name, content] of Object.entries({
+      'package.json': '{"type":"module"}',
+      ...files,
+    })) {
+      await mkdir(path.dirname(path.join(repoRoot, name)), { recursive: true });
+      await writeFile(path.join(repoRoot, name), content);
+    }
+    const { reports } = await i18nCheck({ repoRoot, ...options });
+    return reports.flatMap(({ directory, locale, missing, extra, invalid }) =>
+      [...missing.map((key) => `missing ${key}`), ...extra, ...invalid].map(
+        (problem) => `${directory} ${locale}: ${problem}`,
+      ),
+    );
+  } finally {
+    await rm(repoRoot, { recursive: true, force: true });
+  }
+}
+
+// One translated text per language, in its own script.
+const TRANSLATED = {
+  'zh-CN': '组织',
+  'zh-TW': '組織',
+  'ja-JP': '組織',
+  'es-ES': 'Organización',
+  'pt-BR': 'Organização',
+  'fr-FR': 'Entreprise',
+  'de-DE': 'Unternehmen',
+  'vi-VN': 'Tổ chức',
+  'id-ID': 'Organisasi',
+  'ko-KR': '조직',
+  'ru-RU': 'Организация',
+};
+
+test('reports a locale directory whose source language is missing', async () => {
+  const translations = (directory) =>
+    Object.fromEntries(
+      Object.entries(TRANSLATED).map(([locale, title]) => [
+        `${directory}/${locale}.ts`,
+        `export default { title: ${JSON.stringify(title)} };`,
+      ]),
+    );
+  const manifest = `export default { ${SUPPORTED_LOCALES.map((locale) => `'${locale}': () => import('./${locale}.js')`).join(', ')} };`;
+  for (const directory of [
+    'packages/plugins/demo/server/locales',
+    'packages/tools/create-plugin/template/server/locales',
+  ]) {
+    const files = {
+      ...translations(directory),
+      [`${directory}/index.ts`]: manifest,
+    };
+    assert.deepEqual(await checkFiles(files), [
+      `${directory} en-US: source locale file is missing`,
+    ]);
+    // Even without any language left, the manifest shows that there should be some.
+    assert.equal(
+      (await checkFiles({ [`${directory}/index.ts`]: manifest })).length,
+      SUPPORTED_LOCALES.length,
+    );
+  }
+});
+
+test('checks objects keyed by locale inside a source file like locale files', async () => {
+  const file = 'packages/plugins/demo/server/labels.ts';
+  const table = (entries, declare = 'const labels =') =>
+    `${declare} { ${Object.entries(entries)
+      .map(([locale, value]) => `'${locale}': ${value}`)
+      .join(', ')} };`;
+  const titles = Object.fromEntries(
+    Object.entries({ 'en-US': 'Organization', ...TRANSLATED }).map(
+      ([locale, title]) => [locale, `{ title: ${JSON.stringify(title)} }`],
+    ),
+  );
+  const without = (locale) => {
+    const { [locale]: _, ...rest } = titles;
+    return rest;
+  };
+  const check = (content, options) => checkFiles({ [file]: content }, options);
+
+  assert.deepEqual(await check(table(titles)), []);
+  assert.deepEqual(
+    await check(table({ ...titles, 'ko-KR': '{ title: "Organization" }' })),
+    [`${file}:1 ko-KR: title: English text "Organization"`],
+  );
+  assert.deepEqual(await check(table(without('ko-KR'))), [
+    `${file}:1 ko-KR: locale is missing`,
+  ]);
+  assert.deepEqual(await check(table(without('en-US'))), [
+    `${file}:1 en-US: source language is missing`,
+  ]);
+  assert.deepEqual(await check(table({ ...titles, 'fr-FR': '{}' })), [
+    `${file}:1 fr-FR: missing title`,
+  ]);
+  // The exception list applies here as well.
+  assert.deepEqual(
+    await check(table({ ...titles, 'fr-FR': '{ title: "Organization" }' }), {
+      kept: [
+        { reason: 'French.', locales: ['fr-FR'], texts: ['Organization'] },
+      ],
+    }),
+    [],
+  );
+  // Names are followed within the file and through relative imports; a library's calendar locales hold no text.
+  assert.deepEqual(
+    await checkFiles({
+      'packages/plugins/demo/server/ko.ts':
+        'const ko = { title: "Organization" }; export default ko;',
+      [file]: `import ko from './ko.js'; const en = { title: 'Organization' };
+${table({ ...titles, 'en-US': 'en', 'ko-KR': 'ko' })}`,
+    }),
+    [`${file}:2 ko-KR: title: English text "Organization"`],
+  );
+  assert.deepEqual(
+    await check(
+      `import { de } from 'calendar/locale'; ${table(
+        Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, 'de'])),
+      )}`,
+    ),
+    [],
+  );
+});
+
+test('reads the texts of functions in a locale table', async () => {
+  const file = 'packages/plugins/demo/server/summaries.ts';
+  const check = (french) =>
+    checkFiles({
+      [file]: `const summaries = { ${SUPPORTED_LOCALES.map((locale) => {
+        const text = locale === 'en-US' ? 'Move' : TRANSLATED[locale];
+        const own =
+          locale === 'fr-FR'
+            ? french
+            : `(name, mode) => \`${text} \${name}\${mode === 'end' ? '${locale === 'en-US' ? ' as manager' : text}' : ''}\``;
+        return `'${locale}': { move: ${own} }`;
+      }).join(', ')} };`,
+    });
+  // `mode === 'end'` compares a value and is no text.
+  assert.deepEqual(
+    await check(
+      "(name, mode) => `Déplacer ${name}${mode === 'end' ? ' et nommer' : ''}`",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await check(
+      "(name, mode) => `Déplacer ${name}${mode === 'end' ? ' as manager' : ''}`",
+    ),
+    [`${file}:1 fr-FR: move: English text " as manager"`],
+  );
+  assert.deepEqual(await check("() => 'Déplacer'"), [
+    `${file}:1 fr-FR: move: interpolation differs`,
+  ]);
+});
+
 // CI runs the script tests rather than `pnpm check`, so this is what keeps an incomplete translation from being merged.
 test('finds every language of this repository complete', async () => {
-  const { reports, unused, checked } = await i18nCheck();
+  const { reports, unused, checked, tables } = await i18nCheck();
   assert.ok(checked > 0);
+  assert.ok(tables > 0);
   assert.deepEqual(reports, []);
   assert.deepEqual(unused, []);
   const { scripts } = JSON.parse(

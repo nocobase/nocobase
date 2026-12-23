@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
 
 import { keptEnglish } from './i18n-kept-english.mjs';
+import { Expression, readLocaleTables } from './i18n-locale-tables.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRepoRoot = path.resolve(path.dirname(scriptPath), '..');
@@ -43,6 +44,7 @@ all twelve supported languages, and so must the name and description a plugin
 declares in its package.json. Example plugins provide ten, without Korean and
 Russian, and application templates keep their own language lists. Imported and
 spread resources are evaluated, including interpolation, markup and plurals.
+Objects keyed by locale inside other source files follow the same rules.
 
 Where twelve languages are required, English copied into another language is a
 problem too. Text that stays in English on purpose is listed with its reason in
@@ -77,13 +79,34 @@ export function flattenKeys(source, prefix = '') {
   return Object.keys(flattenValues(source, prefix));
 }
 
-/** Every directory holding a file for the source language, whatever the directory is called. */
-async function collectLocaleDirectories(directory, source, found = []) {
+const localeFile = /^[a-z]{2}-[A-Z]{2}\.ts$/u;
+
+/**
+ * Every directory with locale files, whatever it is called, and every other source file. The source language does not
+ * have to be there: a directory without it is reported rather than passed over.
+ */
+async function collectSources(
+  directory,
+  found = { directories: [], files: [] },
+) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(
     () => [],
   );
-  if (entries.some((entry) => entry.isFile() && entry.name === `${source}.ts`))
-    found.push(directory);
+  const names = entries
+    .filter((entry) => entry.isFile())
+    .map(({ name }) => name);
+  const isCatalogue =
+    names.some((name) => localeFile.test(name)) ||
+    (path.basename(directory) === 'locales' && names.includes('index.ts'));
+  if (isCatalogue) found.directories.push(directory);
+  for (const name of names)
+    if (
+      /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(name) &&
+      !/\.(?:test|spec|d)\./u.test(name) &&
+      // Locale files and their manifest are checked as a directory.
+      !(isCatalogue && (localeFile.test(name) || name === 'index.ts'))
+    )
+      found.files.push(path.join(directory, name));
   for (const entry of entries) {
     if (
       !entry.isDirectory() ||
@@ -91,11 +114,7 @@ async function collectLocaleDirectories(directory, source, found = []) {
       ['node_modules', 'dist', 'tests', 'skills'].includes(entry.name)
     )
       continue;
-    await collectLocaleDirectories(
-      path.join(directory, entry.name),
-      source,
-      found,
-    );
+    await collectSources(path.join(directory, entry.name), found);
   }
   return found;
 }
@@ -360,13 +379,7 @@ async function checkPluginNames(repoRoot, source, exceptions) {
     if (!entry.isDirectory() || !(await exists(manifest))) continue;
     const { nocobase } = JSON.parse(await readFile(manifest, 'utf8'));
     for (const locale of SUPPORTED_LOCALES) {
-      const report = {
-        directory: path.relative(repoRoot, manifest),
-        locale,
-        missing: [],
-        extra: [],
-        invalid: [],
-      };
+      const report = emptyReport(path.relative(repoRoot, manifest), locale);
       for (const field of ['title', 'description']) {
         const key = `nocobase.${field}`;
         const value = nocobase?.[field]?.[locale];
@@ -384,10 +397,117 @@ async function checkPluginNames(repoRoot, source, exceptions) {
           ),
         );
       }
-      if (report.missing.length || report.invalid.length) reports.push(report);
+      if (hasProblems(report)) reports.push(report);
     }
   }
   return reports;
+}
+
+const emptyReport = (directory, locale) => ({
+  directory,
+  locale,
+  missing: [],
+  extra: [],
+  invalid: [],
+});
+const hasProblems = ({ missing, extra, invalid }) =>
+  missing.length + extra.length + invalid.length > 0;
+
+/** The same resource with the variables of each expression in place of its text, for `compareResources`. */
+const withVariables = (resource) =>
+  Object.fromEntries(
+    Object.entries(resource).map(([key, value]) => [
+      key,
+      value instanceof Expression
+        ? ['expression', ...value.variables].map((name) => `{{${name}}}`).join()
+        : typeof value === 'object'
+          ? withVariables(value)
+          : value,
+    ]),
+  );
+
+/** Splits a resource into its plain messages and its expressions. */
+function splitExpressions(resource, prefix = '') {
+  const result = { messages: {}, expressions: {} };
+  for (const [key, value] of Object.entries(resource)) {
+    const name = prefix + key;
+    if (value instanceof Expression) result.expressions[name] = value.texts;
+    else if (typeof value === 'object') {
+      const nested = splitExpressions(value, `${name}.`);
+      Object.assign(result.messages, nested.messages);
+      Object.assign(result.expressions, nested.expressions);
+    } else result.messages[name] = value;
+  }
+  return result;
+}
+
+/** `findCopiedEnglish` for a locale table. Any English text of an expression counts, as languages order them freely. */
+function findCopiedInTable(source, translated, locale, exceptions) {
+  const english = splitExpressions(source);
+  const copy = splitExpressions(translated);
+  return [
+    ...findCopiedEnglish(english.messages, copy.messages, locale, exceptions),
+    ...Object.entries(copy.expressions).flatMap(([key, texts]) => {
+      const sources = english.expressions[key] ?? [];
+      return texts.flatMap((text) =>
+        findCopiedEnglish(
+          {
+            [key]:
+              sources.find((item) => comparable(item) === comparable(text)) ??
+              sources.join(' | '),
+          },
+          { [key]: text },
+          locale,
+          exceptions,
+        ),
+      );
+    }),
+  ];
+}
+
+/** Checks the objects keyed by locale that a source file holds. */
+function checkLocaleTables(file, relative, source, exceptions) {
+  const required = requiredLocales(relative);
+  const tables = readLocaleTables(file, SUPPORTED_LOCALES);
+  const reports = [];
+  for (const { line, resources } of tables) {
+    const name = `${relative}:${line}`;
+    const sourceResource = resources[source];
+    for (const locale of new Set([
+      source,
+      ...required,
+      ...Object.keys(resources),
+    ])) {
+      const report = emptyReport(name, locale);
+      if (!resources[locale])
+        report.invalid.push(
+          locale === source
+            ? 'source language is missing'
+            : 'locale is missing',
+        );
+      else if (sourceResource) {
+        Object.assign(
+          report,
+          compareResources(
+            withVariables(sourceResource),
+            withVariables(resources[locale]),
+            locale,
+          ),
+        );
+        if (required === SUPPORTED_LOCALES)
+          report.invalid.push(
+            ...findCopiedInTable(
+              sourceResource,
+              resources[locale],
+              locale,
+              exceptions,
+            ),
+          );
+      }
+      if (hasProblems(report)) reports.push(report);
+    }
+  }
+  return { tables: tables.length, reports };
 }
 
 export async function i18nCheck({
@@ -398,10 +518,20 @@ export async function i18nCheck({
 } = {}) {
   const exceptions = createExceptions(kept);
   const reports = await checkPluginNames(repoRoot, source, exceptions);
-  const directories = await collectLocaleDirectories(
+  const { directories, files: sourceFiles } = await collectSources(
     path.join(repoRoot, 'packages'),
-    source,
   );
+  let tables = 0;
+  for (const file of sourceFiles) {
+    const result = checkLocaleTables(
+      file,
+      path.relative(repoRoot, file).split(path.sep).join('/'),
+      source,
+      exceptions,
+    );
+    tables += result.tables;
+    reports.push(...result.reports);
+  }
   let checked = 0;
   for (const directory of directories) {
     const files = await readdir(directory);
@@ -413,30 +543,31 @@ export async function i18nCheck({
     const required = requiredLocales(relative);
     const languages = [
       ...new Set([
+        source,
         ...required,
         ...files
-          .filter((file) => /^[a-z]{2}-[A-Z]{2}\.ts$/u.test(file))
+          .filter((file) => localeFile.test(file))
           .map((file) => file.slice(0, -3)),
       ]),
     ];
-    const sourceResource = await resource(path.join(directory, `${source}.ts`));
+    const sourceResource = files.includes(`${source}.ts`)
+      ? await resource(path.join(directory, `${source}.ts`))
+      : undefined;
     const manifestPath = path.join(directory, 'index.ts');
     // Shared catalogues need no manifest; the client/server catalogues that compose them do.
     const needsManifest = /\/(client|server)\/locales$/u.test(relative);
     const hasManifest = await exists(manifestPath);
     const manifest = hasManifest ? await resource(manifestPath) : undefined;
     for (const locale of languages) {
-      const report = {
-        directory: relative,
-        locale,
-        missing: [],
-        extra: [],
-        invalid: [],
-      };
+      const report = emptyReport(relative, locale);
       if (!files.includes(`${locale}.ts`)) {
-        report.missing = flattenKeys(sourceResource);
-        report.invalid.push('locale file is missing');
-      } else {
+        report.missing = flattenKeys(sourceResource ?? {});
+        report.invalid.push(
+          locale === source
+            ? 'source locale file is missing'
+            : 'locale file is missing',
+        );
+      } else if (sourceResource) {
         const translation = await resource(
           path.join(directory, `${locale}.ts`),
         );
@@ -465,11 +596,10 @@ export async function i18nCheck({
       }
       if (needsManifest && !hasManifest)
         report.invalid.push('locale manifest is missing');
-      if (report.missing.length || report.extra.length || report.invalid.length)
-        reports.push(report);
+      if (hasProblems(report)) reports.push(report);
     }
   }
-  return { reports, strict, checked, unused: exceptions.unused() };
+  return { reports, strict, checked, tables, unused: exceptions.unused() };
 }
 
 async function main() {
@@ -479,7 +609,7 @@ async function main() {
       console.log(help);
       return;
     }
-    const { reports, checked, unused } = await i18nCheck(options);
+    const { reports, checked, tables, unused } = await i18nCheck(options);
     for (const report of reports) {
       console.log(`\n${report.directory} — ${report.locale}`);
       for (const key of report.missing) console.log(`  missing: ${key}`);
@@ -492,7 +622,7 @@ async function main() {
       for (const text of unused) console.log(`  no longer needed: ${text}`);
     }
     console.log(
-      `\nChecked ${checked} locale directories: ${reports.length} incomplete locale(s).`,
+      `\nChecked ${checked} locale directories and ${tables} locale tables: ${reports.length} incomplete locale(s).`,
     );
     if (options.strict && (reports.length || unused.length))
       process.exitCode = 1;

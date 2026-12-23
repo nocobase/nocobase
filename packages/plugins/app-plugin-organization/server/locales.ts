@@ -22,6 +22,7 @@ const englishSummaries = {
 export type OrganizationSummaries = typeof englishSummaries;
 
 const summaries: Readonly<Record<string, OrganizationSummaries>> = {
+  'en-US': englishSummaries,
   'zh-CN': {
     createDepartment: (name) => `新建部门「${name}」`,
     renameDepartment: (name) => `将部门改名为「${name}」`,
