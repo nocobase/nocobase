@@ -196,17 +196,11 @@ function ActionTop({
           sidebarRoute.packageName,
         )}
         icon={resolveMenuIcon(action.icon, menuIcons) ?? Plus}
-        // On the element itself: the button's tooltip keeps a `disabled` given to the button for its own use.
-        render={
-          <button
-            type='button'
-            disabled={state.disabled}
-            onClick={() => {
-              if (isMobile) setOpenMobile(false);
-              state.onSelect();
-            }}
-          />
-        }
+        disabled={state.disabled}
+        onSelect={() => {
+          if (isMobile) setOpenMobile(false);
+          state.onSelect();
+        }}
       />
     </TopRow>
   );
@@ -241,17 +235,24 @@ function PrimaryButton({
   label,
   icon,
   render,
+  disabled = false,
+  onSelect,
 }: {
   readonly label: string;
   readonly icon: AppClientRouteIcon;
-  /** The link or button it draws. */
-  readonly render: ReactElement;
+  /** The link it draws; a button without one. */
+  readonly render?: ReactElement;
+  readonly disabled?: boolean;
+  readonly onSelect?: () => void;
 }): ReactElement {
   return (
     <SidebarMenu data-route-sidebar-primary-action=''>
       <SidebarMenuItem>
         <SidebarMenuButton
           render={render}
+          // Not `disabled`, which the button's tooltip keeps for its own use without disabling the button.
+          aria-disabled={disabled || undefined}
+          onClick={disabled ? undefined : onSelect}
           tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
           // In the icon mode the padding centers the icon; centering would count the gap before the hidden label.
           className='justify-center bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-ring active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground group-data-[collapsible=icon]:justify-start'

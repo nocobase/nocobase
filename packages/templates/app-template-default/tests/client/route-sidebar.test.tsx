@@ -621,9 +621,11 @@ describe('route sidebar', () => {
     expect(within(sheet).getByRole('link', { name: 'Back' })).toBeVisible();
 
     act(() => show('disabled'));
-    expect(
-      within(topRow()!).getByRole('button', { name: 'New demo' }),
-    ).toBeDisabled();
+    const action = within(topRow()!).getByRole('button', { name: 'New demo' });
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    action.focus();
+    await user.keyboard('{Enter}');
+    expect(onSelect).not.toHaveBeenCalled();
     // A finger's target beside the action.
     expect(within(topRow()!).getByRole('link', { name: 'Back' })).toHaveClass(
       'size-[44px]',
