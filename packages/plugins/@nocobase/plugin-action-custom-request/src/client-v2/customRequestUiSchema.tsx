@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { TextAreaWithContextSelector } from '@nocobase/client-v2';
+import { formatEnvPath, TextAreaWithContextSelector } from '@nocobase/client-v2';
 import { css } from '@emotion/css';
 import { InputNumber } from 'antd';
 import { generateNTemplate } from './locale';
@@ -107,6 +107,7 @@ export const customRequestUiSchema = {
               'x-decorator': 'FormItem',
               'x-component': TextAreaWithContextSelector,
               'x-component-props': {
+                formatPathToValue: formatEnvPath,
                 rows: 1,
                 maxRows: 4,
               },
@@ -173,6 +174,7 @@ export const customRequestUiSchema = {
               'x-decorator': 'FormItem',
               'x-component': TextAreaWithContextSelector,
               'x-component-props': {
+                formatPathToValue: formatEnvPath,
                 rows: 1,
                 maxRows: 4,
               },
@@ -200,6 +202,7 @@ export const customRequestUiSchema = {
     'x-decorator': 'FormItem',
     'x-component': TextAreaWithContextSelector,
     'x-component-props': {
+      formatPathToValue: formatEnvPath,
       rows: 10,
       maxRows: 20,
       placeholder: generateNTemplate('Input request data'),

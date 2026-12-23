@@ -298,21 +298,12 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
   }
 
-  const requestUrl = axios.getUri(axiosRequestConfig);
-  this.logger.info(`custom-request:send:${filterByTk} request url ${requestUrl}`);
-  this.logger.info(
-    `custom-request:send:${filterByTk} request config ${JSON.stringify({
-      ...axiosRequestConfig,
-      headers: {
-        ...axiosRequestConfig.headers,
-        Authorization: null,
-      },
-    })}`,
-  );
+  const logPrefix = `custom-request:send:${filterByTk}`;
+  this.logger.info(`${logPrefix} method ${options.method || 'GET'}`);
 
   try {
     const res = await serverRequest(axiosRequestConfig, sessionAuth?.keepAuthorizationOnRedirect);
-    this.logger.info(`custom-request:send:${filterByTk} success`);
+    this.logger.info(`${logPrefix} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
       ctx.set('Content-Disposition', res.headers['content-disposition']);
@@ -340,13 +331,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
         ctx.status = err.response?.status || 500;
         ctx.body = err.response?.data || { message: err.message };
       }
-      this.logger.error(
-        `custom-request:send:${filterByTk} error. status: ${ctx.status}, body: ${
-          typeof ctx.body === 'string' ? ctx.body : JSON.stringify(ctx.body)
-        }`,
-      );
+      this.logger.error(`${logPrefix} error. status: ${ctx.status}`);
     } else {
-      this.logger.error(`custom-request:send:${filterByTk} error. status: ${ctx.status}, message: ${err.message}`);
+      this.logger.error(`${logPrefix} error. status: 500`);
       ctx.throw(500, err?.message);
     }
   }
