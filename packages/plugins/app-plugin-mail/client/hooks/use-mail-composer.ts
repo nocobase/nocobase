@@ -75,8 +75,9 @@ export function useMailComposer({
     [onComplete, onCompletionError],
   );
   const [error, setError] = useState<string>();
-  const [checkedRecipients, setCheckedRecipients] = useState<
-    Partial<Record<RecipientField, { value: string; message?: string }>>
+  // The reported recipient fields, each with the value its message is about; a field without a message has no entry.
+  const [reportedRecipients, setReportedRecipients] = useState<
+    Partial<Record<RecipientField, { value: string; message: string }>>
   >({});
   const recipientToRef = useRef<HTMLInputElement>(null);
   const recipientCcRef = useRef<HTMLInputElement>(null);
@@ -135,34 +136,45 @@ export function useMailComposer({
       });
     return undefined;
   };
-  const checkRecipient = (field: RecipientField) => ({
-    value: composer?.[field] ?? '',
-    message: recipientError(field),
-  });
-  const validateRecipient = (field: RecipientField): void => {
-    // Leaving a field unchanged since its last check keeps what that check said, such as a send without a recipient.
-    if (checkedRecipients[field]?.value === composer?.[field]) return;
-    setCheckedRecipients((current) => ({
-      ...current,
-      [field]: checkRecipient(field),
-    }));
-  };
-  // A field checked once is checked again as it changes, so a send's "add a recipient" leaves with the first edit.
-  const staleRecipients = (['to', 'cc', 'bcc'] as const).filter((field) => {
-    const checked = checkedRecipients[field];
-    return composer && checked && checked.value !== composer[field];
-  });
-  if (staleRecipients.length > 0)
-    setCheckedRecipients({
-      ...checkedRecipients,
-      ...Object.fromEntries(
-        staleRecipients.map((field) => [field, checkRecipient(field)]),
-      ),
+  const reportRecipients = (
+    messages: Partial<Record<RecipientField, string | undefined>>,
+  ): void =>
+    setReportedRecipients((current) => {
+      const next = { ...current };
+      for (const field of ['to', 'cc', 'bcc'] as const) {
+        if (!(field in messages)) continue;
+        const message = messages[field];
+        if (message) next[field] = { value: composer?.[field] ?? '', message };
+        else delete next[field];
+      }
+      return next;
     });
+  const validateRecipient = (field: RecipientField): void => {
+    // Leaving a field as it was reported keeps the message, such as a send's "add a recipient".
+    if (reportedRecipients[field]?.value === composer?.[field]) return;
+    reportRecipients({ [field]: recipientError(field) });
+  };
+  // Editing a reported field checks it again, so the message leaves once the address is right. The first address typed
+  // after a send without one is not checked until the person leaves the field, as in a field never reported.
+  const editedRecipients = (['to', 'cc', 'bcc'] as const).filter((field) => {
+    const reported = reportedRecipients[field];
+    return composer && reported && reported.value !== composer[field];
+  });
+  if (editedRecipients.length > 0)
+    reportRecipients(
+      Object.fromEntries(
+        editedRecipients.map((field) => [
+          field,
+          parseAddressList(reportedRecipients[field]?.value ?? '').length > 0
+            ? recipientError(field)
+            : undefined,
+        ]),
+      ),
+    );
   const recipientErrors = Object.fromEntries(
     (['to', 'cc', 'bcc'] as const).map((field) => [
       field,
-      checkedRecipients[field]?.message,
+      reportedRecipients[field]?.message,
     ]),
   );
   const [scheduleEnabled, setScheduleEnabled] = useState(
@@ -646,14 +658,7 @@ export function useMailComposer({
           : recipientError(field, mode === 'bulk'),
       ]),
     );
-    setCheckedRecipients(
-      Object.fromEntries(
-        (['to', 'cc', 'bcc'] as const).map((field) => [
-          field,
-          { value: composer[field], message: errors[field] },
-        ]),
-      ),
-    );
+    reportRecipients(errors);
     const firstInvalid = (['to', 'cc', 'bcc'] as const).find(
       (field) => errors[field],
     );
@@ -894,7 +899,7 @@ export function useMailComposer({
                 ),
               ];
               if (targets.length) {
-                setCheckedRecipients((current) => ({
+                setReportedRecipients((current) => ({
                   ...current,
                   ...Object.fromEntries(
                     targets.map((target) => [

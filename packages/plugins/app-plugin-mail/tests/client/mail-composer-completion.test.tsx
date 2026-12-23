@@ -229,28 +229,45 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 }));
 
 describe('Mail composer completion through the actual hook', () => {
-  it('asks for a recipient only when sending, and drops the request with the next edit', async () => {
+  it('asks for a recipient only when sending and reports an address only when leaving its field', async () => {
     const { result } = await mountComposer(
       props({
         request: { ...request(), value: { ...request().value, to: '' } },
       }),
     );
-    const edit = (field: 'to' | 'cc' | 'bcc', value: string) => {
+    const type = (field: 'to' | 'cc' | 'bcc', value: string) =>
       act(() =>
         result.current.setComposer((current) => ({
           ...current!,
           [field]: value,
         })),
       );
+    const leave = (field: 'to' | 'cc' | 'bcc') =>
       act(() => result.current.validateRecipient(field));
-    };
-    act(() => result.current.validateRecipient('to'));
-    expect(result.current.recipientErrors.to).toBeUndefined();
 
     for (const field of ['to', 'cc', 'bcc'] as const) {
-      edit(field, 'not-an-address');
+      // Coming back to a field left empty, or left with a good address, starts it afresh.
+      for (const left of ['', 'someone@example.com']) {
+        type(field, left);
+        leave(field);
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+        type(field, 'a');
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+      }
+      type(field, 'not-an-address');
+      leave(field);
       expect(result.current.recipientErrors[field]).toContain('not-an-address');
-      edit(field, '');
+      // A reported address stays reported until it is right, then the field starts afresh.
+      type(field, 'someone@');
+      expect(result.current.recipientErrors[field]).toContain('someone@');
+      type(field, 'someone@example.com');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      type(field, 'someone@example.com, a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      leave(field);
+      expect(result.current.recipientErrors[field]).toBeTruthy();
+      type(field, '');
+      leave(field);
       expect(result.current.recipientErrors[field]).toBeUndefined();
     }
 
@@ -263,10 +280,16 @@ describe('Mail composer completion through the actual hook', () => {
     expect(input).toHaveFocus();
     expect(mail.sendMessage).not.toHaveBeenCalled();
     // Leaving the field as the send left it keeps the answer; editing it takes the answer away.
-    act(() => result.current.validateRecipient('to'));
+    leave('to');
     expect(result.current.recipientErrors.to).toBeTruthy();
-    edit('to', 'x');
-    edit('to', '');
+    for (const field of ['to', 'cc', 'bcc'] as const) {
+      type(field, 'a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+    }
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeTruthy();
+    type('to', '');
+    leave('to');
     expect(result.current.recipientErrors.to).toBeUndefined();
     input.remove();
   });

@@ -25,7 +25,7 @@ function: Mail drafts and sending
   {
     "key": "mail-compose.missing-recipient",
     "title": "A user sends a message without a recipient",
-    "expected": "Leaving the empty To field shows no error; Send asks for at least one recipient and puts the cursor in To."
+    "expected": "Leaving the empty To field shows no error; Send asks for at least one recipient and puts the cursor in To, and the message disappears as soon as the user types an address."
   },
   {
     "key": "mail-compose.attach",
