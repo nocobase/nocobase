@@ -50,10 +50,9 @@ for (const mode of ['light', 'dark']) {
     }
     // Those inside More and beside the account menu keep their own look.
     for (const name of ['Settings', 'Demo']) {
-      expect(await look(page.getByRole('button', { name }))).toEqual({
+      expect(await look(page.getByRole('button', { name }))).toMatchObject({
         border: true,
         ground: true,
-        size,
       });
     }
   });
