@@ -164,7 +164,7 @@ export function RuleSubjects({
                   type='button'
                   size='sm'
                   variant='ghost'
-                  className='static h-6 px-2 after:absolute after:inset-0 after:cursor-pointer after:rounded-md hover:bg-transparent focus-visible:ring-0'
+                  className='static h-6 px-2 after:absolute after:inset-0 after:cursor-pointer after:rounded-md hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0'
                   aria-describedby={described}
                 />
               }
