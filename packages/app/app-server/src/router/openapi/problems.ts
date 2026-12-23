@@ -55,7 +55,8 @@ const openApiFixes = Object.freeze({
     'of the plugin that owns the route.',
   runAction:
     "Declare the route’s business action in describeRoute(...), for example ...cliRoute({ action: 'orders/read' }). " +
-    'Use the registered resource ID and action name. Include the action in the ' +
+    'Use the registered resource ID and action name; a route that any one of several actions opens lists them in ' +
+    'requiresAny instead. Include the action in the ' +
     'configuration of each agent whose runs should be allowed to call the route. ' +
     'Check that permission in the route’s guard or handler. ' +
     'If the route only acts on the calling run itself, such as its own context, conversation, or attachments, ' +
@@ -172,7 +173,9 @@ function checkOperation(
   const { operationId, security, summary, tags } = operation;
   const cli = (
     operation as typeof operation & {
-      'x-cli'?: false | { identities?: unknown; action?: unknown };
+      'x-cli'?:
+        | false
+        | { identities?: unknown; action?: unknown; requiresAny?: unknown };
     }
   )['x-cli'];
   // The shared runToken transport also carries native OnlineAgent credentials. Only an explicit person-only
@@ -186,7 +189,10 @@ function checkOperation(
     (security ?? []).some((requirement) => 'runToken' in (requirement ?? {})) &&
     !personOnly &&
     !RUN_ACTION_EXEMPT.has(operationId ?? '') &&
-    !(cli && cli.action)
+    !(
+      cli &&
+      (cli.action || (Array.isArray(cli.requiresAny) && cli.requiresAny.length))
+    )
   ) {
     problems.push({
       message: `${name}: accepts a run token but declares no business action.`,

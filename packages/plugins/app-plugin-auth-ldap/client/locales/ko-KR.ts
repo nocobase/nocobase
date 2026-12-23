@@ -122,8 +122,6 @@ const koKR: AuthLdapResource = {
   permissions: {
     directory: 'LDAP 디렉터리',
     testConnection: '연결 테스트',
-    humanOnly:
-      '이 테스트는 디렉터리의 서비스 계정으로 연결하므로 로그인한 사용자만 직접 실행할 수 있습니다.',
   },
   audit: {
     operations: {

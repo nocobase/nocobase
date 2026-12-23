@@ -30,8 +30,6 @@ const pagesRuRU: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'Синхронизацией и отправкой почты управляет сам пользователь, вошедший в систему.',
       title: 'Почта',
       actions: {
         read: 'Просмотр',
@@ -40,8 +38,6 @@ const pagesRuRU: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Настройки почты меняет сам пользователь, вошедший в систему.',
       title: 'Настройки почты',
       actions: { manage: 'Изменение провайдеров и параметров работы' },
     },

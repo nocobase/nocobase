@@ -25,7 +25,6 @@ const accessFrFR: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Supprimer des circuits d’approbation',
-            humanOnly: 'Supprimer un circuit d’approbation est irréversible.',
           },
         },
       },
@@ -39,8 +38,6 @@ const accessFrFR: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Gérer les demandes',
-            humanOnly:
-              'Interrompre une demande ou effectuer d’autres actions d’administration a des conséquences sur le travail d’autres utilisateurs : seule une personne peut le faire.',
           },
         },
       },

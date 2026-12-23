@@ -123,8 +123,6 @@ const ruRU: AuthLdapResource = {
   permissions: {
     directory: 'Каталог LDAP',
     testConnection: 'Проверить подключение',
-    humanOnly:
-      'При проверке используется служебная учётная запись каталога, поэтому запустить её может только пользователь, вошедший в систему.',
   },
   audit: {
     operations: {

@@ -21,7 +21,7 @@ const zhCN: AgentsResource = {
       callerBusiness: {
         title: '跟随当前用户（仅业务操作）',
         description:
-          '动态跟随当前对话用户的业务权限（不包含系统设置与仅限人工操作）；新增业务模块无需逐个修改 Agent。',
+          '动态跟随当前对话用户的业务权限（不包含系统设置与高危操作）；新增业务模块无需逐个修改 Agent。',
       },
       custom: {
         title: '自定义范围',

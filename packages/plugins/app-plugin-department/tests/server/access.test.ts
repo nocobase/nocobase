@@ -176,6 +176,13 @@ test('picker routes authenticate before validation and refuse restricted credent
       });
       expect(result.status).toBe(403);
     }
+    // Managing departments is not one of the pickers: an agent gets past its access check, to validation.
+    const input = post({});
+    const managed = await testApp.request('/departments/job-titles', {
+      ...input,
+      headers: { ...input.headers, 'x-test-run': 'fixture' },
+    });
+    expect(managed.status).toBe(400);
   } finally {
     release();
   }

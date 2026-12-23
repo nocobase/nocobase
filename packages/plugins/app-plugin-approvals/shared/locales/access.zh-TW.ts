@@ -24,7 +24,6 @@ const accessZhTW: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: '刪除簽核流程',
-            humanOnly: '刪除簽核流程後無法復原。',
           },
         },
       },
@@ -37,8 +36,6 @@ const accessZhTW: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: '管理簽核',
-            humanOnly:
-              '終止簽核等管理員操作會影響他人的工作，必須由使用者本人執行。',
           },
         },
       },

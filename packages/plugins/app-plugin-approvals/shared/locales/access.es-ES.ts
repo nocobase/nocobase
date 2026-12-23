@@ -25,7 +25,6 @@ const accessEsES: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Eliminar flujos de aprobación',
-            humanOnly: 'Eliminar un flujo de aprobación no se puede deshacer.',
           },
         },
       },
@@ -39,8 +38,6 @@ const accessEsES: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Gestionar solicitudes',
-            humanOnly:
-              'Finalizar una solicitud y otras acciones de administración afectan al trabajo de otras personas y debe realizarlas una persona.',
           },
         },
       },

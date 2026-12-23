@@ -27,8 +27,6 @@ const koKR: LocaleResource<typeof enUS> = {
       edit: '편집',
       delete: '삭제',
       assign: '구성원 할당',
-      humanOnly:
-        '역할을 변경하면 구성원의 권한이 달라지므로 로그인한 사용자만 변경할 수 있습니다.',
     },
     defaultAndSharing: '기본 데이터 범위 사용',
     actions: {

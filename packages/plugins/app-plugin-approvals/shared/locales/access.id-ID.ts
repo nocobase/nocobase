@@ -25,7 +25,6 @@ const accessIdID: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Hapus alur persetujuan',
-            humanOnly: 'Menghapus alur persetujuan tidak dapat dibatalkan.',
           },
         },
       },
@@ -39,8 +38,6 @@ const accessIdID: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Kelola pengajuan',
-            humanOnly:
-              'Menghentikan persetujuan dan tindakan administrator lainnya memengaruhi pekerjaan pengguna lain sehingga harus dilakukan langsung oleh pengguna.',
           },
         },
       },

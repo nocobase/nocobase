@@ -27,8 +27,6 @@ const idID: LocaleResource<typeof enUS> = {
       edit: 'Edit',
       delete: 'Hapus',
       assign: 'Tetapkan anggota',
-      humanOnly:
-        'Mengubah peran berarti mengubah apa yang boleh dilakukan anggotanya, jadi hanya pengguna yang sudah masuk yang boleh melakukannya.',
     },
     defaultAndSharing: 'Gunakan cakupan data bawaan',
     actions: {

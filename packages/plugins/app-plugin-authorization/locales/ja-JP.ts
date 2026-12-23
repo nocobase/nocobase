@@ -27,8 +27,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       edit: '編集',
       delete: '削除',
       assign: 'メンバーの割り当て',
-      humanOnly:
-        'ロールを変更するとメンバーの権限も変わるため、サインインしているユーザー本人だけが変更できます。',
     },
     defaultAndSharing: '既定のデータ範囲を使用',
     actions: {

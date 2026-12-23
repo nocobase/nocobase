@@ -76,14 +76,6 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: { read: '보기', manage: '관리' },
-    humanOnly: {
-      servicesManage:
-        '모델 서비스를 관리할 때 제공업체 키가 저장되므로 로그인한 사용자가 직접 관리해야 합니다.',
-      cliUse:
-        '애플리케이션 CLI는 로그인한 사용자가 직접 설치해야 합니다. API 키로는 다운로드 토큰을 발급할 수 없습니다.',
-      mcpManage:
-        'MCP 액세스의 공개 범위는 로그인한 사용자가 직접 변경해야 합니다. API 키로는 변경할 수 없습니다.',
-    },
     keyScopes: {
       agents: {
         title: '에이전트',

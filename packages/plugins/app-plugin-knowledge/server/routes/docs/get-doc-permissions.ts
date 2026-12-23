@@ -23,7 +23,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeGetDocPermissionsRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -35,6 +35,7 @@ export function knowledgeGetDocPermissionsRoute(
       tags,
       summary: 'Get who may do what on a document',
       operationId: 'knowledgeGetDocPermissions',
+      ...readSecurity,
       description:
         'Requires `manage`. The mode, the entries, what it inherits and the subject types.',
       responses: {
@@ -43,6 +44,7 @@ export function knowledgeGetDocPermissionsRoute(
         404: docNotFoundResponse,
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc permission get',
         flags: { docId: { name: 'doc' } },
       }),
@@ -57,7 +59,10 @@ export function knowledgeGetDocPermissionsRoute(
 
 const knowledgeGetDocPermissions: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'manage',
+    );
     return knowledgeGetDocPermissionsRoute(context, authenticate);
   });
 

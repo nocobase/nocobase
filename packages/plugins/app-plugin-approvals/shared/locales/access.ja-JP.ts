@@ -24,7 +24,6 @@ const accessJaJP: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: '承認フローを削除',
-            humanOnly: '承認フローの削除は元に戻せません。',
           },
         },
       },
@@ -38,8 +37,6 @@ const accessJaJP: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: '申請を管理',
-            humanOnly:
-              '申請の強制終了などの管理者操作は、ほかのユーザーの業務に影響します。必ずユーザー本人が行ってください。',
           },
         },
       },

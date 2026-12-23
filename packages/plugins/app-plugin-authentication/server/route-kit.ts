@@ -12,6 +12,8 @@ import {
 export * from './route-support/schemas.js';
 /** The settings resource and session service for the authentication endpoints. */
 export { AUTHENTICATION_SETTINGS_ID, authenticationToken } from './tokens.js';
+/** Which credentials an authentication settings route takes. */
+export { credentialRouteSecurity } from './auth.js';
 /** The service that reads authentication settings and providers. */
 export { authenticationSettingsServiceToken } from './settings-service.js';
 /** Saves the settings the settings page changes. */

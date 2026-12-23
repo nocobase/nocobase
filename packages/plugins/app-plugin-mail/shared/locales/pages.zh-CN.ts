@@ -26,7 +26,6 @@ const pagesZhCN: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired: '管理邮件任务需要本人登录。',
       title: '邮箱',
       actions: {
         read: '查看',
@@ -34,7 +33,6 @@ const pagesZhCN: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: '修改邮箱配置需要本人登录。',
       title: '邮箱配置',
       actions: {
         manage: '修改服务商和运行配置',

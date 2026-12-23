@@ -127,8 +127,6 @@ const esES: AuthLdapResource = {
   permissions: {
     directory: 'Directorio LDAP',
     testConnection: 'Probar la conexión',
-    humanOnly:
-      'La prueba vincula la cuenta de servicio del directorio; solo una persona puede ejecutarla.',
   },
   audit: {
     operations: {

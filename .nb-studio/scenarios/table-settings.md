@@ -17,6 +17,12 @@ function: Table settings
     "permission": false
   },
   {
+    "key": "table-settings.quick-changes",
+    "title": "A person changes several table settings in quick succession",
+    "expected": "After quickly changing the sort, the default filter and the row height one after another in the Table settings drawer and then reloading the page, the list opens with all three changes in effect together.",
+    "permission": false
+  },
+  {
     "key": "table-settings.retry-save",
     "title": "A person saves a table settings change again after it failed to save",
     "expected": "An error message with Retry shows in the corner of the page; after Retry, a single \"Saved\" message takes its place and goes away by itself, and the change is still there after a reload.",

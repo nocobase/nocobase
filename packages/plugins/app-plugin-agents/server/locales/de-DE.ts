@@ -84,14 +84,6 @@ const deDE: LocaleResource<typeof enUS> = {
       manage: 'Einstellungen verwalten',
     },
     actions: { read: 'Anzeigen', manage: 'Verwalten' },
-    humanOnly: {
-      servicesManage:
-        'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
-      cliUse:
-        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
-      mcpManage:
-        'Um festzulegen, was der MCP-Zugriff freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
-    },
     keyScopes: {
       agents: {
         title: 'Agenten',

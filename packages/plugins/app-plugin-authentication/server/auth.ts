@@ -153,6 +153,33 @@ export interface IssuedCredential {
   readonly expiresAt?: Date;
   /** What the issuing plugin keeps with it, read back through the session. */
   readonly data?: unknown;
+  /**
+   * The actions it was given that its user holds, by `<resource id>/<action>`. A route that lets it pass permissions on,
+   * such as one issuing API keys, bounds them by these and refuses a credential that does not say.
+   */
+  readonly actions?: () => Promise<ReadonlySet<string>>;
+}
+
+/**
+ * The security requirements of a route a person, an API key or an agent may call: each is bounded by the action the
+ * route checks, which `cliRoute({ action })` names, and a key or an agent holds only the actions it was given.
+ */
+export const credentialRouteSecurity: Record<string, string[]>[] = [
+  { cookieAuth: [] },
+  { apiKeyAuth: [] },
+  { runToken: [] },
+];
+
+/**
+ * Whether the issued credential of a request, if any, was given an action (`<resource id>/<action>`). The route's
+ * declared action is checked before it runs; ask this for one that depends on the request, such as a field it changes.
+ */
+export async function credentialHolds(
+  auth: AuthSession | undefined,
+  action: string,
+): Promise<boolean> {
+  if (!auth?.credential) return true;
+  return (await auth.credential.actions?.())?.has(action) ?? false;
 }
 
 /**

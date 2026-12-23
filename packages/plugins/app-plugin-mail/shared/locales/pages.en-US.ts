@@ -34,7 +34,6 @@ const pagesEnUS = {
       },
     },
     settings: {
-      sessionRequired: 'Managing mail jobs requires a sign-in session.',
       title: 'Mailboxes',
       actions: {
         read: 'View',
@@ -42,8 +41,6 @@ const pagesEnUS = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Changing the mailbox configuration requires a sign-in session.',
       title: 'Mailbox configuration',
       actions: {
         manage: 'Change Providers and runtime settings',

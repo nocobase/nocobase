@@ -25,7 +25,6 @@ const accessRuRU: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Удаление маршрутов согласования',
-            humanOnly: 'Удалённый маршрут согласования нельзя восстановить.',
           },
         },
       },
@@ -39,8 +38,6 @@ const accessRuRU: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Управление заявками',
-            humanOnly:
-              'Принудительное завершение заявки и другие действия администратора влияют на работу других людей, поэтому их должен выполнять человек.',
           },
         },
       },

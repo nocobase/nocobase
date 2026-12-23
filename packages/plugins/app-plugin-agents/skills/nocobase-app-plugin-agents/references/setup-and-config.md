@@ -64,7 +64,7 @@ agents:
     excludedModules: [] # modules to close, business or system, such as [support-tickets, user]
 ```
 
-A caller needs an API key (`X-API-Key` or `Authorization: Bearer`) and the business permission `agents.mcpClient/use`. Include it on personal and system scoped keys. The upgrade moves stored `agents.mcp/use` grants automatically. Keep `agents.mcp/read` for viewing configuration and `agents.mcp/manage` for changes by a signed-in person. Neither is required for client access. Every invocation runs as that key, so roles, row-level rules and the key's scope apply. Actions are the App's CLI commands: a route with `cliRoute(false)`, a `humanOnly` action, a file upload or a download is never one. Name a business route's command after its module (`support-tickets list`) so it lands in the right module.
+A caller needs an API key (`X-API-Key` or `Authorization: Bearer`) and the business permission `agents.mcpClient/use`. Include it on personal and system scoped keys. The upgrade moves stored `agents.mcp/use` grants automatically. Keep `agents.mcp/read` for viewing configuration and `agents.mcp/manage` for changes, which is high risk. Neither is required for client access. Every invocation runs as that key, so roles, row-level rules and the key's scope apply. Actions are the App's CLI commands: a route with `cliRoute(false)`, a file upload or a download is never one. Name a business route's command after its module (`support-tickets list`) so it lands in the right module.
 
 ## OnlineAgent chat
 

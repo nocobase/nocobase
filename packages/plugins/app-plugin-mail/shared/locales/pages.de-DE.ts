@@ -30,8 +30,6 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'Die Verwaltung von E-Mail-Aufträgen erfordert eine Anmeldung.',
       title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
@@ -40,8 +38,6 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Das Ändern der Postfach-Konfiguration erfordert eine Anmeldung.',
       title: 'Postfach-Konfiguration',
       actions: {
         manage: 'Provider und Laufzeiteinstellungen ändern',

@@ -583,7 +583,7 @@ it('attributes native audit events without retaining credentials or duplicating 
     data: { key: { id: string; identityId: string }; secret: string };
   };
   expect(events.at(-1)).toMatchObject({
-    action: 'apiKeysCreateSystemKey',
+    action: 'apiKeys/manage',
     operationName: 'Create a system API key',
     actor,
     targets: [{ collection: 'apikey', key: undefined }],
@@ -619,7 +619,7 @@ it('attributes native audit events without retaining credentials or duplicating 
   );
   if (revokeSystem.status !== 204) throw new Error(await revokeSystem.text());
   expect(events.at(-1)).toMatchObject({
-    action: 'apiKeysDeleteSystemKey',
+    action: 'apiKeys/manage',
     actor,
     targets: [
       { collection: 'apiKeySystemKeys', key: systemData.key.identityId },

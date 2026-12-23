@@ -25,7 +25,7 @@ const frFR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Suivre l’utilisateur actuel (opérations métier uniquement)',
         description:
-          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions réservées aux humains). Les nouveaux modules fonctionnent automatiquement.',
+          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules fonctionnent automatiquement.',
       },
       custom: {
         title: 'Portée personnalisée',
@@ -2708,14 +2708,6 @@ const frFR: LocaleResource<typeof enUS> = {
       manage: 'Gérer les paramètres',
     },
     actions: { read: 'Afficher', manage: 'Gérer' },
-    humanOnly: {
-      servicesManage:
-        'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
-      cliUse:
-        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
-      mcpManage:
-        "Modifier ce qu'expose le serveur MCP nécessite une personne connectée ; les clés d'API ne le peuvent pas.",
-    },
     keyScopes: {
       agents: {
         title: 'Agents',
@@ -2901,7 +2893,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Méta-outils intégrés :',
     excludedNote:
-      'Les actions réservées aux utilisateurs humains ou interdites en ligne de commande ne sont jamais proposées via MCP.',
+      'Les actions interdites en ligne de commande ne sont jamais proposées via MCP. Une action à haut risque n’est utilisable qu’avec une clé pour laquelle elle a été expressément sélectionnée.',
     modules: {
       title: 'Accès aux modules',
       description:

@@ -24,7 +24,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 /** Registers this endpoint with the supplied Knowledge access context. */
 export function knowledgeReparseDocRoute(
-  { knowledge, viewer }: KnowledgeRouteContext,
+  { knowledge, viewer, readSecurity }: KnowledgeRouteContext,
   authenticate: MiddlewareHandler<AuthEnv> = (_context, next) => next(),
 ): Hono {
   const routes = new Hono().onError(knowledgeErrorHandler);
@@ -36,6 +36,7 @@ export function knowledgeReparseDocRoute(
       tags,
       summary: 'Extract the text of a file again',
       operationId: 'knowledgeReparseDoc',
+      ...readSecurity,
       description:
         'Requires `edit`. For a version whose extraction failed: the current one unless `version` names another. The extraction runs in the background.',
       responses: {
@@ -51,6 +52,7 @@ export function knowledgeReparseDocRoute(
         ),
       },
       ...cliRoute({
+        identities: ['person'],
         command: 'kb doc reparse',
         flags: { docId: { name: 'doc' } },
       }),
@@ -70,7 +72,10 @@ export function knowledgeReparseDocRoute(
 
 const knowledgeReparseDoc: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'edit',
+    );
     return knowledgeReparseDocRoute(context, authenticate);
   });
 

@@ -25,8 +25,6 @@ const accessDeDE: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Genehmigungsabläufe löschen',
-            humanOnly:
-              'Das Löschen eines Genehmigungsablaufs lässt sich nicht rückgängig machen.',
           },
         },
       },
@@ -40,8 +38,6 @@ const accessDeDE: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Anträge verwalten',
-            humanOnly:
-              'Das Beenden eines Antrags und andere Administratoraktionen betreffen die Arbeit anderer und müssen von einem Menschen ausgeführt werden.',
           },
         },
       },

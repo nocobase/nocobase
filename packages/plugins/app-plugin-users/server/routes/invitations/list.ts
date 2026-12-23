@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -23,13 +24,13 @@ const usersListInvitations: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).get(
       '/users/invitations',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'List pending and expired invitations',
         operationId: 'usersListInvitations',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/invite',
           requiresAll: ['users/view'],

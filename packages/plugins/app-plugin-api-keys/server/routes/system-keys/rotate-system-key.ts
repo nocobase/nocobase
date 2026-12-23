@@ -6,7 +6,10 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  identity,
+  keyManagementSecurity,
+  scopedApiKeysToken,
   systemKeyNotFound,
   tags,
   manageAccess,
@@ -38,9 +41,10 @@ const apiKeysRotateSystemKey: AppApiRouteContribution<AppPluginApplication> =
     )
       return router;
     const systemKeys = container.resolve(systemApiKeysToken);
+    const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/systemApiKeys/:identityId/rotate',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('manage'),
       describeAudit({
         operationName: auditOperationName('rotateSystemKey'),
@@ -64,7 +68,13 @@ const apiKeysRotateSystemKey: AppApiRouteContribution<AppPluginApplication> =
         }),
       }),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system rotate',
+          action: 'apiKeys/manage',
+          args: ['identityId'],
+          confirm: 'Rotate this key? The old secret stops working.',
+        }),
         tags,
         summary: 'Rotate a system key',
         operationId: 'apiKeysRotateSystemKey',
@@ -82,6 +92,7 @@ const apiKeysRotateSystemKey: AppApiRouteContribution<AppPluginApplication> =
           data: await systemKeys.rotate(
             context.req.valid('param').identityId,
             userId(context),
+            { identity: await identity(context, keys) },
           ),
         });
       },

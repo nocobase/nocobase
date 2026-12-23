@@ -11,6 +11,7 @@ import {
 import { Hono } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -30,6 +31,7 @@ const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Set a variable',
         operationId: 'agentsSetVariable',

@@ -21,7 +21,7 @@ const pages = {
       callerBusiness: {
         title: 'Follow current user (business operations only)',
         description:
-          'Dynamically follows the active user’s business permissions (excludes System settings and human-only operations). New business modules work automatically.',
+          'Dynamically follows the active user’s business permissions (excludes System settings and high-risk operations). New business modules work automatically.',
       },
       custom: {
         title: 'Custom scope',

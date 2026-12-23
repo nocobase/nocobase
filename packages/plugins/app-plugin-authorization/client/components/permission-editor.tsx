@@ -398,8 +398,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   selectObject: (object) => `All operations on ${object}`,
   selectGroup: (group) => `All operations in ${group}`,
   selectAll: 'All operations',
-  quickAllHint:
-    'Turns on the operations that can be set in bulk. Sensitive, high-risk and app-managed ones are left as they are.',
+  quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
     'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',

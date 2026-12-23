@@ -25,7 +25,6 @@ const accessPtBR: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: 'Excluir fluxos de aprovação',
-            humanOnly: 'Excluir um fluxo de aprovação não pode ser desfeito.',
           },
         },
       },
@@ -39,8 +38,6 @@ const accessPtBR: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: 'Gerenciar solicitações',
-            humanOnly:
-              'Encerrar uma solicitação e outras ações de administração afetam o trabalho de outros usuários e só podem ser realizadas por uma pessoa.',
           },
         },
       },

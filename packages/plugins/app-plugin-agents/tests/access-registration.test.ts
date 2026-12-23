@@ -30,7 +30,7 @@ describe('the businesses on the authorization plugin', () => {
         actions: {
           use: {
             description: expect.anything(),
-            humanOnly: expect.anything(),
+            risk: 'sensitive',
           },
         },
       });
@@ -38,7 +38,7 @@ describe('the businesses on the authorization plugin', () => {
       expect(client.surface).toBe('app');
       expect(client.usedOn).toBeUndefined();
       expect(Object.keys(client.actions)).toEqual(['use']);
-      expect(client.actions.use.humanOnly).toBeUndefined();
+      expect(client.actions.use.risk).toBeUndefined();
       expect(client.actions.use.title).toMatchObject({
         key: 'access.businesses.mcpClient.actions.use.all',
       });
@@ -50,20 +50,18 @@ describe('the businesses on the authorization plugin', () => {
       expect(settings.actions.manage.title).toMatchObject({
         key: 'access.mcpSettings.manage',
       });
-      for (const item of [
-        'mcp',
-        'agents',
-        'prices',
-        'runners',
-        'services',
-        'skills',
-      ]) {
+      for (const [item, risk] of [
+        ['mcp', 'high'],
+        ['agents', 'sensitive'],
+        ['prices', 'sensitive'],
+        ['runners', 'sensitive'],
+        ['services', 'high'],
+        ['skills', undefined],
+      ] as const) {
         const resource = authz.resources.get('agents.' + item)!;
         expect(resource.surface).toBe('settings');
-        expect(Boolean(resource.actions.manage.humanOnly)).toBe(
-          item !== 'skills',
-        );
-        expect(resource.actions.read.humanOnly).toBeUndefined();
+        expect(resource.actions.manage.risk).toBe(risk);
+        expect(resource.actions.read.risk).toBeUndefined();
       }
     } finally {
       await testDatabase.destroy();

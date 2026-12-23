@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -19,6 +20,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
+  userView,
   submitUserChange,
 } from '@nocobase/app-plugin-users/server/route-kit';
 
@@ -27,7 +29,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUsersApiError).post(
       '/users',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       describeUserAudit('createUser'),
       guardUsers(container, 'create'),
       guardUsers(container, 'assignRole'),
@@ -35,7 +37,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Create a user',
         operationId: 'usersCreateUser',
-        security: [{ cookieAuth: [] }],
+        security: credentialRouteSecurity,
         ...cliRoute({
           action: 'users/create',
           requiresAll: ['users/view', 'users/assignRole'],
@@ -73,7 +75,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
         logUserSecurityEvent(container, context, 'user.create', user.id, {
           roleScopes: Object.keys(input.roleScopes ?? {}).sort(),
         });
-        return context.json({ data: user }, 201);
+        return context.json({ data: userView(context, user) }, 201);
       },
     ),
   );

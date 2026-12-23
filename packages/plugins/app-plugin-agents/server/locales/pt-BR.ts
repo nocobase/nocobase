@@ -81,14 +81,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       manage: 'Gerenciar configurações',
     },
     actions: { read: 'Visualizar', manage: 'Gerenciar' },
-    humanOnly: {
-      servicesManage:
-        'Gerenciar serviços de modelos grava chaves de provedores; só uma pessoa pode fazer isso.',
-      cliUse:
-        'A instalação da CLI da aplicação requer uma pessoa autenticada; chaves de API não podem emitir tokens de download.',
-      mcpManage:
-        'Alterar o que o servidor MCP expõe exige uma pessoa conectada; chaves de API não podem fazer isso.',
-    },
     keyScopes: {
       agents: {
         title: 'Agentes',

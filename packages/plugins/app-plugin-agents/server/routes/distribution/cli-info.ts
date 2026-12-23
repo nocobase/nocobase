@@ -17,12 +17,12 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const agentsGetCliInfo: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const services = app.container.resolve(agentsToken);
-    const { person } = agentsGuards(app.container);
+    const { personOrScopedKey } = agentsGuards(app.container);
     return new Hono()
       .onError(errorHandler)
       .get(
         '/agents/cli/info',
-        person,
+        personOrScopedKey,
         describeRoute(distributionOpenapi.cliInfo),
         async (context) => {
           const caller = context.get('caller');

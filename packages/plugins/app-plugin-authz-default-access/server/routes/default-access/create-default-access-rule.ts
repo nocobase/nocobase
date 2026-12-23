@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
@@ -13,6 +14,7 @@ import {
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -64,11 +66,13 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
           }),
         }),
         describeRoute({
+          security: credentialRouteSecurity,
+          ...cliRoute({ action: `${DEFAULT_ACCESS_SETTINGS}/create` }),
           tags,
           summary: 'Create a default-access rule',
           operationId: 'authorizationCreateDefaultAccessRule',
           description:
-            'A default-access rule gives every identity records for each action of one resource, in addition to its grants. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.defaultAccess` `create`.',
+            'A default-access rule gives every identity records for each action of one resource, in addition to its grants. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.defaultAccess` `create`.',
           responses: {
             201: dataResponse(RuleSchema, 'The created rule.'),
             ...apiErrorResponses,

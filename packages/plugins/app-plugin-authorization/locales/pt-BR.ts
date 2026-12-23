@@ -28,8 +28,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       edit: 'Editar',
       delete: 'Excluir',
       assign: 'Atribuir membros',
-      humanOnly:
-        'Alterar um papel muda o que seus membros podem fazer; somente uma pessoa com sessão iniciada pode fazer isso.',
     },
     defaultAndSharing: 'Usar o escopo de dados padrão',
     actions: {

@@ -96,7 +96,7 @@ function: Community approval management
   {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
-    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, marked as a decision only a person makes, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
+    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
     "permission": true
   },
   {
@@ -134,14 +134,21 @@ function: Community approval management
   },
   {
     "key": "approvals.community-api-key",
-    "title": "An integration reads Community approval flows with an API key",
+    "title": "An integration works with Community approval flows through an API key",
     "permission": true,
-    "expected": "A key with permission to view flows returns the flow list. A key without that permission receives an access denial."
+    "expected": "A key with permission to view flows returns the flow list. A key given Delete flows or Manage approvals can also delete a flow or terminate a running approval. A key without the permission receives an access denial."
   },
   {
     "key": "approvals.community-agent",
-    "title": "An administrator checks approval access for agents in Community",
-    "expected": "The Skill library has no automatically installed approval skills. The online agent offers no approval commands and cannot receive approval actions."
+    "title": "An administrator gives a custom agent approval permissions in Community",
+    "permission": true,
+    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person can read flows but is refused deleting or enabling one. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
+  },
+  {
+    "key": "approvals.community-terminate-source",
+    "title": "An auditor tells whether an agent or a person terminated an approval",
+    "expected": "After a person terminates one running approval and an agent working for that person terminates another, both given Manage approvals, the event list of each approval (GET /api/approvalFlows/documents/{id}/events) names that person as the actor of the terminate event. Its viaAgent is true for the approval the agent terminated and false for the one the person terminated. The activity on both approval pages shows the person's name and the reason, without marking the agent.",
+    "permission": true
   },
   {
     "key": "approvals.pages",

@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   modelsRoutes,
   agentsGuards,
@@ -30,9 +31,10 @@ const agentsDeleteModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.delete(
       '/agents/services/:serviceName',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       allow('agents.services', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Delete a model service',
         operationId: 'agentsDeleteModelService',

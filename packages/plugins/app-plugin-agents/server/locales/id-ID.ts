@@ -78,14 +78,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: { read: 'Lihat', manage: 'Kelola' },
-    humanOnly: {
-      servicesManage:
-        'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
-      cliUse:
-        'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
-      mcpManage:
-        'Mengubah apa yang dibuka Server MCP memerlukan orang yang masuk; kunci API tidak dapat melakukannya.',
-    },
     keyScopes: {
       agents: {
         title: 'Agen',

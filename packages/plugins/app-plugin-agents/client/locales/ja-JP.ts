@@ -25,7 +25,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: '起動ユーザーの権限に従う（業務操作のみ）',
         description:
-          '起動したユーザーの業務権限がそのまま適用されます。システム設定と、ユーザー本人しか実行できない操作は含まれません。業務モジュールを追加しても、設定を変える必要はありません。',
+          '起動したユーザーの業務権限がそのまま適用されます。システム設定と高リスクの操作は含まれません。業務モジュールを追加しても、設定を変える必要はありません。',
       },
       custom: {
         title: '範囲を指定',
@@ -2624,14 +2624,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: { read: '表示', manage: '管理' },
-    humanOnly: {
-      servicesManage:
-        'モデルサービスの管理ではプロバイダーのキーを保存するため、本人がサインインして行う必要があります。',
-      cliUse:
-        'アプリケーション CLI のインストールは、本人がサインインして行う必要があります。API キーではダウンロードトークンを発行できません。',
-      mcpManage:
-        'MCP アクセスで公開する範囲の変更は、本人がサインインして行う必要があります。API キーでは変更できません。',
-    },
     keyScopes: {
       agents: {
         title: 'エージェント',
@@ -2808,7 +2800,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     metaTools: '組み込みのメタツール：',
     excludedNote:
-      '本人だけが行える操作や、コマンドラインから呼び出せない操作は、MCP では公開されません。',
+      'コマンドラインから呼び出せない操作は、MCP では公開されません。高リスクの操作は、その操作を個別に選択したキーでのみ使用できます。',
     modules: {
       title: '公開するモジュール',
       description:

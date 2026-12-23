@@ -5,7 +5,8 @@ import {
   memberApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   tags,
   manageAccess,
   readRulesView,
@@ -47,10 +48,15 @@ const apiKeysSaveRules: AppApiRouteContribution<AppPluginApplication> =
       )
       .patch(
         '/apiKeys/rules',
-        keyRouteGuards(container),
+        keyAdministrationGuards(container),
         access('manage'),
         describeRoute({
-          ...cliRoute(false),
+          security: keyManagementSecurity,
+          ...cliRoute({
+            command: 'api-key rules update',
+            action: 'apiKeys/manage',
+            bodyFile: 'file',
+          }),
           tags,
           summary: 'Change the rules for API keys',
           operationId: 'apiKeysSaveRules',

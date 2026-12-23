@@ -28,8 +28,6 @@ const pagesKoKR: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        '메일 동기화와 전송은 로그인한 사용자가 직접 관리해야 합니다.',
       title: '메일함',
       actions: {
         read: '보기',
@@ -37,7 +35,6 @@ const pagesKoKR: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: '메일함 설정은 로그인한 사용자가 직접 변경해야 합니다.',
       title: '메일함 설정',
       actions: { manage: '제공업체 및 실행 설정 변경' },
     },

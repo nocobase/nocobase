@@ -25,7 +25,7 @@ const idID: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Ikuti pengguna saat ini (operasi bisnis saja)',
         description:
-          'Mengikuti izin bisnis pengguna aktif secara dinamis (tidak termasuk pengaturan sistem dan tindakan khusus manusia). Modul bisnis baru bekerja otomatis.',
+          'Mengikuti izin bisnis pengguna aktif secara dinamis (tidak termasuk pengaturan sistem dan tindakan berisiko tinggi). Modul bisnis baru bekerja otomatis.',
       },
       custom: {
         title: 'Cakupan khusus',
@@ -2599,14 +2599,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: { read: 'Lihat', manage: 'Kelola' },
-    humanOnly: {
-      servicesManage:
-        'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
-      cliUse:
-        'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
-      mcpManage:
-        'Mengubah apa yang dibuka Server MCP memerlukan orang yang masuk; kunci API tidak dapat melakukannya.',
-    },
     keyScopes: {
       agents: {
         title: 'Agen',
@@ -2783,7 +2775,7 @@ const idID: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Meta-alat bawaan:',
     excludedNote:
-      'Tindakan yang hanya boleh dilakukan oleh orang, atau tidak boleh dipanggil dari baris perintah, tidak pernah tersedia melalui MCP.',
+      'Tindakan yang tidak boleh dipanggil dari baris perintah tidak pernah tersedia melalui MCP. Tindakan berisiko tinggi hanya dapat digunakan jika dipilih secara khusus untuk kunci tersebut.',
     modules: {
       title: 'Akses modul',
       description:

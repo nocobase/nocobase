@@ -120,7 +120,6 @@ const zhCN: AuthLdapResource = {
   permissions: {
     directory: 'LDAP 目录',
     testConnection: '测试连接',
-    humanOnly: '该测试会绑定目录服务账号，只有真人才能运行。',
   },
   audit: {
     operations: {

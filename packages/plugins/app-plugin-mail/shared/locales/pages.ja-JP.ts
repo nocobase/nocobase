@@ -28,8 +28,6 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'メールの同期と送信は、サインインしているユーザー本人が管理する必要があります。',
       title: 'メールボックス',
       actions: {
         read: '表示',
@@ -37,8 +35,6 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'メールボックスの設定は、サインインしているユーザー本人が変更する必要があります。',
       title: 'メールボックス設定',
       actions: { manage: 'プロバイダーと動作設定の変更' },
     },

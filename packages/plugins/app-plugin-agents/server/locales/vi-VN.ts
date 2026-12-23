@@ -78,14 +78,6 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
     actions: { read: 'Xem', manage: 'Quản lý' },
-    humanOnly: {
-      servicesManage:
-        'Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.',
-      cliUse:
-        'Việc cài đặt CLI ứng dụng yêu cầu người dùng đã đăng nhập; khóa API không thể tạo mã tải xuống.',
-      mcpManage:
-        'Thay đổi những gì Máy chủ MCP mở ra cần một người đã đăng nhập; khóa API không thể làm việc này.',
-    },
     keyScopes: {
       agents: {
         title: 'Tác nhân',

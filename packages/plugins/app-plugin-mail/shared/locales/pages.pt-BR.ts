@@ -30,8 +30,6 @@ const pagesPtBR: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'É necessário iniciar uma sessão para gerenciar tarefas de e-mail.',
       title: 'Caixas de correio',
       actions: {
         read: 'Visualizar',
@@ -40,8 +38,6 @@ const pagesPtBR: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'É necessário iniciar uma sessão para alterar a configuração das caixas de correio.',
       title: 'Configuração das caixas de correio',
       actions: {
         manage: 'Alterar provedores e configurações de execução',

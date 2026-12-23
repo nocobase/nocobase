@@ -71,11 +71,8 @@ test('the plugin starts in an application and offers its business actions to rol
   expect(created.status).toBe(201);
   const authz = app.container.resolve(authorizationToken);
   expect(
-    authz.resources.get('approvalFlows.flows')?.actions['delete']?.humanOnly,
-  ).toEqual({
-    key: 'access.businesses.flows.actions.delete.humanOnly',
-    ns: '@nocobase/app-plugin-approvals',
-  });
+    authz.resources.get('approvalFlows.flows')?.actions['delete'],
+  ).toMatchObject({ risk: 'high' });
   for (const id of ['approvalFlows.flows', 'approvalFlows.documents']) {
     const view = authz.resources.get(id)?.actions['view'];
     expect(view).toBeDefined();

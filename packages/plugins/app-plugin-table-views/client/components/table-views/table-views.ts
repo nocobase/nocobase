@@ -396,6 +396,8 @@ interface TableState {
     readonly base: TableViewConfig;
     readonly config: TableViewConfig;
   };
+  /** The answer to this page's newest save. */
+  readonly answered?: TableView;
   readonly saveState: TableSettingsSaveState;
   readonly saveError?: unknown;
   readonly revision: number;
@@ -678,6 +680,7 @@ export function useTableViewsWith<TData>(
         }
         updateSettings((old) => (old ? { ...old, personal: view } : old));
         update({
+          answered: view,
           saveError: undefined,
           saveState: pending ? 'saving' : 'saved',
         });
@@ -696,7 +699,17 @@ export function useTableViewsWith<TData>(
   const setDraft = useCallback(
     (config: TableViewConfig) => {
       const next = storable(config);
-      update({ local: { base: saved, config: next } });
+      // A save may have been answered since the render this change was made on. The change builds on what was saved, so
+      // it belongs to that answer; settings replaced by a read or a reset are not what it was made on.
+      update(({ settings: current, answered }) => ({
+        local: {
+          base:
+            answered && current?.personal === answered
+              ? reconcileConfig(answered.config, ownDefault, source)
+              : saved,
+          config: next,
+        },
+      }));
       if (
         !same(next.filters, draft.filters) ||
         next.pageSize !== draft.pageSize
@@ -707,7 +720,16 @@ export function useTableViewsWith<TData>(
       update({ saveState: 'saving' });
       saver.change(next);
     },
-    [saver, update, saved, draft, updateParams, canCustomize],
+    [
+      saver,
+      update,
+      saved,
+      draft,
+      updateParams,
+      canCustomize,
+      ownDefault,
+      source,
+    ],
   );
 
   const afterReplace = () => {

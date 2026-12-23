@@ -24,7 +24,6 @@ const accessKoKR: LocaleResource<typeof accessEnUS> = {
           },
           delete: {
             title: '결재 프로세스 삭제',
-            humanOnly: '삭제한 결재 프로세스는 복구할 수 없습니다.',
           },
         },
       },
@@ -38,8 +37,6 @@ const accessKoKR: LocaleResource<typeof accessEnUS> = {
           },
           manage: {
             title: '결재 문서 관리',
-            humanOnly:
-              '결재 강제 종료 등의 관리자 기능은 다른 사용자의 업무에 영향을 주므로 사용자가 직접 실행해야 합니다.',
           },
         },
       },

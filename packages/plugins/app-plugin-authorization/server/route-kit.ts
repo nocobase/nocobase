@@ -536,14 +536,14 @@ export function requireAuthorization(
 }
 
 /**
- * The first middleware of a role administration route: a signed-in person, never an API key, since every role action
- * is for people only. Then the caller's authorization context.
+ * The first middleware of a role administration route: a person, or a credential, which `roleGuard()` then lets through
+ * only with the role action it was given. Then the caller's authorization context.
  */
 export function requireRoleAuthorization(
   container: ServiceContainer,
 ): MiddlewareHandler<AuthorizationEnv> {
   return every(
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
   );
 }
@@ -558,7 +558,7 @@ export function roleGuard(
   };
 }
 
-// Scoped credentials stop at authentication. The human-only resource check also rejects unscoped keys.
+/** A person, or a credential given the rule action: changing rules is high-risk, so one following its person has none. */
 export function requireRuleAccess(
   container: ServiceContainer,
   id: string,
@@ -569,7 +569,7 @@ export function requireRuleAccess(
     await next();
   };
   return every(
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     guard,
   );

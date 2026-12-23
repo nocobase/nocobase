@@ -20,7 +20,6 @@ const accessZhCN: typeof accessEnUS = {
           },
           delete: {
             title: '删除审批流程',
-            humanOnly: '删除审批流程无法撤销。',
           },
         },
       },
@@ -31,8 +30,6 @@ const accessZhCN: typeof accessEnUS = {
           view: { title: '查看全部审批' },
           manage: {
             title: '管理审批',
-            humanOnly:
-              '终止审批等管理员操作会影响他人的工作，须由人工操作确认。',
           },
         },
       },

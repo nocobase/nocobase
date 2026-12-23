@@ -122,8 +122,6 @@ const enUS = {
   permissions: {
     directory: 'LDAP directory',
     testConnection: 'Test the connection',
-    humanOnly:
-      'The test binds the directory service account; only a person may run it.',
   },
   audit: {
     operations: {

@@ -25,7 +25,7 @@ const koKR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: '실행한 사용자의 권한 따르기(업무 기능만)',
         description:
-          '에이전트를 실행한 사용자의 업무 권한을 그대로 따릅니다. 시스템 설정과 사용자만 직접 사용할 수 있는 기능은 제외됩니다. 업무 모듈이 추가되어도 설정을 바꿀 필요가 없습니다.',
+          '에이전트를 실행한 사용자의 업무 권한을 그대로 따릅니다. 시스템 설정과 고위험 기능은 제외됩니다. 업무 모듈이 추가되어도 설정을 바꿀 필요가 없습니다.',
       },
       custom: {
         title: '범위 직접 지정',
@@ -2579,14 +2579,6 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: { read: '보기', manage: '관리' },
-    humanOnly: {
-      servicesManage:
-        '모델 서비스를 관리할 때 제공업체 키가 저장되므로 로그인한 사용자가 직접 관리해야 합니다.',
-      cliUse:
-        '애플리케이션 CLI는 로그인한 사용자가 직접 설치해야 합니다. API 키로는 다운로드 토큰을 발급할 수 없습니다.',
-      mcpManage:
-        'MCP 액세스의 공개 범위는 로그인한 사용자가 직접 변경해야 합니다. API 키로는 변경할 수 없습니다.',
-    },
     keyScopes: {
       agents: {
         title: '에이전트',
@@ -2763,7 +2755,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     metaTools: '기본 제공 메타 도구:',
     excludedNote:
-      '본인만 할 수 있는 작업이나 명령줄에서 호출할 수 없는 작업은 MCP로 공개되지 않습니다.',
+      '명령줄에서 호출할 수 없는 작업은 MCP로 공개되지 않습니다. 고위험 작업은 해당 작업을 직접 선택한 키로만 사용할 수 있습니다.',
     modules: {
       title: '모듈 공개 범위',
       description:
