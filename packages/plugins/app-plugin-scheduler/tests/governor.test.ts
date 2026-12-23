@@ -146,13 +146,11 @@ describe('Scheduler upgrades', () => {
     const context = {
       hasHandler: () => false,
       listRules: vi.fn(async (start: number, end: number) =>
-        [...rules]
-          .slice(start, end + 1)
-          .map(([jobName, payload]) => ({
-            jobName,
-            payload,
-            options: { every: 60000 },
-          })),
+        [...rules].slice(start, end + 1).map(([jobName, payload]) => ({
+          jobName,
+          payload,
+          options: { every: 60000 },
+        })),
       ),
       removeRule: vi.fn(async (name: string) => rules.delete(name)),
     };
