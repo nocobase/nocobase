@@ -118,19 +118,27 @@ export const BusinessReportCard: React.FC<ToolsUIProperties<BusinessReport>> = o
       return;
     }
 
+    // Consume this completion even when the user is already previewing another report.
+    generatingStateRef.current.wasGenerating = false;
+    if (runtime.mode === 'block' && chatToolModel.openToolModal && chatToolModel.activeTool?.name === toolCall.name) {
+      return;
+    }
+
     const autoOpenKey = `${currentConversation || 'global'}:${toolCall.id}`;
     if (autoOpenedToolIds.has(autoOpenKey)) {
       return;
     }
     autoOpenedToolIds.add(autoOpenKey);
-    generatingStateRef.current.wasGenerating = false;
     openModal();
   }, [
+    chatToolModel,
     currentConversation,
     isGenerating,
     openModal,
     responseLoading,
+    runtime.mode,
     toolCall.id,
+    toolCall.name,
     toolCall.status,
     toolCall.invokeStatus,
   ]);

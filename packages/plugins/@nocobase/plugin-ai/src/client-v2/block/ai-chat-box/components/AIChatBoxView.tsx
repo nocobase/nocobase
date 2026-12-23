@@ -27,6 +27,7 @@ import {
   Conversations,
   ChatBoxUnreadBadge,
   Messages,
+  ToolModal,
   registerMountedChatBox,
   useChat,
   useChatBoxActions,
@@ -464,6 +465,7 @@ export const AIChatBoxView: React.FC = observer(() => {
         </Header>
         <ItemsSlot model={model} />
       </Layout>
+      {runtime.chatToolModel.activeTool?.name === 'businessReportGenerator' ? <ToolModal /> : null}
     </Layout>
   );
 });

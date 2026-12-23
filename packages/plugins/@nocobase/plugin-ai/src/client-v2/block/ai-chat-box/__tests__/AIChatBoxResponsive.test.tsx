@@ -21,7 +21,10 @@ const mocks = vi.hoisted(() => ({
     mapSubModels: () => [],
     renderActions: () => null,
   },
-  runtime: { chatConversationModel: { currentConversation: undefined, setConversationRead: vi.fn() } },
+  runtime: {
+    chatConversationModel: { currentConversation: undefined, setConversationRead: vi.fn() },
+    chatToolModel: { activeTool: null },
+  },
   eventBus: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
   refresh: vi.fn(),
   unregister: vi.fn(),

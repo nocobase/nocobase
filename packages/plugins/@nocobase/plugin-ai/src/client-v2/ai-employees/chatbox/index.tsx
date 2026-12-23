@@ -10,6 +10,7 @@
 export { Conversations } from './components/Conversations';
 export { ChatBoxUnreadBadge } from './components/ChatBoxUnreadBadge';
 export { Messages } from './components/Messages';
+export { ToolModal } from './components/ToolModal';
 export { useChat } from './hooks/useChat';
 export { useChatBoxActions } from './hooks/useChatBoxActions';
 export { useChatConversationActions } from './hooks/useChatConversationActions';
