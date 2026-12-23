@@ -1365,8 +1365,24 @@ it('edits people relative to a person: which department, what a vacant one does,
   const level = leaders.getByRole('combobox', {
     name: 'Department of the applicant',
   });
-  // A saved level beyond the offered ones is still shown.
-  expect(level).toHaveTextContent('Parent department, level 12');
+  // A saved level beyond the ones offered by name is shown as a number, and can be changed to another.
+  const saved = () => change.mock.lastCall?.[0] as UserScopeCondition[];
+  expect(level).toHaveTextContent('Other level…');
+  const deeper = leaders.getByRole('spinbutton', { name: 'Level' });
+  expect(deeper).toHaveValue(12);
+  await user.clear(deeper);
+  expect(leaders.getByRole('alert')).toHaveTextContent(
+    'Enter a whole number from 1 to 100.',
+  );
+  await user.type(deeper, '11');
+  expect(saved()[0].params).toMatchObject({ up: 11 });
+  // A level the server refuses is not saved, and leaving the field shows the saved one.
+  await user.type(deeper, '1');
+  expect(deeper).toBeInvalid();
+  await user.tab();
+  expect(deeper).toHaveValue(11);
+  expect(leaders.queryByRole('alert')).toBeNull();
+  expect(saved()[0].params).toMatchObject({ up: 11 });
   await user.click(level);
   await user.click(
     await screen.findByRole('option', { name: 'Parent department, level 2' }),
@@ -1389,6 +1405,22 @@ it('edits people relative to a person: which department, what a vacant one does,
   await user.click(
     await screen.findByRole('option', { name: 'Superior, level 2' }),
   );
+  // Having left a deep level, one can go back to it; superiors have no deepest level.
+  await user.click(
+    superiors.getByRole('combobox', { name: 'Superior of the applicant' }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Other level…' }));
+  const superior = superiors.getByRole('spinbutton', { name: 'Level' });
+  await user.clear(superior);
+  await user.type(superior, '120');
+  expect(saved()[2].params).toMatchObject({ level: 120 });
+  await user.click(
+    superiors.getByRole('combobox', { name: 'Superior of the applicant' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Superior, level 2' }),
+  );
+  expect(superiors.queryByRole('spinbutton')).toBeNull();
   expect(change).toHaveBeenLastCalledWith([
     {
       type: 'department.leaders',

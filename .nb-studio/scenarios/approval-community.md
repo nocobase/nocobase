@@ -184,7 +184,8 @@ function: Community approval management
   {
     "key": "approvals.community-people-found",
     "title": "An applicant sees how the people of a step were found",
-    "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not."
+    "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not.",
+    "permission": true
   }
 ]
 ```

@@ -20,10 +20,12 @@ import {
   SelectValue,
 } from './components/ui/select.js';
 import { Switch } from './components/ui/switch.js';
+import { Input } from './components/ui/input.js';
 import { Label } from './components/ui/label.js';
 import { departmentClientExtensionsToken } from './extensions.js';
 import {
   fromSubject,
+  MAX_DEPARTMENT_LEVELS,
   type FixedDepartments,
   type Leaders,
   type Members,
@@ -90,17 +92,6 @@ export function Departments({
     </div>
   );
 }
-const DEEPEST = 10;
-
-/** The levels to choose from, up to `DEEPEST`, and a deeper one that was saved. */
-function levels(from: number, current: number): number[] {
-  const offered = Array.from(
-    { length: DEEPEST - from + 1 },
-    (_, index) => from + index,
-  );
-  return offered.includes(current) ? offered : [...offered, current];
-}
-
 function Choice<T extends string | number>({
   id,
   label,
@@ -151,6 +142,104 @@ function Choice<T extends string | number>({
   );
 }
 
+/** The deepest level offered by name; a deeper one is entered as a number. */
+const DEEPEST = 10;
+
+/**
+ * Chooses a level: the usual ones by name, or any other the condition accepts as a number. Levels are chosen as they
+ * are typed; while the text is no valid level the last one stays, and leaving the field shows it again.
+ */
+function LevelChoice({
+  label,
+  value,
+  from,
+  max,
+  name,
+  onChange,
+  disabled,
+  invalid,
+  errorId,
+}: {
+  label: string;
+  value: number;
+  /** The first level offered by name. */
+  from: number;
+  /** The deepest level accepted; none when absent. */
+  max?: number;
+  name: (level: number) => string;
+  onChange: (level: number) => void;
+  disabled?: boolean | undefined;
+  invalid: boolean;
+  errorId?: string | undefined;
+}): ReactElement {
+  const { t } = useTranslation(namespace);
+  const id = useId();
+  const [entering, setEntering] = useState(false);
+  const [text, setText] = useState<string>();
+  const other = entering || value > DEEPEST;
+  const accepts = (level: number) =>
+    Number.isSafeInteger(level) && level >= 1 && level <= (max ?? Infinity);
+  const refused = text !== undefined && !accepts(Number(text));
+  return (
+    <div className='flex min-w-0 flex-col gap-2'>
+      <Choice<number | 'other'>
+        id={id}
+        label={label}
+        value={other ? 'other' : value}
+        options={[
+          ...Array.from({ length: DEEPEST - from + 1 }, (_, index) => ({
+            value: from + index,
+            label: name(from + index),
+          })),
+          { value: 'other', label: t('userScopes.edit.otherLevel') },
+        ]}
+        onChange={(next) => {
+          setText(undefined);
+          setEntering(next === 'other');
+          if (next !== 'other') onChange(next);
+        }}
+        disabled={disabled}
+        invalid={invalid && !other}
+        errorId={errorId}
+      />
+      {other && (
+        <div className='flex min-w-0 flex-col gap-1.5'>
+          <Label htmlFor={`${id}-level`}>{t('userScopes.edit.level')}</Label>
+          <Input
+            id={`${id}-level`}
+            type='number'
+            inputMode='numeric'
+            className='bg-background'
+            value={text ?? String(value)}
+            disabled={disabled}
+            aria-invalid={refused || invalid}
+            aria-describedby={refused ? `${id}-refused` : errorId}
+            onChange={(event) => {
+              const next = event.target.value;
+              setText(next);
+              // Typing a level offered by name must not close the field.
+              setEntering(true);
+              if (accepts(Number(next))) onChange(Number(next));
+            }}
+            onBlur={() => setText(undefined)}
+          />
+          {refused && (
+            <p
+              id={`${id}-refused`}
+              role='alert'
+              className='text-xs text-destructive'
+            >
+              {max === undefined
+                ? t('userScopes.edit.levelMinimum')
+                : t('userScopes.edit.levelRange', { max })}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const grid = 'grid min-w-0 gap-3 sm:grid-cols-2';
 
 function DepartmentLevel({
@@ -162,20 +251,16 @@ function DepartmentLevel({
   scene,
 }: UserScopeParamsEditorProps<SubjectDepartment>): ReactElement {
   const { t } = useTranslation(namespace);
-  const id = useId();
-  const up = value.up ?? 0;
   return (
-    <Choice
-      id={id}
+    <LevelChoice
       label={t('userScopes.edit.department', { subject: scene.subjectLabel })}
-      value={up}
-      options={levels(0, up).map((level) => ({
-        value: level,
-        label: level
-          ? t('userScopes.edit.up', { up: level })
-          : t('userScopes.edit.own'),
-      }))}
-      onChange={(next) => onChange({ ...value, up: next })}
+      value={value.up ?? 0}
+      from={0}
+      max={MAX_DEPARTMENT_LEVELS}
+      name={(up) =>
+        up ? t('userScopes.edit.up', { up }) : t('userScopes.edit.own')
+      }
+      onChange={(up) => onChange({ ...value, up })}
       disabled={disabled}
       invalid={!!error}
       errorId={errorId}
@@ -287,17 +372,15 @@ export function SuperiorEditor({
   const direct = useDirectSuperiors() || value.type === 'direct';
   return (
     <div className={grid}>
-      <Choice
-        id={`${id}-level`}
+      <LevelChoice
         label={t('userScopes.edit.superior', { subject: scene.subjectLabel })}
         value={value.level}
-        options={levels(1, value.level).map((level) => ({
-          value: level,
-          label:
-            level === 1
-              ? t('userScopes.edit.directSuperior')
-              : t('userScopes.edit.superiorLevel', { level }),
-        }))}
+        from={1}
+        name={(level) =>
+          level === 1
+            ? t('userScopes.edit.directSuperior')
+            : t('userScopes.edit.superiorLevel', { level })
+        }
         onChange={(level) => onChange({ ...value, level })}
         disabled={disabled}
         invalid={!!error}

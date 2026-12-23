@@ -31,7 +31,9 @@ export interface Superiors {
 }
 
 const from = z.literal('subject');
-const up = z.number().int().min(0).max(100).default(0);
+/** The most levels above the subject's own department a condition may name. */
+export const MAX_DEPARTMENT_LEVELS = 100;
+const up = z.number().int().min(0).max(MAX_DEPARTMENT_LEVELS).default(0);
 // Conditions saved with `departmentIds` alone name fixed departments.
 const fixed = z.undefined().optional();
 
