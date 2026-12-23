@@ -48,6 +48,7 @@ export function RoleDialog({
   const role = action.kind === 'create' ? undefined : action.role;
   const original = role ? text(role.title ?? role.key) : '';
   // What the dialog opens with; anything else typed is a change worth asking about before it is dropped.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the values this dialog opened with.
   const [initial] = useState(() => ({
     name:
       action.kind === 'copy'
