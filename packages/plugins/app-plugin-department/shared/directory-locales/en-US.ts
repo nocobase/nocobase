@@ -22,7 +22,7 @@ const messages = {
       own: 'Own department',
       up: 'Parent department, level {{up}}',
       onVacant: 'When nobody leads it',
-      ascend: 'Look in the department above',
+      ascend: 'Look further up',
       stop: 'Treat as vacant',
       ledBySubject:
         'If {{subject}} leads this department, the one above it is used instead.',

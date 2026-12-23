@@ -450,8 +450,8 @@ function StartCard({ context }: { context: DiagramContext }): ReactElement {
       title={text(flow.start?.name) || t('admin.flowView.diagram.applicant')}
       who={
         <>
-          <Users aria-hidden className='size-3.5 shrink-0' />
-          <span className='truncate'>
+          <Users aria-hidden className='mt-0.5 size-3.5 shrink-0 self-start' />
+          <span className='line-clamp-3 min-w-0 break-words'>
             {t('admin.flowView.diagram.initiators')}{' '}
             <b
               className='font-normal text-foreground'
@@ -514,8 +514,8 @@ function NodeCard({
       : undefined;
     who = (
       <>
-        <Users aria-hidden className='size-3.5 shrink-0' />
-        <span className='truncate'>
+        <Users aria-hidden className='mt-0.5 size-3.5 shrink-0 self-start' />
+        <span className='line-clamp-3 min-w-0 break-words'>
           {t('admin.flowView.diagram.ccTo')}{' '}
           <b
             className='font-normal text-foreground'
@@ -548,8 +548,11 @@ function NodeCard({
       : undefined;
     who = (
       <>
-        <ShieldCheck aria-hidden className='size-3.5 shrink-0' />
-        <span className='truncate'>
+        <ShieldCheck
+          aria-hidden
+          className='mt-0.5 size-3.5 shrink-0 self-start'
+        />
+        <span className='line-clamp-3 min-w-0 break-words'>
           {node.type === 'approve'
             ? t('admin.flowView.diagram.approvers')
             : t('admin.flowView.diagram.handlers')}{' '}
