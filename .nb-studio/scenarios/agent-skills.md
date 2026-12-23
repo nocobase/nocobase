@@ -72,6 +72,12 @@ function: Agent skills
     "title": "An agent updates a skill for the person it works for",
     "expected": "The skill shows the agent's edit as its current version when both the agent and the person may edit that skill; an agent that was not given managing or editing skills is refused, even for a skill its person created.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.agent-restore",
+    "title": "An agent restores an earlier skill version for the person it works for",
+    "expected": "The earlier content becomes the skill's current content as a new version, and the version it replaced stays in the history, when both the agent and the person may edit that skill. An agent that was not given managing or editing skills is refused and the current version stays, even for a skill its person created.",
+    "permission": true
   }
 ]
 ```

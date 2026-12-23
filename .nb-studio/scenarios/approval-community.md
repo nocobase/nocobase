@@ -145,6 +145,12 @@ function: Community approval management
     "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person can read flows but is refused deleting or enabling one. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
   },
   {
+    "key": "approvals.community-terminate-source",
+    "title": "An auditor tells whether an agent or a person terminated an approval",
+    "expected": "After a person terminates one running approval and an agent working for that person terminates another, both given Manage approvals, the event list of each approval (GET /api/approvalFlows/documents/{id}/events) names that person as the actor of the terminate event. Its viaAgent is true for the approval the agent terminated and false for the one the person terminated. The activity on both approval pages shows the person's name and the reason, without marking the agent.",
+    "permission": true
+  },
+  {
     "key": "approvals.pages",
     "title": "A person opens approval management according to their permissions",
     "expected": "Users with flow access can open Flows. Users with document access can open Items. Users without either permission cannot open approval management.",

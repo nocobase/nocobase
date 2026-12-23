@@ -196,6 +196,12 @@ function: Personal and system API keys
     "title": "An administrator gives a system key high-risk permissions for an automation",
     "expected": "The whole-table and whole-row checkboxes, Read only and the templates plugins offer select no sensitive or high-risk operation. Selecting a high-risk one, such as Create under Roles or Configure under Authentication, asks for confirmation first. The saved key then performs it through the API, while a key without it is refused.",
     "permission": true
+  },
+  {
+    "key": "api-keys.agent-read",
+    "title": "An agent looks up the personal keys of the person it works for",
+    "expected": "An agent given Create personal API keys, working for a person who holds it too, reads that person's keys, each key's details and permission catalog, and what a new key may be given. It never sees a key's secret or another person's keys. An agent that was not given that permission is refused all of these, even though its person can open them.",
+    "permission": true
   }
 ]
 ```

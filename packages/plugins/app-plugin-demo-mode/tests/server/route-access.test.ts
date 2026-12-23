@@ -11,13 +11,25 @@ import { createMinimalServerFactory } from '../helpers/minimal-app.js';
 import { createMinimalRuntime } from '../helpers/minimal-runtime.js';
 
 const RUN = 'x-nocobase-run-token';
+const INVALID = { status: 400, reason: 'INVALID_INPUT' };
+/** What each command answers an agent that may run it, given the body below. */
 const COMMANDS = [
-  ['demoMode.configuration', 'PUT', '/demoMode/configuration/chat'],
-  ['demoMode.configuration', 'PUT', '/demoMode/configuration/collections'],
-  ['demoMode.configuration', 'PUT', '/demoMode/configuration/mocks'],
-  ['demoMode.data', 'POST', '/demoMode/data/import'],
-  ['demoMode.data', 'POST', '/demoMode/data/clear'],
-  ['demoMode.data', 'POST', '/demoMode/data/reset'],
+  ['demoMode.configuration', 'PUT', '/demoMode/configuration/chat', INVALID],
+  [
+    'demoMode.configuration',
+    'PUT',
+    '/demoMode/configuration/collections',
+    INVALID,
+  ],
+  ['demoMode.configuration', 'PUT', '/demoMode/configuration/mocks', INVALID],
+  ['demoMode.data', 'POST', '/demoMode/data/import', INVALID],
+  [
+    'demoMode.data',
+    'POST',
+    '/demoMode/data/clear',
+    { status: 200, present: false },
+  ],
+  ['demoMode.data', 'POST', '/demoMode/data/reset', INVALID],
 ] as const;
 
 let app: TestApp;
@@ -68,7 +80,7 @@ afterAll(() => app?.close());
 
 it.each(COMMANDS)(
   'offers and runs an agent %s: %s %s only when it was given both manage and read',
-  async (resource, method, path) => {
+  async (resource, method, path, answer) => {
     const ask = async () => {
       const manifest = (
         (await (
@@ -81,18 +93,27 @@ it.each(COMMANDS)(
         headers: { [RUN]: '1', 'content-type': 'application/json' },
         body: '{"language":1}',
       });
+      const { data, error } = (await response.json()) as {
+        data?: { present: boolean };
+        error?: { reason: string };
+      };
       return {
         offered: manifest.commands.some(
           (command) => command.method === method && command.path.endsWith(path),
         ),
-        allowed: response.status !== 403,
+        answer: {
+          status: response.status,
+          ...(error && { reason: error.reason }),
+          ...(data && { present: data.present }),
+        },
       };
     };
+    const refused = { status: 403, reason: 'CREDENTIAL_NOT_ACCEPTED' };
     given = [`${resource}/manage`];
-    expect(await ask()).toEqual({ offered: false, allowed: false });
+    expect(await ask()).toEqual({ offered: false, answer: refused });
     given = [`${resource}/read`];
-    expect(await ask()).toEqual({ offered: false, allowed: false });
+    expect(await ask()).toEqual({ offered: false, answer: refused });
     given = [`${resource}/read`, `${resource}/manage`];
-    expect(await ask()).toEqual({ offered: true, allowed: true });
+    expect(await ask()).toEqual({ offered: true, answer });
   },
 );
