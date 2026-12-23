@@ -10,13 +10,14 @@
 import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GanttBlockModel } from '../models/GanttBlockModel';
 import { GanttBlock } from '../models/components/GanttBlock';
 
-function renderGantt(pagination?: 'normal' | 'simple') {
+function renderGantt(pagination?: 'normal' | 'simple', prefixCls?: string) {
   vi.stubGlobal(
     'ResizeObserver',
     vi.fn(() => ({ observe: vi.fn(), disconnect: vi.fn() })),
@@ -45,7 +46,9 @@ function renderGantt(pagination?: 'normal' | 'simple') {
   model.getColumns = () => [{ key: 'title', title: <span>Title{widthInput}</span> }];
   const { container } = render(
     <FlowEngineProvider engine={engine}>
-      <GanttBlock model={model} />
+      <ConfigProvider prefixCls={prefixCls}>
+        <GanttBlock model={model} />
+      </ConfigProvider>
     </FlowEngineProvider>,
   );
   const chart = container.querySelector('.ganttHeader').parentElement;
@@ -78,11 +81,16 @@ describe('GanttBlock keyboard navigation', () => {
     expect(wrapper).not.toHaveFocus();
   });
 
-  test.each(['normal', 'simple'] as const)('Enter moves only one page on %s pagination buttons', (mode) => {
-    const { container, resource } = renderGantt(mode);
+  test.each([
+    ['normal', 'ant'],
+    ['simple', 'ant'],
+    ['normal', 'embed'],
+    ['simple', 'embed'],
+  ] as const)('Enter moves only one page on %s pagination buttons with prefix %s', (mode, prefixCls) => {
+    const { container, resource } = renderGantt(mode, prefixCls);
     const refresh = vi.spyOn(resource, 'refresh').mockResolvedValue(undefined);
-    const next = container.querySelector<HTMLButtonElement>('.ant-pagination-next button');
-    const prev = container.querySelector<HTMLButtonElement>('.ant-pagination-prev button');
+    const next = container.querySelector<HTMLButtonElement>(`.${prefixCls}-pagination-next button`);
+    const prev = container.querySelector<HTMLButtonElement>(`.${prefixCls}-pagination-prev button`);
     const pressEnter = (button: HTMLButtonElement) => {
       button.focus();
       // Browsers also click the focused button unless the Enter keydown was canceled.
