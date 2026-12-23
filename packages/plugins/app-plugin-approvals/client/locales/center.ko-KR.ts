@@ -28,13 +28,15 @@ const centerKoKR: LocaleResource<typeof center> = {
     approval: '결재 양식',
     allApprovals: '전체 결재 양식',
     searchApprovals: '결재 양식 검색',
+    selectedApproval: '선택한 결재 양식',
+    clear: '필터 지우기',
   },
   emptyHint: {
     pending: '처리할 문서가 도착하면 여기에 표시됩니다.',
     done: '승인, 반려, 돌려보내기 또는 처리 완료한 문서가 여기에 표시됩니다.',
     mine: '제출한 문서와 임시 저장한 문서가 여기에 표시됩니다.',
     cc: '나에게 참조된 문서가 여기에 표시됩니다.',
-    filtered: '다른 결재 양식을 선택하거나 검색어를 지워 보세요.',
+    filtered: '다른 결재 양식이나 검색어를 사용하거나 필터를 지워 보세요.',
   },
   statusTabs: {
     unread: '읽지 않음',
@@ -75,6 +77,8 @@ const centerKoKR: LocaleResource<typeof center> = {
       '원래 내용을 확인할 수 없습니다. 현재 결재 문서의 내용을 확인해 주세요.',
     uncertain:
       '요청이 이미 처리되었을 수 있습니다. 결과를 확인하거나 원래 내용으로 다시 시도해 주세요.',
+    uncertainReloaded:
+      '페이지를 새로 고치기 전에 요청이 이미 처리되었을 수 있습니다. 입력한 내용은 이 기기에 저장되지 않아 양식이 비어 있습니다. 먼저 결과를 확인하거나 같은 내용을 다시 입력해 재시도해 주세요.',
     check: '결과 확인',
     retrySubmit: '원래 내용으로 다시 제출',
     retrySave: '원래 내용으로 다시 저장',

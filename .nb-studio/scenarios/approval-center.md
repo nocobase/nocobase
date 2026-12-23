@@ -18,7 +18,17 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters."
+    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters. A link naming an approval the list does not hold shows that approval's name, or Selected approval, on the filter button, never its key."
+  },
+  {
+    "key": "approvals.clear-filters",
+    "title": "A person clears an approval filter and a search in one step",
+    "expected": "With both an approval and a search applied, Clear filters in the toolbar clears both at once and shows the whole list; a filtered list with no results offers Clear filters in its message too. It works in all four lists, on a desktop and on a phone."
+  },
+  {
+    "key": "approvals.summary-format",
+    "title": "A person reads an amount on a list card",
+    "expected": "A card's summary shows numbers and money as the approval's page does: an amount of 12345.6 reads ¥12,345.6, in English and in Chinese."
   },
   {
     "key": "approvals.drafts-tab",
@@ -29,6 +39,12 @@ function: Approval requests and tasks
     "key": "approvals.document-keeps-list",
     "title": "A person opens an approval from a list and keeps their place",
     "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approvals / the approval's name. An approval opened from Approval management stays in System settings."
+  },
+  {
+    "key": "approvals.list-return",
+    "title": "A person returns from an approval to the list where they left it",
+    "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "permission": true
   },
   {
     "key": "approvals.center-without-sidebar",
@@ -44,6 +60,11 @@ function: Approval requests and tasks
     "key": "approvals.hook-history",
     "title": "A person follows a pending hook in approval history",
     "expected": "History updates automatically as each hook finishes, even after several actions on the same page. If the hook stays pending, automatic refreshes slow down and stop, and reloading the page shows its latest status."
+  },
+  {
+    "key": "approvals.start-uncertain-reload",
+    "title": "An initiator reloads the form after a submission whose result is unknown",
+    "expected": "After a reload, the form says the request may have succeeded before the reload and that the values entered are not stored on this device, and offers Check status, Retry original submission once the same values are entered again, and Started by me."
   },
   {
     "key": "approvals.resume-draft",

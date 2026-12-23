@@ -3,6 +3,8 @@
  * read tabs of copies, the approval filter and the search by title or number, over a list loaded by cursor as it
  * scrolls. It renders no page title or breadcrumb, so the approval center's lists and an extension's page embed it
  * alike. It changes only its own query parameters (`approval`, and `status` on copies) and keeps the host page's.
+ * "Clear filters" clears the approval and the search at once; coming back from a document restores the search, the
+ * loaded pages and the scroll position.
  */
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -30,7 +32,7 @@ import {
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useApprovalSlots } from '#extensions/slots';
-import { Search } from 'lucide-react';
+import { FunnelX, Search } from 'lucide-react';
 import {
   TaskList,
   TaskListEmpty,
@@ -59,10 +61,16 @@ import {
 import {
   PAGE_SIZE,
   documentStatus,
+  saveListReturn,
   useCardLinks,
+  useListReturn,
+  useListReturnKey,
   useRefreshOnCounts,
+  useListSearch,
+  useRestoreScroll,
   useTaskGroups,
   type ListCard,
+  type ListSearchState,
 } from './task-list-data.js';
 
 export interface ApprovalTaskBoxViewProps {
@@ -97,8 +105,13 @@ export function ApprovalTaskBoxView({
   const groups = useTaskGroups();
   useRefreshOnCounts(counts);
   useCopyFocus(box === 'cc');
+  const returnTo = from ?? `${location.pathname}${location.search}`;
+  const left = useListReturn(useListReturnKey(returnTo));
+  // Only the list first shown goes back to where it was left.
+  const [restoreTop, setRestoreTop] = useState(left?.top);
   // The list's search, sent to the server; typed searches never reach the URL or the history.
-  const [q, setQ] = useState('');
+  const listSearch = useListSearch(left?.q);
+  const { q } = listSearch;
   const boxGroups = (groups as Readonly<Record<string, unknown>> | undefined)?.[
     box
   ] as ApprovalTaskGroups['pending'] | undefined;
@@ -128,6 +141,12 @@ export function ApprovalTaskBoxView({
     );
   };
 
+  // The approval and the search together, in one step; the status tab of copies stays.
+  const clearFilters = (): void => {
+    listSearch.clear();
+    if (approvalKey) update({ approval: '' }, false);
+  };
+
   const options: ApprovalFlowOption[] = (boxGroups ?? []).map((group) => ({
     key: group.approvalKey,
     label: group.name,
@@ -137,7 +156,7 @@ export function ApprovalTaskBoxView({
     ? groups?.cc.find((group) => group.approvalKey === approvalKey)?.count
     : counts?.ccUnread;
   const link: DocumentLinkState = {
-    from: from ?? `${location.pathname}${location.search}`,
+    from: returnTo,
     box,
     ...(selectionRouteId ? { routeId: selectionRouteId } : {}),
     ...(breadcrumbLabel ? { boxLabel: breadcrumbLabel } : {}),
@@ -158,10 +177,14 @@ export function ApprovalTaskBoxView({
           {...(unreadCount ? { counts: { pending: unreadCount } } : {})}
         />
       ) : null}
-      <ListToolbar onSearch={setQ}>
+      <ListToolbar
+        search={listSearch}
+        onClear={q && approvalKey ? clearFilters : undefined}
+      >
         {filterShown ? (
           <ApprovalFlowFilter
             options={options}
+            loading={groups === undefined}
             value={approvalKey}
             attention={box !== 'cc'}
             // Another approval is a new entry in the history and clears the status tab where the box owns one; in
@@ -182,7 +205,10 @@ export function ApprovalTaskBoxView({
         approvalKey={approvalKey}
         status={status}
         link={link}
+        restoreTop={restoreTop}
+        onRestored={() => setRestoreTop(undefined)}
         onShowAll={() => update({ status: '' }, true)}
+        onClearFilters={clearFilters}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
       />
@@ -193,30 +219,54 @@ export function ApprovalTaskBoxView({
 const statusTabOf = (value: string | null): TaskCenterStatusTab =>
   value === 'pending' || value === 'closed' ? value : 'all';
 
-/** The toolbar's single row: the filter given as children, then the search by title or number. */
+/**
+ * The toolbar's single row: the filter given as children, then the search by title or number, and "Clear filters"
+ * where `onClear` is given (both an approval and a search apply).
+ */
 export function ListToolbar({
-  onSearch,
+  search,
+  onClear,
   children,
 }: {
-  onSearch: (value: string) => void;
+  search: ListSearchState;
+  onClear?: (() => void) | undefined;
   children?: ReactNode;
 }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
   return (
     <div className='flex items-center gap-2'>
       {children}
-      <ListSearch onChange={onSearch} />
+      <ListSearch
+        key={search.resetKey}
+        initial={search.q}
+        onChange={search.setQ}
+      />
+      {onClear ? (
+        // A phone keeps the icon, named for screen readers, so the search stays wide enough to read.
+        <Button
+          variant='ghost'
+          className='shrink-0 px-2.5 sm:px-3'
+          aria-label={t('center.filters.clear')}
+          onClick={onClear}
+        >
+          <FunnelX aria-hidden />
+          <span className='hidden sm:inline'>{t('center.filters.clear')}</span>
+        </Button>
+      ) : null}
     </div>
   );
 }
 
 /** The list's own search, by title or number: sent once typing settles for 300 ms. */
 export function ListSearch({
+  initial = '',
   onChange,
 }: {
+  initial?: string;
   onChange: (value: string) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial);
   const changeRef = useRef(onChange);
   useLayoutEffect(() => {
     changeRef.current = onChange;
@@ -271,6 +321,7 @@ export function ListEmpty({
   status,
   filtered,
   onShowAll,
+  onClearFilters,
   title,
   description,
 }: {
@@ -278,6 +329,8 @@ export function ListEmpty({
   status: TaskCenterStatusTab;
   filtered: boolean;
   onShowAll: () => void;
+  /** Clears the approval and the search at once; offered when a filter left the list empty. */
+  onClearFilters: () => void;
   /** Replaces the unfiltered list's wording, such as an extension's box in its own namespace. */
   title?: string | undefined;
   description?: string | undefined;
@@ -303,6 +356,13 @@ export function ListEmpty({
           : (description ?? text(`center.emptyHint.${box}`))
       }
       {...(status === 'all' ? {} : { onShowAll })}
+      action={
+        filtered ? (
+          <Button variant='outline' size='sm' onClick={onClearFilters}>
+            {t('center.filters.clear')}
+          </Button>
+        ) : undefined
+      }
     />
   );
 }
@@ -383,7 +443,10 @@ function BoxList({
   approvalKey,
   status,
   link,
+  restoreTop,
+  onRestored,
   onShowAll,
+  onClearFilters,
   emptyTitle,
   emptyDescription,
 }: {
@@ -392,7 +455,10 @@ function BoxList({
   approvalKey: string;
   status: TaskCenterStatusTab;
   link: DocumentLinkState;
+  restoreTop: number | undefined;
+  onRestored: () => void;
   onShowAll: () => void;
+  onClearFilters: () => void;
   emptyTitle: string | undefined;
   emptyDescription: string | undefined;
 }): ReactElement {
@@ -443,7 +509,15 @@ function BoxList({
   const cards = (query.data?.pages ?? []).flatMap((page) =>
     page.data.map((item) => taskCard(t, box, item, taskSummaries)),
   );
-  const links = useCardLinks([...revisionCards, ...cards], link);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // The loaded pages stay in the query's cache, so the list comes back as long as it was and scrolls to where it was.
+  const returnKey = useListReturnKey(link.from);
+  const links = useCardLinks([...revisionCards, ...cards], link, () =>
+    saveListReturn(returnKey, listRef.current, { q }),
+  );
+  // The revisions stand above the tasks, so the position is right only once both have loaded.
+  const loaded = query.isSuccess && (box !== 'pending' || revisions.isSuccess);
+  useRestoreScroll(listRef, restoreTop, loaded, onRestored);
   const more = useLoadMore(() => {
     if (query.hasNextPage && !query.isFetchingNextPage)
       void query.fetchNextPage();
@@ -466,12 +540,13 @@ function BoxList({
         status={status}
         filtered={Boolean(q || approvalKey)}
         onShowAll={onShowAll}
+        onClearFilters={onClearFilters}
         title={emptyTitle}
         description={emptyDescription}
       />
     );
   return (
-    <div className='flex flex-col gap-3' {...links.handlers}>
+    <div ref={listRef} className='flex flex-col gap-3' {...links.handlers}>
       {revisionCards.length ? (
         <section
           aria-label={t('center.list.toRevise')}

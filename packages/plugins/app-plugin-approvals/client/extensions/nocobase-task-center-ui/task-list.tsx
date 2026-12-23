@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronLeft, ChevronRight, CircleCheckBig, Inbox } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Card } from '#components/ui/card';
@@ -112,10 +112,13 @@ export interface TaskListEmptyProps {
   readonly onShowAll?: () => void;
   readonly title?: string;
   readonly description?: string;
+  /** Another way out of the empty list, such as clearing its filters. */
+  readonly action?: ReactNode;
 }
 
 /** An empty tab: "all done" for To do, and a neutral message for the others. */
 export function TaskListEmpty({
+  action,
   description,
   onShowAll,
   status,
@@ -154,11 +157,14 @@ export function TaskListEmpty({
         <EmptyTitle>{title ?? wording[status][0]}</EmptyTitle>
         <EmptyDescription>{description ?? wording[status][1]}</EmptyDescription>
       </EmptyHeader>
-      {onShowAll ? (
-        <EmptyContent>
-          <Button variant='outline' size='sm' onClick={onShowAll}>
-            {t('taskCenterUi.empty.showAll', { defaultValue: 'Show all' })}
-          </Button>
+      {onShowAll || action ? (
+        <EmptyContent className='flex-row flex-wrap justify-center'>
+          {action}
+          {onShowAll ? (
+            <Button variant='outline' size='sm' onClick={onShowAll}>
+              {t('taskCenterUi.empty.showAll', { defaultValue: 'Show all' })}
+            </Button>
+          ) : null}
         </EmptyContent>
       ) : null}
     </Empty>

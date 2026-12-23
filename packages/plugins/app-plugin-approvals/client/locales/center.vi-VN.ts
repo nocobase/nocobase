@@ -27,13 +27,15 @@ const centerViVN: LocaleResource<typeof center> = {
     approval: 'Phê duyệt',
     allApprovals: 'Tất cả phê duyệt',
     searchApprovals: 'Lọc phê duyệt',
+    selectedApproval: 'Phê duyệt đã chọn',
+    clear: 'Xóa bộ lọc',
   },
   emptyHint: {
     pending: 'Yêu cầu phê duyệt sẽ xuất hiện ở đây khi cần bạn xử lý.',
     done: 'Các yêu cầu bạn đã phê duyệt, từ chối, trả lại hoặc hoàn thành sẽ xuất hiện ở đây.',
     mine: 'Các yêu cầu bạn gửi và bản nháp của bạn sẽ xuất hiện ở đây.',
     cc: 'Các yêu cầu được đồng gửi cho bạn sẽ xuất hiện ở đây.',
-    filtered: 'Hãy thử chọn loại phê duyệt khác hoặc xóa tìm kiếm.',
+    filtered: 'Hãy thử phê duyệt hoặc từ khóa khác, hoặc xóa bộ lọc.',
   },
   statusTabs: {
     unread: 'Chưa đọc',
@@ -74,6 +76,8 @@ const centerViVN: LocaleResource<typeof center> = {
       'Kiểm tra yêu cầu phê duyệt hiện tại. Không thể xác minh giá trị ban đầu.',
     uncertain:
       'Thao tác này có thể đã thành công. Kiểm tra trạng thái hoặc thử lại với giá trị ban đầu.',
+    uncertainReloaded:
+      'Thao tác này có thể đã thành công trước khi trang được tải lại. Nội dung bạn nhập không được lưu trên thiết bị này nên biểu mẫu đang trống: hãy kiểm tra trạng thái trước, hoặc nhập lại đúng các giá trị đó để thử lại.',
     check: 'Kiểm tra trạng thái',
     retrySubmit: 'Gửi lại nội dung ban đầu',
     retrySave: 'Lưu lại nội dung ban đầu',

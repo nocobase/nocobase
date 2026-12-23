@@ -28,13 +28,15 @@ const centerJaJP: LocaleResource<typeof center> = {
     approval: '承認フロー',
     allApprovals: 'すべての承認フロー',
     searchApprovals: '承認フローを絞り込む',
+    selectedApproval: '選択中の承認フロー',
+    clear: '絞り込みを解除',
   },
   emptyHint: {
     pending: '対応が必要な申請が届くと、ここに表示されます。',
     done: '承認、却下、差し戻し、処理完了をした申請が、ここに表示されます。',
     mine: '提出した申請と下書きが、ここに表示されます。',
     cc: 'CC で届いた申請が、ここに表示されます。',
-    filtered: '別の承認フローを選ぶか、検索条件をクリアしてください。',
+    filtered: '別の承認フローや検索語を試すか、絞り込みを解除してください。',
   },
   statusTabs: {
     unread: '未読',
@@ -75,6 +77,8 @@ const centerJaJP: LocaleResource<typeof center> = {
       '元の入力内容を確認できませんでした。現在の申請内容を確認してください。',
     uncertain:
       '処理はすでに完了している可能性があります。結果を確認するか、元の内容のまま再試行してください。',
+    uncertainReloaded:
+      'ページを再読み込みする前に、処理が完了している可能性があります。入力内容はこの端末に保存されないため、フォームは空になっています。先に結果を確認するか、同じ内容を入力し直して再試行してください。',
     check: '結果を確認',
     retrySubmit: '元の内容で再提出',
     retrySave: '元の内容で再保存',

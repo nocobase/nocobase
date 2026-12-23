@@ -27,13 +27,16 @@ const centerFrFR: LocaleResource<typeof center> = {
     approval: 'Approbation',
     allApprovals: 'Toutes les approbations',
     searchApprovals: 'Filtrer les approbations',
+    selectedApproval: 'Approbation sélectionnée',
+    clear: 'Effacer les filtres',
   },
   emptyHint: {
     pending: 'Les demandes s’affichent ici dès qu’elles vous parviennent.',
     done: 'Les demandes que vous avez approuvées, refusées, renvoyées ou traitées s’affichent ici.',
     mine: 'Vos demandes soumises et vos brouillons s’affichent ici.',
     cc: 'Les demandes pour lesquelles vous êtes en copie s’affichent ici.',
-    filtered: 'Essayez une autre approbation ou effacez la recherche.',
+    filtered:
+      'Essayez une autre approbation ou une autre recherche, ou effacez les filtres.',
   },
   statusTabs: {
     unread: 'Non lues',
@@ -74,6 +77,8 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Vérifiez la demande actuelle. Les valeurs initiales n’ont pas pu être vérifiées.',
     uncertain:
       'La demande a peut-être abouti. Vérifiez le résultat ou réessayez avec les valeurs initiales.',
+    uncertainReloaded:
+      'La demande a peut-être abouti avant le rechargement de la page. Votre saisie n’est pas conservée sur cet appareil, le formulaire est donc vide : vérifiez d’abord le résultat ou saisissez à nouveau les mêmes valeurs pour réessayer.',
     check: 'Vérifier',
     retrySubmit: 'Réessayer l’envoi initial',
     retrySave: 'Réessayer l’enregistrement initial',

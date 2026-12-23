@@ -28,13 +28,16 @@ const centerDeDE: LocaleResource<typeof center> = {
     approval: 'Genehmigung',
     allApprovals: 'Alle Genehmigungen',
     searchApprovals: 'Genehmigungen filtern',
+    selectedApproval: 'Ausgewählte Genehmigung',
+    clear: 'Filter löschen',
   },
   emptyHint: {
     pending: 'Anträge erscheinen hier, sobald sie auf Sie warten.',
     done: 'Hier erscheinen Anträge, die Sie genehmigt, abgelehnt, zurückgegeben oder erledigt haben.',
     mine: 'Hier erscheinen Ihre eingereichten Anträge und Entwürfe.',
     cc: 'Hier erscheinen Anträge, die Sie in Kopie erhalten.',
-    filtered: 'Wählen Sie eine andere Genehmigung oder löschen Sie die Suche.',
+    filtered:
+      'Wählen Sie eine andere Genehmigung oder Suche oder löschen Sie die Filter.',
   },
   statusTabs: {
     unread: 'Ungelesen',
@@ -75,6 +78,8 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Prüfen Sie den aktuellen Antrag. Die ursprünglichen Werte konnten nicht bestätigt werden.',
     uncertain:
       'Der Vorgang war möglicherweise erfolgreich. Prüfen Sie den Status oder versuchen Sie es mit den ursprünglichen Werten erneut.',
+    uncertainReloaded:
+      'Der Vorgang war möglicherweise bereits vor dem Neuladen der Seite erfolgreich. Ihre Eingaben werden nicht auf diesem Gerät gespeichert, daher ist das Formular leer: Prüfen Sie zuerst den Status oder geben Sie dieselben Werte erneut ein, um es noch einmal zu versuchen.',
     check: 'Status prüfen',
     retrySubmit: 'Ursprünglichen Antrag erneut senden',
     retrySave: 'Original erneut speichern',

@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { People, Time } from '#components/person-name';
 import { TaskSummaryFields } from '#extensions/nocobase-task-center-ui/index';
-import { formatValue } from '#lib/format';
+import { formatShownValue, formatValue } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import type { ApprovalDocumentSummary } from '../../../shared/views.js';
 
@@ -32,8 +32,13 @@ export function DocumentSummary({
   if (document.status === 'running' && document.currentNodeName)
     items.push([t('center.info.current'), document.currentNodeName]);
   if (document.refKey) items.push([t('center.list.number'), document.refKey]);
-  for (const [name, value] of Object.entries(document.summary).slice(0, 3))
-    items.push([document.summaryTitles[name] ?? name, formatValue(t, value)]);
+  for (const [name, value] of Object.entries(document.summary).slice(0, 3)) {
+    const display = document.summaryDisplay?.[name];
+    items.push([
+      document.summaryTitles[name] ?? name,
+      display ? formatShownValue(t, display, value) : formatValue(t, value),
+    ]);
+  }
   return (
     <>
       {badges ? <div className='flex flex-wrap gap-1.5'>{badges}</div> : null}

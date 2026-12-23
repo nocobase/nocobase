@@ -25,13 +25,15 @@ const centerZhCN: typeof center = {
     approval: '审批',
     allApprovals: '全部审批',
     searchApprovals: '筛选审批类型…',
+    selectedApproval: '已选审批',
+    clear: '清除筛选',
   },
   emptyHint: {
     pending: '有审批需要你处理时会显示在这里。',
     done: '你同意、拒绝、退回或办理过的审批会显示在这里。',
     mine: '你提交的审批和草稿会显示在这里。',
     cc: '抄送给你的审批会显示在这里。',
-    filtered: '请尝试切换审批类型或清除搜索条件。',
+    filtered: '请尝试切换审批类型或搜索词，或清除筛选。',
   },
   statusTabs: {
     unread: '未读',
@@ -70,6 +72,8 @@ const centerZhCN: typeof center = {
   form: {
     reviewCurrent: '无法核验原内容，请核对审批的当前内容。',
     uncertain: '操作可能已成功。请先核对结果，或按原内容重试。',
+    uncertainReloaded:
+      '页面刷新前，这次操作可能已成功。填写的内容不会保存在本设备上，所以表单是空的：请先核对结果，或重新填写相同内容后重试。',
     check: '核对结果',
     retrySubmit: '重试原提交',
     retrySave: '重试原保存',

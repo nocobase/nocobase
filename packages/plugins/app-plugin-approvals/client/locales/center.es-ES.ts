@@ -28,13 +28,16 @@ const centerEsES: LocaleResource<typeof center> = {
     approval: 'Aprobación',
     allApprovals: 'Todas las aprobaciones',
     searchApprovals: 'Filtrar aprobaciones',
+    selectedApproval: 'Aprobación seleccionada',
+    clear: 'Borrar filtros',
   },
   emptyHint: {
     pending: 'Las solicitudes aparecerán aquí cuando te lleguen.',
     done: 'Aquí aparecen las solicitudes que has aprobado, rechazado, devuelto o completado.',
     mine: 'Aquí aparecen las solicitudes que envías y tus borradores.',
     cc: 'Aquí aparecen las solicitudes que recibes en copia.',
-    filtered: 'Prueba con otra aprobación o borra la búsqueda.',
+    filtered:
+      'Prueba con otra aprobación u otra búsqueda, o borra los filtros.',
   },
   statusTabs: {
     unread: 'No leídas',
@@ -75,6 +78,8 @@ const centerEsES: LocaleResource<typeof center> = {
       'Revisa la solicitud actual. No se pudieron verificar los valores originales.',
     uncertain:
       'Es posible que la operación se haya completado. Comprueba el estado o reintenta con los valores originales.',
+    uncertainReloaded:
+      'Es posible que la operación se haya completado antes de recargar la página. Lo que escribiste no se guarda en este dispositivo, por eso el formulario está vacío: comprueba primero el estado o vuelve a introducir los mismos valores para reintentarlo.',
     check: 'Comprobar estado',
     retrySubmit: 'Reintentar envío original',
     retrySave: 'Reintentar guardado original',

@@ -268,7 +268,7 @@ async function draftPage(
 
   // Field permissions, localized templates and exact reference visibility depend on the current model.
   // Count those matches in bounded keyset pages, retaining only the requested window.
-  const applicants =
+  const ownApplicants =
     query.q && reference === undefined
       ? await userRefs(db, [viewer.id])
       : undefined;
@@ -296,6 +296,13 @@ async function draftPage(
     if (after !== undefined) qb = qb.where('d.id', '>', bigIntParam(after));
     const rows: DraftRow[] = await qb.execute<DraftRow>();
     if (!rows.length) break;
+    const applicants =
+      query.q && reference !== undefined
+        ? await userRefs(
+            db,
+            rows.map((row) => row.applicantId),
+          )
+        : ownApplicants;
     const missing = [
       ...new Set(
         rows
@@ -327,7 +334,7 @@ async function draftPage(
             document,
             model,
             draft,
-            applicants?.get(viewer.id),
+            applicants?.get(document.applicantId),
             reference === undefined ? viewer.locale : undefined,
           ).includes(query.q)
         )
