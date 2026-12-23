@@ -535,6 +535,9 @@ describe('community version page', () => {
     ).toBeChecked();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
     expect(within(after.diagram).getByText('External review')).toBeVisible();
+    // The plugin's summary is the card's line; its type name is not repeated.
+    expect(within(after.diagram).getByText('Procurement')).toBeVisible();
+    expect(within(after.diagram).queryByText('Verification')).toBeNull();
     fireEvent.click(within(after.diagram).getByText('Verify vendor'));
     expect(await screen.findByText('Assigned to Procurement')).toBeVisible();
   });

@@ -1366,7 +1366,7 @@ describe('starting an approval', () => {
             })),
           },
         };
-      if (call.method === 'PATCH') return error(500, 'UNKNOWN');
+      if (call.method === 'PATCH') return error(400, 'FIELD_REQUIRED');
       if (call.path.endsWith('/documents/7'))
         return {
           data: document({
@@ -2702,6 +2702,50 @@ describe('plugin steps and drafts', () => {
     expect(new Set(entries)).toEqual(
       new Set(['1 false -', '2 true seal', 'waiting true pay']),
     );
+  });
+
+  it('names the plugin step that returned a document and what it came to', async () => {
+    const base = document();
+    await pages(
+      {
+        nodeTypes: [
+          {
+            type: 'linked',
+            icon: Link,
+            name: 'Linked approval',
+            description: '',
+            defaultConfig: () => ({}),
+            summary: () => null,
+            Settings: () => null,
+            step: () => 'Order rejected',
+          },
+        ],
+      },
+      (call) =>
+        call.path.endsWith('/documents/7')
+          ? {
+              data: document({
+                status: 'returned',
+                myTasks: [],
+                run: {
+                  ...base.run!,
+                  nodes: [
+                    {
+                      key: 'seal',
+                      name: 'Seal',
+                      type: 'linked',
+                      status: 'done',
+                      tasks: [],
+                    },
+                  ],
+                },
+              }),
+            }
+          : { data: [], meta: {} },
+    );
+    expect(
+      await screen.findByText(/Seal returned it: Order rejected/),
+    ).toBeInTheDocument();
   });
 
   it("asks before discarding a plugin's draft, with what extensions say it causes", async () => {

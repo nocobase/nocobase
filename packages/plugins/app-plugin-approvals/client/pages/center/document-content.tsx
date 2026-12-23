@@ -1400,6 +1400,7 @@ function Outcome({
   returned: ApprovalTaskView | undefined;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   if (document.revisionCause === 'withdraw')
     return (
       <Alert data-slot='approval-outcome'>
@@ -1412,17 +1413,26 @@ function Outcome({
         </AlertDescription>
       </Alert>
     );
+  // An extension's step sends a document back without anybody's task; what it came to is the reason.
+  const node = returned
+    ? undefined
+    : document.run?.nodes.filter((item) => item.status === 'done').at(-1);
+  const caption =
+    node && nodeTypes.find((item) => item.type === node.type)?.step?.(node);
   if (document.status === 'returned')
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
         <CornerUpLeft aria-hidden />
         <AlertDescription>
           {t('center.detail.returnedBy', {
-            name: returned?.assignee?.nickname ?? t('center.flow.system'),
-            comment: returned?.comment ?? '',
+            name:
+              returned?.assignee?.nickname ??
+              (caption && node.name ? node.name : t('center.flow.system')),
+            comment: returned?.comment ?? caption ?? '',
           })}
-          {returned?.actedAt
-            ? t('center.flow.separator') + formatTime(returned.actedAt).text
+          {returned?.actedAt || caption
+            ? t('center.flow.separator') +
+              formatTime(returned?.actedAt ?? document.run?.endedAt).text
             : ''}
         </AlertDescription>
       </Alert>
