@@ -37,6 +37,12 @@ const frFR: LocaleResource<typeof enUS> = {
       done: 'Terminé',
       open: 'Réouvrir',
     },
+    discard: {
+      title: 'Abandonner les modifications ?',
+      description: 'Votre saisie n’a pas été enregistrée et sera perdue.',
+      keep: 'Continuer la modification',
+      confirm: 'Abandonner les modifications',
+    },
     form: {
       help: "Décrivez le travail et choisissez qui doit s'en charger.",
       title: 'Titre',
