@@ -20,6 +20,7 @@ import {
   approvalDefinitionsServiceToken,
   approvalEngineToken,
 } from '../../server/tokens.js';
+import { Transitions } from '../../server/engine/transitions.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
@@ -492,10 +493,24 @@ test('concurrent retries share the decision and run its effects once', async ({
     'notify',
   );
   const input = { requestId: randomUUID(), revision: 0 };
-  const decide = () => f.act(runId!, f.lead, 'approve', input);
-  const results = await Promise.all([decide(), decide()]);
-  expect(results.map((r) => r.replayed).sort()).toEqual([false, true]);
-  expect(results[0]).toEqual({ ...results[1], replayed: results[0].replayed });
+  const [task] = await f.tasks(runId!);
+  const decide = () => f.engine.act(String(task!.id), 'approve', f.lead, input);
+  // SQLite serializes writes. Give both transactions the same initial receipt
+  // miss so the loser must resolve a real revision conflict after rollback.
+  const receipt = vi
+    .spyOn(Transitions.prototype, 'request')
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined);
+  try {
+    const results = await Promise.all([decide(), decide()]);
+    expect(results.map((r) => r.replayed).sort()).toEqual([false, true]);
+    expect(results[0]).toEqual({
+      ...results[1],
+      replayed: results[0].replayed,
+    });
+  } finally {
+    receipt.mockRestore();
+  }
   expect(await f.trail()).toEqual(['approved']);
   expect(
     send.mock.calls.filter(([key]) => key === 'approvalFlows.approved'),

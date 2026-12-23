@@ -307,6 +307,8 @@ export async function deleteDraftAttachments(
         } catch (error) {
           options.logger?.error('Could not delete a draft attachment.', {
             fileId: file.id,
+            disk: file.disk,
+            key: file.key,
             error,
           });
         }
