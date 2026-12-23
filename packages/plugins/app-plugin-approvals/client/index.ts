@@ -157,6 +157,7 @@ export {
   stepCounts,
   userConditions,
 } from './lib/flow-describe.js';
+export { useFlowDescribers } from './hooks/use-flow-describers.js';
 export {
   isLocaleKey,
   localeFile,

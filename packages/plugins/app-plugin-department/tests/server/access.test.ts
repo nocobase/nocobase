@@ -183,7 +183,7 @@ test('picker routes authenticate before validation and refuse restricted credent
   }
 });
 
-test('Users checks the reference person and filters IDs, total and preview without department grants', async ({
+test('Users checks the subject and filters IDs, total and preview without department grants', async ({
   testApp,
   app,
 }) => {

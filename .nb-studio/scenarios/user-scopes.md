@@ -70,6 +70,11 @@ function: User scopes (choosing people)
     "title": "Only people who may edit a user can preview a scope as that user",
     "expected": "A member with Users · View can preview a scope for themselves. For another person, the preview shows matching people if the member can edit that account. A visible account outside the edit scope returns 403. Hidden and missing accounts both return 404 with USER_NOT_FOUND.",
     "permission": true
+  },
+  {
+    "key": "user-scopes.preview-reasoning",
+    "title": "An administrator previews a condition that depends on a person",
+    "expected": "Preview users first asks whom to preview for. After a person is chosen, it shows the people found and one line with how they were found, from that person through the departments looked in to the people, marking a department without a leader. If the administrator may not edit the chosen user, a message says that previewing for someone else needs permission to edit that user, and nobody is shown."
   }
 ]
 ```

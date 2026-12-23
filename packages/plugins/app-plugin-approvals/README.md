@@ -60,7 +60,7 @@ Community supports import, read-only version history, deletion of unused noncurr
 
 The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills, expose online approval commands or grant agents approval actions.
 
-Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment. Both editions reject unregistered selection types.
+Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment, or conditions other plugins register, such as Department's `department.leaders` with `{ from: 'subject', up: 0 }` for the applicant's own leaders. Conditions relative to the applicant resolve when the step is reached; the activity then shows how the people were found, to the applicant and to people who manage approvals. Both editions reject unregistered selection types.
 
 ## Custom actions
 

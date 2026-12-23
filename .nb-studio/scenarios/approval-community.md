@@ -175,6 +175,16 @@ function: Community approval management
     "title": "An administrator assigns people to an eligible version",
     "expected": "The version shows the saved assignments after reopening and resolves the missing reviewers.",
     "permission": true
+  },
+  {
+    "key": "approvals.community-people-described",
+    "title": "An administrator reads whom a step names on the read-only flow",
+    "expected": "For a step assigned to the leaders of the department two levels above the applicant's, the diagram, the node list and the step's settings all read \"Leaders of the applicant's level-2 parent department\". A step assigned to chosen departments names those departments."
+  },
+  {
+    "key": "approvals.community-people-found",
+    "title": "An applicant sees how the people of a step were found",
+    "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not."
   }
 ]
 ```
