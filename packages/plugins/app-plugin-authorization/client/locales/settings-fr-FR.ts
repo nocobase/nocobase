@@ -619,7 +619,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Active toutes les actions, sauf les actions sensibles et à haut risque',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
-      'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',
+      'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir » et change avec lui.',
     onlyEnabled: 'Afficher uniquement les actions activées',
     sameAsView: 'Comme « Voir » ({{scope}})',
     sameAsObjectView: 'Comme « Voir » pour {{object}} ({{scope}})',

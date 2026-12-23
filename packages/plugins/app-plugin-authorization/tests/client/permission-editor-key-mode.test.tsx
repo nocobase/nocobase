@@ -554,6 +554,8 @@ describe('what a system key may be given', () => {
     readonly ceiling: KeyPermissionCeiling;
     readonly initial?: readonly PermissionGrant[];
     readonly readOnly?: boolean;
+    /** The records the host's picker chooses. */
+    readonly pick?: readonly string[];
   }) {
     const saved: (readonly PermissionGrant[])[] = [];
     function Host() {
@@ -566,7 +568,10 @@ describe('what a system key may be given', () => {
           readOnly={props.readOnly}
           quick={{ everything: true, readOnly: true }}
           scopeRecords={({ action, onChange }) => (
-            <button type='button' onClick={() => onChange(['o1'])}>
+            <button
+              type='button'
+              onClick={() => onChange(props.pick ?? ['o1'])}
+            >
               Pick for {action}
             </button>
           )}
@@ -899,6 +904,77 @@ describe('what a system key may be given', () => {
       edit: 'allRecords',
     });
   });
+
+  it.each([
+    ['drops only the record View lost', ['o1', 'o2'], ['o1']],
+    ['keeps none when View keeps none of its records', ['o2'], []],
+    ['keeps its records when View keeps them all', ['o3'], ['o3']],
+  ])(
+    'limits the records of Edit to those View keeps: %s',
+    async (_name, before, after) => {
+      const user = userEvent.setup();
+      const saved = await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: orders(records('o1', 'o2', 'o3'), records(...before)),
+        pick: ['o1', 'o3'],
+      });
+      await user.click(
+        await screen.findByRole('button', {
+          name: /^Data scope of View orders/,
+        }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Pick for view' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({
+        view: records('o1', 'o3'),
+        edit: records(...after),
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'names the records chosen for Edit once View is wider (read-only: %s)',
+    async (readOnly) => {
+      const user = userEvent.setup();
+      await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: [
+          {
+            resource: { type: 'resource', id: 'agents' },
+            actions: [{ action: 'read.all' }],
+          },
+          ...orders(
+            readOnly ? 'allRecords' : records('o1', 'o2'),
+            records('o1'),
+          ),
+        ],
+        readOnly,
+      });
+      if (!readOnly) await pickOrders(user, 'View', 'All records');
+      const tag = await screen.findByRole('button', {
+        name: /^Data scope of Edit orders/,
+      });
+      expect(tag).toHaveTextContent(/^Selected records$/);
+      expect(tag).toHaveAccessibleName(/Selected records/);
+      await user.click(tag);
+      const select = await screen.findByRole('combobox');
+      expect(select).toHaveTextContent(/^Selected records/);
+      if (readOnly) return;
+      await user.click(select);
+      expect(
+        (await screen.findAllByRole('option')).map((item) => item.textContent),
+      ).toEqual([
+        'Same as view (All records)',
+        'All records',
+        'My records',
+        'Use default rules',
+        'Selected records',
+      ]);
+    },
+  );
 
   it('keeps the records a saved key chose for Edit apart from View’s, and never adds to them', async () => {
     const user = userEvent.setup();

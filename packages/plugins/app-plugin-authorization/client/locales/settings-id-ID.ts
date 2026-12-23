@@ -605,7 +605,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Mengaktifkan semua tindakan, kecuali yang sensitif dan berisiko tinggi',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
-      'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',
+      'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat” dan ikut berubah bersamanya.',
     onlyEnabled: 'Hanya tampilkan yang aktif',
     sameAsView: 'Sama dengan lihat ({{scope}})',
     sameAsObjectView: 'Sama dengan lihat {{object}} ({{scope}})',

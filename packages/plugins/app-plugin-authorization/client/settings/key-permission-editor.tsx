@@ -667,11 +667,12 @@ function KeyPermissionTable({
             if (
               scope.follows === actionId &&
               change.grants[id]?.scopes?.[scope.key] === SELECTED_RECORDS &&
-              !(draft.chosen[own] ?? [undefined]).every(
-                (record) => record !== undefined && ids.includes(record),
-              )
+              slotId === workspace.bindings.get(actionId)?.scopes[0]?.key
             )
-              chosen[own] = ids;
+              // Records of its own only lose the ones View lost; only a wider scope takes View's.
+              chosen[own] =
+                draft.chosen[own]?.filter((record) => ids.includes(record)) ??
+                ids;
           }
       const next = { ...draft.draft, grants: change.grants };
       emit(grantsOf(next, chosen), followingScopes(next, workspace));
@@ -722,6 +723,24 @@ function KeyPermissionTable({
                   const ids = draft.chosen[key] ?? [];
                   return {
                     ...slot,
+                    // An action following View is not offered this choice, but still names it once it holds records of its
+                    // own.
+                    ...(slot.options?.length &&
+                    !slot.options.some(
+                      (option) => option.value === SELECTED_RECORDS,
+                    )
+                      ? {
+                          options: [
+                            ...slot.options,
+                            {
+                              value: SELECTED_RECORDS,
+                              label: t(
+                                'settings.keyPermissions.selectedRecords',
+                              ),
+                            },
+                          ],
+                        }
+                      : {}),
                     configuration: scopeRecords ? (
                       scopeRecords({
                         resource: binding.resource,

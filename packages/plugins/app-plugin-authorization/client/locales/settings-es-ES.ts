@@ -614,7 +614,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Activa todas las acciones, salvo las sensibles y las de alto riesgo',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
-      'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver».',
+      'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver» y cambian con él.',
     onlyEnabled: 'Mostrar solo activadas',
     sameAsView: 'Igual que ver ({{scope}})',
     sameAsObjectView: 'Igual que ver {{object}} ({{scope}})',

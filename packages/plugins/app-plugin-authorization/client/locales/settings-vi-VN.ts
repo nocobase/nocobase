@@ -600,7 +600,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: 'Bật mọi thao tác, trừ thao tác nhạy cảm và rủi ro cao',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
-      'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',
+      'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem và thay đổi theo phạm vi đó.',
     onlyEnabled: 'Chỉ hiện mục đang bật',
     sameAsView: 'Như quyền xem ({{scope}})',
     sameAsObjectView: 'Như quyền xem {{object}} ({{scope}})',

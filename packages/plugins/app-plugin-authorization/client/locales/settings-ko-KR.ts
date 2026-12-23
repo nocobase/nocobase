@@ -595,7 +595,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '주의 기능과 고위험 기능을 제외한 모든 기능을 켭니다',
     sameAsViewShort: '보기와 동일',
     objectsHint:
-      '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',
+      '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따르며 보기 범위가 바뀌면 함께 바뀝니다.',
     onlyEnabled: '켜진 기능만 표시',
     sameAsView: '보기와 동일({{scope}})',
     sameAsObjectView: '{{object}} 보기와 동일({{scope}})',

@@ -588,7 +588,7 @@ const settings = {
       'Turns on every operation except sensitive and high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',

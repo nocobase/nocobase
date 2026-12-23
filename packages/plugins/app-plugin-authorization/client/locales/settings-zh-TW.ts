@@ -561,7 +561,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '開啟除敏感和高風險以外的所有操作',
     sameAsViewShort: '同檢視',
     objectsHint:
-      '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍。',
+      '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍，並隨之變化。',
     onlyEnabled: '只顯示已開啟的項目',
     sameAsView: '與檢視相同（{{scope}}）',
     sameAsObjectView: '與 {{object}} 的檢視相同（{{scope}}）',

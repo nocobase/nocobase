@@ -612,7 +612,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Ativa todas as ações, exceto as sensíveis e as de alto risco',
     sameAsViewShort: 'Igual a “Ver”',
     objectsHint:
-      'Marcar uma página também marca as ações padrão que podem ser ativadas automaticamente. As alterações de permissões só valem depois de salvas. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver”.',
+      'Marcar uma página também marca as ações padrão que podem ser ativadas automaticamente. As alterações de permissões só valem depois de salvas. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver” e muda com ele.',
     onlyEnabled: 'Mostrar somente ativadas',
     sameAsView: 'Igual a “Ver” ({{scope}})',
     sameAsObjectView: 'Igual a “Ver” de {{object}} ({{scope}})',

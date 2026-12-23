@@ -97,6 +97,12 @@ function: Personal and system API keys
     "permission": true
   },
   {
+    "key": "api-keys.selected-records-narrowed",
+    "title": "An administrator removes a record from View on a system key limited to selected records",
+    "expected": "Edit loses the removed record and never gains one it did not have, ending with none when it shares no record with View. After View is widened to All Records and saved, Edit still reads Selected records with the records it had left.",
+    "permission": true
+  },
+  {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
     "expected": "In the system key's System settings, selecting only View users shows Users as partly checked, and no warning about assigning roles appears until Assign roles is selected."

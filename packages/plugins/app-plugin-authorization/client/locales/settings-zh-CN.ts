@@ -557,7 +557,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '开启除敏感和高危以外的全部操作',
     sameAsViewShort: '同查看',
     objectsHint:
-      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围。',
+      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围，并随之变化。',
     onlyEnabled: '仅显示已开启',
     sameAsView: '和查看一样（{{scope}}）',
     sameAsObjectView: '和{{object}}的查看一样（{{scope}}）',

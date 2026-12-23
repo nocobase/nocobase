@@ -618,7 +618,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: 'Aktiviert alle Aktionen außer sensiblen und risikoreichen',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
-      'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',
+      'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“ und ändern sich mit ihm.',
     onlyEnabled: 'Nur aktivierte anzeigen',
     sameAsView: 'Wie „Anzeigen“ ({{scope}})',
     sameAsObjectView: 'Wie „Anzeigen“ bei {{object}} ({{scope}})',
