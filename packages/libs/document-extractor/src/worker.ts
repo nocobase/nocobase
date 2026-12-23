@@ -245,6 +245,7 @@ function slideText(
 ): string {
   // DrawingML paragraphs occur in text boxes, grouped shapes and table cells alike.
   let depth = 0;
+  let fallbackDepth = 0;
   let inText = false;
   let paragraph = '';
   const lines: string[] = [];
@@ -258,6 +259,16 @@ function slideText(
     if (++depth > 128) throw new OutputLimit('PPTX XML is too deeply nested.');
     if (depth === 1 && tag.local !== 'sld')
       throw new Error('Invalid PPTX slide.');
+    // The compatibility fallback repeats the shape already read from mc:Choice.
+    if (fallbackDepth) return;
+    if (
+      tag.local === 'Fallback' &&
+      tag.uri === 'http://schemas.openxmlformats.org/markup-compatibility/2006'
+    ) {
+      fallbackDepth = depth;
+      inText = false;
+      return;
+    }
     inText = tag.local === 't';
     if (tag.local === 'br') paragraph += '\n';
   });
@@ -265,6 +276,10 @@ function slideText(
   parser.on('cdata', append);
   parser.on('closetag', (tag) => {
     depth--;
+    if (fallbackDepth) {
+      if (depth < fallbackDepth) fallbackDepth = 0;
+      return;
+    }
     inText = false;
     if (tag.local !== 'p') return;
     const text = paragraph.trim();
@@ -311,7 +326,6 @@ async function pptx(bytes: Uint8Array, max?: number): Promise<ExtractedText> {
   } finally {
     archive.close();
   }
-  if (!slides.size) throw new Error('No PPTX slides found.');
   const markdown = [...slides.entries()]
     .sort(([a], [b]) => a - b)
     .map(

@@ -61,7 +61,7 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.reparse",
     "title": "An editor requests parsing for an uploaded document",
-    "expected": "The document shows updated extracted content when parsing completes. For PPTX files, slide sections appear in order and include text from grouped shapes and table cells.",
+    "expected": "The document shows updated extracted content when parsing completes. For PPTX files, slide sections appear in order and include text from grouped shapes and table cells. Compatibility fallbacks do not duplicate text, and presentations without slides finish parsing with empty content.",
     "permission": true
   },
   {

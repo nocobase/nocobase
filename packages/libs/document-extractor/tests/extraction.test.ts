@@ -57,6 +57,34 @@ describe('extracting a file’s text', () => {
     ).toMatchObject({ status: 'failed', code: 'too-large' });
   });
 
+  it('returns empty text for a PPTX presentation without slides', async () => {
+    const bytes = zipSync({
+      'ppt/presentation.xml': strToU8(
+        '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>',
+      ),
+    });
+    expect(await extract({ bytes, ext: 'pptx' })).toEqual({
+      status: 'ready',
+      hasText: false,
+      markdown: '',
+    });
+  });
+
+  it('reads PPTX choice text once and resumes after the compatibility fallback', async () => {
+    const bytes = zipSync({
+      'ppt/slides/slide1.xml':
+        slide(`<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+        <mc:Choice Requires="a">${shape('Title')}</mc:Choice>
+        <mc:Fallback><p:grpSp>${shape('Title')}</p:grpSp></mc:Fallback>
+      </mc:AlternateContent>${shape('Body')}`),
+    });
+    expect(await extract({ bytes, ext: 'pptx' })).toEqual({
+      status: 'ready',
+      hasText: true,
+      markdown: '## Slide 1\n\nTitle\n\nBody',
+    });
+  });
+
   it('does not count slide headings as extracted text', async () => {
     const bytes = zipSync({ 'ppt/slides/slide1.xml': slide('<p:pic/>') });
     expect(await extract({ bytes, ext: 'pptx' })).toEqual({
