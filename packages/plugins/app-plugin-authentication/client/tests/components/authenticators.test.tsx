@@ -7,6 +7,7 @@ import {
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
+import { useLocale } from '@nocobase/i18n/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,9 +23,10 @@ import { MethodsTab } from '../../pages/authentication-settings-page-content.js'
 import { AuthenticatorFormDialog } from '../../pages/authenticator-form-dialog.js';
 import authentication from '../../plugin.js';
 import { useAuthenticatorList } from '../../settings/authenticators.js';
-import type {
-  AuthenticationSettings,
-  AuthenticationSignInMethod,
+import {
+  useAuthenticationProviders,
+  type AuthenticationSettings,
+  type AuthenticationSignInMethod,
 } from '../../settings/data.js';
 import type {
   AuthenticatorListMeta,
@@ -313,6 +315,43 @@ it('shows the section of each authenticator in use on the account page', async (
     },
   );
   expect(await screen.findByText('One-time codes of Ann')).toBeVisible();
+});
+
+it('reads the names of the providers again when the person changes the language', async () => {
+  let label = 'Feishu';
+  function Providers(): ReactElement {
+    const { data } = useAuthenticationProviders();
+    const { setLocale } = useLocale();
+    return (
+      <>
+        <p>{data?.[0]?.label}</p>
+        <button
+          type='button'
+          onClick={() => {
+            label = '飞书';
+            void setLocale('zh-CN');
+          }}
+        >
+          中文
+        </button>
+      </>
+    );
+  }
+  await renderWithApp(<Providers />, {
+    plugins: [authentication()],
+    namespaces,
+    fetch: answerApi(({ path }) =>
+      path === 'authentication/providers'
+        ? {
+            data: [{ id: 'feishu', name: 'Feishu', type: 'oidc', label }],
+            meta: { total: 1, authenticators: [] },
+          }
+        : undefined,
+    ),
+  });
+  expect(await screen.findByText('Feishu')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '中文' }));
+  expect(await screen.findByText('飞书')).toBeVisible();
 });
 
 /** Opens the form over the authenticators as the server lists them: `name` to change one, none to add one. */

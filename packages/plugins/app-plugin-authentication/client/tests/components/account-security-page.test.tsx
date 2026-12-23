@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +20,18 @@ const providers = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
 }));
 const toast = vi.hoisted(() => vi.fn(() => 'toast'));
+/** What the application's plugins registered for `clientAuthenticatorTypesToken`: here one type. */
+const authenticatorTypes = vi.hoisted(() => ({
+  get: (type: string) =>
+    type === 'acme'
+      ? {
+          type,
+          icon: ({ className }: { readonly className?: string }) => (
+            <svg data-testid='acme-icon' className={className} />
+          ),
+        }
+      : undefined,
+}));
 // What `useAuthentication()` answers on this page, from a context a test renders.
 const authentication = vi.hoisted(() => ({
   context: undefined as unknown as import('react').Context<unknown>,
@@ -50,6 +63,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => ({
     await importOriginal<typeof import('@nocobase/app-client')>()
   ).useOverlayBackDismiss,
   useToaster: () => ({ show: toast }),
+  useService: () => authenticatorTypes,
   useClientApplication: () => ({
     config: {
       public: {
@@ -94,7 +108,7 @@ vi.mock('../../components/page-header.js', async (importOriginal) => {
     ),
   };
 });
-// The page itself, with its panels left out: only its frame is under test here.
+// The page itself, with stand-ins for its panels: only its frame and their order are under test here.
 vi.mock('../../pages/account-security-page-parts.js', () => ({
   useAccountSecurity: () => ({
     client: {},
@@ -108,10 +122,12 @@ vi.mock('../../pages/account-security-page-parts.js', () => ({
     passwordChanged: () => undefined,
   }),
   ProfilePanel: ({ name }: { readonly name: string }) => <p>{name}</p>,
-  PasswordPanel: () => null,
-  DevicesPanel: () => null,
-  LinkedAccountsPanel: () => null,
-  AuthenticatorSecurityPanels: () => null,
+  PasswordPanel: () => <p data-testid='section'>Password</p>,
+  DevicesPanel: () => <p data-testid='section'>Devices</p>,
+  LinkedAccountsPanel: () => <p data-testid='section'>Linked accounts</p>,
+  AuthenticatorSecurityPanels: () => (
+    <p data-testid='section'>Two-factor authentication</p>
+  ),
 }));
 const { default: AccountSecurityPage } =
   await import('../../pages/account-security-page.js');
@@ -160,6 +176,18 @@ describe('the frame of the Account and security page', () => {
     );
     expect(container).toContainElement(screen.getByText('Ada'));
     expect(container).toContainElement(screen.getByText('ada@example.com'));
+  });
+
+  it('shows the ways to sign in before the devices, a list that can be long', () => {
+    render(<AccountSecurityPage />);
+    expect(
+      screen.getAllByTestId('section').map((section) => section.textContent),
+    ).toEqual([
+      'Password',
+      'Linked accounts',
+      'Two-factor authentication',
+      'Devices',
+    ]);
   });
 });
 
@@ -699,6 +727,56 @@ describe('the linked accounts section', () => {
     isFetching: false,
     refetch: vi.fn(),
   };
+
+  it('shows a provider under its sign-in page name, with the icon of its authenticator type or a key', async () => {
+    providers.current = {
+      ...loaded,
+      data: [
+        {
+          id: 'acme-cn',
+          name: 'Acme',
+          label: '艾克米',
+          authenticatorType: 'acme',
+        },
+        // Its type registers nothing in the browser.
+        {
+          id: 'corp',
+          name: 'Contoso',
+          label: 'Contoso',
+          authenticatorType: 'oidc',
+        },
+        // Configured by the application's code.
+        github,
+      ],
+    };
+    render(
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list({
+          items: [
+            credential,
+            { id: 'a2', providerId: 'acme-cn', accountId: 'ada' },
+          ],
+        })}
+      />,
+    );
+    const acme = screen.getByTestId('linked-account-acme-cn');
+    expect(acme).toHaveTextContent('艾克米');
+    expect(acme).not.toHaveTextContent('Acme');
+    expect(within(acme).getByTestId('acme-icon')).toHaveClass('size-4');
+    expect(acme.querySelectorAll('svg')).toHaveLength(1);
+    for (const [id, name] of [
+      ['corp', 'Contoso'],
+      ['github', 'GitHub'],
+    ] as const) {
+      const row = screen.getByTestId(`linked-account-${id}`);
+      expect(row).toHaveTextContent(name);
+      expect(row.querySelectorAll('svg')).toHaveLength(1);
+      expect(row.querySelector('svg')).toHaveClass('lucide-key-round');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    expect(await screen.findByText('Unlink 艾克米?')).toBeInTheDocument();
+  });
 
   it('never shows a provider as not linked while the accounts load or after they fail', () => {
     providers.current = loaded;

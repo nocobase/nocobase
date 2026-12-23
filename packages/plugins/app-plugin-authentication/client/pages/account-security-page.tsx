@@ -10,9 +10,9 @@ import {
   useAccountSecurity,
   ProfilePanel,
   PasswordPanel,
-  DevicesPanel,
   LinkedAccountsPanel,
   AuthenticatorSecurityPanels,
+  DevicesPanel,
 } from '@nocobase/app-plugin-authentication/client/page-parts/account-security-page';
 
 export default function AccountSecurityPage(): ReactElement {
@@ -69,17 +69,17 @@ export default function AccountSecurityPage(): ReactElement {
         }
         onChanged={passwordChanged}
       />
-      <DevicesPanel
-        client={client}
-        currentToken={currentToken}
-        syncing={syncing}
-        sessions={sessions}
-      />
       <LinkedAccountsPanel client={client} accounts={accounts} />
       <AuthenticatorSecurityPanels
         client={client}
         user={user}
         accounts={accounts}
+      />
+      <DevicesPanel
+        client={client}
+        currentToken={currentToken}
+        syncing={syncing}
+        sessions={sessions}
       />
     </PageContainer>
   );

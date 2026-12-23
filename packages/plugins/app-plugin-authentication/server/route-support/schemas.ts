@@ -255,13 +255,26 @@ export const AuthenticationProviderSchema: z.ZodObject<{
   id: z.ZodString;
   name: z.ZodString;
   type: z.ZodEnum<{ oidc: 'oidc'; social: 'social' }>;
+  label: z.ZodOptional<z.ZodString>;
+  authenticatorType: z.ZodOptional<z.ZodString>;
 }> = z
   .object({
     id: z.string().meta({
       description: 'The provider id Better Auth links accounts with.',
     }),
-    name: z.string(),
+    name: z.string().meta({
+      description:
+        'The name the provider is configured with, the same in every language.',
+    }),
     type: z.enum(['oidc', 'social']),
+    label: z.string().optional().meta({
+      description:
+        'The name the sign-in page shows, in the request language; `name` applies when absent.',
+    }),
+    authenticatorType: z.string().optional().meta({
+      description:
+        "The type of the authenticator that configures the provider; absent for one the application's code configures.",
+    }),
   })
   .meta({
     ref: 'AuthenticationProvider',
