@@ -94,16 +94,17 @@ const zhTW: LocaleResource<typeof enUS> = {
     status: {
       enabled: '已開啟',
       incomplete: '待補全',
+      disabled: '已關閉',
+      error: '未生效',
       notConfigured: '未設定',
     },
     methods: {
       details: '詳情',
       howToEnable: '如何開啟',
-      addProvider: '新增提供者',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
-      noteRedeploy:
-        '開啟某種登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',
+      noteMigration:
+        '需要新資料表的方式（兩步驟驗證、通行金鑰）要執行資料庫遷移。',
       noteUsers:
         '停用使用者、重設密碼或撤銷登入狀態，可在使用者頁面中該使用者所在列的操作選單進行。',
       password: {
@@ -311,47 +312,57 @@ const zhTW: LocaleResource<typeof enUS> = {
       '（{{name}} 發布的 OIDC discovery 網址，以 /.well-known/openid-configuration 結尾）',
     sso: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入（Better Auth genericOAuth，OIDC）。',
-      add: '在 server/config/auth.ts 中，將 better-auth/plugins 的 genericOAuth 加入 plugins，保留已有的外掛，providerId 為 {{id}}，discoveryUrl 為 {{discovery}}。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。瀏覽器端不需要用戶端外掛：登入和帳號連結都透過 signIn.social 和 linkSocial 進行。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入（auth.authenticators，type: oidc）。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，discoveryUrl 為 {{discovery}}，保留已有的項目。',
     },
     application: '應用程式是 {{appName}}，存取網址為 {{origin}}。',
     oauth: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入。{{name}} 不是 Better Auth 內建的社群提供者，因此請使用通用 OAuth 外掛（genericOAuth，OAuth 2.0 或 OIDC）連接，而不是只接受內建 id 的 socialProviders。',
-      add: '在 server/config/auth.ts 中，將 better-auth/plugins 的 genericOAuth 加入 plugins，保留已有的外掛，providerId 為 {{id}}。如果 {{name}} 發布了 OIDC discovery，就設定它的 discoveryUrl，不要設定 accountSubject：Better Auth 會從 sub 宣告取得帳號 id。否則，請根據 {{name}} 的文件設定 authorizationUrl、tokenUrl 和 userInfoUrl：Better Auth 會從使用者資訊的 id 欄位讀取帳號 id；只有當 {{name}} 以不同的名稱提供穩定的帳號 id（例如 user_id）時，才加入讀取該欄位的 accountSubject，例如 ({ profile }) => String(profile.user_id)。mapProfileToUser 只用於電子郵件、名稱和頭像等個人資料。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。瀏覽器端不需要用戶端外掛：登入和帳號連結都透過 signIn.social 和 linkSocial 進行。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 登入。type: social 不支援 {{name}}，請在 auth.authenticators 中使用 type: oidc 連接，它也支援填寫 OAuth 2.0 提供者的各個端點。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，保留已有的項目。如果 {{name}} 發布了 OIDC discovery，就設定它的 discoveryUrl；否則請根據 {{name}} 的文件設定 authorizationUrl、tokenUrl 和 userInfoUrl，此時使用者資訊必須以 sub 或 id 傳回帳號 id，並傳回電子郵件。如果 {{name}} 的介面不是這樣，請依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節為它註冊驗證器類型。',
     },
     social: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入（Better Auth socialProviders.{{id}}）。',
-      add: '在 server/config/auth.ts 中，將 {{id}} 加入 socialProviders。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 登入（auth.authenticators，type: social）。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 social，provider 為 {{id}}，保留已有的項目。',
     },
+    custom: {
+      intro:
+        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入。{{name}} 的登入介面不符合 OIDC 標準，無法使用 type: oidc 連接：請為它註冊一個驗證器類型，再於 auth.authenticators 中設定。',
+      add: '依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節，在 server/providers/{{id}}-sign-in.ts 中透過 authenticatorTypesToken 註冊類型 {{type}}，並將這個 provider 加入 server/providers/index.ts。接著在 server/config/auth.ts 的 authenticators 中加入使用此類型的 {{id}}，保留已有的項目。',
+      feishu:
+        '用戶端 ID 是飛書應用程式的 App ID，用戶端密鑰是 App Secret；帳號以 union_id 識別。需要電子郵件時，請在飛書應用程式中開通權限 contact:user.email:readonly，並在 scopes 中申請。',
+      dingtalk:
+        '用戶端 ID 和用戶端密鑰使用釘釘應用程式的，該應用程式需要權限 Contact.User.Read；帳號以 unionId 識別。如果只允許自己組織的人登入，請在 scopes 中申請 openid 和 corpid，並拒絕 corpId 不同的 token。',
+      wecom:
+        '用戶端 ID 是企業 ID（CorpID），用戶端密鑰是應用程式的 Secret，agentId 是應用程式的 AgentId；帳號以 userid 識別。在企業微信管理後台，將 {{origin}} 的網域設為應用程式網頁授權登入的回呼網域，並將伺服器的對外 IP 加入可信 IP。',
+    },
+    credentials:
+      '在 env 中從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 對應 clientId 和 clientSecret，絕不要寫進程式碼。',
     firstSignIn: {
-      create:
-        '首次登入：自動建立帳號，角色與自行註冊相同（disableSignUp: false）。',
+      create: '首次登入：自動建立帳號，角色與自行註冊相同（signUp: create）。',
       existing:
-        '首次登入：僅限已有帳號（disableSignUp: true）。先在使用者頁面邀請使用者，他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
+        '首次登入：僅限已有帳號（signUp: existing）。先在使用者頁面邀請使用者，他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
     },
     matching:
-      '依提供者的身分（issuer + subject）比對帳號，絕不要依電子郵件合併到已有使用者：設定 account.accountLinking.disableImplicitLinking: true。',
+      '驗證器依提供者的身分比對帳號，不會依電子郵件合併到已有使用者，因此不必修改 account.accountLinking。',
     callback:
       '回呼網址是 {{callback}}。請確認 app.publicOrigin 為 {{origin}}。',
     checkProvider:
-      '確認登入頁面顯示「使用 {{name}} 登入」（同時在 authentication({ signInButtons }) 中指定提供者名稱），並確認帳號與安全可以連結和解除連結 {{name}}。',
+      '確認登入頁面顯示「使用 {{name}} 登入」，並確認帳號與安全可以連結和解除連結 {{name}}。兩處都會自動列出驗證器，因此不必修改 client/plugins.ts；只有登入頁面尚未呼叫 useAuthenticatorSignInButtons() 時才需要加入。',
     testsProvider:
       '新增登入流程測試，並執行 lint、typecheck、test、build。不需要資料庫遷移。',
     configIntro: '可作為起點的設定：',
     config: {
-      noImplicitLinking: '不要依電子郵件將登入自動關聯到既有使用者',
-      chooseOne: '兩種寫法擇一。',
-      discovery:
-        'A. 提供者發布了 OIDC discovery：Better Auth 從 sub 宣告讀取帳號 ID，不要設定 accountSubject。',
-      plainOauth:
-        'B. 一般 OAuth 2.0：Better Auth 從使用者資訊的 id 欄位讀取帳號 ID。',
-      accountSubject:
-        '僅當提供者的穩定帳號 ID 使用了其他欄位名稱（如 user_id）時：',
-      profileOnly: '僅用於個人資料欄位，帳號 ID 不從這裡取得。',
-      noClientPlugin:
-        '瀏覽器端不需要用戶端外掛：登入與綁定透過 signIn.social 和 linkSocial 進行。',
+      merge: '合併到現有的 defineAuthConfig()，保留已有的項目',
+      discovery: 'A. 提供者發布了 OIDC discovery。',
+      endpoints:
+        'B. 一般 OAuth 2.0：改用這個項目。使用者資訊必須傳回 sub 或 id，以及 email。',
+      placeholderEmail:
+        'Better Auth 要求有電子郵件；以 .invalid 結尾的地址不會收到郵件。',
+      authCode: '釘釘以 authCode 傳回授權碼，Better Auth 讀取的是 code。',
+      corpToken:
+        '不要傳回企業的 access token：Better Auth 會把它當成這個人自己的 token 儲存。',
     },
     doneProvider:
       '完成後，告訴我你修改了哪些檔案，以及部署時必須設定哪些環境變數。',
@@ -393,7 +404,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     other: '其他',
     id: '識別碼',
     idLocked:
-      'Better Auth 為 {{name}} 定義的 id，socialProviders 需要它。其他提供者請選擇「其他」。',
+      '這是 {{name}} 的 id，會出現在回呼網址中。其他提供者請選擇「其他」。',
     idHint: '是回呼網址的一部分。部署後不要修改，否則已連結的帳號將無法使用。',
     createApp: '1. 在 {{name}} 中建立應用程式',
     copy: '複製',
@@ -414,6 +425,65 @@ const zhTW: LocaleResource<typeof enUS> = {
     deployDescription:
       '在部署環境中設定 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 並重新部署。在登入方式中，該列顯示為已開啟，登入頁面會顯示「使用 {{name}} 登入」。',
     back: '返回',
+  },
+  authenticatorUi: {
+    listFailed: '無法載入驗證器。',
+    loadFailed: '無法載入頁面的這個部分。',
+    edit: '編輯',
+    editNamed: '編輯 {{name}}',
+    view: '檢視',
+    viewNamed: '檢視 {{name}}',
+    close: '關閉',
+    copy: '複製{{name}}',
+    copied: '已複製',
+    copyFailed: '複製失敗，請選取文字手動複製。',
+    columns: {
+      name: '名稱',
+      type: '類型',
+    },
+    signIn: {
+      failed: '登入失敗，請重試。',
+      notLinked:
+        '這個帳號還沒有綁定使用者。請先用其他方式登入，再到「帳號與安全性」中綁定。',
+      signUpDisabled: '這個帳號沒有對應的使用者，請聯絡管理員開通。',
+      cancelled: '已取消登入。',
+    },
+    form: {
+      addTitle: '新增驗證器',
+      editTitle: '編輯 {{name}}',
+      addDescription: '儲存後立即生效，無需重新啟動。',
+      nameHint: '小寫字母、數字和連字號，以字母開頭。之後不能修改。',
+      enabled: '啟用',
+      usernameHint: '關閉後只能用電子郵件和密碼登入',
+      callbackUrl: '回呼網址',
+      callbackHint: '請在身分提供者處登記這個網址。',
+      locked: '由部署設定決定，不能在此修改。',
+      onePerLine: '每行填寫一項。',
+      choose: '請選擇',
+      keepSecret: '已儲存，留空則保持不變。',
+      test: '測試連線',
+      testPassed: '連線正常。',
+      testFailed: '無法測試連線，請重試。',
+      saved: '已儲存「{{name}}」',
+      saveFailed: '無法儲存驗證器，請重試。',
+      errors: {
+        required: '請填寫此項。',
+        name: '最多 32 個小寫字母、數字和連字號，以字母開頭。',
+        nameTaken: '這個名稱已被使用。',
+      },
+    },
+    restore: {
+      title: '還原「{{name}}」？',
+      description: '在此儲存的設定會被移除，重新使用部署設定。',
+      action: '還原部署設定',
+      done: '已還原「{{name}}」',
+    },
+    identityChange: {
+      title: '變更帳號的識別方式？',
+      description:
+        '{{name}} 有 {{total}} 個已綁定帳號。變更後，提供者可能以不同的識別碼識別這些人，他們可能無法再登入。',
+      action: '仍要變更',
+    },
   },
   account: {
     title: '帳號與安全',

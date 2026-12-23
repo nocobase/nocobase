@@ -7,6 +7,7 @@ const enUS = {
     resend: 'Resend',
     feishuWebhook: 'Feishu group bot',
     dingtalkWebhook: 'DingTalk group bot',
+    wecomWebhook: 'WeCom group bot',
     sms: 'SMS',
   },
   summary: {

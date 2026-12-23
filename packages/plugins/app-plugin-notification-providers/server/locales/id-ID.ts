@@ -9,6 +9,7 @@ const idID: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot grup Feishu',
     dingtalkWebhook: 'Bot grup DingTalk',
+    wecomWebhook: 'Bot grup WeCom',
     sms: 'SMS',
   },
   summary: {

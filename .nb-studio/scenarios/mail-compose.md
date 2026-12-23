@@ -18,6 +18,16 @@ function: Mail drafts and sending
     "requires": ["mail"]
   },
   {
+    "key": "mail-compose.untouched",
+    "title": "A user opens a new message without changing it",
+    "expected": "The composer, with or without a default signature, does not say Unsaved changes until the user edits the message, and closing it untouched leaves nothing in Drafts."
+  },
+  {
+    "key": "mail-compose.missing-recipient",
+    "title": "A user sends a message without a recipient",
+    "expected": "Leaving the empty To field shows no error; Send asks for at least one recipient and puts the cursor in To, and the message disappears as soon as the user types an address."
+  },
+  {
     "key": "mail-compose.attach",
     "title": "A user attaches a file to a draft",
     "expected": "The draft shows the uploaded test attachment and its file name.",

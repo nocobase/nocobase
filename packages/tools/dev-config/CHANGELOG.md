@@ -1,5 +1,11 @@
 # @nocobase/dev-config
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

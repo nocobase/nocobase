@@ -228,6 +228,17 @@ describe('notification email configuration migration', () => {
     await expect(
       preview(channel, { type: 'dingtalk-webhook' }),
     ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    // A WeCom bot has no signing secret to save.
+    const wecom = {
+      type: 'wecom-webhook',
+      webhookUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=key',
+    };
+    await expect(preview(channel, wecom)).resolves.toMatchObject({
+      takesEffect: 'now',
+    });
+    await expect(
+      preview(channel, { ...wecom, secret: 'unused' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
     await expect(
       preview(channel, { ...webhook, apiKey: 'unexpected' }),
     ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });

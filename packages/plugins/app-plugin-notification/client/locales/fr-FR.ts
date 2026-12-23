@@ -276,8 +276,9 @@ const frFR: LocaleResource<typeof enUS> = {
       '{{count}} envois ont échoué au cours des dernières 24 heures.',
     guideTypes: {
       email: 'E-mail',
-      'feishu-webhook': 'Groupe Feishu',
-      'dingtalk-webhook': 'Groupe DingTalk',
+      'feishu-webhook': 'Bot de groupe Feishu',
+      'dingtalk-webhook': 'Bot de groupe DingTalk',
+      'wecom-webhook': 'Bot de groupe WeCom',
       'web-push': 'Push navigateur',
       sms: 'SMS',
       retry: 'Nouvelles tentatives',

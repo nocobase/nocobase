@@ -106,16 +106,17 @@ const koKR: LocaleResource<typeof enUS> = {
     status: {
       enabled: '켜짐',
       incomplete: '설정 미완료',
+      disabled: '꺼짐',
+      error: '사용되지 않음',
       notConfigured: '설정 안 됨',
     },
     methods: {
       details: '자세히',
       howToEnable: '켜는 방법',
-      addProvider: '제공업체 추가',
       missingSettings: '{{provider}}에 필요한 설정이 없습니다: {{settings}}',
       migration: '데이터베이스 마이그레이션',
-      noteRedeploy:
-        '로그인 방식을 켜려면 코드나 설정을 변경하고 다시 배포해야 합니다. 새 테이블이 필요한 방식(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다.',
+      noteMigration:
+        '새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션이 필요합니다.',
       noteUsers:
         '사용자 비활성화, 비밀번호 재설정, 세션 종료는 “사용자” 목록에서 해당 행의 관리 메뉴로 할 수 있습니다.',
       password: {
@@ -331,50 +332,60 @@ const koKR: LocaleResource<typeof enUS> = {
       '({{name}}에서 공개하는 OIDC 디스커버리 URL. /.well-known/openid-configuration으로 끝남)',
     sso: {
       intro:
-        '이 NocoBase 애플리케이션에서 {{name}} 통합 로그인을 켜세요(Better Auth genericOAuth, OIDC).',
-      add: 'server/config/auth.ts의 plugins에 better-auth/plugins의 genericOAuth를 추가하세요. 기존 플러그인은 그대로 두고, providerId는 {{id}}, discoveryUrl은 {{discovery}} 값으로 설정하세요. clientId와 clientSecret은 환경 변수 {{prefix}}_CLIENT_ID, {{prefix}}_CLIENT_SECRET에서 읽고 코드에는 절대 쓰지 마세요. 브라우저에는 클라이언트 플러그인이 필요 없습니다. 로그인과 계정 연결에는 signIn.social과 linkSocial을 사용합니다.',
+        '이 NocoBase 애플리케이션에서 {{name}} 통합 로그인을 켜세요(auth.authenticators, type: oidc).',
+      add: 'server/config/auth.ts의 authenticators에 type: oidc, discoveryUrl {{discovery}}인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
     },
     application:
       '애플리케이션 이름은 {{appName}}, 접속 주소는 {{origin}}입니다.',
     oauth: {
       intro:
-        '이 NocoBase 애플리케이션에서 {{name}} 로그인을 켜세요. {{name}} 서비스는 Better Auth에 내장된 소셜 제공업체가 아닙니다. socialProviders는 내장된 id만 받으므로 범용 OAuth 플러그인(genericOAuth, OAuth 2.0 또는 OIDC)으로 연결하세요.',
-      add: 'server/config/auth.ts의 plugins에 better-auth/plugins의 genericOAuth를 추가하세요. 기존 플러그인은 그대로 두고 providerId는 {{id}} 값으로 설정하세요. {{name}}에서 OIDC 디스커버리를 공개하면 discoveryUrl을 설정하고 accountSubject는 설정하지 마세요. Better Auth가 sub 클레임에서 계정 id를 가져옵니다. 공개하지 않으면 {{name}} 문서에 따라 authorizationUrl, tokenUrl, userInfoUrl을 설정하세요. 이 경우 Better Auth는 사용자 정보의 id 필드에서 계정 id를 읽습니다. {{name}}에서 고정된 계정 id를 user_id처럼 다른 이름으로 제공할 때만 해당 필드를 읽는 accountSubject를 추가하세요(예: ({ profile }) => String(profile.user_id)). mapProfileToUser는 이메일, 이름, 이미지 같은 프로필 정보에만 사용하세요. clientId와 clientSecret은 환경 변수 {{prefix}}_CLIENT_ID, {{prefix}}_CLIENT_SECRET에서 읽고 코드에는 절대 쓰지 마세요. 브라우저에는 클라이언트 플러그인이 필요 없습니다. 로그인과 계정 연결에는 signIn.social과 linkSocial을 사용합니다.',
+        '이 NocoBase 애플리케이션에서 {{name}}(으)로 로그인하도록 켜세요. type: social은 {{name}}을(를) 지원하지 않으므로 auth.authenticators에서 type: oidc로 연결하세요. type: oidc에는 OAuth 2.0 제공자의 엔드포인트도 지정할 수 있습니다.',
+      add: 'server/config/auth.ts의 authenticators에 type: oidc인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요. {{name}}이(가) OIDC 디스커버리를 공개하면 discoveryUrl을 설정하세요. 그렇지 않으면 {{name}}의 문서를 보고 authorizationUrl, tokenUrl, userInfoUrl을 설정하세요. 이 경우 사용자 정보는 계정 id를 sub 또는 id로 반환하고 이메일도 반환해야 합니다. {{name}}의 방식이 이와 다르면 Skill의 authenticators 참조 문서에 있는 "Provide a type from the application"에 따라 전용 인증 방법 유형을 등록하세요.',
     },
     social: {
       intro:
-        '이 NocoBase 애플리케이션에서 {{name}} 로그인을 켜세요(Better Auth socialProviders.{{id}}).',
-      add: 'server/config/auth.ts의 socialProviders에 다음 항목을 추가하세요: {{id}}. clientId와 clientSecret은 환경 변수 {{prefix}}_CLIENT_ID, {{prefix}}_CLIENT_SECRET에서 읽고 코드에는 절대 쓰지 마세요.',
+        '이 NocoBase 애플리케이션에서 {{name}} 로그인을 켜세요(auth.authenticators, type: social).',
+      add: 'server/config/auth.ts의 authenticators에 type: social, provider: {{id}}인 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
     },
+    custom: {
+      intro:
+        '이 NocoBase 애플리케이션에서 {{name}}과(와)의 싱글 사인온을 켜세요. {{name}}의 로그인은 OIDC 표준을 따르지 않아 type: oidc로 연결할 수 없습니다. 전용 인증 방법 유형을 등록하고 auth.authenticators에서 구성하세요.',
+      add: 'Skill의 authenticators 참조 문서에 있는 "Provide a type from the application"에 따라 server/providers/{{id}}-sign-in.ts에서 authenticatorTypesToken을 통해 {{type}} 유형을 등록하고, 그 프로바이더를 server/providers/index.ts에 추가하세요. 그런 다음 server/config/auth.ts의 authenticators에 이 유형의 {{id}}를 추가하고, 이미 있는 항목은 그대로 두세요.',
+      feishu:
+        '클라이언트 ID는 Feishu 앱의 App ID, 클라이언트 시크릿은 App Secret입니다. 계정은 union_id로 식별합니다. 이메일이 필요하면 Feishu 앱에서 contact:user.email:readonly 권한을 켜고 scopes에서 요청하세요.',
+      dingtalk:
+        '클라이언트 ID와 클라이언트 시크릿은 DingTalk 앱의 것을 사용하며, 앱에는 Contact.User.Read 권한이 필요합니다. 계정은 unionId로 식별합니다. 자신의 조직만 허용하려면 scopes에서 openid와 corpid를 요청하고 corpId가 다른 토큰을 거부하세요.',
+      wecom:
+        '클라이언트 ID는 기업의 CorpID, 클라이언트 시크릿은 앱의 Secret, agentId는 앱의 AgentId입니다. 계정은 userid로 식별합니다. WeCom 관리 콘솔에서 {{origin}}의 도메인을 앱의 웹 로그인 콜백 도메인으로 설정하고, 서버의 아웃바운드 IP 주소를 신뢰할 수 있는 IP에 추가하세요.',
+    },
+    credentials:
+      'clientId와 clientSecret은 env에서 환경 변수 {{prefix}}_CLIENT_ID와 {{prefix}}_CLIENT_SECRET으로 매핑하고, 코드에는 절대 직접 쓰지 마세요.',
     firstSignIn: {
       create:
-        '첫 로그인: 직접 가입할 때와 같은 역할로 계정을 자동으로 만듭니다(disableSignUp: false).',
+        '첫 로그인: 직접 가입할 때와 같은 역할로 계정을 자동으로 만듭니다(signUp: create).',
       existing:
-        '첫 로그인: 기존 계정만 허용합니다(disableSignUp: true). 먼저 “사용자”에서 초대하고, 사용자가 “계정 및 보안”에서 {{name}} 계정을 연결한 후 로그인합니다.',
+        '첫 로그인: 기존 계정만 허용합니다(signUp: existing). 먼저 “사용자”에서 초대하고, 사용자가 “계정 및 보안”에서 {{name}} 계정을 연결한 후 로그인합니다.',
     },
     matching:
-      '계정은 제공업체의 식별 정보(issuer + subject)로 확인하고, 이메일을 기준으로 기존 사용자와 합치지 마세요. account.accountLinking.disableImplicitLinking: true로 설정하세요.',
+      'authenticators는 제공자의 신원으로 계정을 일치시키며 이메일로 기존 사용자와 병합하지 않으므로, account.accountLinking은 그대로 두세요.',
     callback:
       '콜백 URL은 {{callback}}입니다. app.publicOrigin이 다음 주소인지 확인하세요: {{origin}}',
     checkProvider:
-      '로그인 페이지에 {{name}} 로그인 버튼이 표시되는지(authentication({ signInButtons })에도 제공업체 이름을 지정), “계정 및 보안”에서 {{name}} 계정을 연결하고 해제할 수 있는지 확인하세요.',
+      '로그인 페이지에 "{{name}}(으)로 로그인"이 표시되는지, 그리고 계정 및 보안에서 {{name}}을(를) 연결하고 해제할 수 있는지 확인하세요. 두 곳 모두 자동으로 표시하므로 client/plugins.ts는 바꾸지 않아도 됩니다. 로그인 페이지가 아직 useAuthenticatorSignInButtons()를 호출하지 않는 경우에만 추가하세요.',
     testsProvider:
       '로그인 흐름 테스트를 추가하고 lint, typecheck, test, build를 실행하세요. 데이터베이스 마이그레이션은 필요 없습니다.',
     configIntro: '설정 예시:',
     config: {
-      noImplicitLinking:
-        '이메일을 기준으로 로그인을 기존 사용자에게 연결하지 않음',
-      chooseOne: '둘 중 하나를 사용하세요.',
-      discovery:
-        'A. 제공업체에서 OIDC 디스커버리를 공개하는 경우: Better Auth가 sub 클레임에서 계정 id를 가져옵니다. accountSubject는 설정하지 마세요.',
-      plainOauth:
-        'B. 일반 OAuth 2.0인 경우: Better Auth가 사용자 정보의 id 필드에서 계정 id를 읽습니다.',
-      accountSubject:
-        '고정된 계정 id를 user_id처럼 다른 이름으로 제공할 때만 설정:',
-      profileOnly:
-        '프로필 정보에만 사용합니다. 계정 id는 여기서 가져오지 않습니다.',
-      noClientPlugin:
-        '브라우저에는 클라이언트 플러그인이 필요 없습니다. 로그인과 계정 연결에는 signIn.social과 linkSocial을 사용합니다.',
+      merge: '기존 defineAuthConfig()에 병합하고 이미 있는 항목은 유지',
+      discovery: 'A. 제공자가 OIDC discovery를 게시하는 경우.',
+      endpoints:
+        'B. 일반 OAuth 2.0: 대신 이 항목을 사용하세요. 사용자 정보는 sub 또는 id와 email을 반환해야 합니다.',
+      placeholderEmail:
+        'Better Auth에는 이메일 주소가 필요합니다. .invalid로 끝나는 주소로는 메일이 전송되지 않습니다.',
+      authCode:
+        'DingTalk는 인증 코드를 authCode로 돌려주지만 Better Auth는 code를 읽습니다.',
+      corpToken:
+        '기업의 액세스 토큰은 반환하지 마세요. Better Auth가 이 사람의 토큰으로 저장하게 됩니다.',
     },
     doneProvider:
       '작업이 끝나면 변경한 파일과 배포할 때 설정해야 할 환경 변수를 알려 주세요.',
@@ -417,7 +428,7 @@ const koKR: LocaleResource<typeof enUS> = {
     other: '기타',
     id: '식별자',
     idLocked:
-      'Better Auth에서 정한 {{name}} id로, socialProviders에 필요합니다. 다른 제공업체를 사용하려면 “기타”를 선택하세요.',
+      '{{name}}의 id로, 콜백 URL의 일부입니다. 다른 제공자는 기타를 선택하세요.',
     idHint:
       '콜백 URL에 포함됩니다. 배포한 후 변경하면 연결된 계정을 사용할 수 없으므로 변경하지 마세요.',
     createApp: '1. {{name}}에서 애플리케이션 만들기',
@@ -441,6 +452,67 @@ const koKR: LocaleResource<typeof enUS> = {
     deployDescription:
       '배포 환경에 {{prefix}}_CLIENT_ID, {{prefix}}_CLIENT_SECRET을 설정하고 다시 배포하세요. “로그인 방식”의 해당 행이 “켜짐”으로 표시되고, 로그인 페이지에 {{name}} 로그인 버튼이 표시됩니다.',
     back: '뒤로',
+  },
+  authenticatorUi: {
+    listFailed: '인증 방법을 불러올 수 없습니다.',
+    loadFailed: '페이지의 이 부분을 불러올 수 없습니다.',
+    edit: '편집',
+    editNamed: '{{name}} 편집',
+    view: '보기',
+    viewNamed: '{{name}} 보기',
+    close: '닫기',
+    copy: '{{name}} 복사',
+    copied: '복사됨',
+    copyFailed: '복사할 수 없습니다. 텍스트를 선택해 직접 복사하세요.',
+    columns: {
+      name: '이름',
+      type: '유형',
+    },
+    signIn: {
+      failed: '로그인할 수 없습니다. 다시 시도하세요.',
+      notLinked:
+        '이 계정은 아직 사용자와 연결되지 않았습니다. 다른 방법으로 로그인한 다음 계정 및 보안에서 연결하세요.',
+      signUpDisabled:
+        '이 계정에 해당하는 사용자가 없습니다. 관리자에게 문의하세요.',
+      cancelled: '로그인이 취소되었습니다.',
+    },
+    form: {
+      addTitle: '인증 방법 추가',
+      editTitle: '{{name}} 편집',
+      addDescription: '저장하면 재시작 없이 바로 사용됩니다.',
+      nameHint:
+        '소문자, 숫자, 하이픈을 사용하고 문자로 시작합니다. 나중에 바꿀 수 없습니다.',
+      enabled: '사용',
+      usernameHint: '끄면 이메일과 비밀번호로만 로그인할 수 있습니다.',
+      callbackUrl: '콜백 URL',
+      callbackHint: '이 주소를 ID 공급자에 등록하세요.',
+      locked: '배포 설정에서 정한 값이라 여기에서 바꿀 수 없습니다.',
+      onePerLine: '한 줄에 하나씩 입력하세요.',
+      choose: '선택',
+      keepSecret: '저장되어 있습니다. 비워 두면 유지됩니다.',
+      test: '연결 테스트',
+      testPassed: '연결이 정상입니다.',
+      testFailed: '연결을 테스트할 수 없습니다. 다시 시도하세요.',
+      saved: '{{name}} 저장됨',
+      saveFailed: '인증 방법을 저장할 수 없습니다. 다시 시도하세요.',
+      errors: {
+        required: '이 항목을 입력하세요.',
+        name: '소문자, 숫자, 하이픈을 32자까지 사용하고 문자로 시작하세요.',
+        nameTaken: '이미 사용 중인 이름입니다.',
+      },
+    },
+    restore: {
+      title: '{{name}}을(를) 복원할까요?',
+      description: '여기에 저장한 설정을 제거하고 배포 설정을 다시 사용합니다.',
+      action: '배포 설정으로 복원',
+      done: '{{name}} 복원됨',
+    },
+    identityChange: {
+      title: '계정 식별 방식을 바꿀까요?',
+      description:
+        '{{name}}에 연결된 계정이 {{total}}개 있습니다. 변경 후 공급자가 이 사람들을 다르게 식별할 수 있으며, 로그인하지 못할 수 있습니다.',
+      action: '변경',
+    },
   },
   account: {
     title: '계정 및 보안',

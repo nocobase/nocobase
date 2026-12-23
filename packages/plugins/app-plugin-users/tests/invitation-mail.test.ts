@@ -101,6 +101,8 @@ it('retains invitation capacity for original sends after cancellation and closes
   };
   vi.useFakeTimers();
   try {
+    // An address that stands in for a missing one takes no capacity either.
+    await adapter.send({ ...message, to: 'ou_1@feishu.invalid' });
     const sends = Array.from({ length: 5 }, () => adapter.send(message));
     await vi.advanceTimersByTimeAsync(30_001);
     expect(send).toHaveBeenCalledTimes(5);

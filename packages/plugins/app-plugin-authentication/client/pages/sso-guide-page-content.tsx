@@ -17,7 +17,13 @@ import { Spinner } from '../components/ui/spinner.js';
 import { useAuthenticationSettings } from '../settings/data.js';
 import { guideContext, providerPrompt } from './agent-prompts.js';
 import { PromptBox } from './prompt-box.js';
-import { ssoCallbackUrl, variablePrefix } from './sso-config.js';
+import {
+  SOCIAL_PROVIDER_IDS,
+  ssoCallbackUrl,
+  toAuthenticatorName,
+  variablePrefix,
+  type SsoConfigType,
+} from './sso-config.js';
 import { GuideStep, PublicOriginWarning, SettingsLoadError } from './shared.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
@@ -29,14 +35,16 @@ interface Preset {
   /** A name with a translation, under `sso.presets`, in place of `name`. */
   readonly translated?: true;
   readonly discoveryUrl?: string;
+  /** How the prompt connects it, when it is not the way of the guide's other providers. */
+  readonly type?: SsoConfigType;
   /** "Other": the name follows the identifier the administrator types. */
   readonly other?: true;
 }
 
 const OIDC_PRESETS: readonly Preset[] = [
-  { id: 'feishu', name: 'Feishu', translated: true },
-  { id: 'dingtalk', name: 'DingTalk', translated: true },
-  { id: 'wecom', name: 'WeCom', translated: true },
+  { id: 'feishu', name: 'Feishu', translated: true, type: 'feishu' },
+  { id: 'dingtalk', name: 'DingTalk', translated: true, type: 'dingtalk' },
+  { id: 'wecom', name: 'WeCom', translated: true, type: 'wecom' },
   {
     id: 'okta',
     name: 'Okta',
@@ -101,9 +109,13 @@ function SsoGuide({
     setPreset(next);
     setProviderId(next.id);
   };
-  // A built-in social provider keeps Better Auth's own id: socialProviders accepts no other key. Only Other is free.
+  // A social provider signs in under its own id, whatever its authenticator is called. Only Other is free.
   const locked = type === 'social' && !preset.other;
-  const id = locked ? preset.id : providerId.trim() || preset.id;
+  // An empty name, and the one password accounts use, cannot name an authenticator.
+  const id =
+    locked || !providerId || providerId === 'credential'
+      ? preset.id
+      : providerId;
   const presetName = (item: Preset): string =>
     item.translated
       ? t(`sso.presets.${item.id}`, { defaultValue: item.name })
@@ -120,8 +132,10 @@ function SsoGuide({
     `${window.location.origin}${settings.data?.app.authBasePath ?? '/api/auth'}`;
   const callback = ssoCallbackUrl(authBase, id);
   const prefix = variablePrefix(id);
-  // A provider outside Better Auth's built-in list cannot be a socialProviders key; it goes through genericOAuth().
-  const promptType = type === 'social' && preset.other ? 'oauth' : type;
+  // Other covers what `type: social` has no preset for, such as gitlab, and whatever only `type: oidc` can connect.
+  const promptType =
+    preset.type ??
+    (type === 'social' && !SOCIAL_PROVIDER_IDS.includes(id) ? 'oauth' : type);
   // Built only from settings that were read: a failed read leaves nothing to copy.
   const prompt = settings.data
     ? providerPrompt(t, {
@@ -192,7 +206,7 @@ function SsoGuide({
               readOnly={locked}
               aria-readonly={locked}
               onChange={(event) =>
-                setProviderId(event.target.value.replace(/[^a-z0-9-]/giu, ''))
+                setProviderId(toAuthenticatorName(event.target.value))
               }
             />
             <p className='mt-1 text-xs text-muted-foreground'>

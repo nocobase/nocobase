@@ -251,8 +251,9 @@ const enUS = {
     failureSummary_other: '{{count}} deliveries failed in the last 24 hours.',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Feishu group',
-      'dingtalk-webhook': 'DingTalk group',
+      'feishu-webhook': 'Feishu group bot',
+      'dingtalk-webhook': 'DingTalk group bot',
+      'wecom-webhook': 'WeCom group bot',
       'web-push': 'Browser push',
       sms: 'SMS',
       retry: 'Retry policy',

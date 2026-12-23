@@ -267,8 +267,9 @@ const esES: LocaleResource<typeof enUS> = {
     failureSummary_other: '{{count}} envíos fallaron en las últimas 24 horas.',
     guideTypes: {
       email: 'Correo electrónico',
-      'feishu-webhook': 'Grupo de Feishu',
-      'dingtalk-webhook': 'Grupo de DingTalk',
+      'feishu-webhook': 'Bot de grupo de Feishu',
+      'dingtalk-webhook': 'Bot de grupo de DingTalk',
+      'wecom-webhook': 'Bot de grupo de WeCom',
       'web-push': 'Push del navegador',
       sms: 'SMS',
       retry: 'Reintentos',

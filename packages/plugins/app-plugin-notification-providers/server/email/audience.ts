@@ -1,4 +1,5 @@
 import {
+  isPlaceholderEmail,
   userAdministrationServiceToken,
   type UserAdministrationService,
 } from '@nocobase/app-plugin-authentication';
@@ -11,7 +12,8 @@ import type { EmailMessage, EmailRecipient } from './types.js';
 const USER_BATCH_SIZE = 100;
 
 /**
- * Each enabled person's account address. Service accounts and disabled users have none; without the authentication
+ * Each enabled person's account address. Service accounts, disabled users and people whose address
+ * only stands in for a missing one have none; without the authentication
  * plugin nobody has one.
  */
 export async function resolveAccountAddresses(
@@ -32,7 +34,8 @@ export async function resolveAccountAddresses(
       pageSize: batch.length,
     });
     for (const user of page.items)
-      if (user.email) found.set(user.id, [{ address: user.email }]);
+      if (user.email && !isPlaceholderEmail(user.email))
+        found.set(user.id, [{ address: user.email }]);
   }
   return found;
 }

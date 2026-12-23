@@ -3,6 +3,7 @@ import { MailExecutions } from '@nocobase/mailer';
 import type { BetterAuthOptions } from 'better-auth';
 
 import { accountEmail } from './account-email.js';
+import { isPlaceholderEmail } from './placeholder-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
 type VerificationSender = NonNullable<
@@ -56,6 +57,7 @@ export class EmailVerificationMail {
 
   /** Returns at once; the email is sent in the background. */
   public send: VerificationSender = async (data) => {
+    if (isPlaceholderEmail(data.user.email)) return;
     const locale = this.requestLocale();
     const execution = this.executions.submit(async (signal) => {
       const result = await this.sender.send(

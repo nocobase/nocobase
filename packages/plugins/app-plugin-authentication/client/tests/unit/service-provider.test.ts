@@ -110,12 +110,12 @@ describe('AuthenticationServiceProvider', () => {
   });
 
   it.each([
-    [undefined, { signInButtons: [] }],
-    [{ signInMethods: [] }, { signInButtons: [], signInMethods: [] }],
+    [undefined, {}],
     [
-      { signInMethods: ['ldap'] },
-      { signInButtons: [], signInMethods: ['ldap'] },
+      { signInButtons: [], signInMethods: [] },
+      { signInButtons: [], signInMethods: [] },
     ],
+    [{ signInMethods: ['ldap'] }, { signInMethods: ['ldap'] }],
     [
       { signInButtons: ['github'], signInMethods: ['ldap', 'platform-sso'] },
       { signInButtons: ['github'], signInMethods: ['ldap', 'platform-sso'] },

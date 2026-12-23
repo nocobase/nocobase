@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const jaJP: AuditLocaleResource = {
+  authenticator: {
+    label: 'API キー',
+  },
   audit: {
     operations: {
       createPersonalKey: '個人 API キーを作成',

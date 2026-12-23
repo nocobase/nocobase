@@ -20,12 +20,14 @@ const BUILT_IN_METHODS: ReadonlySet<string> = new Set([
  * sign-in, says itself whether it has an entry on the sign-in page (`signInEntry`), and the application declares
  * which of them its page renders with `authentication({ signInMethods })`: an enabled method it declares is shown,
  * and one with an entry it does not declare is `notRendered`. Without that declaration, every enabled method with an
- * entry counts as shown.
+ * entry counts as shown, and so does every provider among `offered`, those the server offers the sign-in page, which
+ * its hooks render; `undefined` until they are read.
  */
 export function providerEntries(
   methods: readonly AuthenticationSignInMethod[],
-  signInButtons: readonly string[],
+  signInButtons?: readonly string[],
   signInMethods?: readonly string[],
+  offered?: readonly string[],
 ): {
   readonly shown: readonly string[];
   readonly withoutButton: readonly string[];
@@ -36,7 +38,8 @@ export function providerEntries(
   const configured = methods
     .filter((method) => method.status !== 'notConfigured')
     .flatMap((method) => method.providers);
-  const buttons = new Set(signInButtons);
+  const buttons = new Set(signInButtons ?? offered);
+  const known = signInButtons !== undefined || offered !== undefined;
   const declared = signInMethods ? new Set(signInMethods) : undefined;
   const added = methods.filter(
     (method) =>
@@ -46,7 +49,7 @@ export function providerEntries(
   );
   return {
     shown: configured.filter((id) => buttons.has(id)),
-    withoutButton: configured.filter((id) => !buttons.has(id)),
+    withoutButton: known ? configured.filter((id) => !buttons.has(id)) : [],
     methods: declared
       ? added.filter((method) => declared.has(method.id))
       : added,

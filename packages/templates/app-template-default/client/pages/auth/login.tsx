@@ -1,4 +1,6 @@
 import {
+  useAuthenticatorSignInButtons,
+  useAuthenticatorSignInMethods,
   usePasswordResetCapability,
   useSignUpAvailable,
 } from '@nocobase/app-plugin-authentication/client';
@@ -18,6 +20,44 @@ export default function LoginPage(): ReactElement {
   // The sign-up link follows the server: it is hidden while `auth.emailAndPassword` turns sign-up off.
   const signUpAvailable = useSignUpAvailable();
   const resetCapability = usePasswordResetCapability();
+  // The password form, then every authenticator turned on in System settings › Authentication: a tab for one with a form,
+  // a button for one that signs in elsewhere. Add a method or button of your own to either list; the guest route
+  // redirects once the session exists.
+  const methods = useAuthenticatorSignInMethods([
+    {
+      content: (
+        <PasswordLoginForm
+          error={login.error?.message}
+          footer={
+            signUpAvailable ? (
+              <>
+                {t('auth.noAccount')}{' '}
+                <Link to='/register'>{t('auth.signUp')}</Link>
+              </>
+            ) : undefined
+          }
+          forgotPasswordLink={
+            resetCapability.data?.passwordResetAvailable === true ? (
+              <Link to='/forgot-password'>{t('auth.forgotLink')}</Link>
+            ) : undefined
+          }
+          labels={{
+            hidePassword: t('auth.hidePassword'),
+            identifier: t('auth.identifier'),
+            password: t('auth.password'),
+            showPassword: t('auth.showPassword'),
+            submit: t('auth.signIn'),
+            submitting: t('auth.signingIn'),
+          }}
+          onSubmit={login.submit}
+          submitting={login.isPending}
+        />
+      ),
+      id: 'password',
+      label: t('auth.password'),
+    },
+  ]);
+  const providers = useAuthenticatorSignInButtons();
 
   return (
     <AuthPage
@@ -25,49 +65,14 @@ export default function LoginPage(): ReactElement {
       description={t('auth.loginDescription')}
       title={t('auth.welcome')}
     >
-      {/* Add another sign-in method to `methods`, or SSO buttons as `providers`, and name it in
-          `authentication({ signInMethods, signInButtons })` in client/plugins.ts; the guest route redirects once
-          the session exists. */}
       <AuthMethods
         labels={{
           continueWith: t('auth.continueWith'),
           methods: t('auth.methods'),
           separator: t('auth.or'),
         }}
-        methods={[
-          {
-            content: (
-              <PasswordLoginForm
-                error={login.error?.message}
-                footer={
-                  signUpAvailable ? (
-                    <>
-                      {t('auth.noAccount')}{' '}
-                      <Link to='/register'>{t('auth.signUp')}</Link>
-                    </>
-                  ) : undefined
-                }
-                forgotPasswordLink={
-                  resetCapability.data?.passwordResetAvailable === true ? (
-                    <Link to='/forgot-password'>{t('auth.forgotLink')}</Link>
-                  ) : undefined
-                }
-                labels={{
-                  hidePassword: t('auth.hidePassword'),
-                  identifier: t('auth.identifier'),
-                  password: t('auth.password'),
-                  showPassword: t('auth.showPassword'),
-                  submit: t('auth.signIn'),
-                  submitting: t('auth.signingIn'),
-                }}
-                onSubmit={login.submit}
-                submitting={login.isPending}
-              />
-            ),
-            id: 'password',
-            label: t('auth.password'),
-          },
-        ]}
+        methods={methods}
+        providers={providers}
       />
     </AuthPage>
   );

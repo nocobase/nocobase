@@ -111,6 +111,7 @@ vi.mock('../../pages/account-security-page-parts.js', () => ({
   PasswordPanel: () => null,
   DevicesPanel: () => null,
   LinkedAccountsPanel: () => null,
+  AuthenticatorSecurityPanels: () => null,
 }));
 const { default: AccountSecurityPage } =
   await import('../../pages/account-security-page.js');

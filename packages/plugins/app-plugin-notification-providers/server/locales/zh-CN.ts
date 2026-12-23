@@ -7,6 +7,7 @@ const zhCN: NotificationProvidersResource = {
     resend: 'Resend',
     feishuWebhook: '飞书群机器人',
     dingtalkWebhook: '钉钉群机器人',
+    wecomWebhook: '企微群机器人',
     sms: '短信',
   },
   summary: {

@@ -243,8 +243,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     failureSummary_other: '近 24 小時有 {{count}} 次傳送失敗。',
     guideTypes: {
       email: '電子郵件',
-      'feishu-webhook': '飛書群組',
-      'dingtalk-webhook': '釘釘群組',
+      'feishu-webhook': '飛書群組機器人',
+      'dingtalk-webhook': '釘釘群組機器人',
+      'wecom-webhook': '企業微信群組機器人',
       'web-push': '瀏覽器推播',
       sms: '簡訊',
       retry: '重試策略',

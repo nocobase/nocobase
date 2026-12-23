@@ -265,8 +265,9 @@ const ruRU: LocaleResource<typeof enUS> = {
       'За последние 24 часа не удалось отправить: {{count}}.',
     guideTypes: {
       email: 'Электронная почта',
-      'feishu-webhook': 'Группа Feishu',
-      'dingtalk-webhook': 'Группа DingTalk',
+      'feishu-webhook': 'Групповой бот Feishu',
+      'dingtalk-webhook': 'Групповой бот DingTalk',
+      'wecom-webhook': 'Групповой бот WeCom',
       'web-push': 'Push в браузере',
       sms: 'SMS',
       retry: 'Повторные попытки',

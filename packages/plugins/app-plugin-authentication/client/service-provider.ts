@@ -40,7 +40,9 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     };
     const { container } = this.app;
     container.singleton(authenticationClientSettingsToken, () => ({
-      signInButtons: options.signInButtons ?? [],
+      ...(options.signInButtons
+        ? { signInButtons: options.signInButtons }
+        : {}),
       ...(options.signInMethods
         ? { signInMethods: options.signInMethods }
         : {}),

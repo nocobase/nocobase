@@ -258,8 +258,9 @@ export async function resolveAppRuntime(
   // A route sidebar's primary action and footer items are shortcuts too, and each needs a label to show.
   for (const route of routesById.values()) {
     if (!route.sidebar) continue;
+    const { primaryAction } = route.sidebar;
     const links = [
-      ...(route.sidebar.primaryAction ? [route.sidebar.primaryAction] : []),
+      ...(primaryAction && 'routeId' in primaryAction ? [primaryAction] : []),
       ...(route.sidebar.footerItems ?? []),
     ];
     assertShortcutTargets(

@@ -21,8 +21,13 @@ export interface SignInMethodDefinition {
   readonly id: string;
   readonly title: SignInMethodText;
   readonly description?: SignInMethodText;
-  /** The configuration that turns it on, as code or a configuration path, such as `apiKey()`. */
+  /** The configuration that turns it on, as code or a configuration path, such as `auth.authenticators.api-key`. */
   readonly config?: string;
+  /**
+   * The type of the authenticator that turns the method on, such as `api-key`, when it allows one entry. The settings
+   * page then edits that entry from the method's row, and tells an entry that is off or left out from none.
+   */
+  readonly authenticatorType?: string;
   /**
    * Whether the method has an entry on the sign-in page, such as a tab or a button. The application's sign-in page
    * renders it, and declares so with `authentication({ signInMethods: [id] })` on the client; the settings page then

@@ -271,8 +271,9 @@ const deDE: LocaleResource<typeof enUS> = {
       '{{count}} Zustellungen sind in den letzten 24 Stunden fehlgeschlagen.',
     guideTypes: {
       email: 'E-Mail',
-      'feishu-webhook': 'Feishu-Gruppe',
-      'dingtalk-webhook': 'DingTalk-Gruppe',
+      'feishu-webhook': 'Feishu-Gruppenbot',
+      'dingtalk-webhook': 'DingTalk-Gruppenbot',
+      'wecom-webhook': 'WeCom-Gruppenbot',
       'web-push': 'Browser-Push',
       sms: 'SMS',
       retry: 'Wiederholungen',

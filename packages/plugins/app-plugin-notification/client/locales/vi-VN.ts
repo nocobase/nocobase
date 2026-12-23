@@ -257,8 +257,9 @@ const viVN: LocaleResource<typeof enUS> = {
     failureSummary_other: '{{count}} lần gửi thất bại trong 24 giờ qua.',
     guideTypes: {
       email: 'Email',
-      'feishu-webhook': 'Nhóm Feishu',
-      'dingtalk-webhook': 'Nhóm DingTalk',
+      'feishu-webhook': 'Bot nhóm Feishu',
+      'dingtalk-webhook': 'Bot nhóm DingTalk',
+      'wecom-webhook': 'Bot nhóm WeCom',
       'web-push': 'Thông báo đẩy trình duyệt',
       sms: 'SMS',
       retry: 'Chính sách thử lại',

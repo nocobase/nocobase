@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const ruRU: AuditLocaleResource = {
+  authenticator: {
+    label: 'Ключ API',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Создать личный API-ключ',

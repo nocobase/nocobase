@@ -54,6 +54,7 @@ import {
   guardSessionLookups,
   isInactiveUser,
 } from './account-state.js';
+import { managedLinkingPlugin } from './managed-linking.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -127,6 +128,11 @@ export interface AuthOptions extends Omit<BetterAuthOptions, 'database'> {
    * the configuration turns the `username` authenticator off.
    */
   defaultUsername?: boolean;
+  /**
+   * The providers `auth.authenticators` configures, rather than `socialProviders` or `plugins`. Their accounts are
+   * linked only when a signed-in person asks, whatever the email address.
+   */
+  managedProviderIds?: ReadonlySet<string>;
 }
 
 export interface CreateAuthenticationOptions extends Omit<
@@ -390,6 +396,7 @@ export class Auth {
       passwordReset,
       passwordResetServices,
       defaultUsername: _defaultUsername,
+      managedProviderIds: _managedProviderIds,
       ...config
     } = options;
     if (!config.secret?.trim() && !config.secrets?.length) {
@@ -444,6 +451,7 @@ export class Auth {
       | 'passwordReset'
       | 'passwordResetServices'
       | 'defaultUsername'
+      | 'managedProviderIds'
     >,
     connection: DatabaseConnection,
   ) {
@@ -550,6 +558,7 @@ export class Auth {
           protectUsernameAvailability:
             config.emailAndPassword?.disableSignUp === true,
         }),
+        managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
       ],
       hooks: {
         ...config.hooks,

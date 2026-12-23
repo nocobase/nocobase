@@ -22,6 +22,10 @@ import authentication, {
   signInMethodsToken,
 } from '@nocobase/app-plugin-authentication/server';
 import {
+  authenticatorAdministrationToken,
+  requestText,
+} from '@nocobase/app-plugin-authentication/server/route-kit';
+import {
   provisionTestDatabases,
   type ProvisionedTestDatabases,
 } from '@nocobase/app-testing/server';
@@ -214,6 +218,42 @@ describe('the api-key authenticator', () => {
     expect(await signedInAs(key)).toBeUndefined();
     await enable(true);
     expect(await signedInAs(key)).toBe(USER.email);
+  });
+
+  it('is listed in the settings, and turned off and restored there', async () => {
+    const settings = app.container.resolve(authenticatorAdministrationToken);
+    const text = requestText({ get: () => undefined } as never);
+    const listed = async () =>
+      (await settings.list(text, { canConfigure: true })).data.find(
+        ({ name }) => name === 'api-key',
+      );
+    const change = (input: { enabled?: boolean; restore?: boolean }) =>
+      settings.update(
+        text,
+        'api-key',
+        { revision: config.revisions().store, ...input },
+        'ada',
+      );
+    await change({ enabled: true });
+    expect(await listed()).toMatchObject({
+      type: 'api-key',
+      typeLabel: 'API key',
+      enabled: true,
+      status: 'active',
+      source: 'code',
+      deletable: false,
+      restorable: true,
+    });
+    await change({ enabled: false });
+    expect(state()).toEqual({ status: 'notConfigured' });
+    expect(await listed()).toMatchObject({
+      enabled: false,
+      status: 'disabled',
+    });
+    await change({ restore: true });
+    expect(await listed()).toMatchObject({ restorable: false });
+    await enable(true);
+    expect(state()).toMatchObject({ status: 'enabled' });
   });
 
   it('holds Better Auth’s own key creation to the application’s policy after it was turned off and on', async () => {

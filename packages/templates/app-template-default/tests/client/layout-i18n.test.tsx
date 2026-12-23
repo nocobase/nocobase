@@ -208,6 +208,11 @@ describe('shell translations', () => {
       'href',
       'https://www.nocobase.com',
     );
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(
+      screen.getByRole('navigation', { name: 'パンくずリスト' }),
+    ).toBeVisible();
+    expect(within(footer).getByTitle(/テンプレート v.+ を使用$/)).toBeVisible();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),

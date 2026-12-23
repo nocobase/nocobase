@@ -106,7 +106,8 @@ export const EMAIL_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
 /** A group bot's webhook URL carries its token, so it is a secret like the signing secret. */
 export function webhookChannelFields(
   placeholder: string,
-  secretLabel: NotificationI18nText = text(
+  /** `null` for a bot that signs nothing. */
+  secretLabel: NotificationI18nText | null = text(
     'summary.signingSecret',
     'Signing secret',
   ),
@@ -119,11 +120,9 @@ export function webhookChannelFields(
       required: true,
       placeholder,
     },
-    {
-      key: 'secret',
-      label: secretLabel,
-      input: 'secret',
-    },
+    ...(secretLabel
+      ? [{ key: 'secret', label: secretLabel, input: 'secret' as const }]
+      : []),
   ];
 }
 

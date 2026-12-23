@@ -81,6 +81,7 @@ import {
   isConfigMapping,
   isFixedPath,
   isSecret,
+  isSecretName,
   acceptsVariantField,
   matchApply,
   matchesConfigPath,
@@ -702,14 +703,16 @@ export class AppConfig {
       isVisibleConfigLeaf(rules, relative, selected)
     )
       return false;
-    if (isSecretPath(key)) return true;
+    if (isSecretName(rules, key, isConfigMapping(value))) return true;
     if (Array.isArray(value) || isConfigMapping(value))
       return Object.entries(value).some(
         ([part, child]) =>
           child !== undefined &&
           this.isSensitive(`${key}.${part}`, child, context),
       );
-    return key.split('.').slice(0, -1).some(isSecretPath);
+    return prefixes(key, false).some((parent) =>
+      isSecretName(rules, parent, true),
+    );
   }
 
   /** Whether a public or secret pattern of the section names `key`'s last part literally, as `keys.*.key` does. */
@@ -764,7 +767,7 @@ export class AppConfig {
     for (let length = 1; length < parts.length; length += 1) {
       const prefix = parts.slice(0, length).join('.');
       if (
-        isSecretPath(prefix) ||
+        isSecretName(rules, prefix, true) ||
         (rules !== undefined &&
           length > 1 &&
           isSecret(rules, parts.slice(1, length).join('.'), sectionValue))
@@ -1207,7 +1210,7 @@ export class AppConfig {
       const hidden =
         sensitive ||
         (declared && isSecret(declared, parts.join('.'), sectionValue)) ||
-        isSecretPath(key);
+        isSecretName(declared, key, isConfigMapping(entry));
       // A declared non-secret scalar stays readable in messages.
       if (
         !isConfigMapping(entry) &&
@@ -1394,7 +1397,7 @@ export class AppConfig {
         isSecret(rules, parts.join('.'), scope(section, parts.join('.'), rules))
       )
         return redacted;
-      if (key !== '' && isSecretPath(key))
+      if (isSecretName(rules, key, isConfigMapping(value)))
         return visible(value, key) ?? redacted;
       if (isConfigMapping(value)) {
         return Object.fromEntries(

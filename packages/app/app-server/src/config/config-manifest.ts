@@ -3,13 +3,13 @@ import {
   type ConfigNamedEntryGroup,
 } from './named-entries.js';
 import type { ConfigMap } from '@nocobase/config';
-import { isSecretPath } from '@nocobase/config/providers/env';
 
 import {
   configValueAt,
   containsFunction,
   isConfigMapping,
   isSecret,
+  isSecretName,
   own,
   type ConfigRules,
 } from './config-rules.js';
@@ -76,11 +76,13 @@ export function buildConfigManifest(
     section: string,
     path: string,
     value: unknown = configValueAt(defaults, section),
+    holdsSettings = false,
   ) => {
     const rules = rulesBySection.get(section) ?? emptyRules;
     return (
       isSecret(rules, path, value) ||
-      (isSecretPath(path) && !isVisibleConfigLeaf(rules, path, value))
+      (isSecretName(rules, `${section}.${path}`, holdsSettings) &&
+        !isVisibleConfigLeaf(rules, path, value))
     );
   };
   const copies = new Set<string>();
@@ -109,7 +111,8 @@ export function buildConfigManifest(
     path: string,
     selector?: string,
   ): boolean => {
-    if (sensitive(section, path, selector)) return false;
+    if (sensitive(section, path, selector, isConfigMapping(value)))
+      return false;
     if (typeof value === 'string')
       return !copies.has(value) && redactConnection(value) === value;
     if (Array.isArray(value) || isConfigMapping(value))
@@ -187,7 +190,7 @@ export function buildConfigManifest(
             return !parts.slice(1).some((_, index) => {
               const parent = parts.slice(0, index + 1).join('.');
               return (
-                isSecretPath(parent) ||
+                isSecretName(rules, `${section}.${parent}`, true) ||
                 isSecret(rules, parent, configValueAt(defaults, section))
               );
             });

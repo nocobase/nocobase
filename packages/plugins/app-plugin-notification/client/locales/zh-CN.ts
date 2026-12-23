@@ -242,8 +242,9 @@ const zhCN: NotificationResource = {
     failureSummary_other: '近 24 小时有 {{count}} 次发送失败。',
     guideTypes: {
       email: '邮件',
-      'feishu-webhook': '飞书群',
-      'dingtalk-webhook': '钉钉群',
+      'feishu-webhook': '飞书群机器人',
+      'dingtalk-webhook': '钉钉群机器人',
+      'wecom-webhook': '企微群机器人',
       'web-push': '浏览器推送',
       sms: '短信',
       retry: '重试策略',

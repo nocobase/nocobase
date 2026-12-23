@@ -26,15 +26,18 @@ import type {
   NotificationStatus,
 } from '../notification-client.js';
 
-/** A problem with a channel; `{{link}}` in the message marks where `link`, a place on this page that fixes it, goes. */
+/** A problem with a channel; `{{link}}` in the message marks where `link`, the place that fixes it, goes. */
 export interface NotificationChannelIssue {
   readonly message: string;
   readonly blocksTest: boolean;
-  readonly link?: {
-    readonly text: string;
-    readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
-    readonly field?: string;
-  };
+  readonly link?:
+    | {
+        readonly text: string;
+        readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+        readonly field?: string;
+      }
+    /** Another page of the application. */
+    | { readonly text: string; readonly path: string };
 }
 
 /** One configured channel, as `GET /notifications/channels` answers it. */

@@ -1,8 +1,11 @@
 import {
   SSO_CONFIG_COMMENTS,
+  customTypeName,
+  quoted,
   ssoConfig,
   variablePrefix,
   type SsoConfigComments,
+  type SsoConfigType,
 } from './sso-config.js';
 
 /** A translation function: the page passes the plugin's `t`, tests a lookup in the English resources. */
@@ -40,9 +43,8 @@ export function guideContext(input: {
 }
 
 export interface ProviderPromptInput {
-  /** `oauth`: an OAuth 2.0 provider that is not one of Better Auth's built-in social providers. */
-  readonly type: 'sso' | 'social' | 'oauth';
-  /** The provider id, such as `feishu` or `github`. */
+  readonly type: SsoConfigType;
+  /** The authenticator's name, such as `feishu` or `github`. */
   readonly id: string;
   /** The provider's display name, such as `Feishu`. */
   readonly name: string;
@@ -63,30 +65,37 @@ export interface MethodPromptInput {
 
 /**
  * The prompt the single sign-on and social sign-in guides hand to a development agent working in the application's
- * repository. It follows the choices on the page and carries the configuration the guide promises: client id and
- * secret from environment variables, accounts matched by issuer + subject and never merged by email, and sign-up only
- * when "create an account" is chosen (`ssoConfig`, checked against Better Auth in the integration tests).
+ * repository. It follows the choices on the page and configures an entry of `auth.authenticators`: client id and secret
+ * from environment variables, and sign-up only when "create an account" is chosen (`ssoConfig`, run against Better Auth
+ * in the integration tests).
  */
 export function providerPrompt(
   t: Translate,
   input: ProviderPromptInput,
 ): string {
-  const prefix = variablePrefix(input.id);
+  const { type } = input;
+  const custom = type === 'feishu' || type === 'dingtalk' || type === 'wecom';
+  const steps = custom ? 'custom' : type;
   const values = {
     name: input.name,
     id: input.id,
-    prefix,
+    type: custom ? customTypeName(type) : '',
+    prefix: variablePrefix(input.id),
     callback: input.callbackUrl,
     origin: input.origin,
     discovery:
       input.discoveryUrl ?? t('prompt.discoveryUnknown', { name: input.name }),
   };
   return [
-    t(`prompt.${input.type}.intro`, values),
+    t(`prompt.${steps}.intro`, values),
     t('prompt.application', { appName: input.appName, origin: input.origin }),
     '',
     t('prompt.followSignIn'),
-    `1. ${t(`prompt.${input.type}.add`, values)}`,
+    `1. ${[
+      t(`prompt.${steps}.add`, values),
+      ...(custom ? [t(`prompt.custom.${type}`, values)] : []),
+      t('prompt.credentials', values),
+    ].join('\n   ')}`,
     `2. ${t(`prompt.firstSignIn.${input.signUp}`, values)} ${t('prompt.matching')}`,
     `3. ${t('prompt.callback', values)}`,
     `4. ${t('prompt.checkProvider', values)}`,
@@ -96,8 +105,9 @@ export function providerPrompt(
     '',
     ssoConfig(
       {
-        type: input.type,
+        type,
         id: input.id,
+        name: input.name,
         discoveryUrl: input.discoveryUrl,
         signUp: input.signUp,
       },
@@ -122,10 +132,7 @@ export function providerPrompt(
 export function methodPrompt(t: Translate, input: MethodPromptInput): string {
   // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }). A line break in the name is
   // escaped too, or the literal would end at it.
-  const appName = `'${input.appName
-    .replace(/['\\]/gu, '\\$&')
-    .replace(/\r/gu, '\\r')
-    .replace(/\n/gu, '\\n')}'`;
+  const appName = quoted(input.appName);
   const values = { appName, origin: input.origin };
   const steps = ['add', 'migration', 'account', 'signIn', 'tests'] as const;
   return [

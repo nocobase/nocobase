@@ -12,6 +12,7 @@ import type { FileProviderOptions } from '@nocobase/config/providers/file';
 import type { ConfigManifest } from './config-manifest.js';
 import type { ApiError } from '../router/api-error.js';
 import type { ConfigReadonlyReason } from './config-rules.js';
+import type { AppConfigRules } from './define-app-config.js';
 import type { ConfigRestartRequest, ConfigRestartResult } from './restart.js';
 import type {
   ConfigNamedEntryGroup,
@@ -82,6 +83,8 @@ export interface AppConfigAccessor {
   items?(): readonly AppConfigItem[];
   sectionMetadata?(): readonly ConfigSectionMeta[];
   namedEntries?(): readonly ConfigNamedEntryGroup[];
+  /** The rules each section declares, by section name. */
+  sectionRules?(): ReadonlyMap<string, AppConfigRules>;
   /** The store revision and hashes of the deployment and environment layers. */
   revisions?(): AppConfigRevisions;
   /** Records a configuration operation, such as a restart request, in the audit log. Never pass values. */

@@ -9,6 +9,7 @@ import {
   defaultAppConfigs,
   defineAppConfig,
   defineConfigVariant,
+  findConfigReferences,
   scopedVariantOf,
   envString,
   isSecret,
@@ -1231,7 +1232,7 @@ describe('scoped configuration variants', () => {
     ).rejects.toThrow(AppConfigInvalidError);
     await expect(config.reload()).resolves.toBeDefined();
   });
-  it('skips absent sections and rejects unknown groups, discriminator overrides and conflicting declarations', async () => {
+  it('skips absent sections and rejects discriminator overrides and conflicting declarations', async () => {
     const config = await createConfig({ delivery });
     config.registerConfigVariants([
       defineConfigVariant({ ...target, section: 'missing', fields: {} }),
@@ -1240,7 +1241,6 @@ describe('scoped configuration variants', () => {
     config.registerConfigVariants([
       alpha,
       defineConfigVariant({ ...target, fields: { other: {} } }),
-      defineConfigVariant({ ...target, group: 'other.*', fields: {} }),
       defineConfigVariant({
         ...target,
         variant: 'illegal',
@@ -1249,11 +1249,94 @@ describe('scoped configuration variants', () => {
     ]);
     expect((await config.validate()).map((issue) => issue.path)).toEqual([
       'delivery.providers.*',
-      'delivery.other.*',
     ]);
     expect(config.namedEntries()[0].variants).not.toHaveProperty('illegal');
     await expect(config.attachStore()).rejects.toMatchObject({
       code: 'CONFIG_INVALID',
     });
+  });
+
+  it('starts without a group its section never declared, until entries are written for it', async () => {
+    // How an application declared the section before a plugin added the group.
+    const legacy = defineAppConfig({ defaults: { title: 'kept' } });
+    const config = await createConfig({ delivery: legacy });
+    config.registerConfigVariants([alpha, beta]);
+    expect(await config.validate()).toEqual([
+      expect.objectContaining({ level: 'warning', path: 'delivery.providers' }),
+    ]);
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    await app.start();
+    await app.shutdown();
+
+    const written = await createConfig(
+      { delivery: legacy },
+      { delivery: { providers: { a: { type: 'alpha', token: 1 } } } },
+    );
+    written.registerConfigVariants([alpha]);
+    await expect(written.attachStore()).rejects.toThrow(
+      /delivery\.providers\s+has entries/u,
+    );
+  });
+
+  it('finds the settings that name an entry of another section', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          ...{ defaults: {}, variants, dynamicEntries },
+          fields: {
+            default: { type: 'string', references: 'people.accounts' },
+            backups: { type: 'array', references: 'people.accounts' },
+            'providers.*.owner': { references: 'people.accounts' },
+            'providers.*.other': { references: 'people.groups' },
+          },
+        }),
+      },
+      {
+        delivery: {
+          default: 'ann',
+          backups: ['bob', 'ann'],
+          providers: {
+            a: { type: 'local', owner: 'ann', other: 'ann' },
+            b: { type: 'signed', accessToken: 'ann' },
+            c: { type: 'signed', token: 'ann' },
+            d: { type: 'signed', accessToken: 'bob' },
+            // Another type's field of the same name selects nothing.
+            e: { type: 'local', accessToken: 'ann' },
+          },
+        },
+      },
+    );
+    config.registerConfigVariants([
+      defineConfigVariant({
+        ...target,
+        variant: 'signed',
+        // A name that reads as a credential, whose value a redacted view hides.
+        fields: { accessToken: { references: 'people.accounts' } },
+        aliases: { token: 'accessToken' },
+      }),
+    ]);
+    expect(findConfigReferences(config, 'people.accounts', 'ann')).toEqual([
+      { path: 'delivery.default', section: 'delivery' },
+      { path: 'delivery.backups', section: 'delivery' },
+      {
+        path: 'delivery.providers.a.owner',
+        section: 'delivery.providers',
+        name: 'a',
+      },
+      {
+        path: 'delivery.providers.b.accessToken',
+        section: 'delivery.providers',
+        name: 'b',
+      },
+      {
+        path: 'delivery.providers.c.accessToken',
+        section: 'delivery.providers',
+        name: 'c',
+      },
+    ]);
+    expect(findConfigReferences(config, 'people.accounts', 'eve')).toEqual([]);
   });
 });

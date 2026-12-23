@@ -77,6 +77,7 @@ export const keptEnglish = [
       'LDAPS',
       'Markdown',
       'MCP',
+      'PKCE',
       'SMTP',
       'StartTLS',
       'TLS',
@@ -118,6 +119,11 @@ export const keptEnglish = [
       'The word cloud storage services use for this address in these languages, beside the host name.',
     locales: ['es-ES', 'pt-BR', 'id-ID'],
     texts: ['endpoint'],
+  },
+  {
+    reason:
+      'The title of a section in an English Skill reference, quoted so that the reader can find it.',
+    texts: ['Provide a type from the application'],
   },
   {
     reason:
@@ -306,7 +312,9 @@ export const keptEnglish = [
       'Agent',
       'Agent-Chat',
       'Backend',
+      'Bearer-Token',
       'Browser-Push',
+      'Callback-URL',
       'Chat-Panel',
       'Chats',
       'Checkout',
@@ -315,6 +323,7 @@ export const keptEnglish = [
       'Cookie-Cache',
       'Details',
       'Dialog',
+      'Discovery-URL',
       'Domain',
       'Download',
       'Download-Links',
@@ -354,6 +363,7 @@ export const keptEnglish = [
       'Region',
       'Remote-Version',
       'Sandbox',
+      'Scopes',
       'Secret',
       'Server',
       'Single Sign-on (OIDC)',
@@ -369,6 +379,7 @@ export const keptEnglish = [
       'Team',
       'Test',
       'Text',
+      'Token-URL',
       'Tokens',
       'Version',
       'Version → Version',

@@ -2,6 +2,7 @@ import type {
   NotificationProviderContext,
   NotificationProviderSendInput,
 } from '@nocobase/app-plugin-notification';
+import { ServiceContainer } from '@nocobase/service-provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PreparedImMessage } from '../server/im/channel.js';
@@ -10,6 +11,7 @@ import {
   createFeishuWebhookProviderDefinition,
   defineDingTalkWebhookProviderConfig,
   defineFeishuWebhookProviderConfig,
+  WeComWebhookChannel,
 } from '../server/im/providers/index.js';
 
 describe('IM webhook Providers', () => {
@@ -325,6 +327,76 @@ describe('IM webhook Markdown and limits', () => {
         text: '### Approval\n\n**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
       },
     });
+  });
+
+  describe('a WeCom group bot', () => {
+    const wecom = () =>
+      new WeComWebhookChannel(
+        { channelName: 'team', container: new ServiceContainer() },
+        {
+          type: 'wecom-webhook',
+          webhookUrl:
+            'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=example-key',
+        },
+      );
+    const answer = (body: object) => {
+      const fetchMock = vi.fn(async () => Response.json(body));
+      vi.stubGlobal('fetch', fetchMock);
+      return () =>
+        JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as unknown;
+    };
+
+    it('posts text, Markdown under its title, or the payload written for WeCom', async () => {
+      const text = answer({ errcode: 0, errmsg: 'ok' });
+      await expect(wecom().send(sendInput())).resolves.toEqual({
+        status: 'accepted',
+      });
+      expect(text()).toEqual({
+        msgtype: 'text',
+        text: {
+          content: 'Approval\nReview it\nhttps://example.com/approvals/1',
+        },
+      });
+
+      const formatted = answer({ errcode: 0 });
+      await wecom().send(markdown());
+      expect(formatted()).toEqual({
+        msgtype: 'markdown',
+        markdown: {
+          content:
+            '### Approval\n\n**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
+        },
+      });
+
+      const own = answer({ errcode: 0 });
+      const input = sendInput();
+      const card = { msgtype: 'template_card', template_card: {} };
+      await wecom().send({
+        ...input,
+        message: {
+          ...input.message,
+          content: { ...input.message.content, payloads: { wecom: card } },
+        },
+      });
+      expect(own()).toEqual(card);
+    });
+
+    it.each([
+      [45009, 'api freq out of limit', 'rate_limit', 'same_provider'],
+      [93000, 'invalid webhook url key=example-key', 'provider', 'never'],
+    ] as const)(
+      'reports the refusal %s without the key in the address',
+      async (errcode, errmsg, category, disposition) => {
+        answer({ errcode, errmsg });
+        const result = await wecom().send(sendInput());
+        expect(result).toMatchObject({
+          status: 'failed',
+          disposition,
+          error: { code: String(errcode), category },
+        });
+        expect(JSON.stringify(result)).not.toContain('example-key');
+      },
+    );
   });
 
   it('retries the DingTalk robot rate limit 130101', async () => {

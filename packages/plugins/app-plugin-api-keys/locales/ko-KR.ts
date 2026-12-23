@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const koKR: AuditLocaleResource = {
+  authenticator: {
+    label: 'API 키',
+  },
   audit: {
     operations: {
       createPersonalKey: '개인 API 키 만들기',
