@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: 'Trả lại để chỉnh sửa',
     approved: 'Đã phê duyệt',
     rejected: 'Đã từ chối',
-    withdrawnToRevise: 'Đã rút lại, chờ chỉnh sửa',
+    withdrawnToRevise: 'Đã rút lại, cần sửa',
     withdrawn: 'Đã hủy',
     terminated: 'Đã chấm dứt',
     unassigned: 'Cần người xử lý',

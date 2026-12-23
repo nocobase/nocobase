@@ -7,7 +7,7 @@ const display = {
     returned: 'Returned for changes',
     approved: 'Approved',
     rejected: 'Rejected',
-    withdrawnToRevise: 'Withdrawn, awaiting changes',
+    withdrawnToRevise: 'Withdrawn, to revise',
     withdrawn: 'Canceled',
     terminated: 'Terminated',
     unassigned: 'Needs an assignee',

@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: 'Zur Überarbeitung zurückgegeben',
     approved: 'Genehmigt',
     rejected: 'Abgelehnt',
-    withdrawnToRevise: 'Zurückgezogen, wartet auf Änderungen',
+    withdrawnToRevise: 'Zurückgezogen, zu überarbeiten',
     withdrawn: 'Storniert',
     terminated: 'Beendet',
     unassigned: 'Bearbeiter fehlt',

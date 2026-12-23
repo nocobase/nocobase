@@ -543,7 +543,7 @@ describe('the todo center', () => {
       return Response.json({}, { status: 404 });
     });
     const section = await screen.findByRole('region', { name: 'To revise' });
-    expect(section).toHaveTextContent('Withdrawn, awaiting changes');
+    expect(section).toHaveTextContent('Withdrawn, to revise');
     expect(section).toHaveTextContent('Returned for changes');
     expect(within(section).queryByText('Trip to Berlin')).toBeNull();
     expect(screen.getByText('Trip to Berlin')).toBeInTheDocument();
@@ -1400,7 +1400,7 @@ describe("a document's page", () => {
         : { data: [], meta: {} },
     );
     expect(await screen.findByText(/Alice withdrew it/)).toBeInTheDocument();
-    expect(screen.getByText('Withdrawn, awaiting changes')).toBeInTheDocument();
+    expect(screen.getByText('Withdrawn, to revise')).toBeInTheDocument();
     expect(screen.queryByText(/returned it/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent(

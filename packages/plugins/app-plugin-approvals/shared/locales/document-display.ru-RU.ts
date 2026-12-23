@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: 'На доработке',
     approved: 'Согласована',
     rejected: 'Отклонена',
-    withdrawnToRevise: 'Отозвана, ждёт изменений',
+    withdrawnToRevise: 'Отозвана, ждёт правок',
     withdrawn: 'Отменена',
     terminated: 'Принудительно завершена',
     unassigned: 'Нужен исполнитель',

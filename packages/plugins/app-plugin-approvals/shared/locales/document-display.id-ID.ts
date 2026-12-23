@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: 'Dikembalikan untuk revisi',
     approved: 'Disetujui',
     rejected: 'Ditolak',
-    withdrawnToRevise: 'Ditarik kembali, menunggu revisi',
+    withdrawnToRevise: 'Ditarik, perlu direvisi',
     withdrawn: 'Dibatalkan',
     terminated: 'Dihentikan',
     unassigned: 'Perlu penanggung jawab',

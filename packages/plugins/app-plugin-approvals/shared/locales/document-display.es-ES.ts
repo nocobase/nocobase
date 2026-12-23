@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: 'Devuelta para corregir',
     approved: 'Aprobada',
     rejected: 'Rechazada',
-    withdrawnToRevise: 'Retirada, pendiente de cambios',
+    withdrawnToRevise: 'Retirada, por corregir',
     withdrawn: 'Anulada',
     terminated: 'Finalizada',
     unassigned: 'Sin persona asignada',
