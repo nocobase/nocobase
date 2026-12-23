@@ -221,7 +221,6 @@ const writeDistWorkspace = () => {
       '  better-sqlite3: false',
       '  oracledb: true',
       '  esbuild: true',
-      '  tesseract.js: false',
       '  # just-bash archive codecs are not enabled by the OnlineAgent Sandbox.',
       "  '@mongodb-js/zstd': false",
       '  node-liblzma: false',
