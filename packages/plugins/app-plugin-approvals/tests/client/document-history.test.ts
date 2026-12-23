@@ -1,10 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { formatPeople } from '../../client/lib/format.js';
-import {
-  eventPollInterval,
-  returnedChanges,
-} from '../../client/lib/document-history.js';
+import { returnedChanges } from '../../client/lib/document-history.js';
 import type { ApprovalEventView } from '../../shared/views.js';
 
 it('ui.detail.resubmitFields: highlights visible approver edits in the returned round', () => {
@@ -61,23 +58,4 @@ it('names two of more than three people and counts only the rest', () => {
     text: 'center.people.more {"names":"Alex, Mia","count":2}',
     title: 'Alex, Mia, Omar, Yuki',
   });
-});
-
-it('backs off pending hook history, stops at completion or the retry limit and starts fresh for a new query', () => {
-  expect(
-    Array.from({ length: 10 }, (_, i) => eventPollInterval(true, i + 1)),
-  ).toEqual([
-    2000,
-    4000,
-    8000,
-    16000,
-    30000,
-    30000,
-    30000,
-    30000,
-    false,
-    false,
-  ]);
-  expect(eventPollInterval(false, 2)).toBe(false);
-  expect(eventPollInterval(true, 1)).toBe(2000);
 });

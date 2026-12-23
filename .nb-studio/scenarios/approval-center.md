@@ -43,7 +43,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.hook-history",
     "title": "A person follows a pending hook in approval history",
-    "expected": "History shows the completed hook automatically. If the hook stays pending, automatic refreshes slow down and stop, and reloading the page shows its latest status."
+    "expected": "History updates automatically as each hook finishes, even after several actions on the same page. If the hook stays pending, automatic refreshes slow down and stop, and reloading the page shows its latest status."
   },
   {
     "key": "approvals.resume-draft",

@@ -90,7 +90,10 @@ import {
   fieldViolations,
   isNetworkError,
 } from '#lib/errors';
-import { eventPollInterval, returnedChanges } from '#lib/document-history';
+import {
+  createEventPollInterval,
+  returnedChanges,
+} from '#lib/document-history';
 import { formatTime } from '#lib/format';
 import {
   combineContributions,
@@ -218,6 +221,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     retry: (count, error) => isNetworkError(error) && count < 2,
   });
   useCopyFocus(Boolean(document.data?.myCopies?.length), id);
+  const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.
     queryKey: [
@@ -233,11 +237,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
     refetchOnReconnect: 'always',
     enabled: document.isSuccess && document.data.status !== 'draft',
-    refetchInterval: (query) =>
-      eventPollInterval(
-        Boolean(history && query.state.data?.some(history.pending)),
-        query.state.dataUpdateCount + query.state.errorUpdateCount,
-      ),
+    refetchInterval: (query) => eventPollInterval(query, history?.pending),
     queryFn: async () => {
       const all: ApprovalEventView[] = [];
       let token: string | undefined;

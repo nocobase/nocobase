@@ -1,3 +1,4 @@
+import type { Query } from '@tanstack/react-query';
 import type { ApprovalEventView } from '../../shared/views.js';
 
 export interface FieldChange {
@@ -52,12 +53,37 @@ export function returnedChanges(
   return fields;
 }
 
-// The initial read counts as one update. Errors with cached pending events also consume the budget.
-const pollDelays = [2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000];
+const pollDelays = [
+  2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000,
+] as const;
 
-export function eventPollInterval(
-  pending: boolean,
-  updates: number,
-): number | false {
-  return pending ? (pollDelays[updates - 1] ?? false) : false;
+type EventQuery = Pick<Query<ApprovalEventView[]>, 'state'>;
+type EventPollInterval = (
+  query: EventQuery,
+  pending?: (event: ApprovalEventView) => boolean,
+) => number | false;
+
+// TanStack counts updates over the query's lifetime. Each new set of pending hooks gets its own schedule.
+export function createEventPollInterval(): EventPollInterval {
+  let batch: { query: EventQuery; ids: Set<string>; start: number } | undefined;
+  return (query, pending) => {
+    const { data, dataUpdateCount, errorUpdateCount } = query.state;
+    const ids = new Set<string>();
+    if (pending && data) {
+      for (const event of data) if (pending(event)) ids.add(event.id);
+    }
+    if (!ids.size) {
+      batch = undefined;
+      return false;
+    }
+    const updates = dataUpdateCount + errorUpdateCount;
+    if (
+      batch?.query === query &&
+      batch.ids.size === ids.size &&
+      [...batch.ids].every((id) => ids.has(id))
+    )
+      return pollDelays[updates - batch.start] ?? false;
+    batch = { query, ids, start: updates };
+    return pollDelays[0];
+  };
 }
