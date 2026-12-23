@@ -47,6 +47,7 @@ import {
 } from '@nocobase/app-plugin-notification/server';
 
 import {
+  approvalEngineToken,
   approvalExtensionsToken,
   approvalDefinitionsServiceToken,
   approvalViewsToken,
@@ -1444,6 +1445,15 @@ test('ui.todo.list: list summaries keep only what the list may see, with titles;
     ),
     201,
   );
+  const directory = app.container.resolve(approvalViewsToken);
+  expect(await directory.people(undefined, 1, { allowedIds: [] })).toEqual([]);
+  expect(
+    await directory.people(undefined, 1, {
+      allowedIds: [staff.id, lead.id, outsider.id],
+      excludeIds: [staff.id],
+      excludeId: lead.id,
+    }),
+  ).toMatchObject([{ id: outsider.id }]);
   // The summary is projected from stored data: store a field the approvers' columns do not show.
   await connection(app)
     .repository(COLLECTIONS.documents)
@@ -3594,4 +3604,34 @@ test('rebuilds nested to-one snapshots before choosing a branch', async ({
   );
   const created = await data(response, 201);
   expect(created.status).toBe('running');
+});
+
+test('the users service resolves both single and combined assignments on the transaction connection', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead } = await setUp(app, testApp);
+  const engine = app.container.resolve(approvalEngineToken);
+  const model = await engine.startable('leave', staff.id);
+  const node = model.places.get('lead')!.node;
+  if (node.type !== 'approve') throw new Error('Expected approval');
+  await connection(app).transaction(async (tx) => {
+    await tx.repository('user').updateMany({
+      filter: { id: lead.id },
+      values: { disabledAt: new Date() },
+    });
+    expect(
+      await engine.kernel.resolveAssignees(tx, model, node, {}, staff.id),
+    ).toEqual([]);
+    const combined = {
+      ...node,
+      assignee: [
+        ...[node.assignee].flat(),
+        { type: 'users', params: { userIds: [staff.id] } },
+      ],
+    };
+    expect(
+      await engine.kernel.resolveAssignees(tx, model, combined, {}, staff.id),
+    ).toEqual([staff.id]);
+  });
 });

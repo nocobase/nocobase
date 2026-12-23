@@ -272,8 +272,16 @@ function inheritEnv(
   return referencedEnv(
     flow,
     {
-      start: current.start ?? file.start ?? {},
-      nodes: { ...file.nodes, ...current.nodes },
+      start: { ...file.start, ...current.start },
+      nodes: {
+        ...file.nodes,
+        ...Object.fromEntries(
+          Object.entries(current.nodes ?? {}).map(([key, lists]) => [
+            key,
+            { ...file.nodes?.[key], ...lists },
+          ]),
+        ),
+      },
       scopes: { ...file.scopes, ...current.scopes },
     },
     usesScope,

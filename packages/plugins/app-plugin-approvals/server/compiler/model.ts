@@ -26,12 +26,11 @@ import type {
 } from '../../shared/definition/types.js';
 
 /** Environment values as stored on a version: user ids, not usernames (env.md section 5). */
+export type StoredLists = Readonly<Record<string, readonly string[]>>;
 export interface StoredEnv {
   readonly scopes?: ApprovalScopes;
-  readonly start?: { readonly users?: readonly string[] };
-  readonly nodes?: Readonly<
-    Record<string, { readonly users?: readonly string[] }>
-  >;
+  readonly start?: StoredLists;
+  readonly nodes?: Readonly<Record<string, StoredLists>>;
 }
 
 /** Extension settings are kept as written; the extension applies its own defaults. */
@@ -134,6 +133,8 @@ export interface FlowModel {
   readonly key: string;
   readonly hash: string;
   readonly envHash: string;
+  /** Frozen environment lists, separate from the assignees of each step. */
+  readonly env: StoredEnv;
   readonly approval: ApprovalInfo;
   readonly sharedFields: ReadonlySet<string>;
   readonly unsafeReferences: ReadonlyMap<string, string>;

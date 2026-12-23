@@ -4,6 +4,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApprovalExtensionRegistry, envDifferences } from '../../server/spi.js';
 import { FlowCompiler } from '../../server/compiler/index.js';
 import type { ApprovalCheckContext } from '../../server/definitions/check.js';
 import { envHash } from '../../server/definitions/env.js';
@@ -64,11 +65,13 @@ let harness: DatabaseHarness;
 function definitions(
   options: {
     context?: ApprovalCheckContext;
+    extensions?: ApprovalExtensionRegistry;
   } = {},
 ): ApprovalDefinitionsService {
   return new ApprovalDefinitionsService({
     database: harness.testDatabase.database,
     compiler: new FlowCompiler(),
+    ...(options.extensions && { extensions: options.extensions }),
     lock: (_name, work) => work(),
     checkContext: () => Promise.resolve(options.context ?? checkContext),
     envFile: undefined,
@@ -95,6 +98,95 @@ async function seedPeople(db: DatabaseConnection) {
 }
 
 describe('definitions', () => {
+  it('keeps declared lists independent through import, activation, compilation and export', async () => {
+    const extensions = new ApprovalExtensionRegistry();
+    extensions.fields.push({ settings: { reviewers: { type: 'array' } } });
+    extensions.envLists.push(
+      {
+        owner: 'start',
+        name: 'reviewers',
+        requiredWhen: { 'reviewers[].type': 'env' },
+      },
+      { owner: 'approve', name: 'firstList', requiredWhen: { key: 'fin' } },
+      { owner: 'approve', name: 'secondList', requiredWhen: { key: 'fin' } },
+      { owner: 'handle', name: 'observers', requiredWhen: { key: 'office' } },
+    );
+    const service = definitions({
+      extensions,
+      context: { ...checkContext, extensions: extensions.checks() },
+    });
+    const flow = changedFlow((f) => {
+      f.settings.reviewers = [{ type: 'env', params: {} }];
+      f.start.allUsers = true;
+    });
+    const file = {
+      start: { reviewers: ['lin.xiao'] },
+      nodes: {
+        fin: {
+          users: ['li.min'],
+          firstList: ['liu.zong'],
+          secondList: ['zhao.lei'],
+        },
+        office: { observers: ['li.min'] },
+        cc: { users: ['lin.xiao'] },
+      },
+    };
+    const result = await service.importPackage(
+      approvalPackage({ 'flow.json': flow, 'env.json': file }),
+      startup,
+    );
+    expect(result.problems.filter((p) => p.level === 'error')).toEqual([]);
+    expect(result.missingEnv).toEqual([]);
+    await service.activate('purchase', result.versionId!);
+    const model = (await service.versionFor('purchase'))!;
+    expect(model.env).toMatchObject({
+      start: { reviewers: ['u-lin'] },
+      nodes: {
+        fin: { users: ['u-li'], firstList: ['u-liu'], secondList: ['u-zhao'] },
+        office: { observers: ['u-li'] },
+      },
+    });
+    const version = (await service.version(result.versionId!))!;
+    expect(version.files).not.toHaveProperty(['env.json']);
+    const changed = await service.directoryEnv(
+      approvalPackage({
+        'flow.json': flow,
+        'env.json': {
+          ...file,
+          nodes: {
+            ...file.nodes,
+            fin: { ...file.nodes.fin, firstList: ['lin.xiao'] },
+          },
+        },
+      }),
+      {},
+    );
+    expect(envDifferences(version.env, changed)).toEqual([
+      { node: 'fin', field: 'firstList', before: ['u-liu'], after: ['u-lin'] },
+    ]);
+    const imported = await service.importPackage(
+      { key: 'copy', files: new Map(Object.entries(version.files)) },
+      startup,
+    );
+    expect(imported.missingEnv).toEqual(
+      expect.arrayContaining([
+        { node: 'start', field: 'reviewers' },
+        { node: 'fin', field: 'firstList' },
+        { node: 'fin', field: 'secondList' },
+        { node: 'office', field: 'observers' },
+      ]),
+    );
+    expect(imported.problems).toContainEqual(
+      expect.objectContaining({
+        code: 'ENV_MISSING',
+        params: { node: 'fin', field: 'firstList' },
+      }),
+    );
+    await expect(
+      service.activate('copy', imported.versionId!),
+    ).rejects.toMatchObject({ code: 'ENV_MISSING' });
+  });
+
   it('restores checked scripts and keeps execution-only legacy scripts ineligible for activation', async () => {
     const { compileHooks, hookDataAccess, versionMap } =
       await import('../../server/code/hooks.js');

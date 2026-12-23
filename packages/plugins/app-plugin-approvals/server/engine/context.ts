@@ -60,6 +60,10 @@ export class EngineContext {
   private createKernel(): ApprovalKernel {
     return {
       options: this.options,
+      documentOf: (op) => this.transitions.documentOf(op),
+      resolveAssignees: this.progression.resolveAssignees.bind(
+        this.progression,
+      ),
       resumeNode: (input) => this.progression.resume(input),
       startDocument: ({
         source,

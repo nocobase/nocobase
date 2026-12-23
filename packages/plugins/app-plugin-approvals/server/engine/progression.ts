@@ -714,6 +714,51 @@ export class Progression {
       },
     );
   }
+  public async resolveAssignees(
+    db: DatabaseConnection,
+    model: FlowModel,
+    node: WorkNode,
+    values: Readonly<Record<string, unknown>>,
+    initiatorId: string,
+  ): Promise<string[]> {
+    const people = await this.ctx.data.snapshot(
+      model,
+      initiatorId,
+      [],
+      node,
+      db,
+    );
+    const plan = people.plans?.get(node.key);
+    if (!plan) return this.limit(this.assigneesOf(people, node));
+    return (
+      await this.resolvePlan(plan, node, db, people.active, values, initiatorId)
+    ).assignees;
+  }
+
+  private async resolvePlan(
+    plan: PlanItem[],
+    node: WorkNode | CompiledCcNode,
+    db: DatabaseConnection,
+    active: ReadonlySet<string>,
+    values: Readonly<Record<string, unknown>>,
+    subjectId: string,
+  ) {
+    const applicant = plan.some((item) =>
+      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
+    )
+      ? await this.ctx.store.user(db, subjectId)
+      : undefined;
+    return this.evaluatePlan(
+      plan,
+      node.key,
+      db,
+      active,
+      values,
+      subjectId,
+      applicant,
+    );
+  }
+
   private async arriving(
     op: Operation,
     node: WorkNode | CompiledCcNode,
@@ -725,19 +770,13 @@ export class Progression {
       (await this.ctx.transitions.documentOf(op)).data,
     ) as JsonObject;
     const subjectId = op.run.initiatorId;
-    const applicant = plan.some((item) =>
-      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
-    )
-      ? await this.ctx.store.user(op.db, subjectId)
-      : undefined;
-    const { inputs, assignees, traces } = await this.evaluatePlan(
+    const { inputs, assignees, traces } = await this.resolvePlan(
       plan,
-      node.key,
+      node,
       op.db,
       op.people.active,
       values,
       subjectId,
-      applicant,
     );
     // Persist only identifiers for people fields, never cached display names.
     for (const [path, value] of Object.entries(inputs)) {

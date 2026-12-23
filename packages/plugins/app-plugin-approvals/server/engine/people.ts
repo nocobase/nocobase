@@ -21,10 +21,46 @@ export interface ApprovalPeopleDirectory {
     conditions: readonly UserScopeCondition[],
     subjectId?: string,
     nodeKey?: string,
+    connection?: DatabaseConnection,
   ) => Promise<readonly string[]>;
-  usersInRole(role: string): Promise<readonly string[]>;
+  usersInRole(
+    role: string,
+    connection?: DatabaseConnection,
+  ): Promise<readonly string[]>;
   /** A disabled or deleted person takes part in nothing. */
   isActive(userId: string, connection?: DatabaseConnection): Promise<boolean>;
+}
+
+/** Keep every lookup on the caller's connection, including nested lookups by an assignee extension. */
+export function peopleOnConnection(
+  people: ApprovalPeopleDirectory,
+  connection: DatabaseConnection,
+): ApprovalPeopleDirectory {
+  const { scopes } = people;
+  return {
+    usersInRole: (role) => people.usersInRole(role, connection),
+    isActive: (id) => people.isActive(id, connection),
+    ...(people.resolveScope
+      ? {
+          resolveScope: (conditions, subjectId, nodeKey) =>
+            people.resolveScope!(conditions, subjectId, nodeKey, connection),
+        }
+      : {}),
+    ...(scopes
+      ? {
+          scopes: {
+            register: scopes.register.bind(scopes),
+            has: scopes.has.bind(scopes),
+            list: scopes.list.bind(scopes),
+            validate: scopes.validate.bind(scopes),
+            resolve: (conditions, options) =>
+              scopes.resolve(conditions, { ...options, connection }),
+            explain: (conditions, options) =>
+              scopes.explain(conditions, { ...options, connection }),
+          },
+        }
+      : {}),
+  };
 }
 
 export function activePersonFilter(f: FilterBuilder): FilterNode {
@@ -40,7 +76,10 @@ export interface DefaultPeopleOptions {
   readonly resolveScope?: ApprovalPeopleDirectory['resolveScope'];
   readonly connection: () => DatabaseConnection;
   /** The user ids a role (a permission set) is assigned to; none when the application has no authorization. */
-  readonly roleMembers?: (role: string) => Promise<readonly string[]>;
+  readonly roleMembers?: (
+    role: string,
+    connection?: DatabaseConnection,
+  ) => Promise<readonly string[]>;
 }
 
 export async function activeUserIds(
@@ -67,9 +106,14 @@ export function createPeopleDirectory(
   return {
     ...(options.scopes ? { scopes: options.scopes } : {}),
     ...(options.resolveScope ? { resolveScope: options.resolveScope } : {}),
-    async usersInRole(role) {
-      const members = [...new Set(await (options.roleMembers?.(role) ?? []))];
-      const enabled = await activeUserIds(members, options.connection());
+    async usersInRole(role, connection) {
+      const members = [
+        ...new Set(await (options.roleMembers?.(role, connection) ?? [])),
+      ];
+      const enabled = await activeUserIds(
+        members,
+        connection ?? options.connection(),
+      );
       return members.filter((id) => enabled.has(id));
     },
     async isActive(userId, connection) {
