@@ -177,6 +177,7 @@ const centerIdID: LocaleResource<typeof center> = {
     unread: 'menandai belum dibaca',
     branch: 'masuk ke cabang',
     emptyBranch: 'melewati cabang kosong',
+    resolve: 'penanggung jawab ditentukan',
   },
   steps: {
     label: 'Progres',

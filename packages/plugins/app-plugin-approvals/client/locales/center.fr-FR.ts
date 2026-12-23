@@ -179,6 +179,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     unread: 'a marqué comme non lu',
     branch: 'passage dans une branche',
     emptyBranch: 'branche vide ignorée',
+    resolve: 'personnes chargées trouvées',
   },
   steps: {
     label: 'Avancement',

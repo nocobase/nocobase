@@ -508,12 +508,12 @@ describe('community version page', () => {
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
   });
 
-  it('names a condition type another plugin registers by its title, on the diagram, in the step’s details and in the node list', async () => {
+  it('says whom a condition type another plugin registers names, on the diagram, in the step’s details and in the node list', async () => {
     const leaders = {
       ...flow,
       nodes: flow.nodes.map((node) =>
         node.key === 'gm'
-          ? { ...node, assignee: [{ type: 'team.leaders', params: {} }] }
+          ? { ...node, assignee: [{ type: 'team.leaders', params: { up: 2 } }] }
           : node,
       ),
     };
@@ -535,26 +535,31 @@ describe('community version page', () => {
       undefined,
       (app) => {
         const types = new UserScopeTypeRegistry();
-        types.add({
+        types.add<{ up: number }>({
           key: 'team.leaders',
           title: 'Team leaders',
-          defaultParams: () => ({}),
+          defaultParams: () => ({ up: 0 }),
+          describe: ({ up }, { subject }) => `Leaders ${up} above ${subject}`,
           Editor: () => null,
         });
         app.container.singleton(userScopeTypesToken, () => types);
       },
     );
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
-    expect(within(diagram).getByText('Team leaders')).toBeVisible();
+    expect(
+      within(diagram).getByText('Leaders 2 above the applicant'),
+    ).toBeVisible();
     expect(within(diagram).queryByText(/team\.leaders/)).toBeNull();
     fireEvent.click(within(diagram).getByText('General manager'));
     const gm = await screen.findByRole('complementary', {
       name: 'General manager',
     });
-    expect(within(gm).getByText('Team leaders')).toBeVisible();
+    expect(within(gm).getByText('Leaders 2 above the applicant')).toBeVisible();
     fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
     const list = await screen.findByRole('region', { name: 'Flow' });
-    await within(list).findByRole('button', { name: /General manager/ });
+    expect(
+      await within(list).findByRole('button', { name: /General manager/ }),
+    ).toHaveTextContent('Leaders 2 above the applicant');
     expect(within(list).queryByText(/team\.leaders/)).toBeNull();
   });
 

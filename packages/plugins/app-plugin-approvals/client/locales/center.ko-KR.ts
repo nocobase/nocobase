@@ -173,6 +173,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     unread: '읽지 않음으로 표시',
     branch: '조건 분기 진입',
     emptyBranch: '빈 분기 건너뜀',
+    resolve: '담당자 확정',
   },
   steps: {
     label: '진행 상황',

@@ -43,6 +43,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     role: 'Роль «{{role}}»',
     specific: 'Назначены: {{names}}',
     applicant: 'Инициатор',
+    subject: 'инициатора',
     andMore_one: '{{names}} и ещё {{count}}',
     andMore_few: '{{names}} и ещё {{count}}',
     andMore_many: '{{names}} и ещё {{count}}',

@@ -175,6 +175,7 @@ const centerViVN: LocaleResource<typeof center> = {
     unread: 'đã đánh dấu là chưa đọc',
     branch: 'đã vào một nhánh',
     emptyBranch: 'đã bỏ qua nhánh trống',
+    resolve: 'đã xác định người xử lý',
   },
   steps: {
     label: 'Tiến độ',

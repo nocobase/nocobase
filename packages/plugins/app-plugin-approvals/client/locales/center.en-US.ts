@@ -167,6 +167,7 @@ const messages = {
     unread: 'marked as unread',
     branch: 'entered a branch',
     emptyBranch: 'skipped an empty branch',
+    resolve: 'handlers found',
   },
   steps: {
     label: 'Progress',

@@ -4,7 +4,7 @@
  * (`?node=`, `?view=list`) the way the designer keeps them.
  */
 import { Info, List, Workflow } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { FlowDiagram } from '#components/flow-diagram/flow-diagram';
@@ -88,6 +88,10 @@ export function VersionFlowTab({
         titles.set(field.name, documentFieldTitle(text, field, field.name));
     return titles;
   }, [files, text]);
+  const fieldTitle = useCallback(
+    (name: string) => fieldTitles.get(name) ?? name,
+    [fieldTitles],
+  );
   const permissions = useMemo(() => versionPermissions(files), [files]);
 
   return (
@@ -122,7 +126,7 @@ export function VersionFlowTab({
             nodeKey={selected}
             env={env}
             permissions={permissions}
-            fieldTitle={(name) => fieldTitles.get(name) ?? name}
+            fieldTitle={fieldTitle}
             text={text}
             roleTitle={roleTitle}
           />
@@ -141,6 +145,7 @@ export function VersionFlowTab({
           selected={selected}
           onSelect={select}
           roleTitle={roleTitle}
+          fieldTitle={fieldTitle}
         />
       ) : (
         <div className='relative flex flex-col'>
@@ -151,6 +156,7 @@ export function VersionFlowTab({
             selected={selected}
             onSelect={select}
             roleTitle={roleTitle}
+            fieldTitle={fieldTitle}
           />
           <p className='flex items-start gap-2 border-t bg-card px-3.5 py-2.5 text-xs text-muted-foreground'>
             <Info aria-hidden className='mt-px size-3.5 shrink-0' />
