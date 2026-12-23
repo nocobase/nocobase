@@ -353,49 +353,60 @@ const ruRU: LocaleResource<typeof enUS> = {
       '(URL обнаружения OIDC, который публикует {{name}}, оканчивается на /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Включите единый вход через {{name}} в этом приложении NocoBase (Better Auth genericOAuth, OIDC).',
-      add: 'В server/config/auth.ts добавьте genericOAuth из better-auth/plugins в plugins, сохранив уже имеющиеся плагины, с providerId {{id}} и discoveryUrl {{discovery}}. Читайте clientId и clientSecret из переменных окружения {{prefix}}_CLIENT_ID и {{prefix}}_CLIENT_SECRET; никогда не записывайте их в код. Клиентский плагин в браузере не нужен: вход и привязка выполняются через signIn.social и linkSocial.',
+        'Включите единый вход через {{name}} в этом приложении NocoBase (auth.authenticators, type: oidc).',
+      add: 'В server/config/auth.ts добавьте в authenticators запись {{id}} с type: oidc и discoveryUrl {{discovery}}, сохранив уже имеющиеся записи.',
     },
     application: 'Приложение называется {{appName}}, адрес: {{origin}}.',
     oauth: {
       intro:
-        'Включите вход через {{name}} в этом приложении NocoBase. {{name}} не входит во встроенные социальные провайдеры Better Auth, поэтому подключите его через универсальный плагин OAuth (genericOAuth, OAuth 2.0 или OIDC), а не через socialProviders, который принимает только встроенные идентификаторы.',
-      add: 'В server/config/auth.ts добавьте genericOAuth из better-auth/plugins в plugins, сохранив уже имеющиеся плагины, с providerId {{id}}. Если {{name}} публикует обнаружение OIDC, задайте его discoveryUrl и не задавайте accountSubject: Better Auth берёт идентификатор аккаунта из утверждения sub. Иначе задайте authorizationUrl, tokenUrl и userInfoUrl по документации {{name}}: тогда Better Auth читает идентификатор аккаунта из поля id в данных пользователя, и только если {{name}} называет свой стабильный идентификатор аккаунта иначе, например user_id, добавьте accountSubject, читающий это поле, например ({ profile }) => String(profile.user_id). Используйте mapProfileToUser только для данных профиля, таких как почта, имя и изображение. Читайте clientId и clientSecret из переменных окружения {{prefix}}_CLIENT_ID и {{prefix}}_CLIENT_SECRET; никогда не записывайте их в код. Клиентский плагин в браузере не нужен: вход и привязка выполняются через signIn.social и linkSocial.',
+        'Включите вход через {{name}} в этом приложении NocoBase. type: social не поддерживает {{name}}, поэтому подключите его в auth.authenticators с type: oidc: этот тип принимает и конечные точки провайдера OAuth 2.0.',
+      add: 'В server/config/auth.ts добавьте в authenticators запись {{id}} с type: oidc, сохранив уже имеющиеся записи. Если {{name}} публикует обнаружение OIDC, задайте его discoveryUrl. Иначе задайте authorizationUrl, tokenUrl и userInfoUrl по документации {{name}}; тогда данные пользователя должны содержать идентификатор аккаунта в поле sub или id и адрес почты. Если {{name}} работает иначе, зарегистрируйте для него тип аутентификатора, как описано в разделе «Provide a type from the application» справочника authenticators из Skill.',
     },
     social: {
       intro:
-        'Включите вход через {{name}} в этом приложении NocoBase (Better Auth socialProviders.{{id}}).',
-      add: 'В server/config/auth.ts добавьте {{id}} в socialProviders. Читайте clientId и clientSecret из переменных окружения {{prefix}}_CLIENT_ID и {{prefix}}_CLIENT_SECRET; никогда не записывайте их в код.',
+        'Включите вход через {{name}} в этом приложении NocoBase (auth.authenticators, type: social).',
+      add: 'В server/config/auth.ts добавьте в authenticators запись {{id}} с type: social и provider: {{id}}, сохранив уже имеющиеся записи.',
     },
+    custom: {
+      intro:
+        'Включите единый вход через {{name}} в этом приложении NocoBase. Вход через {{name}} не следует стандарту OIDC, поэтому type: oidc его не подключит: зарегистрируйте для него тип аутентификатора и настройте его в auth.authenticators.',
+      add: 'Как описано в разделе «Provide a type from the application» справочника authenticators из Skill, зарегистрируйте тип {{type}} через authenticatorTypesToken в server/providers/{{id}}-sign-in.ts и добавьте этот провайдер в server/providers/index.ts. Затем добавьте в authenticators в server/config/auth.ts запись {{id}} с этим типом, сохранив уже имеющиеся записи.',
+      feishu:
+        'Идентификатор клиента — это App ID приложения Feishu, секрет клиента — App Secret; аккаунты определяются по union_id. Чтобы получать адреса почты, включите в приложении Feishu разрешение contact:user.email:readonly и запросите его в scopes.',
+      dingtalk:
+        'Идентификатор и секрет клиента берутся из приложения DingTalk, которому нужно разрешение Contact.User.Read; аккаунты определяются по unionId. Чтобы пускать только свою организацию, запросите scopes openid и corpid и отклоняйте токены с другим corpId.',
+      wecom:
+        'Идентификатор клиента — это CorpID компании, секрет клиента — Secret приложения, agentId — его AgentId; аккаунты определяются по userid. В консоли администратора WeCom укажите домен адреса {{origin}} как домен обратного вызова приложения для входа через веб и добавьте исходящий IP-адрес сервера в доверенные IP.',
+    },
+    credentials:
+      'Сопоставьте clientId и clientSecret в env с переменными окружения {{prefix}}_CLIENT_ID и {{prefix}}_CLIENT_SECRET; никогда не записывайте их в код.',
     firstSignIn: {
       create:
-        'Первый вход: автоматически создавать аккаунт с теми же ролями, что и при самостоятельной регистрации (disableSignUp: false).',
+        'Первый вход: автоматически создавать аккаунт с теми же ролями, что и при самостоятельной регистрации (signUp: create).',
       existing:
-        'Первый вход: только для существующих аккаунтов (disableSignUp: true). Сначала пользователей приглашают в разделе «Пользователи», и они привязывают {{name}} в разделе «Аккаунт и безопасность», прежде чем входить через него.',
+        'Первый вход: только для существующих аккаунтов (signUp: existing). Сначала пользователей приглашают в разделе «Пользователи», и они привязывают {{name}} в разделе «Аккаунт и безопасность», прежде чем входить через него.',
     },
     matching:
-      'Сопоставляйте аккаунты по идентичности провайдера (issuer + subject) и никогда не объединяйте их с существующим пользователем по почте: задайте account.accountLinking.disableImplicitLinking: true.',
+      'authenticators сопоставляет аккаунты по идентичности провайдера и никогда не объединяет их с существующим пользователем по почте, поэтому оставьте account.accountLinking без изменений.',
     callback:
       'Адрес обратного вызова: {{callback}}. Убедитесь, что app.publicOrigin равен {{origin}}.',
     checkProvider:
-      'Проверьте, что на странице входа показывается «Войти через {{name}}» (также укажите провайдера в authentication({ signInButtons })) и что в разделе «Аккаунт и безопасность» можно привязать и отвязать {{name}}.',
+      'Проверьте, что на странице входа показывается «Войти через {{name}}» и что в разделе «Аккаунт и безопасность» можно привязать и отвязать {{name}}. Обе страницы показывают его сами, поэтому client/plugins.ts менять не нужно; добавить useAuthenticatorSignInButtons() нужно, только если страница входа его ещё не вызывает.',
     testsProvider:
       'Добавьте тест сценария входа и выполните lint, typecheck, test and build. Миграция базы данных не нужна.',
     configIntro: 'Конфигурация для начала:',
     config: {
-      noImplicitLinking:
-        'никогда не связывать вход с существующим пользователем по адресу электронной почты',
-      chooseOne: 'Используйте один из двух вариантов.',
-      discovery:
-        'A. Провайдер публикует OIDC discovery: Better Auth берёт ID аккаунта из утверждения sub; accountSubject не задавайте.',
-      plainOauth:
-        'B. Обычный OAuth 2.0: Better Auth читает ID аккаунта из поля id в информации о пользователе.',
-      accountSubject:
-        'Только если провайдер называет свой стабильный ID аккаунта иначе, например user_id:',
-      profileOnly:
-        'Только данные профиля: ID аккаунта отсюда никогда не берётся.',
-      noClientPlugin:
-        'Браузеру не нужен клиентский плагин: вход и привязка выполняются через signIn.social и linkSocial.',
+      merge:
+        'объедините с существующим defineAuthConfig(), сохранив уже имеющиеся записи',
+      discovery: 'A. Провайдер публикует OIDC discovery.',
+      endpoints:
+        'B. Обычный OAuth 2.0: используйте вместо неё эту запись. Данные пользователя должны содержать sub или id, а также email.',
+      placeholderEmail:
+        'Better Auth требует адрес почты; на адреса с окончанием .invalid письма не отправляются.',
+      authCode:
+        'DingTalk возвращает код в параметре authCode, а Better Auth читает code.',
+      corpToken:
+        'Никогда не возвращайте токен доступа компании: Better Auth сохранит его как токен этого человека.',
     },
     doneProvider:
       'Когда закончите, сообщите, какие файлы вы изменили и какие переменные окружения нужно задать при развёртывании.',
@@ -439,7 +450,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     other: 'Другой',
     id: 'Идентификатор',
     idLocked:
-      'Собственный идентификатор Better Auth для {{name}}, который требует socialProviders. Для другого провайдера выберите «Другой».',
+      'Идентификатор {{name}}, который входит в адрес обратного вызова. Для другого провайдера выберите «Другой».',
     idHint:
       'Входит в адрес обратного вызова. Не меняйте его после развёртывания, иначе привязанные аккаунты перестанут работать.',
     createApp: '1. Создайте приложение в {{name}}',

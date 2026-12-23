@@ -156,3 +156,92 @@ this.release = container.resolve(authenticatorTypesToken).register<AcmeEntry>({
 - For System settings › Authentication, a type declares `label`, `fields` (each with a `path`, `label`, `secret`, `options` and the like, and `validate(value)` to say in the person's language why a typed value cannot be used), `identityFields`, `callbackHints()` for values to register with the provider, and `test()`. Without `fields` its entries are listed but not edited there.
 - For the sign-in page, `build()` also returns `publicSignIn` (`{ label, provider?, mode: 'button' | 'form', inApp? }`). Without it the type has no entry on the sign-in page. It is public: put no secret in it.
 - In the browser, a type may add `icon`, `onSignInClick()` for its button (`signIn.social()` otherwise), and `inApp` (`match()` and `signIn()`) to sign in without a click inside the provider's own app. `signInForm`, `accountSecurityPanel` and `settingsForm` are loaders such as `() => import('./sign-in-form.js')`, so each component is fetched only when it is shown. Do not wrap them in `React.lazy()`.
+
+## Provide a type from the application
+
+A provider that `social` and `oidc` cannot connect needs a type of its own. For a single application, a service provider in `server/providers/`, listed in `server/providers/index.ts`, registers it; no plugin is needed. Give the type a name no plugin uses, such as `acme-oauth`.
+
+```ts
+// server/providers/acme-sign-in.ts
+import {
+  authenticatorTypesToken,
+  type AuthenticatorEntry,
+} from '@nocobase/app-plugin-authentication/server';
+import type { Application } from '@nocobase/app-server/application';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+interface AcmeEntry extends AuthenticatorEntry {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly signUp: 'create' | 'existing';
+}
+
+export default class AcmeSignInProvider extends ServiceProvider<Application> {
+  public readonly name = 'app/acme-sign-in';
+  private release?: () => void;
+
+  public override boot(): Promise<void> {
+    this.release = this.app.container
+      .resolve(authenticatorTypesToken)
+      .register<AcmeEntry>({
+        type: 'acme-oauth',
+        multiple: true,
+        identityFields: ['clientId'],
+        build: (entry, { name }) => {
+          if (!entry.clientId || !entry.clientSecret)
+            throw new Error('clientId and clientSecret must be set.');
+          return {
+            oauth: {
+              providerId: name,
+              name: 'Acme',
+              clientId: entry.clientId,
+              clientSecret: entry.clientSecret,
+              disableSignUp: entry.signUp !== 'create',
+              authorizationUrl: 'https://id.acme.example/authorize',
+              tokenUrl: 'https://id.acme.example/token',
+              getUserInfo: async ({ accessToken }) => {
+                const response = await fetch('https://id.acme.example/me', {
+                  headers: { Authorization: `Bearer ${accessToken ?? ''}` },
+                  signal: AbortSignal.timeout(10_000),
+                });
+                const { data } = (await response.json()) as {
+                  data?: { user_id?: string; name?: string; email?: string };
+                };
+                if (!data?.user_id) return null;
+                return {
+                  id: data.user_id,
+                  name: data.name,
+                  email: data.email || `${data.user_id}@${name}.invalid`,
+                  emailVerified: false,
+                };
+              },
+            },
+            publicSignIn: { label: 'Acme' },
+          };
+        },
+      });
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.release?.();
+    return Promise.resolve();
+  }
+}
+```
+
+Then add the entry, for example `acme: { type: 'acme-oauth', signUp: 'create' }`, and map its `clientId` and `clientSecret` with `env` as under [Configure](#configure). The callback URL, account matching, the sign-in button and linking under Account and security work as for `oidc`.
+
+- `oauth` takes the options of a Better Auth `genericOAuth()` provider. `getToken({ code })` replaces a token exchange that is not standard, and `authorizationUrlParams` adds parameters to the authorization request. Set `pkce: false` when the platform does not support PKCE.
+- `getUserInfo()` returns the platform's stable account id as `id`, or set `accountSubject`; `id` from `mapProfileToUser` is ignored.
+- Better Auth refuses a sign-in without an email address. When the platform reports none, return an address ending in `.invalid`: nothing is ever sent to it.
+- Better Auth stores the tokens `getToken()` returns as the person's own and lets them read them. Never return a token that belongs to the application or the organization; pass what `getUserInfo()` needs in `raw`.
+- The type is configured in code, `config.yml` or the environment. To let the configuration store and the settings change its entries, provide it from a plugin, which declares the fields.
+
+Feishu, DingTalk and WeCom need such a type. The guide under System settings › Authentication › Single sign-on (OIDC) › How to enable writes the whole provider for each of them:
+
+| Platform | What differs from `oidc`                                                                                                                                                                                | Account id |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Feishu   | The user info is wrapped in `data`; the email address needs the permission `contact:user.email:readonly`                                                                                                | `union_id` |
+| DingTalk | The callback carries `authCode` instead of `code`; the token request is JSON with `clientId`, `clientSecret` and `grantType`; the user info takes the token in `x-acs-dingtalk-access-token`            | `unionId`  |
+| WeCom    | The authorization request takes `appid` and `agentid`; the code is resolved with the corporation's own access token, which must not be returned; members have no email address the application can read | `userid`   |
