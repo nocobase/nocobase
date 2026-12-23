@@ -16,7 +16,7 @@ const accessEnUS = {
           manage: {
             title: 'Manage approval flows',
             description:
-              'Create and design approval flows, write their code, run tests, import, and enable versions. The holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves. This makes it equivalent to a system administrator: grant it only to system administrators.',
+              'Create and design approval flows, write their code, run tests, import versions, and choose which version to use. The holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves. This makes it equivalent to a system administrator: grant it only to system administrators.',
           },
           configure: {
             title: 'Configure approval participants',

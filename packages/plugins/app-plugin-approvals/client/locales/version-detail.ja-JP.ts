@@ -4,6 +4,9 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint: '承認を作成し、有効にすると申請できるようになります。',
+    unpublishedHint: '申請を受け付けるには承認を有効にしてください',
+    missingPeopleLong: 'V{{no}} は担当者が不足しているため使用できません',
     statusFilter: {
       label: 'ステータス',
     },
@@ -113,6 +116,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: '元のタイトル',
   },
   basic: {
+    enabledNoVersion:
+      '確認済みのバージョンを使用すると、申請を受け付けられます。',
+    setup: {
+      publish: 'このバージョンを使用',
+      publishHint: 'このバージョンを使用すると申請を受け付けられます',
+    },
     applicantGuide: '申請者への説明',
     applicantGuideNote:
       '申請ページの承認名の下と申請フォームの上部に表示され、いつ・どう使うかを申請者に伝えます。',

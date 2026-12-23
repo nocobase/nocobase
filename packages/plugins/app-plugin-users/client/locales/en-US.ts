@@ -291,21 +291,21 @@ const messages = {
       users: 'Specific users',
       role: 'Users with a role',
     },
-    conditions: 'Conditions',
-    conditionLabel: 'Condition {{position}}: {{title}}',
-    empty: 'No conditions yet. Add one to choose who is included.',
-    addCondition: 'Add condition',
-    anyCondition:
-      'Anyone who matches any condition is included; people who match several are counted once.',
+    conditions: 'Selected people',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      'No people selected yet. Choose specific users, or add people by role, department and more.',
+    addCondition: 'Add people',
+    anyCondition: 'Everyone below is included; duplicates are counted once.',
     reorder: 'Reorder {{label}}',
     remove: 'Remove {{label}}',
     unknownType:
-      'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
+      'The way of choosing people “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
     preview: 'Preview users',
     previewing: 'Previewing…',
     previewResult: 'Preview result',
     previewRefused:
-      'A condition could not be resolved. Fix the marked condition and preview again.',
+      'A selection could not be resolved. Fix the marked selection and preview again.',
     resolvedCount_one: '{{count}} user',
     resolvedCount_other: '{{count}} users',
     andMore_one: 'and {{count}} more',
@@ -327,17 +327,18 @@ const messages = {
     missingRole: 'Deleted role: {{role}}',
     missingRoleScope: 'The role type “{{scope}}” no longer exists.',
     invalidCondition:
-      "This condition's saved settings are invalid. Reset it or remove it.",
-    resetCondition: 'Reset condition',
+      "This selection's saved settings are invalid. Reset it or remove it.",
+    resetCondition: 'Reset selection',
     errors: {
-      incomplete: 'Complete this condition or remove it.',
-      unavailable: 'This condition is unavailable here.',
-      typeNotFound: 'This condition type is not available on the server.',
+      incomplete: 'Complete this selection or remove it.',
+      unavailable: 'This way of choosing people is unavailable here.',
+      typeNotFound:
+        'This way of choosing people is not available on the server.',
       subjectRequired:
-        'This condition depends on who starts the work, and there is no such person to preview it for.',
+        'This selection depends on who starts the work, and there is no such person to preview it for.',
       referenceNotFound:
-        'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
-      invalidParams: 'This condition is incomplete or invalid.',
+        'Something this selection refers to no longer exists, such as a deleted role. Update or remove it.',
+      invalidParams: 'This selection is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
       previewForbidden: 'Previewing users needs permission to view users.',
     },

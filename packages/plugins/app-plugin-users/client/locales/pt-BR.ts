@@ -298,22 +298,22 @@ const ptBR: LocaleResource<typeof enUS> = {
       users: 'Usuários específicos',
       role: 'Usuários com um papel',
     },
-    conditions: 'Condições',
-    conditionLabel: 'Condição {{position}}: {{title}}',
+    conditions: 'Pessoas selecionadas',
+    conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Ainda não há condições. Adicione uma para escolher quem é incluído.',
-    addCondition: 'Adicionar condição',
+      'Nenhuma pessoa selecionada ainda. Escolha usuários específicos ou adicione pessoas por papel, departamento etc.',
+    addCondition: 'Adicionar pessoas',
     anyCondition:
-      'Quem atende a qualquer condição é incluído; quem atende a várias é contado uma vez.',
+      'Todas as pessoas abaixo são incluídas; as repetidas são contadas uma vez.',
     reorder: 'Reordenar {{label}}',
     remove: 'Remover {{label}}',
     unknownType:
-      'O tipo de condição “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que o fornece.',
+      'A forma de seleção “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que a fornece.',
     preview: 'Visualizar usuários',
     previewing: 'Visualizando…',
     previewResult: 'Resultado da visualização',
     previewRefused:
-      'Não foi possível resolver uma condição. Corrija a condição marcada e visualize novamente.',
+      'Não foi possível resolver uma seleção. Corrija a seleção marcada e visualize novamente.',
     resolvedCount_one: '{{count}} usuário',
     resolvedCount_other: '{{count}} usuários',
     andMore_one: 'e mais {{count}}',
@@ -337,17 +337,17 @@ const ptBR: LocaleResource<typeof enUS> = {
     missingRole: 'Papel excluído: {{role}}',
     missingRoleScope: 'O tipo de papel “{{scope}}” não existe mais.',
     invalidCondition:
-      'As configurações salvas desta condição são inválidas. Redefina-a ou remova-a.',
-    resetCondition: 'Redefinir condição',
+      'As configurações salvas desta seleção são inválidas. Redefina-a ou remova-a.',
+    resetCondition: 'Redefinir seleção',
     errors: {
-      incomplete: 'Complete esta condição ou remova-a.',
-      unavailable: 'Esta condição não está disponível aqui.',
-      typeNotFound: 'Este tipo de condição não está disponível no servidor.',
+      incomplete: 'Complete esta seleção ou remova-a.',
+      unavailable: 'Esta forma de seleção não está disponível aqui.',
+      typeNotFound: 'Esta forma de seleção não está disponível no servidor.',
       subjectRequired:
-        'Esta condição depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
+        'Esta seleção depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
       referenceNotFound:
-        'Algo a que esta condição se refere não existe mais, como um papel excluído. Atualize-a ou remova-a.',
-      invalidParams: 'Esta condição está incompleta ou é inválida.',
+        'Algo a que esta seleção se refere não existe mais, como um papel excluído. Atualize-a ou remova-a.',
+      invalidParams: 'Esta seleção está incompleta ou é inválida.',
       previewFailed:
         'Não foi possível visualizar os usuários. Tente novamente.',
       previewForbidden:

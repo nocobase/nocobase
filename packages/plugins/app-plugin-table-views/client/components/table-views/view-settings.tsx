@@ -9,6 +9,7 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -262,7 +263,7 @@ function Handle({
  * Table settings: a drawer from the right on desktop (a full-screen panel on a phone) with four tabs — columns, sort,
  * default conditions and display. Every change applies to the table at once and is saved for this person alone.
  * The footer restores the default; someone with the publish permission can also make these settings everyone's
- * default, or restore the table's own.
+ * default, or restore the table's own. The result of a save is a toast (`useSaveToast`).
  */
 export function TableViewSettings<TData>({
   views,
@@ -289,12 +290,11 @@ export function TableViewSettings<TData>({
             : 'w-full data-[side=right]:w-full data-[side=right]:sm:max-w-[560px]',
         )}
       >
-        <SheetHeader className='border-b pr-12'>
+        <SheetHeader className='pr-12'>
           <SheetTitle>{t('tableViews.drawer.title')}</SheetTitle>
           <SheetDescription>
             {t('tableViews.drawer.description')}
           </SheetDescription>
-          <SaveStatus views={views} />
         </SheetHeader>
         {views.settingsOpen ? (
           <SettingsBody views={views} phone={phone} />
@@ -304,33 +304,29 @@ export function TableViewSettings<TData>({
   );
 }
 
-function SaveStatus<TData>({
-  views,
+/**
+ * Keeps the application's toasts above the drawer's footer while the drawer is open, so that a save's toast never
+ * covers the footer's buttons. The application shows toasts in the same corner and marks their container with
+ * `data-slot='toast-viewport'`; one without that mark shows them where it always does.
+ */
+function ToastsAboveFooter({
+  footer,
 }: {
-  readonly views: TableViewsController<TData>;
-}): ReactElement {
-  const { t } = useTranslation(TABLE_VIEWS_NS);
-  return (
-    <p
-      aria-live='polite'
-      data-slot='table-settings-status'
-      className={cn(
-        'min-h-5 text-xs text-muted-foreground',
-        views.saveState === 'failed' && 'text-destructive',
-      )}
-    >
-      {views.saveState === 'saving' ? t('tableViews.drawer.saving') : null}
-      {views.saveState === 'saved' ? t('tableViews.drawer.saved') : null}
-      {views.saveState === 'failed' ? (
-        <>
-          {viewErrorMessage(views.saveError, t)}{' '}
-          <Button variant='link' size='xs' onClick={views.retrySave}>
-            {t('tableViews.retry')}
-          </Button>
-        </>
-      ) : null}
-    </p>
-  );
+  readonly footer: HTMLElement | null;
+}): ReactElement | null {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!footer) return;
+    const measure = () => setHeight(footer.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [footer]);
+  return height ? (
+    <style>{`body [data-slot='toast-viewport']{bottom:calc(${height}px + 1rem)}`}</style>
+  ) : null;
 }
 
 function SettingsBody<TData>({
@@ -350,10 +346,19 @@ function SettingsBody<TData>({
         }
         className='min-h-0 flex-1 gap-0'
       >
-        <div className='border-b px-4 py-2'>
-          <TabsList className={cn(phone && 'grid w-full grid-cols-4')}>
+        <div className='px-4'>
+          {/* The line is on the list itself: an application that also underlines its line tabs still shows one. The open
+              tab's underline sits on it, with or without such a rule. */}
+          <TabsList
+            variant='line'
+            className='w-full justify-start border-b p-0'
+          >
             {TABS.map((tab) => (
-              <TabsTrigger key={tab} value={tab}>
+              <TabsTrigger
+                key={tab}
+                value={tab}
+                className='h-full flex-none group-data-horizontal/tabs:after:bottom-[-1px]'
+              >
                 {t(`tableViews.drawer.tabs.${tab}`)}
               </TabsTrigger>
             ))}
@@ -994,6 +999,7 @@ function SettingsFooter<TData>({
   const [confirm, setConfirm] = useState<'publish' | 'restore'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -1009,6 +1015,7 @@ function SettingsFooter<TData>({
   };
   return (
     <SheetFooter
+      ref={setFooter}
       className={cn(
         'gap-2 border-t',
         phone
@@ -1016,34 +1023,18 @@ function SettingsFooter<TData>({
           : 'flex-row flex-wrap items-center',
       )}
     >
+      <ToastsAboveFooter footer={footer} />
       {error && !confirm ? (
         <p role='alert' className='w-full text-xs text-destructive'>
           {viewErrorMessage(error, t)}
         </p>
       ) : null}
-      {views.canPublish ? (
-        <div className={cn('flex flex-wrap gap-2', phone && 'w-full')}>
-          <Button
-            type='button'
-            variant='outline'
-            className={cn(phone && 'flex-1')}
-            onClick={() => setConfirm('publish')}
-          >
-            {t('tableViews.drawer.setEveryoneDefault')}
-          </Button>
-          {views.settings?.tableDefault ? (
-            <Button
-              type='button'
-              variant='ghost'
-              className={cn(phone && 'flex-1')}
-              onClick={() => setConfirm('restore')}
-            >
-              {t('tableViews.drawer.restoreOwnDefault')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <div className={cn('flex gap-2', phone ? 'w-full' : 'ml-auto')}>
+      <div
+        className={cn(
+          'flex flex-wrap gap-2',
+          phone ? 'w-full' : 'ml-auto justify-end',
+        )}
+      >
         <Button
           type='button'
           variant='outline'
@@ -1053,13 +1044,26 @@ function SettingsFooter<TData>({
         >
           {t('tableViews.drawer.reset')}
         </Button>
-        <Button
-          type='button'
-          className={cn(phone && 'flex-1')}
-          onClick={views.closeSettings}
-        >
-          {t('tableViews.drawer.done')}
-        </Button>
+        {views.canPublish ? (
+          <Button
+            type='button'
+            variant='outline'
+            className={cn(phone && 'flex-1')}
+            onClick={() => setConfirm('publish')}
+          >
+            {t('tableViews.drawer.setEveryoneDefault')}
+          </Button>
+        ) : null}
+        {views.canPublish && views.settings?.tableDefault ? (
+          <Button
+            type='button'
+            variant='ghost'
+            className={cn(phone && 'flex-1')}
+            onClick={() => setConfirm('restore')}
+          >
+            {t('tableViews.drawer.restoreOwnDefault')}
+          </Button>
+        ) : null}
       </div>
       <AlertDialog
         open={confirm !== undefined}

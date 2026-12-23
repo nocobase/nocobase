@@ -7,7 +7,7 @@ function: Community approval management
   {
     "key": "approvals.delivery-check",
     "title": "A designer checks a flow that queues a function without a delivery adapter",
-    "expected": "The check reports FEATURE_UNAVAILABLE and the flow cannot be activated."
+    "expected": "The check reports FEATURE_UNAVAILABLE and the version cannot be used."
   },
   {
     "key": "approvals.required-function",
@@ -16,8 +16,8 @@ function: Community approval management
   },
   {
     "key": "approvals.community-rebuild-version",
-    "title": "An administrator tries to enable a historical approval without a matching build",
-    "expected": "The version stays disabled and the administrator sees instructions to restore the approval to the repository and rebuild the application."
+    "title": "An administrator tries to use a historical approval version without a matching build",
+    "expected": "The version does not become current and the administrator sees instructions to restore the approval to the repository and rebuild the application."
   },
   {
     "key": "approvals.community-running-upgrade",
@@ -57,7 +57,7 @@ function: Community approval management
   {
     "key": "approvals.community-basic-frozen",
     "title": "An administrator opens a version that already has approvals",
-    "expected": "The version reads the same as one without approvals: no lock notice, no Copy as new version and no read-only label."
+    "expected": "The version is marked Used in the version switcher and history. Its page otherwise reads the same as one without approvals: no lock notice, no Copy as new version and no read-only label."
   },
   {
     "key": "approvals.community-pro-grants",
@@ -67,7 +67,7 @@ function: Community approval management
   },
   {
     "key": "approvals.community-activate",
-    "title": "An administrator enables another version",
+    "title": "An administrator uses another version",
     "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Manage approval flows sees no Use this version button.",
     "permission": true
   },
@@ -85,7 +85,7 @@ function: Community approval management
   {
     "key": "approvals.community-version-delete-blocked",
     "title": "An administrator tries to delete a version that is still needed",
-    "expected": "In Version history, Delete version is disabled for the current version, with the note to enable another version first, and for a version used by an approval, with the note that it is referenced; both versions stay in the list."
+    "expected": "In Version history, Delete version is disabled for the current version, with the note to use another version first, and for a version used by an approval, with the note that it is referenced; both versions stay in the list."
   },
   {
     "key": "approvals.community-documents",

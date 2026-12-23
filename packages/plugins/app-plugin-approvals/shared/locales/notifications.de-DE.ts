@@ -39,7 +39,7 @@ const notificationsDeDE: typeof notificationsEnUS = {
       createVersion: 'Genehmigungsversion erstellen',
       editVersion: 'Genehmigungsversion bearbeiten',
       deleteVersion: 'Genehmigungsversion löschen',
-      activate: 'Genehmigungsversion aktivieren',
+      activate: 'Genehmigungsversion verwenden',
       rollback: 'Genehmigungsablauf zurücksetzen',
       deleteFlow: 'Genehmigungsablauf löschen',
       settings: 'Einstellungen eines Genehmigungsablaufs ändern',

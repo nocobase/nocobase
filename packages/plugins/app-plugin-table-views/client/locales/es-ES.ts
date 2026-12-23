@@ -53,7 +53,6 @@ const esES: TableViewsResource = {
       title: 'Configuración de tabla',
       description:
         'Solo se aplica a ti. Los cambios se aplican al instante y se guardan automáticamente.',
-      saving: 'Guardando…',
       saved: 'Guardado',
       tabs: {
         columns: 'Columnas',
@@ -98,7 +97,6 @@ const esES: TableViewsResource = {
       },
       pageSize: 'Filas por página',
       reset: 'Restaurar valores predeterminados',
-      done: 'Listo',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Establecer como predeterminado para todos',
       publishTitle:

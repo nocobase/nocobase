@@ -29,7 +29,7 @@ const designerView: (typeof admin)['designerView'] = {
   state_roleEmpty: 'ロールにメンバーがいません',
   versionActive: '有効',
   versionCurrent: '現在のバージョン',
-  versionFrozen: '凍結済み',
+  versionFrozen: '使用済み',
   versionDraft: '下書き',
   revision: '内部リビジョン {{revision}}',
   tabSettings: '設定',

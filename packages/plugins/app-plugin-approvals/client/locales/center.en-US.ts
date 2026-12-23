@@ -373,9 +373,10 @@ const messages = {
     VERSION_NOT_FOUND: 'This version has been deleted.',
     VERSION_ACTIVE:
       'The Agent cannot edit the active version. Copy it, switch versions, or disable the approval.',
-    VERSION_FROZEN: 'This version is frozen. Copy it to continue editing.',
+    VERSION_FROZEN:
+      'This version has been used for submissions and cannot be changed. Change the approval in the application repository and deliver it again.',
     rebuildApproval:
-      'Restore this approval flow to the repository and rebuild the application before enabling this version.',
+      'Restore this approval flow to the repository and rebuild the application before using this version.',
     DEFINITION_INVALID: 'Validation failed. Review the version diagnostics.',
     formChanged:
       'The approval form has been updated. After refreshing, entries in fields that are still editable and unchanged in type are kept.',
@@ -393,7 +394,8 @@ const messages = {
     NOT_INITIATOR: 'Only the applicant can perform this action.',
     NOT_ASSIGNEE: 'This task is not assigned to you.',
     PERMISSION_DENIED: 'You do not have permission to perform this action.',
-    ENV_MISSING: 'Required assignees are missing. Assign them before enabling.',
+    ENV_MISSING:
+      'Required assignees are missing. Assign them before using this version.',
     CODE_NOT_ALLOWED:
       'Editing interface code requires the “Manage approval flows” permission.',
     VERSION_NOT_PENDING:

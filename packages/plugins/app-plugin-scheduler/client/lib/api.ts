@@ -3,6 +3,7 @@
  * small loader hooks that keep the latest answer and its error. The shapes are the server's, from `shared/types.ts`.
  */
 import { useApiClient } from '@nocobase/app-client';
+import { useLocale } from '@nocobase/i18n/client';
 import {
   useCallback,
   useEffect,
@@ -215,10 +216,14 @@ export interface Loaded<T> {
 }
 
 /**
- * Loads with `load`, again whenever `key` changes or `reload` is called; answers for an older key are dropped. A reload
- * keeps the previous answer on screen until the new one arrives.
+ * Loads with `load`, again whenever `key` or the interface language changes or `reload` is called; answers for an older
+ * key or language are dropped. A reload keeps the previous answer on screen until the new one arrives.
+ *
+ * The server translates task titles and descriptions. A language switch saves the language on the server before the
+ * interface changes, so a load started by the change is answered in the new language.
  */
 export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
+  const { locale } = useLocale();
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
     readonly token: string;
@@ -226,7 +231,7 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
     readonly error?: unknown;
   }>({ token: '' });
   const fetchLatest = useEffectEvent(() => load());
-  const token = `${key}#${tick}`;
+  const token = `${key}#${locale}#${tick}`;
   useEffect(() => {
     let active = true;
     fetchLatest().then(
@@ -266,12 +271,13 @@ export interface PagedOccurrences {
 
 /**
  * A history read page by page: the first page loads with `key`, `more()` appends the next by its cursor. Changing
- * `key` starts over; an answer for an older key is dropped.
+ * `key` or the interface language starts over, as in `useLoad`; an answer for an older one is dropped.
  */
 export function usePagedOccurrences(
   load: (pageToken?: string) => Promise<OccurrencePage>,
   key: string,
 ): PagedOccurrences {
+  const { locale } = useLocale();
   const [state, setState] = useState<{
     readonly key: string;
     readonly items: readonly OccurrenceView[];
@@ -284,7 +290,7 @@ export function usePagedOccurrences(
   useEffect(() => {
     loadRef.current = load;
   });
-  const token = `${key}#${tick}`;
+  const token = `${key}#${locale}#${tick}`;
   const received = (
     current: string,
     page: OccurrencePage,

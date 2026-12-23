@@ -4,6 +4,9 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint: '建立審批，啟用後即可發起。',
+    unpublishedHint: '啟用後才能發起',
+    missingPeopleLong: 'V{{no}} 缺少處理人，無法使用',
     statusFilter: {
       label: '狀態',
     },
@@ -112,6 +115,11 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: '原始標題',
   },
   basic: {
+    enabledNoVersion: '使用已確認的版本後即可發起審批。',
+    setup: {
+      publish: '使用此版本',
+      publishHint: '使用此版本後即可發起',
+    },
     applicantGuide: '申請說明',
     applicantGuideNote:
       '顯示在發起頁的審批下方和提交表單頂部，讓申請人知道何時以及如何使用。',

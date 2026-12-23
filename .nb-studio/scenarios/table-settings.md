@@ -17,6 +17,12 @@ function: Table settings
     "permission": false
   },
   {
+    "key": "table-settings.retry-save",
+    "title": "A person saves a table settings change again after it failed to save",
+    "expected": "An error message with Retry shows in the corner of the page; after Retry, a single \"Saved\" message takes its place and goes away by itself, and the change is still there after a reload.",
+    "permission": false
+  },
+  {
     "key": "table-settings.restore-defaults",
     "title": "A person restores a list's default arrangement",
     "expected": "After Restore defaults, the list shows the everyone default, or the list's own columns when there is none, and the Table settings button no longer shows the dot for personal settings; it stays that way on the next visit, even when a change was still being saved at the time.",

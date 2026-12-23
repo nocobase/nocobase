@@ -114,7 +114,7 @@ abstract class LocalCommand extends ApprovalAppCommand {
 
 export class Versions extends LocalCommand {
   static override summary =
-    'List versions with their revision, current, pending and frozen state and whether submissions are enabled.';
+    'List versions with their revision, current, pending and used state and whether submissions are enabled.';
   static override args: { key: Arg } = { key };
   static override flags: { page: Option; 'page-size': Option } = {
     page: Flags.string({ description: 'Page number, starting at 1.' }),
@@ -173,7 +173,7 @@ export class People extends LocalCommand {
 export class SetEnv extends LocalCommand {
   static override args: typeof versionArgs = versionArgs;
   static override summary =
-    'Set people on an unfrozen version in development applications.';
+    'Set people on a version without submissions in development applications.';
   static override flags: { file: Interfaces.OptionFlag<string> } = {
     file: Flags.string({
       required: true,
