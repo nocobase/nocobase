@@ -1986,6 +1986,8 @@ const deDE: LocaleResource<typeof enUS> = {
       failed: 'Nicht gesendet',
       retry: 'Erneut senden',
       discard: 'Verwerfen',
+      attachmentsGone:
+        'Einige Dateien sind nicht mehr verfügbar: Nicht gesendete Dateien werden einen Tag lang aufbewahrt. Kopieren Sie den benötigten Text, verwerfen Sie diese Nachricht und fügen Sie die Dateien erneut hinzu.',
     },
     composer: {
       label: 'Nachricht an den Agent',

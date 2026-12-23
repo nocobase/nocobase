@@ -2018,6 +2018,8 @@ const frFR: LocaleResource<typeof enUS> = {
       failed: 'Non envoyé',
       retry: 'Renvoyer',
       discard: 'Abandonner',
+      attachmentsGone:
+        'Certains fichiers ne sont plus disponibles : les fichiers non envoyés sont conservés un jour. Copiez le texte dont vous avez besoin, abandonnez ce message, puis ajoutez de nouveau les fichiers.',
     },
     composer: {
       label: 'Message à l’Agent',

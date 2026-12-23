@@ -1933,6 +1933,8 @@ const idID: LocaleResource<typeof enUS> = {
       failed: 'Tidak terkirim',
       retry: 'Kirim lagi',
       discard: 'Buang',
+      attachmentsGone:
+        'Beberapa file tidak tersedia lagi: file yang belum terkirim disimpan selama satu hari. Salin teks yang diperlukan, buang pesan ini, lalu tambahkan kembali file tersebut.',
     },
     composer: {
       label: 'Pesan untuk Agent',

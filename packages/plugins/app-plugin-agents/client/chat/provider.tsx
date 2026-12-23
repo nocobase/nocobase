@@ -307,7 +307,9 @@ export function ChatProvider({
   readonly available?: boolean;
   /**
    * Who the panel remembers things for in `localStorage`, such as the agent last used: pass the signed-in person's id.
-   * The application's base path is added, so two applications on one origin keep theirs apart.
+   * The application's base path is added, so two applications on one origin keep theirs apart. Messages the server
+   * refused are kept for them in `sessionStorage` too, so a reload still offers to send them again; without it they
+   * are not kept.
    */
   readonly memoryScope?: string;
   /**
@@ -775,7 +777,11 @@ export function ChatProvider({
             )
           }
         >
-          <ChatClientProvider hostRef={hostRef}>
+          <ChatClientProvider
+            hostRef={hostRef}
+            unsentBase={base}
+            unsentOwner={memoryScope}
+          >
             <ChatRealtime enabled={available} />
             {children}
           </ChatClientProvider>

@@ -2001,6 +2001,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       failed: 'Não enviada',
       retry: 'Enviar novamente',
       discard: 'Descartar',
+      attachmentsGone:
+        'Alguns arquivos não estão mais disponíveis: arquivos não enviados são mantidos por um dia. Copie o texto de que precisa, descarte esta mensagem e adicione os arquivos novamente.',
     },
     composer: {
       label: 'Mensagem para o Agent',

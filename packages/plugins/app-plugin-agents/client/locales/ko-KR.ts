@@ -1923,6 +1923,8 @@ const koKR: LocaleResource<typeof enUS> = {
       failed: '전송되지 않음',
       retry: '다시 보내기',
       discard: '삭제',
+      attachmentsGone:
+        '일부 첨부 파일을 더 이상 사용할 수 없습니다. 보내지 않은 파일은 하루 동안만 보관됩니다. 필요한 텍스트를 복사하고 이 메시지를 삭제한 다음 파일을 다시 추가하세요.',
     },
     composer: {
       label: '에이전트에게 보낼 메시지',

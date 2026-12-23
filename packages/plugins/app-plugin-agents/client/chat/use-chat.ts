@@ -56,6 +56,7 @@ import type {
   ModelService,
   ReasoningLevel,
 } from '../../shared/models.js';
+import { attachmentsGone } from './unsent-messages.js';
 import { useQuotaExpiry } from '../hooks/use-quota-expiry.js';
 import { errorText } from '../hooks/use-notify.js';
 import { agentsQueryClient } from '../query.js';
@@ -322,6 +323,8 @@ export function useConversationMessages(
             : record.status === 'unknown' || record.status === 'creationUnknown'
               ? ('unknown' as const)
               : ('sending' as const),
+        attachmentsGone:
+          record.status === 'notSubmitted' && attachmentsGone(record.error),
       }))
     : loaded.state.pending;
   return {

@@ -35,6 +35,7 @@ import { chatTransport } from './transport.js';
 import { CHAT_INVALIDATION_MS } from './coalesced-invalidation.js';
 import { chatIsRunning } from './feedback.js';
 import { ChatSubmissions, type SubmissionSend } from './submissions.js';
+import type { UnsentMessages } from './unsent-messages.js';
 import { agentsQueryClient } from '../query.js';
 import { agentsKeys } from '../api/keys.js';
 import { chatKeys } from './keys.js';
@@ -83,6 +84,13 @@ type History = {
   loadingOlder: boolean;
   loadedThrough: number;
 };
+/** Refused here before any request, so certainly not sent: the same refusal as the server's `409`. */
+function busy(message: string): Error {
+  return Object.assign(new Error(message), {
+    domain: 'agents',
+    reason: 'CONFLICT',
+  });
+}
 /** Application coordination around one SDK Chat per conversation, shared by every surface. */
 export class ChatController {
   invalidateQuery(key: readonly unknown[], exact = false): void {
@@ -235,6 +243,8 @@ export class ChatController {
   constructor(
     readonly api: ChatApi,
     private readonly queries: ChatQueries = new ChatQueries(),
+    /** Where messages the server refused are kept across a reload; without it they last as long as the controller. */
+    unsent?: UnsentMessages,
   ) {
     this.submissions = new ChatSubmissions(
       {
@@ -254,6 +264,12 @@ export class ChatController {
       (id, message) => this.dispatch(id, { type: 'confirmed', message }),
     );
     this.submissions.subscribe(() => this.publish());
+    if (unsent) {
+      for (const message of unsent.read()) this.submissions.restore(message);
+      this.submissions.subscribe(() =>
+        unsent.write(this.submissions.snapshot()),
+      );
+    }
   }
   chat(id: string): Chat<AppUIMessage> {
     let chat = this.chats.get(id);
@@ -1097,9 +1113,8 @@ export class ChatController {
     if (this.disposed) throw new CancelledError({ silent: true });
     let chat = this.chat(id);
     if (chat.status === 'submitted' || chat.status === 'streaming')
-      throw new Error('This conversation is already receiving a response.');
-    if (this.resendRequests.has(id))
-      throw new Error('This conversation is busy.');
+      throw busy('This conversation is already receiving a response.');
+    if (this.resendRequests.has(id)) throw busy('This conversation is busy.');
     const admitted = deferred<void>();
     this.admissions.set(id, { clientId: input.clientId, gate: admitted });
     this.recoveries.delete(id);
@@ -1886,8 +1901,11 @@ export class ChatController {
     this.listeners.clear();
   }
 }
-const createController = (api: ChatApi, queries: ChatQueries) =>
-  new ChatController(api, queries);
+const createController = (
+  api: ChatApi,
+  queries: ChatQueries,
+  unsent?: UnsentMessages,
+) => new ChatController(api, queries, unsent);
 
 /** The signed-in person's controller, created by the first surface that shows or sends messages. */
 export function useChatController(): ChatController {

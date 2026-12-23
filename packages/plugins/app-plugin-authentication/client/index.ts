@@ -39,6 +39,7 @@ export {
   AuthenticationProvider,
   useAuthentication,
   useAuthenticationClient,
+  useSessionIdentity,
   type AuthenticationContextValue,
 } from './auth-provider.js';
 

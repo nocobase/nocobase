@@ -2010,6 +2010,8 @@ const esES: LocaleResource<typeof enUS> = {
       failed: 'No enviado',
       retry: 'Volver a enviar',
       discard: 'Descartar',
+      attachmentsGone:
+        'Algunos archivos ya no están disponibles: los archivos no enviados se conservan durante un día. Copie el texto que necesite, descarte este mensaje y vuelva a añadir los archivos.',
     },
     composer: {
       label: 'Mensaje para el Agent',
