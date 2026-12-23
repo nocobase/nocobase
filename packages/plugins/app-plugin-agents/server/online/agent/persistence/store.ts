@@ -1,3 +1,4 @@
+import { messagePageRows } from '../../../core/conversations/message-page.js';
 import { sharesRepo } from '../../../core/conversations/shares.js';
 import type { OnlineAgentResendOptions } from '../../../../shared/resend.js';
 import { resendMessage } from '../messages/resend.js';
@@ -354,26 +355,11 @@ export class NativeSessionStore {
     query: NativeHistoryQuery,
   ): Promise<NativeHistoryPage> {
     const owner = await this.owned(userId, id);
-    const rows = await messagesRepo(this.deps.tx.read()).findMany({
-      filter: (f) =>
-        f.and([
-          f.string('conversationId').eq(id),
-          ...(query.ids
-            ? [f.or(query.ids.map((id) => f.string('id').eq(id)))]
-            : []),
-          ...(query.before !== undefined
-            ? [f.number('seq').lt(query.before)]
-            : []),
-          ...(query.after !== undefined
-            ? [f.number('seq').gt(query.after)]
-            : []),
-        ]),
-      sort: (s) =>
-        query.after !== undefined || query.ids
-          ? s.field('seq').asc()
-          : s.field('seq').desc(),
-      limit: query.ids ? query.ids.length : query.limit + 1,
-    });
+    const rows = await messagePageRows(
+      messagesRepo(this.deps.tx.read()),
+      id,
+      query,
+    );
     const hasMore = !query.ids && rows.length > query.limit;
     const selected = rows.slice(0, query.ids ? rows.length : query.limit);
     if (query.after === undefined && !query.ids) selected.reverse();

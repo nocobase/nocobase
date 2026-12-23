@@ -75,6 +75,14 @@ describe('who may chat with an agent', () => {
       ['/messages', 'sent'],
       ['/queue', 'queued'],
     ] as const) {
+      const blank = await h.request('POST', `${base}${path}`, {
+        user: 'bob',
+        body: message(id, '   '),
+      });
+      expect(blank.status).toBe(400);
+      expect(blank.body.error.message).toBe(
+        'A message or attachment is required.',
+      );
       const refused = await h.request('POST', `${base}${path}`, {
         user: 'bob',
         body: message(id, 'Still here?'),
