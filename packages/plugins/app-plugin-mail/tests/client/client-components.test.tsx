@@ -1105,14 +1105,14 @@ describe('[UI][SEC] mail client components and capability states', () => {
   });
 
   it.each([
-    ['周建国', 'sender@example.test', '建国'],
-    ['周 建国', 'sender@example.test', '建国'],
-    ['周', 'sender@example.test', '周'],
-    ['Li Lei', 'sender@example.test', 'L'],
-    ['', '周建国@example.test', '周'],
+    ['周建国', 'sender@example.test', '建国', 'text-xs'],
+    ['周 建国', 'sender@example.test', '建国', 'text-xs'],
+    ['周', 'sender@example.test', '周', 'text-xs'],
+    ['Li Lei', 'sender@example.test', 'L', 'text-sm'],
+    ['', '周建国@example.test', '周', 'text-xs'],
   ])(
     'shows sender avatar for %s without changing the sender label',
-    (name, address, expected) => {
+    (name, address, expected, size) => {
       const { container } = render(
         <MailConversationView
           messages={[
@@ -1132,9 +1132,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
           }}
         />,
       );
-      expect(container.querySelector('header .rounded-full')).toHaveTextContent(
-        expected,
-      );
+      const avatar = container.querySelector('header .rounded-full');
+      expect(avatar).toHaveTextContent(expected);
+      expect(avatar).toHaveClass(size);
       expect(screen.getByLabelText('From')).toHaveTextContent(name || address);
     },
   );

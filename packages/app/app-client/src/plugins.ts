@@ -287,6 +287,26 @@ export interface AppClientRouteSidebarLink {
   readonly icon?: MenuIcon;
 }
 
+/** What a route sidebar action does now, as its `useAction` hook answers on each render. */
+export interface AppClientRouteSidebarActionState {
+  /** Runs when the viewer chooses the action, after the shell has closed the mobile drawer. */
+  readonly onSelect: () => void;
+  /** Keeps the action in view but unavailable. */
+  readonly disabled?: boolean;
+}
+
+/** A route sidebar's primary action that does something in place, such as opening a composer, instead of leading to a page. */
+export interface AppClientRouteSidebarAction {
+  /** The button's label: a translation key of the declaring package, or its text by language. */
+  readonly title: MenuTitle;
+  readonly icon?: MenuIcon;
+  /**
+   * A React hook the shell calls while the route's sidebar shows, inside the plugins' React providers. `undefined`
+   * leaves the action out, for example for a viewer who may not use it.
+   */
+  readonly useAction: () => AppClientRouteSidebarActionState | undefined;
+}
+
 /** What the shell passes to the component a route sidebar's `contentLoader` loads. */
 export interface AppClientRouteSidebarContentProps {
   /** The id of the route whose sidebar is showing, such as `@nocobase/app-plugin-mail:mail`. */
@@ -295,6 +315,11 @@ export interface AppClientRouteSidebarContentProps {
   readonly collapsed: boolean;
   /** Closes the mobile drawer, for example after the viewer picks an entry; does nothing on desktop. */
   readonly closeMobile: () => void;
+  /**
+   * Whether the shell draws the sidebar's `useAction` primary action. A shell from before such actions leaves it
+   * unset, and the content then offers the action itself.
+   */
+  readonly primaryActionShown?: boolean;
 }
 
 /** Lazily loads a route sidebar's content component, like a route's `componentLoader`. */
@@ -307,8 +332,12 @@ export type AppClientRouteSidebarContentLoader = () => Promise<{
  * menu built from the route's children, with the way back above it. Declare `sidebar: true` for the menu alone.
  */
 export interface AppClientRouteSidebar {
-  /** A full-width primary button below the way back, such as a "New request" page. */
-  readonly primaryAction?: AppClientRouteSidebarLink;
+  /**
+   * The primary button beside the way back: a link to a page, such as "New request", or an action in place, such as
+   * "Compose".
+   */
+  readonly primaryAction?:
+    AppClientRouteSidebarLink | AppClientRouteSidebarAction;
   /** Shortcuts pinned above the sidebar footer, such as the module's administration page. */
   readonly footerItems?: readonly AppClientRouteSidebarLink[];
   /** Replaces the way back's label, which defaults to the shell's "Back". */
@@ -2129,6 +2158,24 @@ function normalizeRouteSidebar(
     const routeId = qualifyRouteId(raw, packageName, context);
     return Object.freeze({ ...entry, routeId });
   };
+  const primaryAction = (
+    entry: AppClientRouteSidebarLink | AppClientRouteSidebarAction,
+  ): AppClientRouteSidebarLink | AppClientRouteSidebarAction => {
+    if (!entry || !('useAction' in entry)) return link(entry, 'primaryAction');
+    if ('routeId' in entry)
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction must declare either routeId or useAction, not both.`,
+      );
+    if (typeof entry.useAction !== 'function')
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction useAction must be a hook function.`,
+      );
+    if (!entry.title)
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction with useAction must have a title.`,
+      );
+    return Object.freeze({ ...entry });
+  };
   const footerItems: readonly AppClientRouteSidebarLink[] | undefined =
     value.footerItems;
   if (footerItems !== undefined && !Array.isArray(footerItems))
@@ -2141,7 +2188,7 @@ function normalizeRouteSidebar(
     );
   return Object.freeze({
     ...(value.primaryAction !== undefined
-      ? { primaryAction: link(value.primaryAction, 'primaryAction') }
+      ? { primaryAction: primaryAction(value.primaryAction) }
       : {}),
     ...(footerItems !== undefined
       ? {
