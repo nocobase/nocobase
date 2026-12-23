@@ -129,7 +129,7 @@ const centerZhTW: LocaleResource<typeof center> = {
   mode: {
     any: '任一人',
     all: '所有人',
-    seq: '依序全員同意',
+    seq: '依序全員核准',
   },
   auto: {
     label: '自動',
