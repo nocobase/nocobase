@@ -35,7 +35,7 @@ const authenticationListAuthenticators: AppApiRouteContribution<AppPluginApplica
         summary: 'List the authenticators and their types',
         description: `Returns every entry of \`auth.authenticators\` with its state, where it is defined, its settings without secrets, the values to register with the identity provider, how many accounts are linked and which settings name it. \`meta.authenticatorTypes\` describes the types and the fields of their forms. A bounded configuration list, not paged. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` permission.`,
         tags: ['Authentication'],
-        // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+        // A person's browser session only, whatever the settings resource allows: no API key or issued credential.
         security: [{ cookieAuth: [] }],
         responses: {
           200: listResponse(AuthenticatorSchema, AuthenticatorListMetaSchema),

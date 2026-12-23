@@ -46,7 +46,7 @@ const authenticationCreateAuthenticator: AppApiRouteContribution<AppPluginApplic
             summary: 'Add an authenticator',
             description: `Checks the authenticator as the running application would use it, then saves it, so nothing is saved when it is refused. It applies to the next request on every instance. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
             tags: ['Authentication'],
-            // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+            // A person's browser session only, whatever the settings resource allows: no API key or issued credential.
             security: [{ cookieAuth: [] }],
             responses: {
               201: dataResponse(

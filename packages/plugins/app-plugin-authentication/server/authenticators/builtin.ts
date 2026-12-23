@@ -2,6 +2,7 @@ import type { NormalizedConfigVariant } from '@nocobase/app-server/config';
 import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
 import { joinBasePath } from '@nocobase/app-server/support';
+import type { SignInMethodText } from '../../shared/settings.js';
 import { serverText } from '../request-text.js';
 import { testOidcConnection } from './oidc-test.js';
 import {

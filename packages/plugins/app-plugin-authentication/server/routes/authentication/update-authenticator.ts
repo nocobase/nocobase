@@ -47,7 +47,7 @@ const authenticationUpdateAuthenticator: AppApiRouteContribution<AppPluginApplic
             summary: 'Change, turn on or turn off an authenticator',
             description: `Changes only the fields given. A secret that is empty or left out keeps the saved one, which an address on another server does not allow, and \`null\` removes the saved value, back to what the deployment gives. \`restore: true\` removes every saved value. The result is checked before it is saved. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
             tags: ['Authentication'],
-            // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+            // A person's browser session only, whatever the settings resource allows: no API key or issued credential.
             security: [{ cookieAuth: [] }],
             responses: {
               200: dataResponse(

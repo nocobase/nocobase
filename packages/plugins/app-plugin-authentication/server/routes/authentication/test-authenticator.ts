@@ -61,7 +61,7 @@ const authenticationTestAuthenticator: AppApiRouteContribution<AppPluginApplicat
             summary: 'Test the connection of an authenticator',
             description: `Tries the connection with the settings given over the saved ones, so a form can be tested before it is saved; a secret left out is the saved one, unless the draft leads to another server: that answers \`ok: false\` with the code \`SECRET_REQUIRED\`. A failed connection is a \`200\` with \`ok: false\`. Signs nobody in. A person may run ten tests a minute, and each is recorded in the audit log without the settings. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
             tags: ['Authentication'],
-            // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+            // A person's browser session only, whatever the settings resource allows: no API key or issued credential.
             security: [{ cookieAuth: [] }],
             responses: {
               200: dataResponse(

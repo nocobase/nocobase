@@ -47,7 +47,7 @@ const authenticationDeleteAuthenticator: AppApiRouteContribution<AppPluginApplic
             summary: 'Delete an authenticator',
             description: `Deletes an authenticator that was added at runtime. The accounts linked through it are kept, so adding it again under the same name restores them. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
             tags: ['Authentication'],
-            // A person's session only, as the human-only settings resource requires: no API key or issued credential.
+            // A person's browser session only, whatever the settings resource allows: no API key or issued credential.
             security: [{ cookieAuth: [] }],
             responses: {
               200: dataResponse(
