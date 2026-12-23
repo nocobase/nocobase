@@ -9,6 +9,7 @@
     "rootDir": ".",
     "outDir": "dist"
   },
+  "files": ["package.json"],
   "include": [
     "package.ts",
     "server/**/*.ts",
