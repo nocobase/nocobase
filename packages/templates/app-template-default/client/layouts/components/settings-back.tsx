@@ -108,13 +108,19 @@ export function SettingsBack({
         onClick={closeMobile}
         aria-label={label}
         className={cn(
-          'inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,transform] hover:-translate-x-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none motion-reduce:hover:translate-x-0',
+          'group/back inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
           // A finger's target wherever the sidebar is a sheet, in every theme's spacing.
           isMobile && 'size-[44px]',
           className,
         )}
       >
-        <ArrowLeft className={cn('size-4', iconClassName)} aria-hidden />
+        <ArrowLeft
+          className={cn(
+            'size-4 transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0',
+            iconClassName,
+          )}
+          aria-hidden
+        />
       </Link>
     );
   return (
