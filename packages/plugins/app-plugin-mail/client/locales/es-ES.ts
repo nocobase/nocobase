@@ -468,6 +468,14 @@ const esES: LocaleResource<typeof enUS> = {
         'Solicite a un administrador que configure este proveedor de correo primero',
       emailAddress: 'Dirección de correo electrónico',
       username: 'Nombre de usuario (opcional)',
+      passwordHints: {
+        appPassword:
+          'Introduzca una contraseña de aplicación, no la contraseña de su cuenta.',
+        authorizationCode:
+          'Introduzca un código de autorización o una contraseña específica del cliente, no su contraseña de inicio de sesión.',
+        generic:
+          'Si el buzón usa la verificación en dos pasos o el inicio de sesión seguro, introduzca una contraseña de aplicación o un código de autorización.',
+      },
       usernameDescription:
         'Generalmente su dirección de correo electrónico. Déjelo en blanco para utilizar la dirección de correo electrónico que ingresó.',
       password: 'Contraseña',

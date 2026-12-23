@@ -40,6 +40,7 @@ export interface MailSelectProps {
   readonly className?: string;
   readonly 'aria-label'?: string;
   readonly 'aria-labelledby'?: string;
+  readonly 'aria-describedby'?: string;
   readonly title?: string;
   /** Told when the list opens and closes, such as to keep an editor's selection while it is open. */
   readonly onOpenChange?: (open: boolean) => void;

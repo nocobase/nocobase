@@ -188,6 +188,18 @@ const pagesZhCN: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo 邮箱',
+        'icloud-mail': 'iCloud 邮箱',
+        'zoho-mail': 'Zoho 邮箱',
+        fastmail: 'Fastmail',
+        'tencent-exmail': '腾讯企业邮',
+        'aliyun-qiye': '阿里企业邮',
+        'qq-mail': 'QQ 邮箱',
+      },
+      outlookNote:
+        'Outlook.com / Hotmail 已停用基本密码认证，如需连接，请将类型切换为「Microsoft 365（OAuth）」。',
       alerts: {
         reauthorization_one:
           '{{count}} 个账号需要重新授权，成员重新连接前不会同步或发送',
@@ -442,6 +454,26 @@ const pagesZhCN: MailPagesResource = {
         keepSecret: '保持不变',
         conflict:
           '配置刚被其他人修改过，已重新加载；请再次保存以应用你的修改。',
+        preset: '预设模板',
+        presetCustom: '自定义',
+        presetHints: {
+          'gmail-imap':
+            '成员需开启两步验证，并使用应用专用密码连接。团队或 Google Workspace 建议优先改选「Gmail（OAuth）」类型。',
+          'yahoo-mail':
+            '成员需在 Yahoo 账号安全设置中生成应用密码，并用它连接。',
+          'icloud-mail':
+            'SMTP 仅支持 587 端口的 STARTTLS，已自动填好。成员需使用 Apple 应用专用密码连接。',
+          'zoho-mail':
+            '默认填写美区（.com）服务器。欧盟、印度、中国等区域的账号，请将主机后缀改为 .eu、.in 或 .com.cn。',
+          fastmail: '成员需在 Fastmail 设置中创建第三方应用密码，并用它连接。',
+          'tencent-exmail':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          'aliyun-qiye':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          'qq-mail':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          custom: '填写邮件服务提供的服务器地址、端口和加密方式。',
+        },
         typeFixed: '添加后不能更改类型。',
         advanced: '高级',
         port: '端口',

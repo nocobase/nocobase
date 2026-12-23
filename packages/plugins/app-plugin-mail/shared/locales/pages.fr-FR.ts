@@ -196,6 +196,18 @@ const pagesFrFR: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com et Hotmail n’acceptent plus les mots de passe via IMAP/SMTP. Pour les connecter, choisissez le type Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           "{{count}} compte doit être réautorisé et ne se synchronisera ni n'enverra tant que son membre ne l'aura pas reconnecté",
@@ -497,6 +509,28 @@ const pagesFrFR: MailPagesResource = {
         keepSecret: 'Inchangé',
         conflict:
           "Quelqu'un d'autre a modifié la configuration avant vous. Elle a été rechargée ; enregistrez de nouveau pour appliquer vos modifications.",
+        preset: 'Modèle',
+        presetCustom: 'Personnalisé',
+        presetHints: {
+          'gmail-imap':
+            'Les membres activent la validation en deux étapes et se connectent avec un mot de passe d’application. Pour une équipe ou Google Workspace, préférez le type Gmail (OAuth).',
+          'yahoo-mail':
+            'Les membres se connectent avec un mot de passe d’application généré dans les paramètres de sécurité de leur compte Yahoo.',
+          'icloud-mail':
+            'SMTP fonctionne uniquement sur le port 587 avec STARTTLS, déjà renseigné. Les membres se connectent avec un mot de passe pour application Apple.',
+          'zoho-mail':
+            'Ce sont les serveurs des comptes américains (.com). Pour les comptes de l’UE, d’Inde ou de Chine, remplacez le suffixe de l’hôte par .eu, .in ou .com.cn.',
+          fastmail:
+            'Les membres se connectent avec un mot de passe d’application créé pour les applications tierces dans les paramètres Fastmail.',
+          'tencent-exmail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'aliyun-qiye':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'qq-mail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          custom:
+            'Saisissez les adresses, les ports et le chiffrement indiqués par votre service de messagerie.',
+        },
         typeFixed: "Le type ne peut plus être modifié après l'ajout.",
         advanced: 'Avancé',
         port: 'Port',

@@ -151,6 +151,11 @@ function: Mail settings and operations
     "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Mailboxes › Mail settings without a restart. A name in use and missing fields are refused below their field."
   },
   {
+    "key": "mail-settings.provider-preset",
+    "title": "An administrator adds a common mail service from a preset",
+    "expected": "For IMAP / SMTP, Add Provider offers Gmail (IMAP), Yahoo Mail, iCloud Mail, Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail, QQ Mail and Custom. A preset fills in the servers, ports and encryption, which stay editable, and the note below it says which password members need and that Outlook.com takes the Microsoft 365 (OAuth) type. The saved Provider has the preset's key, such as qq-mail, or a numbered one when it is taken. Unless it was renamed or its key is numbered, its name follows the display language."
+  },
+  {
     "key": "mail-settings.filter-accounts",
     "title": "An administrator finds members' accounts by status, Provider or name",
     "expected": "The Accounts tab shows a count for each status, including Removal failed in red, and hides the status row while no member has an account to count; a chosen status stays at 0 when a search empties it, so it can be cleared. It narrows the list by status, a searchable Provider list and a member or address search; Clear filters restores the full list, which pages with a total and rows per page only when it exceeds one page."

@@ -454,6 +454,13 @@ const viVN: LocaleResource<typeof enUS> = {
         'Trước tiên hãy yêu cầu quản trị viên định cấu hình nhà cung cấp thư này',
       emailAddress: 'Địa chỉ email',
       username: 'Tên người dùng (tùy chọn)',
+      passwordHints: {
+        appPassword: 'Nhập mật khẩu ứng dụng, không phải mật khẩu tài khoản.',
+        authorizationCode:
+          'Nhập mã ủy quyền hoặc mật khẩu dành riêng cho ứng dụng thư, không phải mật khẩu đăng nhập.',
+        generic:
+          'Nếu hộp thư dùng xác minh hai bước hoặc đăng nhập an toàn, hãy nhập mật khẩu ứng dụng hoặc mã ủy quyền.',
+      },
       usernameDescription:
         'Thông thường là địa chỉ email của bạn. Để trống để sử dụng địa chỉ email bạn đã nhập.',
       password: 'Mật khẩu',

@@ -432,6 +432,11 @@ const zhCN: MailResource = {
       configurationRequired: '请联系管理员先配置此邮件服务商',
       emailAddress: '邮箱地址',
       username: '登录名（选填）',
+      passwordHints: {
+        appPassword: '请填写应用专用密码，而不是账号密码。',
+        authorizationCode: '请填写授权码或客户端专用密码，而不是登录密码。',
+        generic: '如邮箱开启了两步验证或安全登录，请填写应用专用密码或授权码。',
+      },
       usernameDescription: '通常为邮箱地址；留空则使用已填写的邮箱地址。',
       password: '密码',
       displayName: '发件人名称（选填）',

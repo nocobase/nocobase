@@ -193,6 +193,18 @@ const pagesDeDE: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com und Hotmail akzeptieren keine Passwörter mehr über IMAP/SMTP. Wählen Sie dafür stattdessen den Typ Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} Konto muss neu autorisiert werden und synchronisiert oder sendet erst wieder, wenn sein Mitglied es neu verbindet',
@@ -476,6 +488,28 @@ const pagesDeDE: MailPagesResource = {
         keepSecret: 'Unverändert',
         conflict:
           'Jemand anderes hat die Konfiguration zuerst geändert. Sie wurde neu geladen; speichern Sie erneut, um Ihre Änderungen zu übernehmen.',
+        preset: 'Vorlage',
+        presetCustom: 'Benutzerdefiniert',
+        presetHints: {
+          'gmail-imap':
+            'Mitglieder aktivieren die Bestätigung in zwei Schritten und verbinden sich mit einem App-Passwort. Für Teams oder Google Workspace empfiehlt sich der Typ Gmail (OAuth).',
+          'yahoo-mail':
+            'Mitglieder verbinden sich mit einem App-Passwort, das sie in den Sicherheitseinstellungen ihres Yahoo-Kontos erzeugen.',
+          'icloud-mail':
+            'SMTP funktioniert nur über Port 587 mit STARTTLS; das ist bereits eingetragen. Mitglieder verbinden sich mit einem anwendungsspezifischen Apple-Passwort.',
+          'zoho-mail':
+            'Eingetragen sind die Server für US-Konten (.com). Ändern Sie für Konten in der EU, Indien oder China die Endung des Hosts in .eu, .in oder .com.cn.',
+          fastmail:
+            'Mitglieder verbinden sich mit einem App-Passwort, das sie in den Fastmail-Einstellungen für Drittanbieter-Apps erstellen.',
+          'tencent-exmail':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          'aliyun-qiye':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          'qq-mail':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          custom:
+            'Geben Sie die Serveradressen, Ports und die Verschlüsselung Ihres E-Mail-Dienstes ein.',
+        },
         typeFixed:
           'Der Typ kann nach dem Hinzufügen nicht mehr geändert werden.',
         advanced: 'Erweitert',

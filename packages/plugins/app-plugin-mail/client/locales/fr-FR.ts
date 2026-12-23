@@ -469,6 +469,14 @@ const frFR: LocaleResource<typeof enUS> = {
         "Demandez d'abord à un administrateur de configurer ce fournisseur de messagerie",
       emailAddress: 'Adresse e-mail',
       username: "Nom d'utilisateur (facultatif)",
+      passwordHints: {
+        appPassword:
+          'Saisissez un mot de passe d’application, pas celui de votre compte.',
+        authorizationCode:
+          'Saisissez un code d’autorisation ou un mot de passe propre au client, pas votre mot de passe de connexion.',
+        generic:
+          'Si la boîte mail utilise la validation en deux étapes ou la connexion sécurisée, saisissez un mot de passe d’application ou un code d’autorisation.',
+      },
       usernameDescription:
         "Généralement votre adresse e-mail. Laissez vide pour utiliser l'adresse e-mail que vous avez saisie.",
       password: 'Mot de passe',

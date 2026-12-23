@@ -430,6 +430,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       configurationRequired: '請管理員先設定此郵件提供者',
       emailAddress: '電子郵件地址',
       username: '使用者名稱（可選）',
+      passwordHints: {
+        appPassword: '請填寫應用程式密碼，而不是帳號密碼。',
+        authorizationCode: '請填寫授權碼或用戶端專用密碼，而不是登入密碼。',
+        generic:
+          '如信箱開啟了兩步驟驗證或安全登入，請填寫應用程式密碼或授權碼。',
+      },
       usernameDescription:
         '通常是您的電子郵件地址。留空以使用您輸入的電子郵件地址。',
       password: '密碼',
