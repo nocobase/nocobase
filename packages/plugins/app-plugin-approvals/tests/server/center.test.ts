@@ -825,6 +825,30 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
     { nodeKey: 'lead', assignees: [expect.objectContaining({ id: lead.id })] },
   ]);
 
+  // Only a server plugin may grant exemptions. Draft ids must fit the database column.
+  expect(
+    (
+      await get(
+        staff.session,
+        '/approvalFlows/leave/startForm?draftId=9223372036854775808',
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await outsider.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          values: { reason: 'Trip', days: 2 },
+          submit: true,
+          requestId: requestId(),
+          skipEnabled: true,
+          skipInitiator: true,
+        }),
+      )
+    ).status,
+  ).toBe(400);
   // A required start field is missing.
   const missing = await staff.session.fetch(
     '/approvalFlows/leave/documents',
