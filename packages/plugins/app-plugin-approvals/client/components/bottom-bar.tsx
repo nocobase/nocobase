@@ -15,20 +15,19 @@ export function BottomBar({
   ...props
 }: ComponentProps<'div'>): ReactElement {
   const ref = useRef<HTMLDivElement | null>(null);
+  // Measured on every render, because the buttons and the reasons above them decide the height.
   useLayoutEffect(() => {
-    const bar = ref.current;
-    if (!bar) return;
-    const { style } = document.documentElement;
-    const publish = (): void =>
-      style.setProperty(HEIGHT_VARIABLE, `${bar.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(bar, { box: 'border-box' });
-    return () => {
-      observer.disconnect();
-      style.removeProperty(HEIGHT_VARIABLE);
-    };
-  }, []);
+    document.documentElement.style.setProperty(
+      HEIGHT_VARIABLE,
+      `${ref.current?.offsetHeight ?? 0}px`,
+    );
+  });
+  useLayoutEffect(
+    () => () => {
+      document.documentElement.style.removeProperty(HEIGHT_VARIABLE);
+    },
+    [],
+  );
   return (
     <div
       ref={ref}
