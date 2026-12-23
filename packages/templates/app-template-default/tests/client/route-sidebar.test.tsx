@@ -15,6 +15,7 @@ import {
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
+  type AppClientRouteSidebar,
   type AppClientRouteSidebarContentLoader,
   type AppClientRouteSidebarContentProps,
 } from '@nocobase/app-client/plugins';
@@ -22,7 +23,7 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FolderKanban, Home, Inbox, List, Plus, Users } from 'lucide-react';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
   Route,
   Routes,
@@ -100,6 +101,8 @@ interface RouteOptions {
   readonly demoWithoutNavigation?: boolean;
   /** Let the Demo sidebar draw its own content (`sidebar.contentLoader`) in place of the menu of its children. */
   readonly demoContent?: AppClientRouteSidebarContentLoader;
+  /** Replaces the Demo sidebar's primary action, the link to its New demo page. */
+  readonly demoAction?: AppClientRouteSidebar['primaryAction'];
 }
 
 function buildRoutes(
@@ -138,7 +141,7 @@ function buildRoutes(
               : { navigation: { title: 'Demo', icon: FolderKanban } }),
             breadcrumb: { title: 'Demo' },
             sidebar: {
-              primaryAction: { routeId: 'demo-new' },
+              primaryAction: options.demoAction ?? { routeId: 'demo-new' },
               footerItems: [{ routeId: 'demo-admin' }],
               ...(options.demoContent
                 ? { contentLoader: options.demoContent }
@@ -558,6 +561,78 @@ describe('route sidebar', () => {
     expect(
       nav.querySelector('[data-slot="navigation-badge-dot"]'),
     ).not.toBeNull();
+  });
+
+  /** The row the expanded sidebar gives Back and the primary action, when it shows both. */
+  const topRow = () =>
+    document.querySelector<HTMLElement>('[data-slot="route-sidebar-top"]');
+
+  it('puts Back and the primary action on one row, and stacks them in the icon mode', async () => {
+    const user = userEvent.setup();
+    await renderShell('/demo/a');
+    await screen.findByRole('link', { name: 'New demo' });
+    expect(
+      within(topRow()!)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('aria-label') ?? link.textContent),
+    ).toEqual(['Back', 'New demo']);
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    expect(topRow()).toBeNull();
+    for (const name of ['Back', 'New demo'])
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'data-sidebar',
+        'menu-button',
+      );
+  });
+
+  it('gives Back its own labeled row while no primary action shows', async () => {
+    authorization.client.can = () => new Promise<boolean>(() => {});
+    await renderShell('/demo/a');
+    expect(topRow()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent(
+      'Back',
+    );
+  });
+
+  it('runs a primary action in place, following what its hook answers', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    let setState: (state: 'hidden' | 'disabled' | 'ready') => void;
+    function useAction() {
+      const [state, set] = useState<'hidden' | 'disabled' | 'ready'>('hidden');
+      useEffect(() => {
+        setState = set;
+      }, []);
+      return state === 'hidden'
+        ? undefined
+        : { onSelect, disabled: state === 'disabled' };
+    }
+    await renderShell('/demo/a', {
+      demoAction: { title: 'New demo', useAction },
+    });
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Demo' });
+    expect(topRow()).toBeNull();
+    expect(within(sheet).getByRole('link', { name: 'Back' })).toBeVisible();
+
+    act(() => setState('disabled'));
+    expect(
+      within(topRow()!).getByRole('button', { name: 'New demo' }),
+    ).toBeDisabled();
+    // A finger's target beside the action.
+    expect(within(topRow()!).getByRole('link', { name: 'Back' })).toHaveClass(
+      'size-[44px]',
+    );
+
+    act(() => setState('ready'));
+    await user.click(within(sheet).getByRole('button', { name: 'New demo' }));
+    expect(onSelect).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Demo' })).toBeNull(),
+    );
   });
 
   it('closes the phone sheet when the primary action, an entry, a footer item or Back is chosen', async () => {

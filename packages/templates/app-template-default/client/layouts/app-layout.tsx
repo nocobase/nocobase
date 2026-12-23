@@ -56,7 +56,7 @@ import { PersonalSettingsIdentity } from './components/personal-settings-identit
 import {
   RouteSidebarContent,
   RouteSidebarFooterItems,
-  RouteSidebarPrimaryAction,
+  RouteSidebarTop,
 } from './components/route-sidebar-controls.js';
 import {
   appMenu as defaultAppMenu,
@@ -364,13 +364,12 @@ function AppLayoutShell({
                       onQueryChange={setSettingsQuery}
                     />
                   ) : activeSidebarRoute ? (
-                    // A route sidebar keeps the way back, then its primary action, above its menu.
-                    <>
-                      <SettingsBack active label={sidebarBackLabel} />
-                      <RouteSidebarPrimaryAction
-                        sidebarRoute={activeSidebarRoute}
-                      />
-                    </>
+                    // A route sidebar keeps the way back and its primary action above its menu.
+                    <RouteSidebarTop
+                      key={activeSidebarRoute.id}
+                      sidebarRoute={activeSidebarRoute}
+                      backLabel={sidebarBackLabel}
+                    />
                   ) : undefined
                 }
                 footer={

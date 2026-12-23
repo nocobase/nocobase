@@ -1556,7 +1556,7 @@ export function MailWorkspaceView({
                 loading={loadingMessages}
                 rows={rows}
                 onSelect={selectMessage}
-                showAccount={isAllAccounts}
+                showAccount={isAllAccounts && accounts.length > 1}
                 selectedMessageId={selected?.id}
                 checkedKeys={checkedKeys}
                 onCheckedChange={setRowChecked}
