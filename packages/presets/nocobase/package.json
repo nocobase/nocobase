@@ -114,6 +114,7 @@
     "@nocobase/plugin-charts",
     "@nocobase/plugin-collection-fdw",
     "@nocobase/plugin-comments",
+    "@nocobase/plugin-custom-variables",
     "@nocobase/plugin-mobile-client",
     "@nocobase/plugin-snapshot-field"
   ],
