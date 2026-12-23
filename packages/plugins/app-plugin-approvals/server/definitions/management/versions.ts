@@ -62,9 +62,9 @@ export async function remove(
       const documents = tx.repository<{
         id: string;
         approvalKey: string;
-        versionId: number;
+        status: string;
       }>(COLLECTIONS.documents);
-      const filter = { approvalKey: key, versionId: 0 };
+      const filter = { approvalKey: key, status: 'draft' };
       for (;;) {
         const drafts = await documents.findMany({
           filter,
@@ -75,7 +75,7 @@ export async function remove(
         const ids = drafts.map((d) => String(d.id));
         const { deletedCount } = await documents.deleteMany({
           filter: (f) =>
-            f.and([f.number('id').in(ids), f.number('versionId').eq(0)]),
+            f.and([f.number('id').in(ids), f.string('status').eq('draft')]),
         });
         if (deletedCount !== ids.length)
           throw new ApprovalFlowsError(
