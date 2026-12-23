@@ -39,6 +39,8 @@ const accessFrFR: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Gérer les demandes',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Transférer des tâches d’approbation' },
         },
       },
     },

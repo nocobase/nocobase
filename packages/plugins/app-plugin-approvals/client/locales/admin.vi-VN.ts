@@ -16,6 +16,11 @@ const adminViVN: LocaleResource<typeof admin> = {
     enabled: 'Đã bật',
     disabled: 'Đã tắt',
   },
+  home: {
+    denied: 'Bạn chưa thể xem nội dung nào ở đây',
+    deniedHint:
+      'Hãy yêu cầu quản trị viên cấp quyền “Xem quy trình phê duyệt” hoặc “Xem mọi yêu cầu phê duyệt”.',
+  },
   list: {
     open: 'Mở',
     denied: 'Bạn không thể xem quy trình phê duyệt',

@@ -83,6 +83,22 @@ function ExtensionVisibility({
   );
 }
 
+/** Renders with the extension tabs the signed-in person may see, in order. */
+export function VisibleAdminSections({
+  children,
+}: {
+  readonly children: (
+    visible: readonly AdminSectionExtension[],
+  ) => ReactElement | null;
+}): ReactElement | null {
+  const { adminSections } = useApprovalSlots();
+  return (
+    <ExtensionVisibility items={adminSections} index={0} visible={[]}>
+      {children}
+    </ExtensionVisibility>
+  );
+}
+
 function AdminSectionsBar({
   value,
   count,
@@ -183,9 +199,8 @@ export function AdminSections({
   /** How many approvals there are, once the list has loaded. */
   count?: number | null;
 }): ReactElement | null {
-  const { adminSections } = useApprovalSlots();
   return (
-    <ExtensionVisibility items={adminSections} index={0} visible={[]}>
+    <VisibleAdminSections>
       {(visibleExtensions) => (
         <AdminSectionsBar
           value={value}
@@ -193,6 +208,6 @@ export function AdminSections({
           visibleExtensions={visibleExtensions}
         />
       )}
-    </ExtensionVisibility>
+    </VisibleAdminSections>
   );
 }

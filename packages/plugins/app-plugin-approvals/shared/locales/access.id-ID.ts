@@ -39,6 +39,8 @@ const accessIdID: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Kelola pengajuan',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Serahkan tugas persetujuan' },
         },
       },
     },

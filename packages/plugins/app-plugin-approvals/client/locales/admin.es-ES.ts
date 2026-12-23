@@ -16,6 +16,11 @@ const adminEsES: LocaleResource<typeof admin> = {
     enabled: 'Activado',
     disabled: 'Desactivado',
   },
+  home: {
+    denied: 'Todavía no puedes ver nada aquí',
+    deniedHint:
+      'Pide a un administrador el permiso «Ver flujos de aprobación» o «Ver todas las solicitudes».',
+  },
   list: {
     open: 'Abrir',
     denied: 'No puedes ver los flujos de aprobación',

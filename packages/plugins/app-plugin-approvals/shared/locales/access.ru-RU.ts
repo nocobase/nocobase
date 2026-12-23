@@ -39,6 +39,8 @@ const accessRuRU: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Управление заявками',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Передача задач согласования' },
         },
       },
     },
