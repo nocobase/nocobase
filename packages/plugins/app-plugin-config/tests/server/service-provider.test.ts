@@ -627,6 +627,68 @@ it('keeps a sealed entry where it is when a migration cannot seal it for its new
   }
 });
 
+it('seals seed values in the migration transaction and keeps existing secrets', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const {
+      connection,
+      application: { container },
+    } = fixture;
+    const store = container.resolve(configStoreToken);
+    const before = await store.read();
+    const seed = (value: string, abort = false, services = container) =>
+      connection.transaction(async ({ query }) => {
+        const result = await seedConfigStoreEntries(
+          { builder: connection.builder, query, container: services },
+          [
+            { path: 'feature.label', value: 'plain' },
+            { path: 'feature.key', value, secret: true },
+          ],
+        );
+        if (abort) throw new Error('Migration aborted');
+        return result;
+      });
+    await expect(seed(secret, true)).rejects.toThrow('Migration aborted');
+    expect(await store.read()).toEqual(before);
+    await expect(
+      seed(secret, false, new ServiceContainer()),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    expect(await store.read()).toEqual(before);
+    const seal = vi
+      .spyOn(container.resolve(secretsServiceToken), 'seal')
+      .mockImplementationOnce(() => {
+        throw new Error(secret);
+      });
+    try {
+      await expect(seed(secret)).rejects.toThrow(
+        /^Cannot seal the configuration value at feature.key\. Check the value and application secrets keys\.$/u,
+      );
+    } finally {
+      seal.mockRestore();
+    }
+    expect(await store.read()).toEqual(before);
+    await expect(seed(secret)).resolves.toBe('seeded');
+    await expect(seed('replacement')).resolves.toBe('skipped');
+    const row = await connection.query
+      .selectFrom('configEntries')
+      .select(['value', 'sealedValue'])
+      .where('path', '=', 'feature.key')
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ value: null, sealedValue: expect.any(String) });
+    expect(JSON.stringify(row)).not.toContain(secret);
+    expect((await store.read()).entries).toMatchObject({
+      'feature.key': secret,
+      'feature.label': 'plain',
+    });
+  } finally {
+    await fixture.close();
+  }
+});
+
 it('seeds values a plugin migration moves into the store without replacing saved ones', async () => {
   const env = {
     SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,

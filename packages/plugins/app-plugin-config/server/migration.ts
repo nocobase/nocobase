@@ -133,10 +133,12 @@ export async function removeConfigStoreEntry(
   return deletedCount ? 'removed' : 'missing';
 }
 
-/** One value a migration seeds: a full application path, its plain value and who set it, when that is known. */
+/** One value a migration seeds: a full application path, its value and who set it, when that is known. */
 export interface ConfigStoreSeedEntry {
   readonly path: string;
-  /** A plain value; `null` cannot be stored, because the store reads it as no override. */
+  /** Seal this value with the application keys and the full path before writing it. */
+  readonly secret?: boolean;
+  /** A value; `null` cannot be stored, because the store reads it as no override. */
   readonly value: Exclude<ConfigStoreValue, null>;
   /** The user who set the value where it was kept before, recorded as the entry's author. */
   readonly updatedBy?: string | null;
@@ -159,8 +161,8 @@ export type ConfigStoreSeedResult = 'seeded' | 'skipped' | 'missing';
  * settings page, above `config.yml` and below the environment.
  *
  * Paths that already hold a value keep it unless `overwrite` is set, so running the migration again, or after someone
- * saved the setting, changes nothing. Values are stored as plain JSON: do not seed a path the configuration declares
- * secret, because the store would have to seal it and this helper cannot. The store revision is raised once when
+ * saved the setting, changes nothing. Mark every secret path with `secret: true` because migrations run without
+ * the configuration declarations. The store revision is raised once when
  * something is written, so running instances reload after the migration commits.
  */
 export async function seedConfigStoreEntries(
@@ -207,10 +209,10 @@ export async function seedConfigStoreEntries(
   await lockRevision(context, updatedAt);
   const existing = await stored();
   const writes = pending(existing);
-  for (const { path, value, updatedBy } of writes) {
+  for (const { path, value, updatedBy, secret } of writes) {
     const data = {
-      value,
-      sealedValue: null,
+      value: secret ? null : value,
+      sealedValue: secret ? sealSeed(context, path, value) : null,
       updatedAt,
       updatedBy: updatedBy ?? null,
     };
@@ -227,6 +229,29 @@ export async function seedConfigStoreEntries(
         .execute();
   }
   return writes.length ? 'seeded' : 'skipped';
+}
+
+function sealSeed(
+  { container }: MigrationQuery,
+  path: string,
+  value: ConfigStoreSeedEntry['value'],
+): string {
+  try {
+    const secrets = container.has(secretsServiceToken)
+      ? container.resolve(secretsServiceToken)
+      : undefined;
+    if (secrets?.ready)
+      return secrets.seal(JSON.stringify(value), {
+        purpose: configSealingPurpose,
+        aad: [path],
+      });
+  } catch {
+    // Serialization and provider errors may contain input. Never propagate their message or cause.
+  }
+  throw new ConfigStoreError(
+    'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+    `Cannot seal the configuration value at ${path}. Check the value and application secrets keys.`,
+  );
 }
 
 /** A sealed value names its path as additional data, so a moved value is sealed again for its new path. */
