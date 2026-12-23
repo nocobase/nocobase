@@ -1,4 +1,5 @@
 import { I18nRuntime } from '@nocobase/i18n';
+import { MAIL_PROVIDER_PRESETS } from '../../shared/provider-presets.js';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -211,6 +212,9 @@ describe('Mail locale packs', () => {
     'pages.settings.provider.fields.clientId',
     'pages.settings.provider.fields.clientSecret',
     'pages.settings.guide.configYml',
+    ...MAIL_PROVIDER_PRESETS.map(
+      ({ key }) => `pages.settings.providerPresets.${key}`,
+    ),
   ]);
 
   it.each(Object.keys(locales).filter((locale) => locale !== 'en-US'))(

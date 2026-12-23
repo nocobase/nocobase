@@ -1,4 +1,7 @@
-import { mailProviderLabel } from '../lib/mail-provider-label.js';
+import {
+  mailProviderLabel,
+  mailProviderName,
+} from '../lib/mail-provider-label.js';
 import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
@@ -305,11 +308,11 @@ export function MailAccountsView({
           (provider) =>
             [
               providerKey(provider),
-              mailProviderLabel(provider, provider.label),
+              mailProviderLabel(provider, provider.label, t),
             ] as const,
         ),
       ),
-    [providers],
+    [providers, t],
   );
   const connect = (provider: MailProviderView): void => {
     setAuthorizationNotice(undefined);
@@ -666,7 +669,7 @@ export function MailAccountsView({
                 cell: (account) => (
                   <>
                     {providerLabels.get(providerKey(account.provider)) ??
-                      account.provider.name}
+                      mailProviderName(account.provider, t)}
                   </>
                 ),
               },

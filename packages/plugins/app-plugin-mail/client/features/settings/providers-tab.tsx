@@ -108,7 +108,7 @@ export function ProvidersTab({
       (!type || provider.type === type) &&
       (!status || provider.enabled === (status === 'enabled')) &&
       (!search ||
-        `${mailProviderName(provider)} ${title(provider)}`
+        `${mailProviderName(provider, t)} ${title(provider)}`
           .toLowerCase()
           .includes(search)),
   );
@@ -278,7 +278,7 @@ export function ProvidersTab({
                 onClick={() => open(provider)}
                 variant='link'
               >
-                {mailProviderName(provider)}
+                {mailProviderName(provider, t)}
               </Button>
             ),
           },
@@ -413,7 +413,7 @@ function ProviderActions({
   const [asking, setAsking] = useState<'disable' | 'delete'>();
   const [busy, setBusy] = useState(false);
   const { name: id } = provider;
-  const name = mailProviderName(provider);
+  const name = mailProviderName(provider, t);
   const inUse = provider.accountCount > 0;
   const run = async (
     action: () => Promise<MailSettingsChange | void>,
@@ -678,7 +678,7 @@ export function ProviderDialog({
                     t('pages.settings.provider.name', {
                       defaultValue: 'Name',
                     }),
-                    mailProviderName(provider),
+                    mailProviderName(provider, t),
                   ],
                   [
                     t('pages.settings.provider.key', {

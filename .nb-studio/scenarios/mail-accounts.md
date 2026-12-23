@@ -33,6 +33,11 @@ function: Connected mail accounts
     "expected": "The connection is refused with one message saying the server address is not allowed, and no account is added."
   },
   {
+    "key": "mail-accounts.connect-password-hint",
+    "title": "A user looks up which password an IMAP/SMTP mail service expects",
+    "expected": "Account type lists preset services by their name in the display language, and the text below Password asks for an app password for Gmail, iCloud, Yahoo or Fastmail, for an authorization code or client-specific password for QQ Mail, Tencent Exmail or Alibaba Mail, and for either one for other services."
+  },
+  {
     "key": "mail-accounts.unsaved-changes",
     "title": "A user leaves a signature, template or label with unsaved changes",
     "expected": "Before another tab, account or page opens, the user is asked whether to keep editing or discard the changes; keeping them leaves the form as it was."

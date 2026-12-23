@@ -20,6 +20,7 @@ import {
   mailEnvironmentMappings,
   resolveMailConfig,
 } from '../../server/config.js';
+import { MAIL_PROVIDER_PRESETS } from '../../server/index.js';
 
 const environment = {
   MAIL_OAUTH_CALLBACK_URL: '/mail/oauth/callback',
@@ -107,6 +108,7 @@ describe('Mail section environment integration', () => {
       },
       { type: 'microsoft', ...oauth, tenant: 'common' },
       { type: 'imap-smtp', imap: endpoint, smtp: { ...endpoint, port: 465 } },
+      ...MAIL_PROVIDER_PRESETS.map((preset) => preset.config),
     ]) {
       await expect(preview(entry)).resolves.toMatchObject({
         takesEffect: 'now',
@@ -307,6 +309,7 @@ describe('Mail section environment integration', () => {
     expect((await configuration({ MAIL_JOBS: undefined })).get('mail')).toEqual(
       DEFAULT_MAIL_CONFIG,
     );
+    expect(DEFAULT_MAIL_CONFIG.providers).toEqual({});
   });
   it('describes optional deployment variables without exposing private values', async () => {
     const config = await configuration(environment);

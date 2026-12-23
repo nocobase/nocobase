@@ -198,6 +198,18 @@ const pagesEnUS = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com and Hotmail no longer accept passwords over IMAP/SMTP. To connect them, choose the Microsoft 365 (OAuth) type instead.',
       alerts: {
         reauthorization_one:
           '{{count}} account needs reauthorization and will not sync or send until its member reconnects',
@@ -474,6 +486,28 @@ const pagesEnUS = {
         keepSecret: 'Unchanged',
         conflict:
           'Someone else changed the configuration first. It has been loaded again; save once more to apply your changes.',
+        preset: 'Preset',
+        presetCustom: 'Custom',
+        presetHints: {
+          'gmail-imap':
+            'Members turn on 2-Step Verification and connect with an app password. For a team or Google Workspace, prefer the Gmail (OAuth) type.',
+          'yahoo-mail':
+            'Members connect with an app password generated in their Yahoo account security settings.',
+          'icloud-mail':
+            'SMTP works only on port 587 with STARTTLS, already filled in. Members connect with an Apple app-specific password.',
+          'zoho-mail':
+            'These are the servers for US (.com) accounts. For accounts in the EU, India or China, change the host suffix to .eu, .in or .com.cn.',
+          fastmail:
+            'Members connect with an app password created for third-party apps in Fastmail settings.',
+          'tencent-exmail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'aliyun-qiye':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          'qq-mail':
+            'Members first turn on IMAP/SMTP in their webmail, then connect with an authorization code or a client-specific password.',
+          custom:
+            'Enter the server addresses, ports and encryption your mail service gives.',
+        },
         typeFixed: 'The type cannot be changed once added.',
         advanced: 'Advanced',
         port: 'Port',

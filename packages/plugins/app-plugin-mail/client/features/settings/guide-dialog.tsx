@@ -20,6 +20,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useProviderTypeTitle } from './hooks.js';
 import {
   guideTabs,
+  OUTLOOK_NOTE,
   RUNTIME_ENVIRONMENT_VARIABLES,
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
@@ -209,6 +210,13 @@ export function MailGuideDialog({
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
+                ) : null}
+                {key === 'imap-smtp' ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('pages.settings.outlookNote', {
+                      defaultValue: OUTLOOK_NOTE,
+                    })}
+                  </p>
                 ) : null}
                 {guide.oauth && callbackUrl ? (
                   <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>

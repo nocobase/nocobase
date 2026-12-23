@@ -464,6 +464,13 @@ const deDE: LocaleResource<typeof enUS> = {
         'Bitten Sie zunächst einen Administrator, diesen E-Mail-Anbieter zu konfigurieren',
       emailAddress: 'E-Mail-Adresse',
       username: 'Benutzername (optional)',
+      passwordHints: {
+        appPassword: 'Geben Sie ein App-Passwort ein, nicht Ihr Kontopasswort.',
+        authorizationCode:
+          'Geben Sie einen Autorisierungscode oder ein Client-Passwort ein, nicht Ihr Anmeldepasswort.',
+        generic:
+          'Wenn das Postfach die Bestätigung in zwei Schritten oder eine sichere Anmeldung nutzt, geben Sie ein App-Passwort oder einen Autorisierungscode ein.',
+      },
       usernameDescription:
         'Normalerweise Ihre E-Mail-Adresse. Lassen Sie das Feld leer, um die von Ihnen eingegebene E-Mail-Adresse zu verwenden.',
       password: 'Passwort',

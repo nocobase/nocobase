@@ -188,6 +188,18 @@ const pagesZhTW: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo 信箱',
+        'icloud-mail': 'iCloud 信箱',
+        'zoho-mail': 'Zoho 信箱',
+        fastmail: 'Fastmail',
+        'tencent-exmail': '騰訊企業郵箱',
+        'aliyun-qiye': '阿里企業郵箱',
+        'qq-mail': 'QQ 信箱',
+      },
+      outlookNote:
+        'Outlook.com / Hotmail 已停用基本密碼驗證，如需連線，請將類型切換為「Microsoft 365（OAuth）」。',
       alerts: {
         reauthorization_one:
           '{{count}} 個帳號需要重新授權，成員重新連線前不會同步或傳送',
@@ -442,6 +454,27 @@ const pagesZhTW: MailPagesResource = {
         keepSecret: '保持不變',
         conflict:
           '設定剛被其他人修改過，已重新載入；請再次儲存以套用您的修改。',
+        preset: '預設範本',
+        presetCustom: '自訂',
+        presetHints: {
+          'gmail-imap':
+            '成員需開啟兩步驟驗證，並使用應用程式密碼連線。團隊或 Google Workspace 建議優先改選「Gmail（OAuth）」類型。',
+          'yahoo-mail':
+            '成員需在 Yahoo 帳號安全設定中產生應用程式密碼，並用它連線。',
+          'icloud-mail':
+            'SMTP 僅支援 587 連接埠的 STARTTLS，已自動填好。成員需使用 Apple 的 App 專用密碼連線。',
+          'zoho-mail':
+            '預設填入美國區（.com）伺服器。歐盟、印度、中國等地區的帳號，請將主機尾碼改為 .eu、.in 或 .com.cn。',
+          fastmail:
+            '成員需在 Fastmail 設定中建立第三方應用程式密碼，並用它連線。',
+          'tencent-exmail':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          'aliyun-qiye':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          'qq-mail':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          custom: '填寫郵件服務提供的伺服器位址、連接埠和加密方式。',
+        },
         typeFixed: '新增後無法變更類型。',
         advanced: '進階',
         port: '連接埠',

@@ -35,7 +35,9 @@ export const keptEnglish = [
       'Factory Droid',
       'Gemini CLI',
       'GitHub Copilot',
+      'Fastmail',
       'Gmail',
+      'Gmail (IMAP)',
       'Goose',
       'Kilo Code',
       'Kimi CLI',
@@ -53,6 +55,19 @@ export const keptEnglish = [
       'TRAE CLI',
       'Windows',
       'Windows (WSL)',
+    ],
+  },
+  {
+    reason:
+      'Names of mail services, which these languages write as the services do in English.',
+    locales: ['es-ES', 'pt-BR', 'fr-FR', 'de-DE', 'vi-VN', 'id-ID', 'ru-RU'],
+    texts: [
+      'Alibaba Mail',
+      'iCloud Mail',
+      'QQ Mail',
+      'Tencent Exmail',
+      'Yahoo Mail',
+      'Zoho Mail',
     ],
   },
   {
