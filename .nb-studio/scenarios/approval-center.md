@@ -146,7 +146,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.withdraw",
     "title": "An applicant withdraws a pending request",
-    "expected": "The reviewer no longer has a pending task. The applicant sees the request as Withdrawn, to revise, with the form open for editing and Resubmit and Cancel request available. The applicant gets no notification of their own withdrawal."
+    "expected": "The reviewer no longer has a pending task. The applicant sees the request as Withdrawn, with the form open for editing and Resubmit and Cancel request available. The applicant gets no notification of their own withdrawal."
   },
   {
     "key": "approvals.withdraw-and-resubmit",

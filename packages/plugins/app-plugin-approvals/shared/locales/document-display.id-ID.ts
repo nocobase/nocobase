@@ -4,10 +4,10 @@ const display: DocumentDisplay = {
   status: {
     draft: 'Draf',
     running: 'Menunggu persetujuan',
-    returned: 'Dikembalikan untuk revisi',
+    returned: 'Dikembalikan',
     approved: 'Disetujui',
     rejected: 'Ditolak',
-    withdrawnToRevise: 'Ditarik, perlu direvisi',
+    withdrawnToRevise: 'Ditarik kembali',
     withdrawn: 'Dibatalkan',
     terminated: 'Dihentikan',
     unassigned: 'Perlu penanggung jawab',

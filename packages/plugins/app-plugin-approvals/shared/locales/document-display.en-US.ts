@@ -4,10 +4,10 @@ const display = {
   status: {
     draft: 'Draft',
     running: 'In approval',
-    returned: 'Returned for changes',
+    returned: 'Returned',
     approved: 'Approved',
     rejected: 'Rejected',
-    withdrawnToRevise: 'Withdrawn, to revise',
+    withdrawnToRevise: 'Withdrawn',
     withdrawn: 'Canceled',
     terminated: 'Terminated',
     unassigned: 'Needs an assignee',

@@ -7,7 +7,7 @@ const display: DocumentDisplay = {
     returned: '差し戻し',
     approved: '承認済み',
     rejected: '却下',
-    withdrawnToRevise: '取り下げ（修正待ち）',
+    withdrawnToRevise: '取り下げ',
     withdrawn: '取り消し',
     terminated: '強制終了',
     unassigned: '担当者未定',

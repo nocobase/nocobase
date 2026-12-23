@@ -4,10 +4,10 @@ const display: DocumentDisplay = {
   status: {
     draft: 'Bản nháp',
     running: 'Đang phê duyệt',
-    returned: 'Trả lại để chỉnh sửa',
+    returned: 'Đã trả lại',
     approved: 'Đã phê duyệt',
     rejected: 'Đã từ chối',
-    withdrawnToRevise: 'Đã rút lại, cần sửa',
+    withdrawnToRevise: 'Đã rút lại',
     withdrawn: 'Đã hủy',
     terminated: 'Đã chấm dứt',
     unassigned: 'Cần người xử lý',
