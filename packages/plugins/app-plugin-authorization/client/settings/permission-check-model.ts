@@ -4,7 +4,8 @@ import {
   menuLeaves,
   menuWarnings,
   pageAccessGaps,
-  settingsPageFilled,
+  settingsPageMissing,
+  settingsPageNeedsAny,
   viewActionOf,
   type PermissionAction,
   type PermissionGrant,
@@ -443,8 +444,7 @@ export function consistencyIssues(
     const linked = page.objects.filter(
       (object) => !isPage(object) && !page.unlinked?.includes(object.id),
     );
-    // One of several linked objects is enough for the page to show something.
-    if (open && !settingsPageFilled(page, value.grants)) {
+    if (open) {
       const reported = new Set<string>();
       const report = (object: PermissionObject, action: PermissionAction) => {
         if (reported.has(object.id)) return;
@@ -457,12 +457,15 @@ export function consistencyIssues(
           target: target(action.id),
         });
       };
-      for (const object of linked) {
-        const view = viewActionOf(object);
-        if (view && !value.grants[view.id]) report(object, view);
-      }
-      for (const id of page.defaults ?? []) {
-        if (value.grants[id]) continue;
+      // Where any one of several Views fills the page, an empty one is a single problem, named by its default.
+      const any = settingsPageNeedsAny(page);
+      if (!any)
+        for (const object of linked) {
+          const view = viewActionOf(object);
+          if (view && !value.grants[view.id]) report(object, view);
+        }
+      const missing = settingsPageMissing(page, value.grants);
+      for (const id of any ? missing.slice(0, 1) : missing) {
         const found = findAction(page.objects, id);
         if (found && !isPage(found.object)) report(found.object, found.action);
       }

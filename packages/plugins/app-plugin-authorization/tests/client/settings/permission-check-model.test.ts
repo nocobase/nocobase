@@ -434,10 +434,7 @@ it('checks every object a settings page links, and every page linking an object'
     ).map((issue) => [issue.kind, issue.object]);
   expect(directory(['directory.page', 'users.view'])).toEqual([]);
   expect(directory(['directory.page', 'teams.view'])).toEqual([]);
-  expect(directory(['directory.page'])).toEqual([
-    ['empty-page', 'Users'],
-    ['empty-page', 'Teams'],
-  ]);
+  expect(directory(['directory.page'])).toEqual([['empty-page', 'Users']]);
   expect(directory(['directory.page', 'teams.view'], [])).toEqual([
     ['empty-page', 'Users'],
   ]);

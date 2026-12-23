@@ -1222,32 +1222,25 @@ function linkedViews(page: PermissionSettingsPage): readonly string[] {
 }
 
 /**
- * Whether a settings page that lists several objects, such as flows and documents in tabs of their own, already has
- * one of them to show: it then does not open empty and needs none of its `defaults`. Always false for a page that
- * links one object or declares no defaults, which needs each View it lists.
+ * Whether any one View fills a settings page: it links several objects, such as flows and documents in tabs of their
+ * own, and declares `defaults`. A page that links one object or declares no defaults needs each View it lists.
  */
-export function settingsPageFilled(
-  page: PermissionSettingsPage,
-  grants: PermissionGrants,
-): boolean {
-  const views = linkedViews(page);
-  return (
-    views.length > 1 &&
-    Boolean(page.defaults?.length) &&
-    [...views, ...page.defaults!].some((id) => grants[id])
-  );
+export function settingsPageNeedsAny(page: PermissionSettingsPage): boolean {
+  return Boolean(page.defaults?.length) && linkedViews(page).length > 1;
 }
 
-/** The actions to offer on an open settings page that shows nothing yet; empty when it has something to show. */
+/**
+ * The actions to offer on an open settings page that shows nothing yet, its `defaults` first; empty when it has
+ * something to show.
+ */
 export function settingsPageMissing(
   page: PermissionSettingsPage,
   grants: PermissionGrants,
 ): readonly string[] {
-  if (!page.defaults?.length || settingsPageFilled(page, grants)) return [];
-  const views = linkedViews(page);
-  return [
-    ...new Set([...page.defaults, ...(views.length > 1 ? views : [])]),
-  ].filter((id) => !grants[id]);
+  const defaults = page.defaults ?? [];
+  if (!settingsPageNeedsAny(page)) return defaults.filter((id) => !grants[id]);
+  const actions = [...new Set([...defaults, ...linkedViews(page)])];
+  return actions.some((id) => grants[id]) ? [] : actions;
 }
 
 // Pages and the actions used on them

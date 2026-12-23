@@ -98,7 +98,6 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
-  settingsPageFilled,
   settingsPageMissing,
   settingsPageObject,
   slotOptions,
@@ -1836,7 +1835,7 @@ export function PermissionEditor({
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
       const linked =
-        page?.defaults?.length && !settingsPageFilled(page, change.grants)
+        page?.defaults && settingsPageMissing(page, change.grants).length
           ? enableDefaults(allObjects, change.grants, page.defaults)
           : undefined;
       if (linked?.added.length) {
