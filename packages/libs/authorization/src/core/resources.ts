@@ -79,14 +79,7 @@ export interface ResourceDefinition {
   readonly objectSlot?: string;
   readonly recordAccess?: readonly string[];
   readonly humanOnly?: AuthorizationTitle;
-  /**
-   * The pages the actions are shown with in a role editor; it changes no decision. `linkPage: false` lists them there
-   * for reference only, since they work without the page. `autoOpen: true` makes the editor open a settings page along
-   * with any action of this resource it turns on, instead of offering to open it.
-   */
-  readonly usedOn?: readonly (
-    string | { page: string; linkPage?: boolean; autoOpen?: boolean }
-  )[];
+  readonly usedOn?: readonly (string | { page: string; linkPage?: boolean })[];
   readonly legacyAliases?: readonly LegacyAlias[];
   readonly actions: Readonly<Record<string, ResourceAction>>;
 }

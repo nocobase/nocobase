@@ -46,6 +46,18 @@ export interface VersionChange {
 /** The page grant that opens approval management under System settings. */
 export const SETTINGS_APPROVALS_PAGE_ID = 'settings.approvals' as const;
 
+/** The check that opens it, such as for a route's `authz`; its resource and action make the grant a seed gives. */
+export const SETTINGS_APPROVALS_PAGE: {
+  readonly resource: {
+    readonly type: 'page';
+    readonly id: typeof SETTINGS_APPROVALS_PAGE_ID;
+  };
+  readonly action: 'access';
+} = {
+  resource: { type: 'page', id: SETTINGS_APPROVALS_PAGE_ID },
+  action: 'access',
+};
+
 /** The pages a role is granted. The todo center has none: it needs only sign-in. */
 export const PAGES: readonly [typeof SETTINGS_APPROVALS_PAGE_ID] = [
   SETTINGS_APPROVALS_PAGE_ID,

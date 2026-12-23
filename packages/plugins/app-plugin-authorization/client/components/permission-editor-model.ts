@@ -114,11 +114,6 @@ export interface PermissionSettingsPage {
    * personal settings: their actions work without opening the page, so no "page not open" warning is raised.
    */
   readonly unlinked?: readonly string[] | undefined;
-  /**
-   * Objects whose actions open the page as they are turned on (`usedOn: { page, autoOpen: true }`). Without it, the row
-   * says the page is not open and offers to open it.
-   */
-  readonly autoOpen?: readonly string[] | undefined;
   /** The actions opening the page turns on, as their resources declare with `defaultFor`. */
   readonly defaults?: readonly string[] | undefined;
   /** A capability with no settings page of its own: it has actions and no Open page entry. */
@@ -1214,6 +1209,45 @@ export function settingsPageObject(
     label: page.label,
     actions: page.objects.flatMap((object) => object.actions),
   };
+}
+
+/** The View of each object a settings page links; its own entry, other pages and reference-only objects have none. */
+function linkedViews(page: PermissionSettingsPage): readonly string[] {
+  return page.objects.slice(1).flatMap((object) => {
+    if (object.id.startsWith('page:') || page.unlinked?.includes(object.id))
+      return [];
+    const view = viewActionOf(object);
+    return view ? [view.id] : [];
+  });
+}
+
+/**
+ * Whether a settings page that lists several objects, such as flows and documents in tabs of their own, already has
+ * one of them to show: it then does not open empty and needs none of its `defaults`. Always false for a page that
+ * links one object or declares no defaults, which needs each View it lists.
+ */
+export function settingsPageFilled(
+  page: PermissionSettingsPage,
+  grants: PermissionGrants,
+): boolean {
+  const views = linkedViews(page);
+  return (
+    views.length > 1 &&
+    Boolean(page.defaults?.length) &&
+    [...views, ...page.defaults!].some((id) => grants[id])
+  );
+}
+
+/** The actions to offer on an open settings page that shows nothing yet; empty when it has something to show. */
+export function settingsPageMissing(
+  page: PermissionSettingsPage,
+  grants: PermissionGrants,
+): readonly string[] {
+  if (!page.defaults?.length || settingsPageFilled(page, grants)) return [];
+  const views = linkedViews(page);
+  return [
+    ...new Set([...page.defaults, ...(views.length > 1 ? views : [])]),
+  ].filter((id) => !grants[id]);
 }
 
 // Pages and the actions used on them

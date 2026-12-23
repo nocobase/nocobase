@@ -881,8 +881,6 @@ describe('the role permission editor', () => {
     readonly tab?: 'menus' | 'objects' | 'settings';
     readonly objects?: readonly PermissionObject[];
     readonly revealObjects?: { readonly ids: readonly string[] };
-    readonly credential?: boolean;
-    readonly onValue?: (value: PermissionValue) => void;
   }) {
     const [value, setValue] = useState(props.initial);
     return (
@@ -892,11 +890,7 @@ describe('the role permission editor', () => {
         objects={props.objects ?? [orders]}
         settings={props.settings}
         value={value}
-        onChange={(next) => {
-          setValue(next);
-          props.onValue?.(next);
-        }}
-        credential={props.credential}
+        onChange={setValue}
         defaultTab={props.tab ?? (props.settings ? 'settings' : 'objects')}
         revealObjects={props.revealObjects}
       />
@@ -1042,82 +1036,90 @@ describe('the role permission editor', () => {
     );
     expect(within(region).queryByRole('note')).not.toBeInTheDocument();
   });
+  it('opens a page of several objects without adding one more View, and warns only while it shows none', async () => {
+    const user = userEvent.setup();
+    const approvals: PermissionSettingsPage = {
+      id: 'approvals',
+      label: 'Approvals',
+      objects: [
+        {
+          id: 'page:settings.approvals',
+          label: 'Approvals',
+          actions: [
+            { id: 'approvals/open', label: 'Allow access', view: true },
+          ],
+        },
+        {
+          id: 'resource:flows',
+          label: 'Flows',
+          actions: [
+            { id: 'flows/view', label: 'View flows', view: true },
+            { id: 'flows/manage', label: 'Manage flows', risk: 'high' },
+          ],
+        },
+        {
+          id: 'resource:documents',
+          label: 'Documents',
+          actions: [{ id: 'documents/view', label: 'View all', view: true }],
+        },
+        {
+          id: 'resource:policies',
+          label: 'Policies',
+          actions: [
+            { id: 'policies/view', label: 'View policies', view: true },
+          ],
+        },
+      ],
+      unlinked: ['resource:policies'],
+      defaults: ['flows/view'],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[approvals]} />,
+    );
+    const region = screen.getByRole('region', { name: 'Approvals' });
+    const box = (name: string) =>
+      within(region).getByRole('checkbox', { name });
+    const entry = within(region).getByRole('switch', { name: 'Enter page' });
+    const note = () => within(region).queryByRole('note');
+    const missing = 'The page opens, but this role cannot view what it lists';
 
-  it.each([
-    { name: 'opens the page an action declares', autoOpen: true },
-    { name: 'only offers the page otherwise', autoOpen: false },
-    {
-      name: 'opens no page for a credential',
-      autoOpen: true,
-      credential: true,
-    },
-  ])(
-    'turns a high-risk settings action on after confirming, and $name',
-    async ({ autoOpen, credential }) => {
-      const user = userEvent.setup();
-      const changes: PermissionValue[] = [];
-      const approvals: PermissionSettingsPage = {
-        id: 'approvals',
-        label: 'Approvals',
-        objects: [
-          {
-            id: 'page:approvals',
-            label: 'Approvals',
-            actions: [
-              { id: 'approvals/open', label: 'Allow access', view: true },
-            ],
-          },
-          {
-            id: 'resource:flows',
-            label: 'Flows',
-            actions: [
-              { id: 'flows/view', label: 'View flows', view: true },
-              { id: 'flows/manage', label: 'Manage flows', risk: 'high' },
-            ],
-          },
-        ],
-        defaults: ['flows/view'],
-        ...(autoOpen ? { autoOpen: ['resource:flows'] } : {}),
-      };
-      render(
-        <Editor
-          initial={{ menus: [], grants: {} }}
-          settings={[approvals]}
-          {...(credential ? { credential } : {})}
-          onValue={(value) => changes.push(value)}
-        />,
-      );
-      const manage = screen.getByRole('checkbox', { name: 'Manage flows' });
-      await user.click(manage);
-      await user.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(changes).toEqual([]);
-      expect(manage).not.toBeChecked();
+    // Documents alone fill the page: opening it leaves flows off.
+    await user.click(box('View all'));
+    await user.click(
+      within(region).getByRole('button', { name: 'Open the page' }),
+    );
+    expect(entry).toBeChecked();
+    expect(box('View flows')).not.toBeChecked();
+    expect(note()).not.toBeInTheDocument();
 
-      await user.click(manage);
-      await user.click(screen.getByRole('button', { name: 'Turn on' }));
-      const opened = autoOpen && !credential;
-      expect(Object.keys(changes.at(-1)!.grants).sort()).toEqual([
-        ...(opened ? ['approvals/open'] : []),
-        'flows/manage',
-        'flows/view',
-      ]);
-      expect(
-        screen.queryAllByRole('button', { name: 'Open the page' }),
-      ).toHaveLength(opened || credential ? 0 : 1);
+    // With none left the page is empty, and either View fills it again; a reference-only object does not.
+    await user.click(box('View all'));
+    await user.click(box('View policies'));
+    expect(note()).toHaveTextContent(missing);
+    expect(
+      within(note()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Turn on “View flows”', 'Turn on “View all”']);
+    await user.click(
+      within(region).getByRole('button', { name: 'Turn on “View all”' }),
+    );
+    expect(note()).not.toBeInTheDocument();
 
-      // Undo takes back everything the one tick turned on.
-      await user.click(screen.getByRole('button', { name: 'Undo' }));
-      expect(changes.at(-1)!.grants).toEqual({});
-      // An ordinary action follows the same rule, and closing the page keeps the action.
-      await user.click(screen.getByRole('checkbox', { name: 'View flows' }));
-      expect('approvals/open' in changes.at(-1)!.grants).toBe(opened);
-      if (opened) {
-        await user.click(screen.getByRole('switch', { name: 'Enter page' }));
-        expect(changes.at(-1)!.grants).toEqual({ 'flows/view': {} });
-      }
-    },
-  );
-
+    // Turning on an action never opens the page by itself; from nothing, opening it turns on its default.
+    await user.click(box('View all'));
+    await user.click(entry);
+    expect(entry).not.toBeChecked();
+    await user.click(box('Manage flows'));
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(box('View flows')).toBeChecked();
+    expect(entry).not.toBeChecked();
+    expect(note()).toHaveTextContent('this role cannot open the page');
+    await user.click(box('View flows'));
+    await user.click(entry);
+    expect(box('View flows')).toBeChecked();
+    expect(box('View all')).not.toBeChecked();
+  });
   it('lists settings actions in one grid by risk, behind a switch that opens the page, in groups that fold', async () => {
     const user = userEvent.setup();
     const keys: PermissionSettingsPage = {

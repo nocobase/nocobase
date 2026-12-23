@@ -98,6 +98,8 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
+  settingsPageFilled,
+  settingsPageMissing,
   settingsPageObject,
   slotOptions,
   viewActionOf,
@@ -1649,41 +1651,6 @@ export function PermissionEditor({
     const first = page.objects[0];
     return first ? (viewActionOf(first) ?? first.actions[0]) : undefined;
   };
-  /**
-   * A change together with the settings pages its actions open (`autoOpen`), each with what opening it turns on. The
-   * pages are reported, and undone, with the other actions the change turned on.
-   */
-  const withAutoOpenedPages = (
-    before: PermissionGrants,
-    change: PermissionChange,
-  ): PermissionChange => {
-    const ids = settings.flatMap((page) => {
-      const entry = page.autoOpen?.length ? entryOf(page) : undefined;
-      const turnedOn = page.objects.some(
-        (object) =>
-          page.autoOpen?.includes(object.id) &&
-          object.actions.some(
-            (action) => change.grants[action.id] && !before[action.id],
-          ),
-      );
-      return entry && turnedOn && !change.grants[entry.id]
-        ? [entry.id, ...(page.defaults ?? [])]
-        : [];
-    });
-    if (!ids.length) return change;
-    const opened = enableDefaults(allObjects, change.grants, ids);
-    const actions = opened.added.map(
-      (added) => findAction(allObjects, added)?.action.label ?? added,
-    );
-    return {
-      grants: opened.grants,
-      notices: [
-        ...change.notices,
-        ...opened.notices,
-        ...(actions.length ? [{ kind: 'auto-enabled' as const, actions }] : []),
-      ],
-    };
-  };
   // Objects are grouped only while the application names more than one group; then the ungrouped ones form Other.
   const grouped =
     new Set(objects.flatMap((object) => (object.group ? [object.group] : [])))
@@ -1818,17 +1785,12 @@ export function PermissionEditor({
     setFlash(undefined);
     onChange(next);
   };
-  const commit = (
-    change: PermissionChange,
-    extra?: readonly string[],
-  ): void => {
-    const next = withAutoOpenedPages(value.grants, change);
+  const commit = (change: PermissionChange, extra?: readonly string[]): void =>
     commitValue(
-      { menus: value.menus, grants: next.grants },
-      next.notices,
+      { menus: value.menus, grants: change.grants },
+      change.notices,
       extra,
     );
-  };
   const undo = (previous: PermissionValue): void => {
     if (readOnly) return;
     setShown({ value, expected: previous });
@@ -1847,9 +1809,11 @@ export function PermissionEditor({
             .filter(Boolean)
             .join(' '),
           apply: (draft) => {
-            const change = withAutoOpenedPages(
+            const change = setActionEnabled(
+              allObjects,
               draft.grants,
-              setActionEnabled(allObjects, draft.grants, action.id, true),
+              action.id,
+              true,
             );
             return {
               value: { menus: draft.menus, grants: change.grants },
@@ -1867,12 +1831,14 @@ export function PermissionEditor({
         true,
       );
       // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      // A page that already has something to show opens as it is, so no unrelated permission is added.
       const page = settings.find(
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
-      const linked = page?.defaults?.length
-        ? enableDefaults(allObjects, change.grants, page.defaults)
-        : undefined;
+      const linked =
+        page?.defaults?.length && !settingsPageFilled(page, change.grants)
+          ? enableDefaults(allObjects, change.grants, page.defaults)
+          : undefined;
       if (linked?.added.length) {
         commitValue(
           { menus: value.menus, grants: linked.grants },
@@ -2475,7 +2441,7 @@ export function PermissionEditor({
     if (!entry) return undefined;
     if (value.grants[entry.id])
       // The page opens, but what it lists cannot be viewed: it opens empty.
-      return page.defaults?.some((id) => !value.grants[id])
+      return settingsPageMissing(page, value.grants).length
         ? 'missing'
         : undefined;
     const on = page.objects.filter((object) =>
@@ -2570,7 +2536,7 @@ export function PermissionEditor({
         ? { ...action, label: `${object.label} · ${action.label}` }
         : action,
     }));
-    const missing = (page.defaults ?? []).filter((id) => !value.grants[id]);
+    const missing = settingsPageMissing(page, value.grants);
     return (
       <section
         key={page.id}

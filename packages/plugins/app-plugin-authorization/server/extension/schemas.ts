@@ -364,7 +364,6 @@ export const AuthorizationOptionsSchema: z.ZodType = z
                       z.object({
                         page: z.string(),
                         linkPage: z.boolean().optional(),
-                        autoOpen: z.boolean().optional(),
                       }),
                     ]),
                   )

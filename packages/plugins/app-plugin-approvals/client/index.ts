@@ -166,3 +166,8 @@ export {
   readLocaleObject,
   type PackageText,
 } from './lib/package-text.js';
+// The page grant that opens approval management, for an application's seed or checks.
+export {
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+} from '../shared/access.js';

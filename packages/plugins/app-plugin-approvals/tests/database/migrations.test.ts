@@ -39,7 +39,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
     ]);
   });
 
-  it('opens approval management to the roles that could view it, never to keys or agents, and rolls back', async () => {
+  it('moves former approval grants to the current type, opens the page to the roles that could view it, never to keys or agents, and rolls back', async () => {
     const fixture = await createTestDatabase();
     try {
       await createMigrator({
@@ -75,17 +75,38 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       });
       const page = grant('page', 'settings.approvals', 'access');
       const flows = grant('resource', 'approvalFlows.flows', 'view', 'manage');
+      const formerGrants = [
+        grant('approvalFlows', 'approvalFlows.flows', 'view', 'manage'),
+        grant(
+          'approvalFlows',
+          'approvalFlows.documents',
+          'view',
+          'manage',
+          'handover',
+        ),
+      ];
+      const currentGrants = formerGrants.map(({ resource, actions }) => ({
+        resource: { ...resource, type: 'resource' },
+        actions,
+      }));
       const roles: Record<string, ReturnType<typeof grant>[]> = {
         flows: [flows],
         documents: [grant('resource', 'approvalFlows.documents', 'view')],
         handover: [grant('resource', 'approvalFlows.documents', 'handover')],
-        former: [
-          grant('approvalFlows', 'approvalFlows.flows', 'view'),
-          grant('approvalFlows', 'approvalFlows.documents', 'view', 'handover'),
+        former: formerGrants,
+        // Both types at once: the current grant already holds one of the former actions.
+        mixed: [
+          grant('resource', 'approvalFlows.flows', 'view', 'configure'),
+          grant('approvalFlows', 'approvalFlows.flows', 'view', 'manage'),
+        ],
+        // Without a view it never opened the page, but its actions still move.
+        'former-manage': [
+          grant('approvalFlows', 'approvalFlows.documents', 'manage'),
         ],
         // Only named like a system key: no such key exists.
         'system-key-lookalike': [flows],
         'system-key-robot': [flows],
+        'system-key-former': formerGrants,
         unrelated: [grant('page', 'settings.users', 'access')],
         opened: [flows, page],
       };
@@ -95,21 +116,25 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
           .insertInto(table)
           .values({ ...dates, id: key, key, grants: JSON.stringify(grants) })
           .execute();
-      const permissions = JSON.stringify({ $v: '2', grants: [flows] });
-      await query
-        .insertInto('apikey')
-        .values({
-          ...dates,
-          id: 'personal',
-          key: 'unused-hash',
-          referenceId: 'owner',
-          permissions,
-        })
-        .execute();
-      await query
-        .insertInto('apiKeySystemKeys')
-        .values({ ...dates, identityId: 'robot', keyId: 'robot' })
-        .execute();
+      for (const [id, grants] of [
+        ['former', formerGrants],
+        ['personal', [flows]],
+      ] as const)
+        await query
+          .insertInto('apikey')
+          .values({
+            ...dates,
+            id,
+            key: `unused-hash-${id}`,
+            referenceId: 'owner',
+            permissions: JSON.stringify({ $v: '2', grants }),
+          })
+          .execute();
+      for (const id of ['robot', 'former'])
+        await query
+          .insertInto('apiKeySystemKeys')
+          .values({ ...dates, identityId: id, keyId: id })
+          .execute();
       const actions = ['approvalFlows.flows/view'];
       await query
         .insertInto('agAgents')
@@ -124,13 +149,13 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
           ).map((row) => [String(row.key), parse(row.grants)]),
         );
       const credentials = async () => ({
-        key: parse(
+        keys: Object.fromEntries(
           (
             await query
               .selectFrom('apikey')
-              .select(['permissions'])
-              .executeTakeFirstOrThrow()
-          ).permissions,
+              .select(['id', 'permissions'])
+              .execute()
+          ).map((row) => [String(row.id), parse(row.permissions)]),
         ),
         agent: parse(
           (
@@ -142,29 +167,51 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
         ),
       });
       const before = await stored();
-      const untouched = { key: { $v: '2', grants: [flows] }, agent: actions };
+      const beforeCredentials = await credentials();
 
       await pageAccess.up(context);
       const after = await stored();
-      for (const key of [
-        'flows',
-        'documents',
-        'handover',
-        'former',
-        'system-key-lookalike',
-      ]) {
-        expect(after[key]).toHaveLength(roles[key]!.length + 1);
-        expect(after[key]).toEqual(
-          expect.arrayContaining([...roles[key]!, page]),
-        );
+      const expected: Record<string, ReturnType<typeof grant>[]> = {
+        flows: [flows, page],
+        documents: [...roles.documents!, page],
+        handover: [...roles.handover!, page],
+        former: [...currentGrants, page],
+        mixed: [
+          grant(
+            'resource',
+            'approvalFlows.flows',
+            'view',
+            'configure',
+            'manage',
+          ),
+          page,
+        ],
+        'former-manage': [
+          grant('resource', 'approvalFlows.documents', 'manage'),
+        ],
+        'system-key-lookalike': [flows, page],
+        // A system key keeps its actions and never receives the page.
+        'system-key-robot': [flows],
+        'system-key-former': currentGrants,
+        unrelated: roles.unrelated!,
+        opened: roles.opened!,
+      };
+      expect(Object.keys(expected).sort()).toEqual(Object.keys(roles).sort());
+      for (const [key, grants] of Object.entries(expected)) {
+        expect(after[key], key).toHaveLength(grants.length);
+        expect(after[key], key).toEqual(expect.arrayContaining(grants));
       }
-      for (const key of ['system-key-robot', 'unrelated', 'opened'])
-        expect(after[key]).toEqual(roles[key]);
-      expect(await credentials()).toEqual(untouched);
+      expect(await credentials()).toEqual({
+        keys: {
+          personal: { $v: '2', grants: [flows] },
+          former: { $v: '2', grants: currentGrants },
+        },
+        agent: actions,
+      });
 
       await pageAccess.down!(context);
       expect(await stored()).toEqual(before);
-      expect(await credentials()).toEqual(untouched);
+      expect(await credentials()).toEqual(beforeCredentials);
       expect(
         await builder.hasCollection('approvalFlowAuthorizationJournal'),
       ).toBe(false);

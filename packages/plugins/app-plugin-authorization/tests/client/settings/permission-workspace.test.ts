@@ -1018,7 +1018,7 @@ describe('role permission workspace', () => {
     ).toBe(false);
   });
 
-  it('reads from a page link whether its resource needs the page and opens it', async () => {
+  it('marks resources shown with a page only for reference, so they need not open it', async () => {
     const { workspace: ws } = await workspace(selection, {
       ...source,
       sections: source.sections.map((section) =>
@@ -1034,13 +1034,7 @@ describe('role permission workspace', () => {
                     type: 'resource',
                     id: 'fixture.personalKeys',
                     surface: 'settings',
-                    pageLinks: [
-                      {
-                        page: 'settings.users',
-                        linkPage: false,
-                        autoOpen: true,
-                      },
-                    ],
+                    pageLinks: [{ page: 'settings.users', linkPage: false }],
                     title: 'Personal keys',
                     actions: [
                       { name: 'create', title: 'Create a personal key' },
@@ -1060,8 +1054,6 @@ describe('role permission workspace', () => {
       'resource:fixture.personalKeys',
     ]);
     expect(users.unlinked).toEqual(['resource:fixture.personalKeys']);
-    expect(users.autoOpen).toEqual(['resource:fixture.personalKeys']);
-    expect(ws.settings.filter((item) => item.autoOpen)).toEqual([users]);
   });
 
   it('lists a business object under Business operations only, even when a settings page checks it', () => {

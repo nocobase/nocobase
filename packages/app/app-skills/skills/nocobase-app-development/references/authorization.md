@@ -83,7 +83,7 @@ Use `authz.subjects.add` for [organization memberships](organization.md), `authz
 
 Check Page access, Business operations and System settings as an ordinary administrator. Use short verbs such as View and Dispatch, with a description of the records or side effects. Provide English and Chinese labels in the owning namespace. Distinguish the resource ID (`tms.waybills`), the migration's collection name (`tmsWaybills`) and the policy slot (`waybill`). Check the selectors for related tables on Create. The installed authorization Skill covers a waybill in `references/client-development.md`.
 
-The server catalog supplies translated titles, descriptions, scopes and `usedOn` links for the role and credential editors. `linkPage: false` groups a card without requiring the page; `autoOpen: true` opens the settings page along with any of the card's actions a role is given. Keep `pageTitles` and `pageCatalog` for navigation customization. Preserve unrelated grants, unknown values and unsaved drafts.
+The server catalog supplies translated titles, descriptions, scopes and `usedOn` links for the role and credential editors. `linkPage: false` groups a card without requiring the page. Keep `pageTitles` and `pageCatalog` for navigation customization. Preserve unrelated grants, unknown values and unsaved drafts.
 
 ## 10. Verify and explain
 

@@ -4,6 +4,7 @@ import {
   menuLeaves,
   menuWarnings,
   pageAccessGaps,
+  settingsPageFilled,
   viewActionOf,
   type PermissionAction,
   type PermissionGrant,
@@ -423,7 +424,7 @@ export function consistencyIssues(
     ),
   ];
   // Settings pages: a page opens through its own entry; each object it links (`usedOn`, not `linkPage: false`) needs
-  // View there, and an object with operations on needs one of the pages linking it to open.
+  // View there, or one of them on a page of several with `defaultFor`, and an object with operations on needs one of the pages linking it to open.
   const isPage = (object: PermissionObject): boolean =>
     object.actions.some(
       (action) => workspace.bindings.get(action.id)?.resource.type === 'page',
@@ -442,7 +443,8 @@ export function consistencyIssues(
     const linked = page.objects.filter(
       (object) => !isPage(object) && !page.unlinked?.includes(object.id),
     );
-    if (open) {
+    // One of several linked objects is enough for the page to show something.
+    if (open && !settingsPageFilled(page, value.grants)) {
       const reported = new Set<string>();
       const report = (object: PermissionObject, action: PermissionAction) => {
         if (reported.has(object.id)) return;

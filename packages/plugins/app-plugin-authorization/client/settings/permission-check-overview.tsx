@@ -191,8 +191,9 @@ export function PermissionOverview({
   if (decided.error)
     return <SettingsError error={decided.error} retry={decided.retry} />;
   if (!decisions) return <SettingsLoading />;
+  // Several settings pages may list one action; it is still one permission.
   const allowed = (actions: readonly string[]): number =>
-    actions.filter((id) => Boolean(value.grants[id])).length;
+    new Set(actions.filter((id) => Boolean(value.grants[id]))).size;
   const summary = [
     ...(credential
       ? []

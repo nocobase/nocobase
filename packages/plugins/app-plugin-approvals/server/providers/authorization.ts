@@ -71,12 +71,6 @@ function retainedActions(
 /** The action the role editor turns on together with the approval management page. */
 const PAGE_DEFAULT_KEY = 'approvalFlows.flows/view';
 
-/**
- * The business whose actions the management page exists for: turning one on in the role editor opens the page with it.
- * Documents only offer to open it, since opening it also turns on viewing flows.
- */
-const PAGE_BUSINESS: Business = 'approvalFlows.flows';
-
 /** Group actions by page without coupling an action grant to browser access. */
 export function registerBusinesses(
   authz: AppAuthorization,
@@ -100,11 +94,7 @@ export function registerBusinesses(
     authz.resources.define({
       id: business,
       surface: 'settings',
-      usedOn: [
-        business === PAGE_BUSINESS
-          ? { page: SETTINGS_APPROVALS_PAGE_ID, autoOpen: true }
-          : SETTINGS_APPROVALS_PAGE_ID,
-      ],
+      usedOn: [SETTINGS_APPROVALS_PAGE_ID],
       title: businessText(business, 'title'),
       description: businessText(business, 'description'),
       legacyAliases: [{ type: RESOURCE_TYPE, id: business }],

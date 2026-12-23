@@ -8,11 +8,17 @@
 import {
   PACKAGE_NAME,
   PAGES,
+  SETTINGS_APPROVALS_PAGE,
   SETTINGS_APPROVALS_PAGE_ID,
   type Page,
 } from './names.js';
 
-export { PAGES, SETTINGS_APPROVALS_PAGE_ID, type Page };
+export {
+  PAGES,
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+  type Page,
+};
 
 /** The namespace of every title below, in the plugin's locales. */
 export const ACCESS_NAMESPACE: typeof PACKAGE_NAME = PACKAGE_NAME;
