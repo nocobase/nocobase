@@ -27,7 +27,7 @@ const deDE: DepartmentClientResource = {
       ascend: 'In der übergeordneten Abteilung suchen',
       stop: 'Als unbesetzt behandeln',
       ledBySubject:
-        'Leitet die Person diese Abteilung selbst, wird die übergeordnete Abteilung verwendet.',
+        'Wird diese Abteilung von {{subject}} geleitet, wird die übergeordnete Abteilung verwendet.',
       superior: 'Vorgesetzte von {{subject}}',
       directSuperior: 'Direkte Vorgesetzte',
       superiorLevel: 'Vorgesetzte, Ebene {{level}}',
@@ -35,7 +35,7 @@ const deDE: DepartmentClientResource = {
       byDepartment: 'Abteilungsstruktur',
       direct: 'Direkte Vorgesetzte zuerst',
       primaryOnly:
-        'Es zählt nur die Hauptabteilung, auch wenn niemand sie leitet.',
+        'Es zählt nur die Hauptabteilung von {{subject}}, auch wenn niemand sie leitet.',
     },
     describe: {
       leadersOwn: 'Leitung der Abteilung von {{subject}}',
