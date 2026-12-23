@@ -195,12 +195,27 @@ function: Application shell and plugin inventory
   {
     "key": "application.route-sidebar-enter",
     "title": "A user enters a module that has its own sidebar",
-    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu, with Back, the module's primary action and its footer shortcuts; the header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
+    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu: the sidebar header shows a back arrow with the module's title instead of the full logo, followed by the module's full-width primary action, when it has one the user may use, and its footer shortcuts, with no empty row or extra line without a primary action; the page header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
   },
   {
     "key": "application.route-sidebar-back",
     "title": "A user leaves a module sidebar with Back",
     "expected": "Back returns to the last main-menu page the user left, with its query, even after moving between the module's pages and System settings; on a module page opened directly in a new tab, Back leads to the home page."
+  },
+  {
+    "key": "application.sidebar-header-home",
+    "title": "A user goes to the home page from a module, System settings or personal settings sidebar on a desktop",
+    "expected": "Clicking the small application logo at the right of the expanded sidebar header opens the home page with the main menu, whichever page the user came from; with the sidebar folded to icons and in the phone's navigation sheet the small logo is not shown."
+  },
+  {
+    "key": "application.sidebar-header-unsaved",
+    "title": "A user with unsaved changes leaves through the sidebar header",
+    "expected": "Clicking the back arrow or the small application logo asks for confirmation first; staying keeps the page and the changes as typed, and confirming opens the page the control leads to."
+  },
+  {
+    "key": "application.sidebar-scroll-divider",
+    "title": "A user scrolls a long menu in a module, System settings or personal settings sidebar",
+    "expected": "While the menu is at its top, no line separates it from the primary action, search box or user identity above it; scrolling down shows a line under that area, which stays in place, and scrolling back to the top hides the line again. When nothing is shown above the menu, such as in a module without a primary action or with the settings sidebar folded to icons, there is no empty space or line of that area under the sidebar header, whether the menu is scrolled or not."
   },
   {
     "key": "application.route-sidebar-permissions",

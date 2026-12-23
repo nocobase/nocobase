@@ -334,6 +334,16 @@ function AppLayoutShell({
           })
         : t('navigation.label', { defaultValue: 'Application navigation' });
 
+  const sidebarHeaderTitle = inPersonalSettings
+    ? t('settings.personal.title')
+    : inSettings
+      ? t('settings.title')
+      : activeSidebarRoute
+        ? sidebarTitle
+          ? navigationLabel
+          : (sidebarBackLabel ?? t('settings.back', { defaultValue: 'Back' }))
+        : undefined;
+
   return (
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers (such as
     // the Agent panel's) wrap all of it, so the header, the pages and the asides share them.
@@ -351,24 +361,30 @@ function AppLayoutShell({
               <AppSidebar
                 label={navigationLabel}
                 workspace={activeSidebarRoute?.id}
-                // Settings keep the way back and the search or the person's identity in view above their menu.
+                header={
+                  sidebarHeaderTitle !== undefined ? (
+                    <SettingsBack
+                      active
+                      title={sidebarHeaderTitle}
+                      label={sidebarBackLabel}
+                    />
+                  ) : undefined
+                }
+                // Settings and route sidebars keep the search, identity or primary action in view above their menu.
                 top={
                   inPersonalSettings ? (
-                    <>
-                      <SettingsBack />
-                      <PersonalSettingsIdentity />
-                    </>
+                    <PersonalSettingsIdentity detail='email' />
                   ) : inSettings ? (
                     <SettingsTop
                       query={settingsQuery}
                       onQueryChange={setSettingsQuery}
+                      showBack={false}
                     />
                   ) : activeSidebarRoute ? (
-                    // A route sidebar keeps the way back and its primary action above its menu.
                     <RouteSidebarTop
                       key={activeSidebarRoute.id}
                       sidebarRoute={activeSidebarRoute}
-                      backLabel={sidebarBackLabel}
+                      showBack={false}
                     />
                   ) : undefined
                 }
