@@ -6,7 +6,6 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { notificationI18nText } from '@nocobase/app-plugin-notification/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -35,9 +34,10 @@ import {
   defineApiRoutes,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-const notificationI18n = (key: string) =>
-  notificationI18nText(
-    key,
+const notificationI18n = (key: string) => ({
+  ns: '@nocobase/app-plugin-notification',
+  key,
+  defaultValue:
     {
       'channelIssues.restartToStart':
         'Saved. The channel starts once the application restarts.',
@@ -46,7 +46,7 @@ const notificationI18n = (key: string) =>
       'channelIssues.restartToRemove':
         'Deleted. The channel goes away once the application restarts.',
     }[key] ?? key,
-  );
+});
 
 /** `GET /api/notifications/channels`. */
 const route: AppApiRouteContribution<

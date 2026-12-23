@@ -57,12 +57,12 @@ import {
 export * from './services/queries.js';
 export * from './services/membership-changes.js';
 export * from './routes/schemas.js';
-export { listDepartmentsRoute } from './routes/list-departments.js';
-export { listMembersRoute } from './routes/list-members.js';
-export { listAllMembersRoute } from './routes/list-all-members.js';
+export { listDepartmentsRoute } from './read-routes/list-departments.js';
+export { listMembersRoute } from './read-routes/list-members.js';
+export { listAllMembersRoute } from './read-routes/list-all-members.js';
 export type { MembershipTexts } from './membership-texts.js';
-export { searchRoute } from './routes/search.js';
-export { listUserDepartmentsRoute } from './routes/user-departments.js';
+export { searchRoute } from './read-routes/search.js';
+export { listUserDepartmentsRoute } from './read-routes/user-departments.js';
 
 export interface OrganizationRouteEnv {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
