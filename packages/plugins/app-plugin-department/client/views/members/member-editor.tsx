@@ -121,7 +121,7 @@ function Editor({
     extensionsDirty ||
     JSON.stringify(rows.map(({ key: _key, ...row }) => row)) !==
       JSON.stringify(initialRows.map(({ key: _key, ...row }) => row));
-  const guard = useDiscardGuard(dirty && !pending);
+  const guard = useDiscardGuard(dirty, pending);
   const taken = (except?: string) =>
     Object.fromEntries(
       rows

@@ -14,6 +14,7 @@ import { demoSeed } from '../fixtures/api-double/seed.js';
 
 import {
   answerDirectory,
+  expectBackAsks,
   MEMBERS,
   refusal,
   renderDepartmentPage,
@@ -646,6 +647,71 @@ describe('Departments & members', () => {
       screen.getByRole('dialog', { name: 'Edit "Riley Parker"' }),
     ).toBeTruthy();
   });
+
+  it.each([
+    {
+      panel: 'Add department',
+      path: 'departments/new',
+      edit: async () =>
+        userEvent.type(await screen.findByLabelText(/Name/), 'Robotics'),
+      expectEdit: () =>
+        expect(screen.getByDisplayValue('Robotics')).toBeTruthy(),
+    },
+    {
+      panel: 'Department details',
+      path: 'departments/d-ops-legal',
+      edit: async () =>
+        userEvent.type(
+          await screen.findByDisplayValue('Legal Affairs'),
+          ' Office',
+        ),
+      expectEdit: () =>
+        expect(screen.getByDisplayValue('Legal Affairs Office')).toBeTruthy(),
+    },
+    {
+      panel: 'Add members',
+      path: 'add',
+      edit: async () => {
+        const picker = await openPeople(await dialog(), /People/);
+        await userEvent.click(
+          within(picker).getByRole('button', { name: /^Unassigned/ }),
+        );
+        await userEvent.click(
+          await within(picker).findByRole('checkbox', { name: /^Yael Boyd/ }),
+        );
+        await userEvent.click(
+          within(picker).getByRole('button', { name: 'Confirm' }),
+        );
+      },
+      expectEdit: () =>
+        expect(
+          screen.getByRole('checkbox', { name: 'Yael Boyd is a head' }),
+        ).toBeTruthy(),
+    },
+    {
+      panel: 'Edit member',
+      path: 'users/u-06',
+      edit: async () =>
+        userEvent.click(
+          await screen.findByRole('button', { name: 'Remove Operations' }),
+        ),
+      expectEdit: () =>
+        expect(
+          screen.queryByRole('button', { name: 'Remove Operations' }),
+        ).toBeNull(),
+    },
+  ])(
+    'asks before Back discards changes in $panel',
+    async ({ path, edit, expectEdit }) => {
+      const { history } = await renderDepartmentPage(MEMBERS);
+      await expectBackAsks(history, {
+        list: MEMBERS,
+        path: `${MEMBERS}/${path}`,
+        edit,
+        expectEdit,
+      });
+    },
+  );
 
   describe('on a phone', () => {
     afterEach(() => vi.unstubAllGlobals());

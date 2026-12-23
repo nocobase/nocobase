@@ -8,6 +8,8 @@ import { demoSeed } from '../fixtures/api-double/seed.js';
 import { pageSizeParam, parsePageSize } from '../../client/lib/pagination.js';
 import {
   answerDirectory,
+  answerDiscard,
+  expectBackAsks,
   JOB_TITLES,
   refusal,
   renderDepartmentPage,
@@ -288,6 +290,106 @@ describe('Job titles', () => {
     expect(rendered.toasts().map((toast) => toast.title)).toContain(
       '"Treasurer" added',
     );
+  });
+
+  it.each([
+    { panel: 'Add job title', path: 'new', name: '' },
+    { panel: 'Edit job title', path: 'p-07', name: 'Department Manager' },
+  ])('asks before Back discards changes in $panel', async ({ path, name }) => {
+    const { history } = await renderDepartmentPage(JOB_TITLES);
+    await expectBackAsks(history, {
+      list: JOB_TITLES,
+      path: `${JOB_TITLES}/${path}`,
+      edit: async () => {
+        await userEvent.type(
+          await screen.findByRole('textbox', { name: /Job title$/ }),
+          ' Draft',
+        );
+      },
+      expectEdit: () =>
+        expect(
+          screen.getByRole<HTMLInputElement>('textbox', {
+            name: /Job title$/,
+          }).value,
+        ).toBe(`${name} Draft`),
+    });
+  });
+
+  it('asks once when Cancel or the close button discards changes', async () => {
+    const { history } = await renderDepartmentPage(JOB_TITLES);
+    for (const button of ['Cancel', 'Close']) {
+      await history.open(`${JOB_TITLES}/new`);
+      await userEvent.type(
+        await screen.findByRole('textbox', { name: /Job title$/ }),
+        'Treasurer',
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Add job title' });
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: button }),
+      );
+      await answerDiscard('Discard');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(history.path()).toBe(JOB_TITLES);
+    }
+  });
+
+  it('stays while a save runs, and Back does not ask once it succeeded', async () => {
+    let finishSave = () => {};
+    const { history } = await renderDepartmentPage(JOB_TITLES, {
+      answer: (call) =>
+        call.method === 'POST'
+          ? new Promise((resolve) => {
+              finishSave = () =>
+                resolve(Response.json({ data: { id: 'p-new' } }));
+            })
+          : undefined,
+    });
+    await history.open(`${JOB_TITLES}?status=enabled`);
+    await history.open(`${JOB_TITLES}/new?status=enabled`);
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: /Job title$/ }),
+      'Treasurer',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await history.back();
+    expect(history.path()).toBe(`${JOB_TITLES}/new?status=enabled`);
+    expect(screen.getByDisplayValue('Treasurer')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await act(async () => finishSave());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await history.back();
+    await waitFor(() =>
+      expect(history.path()).toBe(`${JOB_TITLES}?status=enabled`),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('leaves without asking after deleting a job title with unsaved changes on a phone', async () => {
+    stubViewport(true);
+    try {
+      const directory = new DirectoryDouble(demoSeed());
+      const created = directory.createJobTitle('Robot Wrangler');
+      const { history } = await renderDepartmentPage(
+        `${JOB_TITLES}/${created.id}`,
+        { directory },
+      );
+      await userEvent.type(
+        await screen.findByDisplayValue('Robot Wrangler'),
+        ' Draft',
+      );
+      await userEvent.click(screen.getByRole('button', { name: /^Delete/ }));
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete',
+        }),
+      );
+      await waitFor(() => expect(history.path()).toBe(JOB_TITLES));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows job titles read-only without department.manage', async () => {

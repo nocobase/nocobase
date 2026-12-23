@@ -59,6 +59,11 @@ function: Departments and members
     "title": "A reader without department management opens Departments and members",
     "expected": "A reader sees the tree, the members and each member's departments without Add department, Add members or edit controls, and someone without department read access sees a no-access message instead.",
     "permission": true
+  },
+  {
+    "key": "department-members.leave-unsaved",
+    "title": "A department manager presses browser Back with unsaved department or member changes",
+    "expected": "With changes in Add department, Department details, Add members or the member editor, Back asks \"Discard unsaved changes?\" once. Cancel keeps the drawer, its values and its address; Discard returns to the list. Without changes, or right after a save, Back does not ask."
   }
 ]
 ```

@@ -22,8 +22,12 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, type NavigateFunction } from 'react-router';
+
+import { expect } from 'vitest';
 
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import {
@@ -49,6 +53,7 @@ import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
 import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
 import JobTitlesPage from '../../client/pages/job-titles/index.js';
+import { HistoryProbe } from './history-probe.js';
 
 export const MEMBERS = '/settings/department/members';
 export const JOB_TITLES = '/settings/department/job-titles';
@@ -221,6 +226,63 @@ const EMBEDDED_CHILDREN = departmentPageChildren('members').map((child) => {
   );
 });
 
+/** The browser's Back button and address bar for a rendered page. */
+export interface TestHistory {
+  readonly open: (path: string) => Promise<void>;
+  readonly back: () => Promise<void>;
+  readonly path: () => string;
+}
+
+/** Answers the only "Discard unsaved changes?" question on the page, which closes it. */
+export async function answerDiscard(answer: 'Cancel' | 'Discard') {
+  const question = await screen.findByRole('alertdialog', {
+    name: 'Discard unsaved changes?',
+  });
+  await userEvent.click(within(question).getByRole('button', { name: answer }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+}
+
+/**
+ * Opens the panel at `path` over `list` and presses Back: without changes it leaves at once; after `edit`, Cancel keeps
+ * the address and what `expectEdit` reads, and Discard leaves.
+ */
+export async function expectBackAsks(
+  history: TestHistory,
+  {
+    list,
+    path,
+    edit,
+    expectEdit,
+  }: {
+    readonly list: string;
+    readonly path: string;
+    readonly edit: () => Promise<void>;
+    readonly expectEdit: () => void;
+  },
+) {
+  const closed = () =>
+    waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(history.path()).toBe(list);
+    });
+  await history.open(path);
+  await screen.findByRole('button', { name: /^(Save|Add)$/ });
+  await history.back();
+  await closed();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+
+  await history.open(path);
+  await edit();
+  await history.back();
+  await answerDiscard('Cancel');
+  expect(history.path()).toBe(path);
+  expectEdit();
+
+  await history.back();
+  await answerDiscard('Discard');
+  await closed();
+}
+
 /** Renders the module's pages with their drawers and dialogs at `route`. */
 export async function renderDepartmentPage(
   route: string,
@@ -234,40 +296,50 @@ export async function renderDepartmentPage(
   }: RenderOptions = {},
 ) {
   const calls: ApiCall[] = [];
+  let navigate: NavigateFunction | undefined;
+  let path = route;
   const rendered = await renderWithApp(
-    <Routes>
-      {embedded ? (
-        <Route
-          path={membersPath}
-          element={
-            <Suspense fallback={null}>
-              <DepartmentMembersPage />
-            </Suspense>
-          }
-        >
-          {EMBEDDED_CHILDREN}
-        </Route>
-      ) : (
-        <Route path={membersPath} element={<MembersPage />}>
-          <Route path='departments/new' element={<DepartmentForm />} />
+    <>
+      <HistoryProbe
+        onChange={(nextNavigate, nextPath) => {
+          navigate = nextNavigate;
+          path = nextPath;
+        }}
+      />
+      <Routes>
+        {embedded ? (
           <Route
-            path='departments/:departmentId'
-            element={<DepartmentForm />}
-          />
-          <Route
-            path='departments/:departmentId/remove'
-            element={<RemoveDepartment />}
-          />
-          <Route path='add' element={<AddMembers />} />
-          <Route path='users/:userId' element={<MemberEditor />} />
-          <Route path='actions/:actionKey' element={<ActionPanel />} />
+            path={membersPath}
+            element={
+              <Suspense fallback={null}>
+                <DepartmentMembersPage />
+              </Suspense>
+            }
+          >
+            {EMBEDDED_CHILDREN}
+          </Route>
+        ) : (
+          <Route path={membersPath} element={<MembersPage />}>
+            <Route path='departments/new' element={<DepartmentForm />} />
+            <Route
+              path='departments/:departmentId'
+              element={<DepartmentForm />}
+            />
+            <Route
+              path='departments/:departmentId/remove'
+              element={<RemoveDepartment />}
+            />
+            <Route path='add' element={<AddMembers />} />
+            <Route path='users/:userId' element={<MemberEditor />} />
+            <Route path='actions/:actionKey' element={<ActionPanel />} />
+          </Route>
+        )}
+        <Route path={JOB_TITLES} element={<JobTitlesPage />}>
+          <Route path='new' element={<JobTitleForm />} />
+          <Route path=':jobTitleId' element={<JobTitleForm />} />
         </Route>
-      )}
-      <Route path={JOB_TITLES} element={<JobTitlesPage />}>
-        <Route path='new' element={<JobTitleForm />} />
-        <Route path=':jobTitleId' element={<JobTitleForm />} />
-      </Route>
-    </Routes>,
+      </Routes>
+    </>,
     {
       plugins: [department(), memberActions(memberListActions)()],
       namespace: '@nocobase/app-plugin-department',
@@ -294,5 +366,14 @@ export async function renderDepartmentPage(
       }),
     },
   );
-  return { rendered, directory, calls };
+  const history: TestHistory = {
+    open: (to) => act(async () => void (await navigate!(to))),
+    back: async () => {
+      await act(async () => void (await navigate!(-1)));
+      // A refused Back is undone in a timer of the navigation boundary, set by now; let it run first.
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+    },
+    path: () => path,
+  };
+  return { rendered, directory, calls, history };
 }
