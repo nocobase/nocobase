@@ -71,6 +71,7 @@ export function flakyDatabase(database: DatabaseManager) {
  * share a database to stand for a cluster.
  */
 export interface SchedulerInstance {
+  readonly directory: string;
   readonly service: ManagedJobExecutorService;
   readonly governor: SchedulerGovernor;
   executor(scope?: string): ScheduleExecutor;
@@ -89,6 +90,7 @@ export async function createSchedulerInstance(
   const service = createJobExecutorService(undefined, {
     appName: 'main',
     storagePath: directory,
+    logger: options.logger,
   });
   const governor = new SchedulerGovernor({
     database,
@@ -104,7 +106,7 @@ export async function createSchedulerInstance(
   const waiting = new Map<string, ((event: ScheduleEvent) => void)[]>();
   service.attachScheduleGovernor({
     onBeforeWrite: (descriptor) => governor.onBeforeWrite(descriptor),
-    onScopeReady: (scope, names) => governor.onScopeReady(scope, names),
+    onScopeReady: (...args) => governor.onScopeReady(...args),
     onBeforeRun: (input) => governor.onBeforeRun(input),
     async onEvent(event) {
       try {
@@ -116,6 +118,7 @@ export async function createSchedulerInstance(
     },
   });
   return {
+    directory,
     service,
     governor,
     executor: (scope = 'reports') => service.getScheduleExecutor(scope),
