@@ -35,7 +35,7 @@ const frFR: LocaleResource<typeof enUS> = {
     view: 'Affichage',
   },
   formFeedback: {
-    required: 'Veuillez remplir ce champ.',
+    required: 'Remplissez ce champ.',
     invalidValue: 'Vérifiez cette valeur.',
     denied:
       'Vous ne pouvez pas envoyer ce formulaire avec vos accès actuels. Votre saisie a été conservée.',
@@ -307,14 +307,14 @@ const frFR: LocaleResource<typeof enUS> = {
     conditions: 'Personnes sélectionnées',
     conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, département, etc.',
+      'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, service, etc.',
     addCondition: 'Ajouter des personnes',
     anyCondition:
-      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
+      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
     reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
-      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
+      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
     preview: 'Aperçu des utilisateurs',
     previewing: 'Aperçu en cours…',
     previewResult: 'Résultat de l’aperçu',
@@ -327,7 +327,7 @@ const frFR: LocaleResource<typeof enUS> = {
       more: 'et {{count}} de plus',
       nobody: 'personne',
       withheld:
-        'Vous n’êtes pas autorisé à voir les personnes et les départements de cette sélection.',
+        'Vous n’êtes pas autorisé à voir les personnes et les services de cette sélection.',
       passed: '{{step}} ({{people}})',
       noted: '{{step}} ({{note}})',
     },

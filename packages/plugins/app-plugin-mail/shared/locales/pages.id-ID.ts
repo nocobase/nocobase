@@ -21,10 +21,12 @@ const pagesIdID: MailPagesResource = {
     section: 'Kotak surat',
     team: {
       title: 'Kotak surat tim',
-      description: 'Surat anggota yang telah disinkronkan, hanya baca.',
+      description:
+        'Surat anggota yang telah disinkronkan, kecuali draf yang belum dikirim.',
       actions: {
         view: 'Lihat',
-        process: 'Proses (tandai telah dibaca, beri bintang, arsipkan)',
+        process:
+          'Proses (tandai telah atau belum dibaca, beri bintang, arsipkan; pindahkan atau hapus melalui API)',
       },
     },
     settings: {
@@ -56,7 +58,7 @@ const pagesIdID: MailPagesResource = {
     accounts: {
       title: 'Pengaturan email',
       description:
-        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Kotak surat tim dapat membacanya tanpa mengubahnya.',
+        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Anggota yang dapat melihat Kotak surat tim dapat membaca surat Anda yang telah disinkronkan, kecuali draf yang belum dikirim. Anggota yang dapat memprosesnya juga dapat mengubah status baca dan bintang, mengarsipkan surat, serta memindahkan atau menghapusnya melalui API.',
       reauthorizationNotice:
         'Otorisasi {{addresses}} tidak lagi diterima: tidak ada sinkronisasi atau pengiriman sampai Anda menghubungkannya kembali dengan penyedia yang sama.',
       reauthorize: 'Hubungkan kembali',
@@ -115,7 +117,7 @@ const pagesIdID: MailPagesResource = {
       confirmArchive_one: 'Arsipkan {{count}} pesan?',
       confirmArchive_other: 'Arsipkan {{count}} pesan?',
       confirmDescription:
-        'Ini mengubah kotak surat anggota, dan penyedia email mereka pada sinkronisasi berikutnya.',
+        'Ini mengubah kotak surat anggota. Perubahan langsung dikirim ke penyedia email mereka.',
       confirmMarkRead_one: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       confirmMarkRead_other: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       download: 'Unduh {{name}}',

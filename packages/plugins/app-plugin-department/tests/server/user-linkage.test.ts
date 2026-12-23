@@ -120,6 +120,20 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   await call('/' + a, 'PATCH', { parentId: c }, 400);
   await call('', 'POST', { name: 'Bad/Path', parentId: null }, 400);
   await call('', 'POST', { name: 'Sales', parentId: null }, 409);
+  for (const [locale, { default: copy }] of [
+    ['ja-JP', await import('../../server/locales/ja-JP.js')],
+    ['zh-CN', await import('../../server/locales/zh-CN.js')],
+  ] as const) {
+    const request = json('POST', { name: 'Sales', parentId: null });
+    const refused = await admin.fetch('/departments', {
+      ...request,
+      headers: { ...request.headers, 'accept-language': locale },
+    });
+    expect((await refused.json()).error.localizedMessage).toEqual({
+      locale,
+      message: copy.errors.DEPARTMENT_NAME_TAKEN,
+    });
+  }
   await call('/job-titles/' + p, 'PATCH', { enabled: false });
   expect((await call('/job-titles?status=disabled')).data[0]).toMatchObject({
     activeCount: 1,

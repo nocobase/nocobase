@@ -45,6 +45,7 @@ export {
 } from './validation.js';
 export type * from './app-config-types.js';
 export type * from './named-entries.js';
+export * from './config-references.js';
 export * from './config-variants.js';
 export * from './context.js';
 export * from './not-configured.js';

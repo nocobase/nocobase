@@ -1,1 +1,1 @@
-export default { authorization: { title: 'Обозреватель баз данных' } };
+export default { authorization: { title: 'Просмотр баз данных' } };

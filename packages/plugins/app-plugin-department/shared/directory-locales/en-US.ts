@@ -1,3 +1,5 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 const messages = {
   Departments: 'Departments',
   Read: 'Read',
@@ -73,5 +75,8 @@ const messages = {
   loadError: 'Could not load departments.',
   below: 'Include subdepartments',
 };
-const resource: typeof messages = messages;
-export default resource;
+export type DirectoryResource = LocaleResource<typeof messages>;
+
+const enUS: typeof messages = messages;
+
+export default enUS;

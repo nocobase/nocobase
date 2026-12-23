@@ -259,6 +259,23 @@ export async function countBlockedAccounts(
   return { disabledUsers, serviceAccounts };
 }
 
+/** How many accounts are linked under each provider id, in one query. */
+export async function countLinkedAccounts(
+  connection: DatabaseConnection,
+  providerIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (!providerIds.length) return new Map();
+  const rows = await connection.query
+    .selectFrom('account')
+    .where('providerId', 'in', [...providerIds])
+    .groupBy('providerId')
+    .select(({ fn }) => ['providerId', fn.countAll().as('count')])
+    .execute<{ providerId: string; count: number | string }>();
+  return new Map(
+    rows.map(({ providerId, count }) => [providerId, Number(count)]),
+  );
+}
+
 /** Invitation emails as the settings page shows them: the chosen mailer, and what sends them now and without it. */
 function describeInvitations(config: Pick<AppConfigAccessor, 'get'>) {
   const sender = describeInvitationSender(config);

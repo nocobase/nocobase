@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Sơ đồ quy trình',
     zoom: 'Thu phóng',
@@ -10,7 +12,7 @@ const flowView: (typeof admin)['flowView'] = {
     fit: 'Vừa khung',
     applicant: 'Người đề nghị',
     initiators: 'Ai có thể khởi tạo:',
-    ccTo: 'Gửi đến',
+    ccTo: 'Đồng gửi cho',
     approvers: 'Người duyệt',
     handlers: 'Người xử lý',
     end: 'Kết thúc',
@@ -21,7 +23,7 @@ const flowView: (typeof admin)['flowView'] = {
   },
   nodeTypes: {
     start: 'Khởi tạo',
-    approve: 'Duyệt',
+    approve: 'Phê duyệt',
     handle: 'Xử lý',
     branch: 'Điều kiện',
     cc: 'Đồng gửi',
@@ -45,7 +47,7 @@ const flowView: (typeof admin)['flowView'] = {
   modes: {
     any: 'Một người bất kỳ',
     all: 'Tất cả mọi người',
-    seq: 'Nhất trí, theo thứ tự',
+    seq: 'Tất cả đồng ý, theo thứ tự',
   },
   tags: {
     draft: 'Cho phép bản nháp',
@@ -72,20 +74,20 @@ const flowView: (typeof admin)['flowView'] = {
       'Phiên bản này đặt kênh riêng trong notifications.json hoặc trên các bước. Chúng có hiệu lực khi cài Approvals Pro; trước đó, các kênh dưới đây được dùng.',
     events: {
       todo: 'Có việc cần xử lý',
-      cc: 'Một phê duyệt được đồng gửi',
-      approved: 'Đã duyệt',
+      cc: 'Có yêu cầu được đồng gửi',
+      approved: 'Đã phê duyệt',
       rejected: 'Đã từ chối',
       returned: 'Đã trả lại',
     },
     eventRecipients: {
-      todo: 'Người được giao của bước',
+      todo: 'Người xử lý của bước',
       cc: 'Những người được đồng gửi',
       approved: 'Người đề nghị',
       rejected: 'Người đề nghị',
       returned: 'Người đề nghị',
     },
     channelNames: {
-      'in-app': 'Tin nhắn trong ứng dụng',
+      'in-app': 'Thông báo trong ứng dụng',
       email: 'Email',
       'web-push': 'Thông báo web',
     },

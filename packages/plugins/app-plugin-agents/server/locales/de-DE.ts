@@ -21,8 +21,8 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Agententeam',
-    businessSection: 'Agententeam',
+    section: 'KI',
+    businessSection: 'KI',
     businesses: {
       agents: {
         title: 'Agenten und Fähigkeiten',
@@ -73,8 +73,8 @@ const deDE: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agenten',
         runners: 'Laufzeitumgebungen',
-        prices: 'Modellpreise',
-        services: 'Musterdienste',
+        prices: 'Nutzung',
+        services: 'Modelldienste',
         skills: 'Fähigkeiten',
         mcp: 'MCP-Zugriff',
       },
@@ -83,27 +83,24 @@ const deDE: LocaleResource<typeof enUS> = {
       read: 'Einstellungen anzeigen',
       manage: 'Einstellungen verwalten',
     },
-    actions: {
-      read: 'Anzeigen',
-      manage: 'Verwalten',
-    },
+    actions: { read: 'Anzeigen', manage: 'Verwalten' },
     keyScopes: {
       agents: {
         title: 'Agenten',
         description:
-          'Siehe Agents, Fähigkeiten und Läufe; Agents und Fähigkeiten ändern, Läufe abbrechen und wiederholen.',
+          'Agents, Skills und Läufe ansehen; Agents und Skills ändern, Läufe abbrechen und wiederholen.',
       },
       runners: {
         title: 'Laufzeitumgebungen',
         description: 'Siehe Runner und Registrierungsmarken; Runner verwalten.',
       },
       prices: {
-        title: 'Modellpreise',
+        title: 'Nutzung',
         description:
-          'Siehe die Modellpreise, anhand derer die Kosten geschätzt werden; ändere sie.',
+          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
-        title: 'Musterdienste',
+        title: 'Modelldienste',
         description:
           'Sehen Sie sich die Modeldienste und die von ihnen angebotenen Models an, niemals deren Schlüssel.',
       },

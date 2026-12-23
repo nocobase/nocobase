@@ -1,10 +1,12 @@
 import { cn } from 'cn';
 import { TriangleAlertIcon, XIcon } from 'lucide-react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
+import { isNotificationTarget } from '../../shared/target.js';
 import { useNotificationText } from '../text.js';
 import {
   familyIcon,
@@ -204,7 +206,10 @@ export function FamilyIcon({
 }
 
 /** A place on the settings page an issue links to. */
-export type SettingsLinkTarget = NonNullable<NotificationChannelIssue['link']>;
+export type SettingsLinkTarget = Extract<
+  NotificationChannelIssue['link'],
+  { readonly tab: string }
+>;
 
 /** An issue's message, with its link where `{{link}}` stands; without a link handler the link text reads plainly. */
 export function IssueMessage({
@@ -220,7 +225,15 @@ export function IssueMessage({
   return (
     <span>
       {before}
-      {onLink ? (
+      {'path' in link ? (
+        isNotificationTarget({ type: 'route', path: link.path }) ? (
+          <Link className='underline underline-offset-4' to={link.path}>
+            {link.text}
+          </Link>
+        ) : (
+          link.text
+        )
+      ) : onLink ? (
         <Button
           variant='link'
           className='h-auto p-0 align-baseline text-[length:inherit] whitespace-normal text-current underline'

@@ -1,5 +1,11 @@
 # @nocobase/markdown-mermaid
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Use DOMPurify 3.5.0 when building Mermaid diagrams in the workspace.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

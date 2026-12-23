@@ -1,5 +1,19 @@
 # @nocobase/app-plugin-template-print
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 3323f60: Enable server plugins to inspect and render DOCX templates with built-in and custom formatters and use the service for example invoices.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+  - @nocobase/app-server@5.0.0-beta.26
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

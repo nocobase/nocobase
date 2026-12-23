@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ActiveAuthenticatorView } from '../../shared/authenticators.js';
 import type {
   AuthenticationSettings,
   AuthenticationSettingsChange,
@@ -103,7 +104,13 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         description: TextSchema.optional(),
         config: z.string().optional(),
         configNote: TextSchema.optional(),
-        status: z.enum(['enabled', 'incomplete', 'notConfigured']),
+        status: z.enum([
+          'enabled',
+          'incomplete',
+          'disabled',
+          'error',
+          'notConfigured',
+        ]),
         origin: ConfigOriginSchema.optional(),
         signInEntry: z.boolean(),
         entryLabel: z
@@ -118,6 +125,17 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         incompleteProviders: z
           .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
           .optional(),
+        authenticator: z.string().optional().meta({
+          description:
+            'The entry of `auth.authenticators` that is edited for this method.',
+        }),
+        failedAuthenticators: z
+          .array(z.object({ name: z.string(), message: z.string() }))
+          .optional()
+          .meta({
+            description:
+              'The authenticators of this method the application leaves out, with the reason.',
+          }),
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
       }),
     ),
@@ -250,9 +268,15 @@ export const AuthenticationProviderSchema: z.ZodObject<{
     description: 'A single sign-on or social provider a person can link.',
   });
 
-export const AuthenticationProvidersMetaSchema: z.ZodObject<{
-  total: z.ZodNumber;
-}> = z.object({ total: z.number().int() });
+export const AuthenticationProvidersMetaSchema: z.ZodType<{
+  readonly total: number;
+  readonly authenticators: readonly ActiveAuthenticatorView[];
+}> = z.object({
+  total: z.number().int(),
+  authenticators: z
+    .array(z.object({ name: z.string(), type: z.string(), label: z.string() }))
+    .meta({ description: 'The authenticators in use, of every type.' }),
+});
 
 const wholeNumber = ({
   min,

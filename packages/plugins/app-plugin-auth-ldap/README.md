@@ -92,7 +92,7 @@ Then declare the tab in `client/plugins.ts`, where the application registers the
 authentication({ signInMethods: ['ldap'] }),
 ```
 
-The Authentication page then lists the tab under "Sign-in page contents" by the name configured below. While LDAP is enabled and the application declares other methods only (the default template declares `signInMethods: []`), the page lists it as "enabled, but your sign-in page doesn’t show it". An application that declares no `signInMethods` at all keeps the earlier behavior, in which every enabled method with a sign-in entry counts as shown.
+The Authentication page then lists the tab under "Sign-in page contents" by the name configured below. While LDAP is enabled and the application declares other methods only, the page lists it as "enabled, but your sign-in page doesn’t show it". An application that declares no `signInMethods` at all keeps the earlier behavior, in which every enabled method with a sign-in entry counts as shown.
 
 Name the method after the directory people know, such as `Contoso AD` or `OpenLDAP`, rather than leaving the generic "LDAP" (`LDAP 登录` in Chinese). `ldap.label` is one name for everybody; `ldap.labels` gives one name per locale, from `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, `id-ID`, `ko-KR` and `ru-RU`. The sign-in page shows the `labels` name for the person's locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else `label`, else the `en-US` name, else the translated "LDAP"; blank names count as absent. (Configuration publishes only single values to the browser, so the per-locale names have a key of their own.)
 

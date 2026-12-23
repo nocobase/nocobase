@@ -1,6 +1,6 @@
 # Boundaries and handoff
 
-Check available collections with `pnpm nocobase approvals options --include-collections --json`. If a required collection is missing, confirm its name, keys, field types and access with the application developer. For example, purchase receiving needs readable orders and lines with a common order key. The application developer owns provisioning and migrations.
+Check available collections in the application schema. If a required collection is missing, confirm its name, keys, field types and access with the application developer. For example, purchase receiving needs readable orders and lines with a common order key. The application developer owns provisioning and migrations.
 
 Complete and test the independent fields, routing and assignments. Report missing data and untested paths in the conversation. If a session lacks permission, ask an authorized administrator to review the proposed changes. Leave the version unused (no **Use this version**) until required checks pass.
 

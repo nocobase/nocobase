@@ -33,7 +33,7 @@ const viVN: LocaleResource<typeof enUS> = {
     ACCOUNT_DISABLED:
       'Tài khoản này bị vô hiệu hóa. Liên hệ với quản trị viên của bạn.',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'Tài khoản dịch vụ không thể đăng nhập; nó chỉ hoạt động thông qua các phím API.',
+      'Tài khoản dịch vụ không thể đăng nhập; tài khoản này chỉ hoạt động qua khóa API.',
     invalidOriginWithAddress:
       'Nguồn gốc này không đáng tin cậy. Đặt app.publicOrigin trong config.yml thành {{origin}}, khởi động lại ứng dụng và thử lại.',
     INVALID_ORIGIN:
@@ -109,16 +109,17 @@ const viVN: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Bật',
       incomplete: 'Chưa hoàn tất',
+      disabled: 'Tắt',
+      error: 'Chưa được dùng',
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
-      addProvider: 'Thêm nhà cung cấp',
       missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
-      noteRedeploy:
-        'Bật một phương thức đăng nhập cần sửa mã hoặc cấu hình rồi triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',
+      noteMigration:
+        'Các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) cần di chuyển cơ sở dữ liệu.',
       noteUsers:
         'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
@@ -336,49 +337,58 @@ const viVN: LocaleResource<typeof enUS> = {
       '(URL khám phá OIDC mà {{name}} công bố, kết thúc bằng /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Bật đăng nhập một lần với {{name}} trong ứng dụng NocoBase này (Better Auth genericOAuth, OIDC).',
-      add: 'Trong server/config/auth.ts, thêm genericOAuth từ better-auth/plugins vào plugins, giữ nguyên các plugin đã có, với providerId {{id}} và discoveryUrl {{discovery}}. Đọc clientId và clientSecret từ các biến môi trường {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET; tuyệt đối không ghi chúng vào mã. Trình duyệt không cần plugin phía client: đăng nhập và liên kết đều đi qua signIn.social và linkSocial.',
+        'Bật đăng nhập một lần với {{name}} trong ứng dụng NocoBase này (auth.authenticators, type: oidc).',
+      add: 'Trong server/config/auth.ts, thêm {{id}} với type: oidc và discoveryUrl {{discovery}} vào authenticators, giữ nguyên các mục đã có.',
     },
     application: 'Ứng dụng là {{appName}}, truy cập tại {{origin}}.',
     oauth: {
       intro:
-        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này. {{name}} không phải là nhà cung cấp mạng xã hội tích hợp sẵn của Better Auth, nên hãy kết nối nó bằng plugin OAuth chung (genericOAuth, OAuth 2.0 hoặc OIDC) thay vì socialProviders, vốn chỉ chấp nhận các id tích hợp sẵn.',
-      add: 'Trong server/config/auth.ts, thêm genericOAuth từ better-auth/plugins vào plugins, giữ nguyên các plugin đã có, với providerId {{id}}. Nếu {{name}} công bố khám phá OIDC, hãy đặt discoveryUrl của nó và không đặt accountSubject: Better Auth lấy id tài khoản từ claim sub. Nếu không, hãy đặt authorizationUrl, tokenUrl và userInfoUrl theo tài liệu của {{name}}: khi đó Better Auth đọc id tài khoản từ trường id của thông tin người dùng, và chỉ khi {{name}} gọi id tài khoản ổn định bằng tên khác, chẳng hạn user_id, mới thêm accountSubject đọc trường đó, ví dụ ({ profile }) => String(profile.user_id). Chỉ dùng mapProfileToUser cho dữ liệu hồ sơ như email, tên và ảnh. Đọc clientId và clientSecret từ các biến môi trường {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET; tuyệt đối không ghi chúng vào mã. Trình duyệt không cần plugin phía client: đăng nhập và liên kết đều đi qua signIn.social và linkSocial.',
+        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này. type: social không hỗ trợ {{name}}, nên hãy kết nối trong auth.authenticators bằng type: oidc, loại này cũng nhận các endpoint của nhà cung cấp OAuth 2.0.',
+      add: 'Trong server/config/auth.ts, thêm {{id}} với type: oidc vào authenticators, giữ nguyên các mục đã có. Nếu {{name}} công bố khám phá OIDC, hãy đặt discoveryUrl của nó. Nếu không, hãy đặt authorizationUrl, tokenUrl và userInfoUrl theo tài liệu của {{name}}; khi đó thông tin người dùng phải trả về id tài khoản trong sub hoặc id, cùng với email. Nếu {{name}} hoạt động khác, hãy đăng ký một loại trình xác thực cho nó như mục “Provide a type from the application” trong tài liệu tham khảo authenticators của Skill mô tả.',
     },
     social: {
       intro:
-        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này (Better Auth socialProviders.{{id}}).',
-      add: 'Trong server/config/auth.ts, thêm {{id}} vào socialProviders. Đọc clientId và clientSecret từ các biến môi trường {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET; tuyệt đối không ghi chúng vào mã.',
+        'Bật đăng nhập bằng {{name}} trong ứng dụng NocoBase này (auth.authenticators, type: social).',
+      add: 'Trong server/config/auth.ts, thêm {{id}} với type: social và provider: {{id}} vào authenticators, giữ nguyên các mục đã có.',
     },
+    custom: {
+      intro:
+        'Bật đăng nhập một lần với {{name}} trong ứng dụng NocoBase này. Cách đăng nhập của {{name}} không theo chuẩn OIDC nên type: oidc không kết nối được: hãy đăng ký một loại trình xác thực cho nó và cấu hình trong auth.authenticators.',
+      add: 'Như mục “Provide a type from the application” trong tài liệu tham khảo authenticators của Skill mô tả, đăng ký loại {{type}} qua authenticatorTypesToken trong server/providers/{{id}}-sign-in.ts và thêm provider đó vào server/providers/index.ts. Sau đó thêm {{id}} với loại này vào authenticators trong server/config/auth.ts, giữ nguyên các mục đã có.',
+      feishu:
+        'Client ID là App ID của ứng dụng Feishu và client secret là App Secret; tài khoản được nhận diện bằng union_id. Để nhận địa chỉ email, hãy bật quyền contact:user.email:readonly trong ứng dụng Feishu và yêu cầu quyền đó trong scopes.',
+      dingtalk:
+        'Client ID và client secret là của ứng dụng DingTalk, ứng dụng này cần quyền Contact.User.Read; tài khoản được nhận diện bằng unionId. Để chỉ cho phép tổ chức của bạn, hãy yêu cầu các scope openid và corpid rồi từ chối token có corpId khác.',
+      wecom:
+        'Client ID là CorpID của doanh nghiệp, client secret là Secret của ứng dụng và agentId là AgentId của ứng dụng; tài khoản được nhận diện bằng userid. Trong bảng quản trị WeCom, đặt tên miền của {{origin}} làm tên miền callback cho đăng nhập web của ứng dụng và thêm địa chỉ IP đi ra của máy chủ vào danh sách IP tin cậy.',
+    },
+    credentials:
+      'Ánh xạ clientId và clientSecret trong env từ các biến môi trường {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET; tuyệt đối không ghi chúng vào mã.',
     firstSignIn: {
       create:
-        'Lần đăng nhập đầu tiên: tự động tạo tài khoản, với cùng các vai trò như tự đăng ký (disableSignUp: false).',
+        'Lần đăng nhập đầu tiên: tự động tạo tài khoản, với cùng các vai trò như tự đăng ký (signUp: create).',
       existing:
-        'Lần đăng nhập đầu tiên: chỉ tài khoản hiện có (disableSignUp: true). Mọi người được mời trong Người dùng trước, và liên kết {{name}} trong Tài khoản và bảo mật trước khi đăng nhập bằng nó.',
+        'Lần đăng nhập đầu tiên: chỉ tài khoản hiện có (signUp: existing). Mọi người được mời trong Người dùng trước, và liên kết {{name}} trong Tài khoản và bảo mật trước khi đăng nhập bằng nó.',
     },
     matching:
-      'Khớp tài khoản theo danh tính của nhà cung cấp (issuer + subject) và không bao giờ gộp chúng vào người dùng hiện có theo email: đặt account.accountLinking.disableImplicitLinking: true.',
+      'authenticators khớp tài khoản theo danh tính của nhà cung cấp và không bao giờ gộp chúng vào người dùng hiện có theo email, nên hãy giữ nguyên account.accountLinking.',
     callback:
       'URL callback là {{callback}}. Đảm bảo app.publicOrigin là {{origin}}.',
     checkProvider:
-      'Kiểm tra trang đăng nhập hiển thị “Đăng nhập bằng {{name}}” (cũng nêu tên nhà cung cấp trong authentication({ signInButtons })) và Tài khoản và bảo mật có thể liên kết và hủy liên kết {{name}}.',
+      'Kiểm tra trang đăng nhập hiển thị “Đăng nhập bằng {{name}}” và Tài khoản và bảo mật có thể liên kết và hủy liên kết {{name}}. Cả hai tự hiển thị nên không cần sửa client/plugins.ts; chỉ trang đăng nhập chưa gọi useAuthenticatorSignInButtons() mới cần thêm vào.',
     testsProvider:
-      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test and build. Không cần di chuyển cơ sở dữ liệu.',
+      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test và build. Không cần migration cơ sở dữ liệu.',
     configIntro: 'Cấu hình để bắt đầu:',
     config: {
-      noImplicitLinking:
-        'không bao giờ liên kết lượt đăng nhập với người dùng hiện có theo email',
-      chooseOne: 'Dùng một trong hai cách.',
-      discovery:
-        'A. Nhà cung cấp công bố OIDC discovery: Better Auth lấy ID tài khoản từ claim sub; không đặt accountSubject.',
-      plainOauth:
-        'B. OAuth 2.0 thuần: Better Auth đọc ID tài khoản từ trường id trong thông tin người dùng.',
-      accountSubject:
-        'Chỉ khi nhà cung cấp đặt tên khác cho ID tài khoản ổn định của mình, chẳng hạn user_id:',
-      profileOnly:
-        'Chỉ là dữ liệu hồ sơ: ID tài khoản không bao giờ lấy từ đây.',
-      noClientPlugin:
-        'Trình duyệt không cần plugin client: đăng nhập và liên kết đi qua signIn.social và linkSocial.',
+      merge: 'gộp vào defineAuthConfig() hiện có và giữ nguyên các mục đã có',
+      discovery: 'A. Nhà cung cấp công bố OIDC discovery.',
+      endpoints:
+        'B. OAuth 2.0 thuần: dùng mục này thay thế. Thông tin người dùng phải trả về sub hoặc id, và email.',
+      placeholderEmail:
+        'Better Auth yêu cầu có địa chỉ email; địa chỉ kết thúc bằng .invalid không bao giờ nhận thư.',
+      authCode: 'DingTalk trả mã về trong authCode; Better Auth đọc code.',
+      corpToken:
+        'Không bao giờ trả về access token của doanh nghiệp: Better Auth sẽ lưu nó như của chính người này.',
     },
     doneProvider:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và quá trình triển khai phải đặt những biến môi trường nào.',
@@ -393,7 +403,7 @@ const viVN: LocaleResource<typeof enUS> = {
       signIn:
         'Trên trang đăng nhập, khi đăng nhập trả về twoFactorRedirect, hãy yêu cầu mã và hoàn tất bằng twoFactor.verifyTotp, hoặc twoFactor.verifyBackupCode với mã dự phòng.',
       tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test and build.',
+        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test và build.',
     },
     passkey: {
       intro:
@@ -406,7 +416,7 @@ const viVN: LocaleResource<typeof enUS> = {
       signIn:
         'Thêm “Đăng nhập bằng khóa truy cập” vào trang đăng nhập (signIn.passkey).',
       tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Khóa truy cập và trang đăng nhập hiển thị nút khóa truy cập. Thêm một bài kiểm thử migration và chạy lint, typecheck, test and build.',
+        'Xác nhận Tài khoản và bảo mật hiển thị mục Khóa truy cập và trang đăng nhập hiển thị nút khóa truy cập. Thêm một bài kiểm thử migration và chạy lint, typecheck, test và build.',
     },
     doneMethod:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và cần lưu ý gì khi triển khai.',
@@ -422,7 +432,7 @@ const viVN: LocaleResource<typeof enUS> = {
     other: 'Khác',
     id: 'Mã định danh',
     idLocked:
-      'Id riêng của Better Auth cho {{name}}, mà socialProviders yêu cầu. Với nhà cung cấp khác, hãy chọn Khác.',
+      'Id của {{name}}, là một phần của URL callback. Với nhà cung cấp khác, hãy chọn Khác.',
     idHint:
       'Là một phần của URL callback. Không đổi sau khi triển khai, nếu không các tài khoản đã liên kết sẽ ngừng hoạt động.',
     createApp: '1. Tạo ứng dụng trong {{name}}',
@@ -446,6 +456,68 @@ const viVN: LocaleResource<typeof enUS> = {
     deployDescription:
       'Đặt {{prefix}}_CLIENT_ID và {{prefix}}_CLIENT_SECRET trong bản triển khai rồi triển khai lại. Trong Cách đăng nhập, dòng này hiển thị Bật, và trang đăng nhập hiển thị “Đăng nhập bằng {{name}}”.',
     back: 'Quay lại',
+  },
+  authenticatorUi: {
+    listFailed: 'Không thể tải các phương thức.',
+    loadFailed: 'Không thể tải phần này của trang.',
+    edit: 'Sửa',
+    editNamed: 'Sửa {{name}}',
+    view: 'Xem',
+    viewNamed: 'Xem {{name}}',
+    close: 'Đóng',
+    copy: 'Sao chép {{name}}',
+    copied: 'Đã sao chép',
+    copyFailed: 'Không thể sao chép. Hãy chọn văn bản và tự sao chép.',
+    columns: {
+      name: 'Tên',
+      type: 'Loại',
+    },
+    signIn: {
+      failed: 'Không thể đăng nhập. Vui lòng thử lại.',
+      notLinked:
+        'Tài khoản này chưa được liên kết với người dùng. Hãy đăng nhập bằng cách khác rồi liên kết trong Tài khoản và bảo mật.',
+      signUpDisabled:
+        'Không có người dùng nào ứng với tài khoản này. Hãy yêu cầu quản trị viên cấp quyền.',
+      cancelled: 'Đã hủy đăng nhập.',
+    },
+    form: {
+      addTitle: 'Thêm phương thức',
+      editTitle: 'Sửa {{name}}',
+      addDescription: 'Được dùng ngay sau khi lưu, không cần khởi động lại.',
+      nameHint:
+        'Chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái. Không thể đổi về sau.',
+      enabled: 'Bật',
+      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
+      callbackUrl: 'URL gọi lại',
+      callbackHint: 'Đăng ký địa chỉ này với nhà cung cấp danh tính.',
+      locked: 'Do cấu hình triển khai quy định nên không thể đổi ở đây.',
+      onePerLine: 'Mỗi dòng một mục.',
+      choose: 'Chọn',
+      keepSecret: 'Đã lưu. Để trống để giữ nguyên.',
+      test: 'Kiểm tra kết nối',
+      testPassed: 'Kết nối hoạt động.',
+      testFailed: 'Không thể kiểm tra kết nối. Vui lòng thử lại.',
+      saved: 'Đã lưu {{name}}',
+      saveFailed: 'Không thể lưu phương thức. Vui lòng thử lại.',
+      errors: {
+        required: 'Hãy điền mục này.',
+        name: 'Dùng tối đa 32 chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái.',
+        nameTaken: 'Tên này đã được dùng.',
+      },
+    },
+    restore: {
+      title: 'Khôi phục {{name}}?',
+      description:
+        'Các cài đặt lưu tại đây sẽ bị gỡ và cài đặt triển khai được dùng lại.',
+      action: 'Khôi phục cài đặt triển khai',
+      done: 'Đã khôi phục {{name}}',
+    },
+    identityChange: {
+      title: 'Thay đổi cách nhận diện tài khoản?',
+      description:
+        '{{name}} có {{total}} tài khoản đã liên kết. Sau thay đổi này, nhà cung cấp có thể nhận diện những người này theo cách khác và họ có thể không đăng nhập được nữa.',
+      action: 'Vẫn thay đổi',
+    },
   },
   account: {
     title: 'Tài khoản và bảo mật',

@@ -66,6 +66,7 @@ describe('Mail pages', () => {
       layout: 'fullWidth',
       authz: [MAIL_PAGES.workspace, MAIL_PAGES.team],
       sidebar: {
+        primaryAction: { title: 'workspace.compose' },
         footerItems: [
           { routeId: 'mailTeam' },
           { routeId: 'mailAccounts' },

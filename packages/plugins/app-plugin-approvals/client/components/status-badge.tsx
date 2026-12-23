@@ -36,9 +36,10 @@ export function StatusBadge({
     status === 'read' || status === 'unread'
       ? t(`center.list.${status}`)
       : t(`center.status.${status}`, { defaultValue: status });
-  if (status === 'running' && nodeName) label = `${label}, ${nodeName}`;
-  if (status === 'running' && unassigned)
-    label = `${label}, ${t('center.status.unassigned')}`;
+  if (status === 'running')
+    label = [label, nodeName, unassigned ? t('center.status.unassigned') : null]
+      .filter(Boolean)
+      .join(t('center.flow.separator'));
   return (
     <Badge
       variant='outline'

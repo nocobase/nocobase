@@ -238,10 +238,12 @@ function OperationBody({
                 className='flex items-center gap-2 text-sm'
               >
                 <RadioGroupItem value={option.id} />
-                {option.nodeName},{' '}
-                {option.assignee?.nickname ??
-                  firstAnswer(slots.choiceLabels, option) ??
-                  '—'}
+                {[
+                  option.nodeName,
+                  option.assignee?.nickname ??
+                    firstAnswer(slots.choiceLabels, option) ??
+                    '—',
+                ].join(t('center.flow.separator'))}
               </label>
             ))}
           </RadioGroup>

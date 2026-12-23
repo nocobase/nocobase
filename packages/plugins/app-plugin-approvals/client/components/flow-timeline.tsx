@@ -439,7 +439,7 @@ function activeRow(
           : '',
       ]
         .filter(Boolean)
-        .join(', ')
+        .join(t('center.flow.separator'))
     : '';
   return {
     key: `active-${node.key}`,
@@ -459,7 +459,7 @@ function activeRow(
                 t('center.flow.unassigned')}
             </span>
           ) : null}
-          {unassigned && waitingText ? ', ' : null}
+          {unassigned && waitingText ? t('center.flow.separator') : null}
           {waitingText || null}
         </>
       ) : undefined,

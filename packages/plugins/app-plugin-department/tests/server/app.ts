@@ -116,6 +116,7 @@ export function departmentServer(
     locales: {
       'en-US': () => Promise.resolve({}),
       'zh-CN': () => Promise.resolve({}),
+      'ja-JP': () => Promise.resolve({}),
     },
     serviceProviders: [],
     plugins: defineServerPlugins([

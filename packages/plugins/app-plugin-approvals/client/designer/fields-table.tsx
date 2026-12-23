@@ -149,12 +149,16 @@ export function FieldRow({
           ) : null}
           <span className='break-words text-xs text-muted-foreground md:hidden'>
             {component}
-            {field.nullable === false ? ', ' + t('admin.fields.required') : ''}
+            {field.nullable === false
+              ? t('center.flow.separator') + t('admin.fields.required')
+              : ''}
           </span>
         </div>
         {options?.length ? (
           <p className='break-words text-xs text-muted-foreground'>
-            {t('admin.fields.optionList', { options: options.join(', ') })}
+            {t('admin.fields.optionList', {
+              options: options.join(t('center.people.separator')),
+            })}
           </p>
         ) : null}
       </div>

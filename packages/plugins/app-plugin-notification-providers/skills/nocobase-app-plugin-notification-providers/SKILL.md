@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-notification-providers
-description: 'Configure and use the built-in notification channel types of a NocoBase 3 application: the sms channel (Alibaba Cloud and Tencent Cloud, private credentials, templates, readable error codes, test send, notification rules, one-time code sends, registering another SMS service), and where the email, Feishu and DingTalk channels are configured.'
+description: 'Configure and use the built-in notification channel types of a NocoBase 3 application: the sms channel (Alibaba Cloud and Tencent Cloud, private credentials, templates, readable error codes, test send, notification rules, one-time code sends, registering another SMS service), and where the email, Feishu, DingTalk and WeCom channels are configured.'
 metadata:
   short-description: Configure SMS and the other built-in notification channels
   domain-owner: '@nocobase/app-plugin-notification-providers'
@@ -8,7 +8,7 @@ metadata:
 
 # Notification providers
 
-Use this Skill when an application built on `@nocobase/app-plugin-notification-providers` needs a built-in channel type: `email`, `smtp`, `resend`, `feishu-webhook`, `dingtalk-webhook` or `sms`. How notifications are sent, retried and logged belongs to `nocobase-app-plugin-notification`; read it for `send()`, `notify()` and delivery diagnostics. Do not edit the plugin's source or `dist/`; everything below is done in the application.
+Use this Skill when an application built on `@nocobase/app-plugin-notification-providers` needs a built-in channel type: `email`, `smtp`, `resend`, `feishu-webhook`, `dingtalk-webhook`, `wecom-webhook` or `sms`. How notifications are sent, retried and logged belongs to `nocobase-app-plugin-notification`; read it for `send()`, `notify()` and delivery diagnostics. Do not edit the plugin's source or `dist/`; everything below is done in the application.
 
 Declare the application's `notification` section with `defineMailChannelsConfig` from `@nocobase/app-plugin-notification-providers/config`. It validates the built-in channels at startup and maps the private environment variables (`SMTP_PASSWORD`, `RESEND_API_KEY` and the `SMS_*` variables below) onto the conventional channels `system-email` and `system-sms`.
 

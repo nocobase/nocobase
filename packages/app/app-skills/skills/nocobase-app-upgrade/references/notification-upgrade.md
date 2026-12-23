@@ -44,6 +44,10 @@ Preserve delivery identities during this change. Built-in classes retain histori
 
 `send()` and `sendTransient()` inputs and outputs are unchanged. `send()` still takes `messages` keyed by configured channel name; this upgrade introduces neither an array input nor a `submit()` API. TestAdapter removal itself requires no database migration or deletion of notifications, deliveries, attempts, retry audits or inbox records, including historical test notifications. Review separate package migrations through the [database upgrade workflow](database-upgrades.md).
 
+## WeCom group bots
+
+TARGET delivers through `type: wecom-webhook`, which BASE accepted in the configuration without providing the channel. A WeCom group bot has no signing secret, so the type no longer has a `secret` field. Remove `secret` from every `wecom-webhook` channel, in `config.yml`, in `server/config/notification.ts` (its `env` mapping too) and in the configuration store; `webhookUrl` is the only setting it needs. Then review each such channel before starting TARGET: one that is enabled starts to post to its group. An application that registered a `wecom-webhook` class of its own removes it, since a type can be registered once.
+
 ## Verify the migrated application
 
 After the upgrade Skill's package checks, exercise the affected application behavior. Select checks for the actual consumers and configured transports, and record unavailable scenarios explicitly:

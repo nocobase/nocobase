@@ -19,6 +19,7 @@ export interface ImMessage {
   readonly payloads?: {
     readonly feishu?: object;
     readonly dingtalk?: object;
+    readonly wecom?: object;
   };
 }
 
@@ -144,6 +145,7 @@ declare module '@nocobase/app-plugin-notification' {
       readonly message: ImMessage;
     };
     'dingtalk-webhook': NotificationChannelSchemas['feishu-webhook'];
+    'wecom-webhook': NotificationChannelSchemas['feishu-webhook'];
   }
 }
 

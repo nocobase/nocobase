@@ -16,6 +16,11 @@ it.each([
     'https://oapi.dingtalk.com/robot/send?access_token=test',
     { errcode: 0 },
   ],
+  [
+    'wecom-webhook',
+    'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test',
+    { errcode: 0 },
+  ],
 ] as const)(
   'validates, prepares and sends through the %s class',
   async (type, webhookUrl, response) => {
@@ -24,7 +29,13 @@ it.each([
     const registry = createNotificationRegistry();
     registerBuiltInNotificationProviders(registry);
     const config = {
-      channels: { alerts: { type, webhookUrl, secret: 'test-secret' } },
+      channels: {
+        alerts: {
+          type,
+          webhookUrl,
+          ...(type === 'wecom-webhook' ? {} : { secret: 'test-secret' }),
+        },
+      },
     };
     registry.validate(config);
 
@@ -76,6 +87,7 @@ it('validates built-in class configuration before allocating transports', () => 
     { type: 'resend', apiKey: '', from: 'test@example.com' },
     { type: 'feishu-webhook', webhookUrl: 'https://example.com' },
     { type: 'dingtalk-webhook', webhookUrl: 'https://example.com' },
+    { type: 'wecom-webhook', webhookUrl: 'https://example.com' },
   ])
     expect(() =>
       registry.validate({ channels: { invalid: config } }),

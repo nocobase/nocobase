@@ -92,16 +92,16 @@ const zhCN: AuthenticationResource = {
     status: {
       enabled: '已开启',
       incomplete: '待补全',
+      disabled: '已关闭',
+      error: '未生效',
       notConfigured: '未配置',
     },
     methods: {
       details: '详情',
       howToEnable: '如何开启',
-      addProvider: '添加提供方',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '数据库迁移',
-      noteRedeploy:
-        '开启某种登录方式需要改代码或配置并重新部署；需要新数据表的方式（两步验证、通行密钥）还要做数据库迁移。',
+      noteMigration: '需要新数据表的方式（两步验证、通行密钥）要做数据库迁移。',
       noteUsers:
         '停用用户、重置密码、撤销登录会话，在「用户」列表中该用户所在行的操作菜单里进行。',
       password: {
@@ -308,47 +308,57 @@ const zhCN: AuthenticationResource = {
       '（{{name}} 提供的 OIDC discovery 地址，以 /.well-known/openid-configuration 结尾）',
     sso: {
       intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 单点登录（Better Auth genericOAuth，OIDC）。',
-      add: '在 server/config/auth.ts 的 plugins 里加 better-auth/plugins 的 genericOAuth，保留已有插件；providerId 为 {{id}}，discovery 地址为 {{discovery}}。clientId、clientSecret 从环境变量 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 读取，不要写进代码。浏览器端不需要客户端插件，登录和绑定走 signIn.social 和 linkSocial。',
+        '请在这个 NocoBase 应用里开启 {{name}} 单点登录（auth.authenticators，type: oidc）。',
+      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 oidc，discoveryUrl 为 {{discovery}}，保留已有的条目。',
     },
     application: '应用名为 {{appName}}，访问地址为 {{origin}}。',
     oauth: {
       intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 登录。{{name}} 不是 Better Auth 内置的社交提供方，请用通用 OAuth 插件（genericOAuth，支持 OAuth 2.0 和 OIDC）接入，不要写进只接受内置标识的 socialProviders。',
-      add: '在 server/config/auth.ts 的 plugins 里加上 better-auth/plugins 的 genericOAuth，保留已有插件；providerId 为 {{id}}。如果 {{name}} 提供 OIDC 发现地址，就填 discoveryUrl，不要设置 accountSubject：Better Auth 会从 sub 声明读取账号标识。否则按 {{name}} 的文档填写 authorizationUrl、tokenUrl、userInfoUrl：Better Auth 会从用户信息的 id 字段读取账号标识；只有 {{name}} 把稳定的账号标识放在别的字段（例如 user_id）时，才用 accountSubject 读取该字段，例如 ({ profile }) => String(profile.user_id)。mapProfileToUser 只映射邮箱、姓名、头像等资料。clientId、clientSecret 从环境变量 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 读取，不要写进代码。浏览器端不需要客户端插件：登录和绑定都走 signIn.social 和 linkSocial。',
+        '请在这个 NocoBase 应用里开启 {{name}} 登录。type: social 不支持 {{name}}，请在 auth.authenticators 里用 type: oidc 接入，它也支持填写 OAuth 2.0 提供方的各个端点。',
+      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 oidc，保留已有的条目。如果 {{name}} 提供 OIDC 发现地址，就填 discoveryUrl；否则按 {{name}} 的文档填写 authorizationUrl、tokenUrl、userInfoUrl，这时用户信息必须用 sub 或 id 返回账号标识，并返回邮箱。如果 {{name}} 的接口不是这样，就按 Skill 的 authenticators 参考文档中「Provide a type from the application」一节为它注册认证器类型。',
     },
     social: {
       intro:
-        '请在这个 NocoBase 应用里开启 {{name}} 登录（Better Auth socialProviders.{{id}}）。',
-      add: '在 server/config/auth.ts 的 socialProviders 里加 {{id}}，clientId、clientSecret 从环境变量 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 读取，不要写进代码。',
+        '请在这个 NocoBase 应用里开启 {{name}} 登录（auth.authenticators，type: social）。',
+      add: '在 server/config/auth.ts 的 authenticators 里加 {{id}}，type 为 social，provider 为 {{id}}，保留已有的条目。',
     },
+    custom: {
+      intro:
+        '请在这个 NocoBase 应用里开启 {{name}} 单点登录。{{name}} 的登录接口不符合 OIDC 标准，不能用 type: oidc 接入：请为它注册一个认证器类型，再在 auth.authenticators 里配置。',
+      add: '按 Skill 的 authenticators 参考文档中「Provide a type from the application」一节，在 server/providers/{{id}}-sign-in.ts 里通过 authenticatorTypesToken 注册类型 {{type}}，并把这个 provider 加到 server/providers/index.ts。然后在 server/config/auth.ts 的 authenticators 里加 {{id}}，使用这个类型，保留已有的条目。',
+      feishu:
+        'Client ID 是飞书应用的 App ID，Client Secret 是 App Secret；账号按 union_id 识别。需要邮箱时，在飞书应用里开通权限 contact:user.email:readonly，并在 scopes 里申请它。',
+      dingtalk:
+        'Client ID 和 Client Secret 用钉钉应用的，应用要开通权限 Contact.User.Read；账号按 unionId 识别。如果只允许本组织的人登录，在 scopes 里申请 openid 和 corpid，并拒绝 corpId 不是本组织的 token。',
+      wecom:
+        'Client ID 是企业 ID（CorpID），Client Secret 是应用的 Secret，agentId 是应用的 AgentId；账号按 userid 识别。在企业微信管理后台，把 {{origin}} 的域名设为应用网页授权登录的回调域，并把服务器的出口 IP 加入企业可信 IP。',
+    },
+    credentials:
+      'clientId、clientSecret 在 env 里从环境变量 {{prefix}}_CLIENT_ID、{{prefix}}_CLIENT_SECRET 映射，不要写进代码。',
     firstSignIn: {
-      create:
-        '首次登录：自动创建账号，角色同自助注册（disableSignUp: false）。',
+      create: '首次登录：自动创建账号，角色同自助注册（signUp: create）。',
       existing:
-        '首次登录：只允许已有账号（disableSignUp: true）。先在「用户」里邀请，用户在「账号与安全」里绑定 {{name}} 后才能用它登录。',
+        '首次登录：只允许已有账号（signUp: existing）。先在「用户」里邀请，用户在「账号与安全」里绑定 {{name}} 后才能用它登录。',
     },
     matching:
-      '账号按提供方返回的 issuer + subject 对应，不按邮箱自动合并到已有用户：设置 account.accountLinking.disableImplicitLinking: true。',
+      '认证器按提供方的身份对应账号，不会按邮箱合并到已有用户，所以不用改 account.accountLinking。',
     callback:
       '回调地址是 {{callback}}，确认 app.publicOrigin 设为 {{origin}}。',
     checkProvider:
-      '确认登录页出现「使用 {{name}} 登录」（同时把提供方写进 authentication({ signInButtons })），「账号与安全」能绑定、解绑 {{name}}。',
+      '确认登录页出现「使用 {{name}} 登录」，「账号与安全」能绑定、解绑 {{name}}。两处都会自动列出认证器，不用改 client/plugins.ts；只有登录页还没有调用 useAuthenticatorSignInButtons() 时才需要加上。',
     testsProvider:
       '补上登录流程测试，跑通 lint、typecheck、test、build。不需要数据库迁移。',
     configIntro: '可以从这段配置开始：',
     config: {
-      noImplicitLinking: '不要按邮箱把登录自动关联到已有用户',
-      chooseOne: '两种写法选其一。',
-      discovery:
-        'A. 提供方发布了 OIDC discovery：Better Auth 从 sub 声明读取账号 ID，不要设置 accountSubject。',
-      plainOauth:
-        'B. 普通 OAuth 2.0：Better Auth 从用户信息的 id 字段读取账号 ID。',
-      accountSubject:
-        '仅当提供方的稳定账号 ID 用了别的字段名（如 user_id）时：',
-      profileOnly: '只用于资料字段，账号 ID 不从这里来。',
-      noClientPlugin:
-        '浏览器端不需要客户端插件：登录和绑定走 signIn.social 和 linkSocial。',
+      merge: '合并到已有的 defineAuthConfig()，保留已有的条目',
+      discovery: 'A. 提供方发布了 OIDC discovery。',
+      endpoints:
+        'B. 普通 OAuth 2.0：改用这个条目。用户信息必须返回 sub 或 id，以及 email。',
+      placeholderEmail:
+        'Better Auth 要求有邮箱；以 .invalid 结尾的地址不会收到邮件。',
+      authCode: '钉钉用 authCode 返回授权码，Better Auth 读取的是 code。',
+      corpToken:
+        '不要返回企业的 access token：Better Auth 会把它当成这个人自己的 token 保存。',
     },
     doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
     twoFactor: {
@@ -389,7 +399,7 @@ const zhCN: AuthenticationResource = {
     other: '其他',
     id: '标识',
     idLocked:
-      '这是 Better Auth 为 {{name}} 规定的标识，socialProviders 只接受它。要接入其他提供方，请选「其他」。',
+      '这是 {{name}} 的标识，出现在回调地址里。要接入其他提供方，请选「其他」。',
     idHint: '出现在回调地址里，部署后不要再改，否则已绑定的账号会失效。',
     createApp: '1. 在 {{name}} 创建应用',
     copy: '复制',
@@ -412,6 +422,65 @@ const zhCN: AuthenticationResource = {
     back: '返回',
   },
 
+  authenticatorUi: {
+    listFailed: '无法加载认证器。',
+    loadFailed: '无法加载页面的这个部分。',
+    edit: '编辑',
+    editNamed: '编辑 {{name}}',
+    view: '查看',
+    viewNamed: '查看 {{name}}',
+    close: '关闭',
+    copy: '复制{{name}}',
+    copied: '已复制',
+    copyFailed: '复制失败，请选中文本手动复制。',
+    columns: {
+      name: '名称',
+      type: '类型',
+    },
+    signIn: {
+      failed: '登录失败，请重试。',
+      notLinked:
+        '这个账号还没有绑定用户。请先用其他方式登录，再到「账号与安全」中绑定。',
+      signUpDisabled: '这个账号没有对应的用户，请联系管理员开通。',
+      cancelled: '已取消登录。',
+    },
+    form: {
+      addTitle: '添加认证器',
+      editTitle: '编辑 {{name}}',
+      addDescription: '保存后立即生效，无需重启。',
+      nameHint: '小写字母、数字和连字符，以字母开头。之后不能修改。',
+      enabled: '启用',
+      usernameHint: '关闭后只能用邮箱和密码登录',
+      callbackUrl: '回调地址',
+      callbackHint: '请在身份提供商处登记这个地址。',
+      locked: '由部署配置设定，不能在此修改。',
+      onePerLine: '每行填写一项。',
+      choose: '请选择',
+      keepSecret: '已保存，留空则保持不变。',
+      test: '测试连接',
+      testPassed: '连接正常。',
+      testFailed: '无法测试连接，请重试。',
+      saved: '已保存「{{name}}」',
+      saveFailed: '无法保存认证器，请重试。',
+      errors: {
+        required: '请填写此项。',
+        name: '最多 32 个小写字母、数字和连字符，以字母开头。',
+        nameTaken: '这个名称已被使用。',
+      },
+    },
+    restore: {
+      title: '恢复「{{name}}」？',
+      description: '在此保存的设置会被移除，重新使用部署配置中的设置。',
+      action: '恢复部署配置',
+      done: '已恢复「{{name}}」',
+    },
+    identityChange: {
+      title: '更改账号的识别方式？',
+      description:
+        '{{name}} 有 {{total}} 个已绑定账号。更改后，提供商可能以不同的标识识别这些人，他们可能无法再登录。',
+      action: '仍然更改',
+    },
+  },
   account: {
     title: '账号与安全',
     navigationDescription: '你的登录信息、密码和登录过的设备。',

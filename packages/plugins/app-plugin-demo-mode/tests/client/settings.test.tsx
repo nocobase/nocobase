@@ -225,7 +225,7 @@ describe.each(['default', 'host'] as const)(
       expect(screen.getByText('Asia/Shanghai')).toBeInTheDocument();
       expect(
         screen.getByText(
-          `下次重置：${new Date(view().nextRun!).toLocaleString()}`,
+          `下次重置：${new Date(view().nextRun!).toLocaleString('zh-CN')}`,
         ),
       ).toBeInTheDocument();
     });

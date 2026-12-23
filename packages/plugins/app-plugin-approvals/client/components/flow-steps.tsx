@@ -71,7 +71,7 @@ export function FlowSteps({
   const run = document.run;
   if (!run) return null;
   const join = (parts: readonly (string | null | undefined)[]) =>
-    parts.filter(Boolean).join(', ');
+    parts.filter(Boolean).join(t('center.flow.separator'));
   // A branch nobody named has no name of its own; it is still a step people can see was taken.
   const stepName = (node: { readonly name: string; readonly type: string }) =>
     node.name || (node.type === 'branch' ? t('center.steps.branch') : '');
@@ -125,7 +125,7 @@ export function FlowSteps({
         tone: endedTone(acted) ?? 'active',
         // A vacant seat and seats still being handled can coexist; the step names both.
         caption:
-          [
+          join([
             unassigned
               ? (history?.vacantCaption(node.tasks) ??
                 t('center.flow.unassigned'))
@@ -139,9 +139,7 @@ export function FlowSteps({
                   ).text,
                 })
               : '',
-          ]
-            .filter(Boolean)
-            .join(', ') || t('center.flow.inProgress'),
+          ]) || t('center.flow.inProgress'),
       });
       continue;
     }
@@ -151,7 +149,13 @@ export function FlowSteps({
       tone: endedTone(acted) ?? 'done',
       caption: acted
         ? join([
-            `${history?.signerName(acted) ?? acted.assignee?.nickname ?? t('center.flow.system')} ${label('taskStatus', acted.status)}`,
+            t('center.flow.personStatus', {
+              name:
+                history?.signerName(acted) ??
+                acted.assignee?.nickname ??
+                t('center.flow.system'),
+              status: label('taskStatus', acted.status),
+            }),
             formatTime(acted.actedAt).text,
           ])
         : '',

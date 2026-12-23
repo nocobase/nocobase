@@ -33,6 +33,7 @@ export {
   defineAuthenticatorVariant,
   type AuthenticatorVariantDefinition,
 } from './authenticators/conflicts.js';
+export { isPlaceholderEmail } from './placeholder-email.js';
 export * from './user-administration.js';
 export type {
   DirectoryPerson,

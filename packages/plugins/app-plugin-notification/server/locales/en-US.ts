@@ -50,7 +50,7 @@ const enUS = {
   },
   test: {
     title: 'Test notification',
-    body: 'This is a test from Settings › Notifications for the "{{channel}}" channel.',
+    body: 'This is a test from System settings › Notifications for the "{{channel}}" channel.',
   },
   authorization: {
     section: 'Messages',

@@ -40,7 +40,11 @@ import {
 import { Textarea } from '../../../components/ui/textarea.js';
 import { useSetting } from '../../../hooks/use-access.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
-import { errorText, useNotify } from '../../../hooks/use-notify.js';
+import {
+  errorText,
+  modelFailureText,
+  useNotify,
+} from '../../../hooks/use-notify.js';
 import { useAgentActions } from '../../../lib/action-catalog.js';
 import { AgentActionEditor } from '../agent-action-editor.js';
 import { ChatRolesField, EffortField } from '../agent-fields.js';
@@ -696,7 +700,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
       : {
           ok: false,
           text: t('agents.source.testFailed', {
-            message: result.message ?? '',
+            message: modelFailureText(t, result),
           }),
         }
     : unavailable

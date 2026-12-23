@@ -1,5 +1,22 @@
 # @nocobase/app-host
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update the Koa dependency used by the App Host test suite to 3.3.1 or later.
+- 89c33e2: Avoid retaining completed HTTP requests, close aborted WebSocket upgrades safely, report scheduled transition failures after sweeping healthy records, describe the built-in concurrency backend and reject overflowing relay intervals.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [89c33e2]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-websocket@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

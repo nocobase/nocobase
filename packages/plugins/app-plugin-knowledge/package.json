@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-knowledge",
   "displayName": "Knowledge base",
   "description": "Spaces of versioned Markdown documents with search, proposals and review, and snapshot export.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Knowledge base",
-      "zh-CN": "知识库"
+      "zh-CN": "知识库",
+      "zh-TW": "知識庫",
+      "ja-JP": "ナレッジベース",
+      "ko-KR": "지식 베이스",
+      "ru-RU": "База знаний",
+      "de-DE": "Wissensdatenbank",
+      "es-ES": "Base de conocimientos",
+      "fr-FR": "Base de connaissances",
+      "pt-BR": "Base de conhecimento",
+      "id-ID": "Basis pengetahuan",
+      "vi-VN": "Kho kiến thức"
     },
     "description": {
       "en-US": "Document spaces, search and review",
-      "zh-CN": "文档空间、搜索和审阅"
+      "zh-CN": "文档空间、搜索和审阅",
+      "zh-TW": "文件空間、搜尋和審閱",
+      "ja-JP": "ドキュメントのスペース、検索、レビュー",
+      "ko-KR": "문서 공간, 검색, 검토",
+      "ru-RU": "Пространства документов, поиск и рецензирование",
+      "de-DE": "Dokumentbereiche, Suche und Prüfung",
+      "es-ES": "Espacios de documentos, búsqueda y revisión",
+      "fr-FR": "Espaces de documents, recherche et relecture",
+      "pt-BR": "Espaços de documentos, pesquisa e revisão",
+      "id-ID": "Ruang dokumen, pencarian, dan peninjauan",
+      "vi-VN": "Không gian tài liệu, tìm kiếm và duyệt"
     },
     "appConfig": {
       "namespace": "knowledge",

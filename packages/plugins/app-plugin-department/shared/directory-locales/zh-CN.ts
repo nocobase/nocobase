@@ -1,4 +1,6 @@
-const messages = {
+import type { DirectoryResource } from './en-US.js';
+
+const zhCN: DirectoryResource = {
   Departments: '部门',
   Read: '查看',
   Manage: '管理',
@@ -72,5 +74,5 @@ const messages = {
   loadError: '部门加载失败。',
   below: '包含下级部门',
 };
-const resource: typeof messages = messages;
-export default resource;
+
+export default zhCN;

@@ -2,7 +2,7 @@
 
 ## Configure a candidate
 
-Read `approvals options --json` and look up `actionExtensions`. Each entry supplies a namespaced key, localized labels and the supported node types. Choose an `approve` or `handle` node listed in `nodes`. Preserve its other actions and set the named entry in `actions.extensions` to true. Omitting it or setting it to false disables it. The designer shows the same switches in **Flow design → Settings → What they can do**. A live document keeps the version it started on.
+In the Pro remote CLI, read `approvals options --json` and look up `actionExtensions`. Each entry supplies a namespaced key, localized labels and the supported node types. Choose an `approve` or `handle` node listed in `nodes`. Preserve its other actions and set the named entry in `actions.extensions` to true. Omitting it or setting it to false disables it. The designer shows the same switches in **Flow design → Settings → What they can do**. A live document keeps the version it started on.
 
 ```json
 { "actions": { "extensions": { "example.consult": true } } }

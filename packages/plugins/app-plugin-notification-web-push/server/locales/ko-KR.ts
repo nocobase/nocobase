@@ -12,7 +12,7 @@ const koKR: LocaleResource<typeof enUS> = {
   'summary.proxy': '프록시',
   'settings.title': '브라우저 푸시',
   'issues.placeholderContact':
-    '푸시 연락처가 아직 example.com입니다. {{link}}에서 확인하는 mailto: 주소나 https:// URL로 설정하세요.',
+    '푸시 연락처가 아직 example.com입니다. {{link}}에서 실제로 수신 확인하는 mailto: 주소나 https:// URL로 설정하세요.',
 };
 
 export default koKR;

@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-server",
-  "version": "5.0.0-beta.25",
+  "version": "5.0.0-beta.26",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

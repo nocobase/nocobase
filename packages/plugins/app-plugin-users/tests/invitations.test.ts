@@ -673,7 +673,9 @@ describe('user invitations', () => {
     it("keeps the chosen language, else the inviter's, else the default", async () => {
       const chosen = await invite({ locale: 'ja-JP', inviterLocale: 'en-US' });
       expect(await localeOf(chosen.invitationId)).toBe('ja-JP');
-      expect(mail.at(-1)?.subject).toBe('Ann が Acme に招待しました');
+      expect(mail.at(-1)?.subject).toBe(
+        'Annさんから Acme への招待が届いています',
+      );
       const inviters = await invite({ inviterLocale: 'en-US' });
       expect(await localeOf(inviters.invitationId)).toBe('en-US');
       expect(mail.at(-1)?.subject).toBe('Ann invited you to Acme');
@@ -699,7 +701,9 @@ describe('user invitations', () => {
       await localized.resendInvitation(result.invitationId, {
         inviterLocale: 'en-US',
       });
-      expect(mail.at(-1)?.subject).toBe('Ann が Acme に招待しました');
+      expect(mail.at(-1)?.subject).toBe(
+        'Annさんから Acme への招待が届いています',
+      );
       await database
         .connection()
         .query.updateTable('userInvitations')
