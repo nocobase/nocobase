@@ -19,7 +19,6 @@ import { basename, join, resolve, sep } from 'path';
 import Application from '../application';
 import { createAppProxy, tsxRerunning } from '../helper';
 import { Plugin } from '../plugin';
-import { uploadMiddleware } from './middleware';
 import collectionOptions from './options/collection';
 import resourceOptions from './options/resource';
 import { PluginManagerRepository } from './plugin-manager-repository';
@@ -140,8 +139,6 @@ export class PluginManager {
       namespace: 'core/pm',
       directory: resolve(__dirname, '../migrations'),
     });
-
-    this.app.resourceManager.use(uploadMiddleware, { tag: 'upload', after: 'acl' });
   }
 
   /**
