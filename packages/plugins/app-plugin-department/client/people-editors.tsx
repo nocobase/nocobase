@@ -85,6 +85,13 @@ export function Departments({
     </div>
   );
 }
+/** Departments, with the choice to include the ones below them. */
+export function MembersEditor(
+  props: UserScopeParamsEditorProps<Members>,
+): ReactElement {
+  return <Departments {...props} descendants />;
+}
+
 export function SuperiorEditor({
   value,
   onChange,

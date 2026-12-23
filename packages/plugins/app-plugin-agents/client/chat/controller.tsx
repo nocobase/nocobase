@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- shared controller provider and hooks */
 import type { OnlineAgentResendOptions } from '../../shared/resend.js';
 import type {
   ConversationChanged,

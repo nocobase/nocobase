@@ -9,6 +9,9 @@ import {
 } from '../shared/people.js';
 
 // The types are registered at startup, on every page; their editors load when a picker shows one.
+const MembersEditor = lazy(async () => ({
+  default: (await import('./people-editors.js')).MembersEditor,
+}));
 const Departments = lazy(async () => ({
   default: (await import('./people-editors.js')).Departments,
 }));
@@ -40,7 +43,7 @@ export function addPeople(registry: UserScopeTypeRegistry): () => void {
       defaultParams: () => ({ departmentIds: [], includeDescendants: false }),
       validate: validIds,
       isComplete: (p) => p.departmentIds.length > 0,
-      Editor: (props) => <Departments {...props} descendants />,
+      Editor: MembersEditor,
     }),
     registry.add<Leaders>({
       ...peopleTitle('leaders'),
