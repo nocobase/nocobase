@@ -11,8 +11,8 @@ function: Community approval management
   },
   {
     "key": "approvals.remote-enable",
-    "title": "A publisher selects the version for new requests from the remote CLI",
-    "expected": "After confirmation, approvals get shows the reviewed version as current. A viewer cannot change the version.",
+    "title": "A publisher selects the version for new requests in Approval management",
+    "expected": "After confirmation, approvals get shows the reviewed version as current. Viewers, agents, scoped API keys and service account keys cannot change the version.",
     "permission": true
   },
   {
@@ -151,14 +151,21 @@ function: Community approval management
     "expected": "The confirmation warns that the next startup imports the flow again if its directory remains in Git."
   },
   {
+    "key": "approvals.remote-commands",
+    "title": "A person or agent lists remote approval commands",
+    "permission": true,
+    "expected": "The Community command list offers up to 13 commands according to permissions and omits version activation and submission changes."
+  },
+  {
     "key": "approvals.remote-settings",
-    "title": "A publisher closes submissions after enabling an approval version from the CLI",
-    "expected": "The overview shows submissions closed and a new settings revision. An update using the previous revision cannot overwrite this change."
+    "title": "A publisher closes submissions in Approval management",
+    "permission": true,
+    "expected": "The overview shows submissions closed and a new settings revision. Agents, scoped API keys, service account keys and stale revisions cannot override the change."
   },
   {
     "key": "approvals.preserve-closed",
     "title": "A publisher selects a new version while keeping submissions closed",
-    "expected": "With --no-enable-flow, the selected version becomes current and the closed flow stays closed."
+    "expected": "When the publisher leaves submissions disabled, the selected version becomes current and the closed flow stays closed."
   },
   {
     "key": "approvals.community-api-key",
