@@ -8,7 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FlowEngine, projectLayoutToLegacyRows } from '@nocobase/flow-engine';
+import { EMPTY_COLUMN_UID, FlowEngine, projectLayoutToLegacyRows } from '@nocobase/flow-engine';
 import '../../../../index';
 import { GRID_FLOW_KEY, GRID_STEP } from '../../../base';
 import { FilterFormGridModel } from '../FilterFormGridModel';
@@ -87,6 +87,69 @@ describe('FilterFormGridModel.toggleFormFieldsCollapse', () => {
       first: [['field-1']],
     });
     expect(model.props.rowOrder).toEqual(['first', 'second', 'third']);
+  });
+
+  it.each([1, 2])('skips a placeholder-only row when collapsing to %i field rows', (count) => {
+    // Moving the only field out of a resized row leaves an empty column behind.
+    const layout = {
+      version: 2 as const,
+      rows: [
+        { id: 'empty', cells: [{ id: 'spacer', items: [EMPTY_COLUMN_UID] }], sizes: [24] },
+        {
+          id: 'first',
+          cells: [
+            { id: 'left', items: ['a'] },
+            { id: 'right', items: [EMPTY_COLUMN_UID] },
+          ],
+          sizes: [16, 8],
+        },
+        { id: 'second', cells: [{ id: 'bottom', items: ['b'] }], sizes: [24] },
+      ],
+    };
+    const model = engine.createModel<FilterFormGridModel>({
+      use: 'FilterFormGridModel',
+      props: { layout },
+      subModels: { items: ['a', 'b'].map((uid) => ({ use: 'FlowModel', uid })) },
+    });
+    model.setStepParams(GRID_FLOW_KEY, GRID_STEP, { layout });
+
+    model.toggleFormFieldsCollapse(true, count);
+    expect(model.props.layout.rows).toEqual(layout.rows.slice(1, 1 + count));
+    expect(model.getStepParams(GRID_FLOW_KEY, GRID_STEP).layout).toEqual(layout);
+
+    model.toggleFormFieldsCollapse(false, count);
+    expect(model.props.layout).toEqual(layout);
+  });
+
+  it('ignores placeholders inside nested rows and stacked items when slicing fields', () => {
+    const layout = {
+      version: 2 as const,
+      rows: [
+        {
+          id: 'outer',
+          cells: [
+            {
+              id: 'nested',
+              rows: [
+                { id: 'gap', cells: [{ id: 'spacer', items: [EMPTY_COLUMN_UID] }], sizes: [24] },
+                { id: 'stack', cells: [{ id: 'fields', items: [EMPTY_COLUMN_UID, 'a', 'b'] }], sizes: [24] },
+              ],
+            },
+          ],
+          sizes: [24],
+        },
+      ],
+    };
+    const model = engine.createModel<FilterFormGridModel>({
+      use: 'FilterFormGridModel',
+      props: { layout },
+      subModels: { items: ['a', 'b'].map((uid) => ({ use: 'FlowModel', uid })) },
+    });
+
+    model.toggleFormFieldsCollapse(true, 1);
+    expect(model.props.rows).toEqual({ outer: [['a']] });
+    model.toggleFormFieldsCollapse(false, 1);
+    expect(model.props.layout).toEqual(layout);
   });
 
   it('collapses stacked items inside the same cell by visible field rows', () => {
