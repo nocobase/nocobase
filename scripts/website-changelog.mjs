@@ -69,7 +69,7 @@ export function describeRelease(tag) {
     channel: parsed.channel,
     version,
     date: parsed.date,
-    title: `NocoBase Core · ${version}`,
+    title: `NocoBase · ${version}`,
     id: `${parsed.channel}-${version}`,
   };
 }
