@@ -388,9 +388,9 @@ const centerPtBR: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'O agente não pode editar a versão ativa. Copie, mude de versão ou desative a aprovação.',
     VERSION_FROZEN:
-      'Esta versão está congelada. Copie-a para continuar editando.',
+      'Esta versão já tem solicitações e não pode ser alterada. Altere o fluxo de aprovação no repositório da aplicação e implante a aplicação novamente.',
     rebuildApproval:
-      'Restaure este fluxo de aprovação no repositório e recompile a aplicação antes de ativar esta versão.',
+      'Restaure este fluxo de aprovação no repositório e recompile a aplicação antes de usar esta versão.',
     DEFINITION_INVALID:
       'A validação falhou. Consulte os diagnósticos da versão.',
     formChanged:
@@ -409,7 +409,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     NOT_INITIATOR: 'Somente o solicitante pode realizar esta ação.',
     NOT_ASSIGNEE: 'Esta tarefa não está atribuída a você.',
     PERMISSION_DENIED: 'Você não tem permissão para realizar esta ação.',
-    ENV_MISSING: 'Faltam pessoas designadas. Defina-as antes de ativar.',
+    ENV_MISSING:
+      'Faltam pessoas designadas. Defina-as antes de usar esta versão.',
     CODE_NOT_ALLOWED:
       'Editar o código da interface exige a permissão “Gerenciar fluxos de aprovação”.',
     VERSION_NOT_PENDING:

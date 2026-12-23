@@ -30,7 +30,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   state_roleEmpty: 'Vai trò không có thành viên',
   versionActive: 'Đang dùng',
   versionCurrent: 'Phiên bản hiện tại',
-  versionFrozen: 'Đã khóa',
+  versionFrozen: 'Đã sử dụng',
   versionDraft: 'Bản nháp',
   revision: 'Bản sửa đổi nội bộ {{revision}}',
   tabSettings: 'Cấu hình',

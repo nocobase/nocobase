@@ -21,7 +21,7 @@ const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
     view: '表示',
     actionsOf: 'V{{no}} の操作',
     remove: 'バージョンを削除',
-    deleteCurrent: '削除するには、先に別のバージョンを有効にしてください。',
+    deleteCurrent: '削除するには、先に別のバージョンに切り替えてください。',
   },
 };
 

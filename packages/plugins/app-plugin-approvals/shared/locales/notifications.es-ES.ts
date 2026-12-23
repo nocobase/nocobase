@@ -39,7 +39,7 @@ const notificationsEsES: LocaleResource<typeof notificationsEnUS> = {
       createVersion: 'Crear una versión de aprobación',
       editVersion: 'Editar una versión de aprobación',
       deleteVersion: 'Eliminar una versión de aprobación',
-      activate: 'Activar una versión de aprobación',
+      activate: 'Usar una versión de aprobación',
       rollback: 'Revertir un flujo de aprobación',
       deleteFlow: 'Eliminar un flujo de aprobación',
       settings: 'Cambiar la configuración de un flujo de aprobación',

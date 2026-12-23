@@ -379,9 +379,10 @@ const centerKoKR: LocaleResource<typeof center> = {
     VERSION_NOT_FOUND: '삭제된 버전입니다.',
     VERSION_ACTIVE:
       '에이전트는 사용 중인 버전을 편집할 수 없습니다. 버전을 복사하거나 다른 버전으로 전환하거나 결재 프로세스를 비활성화해 주세요.',
-    VERSION_FROZEN: '동결된 버전입니다. 계속 편집하려면 복사해 주세요.',
+    VERSION_FROZEN:
+      '이미 기안에 사용된 버전이라 변경할 수 없습니다. 애플리케이션 저장소에서 결재 프로세스를 수정한 후 다시 배포해 주세요.',
     rebuildApproval:
-      '이 결재 프로세스를 저장소에 복원하고 애플리케이션을 다시 빌드한 후 이 버전을 활성화해 주세요.',
+      '이 결재 프로세스를 저장소에 복원하고 애플리케이션을 다시 빌드한 후 이 버전을 사용해 주세요.',
     DEFINITION_INVALID:
       '유효성 검사에 실패했습니다. 버전의 진단 결과를 확인해 주세요.',
     formChanged:
@@ -400,7 +401,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     NOT_ASSIGNEE: '이 단계의 담당자가 아닙니다.',
     PERMISSION_DENIED: '이 기능을 사용할 권한이 없습니다.',
     ENV_MISSING:
-      '담당자가 지정되지 않은 단계가 있습니다. 담당자를 지정한 후 활성화해 주세요.',
+      '담당자가 지정되지 않은 단계가 있습니다. 담당자를 지정한 후 이 버전을 사용해 주세요.',
     CODE_NOT_ALLOWED:
       '화면 코드를 편집하려면 “결재 프로세스 관리” 권한이 필요합니다.',
     VERSION_NOT_PENDING:

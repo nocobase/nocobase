@@ -39,7 +39,7 @@ const notificationsViVN: LocaleResource<typeof notificationsEnUS> = {
       createVersion: 'Tạo phiên bản phê duyệt',
       editVersion: 'Sửa phiên bản phê duyệt',
       deleteVersion: 'Xóa phiên bản phê duyệt',
-      activate: 'Bật phiên bản phê duyệt',
+      activate: 'Dùng phiên bản phê duyệt',
       rollback: 'Khôi phục quy trình phê duyệt',
       deleteFlow: 'Xóa quy trình phê duyệt',
       settings: 'Thay đổi cài đặt quy trình phê duyệt',

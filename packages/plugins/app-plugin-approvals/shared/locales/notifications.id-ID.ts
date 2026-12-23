@@ -40,7 +40,7 @@ const notificationsIdID: LocaleResource<typeof notificationsEnUS> = {
       createVersion: 'Buat versi persetujuan',
       editVersion: 'Edit versi persetujuan',
       deleteVersion: 'Hapus versi persetujuan',
-      activate: 'Aktifkan versi persetujuan',
+      activate: 'Gunakan versi persetujuan',
       rollback: 'Kembalikan alur persetujuan',
       deleteFlow: 'Hapus alur persetujuan',
       settings: 'Ubah pengaturan alur persetujuan',

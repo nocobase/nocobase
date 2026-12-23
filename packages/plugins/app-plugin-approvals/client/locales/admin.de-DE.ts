@@ -27,7 +27,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
     failed: 'Die Genehmigungen konnten nicht geladen werden',
     empty: 'Noch keine Genehmigungen',
     emptyHint:
-      'Erstellen Sie eine Genehmigung, legen Sie ihre Felder fest und aktivieren Sie eine Version.',
+      'Erstellen Sie eine Genehmigung und aktivieren Sie sie, um Anträge anzunehmen.',
     approval: 'Genehmigung',
     inFlight: 'In Bearbeitung',
     initiators: 'Startberechtigte',
@@ -36,14 +36,14 @@ const adminDeDE: LocaleResource<typeof admin> = {
     subtitle:
       'Genehmigungsabläufe gestalten, Versionen verwalten und blockierte Anträge klären',
     version: 'Version',
-    unpublishedHint: 'Aktivieren Sie eine Version, um Anträge anzunehmen',
+    unpublishedHint: 'Aktivieren Sie die Genehmigung, um Anträge anzunehmen',
     draftPending_one: '{{count}} Entwurfsversion',
     draftPending_other: '{{count}} Entwurfsversionen',
     publishedSame: 'Erstellt: {{time}}',
     uiBrokenLong:
       'Die benutzerdefinierte Oberfläche konnte nicht geladen werden',
     missingPeopleLong:
-      'In V{{no}} fehlen Personen, daher kann sie nicht aktiviert werden',
+      'In V{{no}} fehlen Personen, daher kann sie nicht verwendet werden',
     noInitiators: 'Niemand kann starten',
     noMatches: 'Keine passende Genehmigung',
     clearFilters: 'Filter löschen',
@@ -376,7 +376,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
     enabledHint:
       'Nach dem Deaktivieren können keine neuen Anträge eingereicht werden; laufende Anträge werden bis zum Abschluss fortgesetzt.',
     enabledNoVersion:
-      'Aktivieren Sie die geprüfte Version, um Anträge anzunehmen.',
+      'Verwenden Sie die geprüfte Version, um Anträge anzunehmen.',
     record: 'Datensatz',
     current: 'Version für neue Anträge',
     versions: 'Versionen',
@@ -444,8 +444,8 @@ const adminDeDE: LocaleResource<typeof admin> = {
       flowProblems_other: '{{count}} Probleme zu beheben',
       initiators: 'Festlegen, wer starten kann',
       initiatorsMissing: 'Noch kann niemand starten',
-      publish: 'Diese Version aktivieren',
-      publishHint: 'Aktivieren Sie diese Version, um Anträge anzunehmen',
+      publish: 'Diese Version verwenden',
+      publishHint: 'Verwenden Sie diese Version, um Anträge anzunehmen',
       go: 'Öffnen',
     },
     deleteConfirm:

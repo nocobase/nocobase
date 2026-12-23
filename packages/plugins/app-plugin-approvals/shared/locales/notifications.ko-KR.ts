@@ -39,7 +39,7 @@ const notificationsKoKR: LocaleResource<typeof notificationsEnUS> = {
       createVersion: '결재 버전 만들기',
       editVersion: '결재 버전 편집',
       deleteVersion: '결재 버전 삭제',
-      activate: '결재 버전 활성화',
+      activate: '결재 버전 사용',
       rollback: '결재 프로세스 롤백',
       deleteFlow: '결재 프로세스 삭제',
       settings: '결재 프로세스 설정 변경',

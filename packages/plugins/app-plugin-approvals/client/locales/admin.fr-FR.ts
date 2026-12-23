@@ -27,7 +27,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     failed: 'Impossible de charger les approbations',
     empty: 'Aucune approbation',
     emptyHint:
-      'Créez une approbation, définissez ses champs et activez une version.',
+      'Créez une approbation et activez-la pour accepter les demandes.',
     approval: 'Approbation',
     inFlight: 'En cours',
     initiators: 'Qui peut la lancer',
@@ -36,14 +36,14 @@ const adminFrFR: LocaleResource<typeof admin> = {
     subtitle:
       'Concevoir les circuits d’approbation, gérer les versions et débloquer les demandes',
     version: 'Version',
-    unpublishedHint: 'Activez une version pour accepter les demandes',
+    unpublishedHint: 'Activez l’approbation pour accepter les demandes',
     draftPending_one: '{{count}} version brouillon',
     draftPending_many: '{{count}} versions brouillon',
     draftPending_other: '{{count}} versions brouillon',
     publishedSame: 'Créée le {{time}}',
     uiBrokenLong: 'Impossible de charger l’interface personnalisée',
     missingPeopleLong:
-      'Il manque des personnes dans V{{no}}, qui ne peut pas être activée',
+      'Il manque des personnes dans V{{no}}, qui ne peut pas être utilisée',
     noInitiators: 'Personne ne peut la lancer',
     noMatches: 'Aucune approbation correspondante',
     clearFilters: 'Effacer les filtres',
@@ -383,7 +383,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
     enabled: 'Activer',
     enabledHint:
       'Une fois l’approbation désactivée, aucune nouvelle demande ne peut être soumise ; les demandes en cours vont jusqu’à leur terme.',
-    enabledNoVersion: 'Activez la version vérifiée pour ouvrir les demandes.',
+    enabledNoVersion: 'Utilisez la version vérifiée pour ouvrir les demandes.',
     record: 'Enregistrement',
     current: 'Version des nouvelles demandes',
     versions: 'Versions',
@@ -460,8 +460,8 @@ const adminFrFR: LocaleResource<typeof admin> = {
       flowProblems_other: '{{count}} problèmes à corriger',
       initiators: 'Définir qui peut la lancer',
       initiatorsMissing: 'Personne ne peut encore la lancer',
-      publish: 'Activer cette version',
-      publishHint: 'Activez cette version pour accepter les demandes',
+      publish: 'Utiliser cette version',
+      publishHint: 'Utilisez cette version pour accepter les demandes',
       go: 'Ouvrir',
     },
     deleteConfirm:

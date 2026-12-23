@@ -299,21 +299,22 @@ const jaJP: LocaleResource<typeof enUS> = {
       users: '特定のユーザー',
       role: 'ロールを持つユーザー',
     },
-    conditions: '条件',
-    conditionLabel: '条件{{position}}：{{title}}',
-    empty: '条件はまだありません。追加して対象者を選んでください。',
-    addCondition: '条件を追加',
+    conditions: '追加したユーザー',
+    conditionLabel: '{{position}}. {{title}}',
+    empty:
+      'ユーザーはまだ選択されていません。特定のユーザーを選ぶか、ロールや部署などで追加できます。',
+    addCondition: 'ユーザーを追加',
     anyCondition:
-      'いずれかの条件に当てはまるユーザーが対象です。複数の条件に当てはまっても1人として数えます。',
+      '以下のユーザーがすべて対象です。重複するユーザーは1人として数えます。',
     reorder: '「{{label}}」を並べ替え',
     remove: '「{{label}}」を外す',
     unknownType:
-      '条件の種類「{{type}}」は、このアプリケーションでは使えません。条件を外すか、この種類を提供するプラグインをインストールしてください。',
+      '選択方法「{{type}}」は、このアプリケーションでは使えません。項目を外すか、この方法を提供するプラグインをインストールしてください。',
     preview: '対象ユーザーを確認',
     previewing: '対象ユーザーを確認中…',
     previewResult: '対象ユーザー',
     previewRefused:
-      '対象を特定できない条件があります。印の付いた条件を修正して、もう一度確認してください。',
+      '対象を特定できない項目があります。印の付いた項目を修正して、もう一度確認してください。',
     resolvedCount_one: '{{count}}人のユーザー',
     resolvedCount_other: '{{count}}人のユーザー',
     andMore_one: 'ほか{{count}}人',
@@ -335,17 +336,17 @@ const jaJP: LocaleResource<typeof enUS> = {
     missingRole: '削除されたロール：{{role}}',
     missingRoleScope: 'ロールの種類「{{scope}}」はすでに存在しません。',
     invalidCondition:
-      '保存されているこの条件の設定は正しくありません。リセットするか、条件を外してください。',
-    resetCondition: '条件をリセット',
+      '保存されているこの項目の設定は正しくありません。リセットするか、項目を外してください。',
+    resetCondition: '項目をリセット',
     errors: {
-      incomplete: 'この条件をすべて入力するか、外してください。',
-      unavailable: 'この条件はここでは使えません。',
-      typeNotFound: 'この種類の条件は、サーバーで使えません。',
+      incomplete: 'この項目をすべて入力するか、外してください。',
+      unavailable: 'この選択方法はここでは使えません。',
+      typeNotFound: 'この選択方法は、サーバーで使えません。',
       subjectRequired:
-        'この条件の対象は作業を開始した人によって決まるため、ここでは確認できません。',
+        'この項目の対象は作業を開始した人によって決まるため、ここでは確認できません。',
       referenceNotFound:
-        'この条件で指定しているもの（ロールなど）が削除されています。条件を修正するか、外してください。',
-      invalidParams: 'この条件には不足または誤りがあります。',
+        'この項目で指定しているもの（ロールなど）が削除されています。項目を修正するか、外してください。',
+      invalidParams: 'この項目には不足または誤りがあります。',
       previewFailed:
         '対象ユーザーを確認できませんでした。もう一度お試しください。',
       previewForbidden:

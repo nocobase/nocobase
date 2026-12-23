@@ -392,9 +392,9 @@ const centerFrFR: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'L’agent ne peut pas modifier la version active. Copiez-la, changez de version ou désactivez l’approbation.',
     VERSION_FROZEN:
-      'Cette version est figée. Copiez-la pour continuer à la modifier.',
+      'Des demandes utilisent déjà cette version : elle ne peut plus être modifiée. Modifiez le circuit d’approbation dans le dépôt de l’application, puis redéployez l’application.',
     rebuildApproval:
-      'Restaurez ce circuit d’approbation dans le dépôt et reconstruisez l’application avant d’activer cette version.',
+      'Restaurez ce circuit d’approbation dans le dépôt et reconstruisez l’application avant d’utiliser cette version.',
     DEFINITION_INVALID:
       'La validation a échoué. Consultez les diagnostics de la version.',
     formChanged:
@@ -415,7 +415,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     PERMISSION_DENIED:
       'Vous n’avez pas l’autorisation d’effectuer cette action.',
     ENV_MISSING:
-      'Il manque des personnes chargées. Désignez-les avant l’activation.',
+      'Il manque des personnes chargées. Désignez-les avant d’utiliser cette version.',
     CODE_NOT_ALLOWED:
       'Modifier le code de l’interface nécessite l’autorisation « Gérer les circuits d’approbation ».',
     VERSION_NOT_PENDING:

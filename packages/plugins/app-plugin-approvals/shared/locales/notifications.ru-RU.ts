@@ -39,7 +39,7 @@ const notificationsRuRU: LocaleResource<typeof notificationsEnUS> = {
       createVersion: 'Создание версии маршрута',
       editVersion: 'Изменение версии маршрута',
       deleteVersion: 'Удаление версии маршрута',
-      activate: 'Включение версии маршрута',
+      activate: 'Выбор используемой версии маршрута',
       rollback: 'Откат маршрута согласования',
       deleteFlow: 'Удаление маршрута согласования',
       settings: 'Изменение настроек маршрута согласования',

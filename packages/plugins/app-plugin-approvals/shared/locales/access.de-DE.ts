@@ -18,7 +18,7 @@ const accessDeDE: LocaleResource<typeof accessEnUS> = {
           manage: {
             title: 'Genehmigungsabläufe verwalten',
             description:
-              'Genehmigungsabläufe anlegen und gestalten, ihren Code schreiben, Tests ausführen, importieren und Versionen aktivieren. Die berechtigte Person oder ein Agent, der für sie handelt, kann Hooks schreiben, die in der Genehmigungstransaktion mit Datenbankrechten auf Systemebene laufen und jede Tabelle außer den Genehmigungstabellen selbst lesen und schreiben können. Das entspricht einem Systemadministrator: Erteilen Sie diese Berechtigung nur Systemadministratoren.',
+              'Genehmigungsabläufe anlegen und gestalten, ihren Code schreiben, Tests ausführen, Versionen importieren und festlegen, welche Version verwendet wird. Die berechtigte Person oder ein Agent, der für sie handelt, kann Hooks schreiben, die in der Genehmigungstransaktion mit Datenbankrechten auf Systemebene laufen und jede Tabelle außer den Genehmigungstabellen selbst lesen und schreiben können. Das entspricht einem Systemadministrator: Erteilen Sie diese Berechtigung nur Systemadministratoren.',
           },
           configure: {
             title: 'Beteiligte konfigurieren',

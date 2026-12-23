@@ -21,7 +21,7 @@ const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
     view: 'Ver',
     actionsOf: 'Ações da V{{no}}',
     remove: 'Excluir versão',
-    deleteCurrent: 'Ative outra versão antes de excluir esta.',
+    deleteCurrent: 'Use outra versão antes de excluir esta.',
   },
 };
 

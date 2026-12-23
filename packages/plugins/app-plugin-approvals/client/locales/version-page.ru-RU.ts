@@ -21,7 +21,7 @@ const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
     view: 'Просмотреть',
     actionsOf: 'Действия с V{{no}}',
     remove: 'Удалить версию',
-    deleteCurrent: 'Прежде чем удалить эту версию, включите другую.',
+    deleteCurrent: 'Прежде чем удалить эту версию, переключитесь на другую.',
   },
 };
 

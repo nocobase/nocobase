@@ -30,7 +30,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   state_roleEmpty: '구성원이 없는 역할',
   versionActive: '사용 중',
   versionCurrent: '현재 버전',
-  versionFrozen: '동결됨',
+  versionFrozen: '사용됨',
   versionDraft: '초안',
   revision: '내부 리비전 {{revision}}',
   tabSettings: '설정',

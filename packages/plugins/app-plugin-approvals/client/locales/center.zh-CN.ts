@@ -361,9 +361,10 @@ const centerZhCN: typeof center = {
     VERSION_NOT_FOUND: '此版本已删除。',
     VERSION_ACTIVE:
       'Agent 无法修改当前生效版本。请选择复制版本、切换版本或停用审批。',
-    VERSION_FROZEN: '此版本已冻结。请复制为新版本后继续编辑。',
+    VERSION_FROZEN:
+      '此版本已发起过审批单，不能修改。请在应用仓库中修改后重新交付。',
     rebuildApproval:
-      '请将此审批流程还原至代码仓库并重新构建应用，然后再启用该版本。',
+      '请将此审批流程还原至代码仓库并重新构建应用，然后再使用此版本。',
     DEFINITION_INVALID: '校验失败，请查看该版本的诊断信息。',
     formChanged:
       '审批表单已更新。刷新后，仍可填写且类型未变的字段将保留已填内容。',
@@ -378,7 +379,7 @@ const centerZhCN: typeof center = {
     NOT_INITIATOR: '仅申请人可执行此操作。',
     NOT_ASSIGNEE: '此任务未分配给你。',
     PERMISSION_DENIED: '你无权执行此操作。',
-    ENV_MISSING: '部分节点缺少处理人，请补充后再启用。',
+    ENV_MISSING: '部分节点缺少处理人，请补充后再使用此版本。',
     CODE_NOT_ALLOWED: '修改界面代码需要「管理审批流程」权限。',
     VERSION_NOT_PENDING: '此版本已处理，请刷新查看最新状态。',
     APPROVAL_DISABLED: '此审批流程已停用。',

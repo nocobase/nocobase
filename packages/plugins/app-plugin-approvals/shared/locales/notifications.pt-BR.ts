@@ -38,7 +38,7 @@ const notificationsPtBR: LocaleResource<typeof notificationsEnUS> = {
       createVersion: 'Criar versão de aprovação',
       editVersion: 'Editar versão de aprovação',
       deleteVersion: 'Excluir versão de aprovação',
-      activate: 'Ativar uma versão de aprovação',
+      activate: 'Usar uma versão de aprovação',
       rollback: 'Reverter um fluxo de aprovação',
       deleteFlow: 'Excluir um fluxo de aprovação',
       settings: 'Alterar as configurações de um fluxo de aprovação',

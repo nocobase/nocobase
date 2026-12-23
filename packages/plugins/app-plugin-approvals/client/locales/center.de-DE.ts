@@ -392,9 +392,9 @@ const centerDeDE: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'Der Agent kann die aktive Version nicht bearbeiten. Kopieren Sie sie, wechseln Sie die Version oder deaktivieren Sie die Genehmigung.',
     VERSION_FROZEN:
-      'Diese Version ist gesperrt. Erstellen Sie eine Kopie, um sie weiter zu bearbeiten.',
+      'Für diese Version gibt es bereits Anträge, daher kann sie nicht mehr geändert werden. Ändern Sie den Genehmigungsablauf im Repository der Anwendung und stellen Sie die Anwendung erneut bereit.',
     rebuildApproval:
-      'Stellen Sie diesen Genehmigungsablauf im Repository wieder her und erstellen Sie die Anwendung neu, bevor Sie diese Version aktivieren.',
+      'Stellen Sie diesen Genehmigungsablauf im Repository wieder her und erstellen Sie die Anwendung neu, bevor Sie diese Version verwenden.',
     DEFINITION_INVALID:
       'Die Prüfung ist fehlgeschlagen. Sehen Sie sich die Diagnose der Version an.',
     formChanged:
@@ -414,7 +414,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     NOT_ASSIGNEE: 'Diese Aufgabe ist Ihnen nicht zugewiesen.',
     PERMISSION_DENIED: 'Sie haben keine Berechtigung für diese Aktion.',
     ENV_MISSING:
-      'Erforderliche Bearbeiter fehlen. Weisen Sie sie vor dem Aktivieren zu.',
+      'Erforderliche Bearbeiter fehlen. Weisen Sie sie zu, bevor Sie diese Version verwenden.',
     CODE_NOT_ALLOWED:
       'Zum Bearbeiten von Oberflächencode ist die Berechtigung „Genehmigungsabläufe verwalten“ erforderlich.',
     VERSION_NOT_PENDING:

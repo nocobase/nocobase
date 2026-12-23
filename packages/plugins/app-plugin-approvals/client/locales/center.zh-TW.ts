@@ -363,9 +363,10 @@ const centerZhTW: LocaleResource<typeof center> = {
     VERSION_NOT_FOUND: '此版本已刪除。',
     VERSION_ACTIVE:
       'Agent 無法編輯使用中的版本。請複製版本、切換版本，或停用此簽核。',
-    VERSION_FROZEN: '此版本已凍結，請複製後再繼續編輯。',
+    VERSION_FROZEN:
+      '此版本已有簽核單使用，無法修改。請在應用程式儲存庫中修改簽核流程，再重新部署應用程式。',
     rebuildApproval:
-      '啟用此版本前，請先將此簽核流程還原到儲存庫，並重新建置應用程式。',
+      '使用此版本前，請先將此簽核流程還原到儲存庫，並重新建置應用程式。',
     DEFINITION_INVALID: '驗證失敗，請檢視此版本的診斷資訊。',
     formChanged:
       '簽核表單已更新。重新整理後，仍可編輯且類型未變的欄位會保留已填內容。',
@@ -380,7 +381,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     NOT_INITIATOR: '只有申請人可以執行此操作。',
     NOT_ASSIGNEE: '此任務並未指派給您。',
     PERMISSION_DENIED: '您沒有執行此操作的權限。',
-    ENV_MISSING: '部分關卡缺少處理人，請指定後再啟用。',
+    ENV_MISSING: '部分關卡缺少處理人，請指定後再使用此版本。',
     CODE_NOT_ALLOWED: '編輯介面程式碼需要「管理簽核流程」權限。',
     VERSION_NOT_PENDING: '此版本已處理過，請重新整理以檢視最新狀態。',
     APPROVAL_DISABLED: '此簽核流程已停用。',

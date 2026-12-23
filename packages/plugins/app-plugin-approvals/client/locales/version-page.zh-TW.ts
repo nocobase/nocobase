@@ -20,7 +20,7 @@ const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
     view: '檢視',
     actionsOf: 'V{{no}} 的操作',
     remove: '刪除版本',
-    deleteCurrent: '請先啟用其他版本，再刪除此版本。',
+    deleteCurrent: '請先使用其他版本，再刪除此版本。',
   },
 };
 

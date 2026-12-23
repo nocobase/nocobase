@@ -38,7 +38,7 @@ const notificationsJaJP: LocaleResource<typeof notificationsEnUS> = {
       createVersion: '承認フローのバージョンを作成',
       editVersion: '承認フローのバージョンを編集',
       deleteVersion: '承認フローのバージョンを削除',
-      activate: '承認フローのバージョンを有効化',
+      activate: '承認フローのバージョンを使用',
       rollback: '承認フローをロールバック',
       deleteFlow: '承認フローを削除',
       settings: '承認フローの設定を変更',

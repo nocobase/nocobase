@@ -25,8 +25,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     search: '名前、キー、説明で検索',
     failed: '承認フローを読み込めませんでした',
     empty: '承認フローはまだありません',
-    emptyHint:
-      '承認フローを作成して項目を定義し、バージョンを有効にしてください。',
+    emptyHint: '承認フローを作成して有効にすると、申請を受け付けられます。',
     approval: '承認フロー',
     inFlight: '進行中',
     initiators: '申請できる人',
@@ -35,12 +34,12 @@ const adminJaJP: LocaleResource<typeof admin> = {
     subtitle:
       '承認フローの設計、バージョンの管理、停滞している申請への対応を行います',
     version: 'バージョン',
-    unpublishedHint: '申請を受け付けるにはバージョンを有効にしてください',
+    unpublishedHint: '申請を受け付けるには承認フローを有効にしてください',
     draftPending_one: '下書きバージョン{{count}}件',
     draftPending_other: '下書きバージョン{{count}}件',
     publishedSame: '作成日時：{{time}}',
     uiBrokenLong: 'カスタム画面を読み込めませんでした',
-    missingPeopleLong: 'V{{no}} は担当者が不足しているため、有効にできません',
+    missingPeopleLong: 'V{{no}} は担当者が不足しているため、使用できません',
     noInitiators: '申請できる人がいません',
     noMatches: '一致する承認フローはありません',
     clearFilters: '絞り込みを解除',
@@ -363,7 +362,7 @@ const adminJaJP: LocaleResource<typeof admin> = {
     enabledHint:
       '無効にすると、新しく申請できなくなります。進行中の申請は最後まで続きます。',
     enabledNoVersion:
-      '申請を受け付けるには、確認済みのバージョンを有効にしてください。',
+      '申請を受け付けるには、確認済みのバージョンを使用してください。',
     record: 'レコード',
     current: '新しい申請で使うバージョン',
     versions: 'バージョン',
@@ -430,8 +429,8 @@ const adminJaJP: LocaleResource<typeof admin> = {
       flowProblems_other: '修正が必要な問題{{count}}件',
       initiators: '申請できる人を設定',
       initiatorsMissing: '申請できる人がまだいません',
-      publish: 'このバージョンを有効にする',
-      publishHint: 'このバージョンを有効にすると、申請を受け付けます',
+      publish: 'このバージョンを使用',
+      publishHint: 'このバージョンを使用すると、申請を受け付けられます',
       go: '設定へ',
     },
     deleteConfirm:

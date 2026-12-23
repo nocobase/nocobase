@@ -380,9 +380,9 @@ const centerViVN: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'Tác nhân không thể sửa phiên bản đang dùng. Hãy sao chép, chuyển phiên bản hoặc tắt phê duyệt.',
     VERSION_FROZEN:
-      'Phiên bản này đã bị khóa. Hãy sao chép để tiếp tục chỉnh sửa.',
+      'Phiên bản này đã có yêu cầu phê duyệt nên không thể thay đổi. Hãy sửa quy trình phê duyệt trong kho mã nguồn của ứng dụng rồi triển khai lại ứng dụng.',
     rebuildApproval:
-      'Khôi phục quy trình phê duyệt này vào kho mã nguồn và xây dựng lại ứng dụng trước khi bật phiên bản này.',
+      'Khôi phục quy trình phê duyệt này vào kho mã nguồn và xây dựng lại ứng dụng trước khi dùng phiên bản này.',
     DEFINITION_INVALID:
       'Kiểm tra không đạt. Hãy xem thông tin chẩn đoán của phiên bản.',
     formChanged:
@@ -401,7 +401,8 @@ const centerViVN: LocaleResource<typeof center> = {
     NOT_INITIATOR: 'Chỉ người đề nghị mới có thể thực hiện thao tác này.',
     NOT_ASSIGNEE: 'Tác vụ này không được giao cho bạn.',
     PERMISSION_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
-    ENV_MISSING: 'Còn thiếu người xử lý bắt buộc. Hãy chỉ định trước khi bật.',
+    ENV_MISSING:
+      'Còn thiếu người xử lý bắt buộc. Hãy chỉ định trước khi dùng phiên bản này.',
     CODE_NOT_ALLOWED:
       'Chỉnh sửa mã giao diện cần quyền “Quản lý quy trình phê duyệt”.',
     VERSION_NOT_PENDING:

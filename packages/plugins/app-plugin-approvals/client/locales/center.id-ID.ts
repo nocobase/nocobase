@@ -385,9 +385,10 @@ const centerIdID: LocaleResource<typeof center> = {
     VERSION_NOT_FOUND: 'Versi ini telah dihapus.',
     VERSION_ACTIVE:
       'Agen tidak dapat mengedit versi yang aktif. Salin versi itu, ganti versi, atau nonaktifkan persetujuan.',
-    VERSION_FROZEN: 'Versi ini dibekukan. Salin untuk melanjutkan pengeditan.',
+    VERSION_FROZEN:
+      'Versi ini sudah digunakan oleh pengajuan dan tidak dapat diubah. Ubah alur persetujuan di repositori aplikasi, lalu deploy ulang aplikasi.',
     rebuildApproval:
-      'Pulihkan alur persetujuan ini ke repositori dan bangun ulang aplikasi sebelum mengaktifkan versi ini.',
+      'Pulihkan alur persetujuan ini ke repositori dan bangun ulang aplikasi sebelum menggunakan versi ini.',
     DEFINITION_INVALID: 'Validasi gagal. Tinjau diagnostik versi.',
     formChanged:
       'Formulir persetujuan telah diperbarui. Setelah dimuat ulang, isian pada bidang yang masih dapat diedit dan jenisnya tidak berubah akan dipertahankan.',
@@ -406,7 +407,7 @@ const centerIdID: LocaleResource<typeof center> = {
     NOT_ASSIGNEE: 'Tugas ini tidak ditetapkan kepada Anda.',
     PERMISSION_DENIED: 'Anda tidak memiliki izin untuk melakukan tindakan ini.',
     ENV_MISSING:
-      'Penanggung jawab yang diperlukan belum ada. Tetapkan sebelum mengaktifkan.',
+      'Penanggung jawab yang diperlukan belum ada. Tetapkan sebelum menggunakan versi ini.',
     CODE_NOT_ALLOWED:
       'Mengedit kode antarmuka memerlukan izin “Kelola alur persetujuan”.',
     VERSION_NOT_PENDING:

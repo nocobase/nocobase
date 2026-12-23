@@ -392,9 +392,9 @@ const centerEsES: LocaleResource<typeof center> = {
     VERSION_ACTIVE:
       'El agente no puede editar la versión activa. Cópiala, cambia de versión o desactiva la aprobación.',
     VERSION_FROZEN:
-      'Esta versión está congelada. Cópiala para seguir editando.',
+      'Esta versión ya tiene solicitudes y no se puede modificar. Modifica el flujo de aprobación en el repositorio de la aplicación y vuelve a desplegar la aplicación.',
     rebuildApproval:
-      'Restaura este flujo de aprobación en el repositorio y vuelve a compilar la aplicación antes de activar esta versión.',
+      'Restaura este flujo de aprobación en el repositorio y vuelve a compilar la aplicación antes de usar esta versión.',
     DEFINITION_INVALID:
       'La validación ha fallado. Revisa el diagnóstico de la versión.',
     formChanged:
@@ -413,7 +413,8 @@ const centerEsES: LocaleResource<typeof center> = {
     NOT_INITIATOR: 'Solo el solicitante puede realizar esta acción.',
     NOT_ASSIGNEE: 'Esta tarea no está asignada a ti.',
     PERMISSION_DENIED: 'No tienes permiso para realizar esta acción.',
-    ENV_MISSING: 'Faltan personas asignadas. Asígnalas antes de activar.',
+    ENV_MISSING:
+      'Faltan personas asignadas. Asígnalas antes de usar esta versión.',
     CODE_NOT_ALLOWED:
       'Editar el código de la interfaz requiere el permiso «Gestionar flujos de aprobación».',
     VERSION_NOT_PENDING:

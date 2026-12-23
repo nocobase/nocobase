@@ -25,8 +25,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     search: 'Cari nama, kunci, atau deskripsi',
     failed: 'Persetujuan tidak dapat dimuat',
     empty: 'Belum ada persetujuan',
-    emptyHint:
-      'Buat persetujuan, tentukan bidangnya, lalu aktifkan sebuah versi.',
+    emptyHint: 'Buat persetujuan, lalu aktifkan untuk menerima pengajuan.',
     approval: 'Persetujuan',
     inFlight: 'Sedang berjalan',
     initiators: 'Yang dapat memulai',
@@ -35,13 +34,13 @@ const adminIdID: LocaleResource<typeof admin> = {
     subtitle:
       'Rancang alur persetujuan, kelola versi, dan tangani persetujuan yang terhambat',
     version: 'Versi',
-    unpublishedHint: 'Aktifkan sebuah versi untuk menerima pengajuan',
+    unpublishedHint: 'Aktifkan persetujuan untuk menerima pengajuan',
     draftPending_one: '{{count}} versi draf',
     draftPending_other: '{{count}} versi draf',
     publishedSame: 'Dibuat {{time}}',
     uiBrokenLong: 'Antarmuka kustom gagal dimuat',
     missingPeopleLong:
-      'Penanggung jawab pada V{{no}} belum lengkap sehingga tidak dapat diaktifkan',
+      'Penanggung jawab pada V{{no}} belum lengkap sehingga tidak dapat digunakan',
     noInitiators: 'Tidak ada yang dapat memulai',
     noMatches: 'Tidak ada persetujuan yang cocok',
     clearFilters: 'Hapus filter',
@@ -366,7 +365,7 @@ const adminIdID: LocaleResource<typeof admin> = {
     enabledHint:
       'Jika dinonaktifkan, pengajuan baru tidak dapat dikirim; pengajuan yang sedang berjalan tetap berlanjut hingga selesai.',
     enabledNoVersion:
-      'Aktifkan versi yang sudah ditinjau untuk membuka pengajuan.',
+      'Gunakan versi yang sudah ditinjau untuk membuka pengajuan.',
     record: 'Catatan',
     current: 'Versi untuk pengajuan baru',
     versions: 'Versi',
@@ -434,8 +433,8 @@ const adminIdID: LocaleResource<typeof admin> = {
       flowProblems_other: '{{count}} masalah perlu diperbaiki',
       initiators: 'Atur siapa yang dapat memulai',
       initiatorsMissing: 'Belum ada yang dapat memulai',
-      publish: 'Aktifkan versi ini',
-      publishHint: 'Aktifkan versi ini untuk menerima pengajuan',
+      publish: 'Gunakan versi ini',
+      publishHint: 'Gunakan versi ini untuk menerima pengajuan',
       go: 'Buka',
     },
     deleteConfirm:

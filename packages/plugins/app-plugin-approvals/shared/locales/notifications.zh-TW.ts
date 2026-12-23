@@ -35,7 +35,7 @@ const notificationsZhTW: LocaleResource<typeof notificationsEnUS> = {
       createVersion: '建立簽核版本',
       editVersion: '編輯簽核版本',
       deleteVersion: '刪除簽核版本',
-      activate: '啟用簽核版本',
+      activate: '使用簽核版本',
       rollback: '回復簽核流程',
       deleteFlow: '刪除簽核流程',
       settings: '變更簽核流程的設定',

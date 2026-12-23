@@ -20,7 +20,7 @@ const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
     view: '보기',
     actionsOf: 'V{{no}} 관리',
     remove: '버전 삭제',
-    deleteCurrent: '이 버전을 삭제하려면 먼저 다른 버전을 활성화하세요.',
+    deleteCurrent: '이 버전을 삭제하려면 먼저 다른 버전으로 전환하세요.',
   },
 };
 

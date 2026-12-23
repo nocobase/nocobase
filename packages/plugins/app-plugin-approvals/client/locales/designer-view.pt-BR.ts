@@ -31,7 +31,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   state_roleEmpty: 'O papel não tem membros',
   versionActive: 'Ativa',
   versionCurrent: 'Versão atual',
-  versionFrozen: 'Congelada',
+  versionFrozen: 'Já usada',
   versionDraft: 'Rascunho',
   revision: 'Revisão interna {{revision}}',
   tabSettings: 'Configurações',
