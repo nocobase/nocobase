@@ -450,6 +450,13 @@ describe('data scopes', () => {
         {
           code: 'INVALID_GRANT',
           message: expect.stringContaining('unregistered resource type ledger'),
+          details: {
+            problem: {
+              code: 'UNREGISTERED_RESOURCE_TYPE',
+              scope: 'scoped.run.records',
+              resourceType: 'ledger',
+            },
+          },
         },
       ],
     });
@@ -599,6 +606,11 @@ describe('composite authorization', () => {
         ],
       },
     ]);
+    authz.resourceTypes.add({
+      type: 'database.collection',
+      actions: ['read', 'update'],
+      recordAccess: true,
+    });
     authz.compositeResources.define(quotes);
     await expect(
       authz.for(alice).authorize({
@@ -611,7 +623,10 @@ describe('composite authorization', () => {
         {
           code: 'INVALID_GRANT',
           message: expect.stringContaining('no longer applies'),
-          details: { source: { plugin: 'test', id: 'set' } },
+          details: {
+            source: { plugin: 'test', id: 'set' },
+            problem: { code: 'UNKNOWN_DATA_SCOPE', scope: 'submit.missing' },
+          },
         },
       ],
     });

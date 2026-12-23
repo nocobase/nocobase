@@ -23,6 +23,7 @@ import type {
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
+import { reasonText } from './decision-reason.js';
 import { useLocalizedText } from './localized-text.js';
 import {
   RULE_KINDS,
@@ -465,7 +466,7 @@ function Verdict({
           <ul className='flex list-disc flex-col gap-1 ps-5 text-muted-foreground'>
             {decision.reasons.map((reason, index) => (
               <li key={`${reason.code}:${String(index)}`}>
-                <code>{reason.code}</code> {reason.message}
+                <code>{reason.code}</code> {reasonText(reason, t)}
               </li>
             ))}
           </ul>

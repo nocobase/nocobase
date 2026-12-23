@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -10,6 +11,7 @@ import {
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
+  cliRoute,
   apiErrorResponses,
   dataResponse,
   describeRoute,
@@ -27,11 +29,13 @@ const authorizationListPermissionSetOptions: AppApiRouteContribution<AppPluginAp
 
       roleGuard('view'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/view' }),
         tags,
         summary: 'List what a Permission Set can grant',
         operationId: 'authorizationListPermissionSetOptions',
         description:
-          'The workspace catalogue: sections, subsections and the grantable resources in each, with the subject types, record access definitions and collections the Permission Set settings page offers. Requires `resource:authorization.roles` `view` and a signed-in session; API keys are refused.',
+          'The workspace catalogue: sections, subsections and the grantable resources in each, with the subject types, record access definitions and collections the Permission Set settings page offers. Requires `resource:authorization.roles` `view`.',
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,

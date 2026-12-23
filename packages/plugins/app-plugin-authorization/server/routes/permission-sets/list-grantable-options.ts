@@ -19,7 +19,7 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
 
-/** Refuses the keys authentication lets through: a person's own that acts as them in full. */
+/** Refuses every API key: an editor of what a key may do is a person's. */
 const refuseApiKey: MiddlewareHandler<AuthorizationEnv> = async (
   context,
   next,

@@ -1342,7 +1342,7 @@ describe('system keys', () => {
     );
   });
 
-  it('opens the permission selectors to a signed-in member, never to a key', async () => {
+  it('opens the permission selectors to a signed-in member, never to a key not given them', async () => {
     keysConfig = { allowSameAsMe: true };
     const issue = async (permissions: typeof readOrders | null) =>
       (
@@ -1357,10 +1357,16 @@ describe('system keys', () => {
     for (const route of authorizationPlugin.routes)
       router.route('/api', await route.createRouter(routeApp));
     router.route('/api', await mountApiKeyRoutes(routeApp));
-    for (const path of [
-      '/api/authorization/permissionSets/grantableOptions',
-      '/api/apiKeys/grantable',
-    ]) {
+    for (const [path, expected] of [
+      [
+        '/api/authorization/permissionSets/grantableOptions',
+        ['API_KEY_SESSION_FORBIDDEN', 'API_KEY_SESSION_FORBIDDEN'],
+      ],
+      [
+        '/api/apiKeys/grantable',
+        ['AUTHORIZATION_DENIED', 'AUTHORIZATION_DENIED'],
+      ],
+    ] as const) {
       const signedIn = await router.request(path, {
         headers: { cookie: memberCookie },
       });
@@ -1374,11 +1380,245 @@ describe('system keys', () => {
         const body = (await refused.json()) as { error: { reason: string } };
         reasons.push(body.error.reason);
       }
-      expect(reasons).toEqual([
-        'SCOPED_KEY_FORBIDDEN',
-        'API_KEY_SESSION_FORBIDDEN',
-      ]);
+      expect(reasons).toEqual(expected);
     }
+  });
+
+  describe('managed by a key', () => {
+    const grant = (id: string, ...actions: string[]) => ({
+      resource: { type: 'resource', id },
+      actions: actions.map((action) => ({ action })),
+    });
+    const withKey = (
+      secret: string,
+      path: string,
+      method = 'GET',
+      body?: unknown,
+    ) =>
+      app.request('/api' + path, {
+        method,
+        headers: { 'x-api-key': secret, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const reasonOf = async (response: Response) => ({
+      status: response.status,
+      reason: ((await response.json()) as { error?: { reason?: string } }).error
+        ?.reason,
+    });
+    const personalKey = async (permissions: unknown) =>
+      keys.create(
+        adminId,
+        { name: 'automation', expiresInDays: 7, permissions },
+        await keys.identityOf(adminId),
+      );
+    const systemKey = (permissions: unknown) =>
+      systemKeys.create(adminId, {
+        name: 'operator',
+        expiresInDays: 7,
+        permissions,
+      });
+
+    it('manages system keys when given apiKeys/manage, never past its own permissions', async () => {
+      keysConfig = { allowSameAsMe: true };
+      const operator = await systemKey({
+        grants: [
+          grant('apiKeys', 'read', 'manage'),
+          { resource: orders, actions: [{ action: 'read' }] },
+        ],
+      });
+      const wider = await systemKey({
+        grants: [{ resource: orders, actions: [{ action: 'update' }] }],
+      });
+      const input = { name: 'minted', expiresInDays: 7 };
+      const created = await withKey(operator.secret, '/systemApiKeys', 'POST', {
+        ...input,
+        permissions: readOrders,
+      });
+      expect(created.status).toBe(201);
+      const minted = (
+        (await created.json()) as { data: { key: { identityId: string } } }
+      ).data.key.identityId;
+      const update = {
+        grants: [{ resource: orders, actions: [{ action: 'update' }] }],
+      };
+      for (const [path, method, body] of [
+        ['/systemApiKeys', 'POST', { ...input, permissions: update }],
+        [
+          `/systemApiKeys/${minted}/permissions`,
+          'PUT',
+          { permissions: update },
+        ],
+        [`/systemApiKeys/${wider.key.identityId}/rotate`, 'POST', undefined],
+      ] as const)
+        expect(
+          await reasonOf(await withKey(operator.secret, path, method, body)),
+        ).toEqual({ status: 403, reason: 'KEY_SCOPE_EXCEEDS_YOURS' });
+      expect(
+        (
+          await withKey(
+            operator.secret,
+            `/systemApiKeys/${minted}/rotate`,
+            'POST',
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (await withKey(operator.secret, `/systemApiKeys/${minted}`, 'DELETE'))
+          .status,
+      ).toBe(204);
+      // Following its person, a key manages system keys as they do.
+      const following = await personalKey(null);
+      expect((await withKey(following.secret, '/systemApiKeys')).status).toBe(
+        200,
+      );
+      expect(
+        (
+          await withKey(following.secret, '/systemApiKeys', 'POST', {
+            ...input,
+            permissions: update,
+          })
+        ).status,
+      ).toBe(201);
+      expect(
+        (
+          await withKey(
+            following.secret,
+            `/systemApiKeys/${wider.key.identityId}/rotate`,
+            'POST',
+          )
+        ).status,
+      ).toBe(200);
+    }, 20_000);
+
+    it('makes personal keys when given personalApiKeys/create, one following the person only from another such key, and none for a service account', async () => {
+      keysConfig = { allowSameAsMe: true };
+      const permissions = {
+        grants: [
+          grant('personalApiKeys', 'create'),
+          { resource: orders, actions: [{ action: 'read' }] },
+        ],
+      };
+      const maker = await personalKey(permissions);
+      const following = await personalKey(null);
+      const input = { name: 'child', expiresInDays: 7 };
+      expect(
+        (
+          await withKey(maker.secret, '/apiKeys', 'POST', {
+            ...input,
+            permissions: readOrders,
+          })
+        ).status,
+      ).toBe(201);
+      expect((await withKey(maker.secret, '/apiKeys')).status).toBe(200);
+      for (const [path, body] of [
+        ['/apiKeys', { ...input, permissions: null }],
+        [
+          '/apiKeys',
+          {
+            ...input,
+            permissions: { grants: [grant('apiKeys', 'manage')] },
+          },
+        ],
+        [`/apiKeys/${following.key.id}/rotate`, undefined],
+      ] as const)
+        expect(
+          await reasonOf(await withKey(maker.secret, path, 'POST', body)),
+        ).toEqual({ status: 403, reason: 'KEY_SCOPE_EXCEEDS_YOURS' });
+      expect(
+        (await withKey(maker.secret, `/apiKeys/${maker.key.id}/rotate`, 'POST'))
+          .status,
+      ).toBe(200);
+      for (const given of [readOrders, null])
+        expect(
+          (
+            await withKey(following.secret, '/apiKeys', 'POST', {
+              ...input,
+              permissions: given,
+            })
+          ).status,
+        ).toBe(201);
+      const service = await systemKey(permissions);
+      expect(
+        await reasonOf(
+          await withKey(service.secret, '/apiKeys', 'POST', {
+            ...input,
+            permissions: readOrders,
+          }),
+        ),
+      ).toEqual({ status: 400, reason: 'PERSON_REQUIRED' });
+    });
+
+    it('answers an agent about its person’s keys only when it was given personalApiKeys/create', async () => {
+      const mine = await personalKey(readOrders);
+      authz.credentials.objectSources.add('orders', {
+        list: () => Promise.resolve([]),
+      });
+      const release = auth.addCredentialResolver((headers) => {
+        const given = headers.get('x-test-agent-actions');
+        return Promise.resolve(
+          given === null
+            ? undefined
+            : {
+                type: 'run',
+                id: 'run-1',
+                userId: adminId,
+                scheme: 'runToken',
+                actions: () => Promise.resolve(new Set(given.split(','))),
+              },
+        );
+      });
+      const asAgent = (path: string, given: string) =>
+        app.request('/api/apiKeys' + path, {
+          headers: { 'x-test-agent-actions': given },
+        });
+      try {
+        for (const path of [
+          `/${mine.key.id}`,
+          `/${mine.key.id}/catalog`,
+          '/grantable',
+          '/objects/orders',
+          '/scopeRecords?resource=orders&action=read&scope=order',
+        ]) {
+          const allowed = await asAgent(
+            path,
+            'personalApiKeys/create,orders/read',
+          );
+          expect({ path, status: allowed.status }).toEqual({
+            path,
+            status: 200,
+          });
+          // The person may; the agent was not given it.
+          expect(await reasonOf(await asAgent(path, 'orders/read'))).toEqual({
+            status: 403,
+            reason: 'API_KEY_SESSION_FORBIDDEN',
+          });
+        }
+      } finally {
+        release();
+      }
+    });
+
+    it('bounds a credential another plugin issued by the actions it was given', async () => {
+      const own = await keys.identityOf(adminId);
+      await expect(
+        keys.issuedIdentity(own, { id: 'run' }),
+      ).rejects.toMatchObject({ code: 'KEY_SCOPE_EXCEEDS_YOURS' });
+      const bounded = await keys.issuedIdentity(own, {
+        id: 'run',
+        // An entry that names no resource, or no action of one, gives nothing and breaks nothing.
+        actions: () =>
+          Promise.resolve(new Set(['apiKeys/read', 'malformed', '/read', ''])),
+      });
+      expect(bounded.keyScope?.permissions).toEqual([
+        { resource: { type: 'resource', id: 'apiKeys' }, actions: ['read'] },
+      ]);
+      await expect(
+        keys.checkPermissions({ grants: [grant('apiKeys', 'read')] }, bounded),
+      ).resolves.toBeDefined();
+      await expect(
+        keys.checkPermissions(readOrders, bounded),
+      ).rejects.toMatchObject({ code: 'KEY_SCOPE_EXCEEDS_YOURS' });
+    });
   });
 
   it('applies the rules to keys made or rotated afterwards', async () => {

@@ -33,6 +33,7 @@ import {
 import {
   act,
   fireEvent,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -105,6 +106,7 @@ import MailWorkspacePage from '../../client/pages/mail-workspace-page.js';
 import MailTeamPage from '../../client/pages/mail-team-page.js';
 import { mailRoutes } from '../../client/routes.js';
 import MailRouteSidebar from '../../client/components/mail-route-sidebar.js';
+import { useMailComposeAction } from '../../client/hooks/use-mail-compose-action.js';
 import { MailWorkspaceProvider } from '../../client/components/mail-workspace-provider.js';
 import { MAIL_ROUTE_ID } from '../../client/hooks/use-mail-workspace.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../../client/components/mail-navigation-icon.js';
@@ -465,6 +467,94 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ),
     );
     expect(closeMobile).toHaveBeenCalled();
+  });
+
+  it('leaves Compose to the shell that draws the sidebar action, which opens the shared composer', async () => {
+    const { result } = renderHook(() => useMailComposeAction());
+    // Outside the Mail pages, and for people who may not use Mail, there is nothing to offer.
+    expect(result.current).toBeUndefined();
+
+    function Shell(): ReactElement {
+      const action = useMailComposeAction();
+      return (
+        <>
+          {action ? (
+            <button
+              disabled={action.disabled}
+              onClick={action.onSelect}
+              type='button'
+            >
+              Shell compose
+            </button>
+          ) : null}
+          <MailRouteSidebar
+            closeMobile={() => undefined}
+            collapsed={false}
+            primaryActionShown
+            routeId={MAIL_ROUTE_ID}
+          />
+        </>
+      );
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Shell />
+      </MailWorkspaceProvider>,
+      '/mailboxes/team',
+    );
+    const compose = await screen.findByRole('button', {
+      name: 'Shell compose',
+    });
+    await waitFor(() => expect(compose).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Starred' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Compose' })).toBeNull();
+    await user.click(compose);
+    expect(
+      await screen.findByRole('dialog', { name: 'New message' }),
+    ).toBeVisible();
+    // One composer at a time.
+    expect(compose).toBeDisabled();
+  });
+
+  it('offers no Compose without a connected account', async () => {
+    mail.listAccounts.mockResolvedValue([]);
+    const seen = vi.fn();
+    function Probe(): null {
+      seen(useMailComposeAction());
+      return null;
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Probe />
+      </MailWorkspaceProvider>,
+      '/mailboxes',
+    );
+    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(seen.mock.calls.every(([action]) => action === undefined)).toBe(
+      true,
+    );
+  });
+
+  it('marks each row with its account only among several accounts', async () => {
+    const [account] = await mail.listAccounts();
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [ACCOUNT_MARK_MESSAGE] }),
+    );
+    const marks = () =>
+      document.querySelectorAll('[data-slot=mail-message-row-account]');
+    const single = await renderPage(<MailWorkspacePage />);
+    expect(await screen.findByText('Quarterly plan')).toBeVisible();
+    expect(marks()).toHaveLength(0);
+    await single.unmount();
+
+    mail.listAccounts.mockResolvedValue([
+      account,
+      { ...account, id: 'account-2', address: 'sales@example.com' },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    expect(await screen.findByText('Quarterly plan')).toBeVisible();
+    await waitFor(() => expect(marks()).toHaveLength(1));
   });
 
   it('loads the shared navigation only on the Mail pages', async () => {
@@ -5017,6 +5107,24 @@ async function renderPage(
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
   useCan: () => ({ can: true }),
 }));
+
+const ACCOUNT_MARK_MESSAGE = {
+  id: 'message-plan',
+  accountId: 'account-1',
+  providerMessageId: 'provider-plan',
+  folderIds: ['INBOX'],
+  labelIds: [],
+  from: { address: 'ada@example.com', name: 'Ada' },
+  to: [{ address: 'user@example.com' }],
+  cc: [],
+  subject: 'Quarterly plan',
+  snippet: 'The plan',
+  receivedAt: '2026-09-06T00:00:00.000Z',
+  read: true,
+  starred: false,
+  draft: false,
+  hasAttachments: false,
+};
 
 const DEMO_TEMPLATE = {
   id: 'template-demo',

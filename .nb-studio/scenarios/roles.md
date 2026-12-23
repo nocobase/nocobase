@@ -113,7 +113,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, and checking a high-risk operation for a Same as me key follows the roles and data rules of its holder; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {
@@ -180,7 +180,7 @@ function: Roles and permission inspection
   {
     "key": "roles.blocked-requirement-visible",
     "title": "An administrator turns on an operation far down the list whose View is off",
-    "expected": "After scrolling System settings down to Restriction Rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+    "expected": "After scrolling System settings down to Restriction rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
   },
   {
     "key": "roles.checkbox-states",
@@ -213,7 +213,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-flat-list",
     "title": "An administrator finds a System settings permission where the settings menu puts it",
-    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default Data Scope, Sharing Rules and Restriction Rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default access, Sharing rules and Restriction rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",
@@ -252,8 +252,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.keys-refused",
-    "title": "Role administration refuses API keys",
-    "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
+    "title": "Role administration through an API key needs the role action",
+    "expected": "A request to the role administration API made with an API key succeeds only for a key given that role action, whose holder also has it. A Same as me key of an administrator who may change roles succeeds, as their signed-in session does; a key without the action is refused and changes nothing.",
     "permission": true
   },
   {

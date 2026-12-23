@@ -284,7 +284,10 @@ export interface ApprovalViewSchemas {
 
 export { registerTypeScript } from './code/typescript.js';
 
+import { ApprovalNodeTypes } from './node-types.js';
+export * from './node-types.js';
 export class ApprovalExtensionRegistry {
+  public readonly nodeTypes: ApprovalNodeTypes = new ApprovalNodeTypes();
   public readonly reservedHookCollections: Set<string> = new Set();
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.

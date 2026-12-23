@@ -55,7 +55,7 @@ const viVN: TableViewsResource = {
       tabs: {
         columns: 'Cột',
         sort: 'Sắp xếp',
-        filters: 'Bộ lọc mặc định',
+        filters: 'Bộ lọc',
         display: 'Hiển thị',
       },
       show: 'Hiện {{name}}',
@@ -93,6 +93,7 @@ const viVN: TableViewsResource = {
       },
       pageSize: 'Số hàng mỗi trang',
       reset: 'Khôi phục mặc định',
+      close: 'Đóng',
       cancel: 'Hủy',
       setEveryoneDefault: 'Đặt làm mặc định cho mọi người',
       publishTitle: 'Đặt cài đặt này làm mặc định cho mọi người?',

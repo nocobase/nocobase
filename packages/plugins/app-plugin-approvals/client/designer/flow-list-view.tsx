@@ -20,8 +20,8 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
 import { recipientSummary, settlementLabel } from '../lib/flow-describe.js';
-import { useApprovalSlots } from '../extensions/slots.js';
-import { useScopeTitle } from '../hooks/use-flow-describers.js';
+import type { FlowDescriber } from '../extensions/slots.js';
+import { useFlowDescribers } from '../hooks/use-flow-describers.js';
 import { TypeChip } from '../components/flow-diagram/node-visuals.js';
 import type { FlowRoleMembers } from '../components/flow-diagram/flow-diagram.js';
 import type { ApprovalProblem } from '../../shared/definition.js';
@@ -44,13 +44,14 @@ function PeopleSummary({
   step,
   state,
   roleTitle,
+  describers,
 }: {
   step: PeopleStep;
   state: PeopleState;
   roleTitle: (key: string) => string;
+  describers: readonly FlowDescriber[];
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const scopeTitle = useScopeTitle();
   if (step.allUsers)
     return <span className='text-xs'>{t('admin.start.allUsers')}</span>;
   const people = step.users ? step.people : [];
@@ -58,13 +59,19 @@ function PeopleSummary({
   const custom =
     step.scope
       ?.filter((condition) => !['role', 'users'].includes(condition.type))
-      .map((condition) => scopeTitle(condition.type) ?? condition.type) ?? [];
+      .map(
+        ({ type, params }) =>
+          describers.reduce<string | undefined>(
+            (found, { scopeLabel }) => found ?? scopeLabel?.(type, params),
+            undefined,
+          ) ?? type,
+      ) ?? [];
   const summary = [
     ...(step.roles.length || people.length || relative || !custom.length
       ? [recipientSummary(t, step.roles, people, relative)]
       : []),
     ...custom,
-  ].join(', ');
+  ].join(t('center.people.separator'));
   const detail = [
     ...step.roles.filter(Boolean).map(roleTitle),
     ...people.map((person) => person.nickname),
@@ -98,6 +105,8 @@ export interface FlowListViewProps {
   readonly onSelect: (key: string | undefined) => void;
   readonly roleTitle: (key: string) => string;
   readonly roleMembers?: (key: string) => FlowRoleMembers | undefined;
+  /** The titles of the form's fields, for people read from the form. */
+  readonly fieldTitle?: ((name: string) => string) | undefined;
   readonly problems?: ReadonlyMap<string, readonly ApprovalProblem[]>;
   /** Whether a step has its own page, marked beside its name. */
   readonly customPage?: (key: string) => boolean;
@@ -119,13 +128,14 @@ export function FlowListView({
   onSelect,
   roleTitle,
   roleMembers,
+  fieldTitle,
   problems,
   customPage,
   events,
   actions,
 }: FlowListViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers(fieldTitle);
   const mobile = useIsMobile();
   const members = useCallback(
     (key: string) => roleMembers?.(key),
@@ -344,6 +354,7 @@ export function FlowListView({
                           step={step}
                           state={state}
                           roleTitle={roleTitle}
+                          describers={flowDescribers}
                         />
                       </span>
                       <span className='text-xs'>

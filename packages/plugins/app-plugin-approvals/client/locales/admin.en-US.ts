@@ -41,6 +41,7 @@ const admin = {
       role: 'Role “{{role}}”',
       specific: 'Chosen: {{names}}',
       applicant: 'Applicant',
+      subject: 'the applicant',
       andMore_one: '{{names}} and {{count}} more',
       andMore_other: '{{names}} and {{count}} more',
       separator: ', ',
@@ -124,7 +125,7 @@ const admin = {
     state_roleEmpty: 'Role is empty',
     versionActive: 'Active',
     versionCurrent: 'Current version',
-    versionFrozen: 'Frozen',
+    versionFrozen: 'Used',
     versionDraft: 'Draft',
     revision: 'Internal revision {{revision}}',
     tabSettings: 'Settings',
@@ -195,7 +196,7 @@ const admin = {
       view: 'View',
       actionsOf: 'Actions of V{{no}}',
       remove: 'Delete version',
-      deleteCurrent: 'Enable another version before deleting this one.',
+      deleteCurrent: 'Use another version before deleting this one.',
     },
   },
   events: {
@@ -204,6 +205,11 @@ const admin = {
   status: {
     enabled: 'Enabled',
     disabled: 'Disabled',
+  },
+  home: {
+    denied: 'You cannot view anything here yet',
+    deniedHint:
+      'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
   },
   list: {
     open: 'Open',
@@ -214,7 +220,7 @@ const admin = {
     search: 'Search by name, key or description',
     failed: 'The approvals could not be loaded',
     empty: 'No approvals yet',
-    emptyHint: 'Create an approval, define its fields and enable a version.',
+    emptyHint: 'Create an approval and enable it to accept submissions.',
     approval: 'Approval',
     inFlight: 'In progress',
     initiators: 'Who can start it',
@@ -223,12 +229,12 @@ const admin = {
     subtitle:
       'Design approval flows, manage versions, and resolve blocked approvals',
     version: 'Version',
-    unpublishedHint: 'Enable a version to accept submissions',
+    unpublishedHint: 'Enable the approval to accept submissions',
     draftPending_one: '{{count}} draft version',
     draftPending_other: '{{count}} draft versions',
     publishedSame: 'Created {{time}}',
     uiBrokenLong: 'The custom interface failed to load',
-    missingPeopleLong: 'V{{no}} misses people and cannot be enabled',
+    missingPeopleLong: 'V{{no}} misses people and cannot be used',
     noInitiators: 'Nobody can start it',
     noMatches: 'No approval matches',
     clearFilters: 'Clear filters',
@@ -551,7 +557,7 @@ const admin = {
     enabled: 'Enabled',
     enabledHint:
       'When disabled, no new requests can be submitted; approvals in progress will continue to completion.',
-    enabledNoVersion: 'Enable the reviewed version to open submissions.',
+    enabledNoVersion: 'Use the reviewed version to open submissions.',
     record: 'Record',
     current: 'New approvals use',
     versions: 'Versions',
@@ -619,8 +625,8 @@ const admin = {
       flowProblems_other: '{{count}} problems to fix',
       initiators: 'Set who can start it',
       initiatorsMissing: 'Nobody can start it yet',
-      publish: 'Enable this version',
-      publishHint: 'Enable this version to accept submissions',
+      publish: 'Use this version',
+      publishHint: 'Use this version to accept submissions',
       go: 'Go',
     },
     deleteConfirm:

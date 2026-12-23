@@ -1,5 +1,6 @@
 import { loggingToken } from '@nocobase/app-server/logging';
 import * as templates from '../../server/notifications/application-templates.js';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 // The approval center's routes in a running application: who may start, read and handle a document, what each
 // identity sees, and how errors answer (docs/approval/spec/api.md sections 2–8).
@@ -13,6 +14,7 @@ import { driveManagerToken } from '@nocobase/app-server/drive';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiDocsToken,
+  deriveAllCliCommands,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
@@ -45,6 +47,7 @@ import {
 } from '@nocobase/app-plugin-notification/server';
 
 import {
+  approvalExtensionsToken,
   approvalDefinitionsServiceToken,
   approvalViewsToken,
 } from '../../server/tokens.js';
@@ -822,6 +825,30 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
     { nodeKey: 'lead', assignees: [expect.objectContaining({ id: lead.id })] },
   ]);
 
+  // Only a server plugin may grant exemptions. Draft ids must fit the database column.
+  expect(
+    (
+      await get(
+        staff.session,
+        '/approvalFlows/leave/startForm?draftId=9223372036854775808',
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await outsider.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          values: { reason: 'Trip', days: 2 },
+          submit: true,
+          requestId: requestId(),
+          skipEnabled: true,
+          skipInitiator: true,
+        }),
+      )
+    ).status,
+  ).toBe(400);
   // A required start field is missing.
   const missing = await staff.session.fetch(
     '/approvalFlows/leave/documents',
@@ -1245,13 +1272,85 @@ test('documents.manage: an approval manager terminates and takes administrator a
     status: 'terminated',
     actions: { terminate: false },
   });
-  const events = await data<{ action: string }[]>(
-    await get(manager.session, `${path}/events`),
-  );
-  expect(events).toContainEqual(
-    expect.objectContaining({ action: 'terminate' }),
-  );
   expect((await terminate(manager.session)).status).toBe(400);
+
+  // An agent the manager gave the permission terminates another one, and an agent an extension bounds a third: the
+  // history tells them from the person.
+  const other = await start();
+  const third = await start();
+  app.container.resolve(approvalExtensionsToken).requestScope = async (auth) =>
+    (auth as { credential?: { id: string } } | undefined)?.credential?.id ===
+    'extension'
+      ? new Set([
+          'approvalFlows.documents/view',
+          'approvalFlows.documents/manage',
+        ])
+      : undefined;
+  const given: Record<string, readonly string[]> = {
+    'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
+    'run-view': ['approvalFlows.documents/view'],
+    'run-manage': ['approvalFlows.documents/manage'],
+    extension: [],
+  };
+  const release = app.container
+    .resolve(authenticationToken)
+    .addCredentialResolver(async (headers) =>
+      headers.has('x-test-agent')
+        ? {
+            type: 'run',
+            id: headers.get('x-test-agent')!,
+            userId: manager.id,
+            scheme: 'runToken',
+            actions: async () => new Set(given[headers.get('x-test-agent')!]),
+          }
+        : undefined,
+    );
+  try {
+    for (const [id, agent] of [
+      [other.id, 'run-1'],
+      [third.id, 'extension'],
+    ]) {
+      const init = request({ requestId: requestId(), reason: 'Out of date' });
+      await data(
+        await testApp.request(`/approvalFlows/documents/${id}/terminate`, {
+          ...init,
+          headers: { ...init.headers, 'x-test-agent': agent },
+        }),
+      );
+    }
+    // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
+    const people = (agent: string) =>
+      testApp.request('/approvalFlows/people?q=stafftest', {
+        headers: { 'x-test-agent': agent },
+      });
+    expect(await data(await people('run-1'))).toEqual([
+      expect.objectContaining({ id: staff.id, username: 'stafftest' }),
+    ]);
+    for (const agent of ['run-view', 'run-manage'])
+      expect((await people(agent)).status).toBe(403);
+  } finally {
+    release();
+  }
+  for (const [id, viaAgent] of [
+    [document.id, false],
+    [other.id, true],
+    [third.id, true],
+  ] as const) {
+    const events = await data<{ id: string; action: string }[]>(
+      await get(manager.session, `/approvalFlows/documents/${id}/events`),
+    );
+    const terminated = events.filter((event) => event.action === 'terminate');
+    expect(terminated).toEqual([
+      expect.objectContaining({
+        actor: expect.objectContaining({ id: manager.id }),
+        viaAgent,
+      }),
+    ]);
+    const stored = await connection(app)
+      .repository<{ automated: unknown }>(COLLECTIONS.events)
+      .findOne({ filter: { id: terminated[0]!.id } });
+    expect(Boolean(stored?.automated)).toBe(viaAgent);
+  }
 });
 
 test('ui.todo.list: list summaries keep only what the list may see, with titles; people search is for participants', async ({
@@ -1468,14 +1567,88 @@ test('every approval center route is declared in the API document', async ({
     document.paths?.['/api/approvalFlows/documents/{id}/terminate']?.post,
   ).toMatchObject({
     operationId: 'approvalFlowsTerminateDocument',
-    'x-cli': { identities: ['person'] },
+    security: expect.arrayContaining([{ runToken: [] }]),
+    'x-cli': {
+      action: 'approvalFlows.documents/manage',
+      requiresAll: ['approvalFlows.documents/view'],
+    },
   });
-  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
-    'runToken',
+  // What a person does in their own name takes no business action, so no agent can be given it.
+  for (const operation of [
+    document.paths?.['/api/approvalFlows/tasks/{taskId}/approve']?.post,
+    document.paths?.['/api/approvalFlows/documents/{id}/executeAction']?.post,
+    document.paths?.['/api/approvalFlows/{key}/documents']?.post,
+  ]) {
+    expect(operation).toMatchObject({
+      'x-cli': { hidden: true, identities: ['person'] },
+    });
+    expect(JSON.stringify(operation?.security)).not.toContain('runToken');
+  }
+  expect(
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/enable']
+      ?.post,
+  ).toMatchObject({ operationId: 'approvalFlowsEnableVersion' });
+  for (const name of [
+    'ListRoles',
+    'ListNoticeTemplates',
+    'ListFunctions',
+    'ListFields',
+    'GetSettings',
+    'ListInitiators',
+  ]) {
+    const operation = paths
+      .flatMap(([, item]) => Object.values(item ?? {}))
+      .find((op) => op?.operationId === 'approvalFlows' + name);
+    expect(operation).toMatchObject({
+      'x-cli': { hidden: true, action: 'approvalFlows.flows/view' },
+    });
+  }
+  const commands = deriveAllCliCommands(document).filter((command) =>
+    command.path.includes('/approvalFlows'),
   );
-  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
-    'approvals list',
-  );
+  expect(commands).toHaveLength(15);
+  expect(
+    commands
+      .filter(({ confirm }) => confirm)
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual([
+    'approvals:delete',
+    'approvals:documents:terminate',
+    'approvals:versions:delete',
+    'approvals:versions:enable',
+  ]);
+  expect(
+    commands.find(({ id }) => id === 'approvals:versions:env:set'),
+  ).toMatchObject({ body: { file: 'file' } });
+  expect(
+    Object.fromEntries(commands.map((command) => [command.id, command.action])),
+  ).toMatchInlineSnapshot(`
+    {
+      "approvals:delete": "approvalFlows.flows/delete",
+      "approvals:deliveries:list": "approvalFlows.flows/view",
+      "approvals:documents:events:list": "approvalFlows.documents/view",
+      "approvals:documents:get": "approvalFlows.documents/view",
+      "approvals:documents:list": "approvalFlows.documents/view",
+      "approvals:documents:terminate": "approvalFlows.documents/manage",
+      "approvals:get": "approvalFlows.flows/view",
+      "approvals:list": "approvalFlows.flows/view",
+      "approvals:people:list": undefined,
+      "approvals:settings:update": "approvalFlows.flows/manage",
+      "approvals:versions:delete": "approvalFlows.flows/delete",
+      "approvals:versions:enable": "approvalFlows.flows/manage",
+      "approvals:versions:env:set": "approvalFlows.flows/configure",
+      "approvals:versions:get": "approvalFlows.flows/view",
+      "approvals:versions:list": "approvalFlows.flows/view",
+    }
+  `);
+  expect(
+    commands.find((command) => command.id === 'approvals:people:list')
+      ?.requiresAny,
+  ).toEqual([
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
     /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,

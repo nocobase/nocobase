@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Diagram alur',
     zoom: 'Zoom',
@@ -13,16 +15,16 @@ const flowView: (typeof admin)['flowView'] = {
     ccTo: 'Dikirim ke',
     approvers: 'Penyetuju',
     handlers: 'Penangan',
-    end: 'Selesai',
+    end: 'Akhir',
     emptyBranch: 'Tidak ada yang perlu dilakukan di cabang ini',
     priority: 'Prioritas {{n}}',
-    fallback: 'Cabang default',
+    fallback: 'Cabang bawaan',
     fallbackSummary: 'Tidak ada kondisi lain yang cocok',
   },
   nodeTypes: {
     start: 'Mulai',
-    approve: 'Setujui',
-    handle: 'Tangani',
+    approve: 'Persetujuan',
+    handle: 'Penanganan',
     branch: 'Kondisi',
     cc: 'Tembusan',
   },
@@ -37,6 +39,7 @@ const flowView: (typeof admin)['flowView'] = {
     role: 'Peran “{{role}}”',
     specific: 'Dipilih: {{names}}',
     applicant: 'Pemohon',
+    subject: 'pemohon',
     andMore_one: '{{names}} dan {{count}} lainnya',
     andMore_other: '{{names}} dan {{count}} lainnya',
     separator: ', ',
@@ -44,7 +47,7 @@ const flowView: (typeof admin)['flowView'] = {
   modes: {
     any: 'Salah satu',
     all: 'Semua orang',
-    seq: 'Bulat, berurutan',
+    seq: 'Semua setuju, berurutan',
   },
   tags: {
     draft: 'Draf diizinkan',
@@ -58,7 +61,7 @@ const flowView: (typeof admin)['flowView'] = {
     noSteps: 'Tidak ada langkah',
   },
   fields: {
-    empty: 'Versi ini tidak memiliki kolom formulir.',
+    empty: 'Versi ini tidak memiliki bidang formulir.',
   },
   notifications: {
     title: 'Notifikasi',
@@ -78,7 +81,7 @@ const flowView: (typeof admin)['flowView'] = {
     },
     eventRecipients: {
       todo: 'Penanggung jawab langkah',
-      cc: 'Orang yang ditembuskan',
+      cc: 'Penerima tembusan',
       approved: 'Pemohon',
       rejected: 'Pemohon',
       returned: 'Pemohon',
@@ -86,7 +89,7 @@ const flowView: (typeof admin)['flowView'] = {
     channelNames: {
       'in-app': 'Pesan dalam aplikasi',
       email: 'Email',
-      'web-push': 'Web push',
+      'web-push': 'Push web',
     },
   },
 };

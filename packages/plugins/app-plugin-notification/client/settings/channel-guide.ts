@@ -60,6 +60,17 @@ notification:
     fields:
       'notification.channels · type: dingtalk-webhook · webhookUrl (secret, https://oapi.dingtalk.com) · secret (signing secret, required when the robot uses signing)',
   },
+  'wecom-webhook': {
+    yaml: `notification:
+  channels:
+    team-wecom:
+      type: wecom-webhook
+      # Map it from the deployment environment in server/config:
+      # webhookUrl ← WECOM_WEBHOOK_URL
+      #   https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…`,
+    fields:
+      'notification.channels · type: wecom-webhook · webhookUrl (secret, https://qyapi.weixin.qq.com)',
+  },
   sms: {
     yaml: `notification:
   channels:

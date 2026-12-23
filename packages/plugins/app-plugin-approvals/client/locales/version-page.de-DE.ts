@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const versionPage: (typeof admin)['versionPage'] = {
+const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
   tabs: {
     flow: 'Ablauf',
   },
@@ -20,7 +22,7 @@ const versionPage: (typeof admin)['versionPage'] = {
     actionsOf: 'Aktionen für V{{no}}',
     remove: 'Version löschen',
     deleteCurrent:
-      'Aktivieren Sie eine andere Version, bevor Sie diese löschen.',
+      'Verwenden Sie eine andere Version, bevor Sie diese löschen.',
   },
 };
 

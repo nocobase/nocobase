@@ -2,6 +2,7 @@
 // version listing, copy, activate, rollback, enable switch, initiators, and deliveries.
 import { randomUUID } from 'node:crypto';
 
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
@@ -11,7 +12,12 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
-import { approvalDefinitionsServiceToken } from '../../server/tokens.js';
+import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import { z } from 'zod';
+import {
+  approvalExtensionsToken,
+  approvalDefinitionsServiceToken,
+} from '../../server/tokens.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
 
@@ -190,6 +196,99 @@ test('approval key "documents" coexists with the list while fixed route segments
   expect(await list.json()).toMatchObject({ data: [], meta: { total: 0 } });
 });
 
+test('re-enabling a used flow skips built-in validation but checks for missing plugin steps', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const reviewer = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .repository('user')
+    .findOne({ filter: { username: DEFAULT_ADMIN_CREDENTIALS.username } });
+  const removeDepartment = app.container
+    .resolve(userScopeServiceToken)
+    .register({
+      key: 'department',
+      title: 'Department',
+      params: z.strictObject({ name: z.string() }),
+      resolve: async () => [String(reviewer!.id)],
+    });
+  const types = app.container.resolve(approvalExtensionsToken).nodeTypes;
+  types.set('external', {
+    type: 'external',
+    schema: { type: 'string' },
+    outcomes: ['ok'],
+    compile: (value) => value,
+    async enter() {
+      return { kind: 'wait' };
+    },
+  });
+  for (const key of ['builtin', 'extended']) {
+    const nodes = [
+      {
+        key: 'fin',
+        type: 'approve',
+        assignee:
+          key === 'builtin'
+            ? { type: 'department', params: { name: 'Finance' } }
+            : { type: 'applicant' },
+      },
+    ];
+    const pkg = buildPackage(key, key, {
+      'flow.json': json({
+        start: { allUsers: true },
+        nodes:
+          key === 'builtin'
+            ? nodes
+            : [{ key: 'verify', type: 'external', config: 'test' }, ...nodes],
+      }),
+    });
+    await app.container
+      .resolve(approvalDefinitionsServiceToken)
+      .importPackage(pkg, { activate: false });
+    const url = '/approvalFlows/' + key;
+    const version = await data(
+      await admin.fetch(
+        url + '/versions/1/enable',
+        request({ revision: 0, enableFlow: true }),
+      ),
+    );
+    await data(
+      await admin.fetch(
+        url + '/documents',
+        request({
+          versionId: version.id,
+          revision: 0,
+          values: { reason: 'Trip' },
+          submit: true,
+          requestId: randomUUID(),
+        }),
+      ),
+      201,
+    );
+    const settings = (enabled: boolean, revision: number) =>
+      admin.fetch(
+        url + '/settings',
+        request({ enabled, revision }, { method: 'PATCH' }),
+      );
+    const stopped = await data(await settings(false, 1));
+    if (key === 'builtin') {
+      removeDepartment();
+      expect(await data(await settings(true, stopped.revision))).toMatchObject({
+        enabled: true,
+      });
+    } else {
+      types.delete('external');
+      await failure(
+        await settings(true, stopped.revision),
+        400,
+        'DEFINITION_INVALID',
+      );
+    }
+  }
+});
+
 test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({
   app,
   testApp,
@@ -227,7 +326,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     data(await get(admin, `${url}/versions/${no}`));
   const activate = async (no: number, enableFlow?: boolean) =>
     publisher.session.fetch(
-      `${url}/versions/${no}/activate`,
+      `${url}/versions/${no}/enable`,
       request({
         revision: (await versionOf(no)).revision,
         enableFlow,
@@ -249,6 +348,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'NO_CURRENT_VERSION',
   );
   expect(await data(await get(admin, `${url}/overview`))).toMatchObject({
+    settingsRevision: 0,
     currentVersion: { no: 1, state: 'pendingActivation' },
     enabled: false,
   });
@@ -282,7 +382,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
   expect(
     (
       await configurer.session.fetch(
-        url + '/versions/1/activate',
+        url + '/versions/1/enable',
         request({ revision: 0 }),
       )
     ).status,
@@ -296,6 +396,22 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     revision: 0,
   });
   const original = await data(await activate(1));
+  const overview = await data(await get(admin, url + '/overview'));
+  expect(overview).toMatchObject({
+    settingsRevision: 1,
+    currentVersion: { revision: 0 },
+  });
+  await failure(
+    await admin.fetch(
+      url + '/settings',
+      request(
+        { enabled: false, revision: overview.currentVersion.revision },
+        { method: 'PATCH' },
+      ),
+    ),
+    409,
+    'SETTINGS_CHANGED',
+  );
   expect(
     (
       await configurer.session.fetch(
@@ -454,7 +570,11 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
         await admin.fetch(
           url + '/settings',
           request(
-            { enabled: false, revision: 1, currentVersionId: nextVersion.id },
+            {
+              enabled: false,
+              revision: overview.settingsRevision,
+              currentVersionId: nextVersion.id,
+            },
             { method: 'PATCH' },
           ),
         ),
@@ -469,6 +589,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'APPROVAL_DISABLED',
   );
   const stoppedOverview = {
+    settingsRevision: 2,
     enabled: false,
     currentVersion: { no: 2, current: true },
     otherVersions: [
@@ -527,4 +648,128 @@ test('deliveries route enforces authentication and flows/view permission', async
   const deliveries = '/approvalFlows/hidden/deliveries';
   expect((await testApp.request(deliveries)).status).toBe(401);
   await failure(await get(staff.session, deliveries), 403, 'PERMISSION_DENIED');
+});
+
+test('an agent works with approvals by the actions it was given and its person holds', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, publisher, staff } = await setUp(app, testApp);
+  await role(admin, 'deleters', [flows(['view', 'delete'])]);
+  const deleter = await person(admin, testApp, 'mgmtdeleter', 'deleters');
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  for (const key of ['purchase', 'travel'])
+    await definitions.importPackage(buildPackage(key, key));
+
+  // The credential the agents plugin issues: `actions()` answers what the agent was given that its person holds.
+  const holdings = new Map([
+    [publisher.id, ['approvalFlows.flows/view', 'approvalFlows.flows/manage']],
+    [deleter.id, ['approvalFlows.flows/view', 'approvalFlows.flows/delete']],
+    [staff.id, []],
+  ]);
+  const release = app.container
+    .resolve(authenticationToken)
+    .addCredentialResolver(async (headers) => {
+      const userId = headers.get('x-test-agent-for');
+      if (!userId) return undefined;
+      const given = headers.get('x-test-agent-actions');
+      return {
+        type: 'run',
+        id: 'run-1',
+        userId,
+        scheme: 'runToken',
+        ...(given === null
+          ? {}
+          : {
+              actions: async () =>
+                new Set(
+                  given
+                    .split(',')
+                    .filter((key) => holdings.get(userId)?.includes(key)),
+                ),
+            }),
+      };
+    });
+  const agent = (
+    userId: string,
+    given: readonly string[] | undefined,
+    path: string,
+    method = 'GET',
+    body?: unknown,
+  ) =>
+    testApp.request(path, {
+      ...request(body, { method }),
+      headers: {
+        ...request(body).headers,
+        'x-test-agent-for': userId,
+        ...(given ? { 'x-test-agent-actions': given.join(',') } : {}),
+      },
+    });
+  const view = 'approvalFlows.flows/view';
+  const remove = 'approvalFlows.flows/delete';
+  const manage = 'approvalFlows.flows/manage';
+  try {
+    // Reading alone, which is what an agent that follows its person keeps of these, never deletes.
+    expect(
+      (await agent(deleter.id, [view], '/approvalFlows/purchase/overview'))
+        .status,
+    ).toBe(200);
+    await failure(
+      await agent(deleter.id, [view], '/approvalFlows/purchase', 'DELETE'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    // The agent was given the action and its person does not hold it.
+    for (const person of [publisher.id, staff.id])
+      await failure(
+        await agent(
+          person,
+          [view, remove],
+          '/approvalFlows/purchase',
+          'DELETE',
+        ),
+        403,
+        'PERMISSION_DENIED',
+      );
+    // A credential that does not say what it was given has nothing.
+    await failure(
+      await agent(deleter.id, undefined, '/approvalFlows/purchase/overview'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    // Nobody gives an agent what a person does in their own name, nor lets it reach that through a listing.
+    await failure(
+      await agent(staff.id, [view], '/approvalFlows?startable=true'),
+      403,
+      'PERMISSION_DENIED',
+    );
+    expect(
+      (await agent(deleter.id, [view, remove], '/approvalFlows/tasks')).status,
+    ).toBe(403);
+
+    // Both hold it.
+    expect(
+      (
+        await agent(
+          deleter.id,
+          [view, remove],
+          '/approvalFlows/purchase',
+          'DELETE',
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      await data(
+        await agent(
+          publisher.id,
+          [view, manage],
+          '/approvalFlows/travel/versions/1/enable',
+          'POST',
+          { revision: 0 },
+        ),
+      ),
+    ).toMatchObject({ no: 1, current: true });
+  } finally {
+    release();
+  }
 });

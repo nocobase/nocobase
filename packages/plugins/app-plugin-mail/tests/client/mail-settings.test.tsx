@@ -17,6 +17,7 @@ import {
 } from '@nocobase/app-plugin-mail/client/mail-settings';
 import { mailProviderNotes } from '../../client/features/settings/model.js';
 import {
+  choosePreset,
   providerFormErrors,
   providerFormValues,
   updateProviderInput,
@@ -367,6 +368,82 @@ describe('[UI] Mail settings page', () => {
       sentFolder: null,
     });
     expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['its own key and no title', [], undefined, { name: 'qq-mail' }],
+    ['the typed name', [], 'Support', { name: 'qq-mail', title: 'Support' }],
+    [
+      'a numbered key and name while the preset is in use',
+      [provider({ name: 'qq-mail' })],
+      undefined,
+      { name: 'qq-mail-2', title: 'QQ Mail 2' },
+    ],
+    [
+      'a numbered key while another Provider is called like the key',
+      [provider({ name: 'other', title: 'QQ-mail' })],
+      undefined,
+      { name: 'qq-mail-2', title: 'QQ Mail' },
+    ],
+  ])('saves a preset under %s', async (_, providers, typed, expected) => {
+    const user = userEvent.setup();
+    manage(providers);
+    mail.createSettingsProvider.mockResolvedValue({
+      ...provider({ name: 'qq-mail' }),
+      ...applied,
+    });
+    await render();
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Add Provider' }))[0]!,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Add Provider' });
+    const note = within(dialog).getByRole('note');
+    expect(note).toHaveTextContent('Outlook.com');
+    expect(note).toHaveTextContent('Microsoft 365 (OAuth)');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Preset' }));
+    expect(
+      (await screen.findAllByRole('option')).map((item) => item.textContent),
+    ).toEqual([
+      'Gmail (IMAP)',
+      'Yahoo Mail',
+      'iCloud Mail',
+      'Zoho Mail',
+      'Fastmail',
+      'Tencent Exmail',
+      'Alibaba Mail',
+      'QQ Mail',
+      'Custom',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'QQ Mail' }));
+    expect(note).toHaveTextContent('authorization code');
+    expect(note).not.toHaveTextContent('Outlook.com');
+    if (typed) {
+      const name = within(dialog).getByRole('textbox', { name: /^Name/ });
+      await user.clear(name);
+      await user.type(name, typed);
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mail.createSettingsProvider).toHaveBeenCalledWith({
+        revision: '7',
+        type: 'imap-smtp',
+        ...expected,
+        imap: {
+          host: 'imap.qq.com',
+          port: 993,
+          secure: true,
+          rejectUnauthorized: true,
+        },
+        smtp: {
+          host: 'smtp.qq.com',
+          port: 465,
+          secure: true,
+          rejectUnauthorized: true,
+        },
+        sentCopyMode: 'server',
+        sentFolder: null,
+      }),
+    );
   });
 
   it('keeps the saved secret when a Provider is edited without typing a new one', async () => {
@@ -1275,8 +1352,42 @@ describe('Provider notes and dates', () => {
     [{ name: 'google', type: 'gmail' }, 'Gmail · google'],
     [{ name: 'gmail', type: 'gmail', title: '公司邮箱' }, 'Gmail · 公司邮箱'],
     [{ name: 'gmail-2', type: 'gmail', title: 'Gmail 2' }, 'Gmail 2'],
+    [{ name: 'qq-mail', type: 'imap-smtp' }, 'Gmail · QQ 邮箱'],
+    [{ name: 'qq-mail', type: 'imap-smtp', title: 'Sales' }, 'Gmail · Sales'],
+    // Another type's Provider may happen to have a preset's key.
+    [{ name: 'qq-mail', type: 'gmail' }, 'Gmail · qq-mail'],
   ])('names a Provider by its type and name', (item, label) => {
-    expect(mailProviderLabel(item, 'Gmail')).toBe(label);
+    const t = (key: string) =>
+      key === 'pages.settings.providerPresets.qq-mail' ? 'QQ 邮箱' : key;
+    expect(mailProviderLabel(item, 'Gmail', t)).toBe(label);
+  });
+
+  it('starts from a preset, and clears what it filled in unless it was changed', () => {
+    const custom = providerFormValues(
+      undefined,
+      [{ type: 'imap-smtp', label: 'IMAP / SMTP' }],
+      () => '',
+      (key) => key,
+    );
+    const choose = (values: typeof custom, preset: string) => ({
+      ...values,
+      ...choosePreset(values, preset),
+    });
+    const icloud = choose(custom, 'icloud-mail');
+    expect(icloud).toMatchObject({
+      imap: { host: 'imap.mail.me.com', port: '993', security: 'tls' },
+      smtp: { host: 'smtp.mail.me.com', port: '587', security: 'starttls' },
+      sentCopyMode: 'client',
+    });
+    expect(choose(icloud, 'custom')).toEqual(custom);
+
+    const zoho = choose(icloud, 'zoho-mail');
+    expect(zoho).toMatchObject({
+      smtp: { host: 'smtp.zoho.com', port: '465', security: 'tls' },
+      sentCopyMode: 'server',
+    });
+    const europe = { ...zoho, imap: { ...zoho.imap, host: 'imap.zoho.eu' } };
+    expect(choose(europe, 'custom')).toEqual({ ...europe, preset: 'custom' });
   });
 
   it('flags only problems as needing attention', () => {
@@ -1363,7 +1474,15 @@ describe('Settings forms', () => {
     changes: Partial<ReturnType<typeof providerFormValues>>,
   ) =>
     providerFormErrors(
-      { ...providerFormValues(saved, types, () => ''), ...changes },
+      {
+        ...providerFormValues(
+          saved,
+          types,
+          () => '',
+          (key) => key,
+        ),
+        ...changes,
+      },
       { provider: saved, names: [] },
     );
 
@@ -1420,7 +1539,12 @@ describe('Settings forms', () => {
         secrets: {},
       },
     });
-    const initial = providerFormValues(saved, [], () => '');
+    const initial = providerFormValues(
+      saved,
+      [],
+      () => '',
+      (key) => key,
+    );
     expect(
       updateProviderInput(
         { ...initial, sentCopyMode: 'server' },

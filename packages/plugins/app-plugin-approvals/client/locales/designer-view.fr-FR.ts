@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Erreurs',
   listFilterAll: 'Toutes ({{count}})',
   listFilterMissing: 'Personnes manquantes ({{count}})',
@@ -29,7 +31,7 @@ const designerView: (typeof admin)['designerView'] = {
   state_roleEmpty: 'Le rôle n’a aucun membre',
   versionActive: 'Active',
   versionCurrent: 'Version actuelle',
-  versionFrozen: 'Figée',
+  versionFrozen: 'Déjà utilisée',
   versionDraft: 'Brouillon',
   revision: 'Révision interne {{revision}}',
   tabSettings: 'Réglages',
@@ -39,10 +41,10 @@ const designerView: (typeof admin)['designerView'] = {
   graph: 'Diagramme',
   list: 'Liste des étapes',
   listHint:
-    'Voir ensemble les personnes et les droits sur les champs de chaque étape',
+    'Voir ensemble les personnes et les autorisations des champs de chaque étape',
   counts: '{{handling}} étapes de traitement, {{branches}} conditions',
   systemSteps:
-    'Renvoyée au demandeur, une approbation passe à « Réviser » et repart du début une fois soumise à nouveau ; refusée, elle se termine. Les étapes système ont leurs propres droits sur les champs.',
+    'Renvoyée au demandeur, une demande passe à « Réviser » et repart du début une fois soumise à nouveau ; refusée, elle se termine immédiatement. Les étapes système ont leurs propres autorisations des champs.',
   settings: {
     rules: 'Règles de l’approbation entière',
     withdraw: 'Retrait',
@@ -50,18 +52,19 @@ const designerView: (typeof admin)['designerView'] = {
     withdraw_beforeEnd: 'Avant la fin du circuit',
     withdraw_never: 'Non autorisé',
     onEmpty: 'Quand personne n’est trouvé',
-    onEmpty_fail: 'Échec',
+    onEmpty_fail: 'Arrêter et signaler une erreur de configuration',
     onEmpty_admin: 'Un administrateur choisit',
     onEmpty_autoApprove: 'Approuver automatiquement',
-    onApplicant: 'Quand le responsable est le demandeur',
+    onApplicant: 'Quand la personne chargée est le demandeur',
     onApplicant_normal: 'Traiter normalement',
     onApplicant_autoApprove: 'Approuver automatiquement',
     mode: 'Mode d’approbation',
     handlingMode: 'Mode de traitement',
-    method_any: 'Une seule personne',
-    method_all: 'Tout le monde',
-    methodHint_any: 'La première réponse décide',
-    methodHint_all: 'Tout le monde répond ; un refus y met fin',
+    method_any: 'Une personne',
+    method_all: 'Tous',
+    methodHint_any: 'La première réponse détermine le résultat',
+    methodHint_all:
+      'Tous doivent répondre ; un seul refus met fin à la demande',
     actions: 'Ce qu’ils peuvent faire',
     reject: 'Autoriser le refus',
     rejectHint: 'Une approbation refusée se termine.',
@@ -77,9 +80,9 @@ const designerView: (typeof admin)['designerView'] = {
     ccTo: 'Envoyer à',
     ccApplicant: 'Mettre aussi le demandeur en copie',
     ccHint:
-      'Les copies partent quand l’approbation atteint cette étape : en fin de circuit, une fois approuvée ; entre deux étapes, dès que les étapes précédentes sont terminées, même si l’approbation est refusée ensuite. Les destinataires trouvent l’approbation sous « Envoyées en copie », peuvent la consulter et la commenter, et n’ont rien à traiter : ils n’influent pas sur le résultat.',
+      'Les copies partent quand la demande atteint cette étape : en fin de circuit, seulement après l’approbation ; en cours de circuit, dès que les étapes précédentes sont terminées, même si la demande est refusée ensuite. Les destinataires peuvent la consulter et la commenter sous « En copie », sans influer sur le résultat.',
     fallbackHint:
-      'Les conditions sont testées par priorité ; la branche par défaut s’applique quand aucune ne correspond. Une branche peut n’avoir aucune étape.',
+      'Les conditions sont testées par priorité ; la branche par défaut s’applique quand aucune ne correspond. Une branche peut n’avoir aucune étape.',
   },
 };
 

@@ -273,6 +273,7 @@ export async function openScratch(options: {
       database,
       compiler: new FlowCompiler(),
       usesScope: scopeLookup(options.extensions),
+      nodeTypes: options.extensions?.[0]?.runtime.nodeTypes,
       lock: (_name, work) => work(),
       checkContext: () =>
         Promise.resolve({
@@ -454,6 +455,7 @@ export async function openModelScratch(options: {
           env,
         },
         usesScope,
+        options.extensions?.[0]?.runtime.nodeTypes,
       );
   }
   const directory: ApprovalPeopleDirectory = {

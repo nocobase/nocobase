@@ -46,16 +46,16 @@ pnpm nocobase config set auth.authenticators.device.enabled=false --target store
 pnpm nocobase config check
 ```
 
-Creating an entry in the store writes the whole object, with `config set --json-value 'auth.authenticators.<name>={"type":"social",…}'`; afterwards its fields are written one by one. A name is up to 32 lowercase letters, digits and hyphens, starts with a letter, and is not `credential`. A `clientSecret` is declared secret, so it is masked when read and is never sent to the browser; no part of `authenticators` may be listed in `public`.
+Creating an entry in the store writes the whole object, with `config set --json-value 'auth.authenticators.<name>={"type":"social",…}'`; afterwards its fields are written one by one. A name is up to 32 lowercase letters, digits and hyphens, starts with a letter, and is not `credential`. A name such as `corp-token` does not make the entry a secret: only its secret fields are masked. A `clientSecret` is declared secret, so it is masked when read and is never sent to the browser; no part of `authenticators` may be listed in `public`.
 
-| `type`                 | Several entries              | Fields                                                                                                                                                                         |
-| ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `username`             | no                           | `displayUsername` (`false`)                                                                                                                                                    |
-| `device-authorization` | no                           | `verificationUri` (`/device`, below the application's base path), `expiresIn` (`10m`), `interval` (`5s`), `clientIds` (`[nocobase-cli]`)                                       |
-| `bearer`               | no                           | none                                                                                                                                                                           |
-| `social`               | yes, one for each `provider` | `provider` (github, google, microsoft, apple, gitlab, discord, slack, wechat or line), `clientId`, `clientSecret`, `tenantId` (microsoft), `signUp`                            |
-| `oidc`                 | yes                          | `discoveryUrl`, or `authorizationUrl` and `tokenUrl`, with an optional `userInfoUrl`; `clientId`, `clientSecret`, `scopes` (`openid profile email`), `pkce` (`true`), `signUp` |
-| `api-key`              | no                           | none; provided by `@nocobase/app-plugin-api-keys`                                                                                                                              |
+| `type`                 | Several entries              | Fields                                                                                                                                                                                                      |
+| ---------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`             | no                           | `displayUsername` (`false`), in the deployment only, since it needs a column                                                                                                                                |
+| `device-authorization` | no                           | `verificationUri` (`/device`, below the application's base path), `expiresIn` (`10m`), `interval` (`5s`), `clientIds` (`[nocobase-cli]`)                                                                    |
+| `bearer`               | no                           | none                                                                                                                                                                                                        |
+| `social`               | yes, one for each `provider` | `provider` (github, google, microsoft, apple, gitlab, discord, slack, wechat or line), `clientId`, `clientSecret`, `tenantId` (microsoft), `signUp`                                                         |
+| `oidc`                 | yes                          | `discoveryUrl`, or `authorizationUrl` and `tokenUrl`, with an optional `userInfoUrl`; `clientId`, `clientSecret`, `label` (the button's name), `scopes` (`openid profile email`), `pkce` (`true`), `signUp` |
+| `api-key`              | no                           | none; provided by `@nocobase/app-plugin-api-keys`                                                                                                                                                           |
 
 `signUp: create`, the default, creates a user for an unknown account; `signUp: existing` refuses it.
 
@@ -74,7 +74,27 @@ An authenticator changes no database. `device-authorization` needs the applicati
 
 Each registered type adds its own Better Auth client plugin, so `client/config/auth.ts` can be empty. It accepts `plugins`, which win over a type's plugin with the same id, and `authenticators`, the browser-side options of a type: `{ username: { type: 'username', enabled: false } }` leaves a type's client plugin out. An authenticator turned off on the server keeps its client plugin, so turning it on again needs no new browser build.
 
-Turning on a provider does not draw its button: the application's sign-in page does that and calls `client.signIn.social({ provider: '<name>' })`; see [adding sign-in methods](adding-sign-in-methods.md#4-client-entry).
+The sign-in page shows the authenticators in use through two hooks; see [offering more than one sign-in method](client-session-and-pages.md#offering-more-than-one-sign-in-method). A page without them draws no button for a provider that is turned on.
+
+## Manage them over HTTP
+
+System settings › Authentication edits the `username`, `device-authorization` and `api-key` entries; these routes manage every entry. They take a browser session, never an API key or an agent token; reading takes the `read` action of `authentication.settings` and the rest its `configure` action.
+
+| Route                                                         | Purpose                                                                                             |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/authentication/settings/authenticators`             | Every entry with its status, source, linked accounts and uses; the types and fields; the `revision` |
+| `POST /api/authentication/settings/authenticators`            | Adds an entry                                                                                       |
+| `PATCH /api/authentication/settings/authenticators/:name`     | Changes one, or restores the deployed definition with `restore: true`                               |
+| `DELETE /api/authentication/settings/authenticators/:name`    | Deletes one that was added at runtime                                                               |
+| `POST /api/authentication/settings/authenticators/:name/test` | Tries a draft's connection without saving it, a few times a minute for each person                  |
+
+- A change is compiled with every other entry before it is saved, so one Better Auth refuses is not saved. It carries the `revision` it was read at; `409` `CONFIG_REVISION_CONFLICT` asks to read again.
+- A secret is reported as set or not, never as its value. An empty one keeps the saved value; `null` removes any other field.
+- **A kept secret stays with its server.** A change or a test draft that leads to another scheme, host or port needs its secret entered again. Otherwise `PATCH` answers `400` `AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED` and a test answers `ok: false` with `SECRET_REQUIRED`. When the deployment sets the secret, change the address there. The check reads every address in the entry, so a type of your own has to store its server as a URL, not as a bare host name.
+- **An authenticator in use cannot be deleted.** While another setting declared as a reference to `auth.authenticators` names it, `usedBy` lists it and deleting answers `400` `AUTHENTICATION_AUTHENTICATOR_IN_USE`.
+- **Changing who an account is asks first.** While accounts are linked, a change to one of the type's `identityFields` answers `400` `AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED` with the number of accounts, until it is sent with `confirmIdentityChange: true`.
+
+**Linking.** A signed-in person can link an account of a managed authenticator to their own user whatever its email, including none. Signed out, an account whose email belongs to an existing user is not merged into that user: the sign-in is refused with `account_not_linked`, and the person links it in Account and security. A provider configured in code keeps the application's `account.accountLinking` policy.
 
 ## Provide a type from a plugin
 
@@ -122,13 +142,106 @@ this.release = container.resolve(authenticatorTypesToken).register<AcmeEntry>({
       tokenUrl: 'https://id.acme.example/token',
       userInfoUrl: 'https://id.acme.example/userinfo',
     },
+    // The button on the sign-in page.
+    publicSignIn: { label: 'Acme' },
   }),
 });
 ```
 
 - `build()` returns any of `plugins` (Better Auth plugins), `oauth` (one provider of the shared `genericOAuth()`; never create that plugin yourself) and `social` (`{ id, options }`). It is synchronous, runs again on every rebuild and must not open a connection. Throw a plain sentence to refuse the entry.
-- `multiple` and `validateAll(entries)` limit how entries of one type combine. Pass the same values to `defineAuthenticatorVariant()`, so that `config check` and the running application agree.
+- `multiple` and `validateAll(entries)` limit how entries of one type combine. `pnpm nocobase config check` runs without the running application's types, so it only knows both when the variant is declared with `defineAuthenticatorVariant()` and the same values; a plain `configVariants` object checks fields alone, and the conflict then shows at startup.
 - A Better Auth plugin that keeps state in memory should be created once and returned from every `build()`.
 - `register()` returns a function that removes the type; call it in `shutdown()`.
 - In the browser, resolve `clientAuthenticatorTypesToken` from `@nocobase/app-plugin-authentication/client` in `boot()` and register `{ type: 'acme', clientPlugin: () => acmeClient() }`, only when the type has a Better Auth client plugin. Register it before the application resolves its authentication client, which is created on first use.
-- The other members of both type definitions (`fields`, `callbackHints`, `test`, `signInForm`, `inApp`, `settingsForm` and the like) are declared for the settings and sign-in pages, which do not read them yet.
+- For System settings › Authentication, a type declares `label`, `fields` (each with a `path`, `label`, `secret`, `options` and the like, and `validate(value)` to say in the person's language why a typed value cannot be used), `identityFields`, `callbackHints()` for values to register with the provider, and `test()`. Without `fields` its entries are listed but not edited there.
+- For the sign-in page, `build()` also returns `publicSignIn` (`{ label, provider?, mode: 'button' | 'form', inApp? }`). Without it the type has no entry on the sign-in page. It is public: put no secret in it.
+- In the browser, a type may add `icon`, `onSignInClick()` for its button (`signIn.social()` otherwise), and `inApp` (`match()` and `signIn()`) to sign in without a click inside the provider's own app. `signInForm`, `accountSecurityPanel` and `settingsForm` are loaders such as `() => import('./sign-in-form.js')`, so each component is fetched only when it is shown. Do not wrap them in `React.lazy()`.
+
+## Provide a type from the application
+
+A provider that `social` and `oidc` cannot connect needs a type of its own. For a single application, a service provider in `server/providers/`, listed in `server/providers/index.ts`, registers it; no plugin is needed. Give the type a name no plugin uses, such as `acme-oauth`.
+
+```ts
+// server/providers/acme-sign-in.ts
+import {
+  authenticatorTypesToken,
+  type AuthenticatorEntry,
+} from '@nocobase/app-plugin-authentication/server';
+import type { Application } from '@nocobase/app-server/application';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+interface AcmeEntry extends AuthenticatorEntry {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly signUp: 'create' | 'existing';
+}
+
+export default class AcmeSignInProvider extends ServiceProvider<Application> {
+  public readonly name = 'app/acme-sign-in';
+  private release?: () => void;
+
+  public override boot(): Promise<void> {
+    this.release = this.app.container
+      .resolve(authenticatorTypesToken)
+      .register<AcmeEntry>({
+        type: 'acme-oauth',
+        multiple: true,
+        identityFields: ['clientId'],
+        build: (entry, { name }) => {
+          if (!entry.clientId || !entry.clientSecret)
+            throw new Error('clientId and clientSecret must be set.');
+          return {
+            oauth: {
+              providerId: name,
+              name: 'Acme',
+              clientId: entry.clientId,
+              clientSecret: entry.clientSecret,
+              disableSignUp: entry.signUp !== 'create',
+              authorizationUrl: 'https://id.acme.example/authorize',
+              tokenUrl: 'https://id.acme.example/token',
+              getUserInfo: async ({ accessToken }) => {
+                const response = await fetch('https://id.acme.example/me', {
+                  headers: { Authorization: `Bearer ${accessToken ?? ''}` },
+                  signal: AbortSignal.timeout(10_000),
+                });
+                const { data } = (await response.json()) as {
+                  data?: { user_id?: string; name?: string; email?: string };
+                };
+                if (!data?.user_id) return null;
+                return {
+                  id: data.user_id,
+                  name: data.name,
+                  email: data.email || `${data.user_id}@${name}.invalid`,
+                  emailVerified: false,
+                };
+              },
+            },
+            publicSignIn: { label: 'Acme' },
+          };
+        },
+      });
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.release?.();
+    return Promise.resolve();
+  }
+}
+```
+
+Then add the entry, for example `acme: { type: 'acme-oauth', signUp: 'create' }`, and map its `clientId` and `clientSecret` with `env` as under [Configure](#configure). The callback URL, account matching, the sign-in button and linking under Account and security work as for `oidc`.
+
+- `oauth` takes the options of a Better Auth `genericOAuth()` provider. `getToken({ code })` replaces a token exchange that is not standard, and `authorizationUrlParams` adds parameters to the authorization request. Set `pkce: false` when the platform does not support PKCE.
+- `getUserInfo()` returns the platform's stable account id as `id`, or set `accountSubject`; `id` from `mapProfileToUser` is ignored.
+- Better Auth refuses a sign-in without an email address. When the platform reports none, return an address ending in `.invalid`: nothing is ever sent to it.
+- Better Auth stores the tokens `getToken()` returns as the person's own and lets them read them. Never return a token that belongs to the application or the organization; pass what `getUserInfo()` needs in `raw`.
+- The type is configured in code, `config.yml` or the environment. To let the configuration store and the settings change its entries, provide it from a plugin, which declares the fields.
+
+Feishu, DingTalk and WeCom need such a type. The guide under System settings › Authentication › Single sign-on (OIDC) › How to enable writes the whole provider for each of them:
+
+| Platform | What differs from `oidc`                                                                                                                                                                                | Account id |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Feishu   | The user info is wrapped in `data`; the email address needs the permission `contact:user.email:readonly`                                                                                                | `union_id` |
+| DingTalk | The callback carries `authCode` instead of `code`; the token request is JSON with `clientId`, `clientSecret` and `grantType`; the user info takes the token in `x-acs-dingtalk-access-token`            | `unionId`  |
+| WeCom    | The authorization request takes `appid` and `agentid`; the code is resolved with the corporation's own access token, which must not be returned; members have no email address the application can read | `userid`   |

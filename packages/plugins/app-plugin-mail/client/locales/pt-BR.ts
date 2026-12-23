@@ -469,6 +469,13 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Peça a um administrador para configurar este provedor de e-mail primeiro',
       emailAddress: 'Endereço de e-mail',
       username: 'Nome de usuário (opcional)',
+      passwordHints: {
+        appPassword: 'Informe uma senha de app, não a senha da sua conta.',
+        authorizationCode:
+          'Informe um código de autorização ou uma senha específica do cliente, não a sua senha de login.',
+        generic:
+          'Se a caixa de correio usa verificação em duas etapas ou login seguro, informe uma senha de app ou um código de autorização.',
+      },
       usernameDescription:
         'Geralmente seu endereço de e-mail. Deixe em branco para usar o endereço de e-mail que você digitou.',
       password: 'Senha',
@@ -633,7 +640,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     authentication:
       'A autorização da conta de e-mail é inválida ou expirou. Reconecte a conta e tente novamente.',
     configuration:
-      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações da conta.',
+      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações do provedor.',
     recipient:
       'O provedor de correio rejeitou um ou mais destinatários. Verifique os endereços e a política de destinatários.',
     content:

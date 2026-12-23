@@ -16,14 +16,13 @@ const accessEnUS = {
           manage: {
             title: 'Manage approval flows',
             description:
-              'Create and design approval flows, write their code, run tests, import, and enable versions. The holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves. This makes it equivalent to a system administrator: grant it only to system administrators.',
+              'Create and design approval flows, write their code, run tests, import versions, and choose which version to use. The holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves. This makes it equivalent to a system administrator: grant it only to system administrators.',
           },
           configure: {
             title: 'Configure approval participants',
           },
           delete: {
             title: 'Delete approval flows',
-            humanOnly: 'Deleting an approval flow cannot be undone.',
           },
         },
       },
@@ -35,9 +34,9 @@ const accessEnUS = {
           view: { title: 'View all approvals' },
           manage: {
             title: 'Manage approvals',
-            humanOnly:
-              'Terminating an approval and other administrator actions affect other users’ work and must be performed by a human user.',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Hand over approval tasks' },
         },
       },
     },

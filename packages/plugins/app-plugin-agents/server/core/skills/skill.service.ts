@@ -78,7 +78,13 @@ import {
   type SkillRecord,
   type SkillVersionRecord,
 } from './skill.store.js';
-import { readZip, writeZip, ZipError, type ZipEntry } from './zip.js';
+import {
+  readZip,
+  writeZip,
+  ZipError,
+  ZipTooLargeError,
+  type ZipEntry,
+} from './zip.js';
 
 const HASH = /^[0-9a-f]{64}$/u;
 
@@ -351,6 +357,7 @@ function skillOfArchive(entries: readonly ZipEntry[]): {
     )
       throw invalid(
         'The archive has no SKILL.md at its root or in its single top folder.',
+        { reason: 'SKILL_FILE_MISSING' },
       );
     folder = top;
     prefix = `${top}/`;
@@ -381,7 +388,9 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     content: string,
   ): Promise<ManifestEntry[]> => {
     if (inputs.length > SKILL_MAX_FILES)
-      throw invalid(`A skill holds at most ${SKILL_MAX_FILES} files.`);
+      throw invalid(`A skill holds at most ${SKILL_MAX_FILES} files.`, {
+        reason: 'SKILL_TOO_MANY_FILES',
+      });
     const seen: string[] = [];
     const stored = await blobs.info(
       tx.read(),
@@ -417,6 +426,7 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     if (total > SKILL_MAX_BYTES)
       throw invalid(
         `A skill holds at most ${formatBytes(SKILL_MAX_BYTES)} in all.`,
+        { reason: 'SKILL_TOO_LARGE' },
       );
     const manifest: ManifestEntry[] = [];
     for (const file of planned) {
@@ -749,25 +759,53 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     async versions(id) {
       const conn = tx.read();
       await requireSkill(conn, id);
-      const rows = await versionsRepo(conn).findMany({
-        filter: { skillId: id },
-        sort: (sort) => sort.field('version').desc(),
-      });
-      const names = await people.names(
-        conn,
-        rows.map((row) => row.createdById),
-      );
-      return rows.map((row) => ({
-        version: Number(row.version),
-        name: row.name,
-        description: row.description,
-        note: row.note,
-        createdById: row.createdById,
-        createdByName: row.createdById
-          ? (names.get(row.createdById) ?? null)
-          : null,
-        createdAt: row.createdAt,
-      }));
+      // Clients expect the complete history. Page through summaries without
+      // reading the skill bodies and manifests or resolving all authors at once.
+      const result: SkillVersion[] = [];
+      const batchSize = 100;
+      let before: number | undefined;
+      for (;;) {
+        const upper = before;
+        const rows = await versionsRepo(conn).findMany({
+          filter: (f) =>
+            f.and([
+              f.string('skillId').eq(id),
+              ...(upper === undefined ? [] : [f.number('version').lt(upper)]),
+            ]),
+          select: (s) =>
+            s.fields(
+              'version',
+              'name',
+              'description',
+              'note',
+              'createdById',
+              'createdAt',
+            ),
+          sort: (s) => s.field('version').desc(),
+          limit: batchSize,
+        });
+        if (!rows.length) break;
+        const names = await people.names(
+          conn,
+          rows.map((row) => row.createdById),
+        );
+        for (const row of rows) {
+          result.push({
+            version: Number(row.version),
+            name: row.name,
+            description: row.description,
+            note: row.note,
+            createdById: row.createdById,
+            createdByName: row.createdById
+              ? (names.get(row.createdById) ?? null)
+              : null,
+            createdAt: row.createdAt,
+          });
+        }
+        if (rows.length < batchSize) break;
+        before = result[result.length - 1].version;
+      }
+      return result;
     },
 
     async version(id, version) {
@@ -937,7 +975,13 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
           SKILL_MAX_BYTES + SKILL_CONTENT_MAX_BYTES,
         );
       } catch (error) {
-        if (error instanceof ZipError) throw invalid(error.message);
+        if (error instanceof ZipError)
+          throw invalid(error.message, {
+            reason:
+              error instanceof ZipTooLargeError
+                ? 'SKILL_TOO_LARGE'
+                : 'SKILL_ARCHIVE_INVALID',
+          });
         throw error;
       }
       const archive = skillOfArchive(entries);

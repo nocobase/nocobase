@@ -39,6 +39,27 @@ import type {
 } from './types.js';
 
 export interface ApprovalKernel {
+  resumeNode(input: {
+    nodeRunId: string;
+    requestId: string;
+    result: Exclude<import('../node-types.js').NodeResult, { kind: 'wait' }>;
+  }): Promise<void>;
+  startDocument(
+    input: import('../node-types.js').PluginStart & {
+      applicantId: string;
+      key: string;
+      submit: boolean;
+      requestId: string;
+      values: Readonly<Record<string, unknown>>;
+      refKey?: string;
+    },
+  ): Promise<EngineResult>;
+  terminateDocument(input: {
+    documentId: string;
+    source: string;
+    reason: string;
+    requestId: string;
+  }): Promise<EngineResult>;
   readonly options: Pick<
     EngineOptions,
     'people' | 'extensions' | 'definitions' | 'database' | 'notifier'

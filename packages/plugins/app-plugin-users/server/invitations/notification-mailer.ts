@@ -1,4 +1,5 @@
 /** Invitation sender selection and bounded execution, with a lazy legacy Notification adapter. */
+import { isPlaceholderEmail } from '@nocobase/app-plugin-authentication';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   resolveMailSenderFactory,
@@ -138,6 +139,7 @@ export function createNotificationMailer(
   let closing: Promise<void> | undefined;
   return {
     async send(email) {
+      if (isPlaceholderEmail(email.to)) return;
       const { sender, channel: name } = select(false);
       if (!sender && !name) return unconfiguredMailer.send(email);
       const execution = executions.submit(async (signal) => {

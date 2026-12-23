@@ -472,7 +472,8 @@ function containsSensitiveAssignment(
         Partial<Pick<ConfigSnapshot, 'effective'>>)
     | undefined,
 ): boolean {
-  if (sensitivePath(key, config)) return true;
+  if (sensitivePath(key, config, isMapping(value) ? value : undefined))
+    return true;
   if (Array.isArray(value))
     return value.some((item: ConfigValue) =>
       containsSensitiveAssignment(key, item, config),

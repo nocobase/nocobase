@@ -129,8 +129,13 @@ function: Mailbox and message management
   {
     "key": "mail-inbox.route-sidebar",
     "title": "A user opens Mail from another page",
-    "expected": "The application's sidebar turns into the Mail navigation with Back, Compose, the account picker, Inbox, Unread, Starred, Sent, Drafts, Archive, Spam and Trash, the accounts' own folders and the labels, with unread inbox mail counted in red; its footer shows Team mailboxes, Mail settings and Mail administration to the people allowed to open them, and the page shows only the message list and the conversation.",
+    "expected": "The application's sidebar turns into the Mail navigation with Back and Compose on one row, the account picker, Inbox, Unread, Starred, Sent, Drafts, Archive, Spam and Trash, the accounts' own folders and the labels, with unread inbox mail counted in red; its footer shows Team mailboxes, Mail settings and Mail administration to the people allowed to open them, and the page shows only the message list and the conversation.",
     "permission": true
+  },
+  {
+    "key": "mail-inbox.account-mark",
+    "title": "A user reads the message list with one or several connected accounts",
+    "expected": "With one account no row names it; with two or more, each row under All accounts shows the account its message belongs to."
   },
   {
     "key": "mail-inbox.all-accounts-folders",

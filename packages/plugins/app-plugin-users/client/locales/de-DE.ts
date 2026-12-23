@@ -271,10 +271,6 @@ const deDE: LocaleResource<typeof enUS> = {
     send: 'Einladungen senden',
     title: 'Einladungen ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Nur angemeldete Personen können Konten ändern. API-Schlüssel können das Benutzerverzeichnis nur mit ausdrücklicher Berechtigung lesen.',
-  },
   page: {
     roles: 'Rollen',
     loading: 'Wird geladen',
@@ -310,22 +306,35 @@ const deDE: LocaleResource<typeof enUS> = {
       users: 'Bestimmte Benutzer',
       role: 'Benutzer mit einer Rolle',
     },
-    conditions: 'Bedingungen',
-    conditionLabel: 'Bedingung {{position}}: {{title}}',
+    conditions: 'Ausgewählte Personen',
+    conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Noch keine Bedingungen. Fügen Sie eine hinzu, um festzulegen, wer einbezogen wird.',
-    addCondition: 'Bedingung hinzufügen',
+      'Noch keine Personen ausgewählt. Wählen Sie bestimmte Benutzer oder fügen Sie Personen nach Rolle, Abteilung usw. hinzu.',
+    addCondition: 'Personen hinzufügen',
     anyCondition:
-      'Alle, die eine der Bedingungen erfüllen, werden einbezogen; wer mehrere erfüllt, zählt einmal.',
+      'Alle folgenden Personen werden einbezogen; wer mehrfach vorkommt, zählt einmal.',
     reorder: '{{label}} verschieben',
     remove: '{{label}} entfernen',
     unknownType:
-      'Der Bedingungstyp „{{type}}“ ist in dieser Anwendung nicht verfügbar. Entfernen Sie die Bedingung oder installieren Sie das Plugin, das ihn bereitstellt.',
+      'Die Auswahlart „{{type}}“ ist in dieser Anwendung nicht verfügbar. Entfernen Sie den Eintrag oder installieren Sie das Plugin, das sie bereitstellt.',
     preview: 'Benutzer anzeigen',
     previewing: 'Wird angezeigt…',
     previewResult: 'Vorschauergebnis',
+    subject: 'der betreffenden Person',
+    previewFor: 'Vorschau für',
+    previewForPlaceholder: 'Personen nach Name suchen',
+    trace: {
+      title: 'So wurden sie ermittelt',
+      separator: ', ',
+      more: 'und {{count}} weitere',
+      nobody: 'niemand',
+      withheld:
+        'Sie dürfen die Personen und Abteilungen dieses Eintrags nicht sehen.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'Eine Bedingung konnte nicht aufgelöst werden. Korrigieren Sie die markierte Bedingung und zeigen Sie die Vorschau erneut an.',
+      'Ein Eintrag konnte nicht aufgelöst werden. Korrigieren Sie den markierten Eintrag und zeigen Sie die Vorschau erneut an.',
     resolvedCount_one: '{{count}} Benutzer',
     resolvedCount_other: '{{count}} Benutzer',
     andMore_one: 'und {{count}} weitere',
@@ -347,21 +356,25 @@ const deDE: LocaleResource<typeof enUS> = {
     missingRole: 'Gelöschte Rolle: {{role}}',
     missingRoleScope: 'Der Rollentyp „{{scope}}“ existiert nicht mehr.',
     invalidCondition:
-      'Die gespeicherten Einstellungen dieser Bedingung sind ungültig. Setzen Sie sie zurück oder entfernen Sie sie.',
-    resetCondition: 'Bedingung zurücksetzen',
+      'Die gespeicherten Einstellungen dieses Eintrags sind ungültig. Setzen Sie ihn zurück oder entfernen Sie ihn.',
+    resetCondition: 'Eintrag zurücksetzen',
     errors: {
-      incomplete: 'Vervollständigen oder entfernen Sie diese Bedingung.',
-      unavailable: 'Diese Bedingung ist hier nicht verfügbar.',
-      typeNotFound: 'Dieser Bedingungstyp ist auf dem Server nicht verfügbar.',
+      incomplete: 'Vervollständigen oder entfernen Sie diesen Eintrag.',
+      unavailable: 'Diese Auswahlart ist hier nicht verfügbar.',
+      typeNotFound: 'Diese Auswahlart ist auf dem Server nicht verfügbar.',
       subjectRequired:
-        'Diese Bedingung hängt davon ab, wer den Vorgang startet, und es gibt keine Person, für die sie in der Vorschau angezeigt werden kann.',
+        'Dieser Eintrag hängt von der Person ab, für die er ermittelt wird, und es ist niemand ausgewählt.',
       referenceNotFound:
-        'Etwas, worauf sich diese Bedingung bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie sie.',
-      invalidParams: 'Diese Bedingung ist unvollständig oder ungültig.',
+        'Etwas, worauf sich dieser Eintrag bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie ihn.',
+      invalidParams: 'Dieser Eintrag ist unvollständig oder ungültig.',
       previewFailed:
         'Die Benutzer konnten nicht angezeigt werden. Versuchen Sie es erneut.',
       previewForbidden:
         'Für die Vorschau der Benutzer ist die Berechtigung zum Anzeigen von Benutzern erforderlich.',
+      previewForForbidden:
+        'Eine Vorschau für andere erfordert die Berechtigung, diesen Benutzer zu bearbeiten.',
+      previewSubjectMissing:
+        'Dieser Benutzer existiert nicht mehr. Wählen Sie eine andere Person.',
     },
   },
   accept: {

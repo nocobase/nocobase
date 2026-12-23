@@ -7,6 +7,7 @@ import {
   useValueLabel,
   type History,
 } from '../extensions/history.js';
+import { useApprovalSlots } from '../extensions/slots.js';
 import { cn } from 'cn';
 import { Check, CornerUpLeft, X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -26,6 +27,7 @@ interface Step {
   readonly name: string;
   readonly tone: Tone;
   readonly caption: string;
+  readonly showOnMobile?: boolean;
 }
 
 const ACTED = new Set([
@@ -66,12 +68,13 @@ export function FlowSteps({
   document: ApprovalDocument;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   const history = useHistory();
   const label = useValueLabel();
   const run = document.run;
   if (!run) return null;
   const join = (parts: readonly (string | null | undefined)[]) =>
-    parts.filter(Boolean).join(', ');
+    parts.filter(Boolean).join(t('center.flow.separator'));
   // A branch nobody named has no name of its own; it is still a step people can see was taken.
   const stepName = (node: { readonly name: string; readonly type: string }) =>
     node.name || (node.type === 'branch' ? t('center.steps.branch') : '');
@@ -93,6 +96,22 @@ export function FlowSteps({
         name: stepName(node),
         tone: 'skipped',
         caption: t(`center.steps.${node.status}`),
+      });
+      continue;
+    }
+    const plugin = nodeTypes.find((item) => item.type === node.type);
+    if (plugin || node.unavailable) {
+      steps.push({
+        key: node.key,
+        name: node.name || plugin?.name || node.type,
+        tone: node.status,
+        showOnMobile: true,
+        caption: node.unavailable
+          ? t('center.unavailableNode', { type: node.type })
+          : (plugin?.step?.(node) ??
+            node.description ??
+            plugin?.description ??
+            ''),
       });
       continue;
     }
@@ -125,7 +144,7 @@ export function FlowSteps({
         tone: endedTone(acted) ?? 'active',
         // A vacant seat and seats still being handled can coexist; the step names both.
         caption:
-          [
+          join([
             unassigned
               ? (history?.vacantCaption(node.tasks) ??
                 t('center.flow.unassigned'))
@@ -139,9 +158,7 @@ export function FlowSteps({
                   ).text,
                 })
               : '',
-          ]
-            .filter(Boolean)
-            .join(', ') || t('center.flow.inProgress'),
+          ]) || t('center.flow.inProgress'),
       });
       continue;
     }
@@ -151,7 +168,13 @@ export function FlowSteps({
       tone: endedTone(acted) ?? 'done',
       caption: acted
         ? join([
-            `${history?.signerName(acted) ?? acted.assignee?.nickname ?? t('center.flow.system')} ${label('taskStatus', acted.status)}`,
+            t('center.flow.personStatus', {
+              name:
+                history?.signerName(acted) ??
+                acted.assignee?.nickname ??
+                t('center.flow.system'),
+              status: label('taskStatus', acted.status),
+            }),
             formatTime(acted.actedAt).text,
           ])
         : '',
@@ -182,7 +205,11 @@ export function FlowSteps({
       {steps.map((step, index) => (
         <li
           key={step.key}
-          className={cn('flex items-center', index > 0 && 'flex-1')}
+          className={cn(
+            'flex items-center',
+            step.showOnMobile && 'min-w-max',
+            index > 0 && 'flex-1',
+          )}
           data-step={step.key}
           data-tone={step.tone}
         >
@@ -210,7 +237,14 @@ export function FlowSteps({
                 {step.name}
               </div>
               {step.caption ? (
-                <div className='hidden text-xs whitespace-nowrap text-muted-foreground md:block'>
+                <div
+                  className={cn(
+                    'text-xs text-muted-foreground',
+                    step.showOnMobile
+                      ? 'max-w-44 break-words md:max-w-none'
+                      : 'hidden whitespace-nowrap md:block',
+                  )}
+                >
                   {step.caption}
                 </div>
               ) : null}

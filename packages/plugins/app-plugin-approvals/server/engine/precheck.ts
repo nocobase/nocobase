@@ -83,7 +83,11 @@ export class Precheck {
       );
     const model = run
       ? await this.ctx.options.definitions.model(run.versionId)
-      : await this.ctx.data.startable(document.approvalKey, actor.id);
+      : await this.ctx.data.startable(
+          document.approvalKey,
+          actor.id,
+          document.ext?.pluginStart,
+        );
     const named =
       input.event === 'act'
         ? this.ctx.taskActions.named(input.action, input)

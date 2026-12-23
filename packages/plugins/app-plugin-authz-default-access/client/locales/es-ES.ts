@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Alcance de datos predeterminado',
+  resourceTitle: 'Acceso predeterminado',
 };
 
 export default esES;

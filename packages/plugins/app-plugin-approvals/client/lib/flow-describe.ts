@@ -180,6 +180,7 @@ export function assigneeSummary(
   if (node.type === 'branch') return '';
   if (node.type === 'cc')
     return scopeSummary(t, env, node.key, roleTitle, node.to, describers);
+  if (!node.assignee) return '';
   if (Array.isArray(node.assignee))
     return scopeSummary(t, env, node.key, roleTitle, node.assignee, describers);
   if (node.assignee.type === 'role')

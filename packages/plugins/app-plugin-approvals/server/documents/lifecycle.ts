@@ -45,6 +45,9 @@ export const FINAL_STATES: readonly DocumentState[] = [
 /** A row of `approvalFlowDocuments` (data-model.md section 4.1). */
 /** A row of the documents table (data-model.md section 4.1). */
 export interface DocumentFields {
+  readonly ext?: {
+    pluginStart?: import('../node-types.js').PluginStart;
+  } | null;
   readonly id: string | number;
   readonly approvalKey: string;
   readonly refKey: string | null;

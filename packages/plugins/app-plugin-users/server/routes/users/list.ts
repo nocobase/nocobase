@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -16,7 +17,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   guardUsers,
-  toDirectoryUser,
+  userView,
   UsersPageMeta,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -30,6 +31,7 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
       requireSignIn(container, { scopedKeys: true }),
       guardUsers(container, 'view'),
       describeRoute({
+        security: credentialRouteSecurity,
         tags: ['Users'],
         summary: 'List users',
         operationId: 'usersListUsers',
@@ -61,9 +63,7 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
           context.get('userPolicies')[0],
         );
         return context.json({
-          data: context.get('authz').identity.keyScope
-            ? page.items.map(toDirectoryUser)
-            : page.items,
+          data: page.items.map((user) => userView(context, user)),
           meta: { page: page.page, pageSize: page.pageSize, total: page.total },
         });
       },

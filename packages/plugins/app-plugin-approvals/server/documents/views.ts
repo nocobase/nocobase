@@ -91,8 +91,9 @@ export class ApprovalViews {
     key: string,
     viewer: Viewer,
     requestId?: string,
+    draftId?: string,
   ): Promise<ApprovalStartForm> {
-    return startForm(this.context, key, viewer, requestId);
+    return startForm(this.context, key, viewer, requestId, draftId);
   }
 
   public hasStartablePeopleField(
@@ -131,6 +132,7 @@ export class ApprovalViews {
     viewer: Viewer,
     values: Readonly<Record<string, unknown>>,
     expected?: {
+      draftId?: string | undefined;
       versionId?: string | undefined;
       revision?: number | undefined;
     },

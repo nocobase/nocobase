@@ -1,5 +1,5 @@
-import { AppCommand, CommandError } from '@nocobase/app-cli';
-import { Flags, type Command, type Interfaces } from '@oclif/core';
+import { AppCommand, appPath, CommandError } from '@nocobase/app-cli';
+import { type Command, type Interfaces } from '@oclif/core';
 
 import type { ApprovalCheckEntry } from './check.ts';
 
@@ -32,14 +32,16 @@ export default class ApprovalFlowsBuild extends AppCommand {
   ];
 
   static override flags: {
-    dir: Interfaces.OptionFlag<string | undefined>;
-    out: Interfaces.OptionFlag<string | undefined>;
+    dir: Interfaces.OptionFlag<string>;
+    out: Interfaces.OptionFlag<string>;
   } = {
-    dir: Flags.string({
+    dir: appPath({
+      default: 'approvals',
       description:
         'The approvals directory; defaults to approvals/ in the application.',
     }),
-    out: Flags.string({
+    out: appPath({
+      default: 'dist/approvals',
       description:
         'Where to copy it; defaults to dist/approvals/ in the application.',
     }),
@@ -57,8 +59,8 @@ export default class ApprovalFlowsBuild extends AppCommand {
 
     const { appDefaultLocale, gitCommit } = await import('./local.ts');
     const defaultLocale = await appDefaultLocale(this.rootDir);
-    const dir = path.resolve(this.rootDir, flags.dir ?? 'approvals');
-    const out = path.resolve(this.rootDir, flags.out ?? 'dist/approvals');
+    const dir = flags.dir;
+    const out = flags.out;
     const exists = await stat(dir).then(
       (info) => info.isDirectory(),
       () => false,

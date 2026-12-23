@@ -31,7 +31,7 @@ const mcpEnUS = {
     },
     metaTools: 'Built-in meta-tools:',
     excludedNote:
-      'Actions only a person may take, or that the command line may not call, are never offered over MCP.',
+      'Actions the command line may not call are never offered over MCP, and a high-risk one works only with a key it was selected for.',
     modules: {
       title: 'Module access',
       description:

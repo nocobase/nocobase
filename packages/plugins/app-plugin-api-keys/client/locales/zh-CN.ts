@@ -15,7 +15,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     read: '查看系统密钥、成员密钥和密钥规则',
     manage: '管理系统密钥、撤销成员密钥和修改规则',
     create: '创建个人 API 密钥',
-    humanOnly: '密钥不能管理密钥，只能由人来做。',
   },
   templates: {
     readOnly: '只读',
@@ -76,7 +75,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     revokeFailed: '撤销失败。',
     rotateTitle: '轮换「{{name}}」？',
     rotateDescription:
-      '密钥会换成新的值，旧值立即失效；名称、权限和有效期不变。',
+      '旧值立即失效，名称和权限保留。有效期从轮换时重新计算，可能因当前上限而缩短。',
     rotateFailed: '轮换失败。',
     rotated: '「{{name}}」的新密钥',
   },
@@ -291,15 +290,13 @@ const zhCN: LocaleResource<typeof enUS> = {
     descriptionPlaceholder: '可选：用在哪台机器、哪个流水线',
     scope: '权限范围',
     custom: '自定义（推荐）',
-    customHint:
-      '从当前权限中选择，创建后不可修改。读取用户目录需手动勾选「查看用户」。',
+    customHint: '从当前权限中选择，创建后不可修改。敏感与高危操作需手动勾选。',
     sameAsMe: '与我相同',
-    sameAsMeHint:
-      '密钥权限随本人角色权限同步更新，不包括页面访问、读取用户目录和仅限登录用户执行的操作。',
+    highRisk: '高危',
+    sameAsMeHint: '拥有你的角色允许的全部接口操作，并随角色权限同步更新。',
     sameAsMeKeeps:
-      '自动同步你的角色允许的操作（不含仅限登录人的操作和读取用户目录），以及全部 4 层数据规则，与你本人一致。',
-    sameAsMeNever:
-      '永不包含任何页面访问，也不能调用账号管理、角色、数据规则、API 密钥、模型服务密钥等仅限登录人的操作。要读取用户目录，请创建自定义密钥并手动勾选「查看用户」。',
+      '同步你的角色允许的全部接口操作（含敏感与高危操作）及全部数据规则。',
+    sameAsMeNever: '不含页面访问及浏览器设备码审批。',
     sameAsMeOff:
       '管理员已关闭此选项，个人密钥必须选择具体权限。如需使用，请联系管理员。',
     sameAsMeOffManager:
@@ -308,14 +305,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     sameAsMeWarning:
       '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',
     expiry: '有效期',
-    days: '{{count}} 天',
+    days_one: '{{count}} 天',
+    days_other: '{{count}} 天',
     never: '永不过期',
     neverDiscouraged: '不建议永不过期。',
-    maxDays: '管理员要求最长 {{count}} 天。',
-    riskyTemplateTitle: '开启高危权限？',
-    riskyTemplate:
-      '这个模板会开启高危操作：{{actions}}。密钥泄露后，别人能以你的名义执行这些操作。',
-    riskyTemplateApply: '应用模板',
+    maxDays_one: '管理员要求最长 {{count}} 天。',
+    maxDays_other: '管理员要求最长 {{count}} 天。',
     template: '从模板开始…',
     quick: '快速设置',
     everything: '全部我能做的',
@@ -374,7 +369,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     description: '说明',
     what: '能做什么',
     sameAsMe:
-      '这把密钥能执行你的角色允许的操作，包括你以后获得的，数据规则与你一致；永不持有页面访问和仅限登录人的操作，也不能读取用户目录，读取目录需要创建自定义密钥并勾选「查看用户」。',
+      '这把密钥同步你的角色允许的全部接口操作（含敏感与高危操作）及全部数据规则，包括你以后获得的权限；不含页面访问及浏览器设备码审批。',
     lapsed_one:
       '{{count}} 项已失效：你已不再拥有，这把密钥也随之失去；重新获得后自动恢复。',
     lapsed_other:

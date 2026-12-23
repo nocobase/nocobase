@@ -41,7 +41,7 @@ const zhCN: NotificationServerResource = {
   },
   test: {
     title: '测试通知',
-    body: '这是从「设置 › 通知」为“{{channel}}”渠道发送的测试。',
+    body: '这是从「系统设置 › 通知」为“{{channel}}”渠道发送的测试。',
   },
   authorization: {
     section: '消息',

@@ -19,7 +19,10 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import { userScopeServiceToken } from '@nocobase/app-plugin-users/server';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import enUS from '../../server/locales/en-US.js';
+import jaJP from '../../server/locales/ja-JP.js';
+import { departmentSourcesToken } from '../../server/tokens.js';
 import { createStandaloneServer } from '../fixtures/app.js';
 
 const test = createAppTest({
@@ -132,6 +135,27 @@ test('picker routes authenticate before validation and refuse restricted credent
     parentId: 'ops',
     selectable: false,
   });
+  const crowded = vi
+    .spyOn(app.container.resolve(departmentSourcesToken), 'options')
+    .mockResolvedValue(
+      Array.from({ length: 2001 }, (_, i) => ({
+        id: String(i),
+        name: String(i),
+        ancestorIds: [],
+      })),
+    );
+  const refused = await admin.fetch('/departments/options', {
+    headers: { 'accept-language': 'ja-JP' },
+  });
+  crowded.mockRestore();
+  expect(refused.status).toBe(400);
+  expect((await refused.json()).error).toMatchObject({
+    message: enUS.errors.TOO_MANY_DEPARTMENT_OPTIONS,
+    localizedMessage: {
+      locale: 'ja-JP',
+      message: jaJP.errors.TOO_MANY_DEPARTMENT_OPTIONS,
+    },
+  });
   const release = app.container
     .resolve(authenticationToken)
     .addCredentialResolver(async (headers) =>
@@ -152,6 +176,13 @@ test('picker routes authenticate before validation and refuse restricted credent
       });
       expect(result.status).toBe(403);
     }
+    // Managing departments is not one of the pickers: an agent gets past its access check, to validation.
+    const input = post({});
+    const managed = await testApp.request('/departments/job-titles', {
+      ...input,
+      headers: { ...input.headers, 'x-test-run': 'fixture' },
+    });
+    expect(managed.status).toBe(400);
   } finally {
     release();
   }
@@ -183,7 +214,7 @@ test('picker routes authenticate before validation and refuse restricted credent
   }
 });
 
-test('Users checks the reference person and filters IDs, total and preview without department grants', async ({
+test('Users checks the subject and filters IDs, total and preview without department grants', async ({
   testApp,
   app,
 }) => {

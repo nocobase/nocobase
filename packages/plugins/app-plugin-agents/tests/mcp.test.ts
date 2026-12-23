@@ -61,7 +61,6 @@ const ALL_ACTIONS = [
   'tickets/write',
   'tickets/delete',
   'users/read',
-  'tickets/transfer',
 ];
 
 interface Seen {
@@ -116,7 +115,7 @@ async function setup(initial: McpConfig = { enabled: true }) {
     route('support-tickets check', 'tickets/read'),
     (context) => context.json({ data: {} }),
   );
-  // Offered to holders of a human-only action alone.
+  // Offered to holders of an action the caller was not given.
   api.post(
     '/support-tickets/:ticketId/escalate',
     describeRoute({
@@ -212,7 +211,6 @@ async function setup(initial: McpConfig = { enabled: true }) {
         displayName: 'Ada',
         actions: new Set(ALL_ACTIONS),
       }),
-    humanOnly: (action) => action === 'tickets/transfer',
     dispatch: (request) => {
       const url = new URL(request.url);
       return Promise.resolve(
@@ -297,7 +295,7 @@ describe('MCP Server', () => {
     });
   });
 
-  it('lists business and system modules open until switched off, never a human-only action', async () => {
+  it('lists business and system modules open until switched off, never an action the caller does not hold', async () => {
     const t = await setup();
     const { tool } = await t.connect();
     const listed = await tool('list_modules');
@@ -481,7 +479,7 @@ describe('MCP Server', () => {
       }),
     ).toMatchObject({
       isError: true,
-      text: expect.stringContaining('MCP_ACTION_NOT_FOUND'),
+      text: expect.stringContaining('MCP_ACTION_FORBIDDEN'),
     });
 
     const writer = await t.connect();
@@ -552,7 +550,7 @@ describe('MCP Server', () => {
 });
 
 describe('MCP Server boundaries', () => {
-  it('leaves out session-only and human-only routes, and counts only GET and repository reads as reads', async () => {
+  it('leaves out session-only routes and actions the caller does not hold, and counts only GET and repository reads as reads', async () => {
     const t = await setup();
     const { tool } = await t.connect();
     const { json } = await tool('list_actions', {

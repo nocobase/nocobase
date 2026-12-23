@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -12,6 +13,7 @@ import {
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -63,11 +65,13 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
         }),
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/create` }),
         tags,
         summary: 'Create a sharing rule',
         operationId: 'authorizationCreateSharingRule',
         description:
-          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `create`.',
+          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.sharingRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,

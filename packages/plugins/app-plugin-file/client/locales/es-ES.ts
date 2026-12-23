@@ -135,7 +135,7 @@ const esES: LocaleResource<typeof enUS> = {
     notFound: 'El disco {{disk}} no está configurado.',
     howToChange: 'Cómo cambiarlo',
     howToChangeNote:
-      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelva a desplegar tras el cambio y aumente el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
+      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelve a desplegar tras el cambio y aumenta el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
     snippet: {
       copy: 'Copiar',
       copied: 'Copiado',

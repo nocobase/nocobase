@@ -57,8 +57,8 @@ const esES: TableViewsResource = {
       tabs: {
         columns: 'Columnas',
         sort: 'Orden',
-        filters: 'Filtro predeterminado',
-        display: 'Visualización',
+        filters: 'Filtro',
+        display: 'Vista',
       },
       show: 'Mostrar {{name}}',
       label: 'Nombre visible de {{name}}',
@@ -97,6 +97,7 @@ const esES: TableViewsResource = {
       },
       pageSize: 'Filas por página',
       reset: 'Restaurar valores predeterminados',
+      close: 'Cerrar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Establecer como predeterminado para todos',
       publishTitle:

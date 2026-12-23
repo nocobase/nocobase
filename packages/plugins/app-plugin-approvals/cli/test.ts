@@ -59,7 +59,10 @@ export default class ApprovalFlowsTest extends AppCommand {
     const { runPackageTests } =
       await import('../server/package-tests/runner.js');
 
-    const dir = path.resolve(this.rootDir, args.dir ?? 'approvals');
+    const dir =
+      args.dir === undefined
+        ? path.join(this.rootDir, 'approvals')
+        : path.resolve(args.dir);
     if (
       !(await stat(dir).then(
         (info) => info.isDirectory(),

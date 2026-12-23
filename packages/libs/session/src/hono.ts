@@ -89,6 +89,7 @@ async function maybeSweepExpiredSessions<Data extends SessionData>(
   }
 
   if (Math.floor(Math.random() * total) < hits) {
-    await manager.sweepExpiredSessions();
+    if (manager.scheduleCleanup) manager.scheduleCleanup();
+    else await manager.sweepExpiredSessions();
   }
 }

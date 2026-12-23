@@ -10,8 +10,12 @@ import type {
   AuthorizationRequest,
   ResourceRef,
 } from './types.js';
+import { operationOf } from './types.js';
 
-/** How much harm an action can do: an editor asks before it is turned on (`high`) or marks it (`sensitive`). */
+/**
+ * How much harm an action can do. An editor never turns either on by itself (select all, a template): it marks
+ * `sensitive` and asks before `high`. It does not narrow a credential that follows its holder.
+ */
 export type ResourceActionRisk = 'high' | 'sensitive';
 
 /** What every catalog action may say about itself beyond its name: display and credential metadata, never access. */
@@ -20,7 +24,8 @@ export interface ResourceActionMetadata {
   readonly description?: AuthorizationTitle;
   /**
    * Why the action is a person's only: no credential such as an API key may hold it, whatever its holder may do, and
-   * a request made with one is denied it. Present means human only.
+   * a request made with one is denied it. Present means human only. Only page access is: a page means nothing outside
+   * a browser. Declare `risk` for an action that is merely dangerous, so it can still be given to a credential by name.
    */
   readonly humanOnly?: AuthorizationTitle;
   readonly risk?: ResourceActionRisk;
@@ -292,6 +297,7 @@ export function grantBacked<TParams = undefined>(
           {
             code: 'NO_MATCHING_GRANT',
             message: `No grant allows ${request.resource.type}:${request.resource.id}.${request.action}`,
+            details: operationOf(request),
           },
         ],
       };
@@ -300,7 +306,7 @@ export function grantBacked<TParams = undefined>(
       reasons: grants.map((grant): AuthorizationReason => ({
         code: 'GRANT_MATCHED',
         message: `${grant.source.plugin}:${grant.source.id} allows ${request.resource.type}:${request.resource.id}.${request.action}`,
-        details: { source: grant.source },
+        details: { source: grant.source, ...operationOf(request) },
       })),
     };
   };
@@ -436,6 +442,7 @@ export class ResourceTypeRegistry {
           {
             code: RESOURCE_ACTION_NOT_SUPPORTED,
             message: `${type}:${request.resource.id} does not expose action ${action}`,
+            details: { resource: request.resource, action },
           },
         ],
       };
@@ -470,6 +477,7 @@ export class ResourceTypeRegistry {
                 {
                   code: UNRESTRICTED_ACCESS,
                   message: `Unrestricted access allows ${type}.${request.action}`,
+                  details: operationOf(request),
                 },
               ],
             };

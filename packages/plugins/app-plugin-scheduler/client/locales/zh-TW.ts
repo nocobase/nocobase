@@ -63,7 +63,7 @@ const zhTW: SchedulerResource = {
     },
     search: '搜尋任務名稱、scope 或任務識別碼',
     columns: {
-      task: '任務名稱與歸屬',
+      task: '任務名稱與範圍',
       rule: '觸發規則',
       next: '下次執行',
       last: '上次執行',
@@ -201,7 +201,15 @@ const zhTW: SchedulerResource = {
     timed_out: '已逾時',
     triggered: '已觸發（舊紀錄）',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: '您沒有檢視排程任務的權限。',
+    SCHEDULE_MANAGE_REQUIRED: '您沒有管理排程任務的權限。',
+    SCHEDULE_NOT_FOUND: '找不到這個任務。',
+    OCCURRENCE_NOT_FOUND: '找不到這筆執行紀錄。',
+    SCHEDULER_CONFIG_READ_ONLY: '此應用程式無法在執行期間變更設定。',
+  },
   reason: {
+    paused: '已略過：任務處於暫停狀態',
     overlap: '已略過：上一次執行仍在進行中',
     'lease-expired': '已中斷：所在執行個體失去回應，已由其他執行個體接手',
     interrupted: '已中斷：應用程式已停止',

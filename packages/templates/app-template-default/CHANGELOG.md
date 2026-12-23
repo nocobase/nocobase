@@ -1,5 +1,123 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.12
+
+### Minor Changes
+
+- ae95a11: List the ways to sign in as `authenticators` in `server/config/auth.ts`, and leave `client/config/auth.ts` empty, because the registered plugins add their own client plugins. The API key rules now also apply to Better Auth's own key creation endpoint.
+
+### Patch Changes
+
+- 3323f60: Enable server plugins to inspect and render DOCX templates with built-in and custom formatters and use the service for example invoices.
+- eac8722: Use the selected language for form errors, stop resizing on unmount, and standardize demo and mail errors and notification logs.
+- 5f049cc: Show the homepage cards of plugins that are installed but not enabled, such as Knowledge base, Mailboxes and Approvals, in their place among the built-in capabilities, marked Not enabled, to people who may see System settings › Plugins; such a card opens the command that enables the plugin, with the redeploy step in a deployment. The cards follow the order and the titles of the System settings menu, with the Knowledge base, which has no System settings page, last; the AI and Appearance cards now lead administrators to System settings. `@nocobase/app-plugin-foundation/client/page-kit` exports `usePluginRows` so another page can open the plugins page's enable dialog.
+- 9a19ca2: Add opt-in quality and performance data with local isolation checks and machine-readable manifests to the Default template.
+- e13107a: Move the Mail workspace's pages to `/mailboxes`, `/mailboxes/team` and `/mailboxes/accounts`, matching the Mailboxes title. The former `/mail`, `/mail/team` and `/mail/accounts` stay as hidden routes (`legacyMail`, `legacyMailTeam`, `legacyMailAccounts`) that replace themselves with the new page, keeping the query and hash, so bookmarks and OAuth return addresses configured as `/mail/accounts` keep working, and `/me/mail` now goes straight to `/mailboxes/accounts`. `mail.oauthReturnUrl` defaults to `/mailboxes/accounts`, and `@nocobase/app-plugin-mail/client` exports `MAIL_PAGE_PATH`, `MAIL_TEAM_PAGE_PATH` and `MAIL_ACCOUNTS_PAGE_PATH`. Route names, the `/api/mail` and `/api/me/mail` APIs, the OAuth callback `/mail/oauth/callback`, Provider webhooks under `/mail/webhooks` and `/settings/mail` are unchanged; with `workspaceRoutes: false` the former addresses are left out along with the workspace, so an application can still claim them.
+- 56ae1fd: Preinstall Mail without enabling it by default in new applications: `@nocobase/app-plugin-mail` now declares the `preinstall-only` policy and carries its configuration field metadata directly in `mailConfig`, while `@nocobase/app-template-default` moves it to `devDependencies` and leaves it unregistered until enabled on demand with `pnpm nocobase plugin register mail`. Shared outbound mailers (`mailers`) for password reset, user invitations and email notification channels remain unaffected.
+- fc6a48b: Unify mobile filter sheets across `DataTableFilterSheet` and system settings plugins into a swipeable bottom `Drawer` with a rounded top, drag handle, centered title without a top-right close button, and a persistent two-button footer (`Clear filters` resetting in place when active, paired with a primary `Done` button).
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- 3892ceb: A route group without a path of its own no longer matches its parent's address on its own, so a heading group in a page's sidebar no longer leaves the page blank. Routes can declare `defaultChild` to open one of their pages in place of their own address, replacing it so Back skips it; start-up rejects a target that is not a descendant page with a static path. Opening the approval center at `/approvals` now shows Waiting for me at `/approvals/pending` instead of an empty page.
+- ff6111f: Show Back and the primary action of a route's own sidebar on one row, and let that primary action run something in place, such as opening a composer, with `sidebar.primaryAction.useAction`. An application that edited its sidebar controls takes the template's `client/layouts/components/route-sidebar-controls.tsx` and `client/layouts/app-layout.tsx` to show such actions.
+- 42ef7bf: The System settings sidebar, its phone drawer and the phone's System settings home now show Back, as an arrow button with a tooltip, and the settings search on one row, leaving the menu more room. Personal settings and modules with a sidebar of their own keep Back on its own row.
+- c377b0f: Unify System settings page headers, refresh buttons, and mobile filter toolbars across core plugins and the Default template: keep `PageHeader` actions aligned on the right on every viewport with icon-only action buttons below `sm`, place one consistent outline icon Refresh button at the far right of non-form settings headers, inline the Personal API keys link into the API keys header note, remove Scheduler's disabled placeholder New task button, and collapse mobile (`< 768px`) list filter bars into a single row with a search input (or primary range selector) and a bottom filter sheet.
+- 4470af9: Indent sidebar submenus on the left only, so the rows, counts and expand arrows of every menu level line up with the top-level ones and third-level names keep room beside their count. The same applies to the phone's navigation, the settings menus and the popover a collapsed sidebar opens; names of nested submenus are no longer centered, and the count and arrow of a page with a submenu are vertically centered in their row. An application that overrides the submenu's right margin or padding in its own `client/styles.css` can remove those rules.
+- dd35de5: Align the brand wording with the NocoBase standard messaging in both languages. The homepage eyebrow and the sidebar footer's collapsed tooltip and accessible label read “Build with AI. Build on NocoBase.” (“用 AI 开发业务系统，从 NocoBase 开始。”), while the expanded footer keeps “AI + NocoBase”. The sign-in brand panel shows the two-line slogan with the product definition, three cards for ready out of the box, agent-friendly, and extensible, and the reason to start on NocoBase. The homepage AI Agent card now describes the built-in business agent, and the unused `navigation.brandApps` text is removed.
+- 9015f4c: Import the isolated test data (`APP_TEST_DATA`) into an application with plugins that write their own records while they start, such as the ones that install agent Skills. The check for other records now covers the accounts, their permission sets and the tables the dataset fills. The application's own tests pass with Knowledge base, Mailboxes or Approvals enabled.
+- 9e91683: Point the comments of page, list and overlay components at the current frontend rules (`ui-rules.md`) instead of two removed documents. Behaviour is unchanged.
+- 94f1c88: Move `@nocobase/app-plugin-department` onto the NocoBase 3 version line, from `0.1.0-beta.0` to `3.0.0-beta.1`, like every other package. New plugins created with `@nocobase/create-plugin` start at `3.0.0-beta.0` instead of `0.0.1`.
+- Updated dependencies [33db4e3]
+- Updated dependencies [98e3163]
+- Updated dependencies [200551b]
+- Updated dependencies [018a494]
+- Updated dependencies [9e91683]
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [35873b0]
+- Updated dependencies [7eeadff]
+- Updated dependencies [ae95a11]
+- Updated dependencies [72bb190]
+- Updated dependencies [17fd11e]
+- Updated dependencies [c165c0f]
+- Updated dependencies [c02c9e3]
+- Updated dependencies [e15894b]
+- Updated dependencies [3323f60]
+- Updated dependencies [eac8722]
+- Updated dependencies [5f049cc]
+- Updated dependencies [1f46d25]
+- Updated dependencies [eac8722]
+- Updated dependencies [05377a1]
+- Updated dependencies [41548f3]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [cd4302f]
+- Updated dependencies [eac8722]
+- Updated dependencies [e3fd0f2]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [45c135f]
+- Updated dependencies [89c33e2]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [92deffd]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [89c33e2]
+- Updated dependencies [c3c9b2a]
+- Updated dependencies [67e148d]
+- Updated dependencies [9e91683]
+- Updated dependencies [3872359]
+- Updated dependencies [d37eb89]
+- Updated dependencies [98e3163]
+- Updated dependencies [94f1c88]
+  - @nocobase/app-plugin-agents@3.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.3
+  - @nocobase/app-plugin-authz-default-access@3.0.0-beta.2
+  - @nocobase/app-plugin-authz-restriction-rules@3.0.0-beta.2
+  - @nocobase/app-plugin-authz-sharing-rules@3.0.0-beta.2
+  - @nocobase/app-plugin-users@3.0.0-beta.3
+  - @nocobase/app-plugin-config@3.0.0-beta.3
+  - @nocobase/app-plugin-department@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.3
+  - @nocobase/lifecycle@3.0.0-beta.2
+  - @nocobase/message-broker@3.0.0-beta.2
+  - @nocobase/app-plugin-notification@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.3
+  - @nocobase/app-plugin-foundation@3.0.0-beta.2
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.3
+  - @nocobase/app-plugin-template-print@3.0.0-beta.2
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.2
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.2
+  - @nocobase/app-plugin-file@3.0.0-beta.2
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.2
+  - @nocobase/app-plugin-message-broker@3.0.0-beta.2
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/concurrency@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/queue@3.0.0-beta.1
+  - @nocobase/realtime@3.0.0-beta.1
+  - @nocobase/repository-input@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+  - @nocobase/snowflake@3.0.0-beta.1
+  - @nocobase/app-plugin-database-explorer@3.0.0-beta.1
+  - @nocobase/app-plugin-i18n@3.0.0-beta.1
+
 ## 3.0.0-beta.11
 
 ### Minor Changes

@@ -1,31 +1,8 @@
+import directory from '../../shared/directory-locales/pt-BR.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const ptBR: DepartmentClientResource = {
-  Departments: 'Departamentos',
-  Read: 'Ler',
-  Manage: 'Gerenciar',
-  recordAccess: {
-    myDepartment: 'Meus departamentos',
-    myDepartmentHint:
-      'Registros atribuídos a qualquer um dos seus departamentos.',
-    myDepartmentAndBelow: 'Meus departamentos e subdepartamentos',
-    myDepartmentAndBelowHint:
-      'Registros atribuídos a qualquer um dos seus departamentos ou aos respectivos subdepartamentos.',
-  },
-  userScopes: {
-    members: 'Membros do departamento',
-    leaders: 'Responsáveis pelo departamento',
-    subjectLeaders:
-      'Responsáveis pelo departamento principal da pessoa de referência',
-    subjectSuperiors: 'Superiores da pessoa de referência',
-  },
-  choose: 'Selecionar departamentos',
-  noDepartmentOptions: 'Nenhum departamento encontrado',
-  missing: 'Departamento não encontrado ({{id}})',
-  loadError: 'Não foi possível carregar os departamentos.',
-  below: 'Incluir subdepartamentos',
-  level: 'Nível',
-  direct: 'Dar preferência aos superiores diretos',
+  ...directory,
   navigation: {
     department: 'Departamentos',
   },
@@ -180,11 +157,11 @@ const ptBR: DepartmentClientResource = {
     choose: 'Escolha o destino…',
     targetOf: 'Destino de {{name}}',
     thisDepartment: 'O departamento que será excluído',
-    leave: 'Sair da organização',
+    leave: 'Remover só deste departamento',
     noMembers: 'Não há membros neste departamento',
     loadMore: 'Carregar mais ({{shown}} de {{total}})',
     moveHint:
-      'Os cargos acompanham as pessoas; os responsáveis passam a ser membros comuns no novo departamento.',
+      'Quem já tem um cargo no novo departamento mantém esse cargo; caso contrário, o cargo atual acompanha a pessoa. A função de responsável não é transferida, mas quem já é responsável pelo novo departamento continua sendo.',
     records: 'Registros existentes',
     transfer: 'Transferir para outro departamento',
     archive: 'Arquivar como somente leitura',

@@ -1143,6 +1143,9 @@ function DocumentView({
       >
         ← {t('center.detail.back')}
       </Link>
+      {approvalClientSlots.documentBanners.map(({ component: Banner, key }) => (
+        <Banner key={key} document={document} />
+      ))}
       <header className='flex items-start gap-3'>
         <ApprovalMark name={document.name} icon={document.icon} />
         <div className='min-w-0 flex-1'>
@@ -1394,7 +1397,9 @@ function Outcome({
             name: returned?.assignee?.nickname ?? t('center.flow.system'),
             comment: returned?.comment ?? '',
           })}
-          {returned?.actedAt ? `, ${formatTime(returned.actedAt).text}` : ''}
+          {returned?.actedAt
+            ? t('center.flow.separator') + formatTime(returned.actedAt).text
+            : ''}
         </AlertDescription>
       </Alert>
     );

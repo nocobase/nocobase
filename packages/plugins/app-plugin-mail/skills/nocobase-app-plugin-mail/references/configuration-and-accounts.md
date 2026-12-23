@@ -71,6 +71,38 @@ Use one of the following instance shapes; inspect the installed provider types f
 | `microsoft` | `clientId`, `clientSecret`; optional `tenant` defaults to `common`; connect through Microsoft OAuth                                   |
 | `imap-smtp` | `imap` and `smtp`, each with `host`, `port`, and `secure`; the user supplies mailbox address, username and password during connection |
 
+### Presets for common mail services
+
+`MAIL_PROVIDER_PRESETS`, exported from `@nocobase/app-plugin-mail/server` and `/client`, holds the servers of common IMAP/SMTP services: `gmail-imap`, `yahoo-mail`, `icloud-mail`, `zoho-mail`, `fastmail`, `tencent-exmail`, `aliyun-qiye` and `qq-mail`. **Add Provider** offers them as presets. None is enabled by default: `DEFAULT_MAIL_CONFIG.providers` stays empty. An application that wants some of them out of the box adds them to its own defaults in `server/config/mail.ts`:
+
+```ts
+import type { AppConfigFactory } from '@nocobase/app-server/config';
+import {
+  MAIL_PROVIDER_PRESETS,
+  mailConfig,
+  type MailConfig,
+} from '@nocobase/app-plugin-mail/server';
+
+const presets = MAIL_PROVIDER_PRESETS.filter(({ key }) =>
+  ['icloud-mail', 'qq-mail'].includes(key),
+);
+
+const mail: AppConfigFactory<MailConfig> = Object.assign(
+  (runtime: Parameters<typeof mailConfig>[0]) => ({
+    ...mailConfig(runtime),
+    providers: Object.fromEntries(
+      presets.map(({ key, config }) => [key, config]),
+    ),
+  }),
+  // Keeps the environment variables and what the settings page may change.
+  { rules: mailConfig.rules },
+);
+
+export default mail;
+```
+
+Use the preset's `key` as the entry name and leave `title` out: an `imap-smtp` entry with one of these names is then shown by its name in each person's language, in `config.yml` too. A `title` always wins. Each preset sets `sentCopyMode`: `client` for iCloud, whose SMTP server does not file sent messages, and `server` for the others, which save them unless the mailbox turned that off (Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail and QQ Mail each have such a setting). Zoho accounts outside the US region need the host suffix `.eu`, `.in` or `.com.cn`. Outlook.com and Hotmail refuse passwords over IMAP/SMTP, so connect them through a `microsoft` entry.
+
 ## Gmail quota configuration
 
 `quota` is an optional server-side setting on each Gmail provider instance; it is not an end-user setting. Both values are positive integer quota units per minute. When omitted, Mail uses 6,000 units per user per project per minute and 1,200,000 units per project per minute, then paces requests at 80% of those limits. These are the current default limits for newer Google Cloud projects; actual allocations can differ, especially for older or quota-adjusted projects. Check the Gmail API quota page and the project's Google Cloud Console before raising a value. A local override does not request or increase Google's quota.

@@ -18,7 +18,7 @@ const versionPage: (typeof admin)['versionPage'] = {
     view: '查看',
     actionsOf: 'V{{no}} 的操作',
     remove: '删除版本',
-    deleteCurrent: '先启用其他版本，才能删除此版本。',
+    deleteCurrent: '先使用其他版本，才能删除此版本。',
   },
 };
 

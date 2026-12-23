@@ -10,8 +10,11 @@ export const authenticationClientToken: ServiceToken<unknown> =
 
 /** What the application tells the authentication plugin's pages about itself, from `authentication({ ... })`. */
 export interface AuthenticationClientSettings {
-  /** The providers the application's sign-in page shows a button for, by provider id. */
-  readonly signInButtons: readonly string[];
+  /**
+   * The providers the application's sign-in page shows a button for, by provider id; `undefined` when the application
+   * declares none, which leaves it to the hooks that show every authenticator in use.
+   */
+  readonly signInButtons?: readonly string[];
   /**
    * The sign-in methods other plugins add whose entry the application's sign-in page renders, by method id, such as
    * `ldap`; `undefined` when the application declares none.

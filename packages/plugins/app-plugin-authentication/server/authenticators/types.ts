@@ -33,11 +33,16 @@ export interface AuthenticatorBuildContext {
 
 /** What a sign-in page may show about an authenticator to someone who has not signed in. Never holds a secret. */
 export interface AuthenticatorPublicSignInInfo {
-  /** The entry point the sign-in page draws; `button` unless set. */
-  readonly kind?: 'button' | 'form';
-  readonly label?: SignInMethodText;
-  /** Public values the client needs, such as an application id. */
-  readonly options?: Readonly<Record<string, unknown>>;
+  /** What the sign-in page draws: a button, or a form of its own; `button` unless set. */
+  readonly mode?: 'button' | 'form';
+  /** The entry's name on the sign-in page, as text or a key of a server locale; the type's `label` unless set. */
+  readonly label?: SignInMethodText | string;
+  /** The provider a sign-in or a link names, when it is not the entry's name, such as `github`. */
+  readonly provider?: string;
+  /** Public values for signing in without a click inside the provider's own app, such as its application id. */
+  readonly inApp?: Readonly<Record<string, unknown>> & {
+    readonly enabled: boolean;
+  };
 }
 
 export interface AuthenticatorBuildResult {
@@ -62,7 +67,18 @@ export interface AuthenticatorSettingField {
   readonly description?: SignInMethodText;
   readonly required?: boolean;
   readonly secret?: boolean;
-  readonly options?: readonly string[];
+  /** The values to choose from; a value without a label is shown as it is. */
+  readonly options?: readonly (
+    | string
+    | { readonly value: string; readonly label: SignInMethodText | string }
+  )[];
+  readonly placeholder?: string;
+  /**
+   * Why a value somebody typed cannot be used, or `null`; `{{label}}` in the text stands for the field's label. Checked
+   * before a change is saved and before a test, so the answer is in their language. `build()` must still refuse a value
+   * it cannot use, because the deployment's own entries are not checked here.
+   */
+  readonly validate?: (value: unknown) => SignInMethodText | null;
 }
 
 /** A value the administrator registers with the identity provider, such as the callback URL. */
@@ -73,7 +89,9 @@ export interface AuthenticatorCallbackHint {
 
 export interface AuthenticatorTestResult {
   readonly ok: boolean;
-  readonly message?: string;
+  /** What failed, as a stable code such as `UNREACHABLE`. */
+  readonly code?: string;
+  readonly message?: SignInMethodText | string;
 }
 
 /** How an entry of `auth.authenticators` with a given `type` becomes Better Auth options. */
@@ -97,6 +115,8 @@ export interface AuthenticatorType<
   readonly fields?: readonly AuthenticatorSettingField[];
   /** Fields that decide which external account a person is; changing one can orphan linked accounts. */
   readonly identityFields?: readonly string[];
+  /** The provider id the accounts of an entry are linked under, when it is not the entry's name. */
+  providerId?(entry: T, name: string): string | undefined;
   /** Values to register with the identity provider. */
   callbackHints?(
     entry: T,

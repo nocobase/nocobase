@@ -175,6 +175,7 @@ export interface DefinitionsServiceOptions {
   readonly compiler: FlowCompiler;
   /** Isolated simulations use schema extensions without the application's version stores. */
   readonly usesScope?: UsesScope;
+  readonly nodeTypes?: import('../node-types.js').ApprovalNodeTypes | undefined;
   readonly lock: LockRunner;
   /** The check context for the given collections (`loadCheckContext`). */
   readonly checkContext: () => Promise<ApprovalCheckContext>;
@@ -696,7 +697,7 @@ export class ApprovalDefinitionsService {
     if (version.legacyConflicts)
       throw new ApprovalFlowsError(
         'DRAFT_HAS_CONFLICTS',
-        'Review the migrated conflicts before activation.',
+        'Review the migrated conflicts before using this version.',
       );
     const flows = tx.repository<FlowRow>(COLLECTIONS.flows);
     await lockFlow(tx, key);
@@ -746,7 +747,7 @@ export class ApprovalDefinitionsService {
     if (activated.updatedCount !== 1)
       throw new ApprovalFlowsError(
         'DRAFT_CHANGED',
-        'Version changed before activation.',
+        'The version changed before it could be used.',
         { key },
       );
   }
@@ -996,7 +997,11 @@ export class ApprovalDefinitionsService {
     version: VersionRow,
     connection = this.connection(),
   ): Promise<FlowModel> {
-    const model = this.options.compiler.compile(version, this.usesScope);
+    const model = this.options.compiler.compile(
+      version,
+      this.usesScope,
+      this.options.extensions?.nodeTypes ?? this.options.nodeTypes,
+    );
     if (
       [...model.files.keys()].some(isHookFile) &&
       !restoreHooks(model.files, version.compiledHooks)

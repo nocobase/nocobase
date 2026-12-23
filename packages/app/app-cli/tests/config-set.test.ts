@@ -1511,6 +1511,42 @@ describe('configuration store commands', () => {
     };
   }
 
+  it('shows the settings of an entry whose name reads like a secret, except its secrets', async () => {
+    const context = await variantApplication();
+    const root = 'delivery.providers.corp-token';
+    const saved = await run(AppConfigSet, context, [
+      root,
+      '--json-value',
+      JSON.stringify({
+        type: 'alpha',
+        token: 'public-text',
+        pin: 'pin-marker',
+      }),
+      '--target',
+      'file',
+    ]);
+    expect(saved.json()).toMatchObject({ ok: true });
+    const shown = await run(AppConfigGet, context, [root]);
+    expect(shown.stdout).not.toContain('pin-marker');
+    expect(shown.json()).toMatchObject({
+      result: {
+        data: {
+          items: expect.arrayContaining([
+            expect.objectContaining({ path: root + '.type', value: 'alpha' }),
+            expect.objectContaining({
+              path: root + '.token',
+              value: 'public-text',
+            }),
+            expect.objectContaining({
+              path: root + '.pin',
+              value: '[redacted]',
+            }),
+          ]),
+        },
+      },
+    });
+  });
+
   it.each(['scalar', 'json'])(
     'protects newly sensitive settings on a %s type switch',
     async (format) => {

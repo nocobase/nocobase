@@ -477,7 +477,7 @@ export async function checkApprovalHooks(
     return [
       problem(
         'HOOKS_TYPE',
-        'Put this approval back in the repository and rebuild the application before activating it.',
+        'Put this approval back in the repository and rebuild the application before using this version.',
         { file: 'flow.json' },
         { rebuild: 'required' },
       ),

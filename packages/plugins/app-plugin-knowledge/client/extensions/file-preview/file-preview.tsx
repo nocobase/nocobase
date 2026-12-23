@@ -50,13 +50,10 @@ export function FilePreview({
         objectUrl = URL.createObjectURL(blob);
         setBlobUrl(objectUrl);
       })
-      .catch((cause: unknown) => {
+      .catch(() => {
+        // One of the messages `messageKey` translates, never the browser's own.
         if (!controller.signal.aborted)
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Unable to load the PDF preview.',
-          );
+          setError('Unable to load the PDF preview.');
       });
     return () => {
       controller.abort();
@@ -79,11 +76,7 @@ export function FilePreview({
       .then(setText)
       .catch((cause: unknown) => {
         if (!(cause instanceof DOMException && cause.name === 'AbortError'))
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Unable to load the file preview.',
-          );
+          setError('Unable to load the file preview.');
       });
     return () => controller.abort();
   }, [file, kind, url]);

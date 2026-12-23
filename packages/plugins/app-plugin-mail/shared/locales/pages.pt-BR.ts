@@ -21,15 +21,15 @@ const pagesPtBR: MailPagesResource = {
     section: 'Caixas de correio',
     team: {
       title: 'Caixas de correio da equipe',
-      description: 'E-mails sincronizados dos membros, somente leitura.',
+      description:
+        'E-mails sincronizados dos membros, exceto rascunhos não enviados.',
       actions: {
         view: 'Visualizar',
-        process: 'Processar (marcar como lido, marcar com estrela, arquivar)',
+        process:
+          'Processar (marcar como lido ou não lido, marcar com estrela, arquivar; mover ou excluir pela API)',
       },
     },
     settings: {
-      sessionRequired:
-        'É necessário iniciar uma sessão para gerenciar tarefas de e-mail.',
       title: 'Caixas de correio',
       actions: {
         read: 'Visualizar',
@@ -38,8 +38,6 @@ const pagesPtBR: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'É necessário iniciar uma sessão para alterar a configuração das caixas de correio.',
       title: 'Configuração das caixas de correio',
       actions: {
         manage: 'Alterar provedores e configurações de execução',
@@ -60,7 +58,7 @@ const pagesPtBR: MailPagesResource = {
     accounts: {
       title: 'Configurações de e-mail',
       description:
-        'Conecte suas caixas de correio para enviar e receber e-mails. Só você vê seus e-mails; pessoas com acesso às Caixas de correio da equipe podem lê-los sem alterá-los.',
+        'Conecte suas caixas de correio para enviar e receber e-mails. Membros com permissão para visualizar as Caixas de correio da equipe podem ler seus e-mails sincronizados, exceto rascunhos não enviados. Os que podem processá-los também podem alterar o status de leitura e a estrela, arquivá-los e, pela API, movê-los ou excluí-los.',
       reauthorizationNotice:
         'A autorização de {{addresses}} não é mais aceita: não sincroniza nem envia até que você a conecte novamente com o mesmo provedor.',
       reauthorize: 'Reconectar',
@@ -121,7 +119,7 @@ const pagesPtBR: MailPagesResource = {
       confirmArchive_other: 'Arquivar {{count}} mensagens?',
       confirmArchive_many: 'Arquivar {{count}} mensagens?',
       confirmDescription:
-        'Isso altera as caixas de correio dos membros e, na próxima sincronização, os provedores de e-mail deles.',
+        'Isso altera as caixas de correio dos membros. As alterações são enviadas imediatamente aos provedores de e-mail deles.',
       confirmMarkRead_one: 'Marcar {{count}} mensagem como lida?',
       confirmMarkRead_other: 'Marcar {{count}} mensagens como lidas?',
       confirmMarkRead_many: 'Marcar {{count}} mensagens como lidas?',
@@ -200,6 +198,18 @@ const pagesPtBR: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'O Outlook.com e o Hotmail não aceitam mais senhas por IMAP/SMTP. Para conectá-los, escolha o tipo Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} conta precisa ser reautorizada e não sincronizará nem enviará até que seu membro a reconecte',
@@ -496,6 +506,28 @@ const pagesPtBR: MailPagesResource = {
         keepSecret: 'Sem alteração',
         conflict:
           'Outra pessoa alterou a configuração antes. Ela foi carregada novamente; salve de novo para aplicar suas alterações.',
+        preset: 'Modelo',
+        presetCustom: 'Personalizado',
+        presetHints: {
+          'gmail-imap':
+            'Os membros ativam a verificação em duas etapas e se conectam com uma senha de app. Para uma equipe ou o Google Workspace, prefira o tipo Gmail (OAuth).',
+          'yahoo-mail':
+            'Os membros se conectam com uma senha de app gerada nas configurações de segurança da conta do Yahoo.',
+          'icloud-mail':
+            'O SMTP funciona somente na porta 587 com STARTTLS, já preenchida. Os membros se conectam com uma senha específica de app da Apple.',
+          'zoho-mail':
+            'Estes são os servidores das contas dos EUA (.com). Para contas da UE, da Índia ou da China, altere o sufixo do host para .eu, .in ou .com.cn.',
+          fastmail:
+            'Os membros se conectam com uma senha de app criada para aplicativos de terceiros nas configurações do Fastmail.',
+          'tencent-exmail':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          'aliyun-qiye':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          'qq-mail':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          custom:
+            'Informe os endereços, as portas e a criptografia fornecidos pelo seu serviço de e-mail.',
+        },
         typeFixed: 'O tipo não pode ser alterado depois de adicionado.',
         advanced: 'Avançado',
         port: 'Porta',

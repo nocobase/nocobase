@@ -24,7 +24,8 @@ const RANK: Readonly<Record<VisibleAccess, number>> = {
 export function allColumns(model: FlowModel): string[] {
   const columns = ['start', 'resubmit'];
   for (const place of model.places.values())
-    if (place.node.type !== 'branch') columns.push(place.node.key);
+    if (place.node.type !== 'branch' && place.node.type !== 'plugin')
+      columns.push(place.node.key);
   return columns;
 }
 

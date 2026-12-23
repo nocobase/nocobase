@@ -1,7 +1,11 @@
 import { PlugZap } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { useTranslation } from '@nocobase/i18n/client';
+
+import { mailProviderKnownName } from '../lib/mail-provider-label.js';
 import type { MailProviderView } from '../mail-client.js';
+import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { StatusBadge } from './status-badge.js';
 import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
@@ -26,6 +30,8 @@ export function MailProviderCard({
   connecting = false,
   onConnect,
 }: MailProviderCardProps): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const knownName = mailProviderKnownName(provider, t);
   const capabilities = Object.entries(provider.capabilities)
     .filter(([, enabled]) => enabled)
     .map(([name]) => name);
@@ -39,10 +45,10 @@ export function MailProviderCard({
           </span>
           <div className='min-w-0'>
             <h3 className='truncate font-semibold'>
-              {provider.title ?? provider.label}
+              {knownName ?? provider.label}
             </h3>
             <p className='truncate text-xs text-muted-foreground'>
-              {provider.title ? provider.label : provider.name}
+              {knownName ? provider.label : provider.name}
             </p>
           </div>
         </div>

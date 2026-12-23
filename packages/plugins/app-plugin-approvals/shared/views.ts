@@ -102,7 +102,8 @@ export interface ApprovalPathStepView extends Pick<
 > {
   readonly nodeKey: string;
   readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
+  readonly type: string;
+  readonly description?: string;
   readonly assignees: readonly ApprovalUserRef[];
   readonly deferred?: boolean;
   readonly empty?: string;
@@ -165,6 +166,9 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly pluginView?: unknown;
+  readonly unavailable?: boolean;
+  readonly description?: string;
   /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
   readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
   readonly tasks: readonly ApprovalTaskView[];
@@ -276,6 +280,25 @@ export interface ApprovalTaskListItem {
   readonly task: ApprovalTaskView;
   readonly document: ApprovalDocumentSummary;
   readonly ui: { readonly js: string; readonly css: string } | null;
+}
+
+interface ApprovalTraceText {
+  readonly text: string;
+  readonly i18nKey?: string;
+  readonly i18nNs?: string;
+  readonly values?: Readonly<Record<string, string | number>>;
+}
+
+/** How one condition of a step found its people, as the `traces` of a `resolve` event's data. */
+export interface ApprovalAssigneeTrace {
+  readonly condition: number;
+  readonly steps: readonly {
+    readonly label: ApprovalTraceText;
+    readonly note?: ApprovalTraceText;
+    readonly users?: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly users: readonly { readonly id: string; readonly name: string }[];
+  readonly total: number;
 }
 
 export interface ApprovalEventView {

@@ -3,26 +3,26 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
-  'push.deviceCount': 'Enregistrés : {{total}} · Activés : {{active}}',
-  'push.active': 'Enabled',
-  'push.paused': 'Paused',
-  'push.pause': 'Pause',
-  'push.resume': 'Resume',
-  'push.title': 'Notifications poussées',
-  'push.name': "Nom de l'appareil",
+  'push.deviceCount': 'Enregistrés : {{total}} · Activés : {{active}}',
+  'push.active': 'Activé',
+  'push.paused': 'En pause',
+  'push.pause': 'Suspendre',
+  'push.resume': 'Reprendre',
+  'push.title': 'Appareils recevant les notifications push',
+  'push.name': 'Nom de l’appareil',
   'push.empty': 'Aucun appareil abonné',
   'push.unavailable':
-    "Le push n'est pas configuré. Demandez à un administrateur de configurer VAPID et la clé secrète.",
+    'Le push n’est pas configuré. Demandez à un administrateur de configurer VAPID et la clé de chiffrement des secrets.',
   'push.current': 'Cet appareil',
-  'push.more': 'Actions du périphérique',
-  'push.remove': 'Supprimer',
-  'push.removeTitle': 'Supprimer le périphérique « {{name}} » ?',
+  'push.more': 'Actions de l’appareil',
+  'push.remove': 'Retirer',
+  'push.removeTitle': 'Retirer l’appareil « {{name}} » ?',
   'push.removeHint':
-    'Cet appareil ne recevra plus de notifications push. Vous pouvez vous réabonner à partir de cet appareil.',
+    'Cet appareil ne recevra plus de notifications push. Vous pourrez réactiver le push depuis cet appareil.',
   'push.cancel': 'Annuler',
-  'push.saved': "Paramètres de l'appareil enregistrés",
-  'push.saving': "Sauvegarde des paramètres de l'appareil",
-  'push.testSent': 'Le service push a accepté la notification de test.',
+  'push.saved': 'Paramètres de l’appareil enregistrés',
+  'push.saving': 'Enregistrement des paramètres de l’appareil',
+  'push.testSent': 'Le service push a accepté la notification de test',
   'push.invalid':
     'Le navigateur a renvoyé des données d’abonnement non valides. Réessayez de vous abonner.',
   'push.endpoint':
@@ -47,26 +47,26 @@ const frFR: LocaleResource<typeof enUS> = {
   'push.deviceLimit':
     'Vous avez atteint le nombre maximal d’appareils. Retirez un appareil que vous n’utilisez plus, puis réessayez.',
   'push.failed':
-    'Impossible de mettre à jour les notifications push. Veuillez réessayer.',
-  'push.loadingFailed':
-    'Impossible de charger les appareils. Veuillez réessayer.',
+    'Impossible de mettre à jour les notifications push. Réessayez.',
+  'push.loadingFailed': 'Impossible de charger les appareils. Réessayez.',
   'push.retry': 'Réessayer',
   'push.description':
-    'Activez le push séparément sur chaque appareil qui doit le recevoir. Une fois activé, les rappels arrivent même lorsque l’application est fermée.',
+    'Activez le push séparément sur chaque appareil qui doit le recevoir. Une fois activé, les notifications arrivent même lorsque l’application est fermée.',
   'push.subscribe': 'Activer le push sur cet appareil',
   'push.test': 'Envoyer un test',
   'push.emptyHint':
     'Activez cet appareil ci-dessus, ou ouvrez cette page sur un autre appareil pour l’y activer.',
-  'push.nameHint': 'Sans nom, le navigateur et le système servent de nom.',
-  'push.subscribed': 'Le push est activé sur cet appareil.',
-  'push.removed': 'Appareil supprimé',
+  'push.nameHint':
+    'Si le nom est vide, ceux du navigateur et du système sont utilisés.',
+  'push.subscribed': 'Le push est activé sur cet appareil',
+  'push.removed': 'Appareil retiré',
   'push.subscribedAt': 'Abonné le {{date}}',
   'push.emptyBlocked':
     'Une fois les notifications autorisées, vous pourrez activer le push sur cet appareil.',
   'push.recheck': 'Vérifier à nouveau',
   'push.blocked.unconfigured.title': 'Le push n’est pas configuré',
   'push.blocked.unconfigured.hint':
-    'Demandez à un administrateur de configurer le canal de push navigateur (VAPID et clés) dans config.yml.',
+    'Demandez à un administrateur de configurer le canal de push navigateur (VAPID et clé de chiffrement des secrets) dans config.yml.',
   'push.blocked.unsupported.title':
     'Ce navigateur ne peut pas recevoir de push',
   'push.blocked.unsupported.hint':
@@ -78,16 +78,16 @@ const frFR: LocaleResource<typeof enUS> = {
   'push.blocked.denied.hint':
     'Autorisez les notifications dans les paramètres du site de votre navigateur, puis rechargez la page. Sur iPhone ou iPad, ajoutez d’abord l’application à l’écran d’accueil et ouvrez-la depuis celui-ci.',
   'push.status.unavailable': 'Indisponible',
-  'push.status.unavailableDetail':
-    'Le push n’est pas configuré par un administrateur',
+  'push.status.unavailableDetail': 'Aucun administrateur n’a configuré le push',
   'push.status.denied': 'Ce navigateur bloque les notifications',
   'push.status.unsupported': 'Ce navigateur ne gère pas le push',
-  'push.status.otherDevices': 'Les autres appareils le reçoivent toujours',
-  'push.status.active': 'Appareils activés : {{n}}',
+  'push.status.otherDevices':
+    'Les autres appareils où le push est activé ne sont pas concernés',
+  'push.status.active': 'Appareils activés : {{n}}',
   'push.status.none': 'Aucun appareil activé',
   'push.status.thisDevice': 'Y compris cet appareil',
-  'push.status.notThisDevice': 'Pas activé sur cet appareil',
-  'push.status.notOnThisBrowser': 'Pas sur ce navigateur',
+  'push.status.notThisDevice': 'Désactivé sur cet appareil',
+  'push.status.notOnThisBrowser': 'Indisponible dans ce navigateur',
   'channelType.title': 'Push navigateur',
   'channelType.testHint':
     'Envoie une notification de test aux navigateurs pour lesquels vous avez activé le push. Activez-le d’abord dans Paramètres personnels › Notifications.',

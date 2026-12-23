@@ -71,11 +71,8 @@ test('the plugin starts in an application and offers its business actions to rol
   expect(created.status).toBe(201);
   const authz = app.container.resolve(authorizationToken);
   expect(
-    authz.resources.get('approvalFlows.flows')?.actions['delete']?.humanOnly,
-  ).toEqual({
-    key: 'access.businesses.flows.actions.delete.humanOnly',
-    ns: '@nocobase/app-plugin-approvals',
-  });
+    authz.resources.get('approvalFlows.flows')?.actions['delete'],
+  ).toMatchObject({ risk: 'high' });
   for (const id of ['approvalFlows.flows', 'approvalFlows.documents']) {
     const view = authz.resources.get(id)?.actions['view'];
     expect(view).toBeDefined();
@@ -260,6 +257,82 @@ test('import and preview use registered people types for all three positions', a
     expect(await engine.previewPath(model, {}, id)).toMatchObject([
       { assignees: [id] },
       { assignees: [id] },
+    ]);
+  } finally {
+    remove();
+  }
+});
+
+test('the record says how a relative condition found its people when the step was reached', async ({
+  app,
+  testApp,
+}) => {
+  const { container } = app;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const id = admin.user.id;
+  let found = [id];
+  const remove = container.resolve(userScopeServiceToken).register({
+    key: 'unitLeaders',
+    title: 'Unit leaders',
+    params: z.strictObject({}),
+    needs: () => ({ subject: true }),
+    resolve: async (_, { subjectId }) => ({
+      userIds: found,
+      trace: [{ label: { text: 'Sales' }, userIds: [subjectId!] }],
+    }),
+  });
+  try {
+    const users = { type: 'users', params: { userIds: [id] } };
+    const definitions = container.resolve(approvalDefinitionsServiceToken);
+    const imported = await definitions.importPackage(
+      selectionPackage(
+        [users],
+        [users, { type: 'unitLeaders' }],
+        [{ type: 'unitLeaders' }],
+      ),
+      { activate: false },
+    );
+    await definitions.activate('selection', imported.versionId!);
+    const engine = container.resolve(approvalEngineToken);
+    const { documentId, runId } = await engine.start({
+      key: 'selection',
+      actor: { id },
+      requestId: randomUUID(),
+      submit: true,
+      values: {},
+    });
+    // The copy goes to whoever leads the unit once the review is done.
+    found = [];
+    const connection = container.resolve(databaseManagerToken).connection();
+    const [task, run] = await Promise.all([
+      connection
+        .repository(COLLECTIONS.tasks)
+        .findOne({ filter: { runId, assigneeId: id } }),
+      connection
+        .repository(COLLECTIONS.runs)
+        .findOne({ filter: { id: runId } }),
+    ]);
+    await engine.act(
+      String(task!.id),
+      'approve',
+      { id },
+      { revision: Number(run!.revision), requestId: randomUUID() },
+    );
+    const response = await admin.fetch(
+      `/approvalFlows/documents/${documentId}/events`,
+    );
+    const { data } = (await response.json()) as {
+      data: { action: string; nodeKey: string; data: { traces: unknown } }[];
+    };
+    const me = { id, name: expect.any(String) };
+    const steps = [{ label: { text: 'Sales' }, users: [me] }];
+    expect(
+      data
+        .filter(({ action }) => action === 'resolve')
+        .map((event) => [event.nodeKey, event.data.traces]),
+    ).toEqual([
+      ['review', [{ condition: 1, steps, users: [me], total: 1 }]],
+      ['copy', [{ condition: 0, steps, users: [], total: 0 }]],
     ]);
   } finally {
     remove();

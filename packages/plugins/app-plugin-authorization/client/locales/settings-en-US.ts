@@ -8,10 +8,9 @@ const settings = {
   createRoleAction: 'Create',
   deleteRole: 'Delete role',
   deleteRoleHint:
-    'Delete “{{name}}”? Members will lose the permissions granted by this role.',
+    'Delete “{{name}}”? Members will lose the permissions granted only by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
-  ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
   chooseRecords: 'Select specific records',
   recordsRequired: 'Select at least one record.',
@@ -150,7 +149,8 @@ const settings = {
       step: 'The key',
       disabled: 'This key is disabled: every request made with it is refused.',
       expired: 'This key has expired: every request made with it is refused.',
-      unbounded: 'The key does whatever its holder’s roles allow.',
+      unbounded:
+        'The key does what its holder’s roles allow, except page access.',
       bounded:
         'Operations the key allows: {{count}}. It reaches only what its holder’s roles and the data rules also allow.',
       personless:
@@ -304,6 +304,48 @@ const settings = {
       untitledHint:
         'No route title names these pages, so the role editor shows their path. Give the route a navigation or breadcrumb title.',
       none: 'Nothing found.',
+      problems: {
+        unknownAction: 'The application no longer declares this operation.',
+        invalidPolicy: 'Its stored settings no longer fit this operation.',
+        invalidWriteGrant:
+          'It names a field or relation that cannot be written.',
+      },
+    },
+    grantProblems: {
+      unknownAction: 'Unknown operation: {{action}}',
+      unknownScope: 'Unknown data scope: {{scope}}',
+      invalidScope: 'Invalid value for data scope {{scope}}',
+      scopeNotOffered: 'Data scope {{scope}} does not offer {{selection}}',
+      duplicateScope: 'Data scope {{scope}} is set twice',
+      invalidPolicy: 'The stored settings are not valid',
+      unregisteredType:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type that is not registered',
+      noRecordAccess:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type without data scopes',
+      fieldNotWritable:
+        '“{{field}}” is not a writable scalar field of “{{collection}}”',
+      relationNotFound: '“{{collection}}” has no relation “{{relation}}”',
+      relationTargetNotFound:
+        'The target “{{target}}” of relation “{{relation}}” does not exist',
+      throughNotSupported:
+        '“through” requires a belongsToMany relation, which “{{relation}}” is not',
+      throughNotFound:
+        'The through data table “{{through}}” of relation “{{relation}}” does not exist',
+    },
+    reasons: {
+      granted: '{{source}} allows {{target}}.',
+      unrestricted: 'Unrestricted access allows {{target}}.',
+      noGrant: 'No grant allows {{target}}.',
+      grantInvalid:
+        '{{source}} grants {{target}}, but the grant no longer applies.',
+      fieldNotAllowed:
+        'One or more input, output, filter, sort or group fields are not allowed.',
+      unknownField: '{{target}} asks for a field that is not registered.',
+      noRecordAccess: 'No data scope allows this operation.',
+      emptyRecordAccess: 'The data scope matches no records.',
+      databaseUnavailable:
+        'Database permissions are installed without a database connection.',
+      userRequired: 'The data scope depends on a signed-in user.',
     },
   },
   ruleSubjects: {
@@ -433,7 +475,7 @@ const settings = {
     extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
     description_one:
-      'Check this change before saving it. Members are not listed: adding or removing one takes effect at once.',
+      'Check {{count}} change before saving it. Members are not listed: adding or removing one takes effect at once.',
     description_other:
       'Check these {{count}} changes before saving them. Members are not listed: adding or removing one takes effect at once.',
     highRisk_one:
@@ -507,7 +549,7 @@ const settings = {
     hiddenSummary:
       'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
     hiddenPagesOnly:
-      'API keys cannot hold page access, so page permissions are hidden.',
+      'API keys cannot hold page access, so page permissions are hidden. Sensitive and high-risk operations are never selected for you: turn on each one the key needs.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -534,10 +576,11 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint: 'Turns on every operation except high-risk ones',
+    quickAllHint:
+      'Turns on every operation except sensitive and high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',

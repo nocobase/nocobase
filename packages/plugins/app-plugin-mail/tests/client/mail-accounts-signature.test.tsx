@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { format, parseISO } from 'date-fns';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MailAccountsSettingsView,
@@ -710,6 +711,51 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+  });
+
+  it('names preset Providers and says which password each expects', async () => {
+    const user = userEvent.setup();
+    const capabilities = {
+      receive: true,
+      send: true,
+      incrementalSync: true,
+      pushNotifications: false,
+      folders: true,
+      labels: false,
+      drafts: false,
+      moveMessage: false,
+      aliases: false,
+    };
+    mail.listProviders.mockResolvedValue(
+      ['qq-mail', 'icloud-mail', 'company'].map((name) => ({
+        type: 'imap-smtp',
+        name,
+        label: 'IMAP / SMTP',
+        connection: 'credentials',
+        capabilities,
+      })),
+    );
+    await renderPage(<MailAccountsPage embedded />);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Connect a mailbox',
+    });
+    for (const [option, hint] of [
+      ['IMAP / SMTP · QQ Mail', /^Enter an authorization code/],
+      ['IMAP / SMTP · iCloud Mail', /^Enter an app password/],
+      ['IMAP / SMTP · company', /^If the mailbox uses two-step/],
+    ] as const) {
+      await user.click(
+        within(drawer).getByRole('combobox', { name: 'Account type' }),
+      );
+      await user.click(await screen.findByRole('option', { name: option }));
+      await waitFor(() =>
+        expect(
+          within(drawer).getByLabelText('Password'),
+        ).toHaveAccessibleDescription(hint),
+      );
+    }
   });
 
   it('gives a registered connection form the chosen first day as YYYY-MM-DD', async () => {

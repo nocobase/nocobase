@@ -4,7 +4,6 @@
 export const enUS = {
   readRecords: 'Read projects and tasks',
   manageRecords: 'Manage the shared example',
-  personRequired: 'Only signed-in people can manage the example.',
   title: 'Projects',
   description: 'Every standard page pattern, on one shared project model.',
   name: 'Name',
@@ -246,7 +245,6 @@ export const enUS = {
 export const zhCN = {
   readRecords: '查看项目和任务',
   manageRecords: '管理共享示例',
-  personRequired: '只有登录用户才能管理示例。',
   title: '项目',
   description: '用同一个项目模型示范全部标准页面模式。',
   name: '名称',

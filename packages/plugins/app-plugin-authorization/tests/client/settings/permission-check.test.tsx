@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import {
+  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
+} from '@nocobase/app-client/plugins';
 import { answerApi } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -545,6 +549,69 @@ it('lays out what a member may do as the role editor does, reading each part onc
   expect(state.writes).toEqual([]);
 });
 
+it('counts a settings action two pages list once', async () => {
+  const user = userEvent.setup();
+  const settingsPage = (name: string) => ({
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    name,
+    path: `/${name}`,
+    auth: 'required' as const,
+    authz: { resource: { type: 'page', id: name }, action: 'access' },
+    navigation: { title: 'navigation.home' },
+    componentLoader: async () => ({ default: () => null }),
+  });
+  const state = fixture({
+    catalog: {
+      ...catalog,
+      sections: [
+        ...catalog.sections,
+        {
+          name: 'settings',
+          title: 'Settings',
+          order: 1,
+          subsections: [
+            {
+              name: 'directory',
+              title: 'Directory',
+              resources: [
+                {
+                  type: 'resource',
+                  id: 'directory',
+                  surface: 'settings',
+                  pageLinks: ['people', 'teams'],
+                  title: 'Directory',
+                  actions: [{ name: 'view', title: 'View directory' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    batch: ({ resource }) =>
+      ['people', 'teams', 'directory'].includes(resource.id) ? permit : deny,
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+    namespaces: appNamespaces,
+    routes: [
+      defineSystemSettingsRoutes([
+        settingsPage('people'),
+        settingsPage('teams'),
+      ]),
+    ],
+  });
+  await user.click(await screen.findByRole('button', { name: /Alice/ }));
+  await screen.findByRole('region', { name: words.summary });
+  // Two pages and the one action both list.
+  expect(
+    document.querySelector(
+      '[data-slot=permission-check-summary-tab][data-tab=settings]',
+    ),
+  ).toHaveTextContent(`3 ${words.allowedCount}`);
+});
+
 it('checks one operation step by step, linking the rules that take part', async () => {
   const user = userEvent.setup();
   const state = fixture();
@@ -629,7 +696,39 @@ it('names the page that opens when only a menu’s second page does', async () =
   const user = userEvent.setup();
   const board = {
     effect: 'permit',
-    reasons: [{ code: 'GRANT_MATCHED', message: 'sales opens the board' }],
+    reasons: [
+      {
+        code: 'GRANT_MATCHED',
+        message: 'A sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'sales' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+        },
+      },
+      {
+        code: 'INVALID_GRANT',
+        message: 'Another sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'old' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'Unknown data scope: view.region',
+          problem: { code: 'UNKNOWN_DATA_SCOPE', scope: 'view.region' },
+        },
+      },
+      {
+        code: 'INVALID_GRANT',
+        message: 'A third sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'odd' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'An exception of its own',
+        },
+      },
+      { code: 'PLUGIN_REASON', message: 'sales opens the board' },
+    ],
   };
   const state = fixture({
     decide: (_action, resource) =>
@@ -671,6 +770,17 @@ it('names the page that opens when only a menu’s second page does', async () =
   ) as HTMLElement;
   await user.click(within(debug).getByText(words.lowLevel.title));
   expect(debug).toHaveTextContent('page:reports.board · access');
+  // The page words the reasons it knows in the reader's language and leaves a plugin's own as the server sent it.
+  expect(debug).toHaveTextContent(
+    words.reasons.granted
+      .replace('{{source}}', 'permission-sets:sales')
+      .replace('{{target}}', 'page:reports.board.access'),
+  );
+  expect(debug).toHaveTextContent(
+    `(${words.grantProblems.unknownScope.replace('{{scope}}', 'view.region')})`,
+  );
+  expect(debug).toHaveTextContent('(An exception of its own)');
+  expect(debug).not.toHaveTextContent('only the server words');
   expect(debug).toHaveTextContent('sales opens the board');
   expect(debug).not.toHaveTextContent('reports.list');
   expect(debug).not.toHaveTextContent('NO_MATCHING_GRANT');
@@ -1129,7 +1239,41 @@ it('lists what no longer holds together in the configuration', async () => {
           title: 'Sales',
           resource: { type: 'composite', id: 'projects' },
           action: 'archive',
+          code: 'UNKNOWN_ACTION',
           reason: 'Unknown composite resource action: projects.archive',
+        },
+        {
+          permissionSet: 'support',
+          title: 'Support',
+          resource: { type: 'composite', id: 'projects' },
+          action: 'view',
+          code: 'INVALID_POLICY',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'DATA_SCOPE_NOT_OFFERED',
+            scope: 'view.records',
+            selection: 'region',
+          },
+        },
+        {
+          permissionSet: 'stock',
+          title: 'Stock',
+          field: 'grants.0.actions.1.policy.fields.1',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'FIELD_NOT_WRITABLE',
+            field: 'amount',
+            collection: 'counters',
+          },
+        },
+        {
+          permissionSet: 'broken',
+          title: 'Broken',
+          field: 'grants.0.actions.0.policy.fields',
+          code: 'INVALID_WRITE_GRANT',
+          reason: 'A sentence only the server words',
+          problem: { code: 'INVALID_POLICY' },
         },
       ],
       // Projects is listed under Business operations; reports, placed nowhere, is not.
@@ -1147,14 +1291,43 @@ it('lists what no longer holds together in the configuration', async () => {
   expect(grants).toHaveAttribute('href', '/roles/sales/edit');
   const stored = grants.closest('li') as HTMLElement;
   expect(stored).toHaveTextContent('grants Projects · archive');
-  expect(stored).toHaveTextContent('projects.archive');
+  expect(stored).toHaveTextContent('composite:projects.archive');
+  expect(stored).toHaveTextContent(words.health.problems.unknownAction);
+  expect(stored).not.toHaveTextContent('Unknown composite resource action');
+  const policy = screen
+    .getByRole('link', { name: 'Support' })
+    .closest('li') as HTMLElement;
+  expect(policy).toHaveTextContent(
+    words.grantProblems.scopeNotOffered
+      .replace('{{scope}}', 'view.records')
+      .replace('{{selection}}', 'region'),
+  );
+  expect(policy).not.toHaveTextContent('only the server words');
+  const write = screen
+    .getByRole('link', { name: 'Stock' })
+    .closest('li') as HTMLElement;
+  expect(write).toHaveTextContent('grants.0.actions.1.policy.fields.1');
+  expect(write).toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(write).toHaveTextContent(
+    words.grantProblems.fieldNotWritable
+      .replace('{{field}}', 'amount')
+      .replace('{{collection}}', 'counters'),
+  );
+  // Broken settings name no field, so the page does not say one cannot be written.
+  const broken = screen
+    .getByRole('link', { name: 'Broken' })
+    .closest('li') as HTMLElement;
+  expect(broken).toHaveTextContent('grants.0.actions.0.policy.fields');
+  expect(broken).toHaveTextContent(words.grantProblems.invalidPolicy);
+  expect(broken).not.toHaveTextContent(words.health.problems.invalidWriteGrant);
+  expect(screen.queryByText(/only the server words/)).toBeNull();
   const hidden = document.querySelector(
     '[data-slot=permission-health-hidden-resources]',
   ) as HTMLElement;
   expect(hidden).toHaveTextContent('composite:reports');
   expect(hidden).not.toHaveTextContent('composite:projects');
   expect(screen.getByRole('status')).toHaveTextContent(
-    words.health.issues.replace('{{count}}', '2'),
+    words.health.issues.replace('{{count}}', '5'),
   );
   expect(state.writes).toEqual([]);
 });

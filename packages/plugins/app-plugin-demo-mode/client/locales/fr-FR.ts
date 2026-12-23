@@ -9,6 +9,7 @@ const resource: DemoModeResource = {
   },
   menu: {
     label: 'Mode démo',
+    shortLabel: 'Démo',
     switchAccount: 'Changer de compte',
     title: 'Ceci est un environnement de démonstration',
     description:
@@ -73,6 +74,11 @@ const resource: DemoModeResource = {
       unavailable: 'Aucune donnée de démonstration',
       unavailableHelp:
         'Cette application n’enregistre pas de jeu de données de démonstration.',
+      failures: {
+        DEMO_DATA_INTERRUPTED: 'L’opération a été interrompue. Relancez-la.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Les données de démonstration n’ont pas été entièrement effacées. Réessayez pour terminer.',
+      },
     },
     visitors: {
       unavailable: 'Aucun compte n’est disponible pour le moment.',

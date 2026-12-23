@@ -20,3 +20,9 @@ export * from './start-entry.js';
 export * from './approval-display.js';
 export * from './delete-dialog.js';
 export * from './version-status.js';
+
+export type {
+  ApprovalClientNodeType,
+  DocumentBanner,
+} from '../extensions/slots.js';
+export type { PluginNode } from '../../shared/definition/types.js';

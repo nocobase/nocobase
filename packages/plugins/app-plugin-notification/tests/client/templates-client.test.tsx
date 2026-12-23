@@ -6,13 +6,11 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { getLocaleDisplayName } from '@nocobase/i18n';
 import { describe, expect, it } from 'vitest';
 import { NotificationKinds } from '../../client/components/templates.js';
 import { Sheet, SheetContent } from '../../client/components/ui/sheet.js';
-import {
-  languageName,
-  pickPreviewLocale,
-} from '../../client/template-language.js';
+import { pickPreviewLocale } from '../../client/template-language.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import type { NotificationTemplateView } from '../../shared/templates.js';
@@ -459,7 +457,7 @@ describe('notification template directory', () => {
     ).toBeVisible();
     expect(
       await within(drawer).findByRole('combobox', { name: /语言/u }),
-    ).toHaveTextContent(languageName('zh-CN', 'zh-CN'));
+    ).toHaveTextContent('简体中文');
     expect(calls).toContain(
       'POST notifications/kinds/task.assigned/preview zh-CN',
     );
@@ -476,7 +474,7 @@ describe('notification template directory', () => {
         /Every recipient receives the same content/u,
       ),
     ).toHaveTextContent(
-      `${languageName('en-US', 'en-US')} and ${languageName('zh-CN', 'en-US')}`,
+      `${getLocaleDisplayName('en-US', 'en-US')} and Simplified Chinese`,
     );
     await within(drawer).findByText('Sample task');
     expect(within(drawer).queryByRole('combobox')).toBeNull();
@@ -523,13 +521,6 @@ describe('preview language', () => {
     expect(pickPreviewLocale(['en-US', 'zh-CN'], 'zh-CN')).toBe('zh-CN');
     expect(pickPreviewLocale(['en-US', 'zh-TW'], 'zh-CN')).toBe('zh-TW');
     expect(pickPreviewLocale(['en-US', 'de-DE'], 'ja-JP')).toBe('en-US');
-  });
-
-  it('names languages in the interface language', () => {
-    expect(languageName('zh-CN', 'en-US')).toBe('Chinese (China)');
-    expect(languageName('ja-JP', 'zh-CN')).toBe(
-      new Intl.DisplayNames(['zh-CN'], { type: 'language' }).of('ja-JP'),
-    );
   });
 });
 

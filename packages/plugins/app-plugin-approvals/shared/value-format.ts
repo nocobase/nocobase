@@ -25,7 +25,9 @@ export function formatValue(t: Translate, value: unknown): string {
   if (typeof value === 'boolean')
     return value ? t('center.values.yes') : t('center.values.no');
   if (Array.isArray(value))
-    return value.map((item) => formatValue(t, item)).join(', ');
+    return value
+      .map((item) => formatValue(t, item))
+      .join(t('center.people.separator'));
   if (typeof value === 'object') return JSON.stringify(value);
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'bigint')
@@ -138,7 +140,7 @@ export function formatShownValue(
         .map((option) =>
           typeof option === 'string' ? (labels?.[option] ?? option) : '',
         )
-        .join(', ') || '—'
+        .join(t('center.people.separator')) || '—'
     );
   if (labels && typeof value === 'string' && labels[value] !== undefined)
     return labels[value];

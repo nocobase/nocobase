@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { z } from 'zod';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -11,6 +12,7 @@ import {
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -53,11 +55,13 @@ const authorizationDeleteRestrictionRule: AppApiRouteContribution<AppPluginAppli
         }),
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/delete` }),
         tags,
         summary: 'Delete a restriction rule',
         operationId: 'authorizationDeleteRestrictionRule',
         description:
-          'Requires a signed-in session with `resource:authorization.restrictionRules` `delete`.',
+          'Requires `resource:authorization.restrictionRules` `delete`.',
         responses: {
           204: emptyResponse('The rule was deleted.'),
           ...apiErrorResponses,

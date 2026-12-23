@@ -78,7 +78,7 @@ const viVN: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (trong thư mục ứng dụng)',
       outsideApp: 'Ngoài thư mục ứng dụng',
       bucketMissing: 'chưa đặt bucket',
-      endpoint: 'endpoint {{host}}',
+      endpoint: 'điểm cuối {{host}}',
       domain: 'tên miền {{host}}',
       unknown: 'Đặt trong mã',
     },

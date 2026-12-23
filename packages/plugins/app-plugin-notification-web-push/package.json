@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification-web-push",
   "displayName": "Web Push App Plugin",
   "description": "Web Push App Plugin.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Web push",
-      "zh-CN": "浏览器推送"
+      "zh-CN": "浏览器推送",
+      "zh-TW": "瀏覽器推播",
+      "ja-JP": "ブラウザープッシュ",
+      "ko-KR": "브라우저 푸시",
+      "ru-RU": "Push в браузере",
+      "de-DE": "Browser-Push",
+      "es-ES": "Push del navegador",
+      "fr-FR": "Push navigateur",
+      "pt-BR": "Push do navegador",
+      "id-ID": "Push browser",
+      "vi-VN": "Thông báo đẩy trình duyệt"
     },
     "description": {
       "en-US": "Push notifications to browsers and phones",
-      "zh-CN": "浏览器和手机推送通知"
+      "zh-CN": "浏览器和手机推送通知",
+      "zh-TW": "向瀏覽器和手機傳送推播通知",
+      "ja-JP": "ブラウザーとスマートフォンへのプッシュ通知",
+      "ko-KR": "브라우저와 휴대폰으로 보내는 푸시 알림",
+      "ru-RU": "Push-уведомления в браузерах и на телефонах",
+      "de-DE": "Push-Benachrichtigungen an Browser und Smartphones",
+      "es-ES": "Notificaciones push en navegadores y teléfonos",
+      "fr-FR": "Notifications push sur les navigateurs et les téléphones",
+      "pt-BR": "Notificações push em navegadores e celulares",
+      "id-ID": "Notifikasi push ke browser dan ponsel",
+      "vi-VN": "Thông báo đẩy tới trình duyệt và điện thoại"
     },
     "ejectable": {
       "server": {

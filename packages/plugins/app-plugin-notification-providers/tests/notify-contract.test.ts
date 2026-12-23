@@ -10,6 +10,7 @@ import { ResendChannel } from '../server/email/providers/resend.js';
 import { SmtpChannel } from '../server/email/providers/smtp.js';
 import { EmailChannel } from '../server/email/reference.js';
 import { DingTalkWebhookChannel } from '../server/im/providers/dingtalk.js';
+import { WeComWebhookChannel } from '../server/im/providers/wecom.js';
 import { FeishuWebhookChannel } from '../server/im/providers/feishu.js';
 
 const content = {
@@ -192,11 +193,17 @@ it('summarizes channel settings without any secret', () => {
       type: 'dingtalk-webhook',
       webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=tk',
     } as never),
+    WeComWebhookChannel.summarize({
+      type: 'wecom-webhook',
+      webhookUrl:
+        'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=wecom-key',
+    }),
   ]);
+  expect(summaries).toContain('https://qyapi.weixin.qq.com/…');
   expect(summaries).toContain('smtp.example.test:465');
   expect(summaries).toContain('https://open.feishu.cn/…');
   expect(summaries).not.toMatch(
-    /smtp-password|re_secret|hook-token|sign-secret|access_token/u,
+    /smtp-password|re_secret|hook-token|sign-secret|access_token|wecom-key/u,
   );
   expect(EmailChannel.contributor).toBe(
     '@nocobase/app-plugin-notification-providers',
@@ -219,6 +226,10 @@ it('summarizes channel settings without any secret', () => {
     DingTalkWebhookChannel.fields.find((field) => field.key === 'secret')
       ?.label,
   ).toMatchObject({ key: 'summary.signingSecret' });
+  // A WeCom bot signs nothing, so nothing is asked for besides its address.
+  expect(WeComWebhookChannel.fields.map(({ key }) => key)).toEqual([
+    'webhookUrl',
+  ]);
 });
 
 it('asks for the signing secret of a DingTalk robot without one', () => {

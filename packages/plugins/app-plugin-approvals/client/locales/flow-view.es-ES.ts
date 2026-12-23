@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Diagrama del flujo',
     zoom: 'Zoom',
@@ -12,7 +14,7 @@ const flowView: (typeof admin)['flowView'] = {
     initiators: 'Quién puede iniciar:',
     ccTo: 'Enviado a',
     approvers: 'Aprobadores',
-    handlers: 'Responsables',
+    handlers: 'Encargados',
     end: 'Fin',
     emptyBranch: 'No hay nada que hacer en esta rama',
     priority: 'Prioridad {{n}}',
@@ -31,13 +33,17 @@ const flowView: (typeof admin)['flowView'] = {
     missing: 'Nadie todavía',
     roleEmpty: 'El rol no tiene miembros',
     rolesCount_one: '{{count}} rol',
+    rolesCount_many: '{{count}} roles',
     rolesCount_other: '{{count}} roles',
     usersCount_one: '{{count}} usuario',
+    usersCount_many: '{{count}} usuarios',
     usersCount_other: '{{count}} usuarios',
     role: 'Rol «{{role}}»',
     specific: 'Elegidos: {{names}}',
     applicant: 'Solicitante',
+    subject: 'la persona solicitante',
     andMore_one: '{{names}} y {{count}} más',
+    andMore_many: '{{names}} y {{count}} más',
     andMore_other: '{{names}} y {{count}} más',
     separator: ', ',
   },
@@ -54,6 +60,7 @@ const flowView: (typeof admin)['flowView'] = {
     branches: 'Ramas',
     condition: 'Condición',
     steps_one: '{{count}} paso',
+    steps_many: '{{count}} pasos',
     steps_other: '{{count}} pasos',
     noSteps: 'Sin pasos',
   },
@@ -71,13 +78,13 @@ const flowView: (typeof admin)['flowView'] = {
       'Esta versión define sus propios canales en notifications.json o en sus pasos. Se aplican con Approvals Pro; mientras tanto, se usan los canales siguientes.',
     events: {
       todo: 'Hay una tarea pendiente',
-      cc: 'Se envía una copia de una aprobación',
+      cc: 'Se envía una copia de una solicitud',
       approved: 'Aprobada',
       rejected: 'Rechazada',
       returned: 'Devuelta',
     },
     eventRecipients: {
-      todo: 'Los asignados del paso',
+      todo: 'Las personas asignadas del paso',
       cc: 'Las personas en copia',
       approved: 'El solicitante',
       rejected: 'El solicitante',

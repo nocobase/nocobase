@@ -8,8 +8,10 @@ import {
   useValueLabel,
   type History,
 } from '../extensions/history.js';
+import { useApprovalSlots } from '../extensions/slots.js';
 import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
+import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -18,6 +20,7 @@ import { formatPeople, formatValue, formatWaited } from '#lib/format';
 import { buttons as actionRegistry, actionLabel } from '../action-buttons.js';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import type {
+  ApprovalAssigneeTrace,
   ApprovalDocument,
   ApprovalEventView,
   ApprovalNodeView,
@@ -218,7 +221,26 @@ function eventRow(
   language: string,
   event: ApprovalEventView,
   document: ApprovalDocument,
+  nodeTypes: readonly import('../extensions/slots.js').ApprovalClientNodeType[],
 ): Row {
+  const comment =
+    typeof event.data['comment'] === 'string'
+      ? event.data['comment']
+      : typeof event.data['reason'] === 'string'
+        ? event.data['reason']
+        : null;
+  const plugin =
+    event.action === 'extension' &&
+    nodeTypes.find((item) => item.type === event.data['nodeType']);
+  if (plugin)
+    return {
+      key: 'event-' + event.id,
+      title: event.nodeName || plugin.name,
+      tone: 'note',
+      time: event.at,
+      comment,
+      sub: plugin.activity?.(event, document) ?? plugin.name,
+    };
   const extra = history?.eventRow(event, document);
   if (extra) return extra;
   const key =
@@ -227,12 +249,6 @@ function eventRow(
       : undefined;
   const button = key ? actionRegistry.get(key) : undefined;
   const Activity = button?.activity;
-  const comment =
-    typeof event.data['comment'] === 'string'
-      ? event.data['comment']
-      : typeof event.data['reason'] === 'string'
-        ? event.data['reason']
-        : null;
   return {
     key: `event-${event.id}`,
     tone:
@@ -261,6 +277,42 @@ function eventRow(
       event.nodeName
     ),
     comment,
+    data: { 'data-event': event.action },
+  };
+}
+
+const tracesOf = (
+  event: ApprovalEventView,
+): readonly ApprovalAssigneeTrace[] =>
+  event.action === 'resolve' && Array.isArray(event.data['traces'])
+    ? (event.data['traces'] as ApprovalAssigneeTrace[])
+    : [];
+
+/** How a step's people were found when it was reached: from the applicant, through the departments, to the people. */
+function resolvedRow(
+  label: ValueLabel,
+  event: ApprovalEventView,
+  document: ApprovalDocument,
+): Row {
+  return {
+    key: `event-${event.id}`,
+    tone: 'note',
+    title: event.nodeName,
+    action: label('event', event.action),
+    time: event.at,
+    fields: (
+      <div className='mt-0.5 grid gap-0.5 break-words text-xs'>
+        {tracesOf(event).map((trace) => (
+          <UserScopeTrace
+            key={trace.condition}
+            subject={document.initiator?.nickname}
+            steps={trace.steps}
+            users={trace.users}
+            total={trace.total}
+          />
+        ))}
+      </div>
+    ),
     data: { 'data-event': event.action },
   };
 }
@@ -401,7 +453,7 @@ function activeRow(
           : '',
       ]
         .filter(Boolean)
-        .join(', ')
+        .join(t('center.flow.separator'))
     : '';
   return {
     key: `active-${node.key}`,
@@ -421,7 +473,7 @@ function activeRow(
                 t('center.flow.unassigned')}
             </span>
           ) : null}
-          {unassigned && waitingText ? ', ' : null}
+          {unassigned && waitingText ? t('center.flow.separator') : null}
           {waitingText || null}
         </>
       ) : undefined,
@@ -473,6 +525,7 @@ export function FlowTimeline({
   const history = useHistory();
   const label = useValueLabel();
   const { t, i18n } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   const [openRuns, setOpenRuns] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -540,7 +593,13 @@ export function FlowTimeline({
     }
   }
   for (const event of events)
-    if (
+    if (event.runSeq === run.seq && tracesOf(event).length)
+      happened.push({
+        at: event.at,
+        first: false,
+        row: resolvedRow(label, event, document),
+      });
+    else if (
       event.runSeq === run.seq &&
       !(history?.moves.has(event.action) && shownDecisions.has(event.id)) &&
       (history?.events[event.action] ||
@@ -552,7 +611,15 @@ export function FlowTimeline({
         at: event.at,
         first: event.action === 'submit' || event.action === 'resubmit',
         row: {
-          ...eventRow(history, t, label, i18n.language, event, document),
+          ...eventRow(
+            history,
+            t,
+            label,
+            i18n.language,
+            event,
+            document,
+            nodeTypes,
+          ),
           fields: <EventFields document={document} event={event} />,
         },
       });
@@ -565,7 +632,19 @@ export function FlowTimeline({
     ...happened.map((item) => item.row),
     ...run.nodes
       .filter((node) => node.status === 'active' && !isCc(node))
-      .map((node) => activeRow(history, t, node)),
+      .map((node): Row => {
+        const plugin = nodeTypes.find((item) => item.type === node.type);
+        return plugin || node.unavailable
+          ? {
+              key: 'active-' + node.key,
+              title: node.name || plugin?.name,
+              tone: 'active',
+              sub: node.unavailable
+                ? t('center.unavailableNode', { type: node.type })
+                : (plugin?.step?.(node) ?? plugin?.description),
+            }
+          : activeRow(history, t, node);
+      }),
     // Returned: the applicant has it now.
     ...(document.status === 'returned'
       ? [
@@ -637,17 +716,24 @@ export function FlowTimeline({
             {openRuns.has(seq) ? (
               <div className='px-3 pb-3'>
                 <Rows
-                  rows={list.map((event) => ({
-                    ...eventRow(
-                      history,
-                      t,
-                      label,
-                      i18n.language,
-                      event,
-                      document,
-                    ),
-                    fields: <EventFields document={document} event={event} />,
-                  }))}
+                  rows={list.map((event) =>
+                    tracesOf(event).length
+                      ? resolvedRow(label, event, document)
+                      : {
+                          ...eventRow(
+                            history,
+                            t,
+                            label,
+                            i18n.language,
+                            event,
+                            document,
+                            nodeTypes,
+                          ),
+                          fields: (
+                            <EventFields document={document} event={event} />
+                          ),
+                        },
+                  )}
                 />
               </div>
             ) : null}

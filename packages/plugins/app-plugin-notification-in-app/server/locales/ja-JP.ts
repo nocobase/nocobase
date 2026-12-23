@@ -7,11 +7,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     inApp: 'アプリ内',
   },
   providers: {
-    builtIn: '内蔵',
+    builtIn: '組み込み',
   },
   errors: {
-    authenticationRequired: '認証が必要です。',
-    invalidPageToken: 'pageToken はこのリストが返したトークンではありません。',
+    authenticationRequired: 'サインインが必要です。',
+    invalidPageToken: 'pageToken は、この一覧が返したトークンではありません。',
     notFound: '通知メッセージが見つかりませんでした。',
   },
 };

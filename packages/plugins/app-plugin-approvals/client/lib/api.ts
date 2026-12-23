@@ -78,13 +78,14 @@ export interface ApprovalApi {
     key: string,
     locale?: string,
     requestId?: string,
+    draftId?: string,
   ): Promise<ApprovalStartForm>;
   previewPath(
     key: string,
     values: Record<string, unknown>,
     signal?: AbortSignal,
     locale?: string,
-    version?: { versionId: string; revision: number },
+    version?: { versionId: string; revision: number; draftId?: string },
   ): Promise<ApprovalPathStepView[]>;
   createDocument(
     key: string,
@@ -201,7 +202,7 @@ export function approvalApi(client: ApiClient): ApprovalApi {
           query: { startable: true },
         }),
       ),
-    startForm: (key, locale, requestId) =>
+    startForm: (key, locale, requestId, draftId) =>
       data(
         client.request<{ data: ApprovalStartForm }>({
           path: `approvalFlows/${encodeURIComponent(key)}/startForm`,
@@ -209,6 +210,7 @@ export function approvalApi(client: ApiClient): ApprovalApi {
           query: {
             ...(locale ? { locale } : {}),
             ...(requestId ? { requestId } : {}),
+            ...(draftId ? { draftId } : {}),
           },
         }),
       ),
@@ -217,7 +219,7 @@ export function approvalApi(client: ApiClient): ApprovalApi {
       values: Record<string, unknown>,
       signal?: AbortSignal,
       locale?: string,
-      version?: { versionId: string; revision: number },
+      version?: { versionId: string; revision: number; draftId?: string },
     ) =>
       data(
         client.request<{ data: ApprovalPathStepView[] }>({

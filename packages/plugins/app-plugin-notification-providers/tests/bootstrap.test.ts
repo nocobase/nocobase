@@ -17,6 +17,7 @@ describe('@nocobase/app-plugin-notification-providers bootstrap', () => {
     expect(registry.channelType('dingtalk-webhook')?.type).toBe(
       'dingtalk-webhook',
     );
+    expect(registry.channelType('wecom-webhook')?.messageType).toBe('im');
   });
 
   it('fails fast when the required extension registry is absent', async () => {

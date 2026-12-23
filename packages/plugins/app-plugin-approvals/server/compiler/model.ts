@@ -102,7 +102,14 @@ export interface CompiledCcNode extends CompiledNodeBase {
   readonly users: readonly string[];
 }
 
+export interface CompiledPluginNode extends CompiledNodeBase {
+  readonly type: 'plugin';
+  readonly notifications?: never;
+  readonly pluginType: string;
+  readonly compiled: unknown;
+}
 export type CompiledNode =
+  | CompiledPluginNode
   | CompiledApproveNode
   | CompiledHandleNode
   | CompiledBranchNode

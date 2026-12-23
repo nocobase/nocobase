@@ -83,7 +83,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 
 - 页面在 `client/pages/auth/`，把插件的认证动作 hooks 接到通过 NocoBase UI Library 安装的展示组件上（`client/extensions/nocobase-auth-forms/`、`nocobase-auth-methods/`、`nocobase-auth-split-layout/`）。这些文件属于应用，可以直接修改，但优先通过页面和组件的 props 组合定制。
 - `/device` 页面（`client/pages/auth/device.tsx`，`auth: 'optional'`）配合 `client/extensions/nocobase-device-approval/`，让命令行工具通过浏览器完成登录确认；未登录的访问者会被带到 `/login?redirect=...`，登录后再回到该页面。
-- `client/plugins.ts` 以 `authentication({ signInButtons: [], signInMethods: [] })` 注册插件。在登录页增加社交登录按钮或其他插件提供的登录方式时，要同时把它的 ID 加入这两个列表，身份认证页面才能如实显示登录页的内容。
+- 登录页通过 `useAuthenticatorSignInButtons()` 和 `useAuthenticatorSignInMethods()` 显示已启用的登录方式，在「系统设置 › 身份认证 › 认证器」中添加或启用后，刷新登录页即可看到，无需修改代码。`client/plugins.ts` 以 `authentication()` 注册插件；只有自行编写按钮或表单、不使用这两个 hooks 的登录页，才需要传入 `signInButtons` 和 `signInMethods` 列出页面实际显示的内容。
 - 关闭自助注册时设置 `auth.emailAndPassword.disableSignUp: true`；模板的登录表单会隐藏注册链接，`/register` 会跳转回 `/login`，页面和路由保留，改回设置即可恢复。
 
 ### 客户端会话准备

@@ -11,8 +11,7 @@ import {
   SETTINGS_PAGES,
   BUSINESS_ACTIONS,
   BUSINESS_KEYS,
-  HUMAN_ONLY_BUSINESSES,
-  HUMAN_ONLY_SETTINGS,
+  ACTION_RISKS,
   SETTINGS_ACTIONS,
   accessText,
   actionText,
@@ -20,6 +19,9 @@ import {
   levelActionsOf,
   type Business,
 } from '../../shared/access.js';
+
+const riskOf = (key: string) =>
+  ACTION_RISKS[key] ? { risk: ACTION_RISKS[key] } : {};
 
 export function registerSettings(authz: AppAuthorization): void {
   for (const [item, actions] of Object.entries(SETTINGS_ACTIONS)) {
@@ -37,7 +39,7 @@ export function registerSettings(authz: AppAuthorization): void {
             title: accessText(
               id === 'agents.mcp' ? 'mcpSettings.' + name : 'actions.' + name,
             ),
-            humanOnly: HUMAN_ONLY_SETTINGS[id]?.[name],
+            ...riskOf(`${id}/${name}`),
           },
         ]),
       ),
@@ -72,9 +74,7 @@ export function registerBusinesses(authz: AppAuthorization): void {
               {
                 title: actionText(key, level),
                 description: actionText(key, 'description'),
-                ...(HUMAN_ONLY_BUSINESSES[business]?.[name]
-                  ? { humanOnly: HUMAN_ONLY_BUSINESSES[business][name] }
-                  : {}),
+                ...riskOf(`${business}/${name}`),
               },
             ]),
         ),

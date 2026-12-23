@@ -136,7 +136,7 @@ export class I18nRuntime {
   }
 
   public getLocaleDefinitions(): readonly LocaleDefinition[] {
-    // The full set is passed so each label can be shortened only where it stays unambiguous.
+    // The full set is passed so a label without a fixed name can be shortened only where it stays unambiguous.
     return this.locales.map((locale) =>
       describeLocale(locale, undefined, this.locales),
     );

@@ -75,7 +75,7 @@ import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
-import { useScopeTitle } from '#hooks/use-flow-describers';
+import { useScopeDescriber } from '#hooks/use-flow-describers';
 import { errorMessage } from '#lib/errors';
 import { formatTime } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -240,7 +240,9 @@ function Issues({
     const path = designerPath(flow.key, v.no, 'flow');
     items.push(
       <Tag key={v.id} tone='danger' href={path} onNavigate={() => onGo(path)}>
-        V{v.no}, {t('admin.review.conflictBadge')}
+        V{v.no}
+        {t('center.flow.separator')}
+        {t('admin.review.conflictBadge')}
       </Tag>,
     );
   }
@@ -564,7 +566,7 @@ function Stat({
 }): ReactElement {
   const hasAlert = alert && value > 0;
   const className = cn(
-    'group/stat rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
+    'group/stat flex flex-col rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
     hasAlert
       ? active
         ? 'bg-destructive/5 ring-2 ring-destructive'
@@ -597,7 +599,7 @@ function Stat({
       >
         {value}
       </div>
-      <div className='mt-0.5 hidden truncate text-xs text-muted-foreground sm:block'>
+      <div className='mt-0.5 hidden text-xs text-muted-foreground sm:block'>
         {hint}
       </div>
     </>
@@ -837,7 +839,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     [flows],
   );
   const roleTitle = useRoleTitle(!child && hasRoles);
-  const titleOf = useScopeTitle();
+  const titleOf = useScopeDescriber();
   const scopeTitle = useCallback(
     (key: string) => titleOf(key) ?? key,
     [titleOf],
@@ -1358,7 +1360,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                 }
               >
                 <SelectTrigger
-                  className='w-36'
+                  className='w-fit min-w-36 max-w-full'
                   aria-label={t('admin.list.sort.label')}
                 >
                   <SelectValue />

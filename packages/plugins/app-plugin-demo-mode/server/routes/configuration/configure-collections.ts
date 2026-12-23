@@ -1,9 +1,11 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
 import {
+  cliRoute,
   apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
@@ -41,10 +43,15 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     };
     router.onError(apiErrorHandler).put(
       '/demoMode/configuration/collections',
-      container.resolve(authenticationToken).required(),
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       configurationAccess(service, 'manage'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({
+          action: 'demoMode.configuration/manage',
+          requiresAll: ['demoMode.configuration/read'],
+        }),
         tags: ['DemoMode'],
         summary: 'Configure demo collections',
         operationId: 'demoModeConfigurecollections',

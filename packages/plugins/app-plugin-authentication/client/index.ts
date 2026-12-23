@@ -9,6 +9,17 @@ export {
 export type * from './authenticators.js';
 export * from './types.js';
 export * from './actions/index.js';
+export {
+  useAuthenticatorSignInButtons,
+  useAuthenticatorSignInMethods,
+  type AuthenticatorSignInButton,
+  type AuthenticatorSignInMethod,
+} from './authenticator-sign-in.js';
+export { AuthenticatorSecurityPanels } from './authenticator-security-panels.js';
+export type {
+  ActiveAuthenticatorView,
+  SignInEntryView,
+} from '../shared/authenticators.js';
 export { useSignUpAvailable } from './sign-up.js';
 export { usePasswordResetCapability } from './password-reset-capability.js';
 
