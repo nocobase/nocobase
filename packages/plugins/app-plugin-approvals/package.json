@@ -73,7 +73,7 @@
         "approvalFlowsListVersions": "server/routes/management/list-versions.ts",
         "approvalFlowsGetVersion": "server/routes/management/get-version.ts",
         "approvalFlowsDeleteVersion": "server/routes/management/delete-version.ts",
-        "approvalFlowsActivateVersion": "server/routes/management/activate-version.ts",
+        "approvalFlowsEnableVersion": "server/routes/management/enable-version.ts",
         "approvalFlowsGetSettings": "server/routes/management/get-settings.ts",
         "approvalFlowsPatchSettings": "server/routes/management/patch-settings.ts",
         "approvalFlowsListInitiators": "server/routes/management/list-initiators.ts",

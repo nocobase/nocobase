@@ -11,7 +11,7 @@ import {
 import {
   audited,
   tags,
-  ActivateBody,
+  EnableBody,
   VersionParams,
   VersionSchema,
   approvalRouter,
@@ -25,7 +25,7 @@ import {
 } from '@nocobase/app-plugin-approvals/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
-const approvalFlowsActivateVersion: AppApiRouteContribution<AppPluginApplication> =
+const approvalFlowsEnableVersion: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes((app) => {
     const { container } = app;
     const { auth, authz, operation } = approvalRouteMiddleware(app);
@@ -36,15 +36,15 @@ const approvalFlowsActivateVersion: AppApiRouteContribution<AppPluginApplication
     );
     const router = approvalRouter();
     router.post(
-      '/approvalFlows/:key/versions/:versionNo/activate',
+      '/approvalFlows/:key/versions/:versionNo/enable',
       audited('activate', versionTarget),
       auth,
       authz,
       MANAGE,
       describeRoute({
         tags,
-        ...operation('approvalFlowsActivateVersion'),
-        summary: 'Activate an approval version',
+        ...operation('approvalFlowsEnableVersion'),
+        summary: 'Enable an approval version',
         description:
           'Validate the reviewed version, make it current and optionally enable submissions in one transaction. Requires flows/manage.',
         responses: {
@@ -58,7 +58,7 @@ const approvalFlowsActivateVersion: AppApiRouteContribution<AppPluginApplication
         },
       }),
       apiValidator('param', VersionParams),
-      apiValidator('json', ActivateBody),
+      apiValidator('json', EnableBody),
       async (c) => {
         const { key, versionNo } = c.req.valid('param');
         return c.json({
@@ -76,4 +76,4 @@ const approvalFlowsActivateVersion: AppApiRouteContribution<AppPluginApplication
     return new Hono().route('/', router);
   });
 
-export default approvalFlowsActivateVersion;
+export default approvalFlowsEnableVersion;

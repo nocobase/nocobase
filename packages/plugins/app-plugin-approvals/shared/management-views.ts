@@ -81,6 +81,8 @@ export interface ApprovalEnvView {
 }
 
 export interface ApprovalFlowOverview {
+  /** Revision for settings updates, independent of the selected version's revision. */
+  readonly settingsRevision: number;
   readonly key: string;
   readonly name: string;
   /** Whether applicants may start new documents on the current version. */

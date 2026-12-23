@@ -167,6 +167,7 @@ const V1 = view(1, { current: true });
 const V2 = view(2, { state: 'pendingActivation' });
 
 const overview: ApprovalFlowOverview = {
+  settingsRevision: 1,
   key: 'trip',
   name: 'Business trip',
   enabled: true,
@@ -869,7 +870,7 @@ describe('community version page', () => {
       server.calls.some(
         (call) =>
           call.method === 'POST' &&
-          call.path === 'approvalFlows/trip/versions/2/activate',
+          call.path === 'approvalFlows/trip/versions/2/enable',
       ),
     ).toBe(true);
   });
