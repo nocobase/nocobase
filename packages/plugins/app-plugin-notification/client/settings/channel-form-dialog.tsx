@@ -18,6 +18,7 @@ import {
 
 import {
   NOTIFICATION_CHANNEL_NAME_PATTERN,
+  SMTP_DESTINATION_FIELDS,
   type NotificationSettingFieldView,
   type NotificationSettingsConfiguration,
 } from '../../shared/settings.js';
@@ -130,7 +131,7 @@ function initialForm(
 }
 
 /**
- * What is wrong with the form, by field; a secret is only required when the channel is added. A sign-in to the mail
+ * What is wrong with the form, by field; a stored SMTP password is valid only for its original destination. A sign-in to the mail
  * server needs both its user name and its password, or neither.
  */
 function formProblems(
@@ -138,6 +139,7 @@ function formProblems(
   fields: readonly NotificationSettingFieldView[],
   creating: boolean,
   names: readonly string[],
+  requirePassword: boolean,
   savedSecrets: Readonly<Record<string, boolean>> = {},
 ): Readonly<Record<string, FieldProblem>> {
   const problems: Record<string, FieldProblem> = {};
@@ -164,6 +166,8 @@ function formProblems(
   const shown = shownFields(fields, form.values);
   const user = shown.find((field) => field.key === 'auth.user');
   const pass = shown.find((field) => field.key === 'auth.pass');
+  if (pass && requirePassword && !filled(pass, form.values[pass.key], false))
+    problems[pass.key] = 'required';
   if (user && pass && !problems['auth.user'] && !problems['auth.pass']) {
     const hasUser = filled(user, form.values[user.key], false);
     const hasPass = filled(
@@ -271,11 +275,25 @@ export function ChannelFormDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const discard = useDiscardConfirm(editable && dirty);
+  const requirePassword =
+    channel?.config?.secrets['auth.pass'] === true &&
+    SMTP_DESTINATION_FIELDS.some((key) => {
+      const field = fields.find((item) => item.key === key);
+      if (!field) return false;
+      const draft = settingValue(field, form.values[key] ?? '');
+      const original = settingValue(field, initial.values[key] ?? '');
+      return (
+        'value' in draft &&
+        'value' in original &&
+        draft.value !== original.value
+      );
+    });
   const problems = formProblems(
     form,
     fields,
     creating,
     names,
+    requirePassword,
     channel?.config?.secrets,
   );
   const shown = shownFields(fields, form.values);
@@ -380,6 +398,7 @@ export function ChannelFormDialog({
   const fieldRow = (field: NotificationSettingFieldView): ReactElement => {
     const id = `${formId}-${field.key}`;
     const problem = problemOf(field.key);
+    const replacePassword = field.key === 'auth.pass' && requirePassword;
     const variable = environment[field.key];
     const options =
       field.input === 'select'
@@ -405,7 +424,9 @@ export function ChannelFormDialog({
         disabled={!editable || saving || readonlyFields.has(field.key)}
         invalid={problem !== undefined}
         describedBy={descriptionId}
-        secretSet={channel?.config?.secrets[field.key]}
+        secretSet={
+          replacePassword ? false : channel?.config?.secrets[field.key]
+        }
         options={options}
       />
     );
@@ -460,8 +481,8 @@ export function ChannelFormDialog({
             <FieldLabel htmlFor={id}>
               {field.label}
               {editable &&
-              field.required &&
-              (creating || field.input !== 'secret') ? (
+              (replacePassword ||
+                (field.required && (creating || field.input !== 'secret'))) ? (
                 <span aria-hidden='true' className='text-destructive'>
                   *
                 </span>

@@ -55,6 +55,7 @@ const sender: SettingsChannelType = {
     },
     { key: 'host', label: 'Host', input: 'text', required: true },
     { key: 'port', label: 'Port', input: 'number', required: true },
+    { key: 'secure', label: 'TLS', input: 'switch' },
     { key: 'auth.user', label: 'Username', input: 'text' },
     { key: 'auth.pass', label: 'Password', input: 'secret' },
     { key: 'from', label: 'Sender', input: 'text' },
@@ -119,6 +120,7 @@ async function configuration({
               fields: {
                 webhook: ['enabled', 'url', 'token'],
                 sender: ['enabled', 'mailer'],
+                smtp: ['host', 'port', 'secure', 'auth'],
               },
             },
           },
@@ -129,12 +131,14 @@ async function configuration({
             'channels.*.url',
             'channels.*.token',
             'channels.*.mailer',
+            'channels.*.host',
+            'channels.*.auth.pass',
             'retry.maxAttempts',
             'retry.intervalMs',
             'rateLimits.channelTest.max',
             'rateLimits.channelTest.windowMs',
           ],
-          secret: ['channels.*.token'],
+          secret: ['channels.*.token', 'channels.*.auth.pass'],
           apply: 'restart',
         }).rules!,
       ],
@@ -347,6 +351,71 @@ describe('notification settings saved at runtime', () => {
     expect(Object.keys(stored())).toEqual([]);
   });
 
+  it('requires a replacement password for an inline SMTP channel too', async () => {
+    const { config, stored } = await configuration({
+      deployed: {
+        notification: {
+          channels: {
+            inline: {
+              type: 'smtp',
+              host: 'original.test',
+              port: 587,
+              auth: { user: 'ops', pass: 'original' },
+            },
+          },
+        },
+      },
+    });
+    const change = (values: Record<string, string>) =>
+      updateNotificationChannel(
+        context,
+        config,
+        [{ type: 'smtp', fields: sender.fields, legacy: true }],
+        'inline',
+        { revision: '0', values },
+        'admin',
+      );
+    await expect(change({ host: 'new.test' })).rejects.toMatchObject({
+      reason: 'NOTIFICATION_SETTING_REQUIRED',
+    });
+    expect(stored()).toEqual({});
+    await change({ host: 'new.test', 'auth.pass': 'replacement' });
+    expect(stored()).toMatchObject({
+      'notification.channels.inline.host': 'new.test',
+      'notification.channels.inline.auth.pass': 'replacement',
+    });
+  });
+
+  it('refuses a new server when the environment would override the replacement password', async () => {
+    const { config, stored } = await configuration({
+      env: { MAILERS_SHARED_PASSWORD: 'fixed' },
+      deployed: {
+        mailers: {
+          shared: {
+            provider: 'smtp',
+            host: 'original.test',
+            port: 587,
+            auth: { user: 'ops' },
+          },
+        },
+      },
+    });
+    await expect(
+      updateNotificationChannel(
+        context,
+        config,
+        [sender],
+        'shared',
+        {
+          revision: '0',
+          values: { host: 'new.test', 'auth.pass': 'replacement' },
+        },
+        'admin',
+      ),
+    ).rejects.toMatchObject({ reason: 'NOTIFICATION_SETTING_INVALID' });
+    expect(stored()).toEqual({});
+  });
+
   it('saves a channel and its mailer in one update, and keeps a mailer something else still uses', async () => {
     const { config, stored } = await configuration({
       deployed: {
@@ -430,6 +499,37 @@ describe('notification settings saved at runtime', () => {
     // A second mailer is not the default until it is made one; editing changes its mailer in the same update.
     await create('backup');
     expect(stored()['mailers.default']).toBe('ops');
+    const revision = config.revisions!().store;
+    for (const values of [
+      { host: 'smtp.changed.test' },
+      { port: 465, 'auth.pass': '' },
+      { secure: true, 'auth.pass': '   ' },
+      { host: null, 'auth.pass': null },
+    ]) {
+      await expect(
+        updateNotificationChannel(
+          context,
+          config,
+          all,
+          'backup',
+          { revision, values },
+          'admin',
+        ),
+      ).rejects.toMatchObject({ reason: 'NOTIFICATION_SETTING_REQUIRED' });
+    }
+    expect(config.revisions!().store).toBe(revision);
+    await updateNotificationChannel(
+      context,
+      config,
+      all,
+      'backup',
+      {
+        revision,
+        values: { host: 'smtp.backup.test', from: 'sender@example.test' },
+      },
+      'admin',
+    );
+    expect(stored()['mailers.backup.auth.pass']).toBe('private-password');
     await updateNotificationChannel(
       context,
       config,
@@ -437,12 +537,17 @@ describe('notification settings saved at runtime', () => {
       'backup',
       {
         revision: config.revisions!().store,
-        values: { host: 'smtp.changed.test', default: true },
+        values: {
+          host: 'smtp.changed.test',
+          'auth.pass': 'replacement',
+          default: true,
+        },
       },
       'admin',
     );
     expect(stored()).toMatchObject({
       'mailers.backup.host': 'smtp.changed.test',
+      'mailers.backup.auth.pass': 'replacement',
       'mailers.default': 'backup',
     });
     expect(view('ops')).toMatchObject({ isDefault: false, usedBy: [] });

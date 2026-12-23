@@ -4,6 +4,8 @@
  * whether it is set.
  */
 
+export const SMTP_DESTINATION_FIELDS = ['host', 'port', 'secure'] as const;
+
 /** The kinds of input a setting is edited with. */
 export type NotificationSettingInput =
   /** One line of text. */

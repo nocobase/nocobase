@@ -120,7 +120,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.channel-edit",
     "title": "An administrator changes a channel's settings",
-    "expected": "Editing a field and saving sends only that field; leaving a secret field empty keeps the stored secret, and closing the dialog with unsaved changes asks whether to discard them.",
+    "expected": "Editing a field and saving sends only that field; leaving a secret field empty keeps the stored secret unless the SMTP host, port, or TLS setting changes, in which case saving requires the password again. Closing the dialog with unsaved changes asks whether to discard them.",
     "permission": true
   },
   {
@@ -130,7 +130,7 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
-    "key": "notifications.channel-conflict",
+    "key": "notifications.channel-edit-conflict",
     "title": "Two administrators change the same channel at the same time",
     "expected": "The second save is refused with a message that the settings changed meanwhile, the form loads the latest values while keeping the fields that administrator edited, and saving again succeeds."
   },
