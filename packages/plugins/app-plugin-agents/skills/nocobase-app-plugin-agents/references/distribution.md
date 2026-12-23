@@ -43,7 +43,7 @@ There are two ways to deliver the packages. When the runner and CLI follow the A
 
 ## Installing on a machine
 
-The install script (`GET /api/agents/dist/installScript`, no credential, it carries no secret) installs the App's CLI under `~/.local/share/<cli>` and links it into `~/.local/bin`:
+The install script (`GET /api/agents/dist/installScript`, no credential, it carries no secret) installs the App's CLI under `~/.local/share/<cli>` and links it into `~/.local/bin` (and writes a local `brand.json` carrying any runtime `agents.cli.bin` / `displayName` override so rebranding works without rebuilding the tarball). When `agents.cli.enabled` is `false` (the default), external CLI installs (without `--runner`) and `POST /api/agents/dist/downloadTokens` are refused, while `--runner` installation and hosted runner downloads continue unchanged:
 
 ```bash
 # The CLI alone, with a download token any signed-in person mints (one platform, three downloads within 30 minutes):
