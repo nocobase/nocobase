@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { JsonObject } from '@nocobase/lifecycle';
+import type { Flow, PluginNode } from '../shared/definition/types.js';
 import type { ApprovalProblem } from '../shared/definition/problems.js';
 import { nodeType } from '../shared/definition/node-types.js';
 import type { JsonSchema } from '../shared/schemas/types.js';
@@ -16,6 +17,10 @@ export type NodeResult =
       save?: JsonObject;
     }
   | { kind: 'reject' | 'return' | 'cancel'; comment?: string };
+export type PluginPreviewResults = ReadonlyMap<
+  string,
+  Exclude<NodeResult, { kind: 'wait' }>
+>;
 export interface ApprovalNodeContext<T> {
   db: DatabaseConnection;
   afterCommit(callback: () => void | Promise<void>): void;
@@ -40,7 +45,14 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   compile(config: C, context: { key: string }): T;
   check?(
     config: C,
-    context: ApprovalCheckContext & { path: string },
+    context: ApprovalCheckContext & {
+      path: string;
+      approvalKey: string;
+      nodeKey: string;
+      flow: Flow<PluginNode>;
+      documentModel:
+        import('../shared/definition/model.js').ApprovalModel | undefined;
+    },
   ): Promise<readonly ApprovalProblem[]>;
   enter(context: ApprovalNodeContext<T>): Promise<NodeResult>;
   leave?(

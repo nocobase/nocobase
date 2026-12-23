@@ -23,6 +23,7 @@ export class PathPreview {
     from?: CompiledNode,
     history: readonly NodeRunRow[] = [],
     simulate = false,
+    pluginResults?: import('../node-types.js').PluginPreviewResults,
   ): Promise<PathStep[]> {
     const people = await this.ctx.data.snapshot(model, initiatorId, []);
     const applicant = await this.ctx.store.user(
@@ -34,6 +35,35 @@ export class PathPreview {
       string,
       { outcome: string | null; values?: unknown }
     >();
+    const previewPlugin = async (
+      node: Extract<CompiledNode, { type: 'plugin' }>,
+    ) => {
+      const plugin = this.ctx.options.extensions?.nodeTypes.get(
+        node.pluginType,
+      );
+      if (!plugin) return;
+      const result = pluginResults?.get(node.key);
+      if (result) {
+        if (result.kind !== 'complete') return;
+        if (!plugin.outcomes.includes(result.outcome))
+          throw new ApprovalFlowsError(
+            'INVALID_ARGUMENT',
+            'Undeclared approval node outcome.',
+          );
+        if (result.save) record = { ...record, ...result.save };
+        outputs.set(node.key, result);
+        return {};
+      }
+      const preview = await plugin.preview?.(node.compiled, {
+        initiatorId,
+        record,
+      });
+      outputs.set(node.key, {
+        values: preview?.values,
+        outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
+      });
+      return { description: preview?.description };
+    };
     for (const row of history) {
       if (row.status === 'completed')
         outputs.set(row.nodeKey, {
@@ -44,18 +74,13 @@ export class PathPreview {
         row.status === 'active' &&
         model.places.get(row.nodeKey)?.node.type === 'plugin'
       ) {
-        const plugin = this.ctx.options.extensions?.nodeTypes.get(row.nodeType);
         const node = model.places.get(row.nodeKey)?.node;
-        if (row.ext?.missingAtEntry || !plugin || node?.type !== 'plugin')
+        if (
+          row.ext?.missingAtEntry ||
+          node?.type !== 'plugin' ||
+          !(await previewPlugin(node))
+        )
           return [];
-        const preview = await plugin.preview?.(node.compiled, {
-          initiatorId,
-          record,
-        });
-        outputs.set(row.nodeKey, {
-          values: preview?.values,
-          outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
-        });
       } else if (
         row.status === 'active' &&
         (row.nodeType === 'approve' || row.nodeType === 'handle')
@@ -68,13 +93,7 @@ export class PathPreview {
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
       if (node.type === 'plugin') {
-        const plugin = this.ctx.options.extensions?.nodeTypes.get(
-          node.pluginType,
-        );
-        const preview = await plugin?.preview?.(node.compiled, {
-          initiatorId,
-          record,
-        });
+        const preview = await previewPlugin(node);
         steps.push({
           nodeKey: node.key,
           name: text(model, node.name),
@@ -82,11 +101,7 @@ export class PathPreview {
           assignees: [],
           ...(preview?.description ? { description: preview.description } : {}),
         });
-        if (!plugin) break;
-        outputs.set(node.key, {
-          values: preview?.values,
-          outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
-        });
+        if (!preview) break;
         node = nodeAfter(model, node.key);
         continue;
       }

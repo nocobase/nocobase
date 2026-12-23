@@ -291,6 +291,7 @@ export class ApprovalEngine {
     from?: CompiledNode,
     history: readonly NodeRunRow[] = [],
     simulate = false,
+    pluginResults?: import('../node-types.js').PluginPreviewResults,
   ): Promise<PathStep[]> {
     return this.ctx.preview.previewPath(
       model,
@@ -299,6 +300,7 @@ export class ApprovalEngine {
       from,
       history,
       simulate,
+      pluginResults,
     );
   }
 }

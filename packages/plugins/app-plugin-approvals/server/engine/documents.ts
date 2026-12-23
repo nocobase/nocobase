@@ -354,6 +354,7 @@ export class Documents {
       readonly actor: EngineActor;
     },
     source?: string,
+    onDelete?: (db: DatabaseConnection) => Promise<void>,
   ): Promise<undefined> {
     const outside = this.ctx.options.database.connection();
     const before = await this.ctx.data.documentRow(outside, input.documentId);
@@ -374,6 +375,7 @@ export class Documents {
         .deleteMany({ filter: { id: before.id, status: 'draft' } });
       if (deletedCount === 0)
         fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+      if (onDelete) await onDelete(db);
       this.ctx.transitions.documentChanged(tx, {
         documentId: input.documentId,
         status: 'deleted',

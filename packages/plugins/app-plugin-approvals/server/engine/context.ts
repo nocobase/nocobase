@@ -88,11 +88,12 @@ export class EngineContext {
       },
       hasProcessed: (db, documentId) =>
         this.documents.hasProcessed(db, documentId),
-      deleteDraft: ({ documentId, source }) => {
+      deleteDraft: ({ documentId, source, onDelete }) => {
         if (!source.trim()) throw new Error('An approval source is required.');
         return this.documents.removeDraft(
           { documentId, actor: { id: 'system' } },
           source,
+          onDelete,
         );
       },
       terminateDocument: ({ source, ...input }) => {

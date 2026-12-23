@@ -18,6 +18,7 @@ if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
   vi.setConfig({ testTimeout: 240_000 });
 else vi.setConfig({ testTimeout: 60_000 });
 
+import type { DatabaseConnection } from '@nocobase/db';
 import { randomUUID } from 'node:crypto';
 import { ApprovalManagement } from '../../server/definitions/management.js';
 import { checkContext } from '../fixtures/approval-package.js';
@@ -71,11 +72,16 @@ describe('engine', () => {
     });
     let processed = false;
     let rollback = true;
+    const checked = vi.fn();
     extensions.nodeTypes.set('audit', {
       type: 'audit',
       schema: { type: 'object' },
       outcomes: ['ok'],
       resultFields: () => ({ score: 'number' }),
+      async check(config, context) {
+        checked(config, context);
+        return [];
+      },
       compile: () => null,
       async enter({ values }) {
         expect(values['title']).toBe('Laptops');
@@ -101,7 +107,7 @@ describe('engine', () => {
             branches: [
               {
                 key: 'yes',
-                when: 'steps.verify.values.score > 5',
+                when: 'steps.verify.values.score > 5 or values.total == 123',
                 nodes: [approve('fin')],
               },
               { key: 'no', else: true, nodes: [] },
@@ -110,10 +116,55 @@ describe('engine', () => {
         ],
       }),
     );
+    expect(checked).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        approvalKey: 'purchase',
+        nodeKey: 'verify',
+        flow: expect.objectContaining({
+          nodes: [
+            expect.objectContaining({ key: 'verify' }),
+            expect.objectContaining({ key: 'gate' }),
+          ],
+        }),
+        documentModel: expect.objectContaining({
+          properties: expect.objectContaining({ title: expect.anything() }),
+        }),
+      }),
+    );
     const model = await h.engine.startable('purchase', USERS.lin);
     expect(
       (await h.engine.previewPath(model, {}, USERS.lin)).map((s) => s.nodeKey),
     ).toContain('fin');
+    const simulate = (
+      result: Parameters<typeof h.engine.kernel.resumeNode>[0]['result'],
+    ) =>
+      h.engine
+        .previewPath(
+          model,
+          {},
+          USERS.lin,
+          undefined,
+          [],
+          false,
+          new Map([['verify', result]]),
+        )
+        .then((path) => path.map((step) => step.nodeKey));
+    expect(
+      await simulate({ kind: 'complete', outcome: 'ok', values: { score: 1 } }),
+    ).toEqual(['verify']);
+    expect(
+      await simulate({
+        kind: 'complete',
+        outcome: 'ok',
+        values: { score: 1 },
+        save: { total: 123 },
+      }),
+    ).toEqual(['verify', 'fin']);
+    expect(await simulate({ kind: 'cancel' })).toEqual(['verify']);
+    await expect(
+      simulate({ kind: 'complete', outcome: 'unknown' }),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     const start = async () => {
       const id = await h.draft();
       await h.submit(id);
@@ -215,6 +266,105 @@ describe('engine', () => {
     expect(ended.filter((s) => s.startsWith(race.id + ':'))).toHaveLength(
       state === 'returned' ? 0 : 1,
     );
+  });
+  it('commits plugin cleanup with draft deletion or keeps both when submission wins or cleanup fails', async () => {
+    await h.install(flowPackage({ nodes: [approve('fin')] }));
+    const { kernel } = h.engine;
+    const { versionId, revision } = await h.engine.startable(
+      'purchase',
+      USERS.lin,
+    );
+    const source = 'example';
+    const start = (expected = revision) =>
+      kernel.startDocument({
+        source,
+        key: 'purchase',
+        applicantId: USERS.lin,
+        versionId,
+        revision: expected,
+        submit: false,
+        values: { title: 'A', supplier: 'Acme', total: 1 },
+        requestId: requestId(),
+      });
+    await expect(start(revision + 1)).rejects.toMatchObject({
+      code: 'DOCUMENT_CHANGED',
+    });
+    const ended = vi.fn(async () => {});
+    extensions.onDocumentEnd.add(ended);
+    const db = h.testDatabase.connection;
+    await db.builder.createCollection('draftLinks', (table) => {
+      table.string('documentId').primary().notNull();
+    });
+    const links = (connection: DatabaseConnection) =>
+      connection.repository<{ documentId: string }>('draftLinks');
+    const unlink = vi.fn(
+      async (connection: DatabaseConnection, documentId: string) => {
+        await links(connection).deleteMany({ filter: { documentId } });
+      },
+    );
+    const draft = async () => {
+      const { documentId } = await start();
+      await links(db).createOne({ values: { documentId } });
+      return {
+        documentId,
+        source,
+        onDelete: (connection: DatabaseConnection) =>
+          unlink(connection, documentId),
+      };
+    };
+    const submitted = await draft();
+    await h.submit(submitted.documentId);
+    await expect(kernel.deleteDraft(submitted)).rejects.toMatchObject({
+      code: 'INVALID_DOCUMENT_STATE',
+    });
+    expect(await h.status(submitted.documentId)).toBe('running');
+    expect(
+      await links(db).findOne({ filter: { documentId: submitted.documentId } }),
+    ).toBeTruthy();
+    const pending = await draft();
+    await expect(
+      kernel.deleteDraft({ ...pending, source: 'other' }),
+    ).rejects.toMatchObject({ code: 'NOT_PARTICIPANT' });
+    expect(unlink).not.toHaveBeenCalled();
+    await expect(
+      kernel.deleteDraft({
+        ...pending,
+        async onDelete(connection) {
+          await pending.onDelete(connection);
+          throw new Error('cleanup failed');
+        },
+      }),
+    ).rejects.toThrow('cleanup failed');
+    const filter = { documentId: pending.documentId };
+    expect(await h.status(pending.documentId)).toBe('draft');
+    expect(await links(db).findOne({ filter })).toBeTruthy();
+    expect(ended).not.toHaveBeenCalled();
+    await kernel.deleteDraft(pending);
+    expect(await links(db).findOne({ filter })).toBeFalsy();
+    expect(ended).toHaveBeenCalledTimes(1);
+    await expect(h.submit(pending.documentId)).rejects.toMatchObject({
+      code: 'DOCUMENT_NOT_FOUND',
+    });
+    const racing = await draft();
+    const [submission, deletion] = await Promise.allSettled([
+      h.submit(racing.documentId),
+      kernel.deleteDraft(racing),
+    ]);
+    expect(
+      [submission, deletion].filter((r) => r.status === 'fulfilled'),
+    ).toHaveLength(1);
+    const linked = await links(db).findOne({
+      filter: { documentId: racing.documentId },
+    });
+    if (submission.status === 'fulfilled') {
+      expect(linked).toBeTruthy();
+      expect(await h.status(racing.documentId)).toBe('running');
+    } else {
+      expect(linked).toBeFalsy();
+      await expect(h.submit(racing.documentId)).rejects.toMatchObject({
+        code: 'DOCUMENT_NOT_FOUND',
+      });
+    }
   });
   it('lists only the applicant’s plugin draft and only lets its source delete it', async () => {
     await h.install(

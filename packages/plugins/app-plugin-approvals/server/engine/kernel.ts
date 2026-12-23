@@ -57,6 +57,8 @@ export interface ApprovalKernel {
   startDocument(
     input: import('../node-types.js').PluginStart & {
       applicantId: string;
+      versionId?: string;
+      revision?: number;
       key: string;
       submit: boolean;
       requestId: string;
@@ -66,7 +68,12 @@ export interface ApprovalKernel {
   ): Promise<EngineResult>;
   /** Across all rounds, including approval without a manual action. Use the caller's connection. */
   hasProcessed(db: DatabaseConnection, documentId: string): Promise<boolean>;
-  deleteDraft(input: { documentId: string; source: string }): Promise<void>;
+  deleteDraft(input: {
+    documentId: string;
+    source: string;
+    /** Runs after the conditional delete, before commit. Throw to roll back both writes. */
+    onDelete?: (db: DatabaseConnection) => Promise<void>;
+  }): Promise<void>;
   terminateDocument(input: {
     documentId: string;
     source: string;
