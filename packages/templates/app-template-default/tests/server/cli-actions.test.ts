@@ -26,7 +26,7 @@ const test = createAppTest({
   },
 });
 
-const defaultCliTest = createAppTest({
+const it = createAppTest({
   createServer: createStandaloneServer,
   config: {
     app: { publicOrigin: 'http://localhost' },
@@ -301,41 +301,42 @@ test('an administrator’s API key and agent can manage the agent settings they 
   ).toBe(403);
 });
 
-defaultCliTest(
-  'refuses external CLI manifest requests by default while keeping agent run tokens working',
-  async ({ testApp, app, onTestFinished }) => {
-    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-    const denied = await admin.fetch('/cli/manifest');
-    expect(denied.status).toBe(403);
-    expect(await denied.json()).toMatchObject({
-      error: { reason: 'CLI_DISABLED' },
-    });
+it('refuses external CLI manifest requests by default while keeping agent run tokens working', async ({
+  testApp,
+  app,
+  onTestFinished,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const denied = await admin.fetch('/cli/manifest');
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    error: { reason: 'CLI_DISABLED' },
+  });
 
-    const run = { id: randomUUID(), actorUserId: admin.user.id };
-    const runHeader = 'x-nocobase-run-token';
-    onTestFinished(
-      app.container
-        .resolve(authenticationToken)
-        .addCredentialResolver(async (headers) =>
-          headers.get(runHeader) === run.id
-            ? {
-                type: 'run',
-                scheme: 'runToken',
-                id: run.id,
-                userId: admin.user.id,
-                data: {
-                  run: { run },
-                  agent: { name: 'Runner agent', actions: ['users/view'] },
-                },
-              }
-            : undefined,
-        ),
-    );
-    const runManifest = await manifestOf(
-      await testApp.request('/cli/manifest', {
-        headers: { [runHeader]: run.id },
-      }),
-    );
-    expect(runManifest.identity.kind).toBe('run');
-  },
-);
+  const run = { id: randomUUID(), actorUserId: admin.user.id };
+  const runHeader = 'x-nocobase-run-token';
+  onTestFinished(
+    app.container
+      .resolve(authenticationToken)
+      .addCredentialResolver(async (headers) =>
+        headers.get(runHeader) === run.id
+          ? {
+              type: 'run',
+              scheme: 'runToken',
+              id: run.id,
+              userId: admin.user.id,
+              data: {
+                run: { run },
+                agent: { name: 'Runner agent', actions: ['users/view'] },
+              },
+            }
+          : undefined,
+      ),
+  );
+  const runManifest = await manifestOf(
+    await testApp.request('/cli/manifest', {
+      headers: { [runHeader]: run.id },
+    }),
+  );
+  expect(runManifest.identity.kind).toBe('run');
+});
