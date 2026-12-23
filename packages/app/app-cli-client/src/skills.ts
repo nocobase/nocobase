@@ -40,6 +40,12 @@ export interface SkillsEnvironment {
   readonly stateHome: string;
   readonly home?: string;
   readonly env?: NodeJS.ProcessEnv;
+  /** Packaged CLI `bin` before a runtime `brand.json` override, when renaming `<sourceBin>-cli` to `<bin>-cli`. */
+  readonly sourceBin?: string;
+  /** Packaged CLI `envPrefix` before a runtime `brand.json` override. */
+  readonly sourceEnvPrefix?: string;
+  /** Active CLI `envPrefix` after a runtime `brand.json` override. */
+  readonly envPrefix?: string;
 }
 
 interface Target {
@@ -114,8 +120,84 @@ export interface SkillsSyncResult {
   readonly warnings: readonly string[];
 }
 
+function packagedSlugOf(environment: SkillsEnvironment, skill: string): string {
+  if (
+    environment.sourceBin &&
+    environment.sourceBin !== environment.bin &&
+    skill === `${environment.bin}-cli`
+  )
+    return `${environment.sourceBin}-cli`;
+  return skill;
+}
+
+function exposedSlugOf(
+  environment: SkillsEnvironment,
+  packagedSlug: string,
+): string {
+  if (
+    environment.sourceBin &&
+    environment.sourceBin !== environment.bin &&
+    packagedSlug === `${environment.sourceBin}-cli`
+  )
+    return `${environment.bin}-cli`;
+  return packagedSlug;
+}
+
+function exposedSkills(environment: SkillsEnvironment): string[] {
+  return shippedSkills(environment.packageRoot)
+    .map((slug) => exposedSlugOf(environment, slug))
+    .sort();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function replaceIdentifier(
+  contents: string,
+  previous: string,
+  next: string,
+): string {
+  if (!previous || previous === next) return contents;
+  const pattern = new RegExp(
+    `(?<![A-Za-z0-9_-])${escapeRegExp(previous)}(?![A-Za-z0-9_-])`,
+    'gu',
+  );
+  return contents.replace(pattern, next);
+}
+
+function transformSkillMarkdown(
+  contents: string,
+  environment: SkillsEnvironment,
+): string {
+  if (!environment.sourceBin || environment.sourceBin === environment.bin)
+    return contents;
+  let updated = replaceIdentifier(
+    contents,
+    `${environment.sourceBin}-cli`,
+    `${environment.bin}-cli`,
+  );
+  updated = replaceIdentifier(updated, environment.sourceBin, environment.bin);
+  const sourceEnvPrefix =
+    environment.sourceEnvPrefix ??
+    environment.sourceBin.toUpperCase().replaceAll('-', '_');
+  const nextEnvPrefix =
+    environment.envPrefix ?? environment.bin.toUpperCase().replaceAll('-', '_');
+  if (sourceEnvPrefix !== nextEnvPrefix) {
+    updated = updated.replace(
+      new RegExp(`(?<![A-Z0-9_])${escapeRegExp(sourceEnvPrefix)}_`, 'gu'),
+      `${nextEnvPrefix}_`,
+    );
+  }
+  return updated;
+}
+
 function sourceOf(environment: SkillsEnvironment, skill: string): string {
-  return path.resolve(environment.packageRoot, 'skills', skill);
+  return path.resolve(
+    environment.packageRoot,
+    'skills',
+    packagedSlugOf(environment, skill),
+  );
 }
 
 /** The Skills a package ships: directories of `<packageRoot>/skills` holding SKILL.md, sorted by slug. */
@@ -154,12 +236,19 @@ export function skillsEnvironment(config: AppCliConfig): SkillsEnvironment {
     cliVersion: config.version ?? 'unknown',
     bin: config.bin,
     stateHome: appCliHome(config),
+    ...(config.selfUpdate.sourceBin
+      ? { sourceBin: config.selfUpdate.sourceBin }
+      : {}),
+    ...(config.selfUpdate.sourceEnvPrefix
+      ? { sourceEnvPrefix: config.selfUpdate.sourceEnvPrefix }
+      : {}),
+    ...(config.envPrefix ? { envPrefix: config.envPrefix } : {}),
   };
 }
 
 function locations(
   environment: SkillsEnvironment,
-  skills: readonly string[] = shippedSkills(environment.packageRoot),
+  skills: readonly string[] = exposedSkills(environment),
 ): {
   defaults: Target[];
   legacy: Target[];
@@ -325,6 +414,21 @@ async function snapshot(root: string): Promise<Snapshot> {
   return { entries, hash };
 }
 
+function hashEntries(entries: readonly Entry[]): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(
+        entries.map((entry) => [
+          entry.name,
+          entry.bytes === undefined
+            ? 'directory'
+            : createHash('sha256').update(entry.bytes).digest('hex'),
+        ]),
+      ),
+    )
+    .digest('hex');
+}
+
 async function bundled(
   environment: SkillsEnvironment,
   skill: string,
@@ -336,13 +440,31 @@ async function bundled(
     )
   )
     throw new Error(`The packaged ${skill} Skill has no SKILL.md.`);
+  if (
+    environment.sourceBin &&
+    environment.sourceBin !== environment.bin &&
+    skill === `${environment.bin}-cli`
+  ) {
+    const entries = result.entries.map((entry) =>
+      entry.bytes !== undefined && entry.name.endsWith('.md')
+        ? {
+            name: entry.name,
+            bytes: Buffer.from(
+              transformSkillMarkdown(entry.bytes.toString('utf8'), environment),
+              'utf8',
+            ),
+          }
+        : entry,
+    );
+    return { entries, hash: hashEntries(entries) };
+  }
   return result;
 }
 
 type Sources = ReadonlyMap<string, Snapshot>;
 
 async function bundledAll(environment: SkillsEnvironment): Promise<Sources> {
-  const slugs = shippedSkills(environment.packageRoot);
+  const slugs = exposedSkills(environment);
   if (slugs.length === 0) throw new Error('This CLI package ships no Skills.');
   return new Map(
     await Promise.all(
@@ -891,7 +1013,7 @@ export async function syncInstalledSkills(
     // Do not create state or tool directories on machines that never installed this Skill.
     const registry = await readRegistry(environment);
     requireWritableRegistry(registry, environment);
-    const shipped = shippedSkills(environment.packageRoot);
+    const shipped = exposedSkills(environment);
     const { defaults, legacy } = locations(environment, shipped);
     for (const target of unique([...defaults, ...legacy])) {
       try {

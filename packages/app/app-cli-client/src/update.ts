@@ -210,6 +210,9 @@ export async function updateCli(
   const { previous } = await applyUpdate({
     installation,
     bin,
+    ...(environment.product === undefined
+      ? {}
+      : { product: environment.product }),
     client,
     update: updateTargetOf(latest),
     ...(environment.env === undefined ? {} : { env: environment.env }),

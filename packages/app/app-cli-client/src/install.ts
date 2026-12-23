@@ -502,6 +502,8 @@ export interface ApplyUpdateOptions {
   installation: Pick<Installation, 'prefix' | 'current'>;
   /** The command the version carries, `bin/<bin>`; also how the log names it. */
   bin: string;
+  /** The distribution product packaged inside the tarball (`bin/<product>`); `bin` by default. */
+  product?: string;
   /** Downloads a tarball; an npm update does not use it. */
   client: ArtifactDownloader;
   update: UpdateTarget;
@@ -529,6 +531,7 @@ export async function applyUpdate(
   options: ApplyUpdateOptions,
 ): Promise<AppliedUpdate> {
   const { installation, client, update, bin } = options;
+  const product = options.product ?? bin;
   if (!/^[0-9A-Za-z.+-]+$/u.test(update.version))
     throw new Error(`Not a version: ${update.version}`);
   const previous = await currentVersion(installation);
@@ -559,6 +562,13 @@ export async function applyUpdate(
       options.log?.(`update: downloading ${bin} ${update.version}`);
       const bytes = await client.download(update.url);
       await unpackTarball(bytes, update.sha256, dest);
+      if (
+        product !== bin &&
+        existsSync(path.join(dest, 'bin', product)) &&
+        !existsSync(path.join(dest, 'bin', bin))
+      ) {
+        await symlink(product, path.join(dest, 'bin', bin));
+      }
     }
     if (!existsSync(path.join(dest, 'bin', 'node'))) await pin();
   }

@@ -282,3 +282,97 @@ it.each(['another origin', 'a loop'])(
     }
   },
 );
+
+it('installs a dynamically named CLI from a fixed runtime product tarball and writes brand.json', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cli-install-brand-'));
+  const requests: string[] = [];
+  const server = createServer();
+  try {
+    await mkdir(path.join(root, 'package/bin'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package/bin/nocobase-app'),
+      '#!/bin/sh\necho "ran:$0"\n',
+    );
+    await chmod(path.join(root, 'package/bin/nocobase-app'), 0o755);
+    const archive = path.join(root, 'nocobase-app.tar.gz');
+    await exec('tar', ['-czf', archive, '-C', root, 'package']);
+    const bytes = await readFile(archive);
+    server.on('request', (req, res) => {
+      requests.push(req.url!);
+      if (
+        req.url?.startsWith(
+          '/main/api/agents/dist/products/nocobase-app/targets/',
+        )
+      ) {
+        res.end(
+          `version=2.0.0\nurl=/main/api/agents/dist/products/nocobase-app/versions/2.0.0/files/nocobase-app.tar.gz\nsha256=${createHash('sha256').update(bytes).digest('hex')}\nuniversal=true\n`,
+        );
+        return;
+      }
+      if (req.url?.endsWith('/files/nocobase-app.tar.gz')) {
+        res.end(bytes);
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as { port: number };
+    const scriptPath = path.join(root, 'install.sh');
+    await writeFile(
+      scriptPath,
+      installScript({
+        cli: 'acme',
+        product: 'nocobase-app',
+        displayName: "Acme 'Ops'",
+        envPrefix: 'ACME',
+        server: `http://127.0.0.1:${port}/main`,
+      }),
+    );
+    const prefix = path.join(root, 'prefix');
+    const binDir = path.join(root, 'bin');
+    await exec(
+      'sh',
+      [
+        scriptPath,
+        '--token',
+        'test-token',
+        '--prefix',
+        prefix,
+        '--bin-dir',
+        binDir,
+      ],
+      { env: { ...process.env, NOCOBASE_CLI_TARGET: 'linux-x64' } },
+    );
+
+    expect(requests[0]).toBe(
+      '/main/api/agents/dist/products/nocobase-app/targets/linux-x64?format=env&accept=npm',
+    );
+    expect(await readlink(path.join(binDir, 'acme'))).toBe(
+      path.join(prefix, 'current/bin/acme'),
+    );
+    expect(await readlink(path.join(prefix, 'versions/2.0.0/bin/acme'))).toBe(
+      'nocobase-app',
+    );
+    expect(
+      JSON.parse(await readFile(path.join(prefix, 'brand.json'), 'utf8')),
+    ).toEqual({
+      bin: 'acme',
+      product: 'nocobase-app',
+      displayName: "Acme 'Ops'",
+      envPrefix: 'ACME',
+    });
+    expect(
+      JSON.parse(await readFile(path.join(prefix, 'install.json'), 'utf8')),
+    ).toMatchObject({
+      prefix,
+      binLink: path.join(binDir, 'acme'),
+      mode: 'cli',
+    });
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(root, { recursive: true, force: true });
+  }
+});
