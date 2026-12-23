@@ -27,36 +27,52 @@ const JSON_LIMIT = 256 * 1024;
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
-const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> = {
-  approvalFlowsListFlows: 'approvalFlows.flows/view',
-  approvalFlowsListFunctions: 'approvalFlows.flows/view',
-  approvalFlowsGetFlow: 'approvalFlows.flows/view',
-  approvalFlowsGetSettings: 'approvalFlows.flows/view',
-  approvalFlowsGetVersion: 'approvalFlows.flows/view',
-  approvalFlowsListDeliveries: 'approvalFlows.flows/view',
-  approvalFlowsListFields: 'approvalFlows.flows/view',
-  approvalFlowsListInitiators: 'approvalFlows.flows/view',
-  approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
-  approvalFlowsListRoles: 'approvalFlows.flows/view',
-  approvalFlowsListVersions: 'approvalFlows.flows/view',
-  approvalFlowsActivateVersion: 'approvalFlows.flows/manage',
-  approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
-  approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
-  approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
-  approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
-  approvalFlowsListDocuments: 'approvalFlows.documents/view',
-  approvalFlowsGetDocument: 'approvalFlows.documents/view',
-  approvalFlowsListDocumentEvents: 'approvalFlows.documents/view',
-  approvalFlowsTerminateDocument: 'approvalFlows.documents/manage',
-  // To assign them; an extension that lets document managers pick people declares its own.
-  approvalFlowsListPeople: 'approvalFlows.flows/configure',
+export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
+  {
+    approvalFlowsListFlows: 'approvalFlows.flows/view',
+    approvalFlowsListFunctions: 'approvalFlows.flows/view',
+    approvalFlowsGetFlow: 'approvalFlows.flows/view',
+    approvalFlowsGetSettings: 'approvalFlows.flows/view',
+    approvalFlowsGetVersion: 'approvalFlows.flows/view',
+    approvalFlowsListDeliveries: 'approvalFlows.flows/view',
+    approvalFlowsListFields: 'approvalFlows.flows/view',
+    approvalFlowsListInitiators: 'approvalFlows.flows/view',
+    approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
+    approvalFlowsListRoles: 'approvalFlows.flows/view',
+    approvalFlowsListVersions: 'approvalFlows.flows/view',
+    approvalFlowsActivateVersion: 'approvalFlows.flows/manage',
+    approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
+    approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
+    approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
+    approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
+    approvalFlowsListDocuments: 'approvalFlows.documents/view',
+    approvalFlowsGetDocument: 'approvalFlows.documents/view',
+    approvalFlowsListDocumentEvents: 'approvalFlows.documents/view',
+    approvalFlowsTerminateDocument: 'approvalFlows.documents/manage',
+  };
+
+/** The operations any one of several business actions opens; the handler checks which one the caller holds. */
+export const OPERATION_ALTERNATIVES: Readonly<
+  Record<string, readonly CommunityBusinessKey[]>
+> = {
+  // To assign them to an approval, or to pick people for others as a document manager.
+  approvalFlowsListPeople: [
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ],
 };
 
-/** How an operation is declared without an extension's own metadata: by the business action it needs. */
+/**
+ * How an operation is declared without an extension's own metadata: by the business action it needs. An extension's
+ * `routeMetadata` calls it for the operations it does not change.
+ */
 export function communityRouteMetadata(operationId: string): {
   security: Record<string, string[]>[];
   'x-cli': CliRouteOptions;
 } {
+  const requiresAny = OPERATION_ALTERNATIVES[operationId];
+  if (requiresAny)
+    return { security: credentialRouteSecurity, 'x-cli': { requiresAny } };
   const action = OPERATION_ACTIONS[operationId];
   if (!action)
     return {
@@ -79,10 +95,17 @@ async function credentialActions(
   credential: NonNullable<NonNullable<AuthSession>['credential']>,
 ): Promise<ReadonlySet<string>> {
   const given = (await credential.actions?.()) ?? new Set<string>();
-  const { action, requiresAll } = declaredRouteActionsOf(context);
-  const missing = [...(requiresAll ?? []), ...(action ? [action] : [])].find(
-    (key) => !given.has(key),
-  );
+  const { action, requiresAll, requiresAny } = declaredRouteActionsOf(context);
+  // An alternative counts only with the actions it requires, as `action` does through `requiresAll`.
+  const usable = (key: string) =>
+    [key, ...(IMPLIED_KEYS[key] ?? [])].every((each) => given.has(each));
+  const missing =
+    [...(requiresAll ?? []), ...(action ? [action] : [])].find(
+      (key) => !given.has(key),
+    ) ??
+    (requiresAny?.length && !requiresAny.some(usable)
+      ? requiresAny.join(' or ')
+      : undefined);
   if (missing !== undefined)
     throw new ApprovalFlowsError(
       'PERMISSION_DENIED',

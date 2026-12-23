@@ -94,6 +94,10 @@ const zhTW: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: '沒有可查看的內容',
+      deniedHint: '請聯絡管理員授予「查看審批流程」或「查看全部審批」權限。',
+    },
     designer: {
       ...admin.designer,
       back: '返回審批列表',

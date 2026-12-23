@@ -110,6 +110,11 @@ const ptBR: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Você ainda não pode ver nada aqui',
+      deniedHint:
+        'Peça a um administrador a permissão “Ver fluxos de aprovação” ou “Ver todas as solicitações”.',
+    },
     designer: {
       ...admin.designer,
       back: 'Voltar para aprovações',

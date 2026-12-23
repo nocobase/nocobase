@@ -21,8 +21,13 @@ const FLOWS_VIEW = {
   action: 'view',
 };
 
+const PAGE_ACCESS = {
+  resource: { type: 'page', id: 'settings.approvals' },
+  action: 'access',
+};
+
 describe('@nocobase/app-plugin-approvals client routes', () => {
-  it('opens the todo center to every signed-in person and lists approval management for either business', () => {
+  it('opens the todo center to every signed-in person and guards approval management with its page grant', () => {
     expect(centerRoutes.routes[0]).toMatchObject({
       name: 'approvals',
       path: '/approvals',
@@ -32,8 +37,8 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     expect(routes).toHaveLength(2);
     const admin = adminRoutes.routes[0];
     expect(admin?.navigation?.icon).toBe(Stamp);
-    // Either business opens the settings item; each tab still needs its own view (ui.md 2).
-    expect(admin?.authz).toEqual([DOCUMENTS_VIEW, FLOWS_VIEW]);
+    // The page grant opens the settings item; each tab still needs its own view (ui.md 2).
+    expect(admin?.authz).toEqual(PAGE_ACCESS);
     const child = (name: string) =>
       admin?.children?.find((item) => item.name === name);
     expect(child('approvals-admin-flows')).toMatchObject({

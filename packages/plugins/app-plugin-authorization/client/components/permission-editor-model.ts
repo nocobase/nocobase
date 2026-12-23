@@ -1391,8 +1391,12 @@ export function permissionChanges(
       })),
     ),
   ];
+  // An action listed in two places is still one grant, so it is one change, counted where it is listed first.
+  const seenActionIds = new Set<string>();
   for (const { tab, owner, object } of owners)
     for (const action of object.actions) {
+      if (seenActionIds.has(action.id)) continue;
+      seenActionIds.add(action.id);
       const old = before.grants[action.id];
       const next = after.grants[action.id];
       const kind = next

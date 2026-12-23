@@ -205,6 +205,11 @@ const admin = {
     enabled: 'Enabled',
     disabled: 'Disabled',
   },
+  home: {
+    denied: 'You cannot view anything here yet',
+    deniedHint:
+      'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
+  },
   list: {
     open: 'Open',
     denied: 'You cannot see approval flows',

@@ -96,7 +96,13 @@ function: Community approval management
   {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
-    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
+    "expected": "In the role editor, System settings → Approval management lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-role-review",
+    "title": "An administrator reviews the approval permissions about to be added to a role",
+    "expected": "Approval permissions appear only under System settings → Approval management, not under Business operations. After turning on Manage approval flows for an empty role and confirming the high-risk notice, Review changes lists exactly three additions (Allow access, View approval flows and Manage approval flows) and counts one high-risk permission.",
     "permission": true
   },
   {
@@ -142,7 +148,7 @@ function: Community approval management
     "key": "approvals.community-agent",
     "title": "An administrator gives a custom agent approval permissions in Community",
     "permission": true,
-    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person can read flows but is refused deleting or enabling one. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
+    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person's business permissions takes no approval permission and is refused reading flows. An agent given View all approvals and Manage approvals can look people up. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
   },
   {
     "key": "approvals.community-terminate-source",
@@ -153,7 +159,7 @@ function: Community approval management
   {
     "key": "approvals.pages",
     "title": "A person opens approval management according to their permissions",
-    "expected": "Users with flow access can open Flows. Users with document access can open Items. Users without either permission cannot open approval management.",
+    "expected": "With Allow access on for Approval management, a person who may view flows lands on Flows and one who may only view all approvals lands on Items. With Allow access alone, the page says there is nothing to view yet and names the permissions to ask for. Without Allow access, the menu entry is absent and a direct link shows Access denied.",
     "permission": true
   },
   {

@@ -109,6 +109,11 @@ const idID: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Anda belum dapat melihat apa pun di sini',
+      deniedHint:
+        'Minta izin “Lihat alur persetujuan” atau “Lihat semua pengajuan” kepada administrator.',
+    },
     designer: {
       ...admin.designer,
       back: 'Kembali ke persetujuan',

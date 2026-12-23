@@ -1,5 +1,5 @@
 /**
- * Both approval resources appear with the approval management page in the permission workspace.
+ * Both approval resources belong to System settings and appear with the approval management page in the role editor.
  * Extension plugins (such as the commercial extension) contribute additional actions
  * to `approvalAccessRegistryToken` during `register()`, and this provider merges and calls
  * `authz.resources.define()` once per business during `boot()`.
@@ -20,6 +20,7 @@ import {
   IMPLIED_KEYS,
   RESOURCE_TYPE,
   RETAINED_PRO_ACTIONS,
+  SETTINGS_APPROVALS_PAGE_ID,
   accessText,
   actionText,
   businessText,
@@ -67,6 +68,9 @@ function retainedActions(
   }));
 }
 
+/** The action the role editor turns on together with the approval management page. */
+const PAGE_DEFAULT_KEY = 'approvalFlows.flows/view';
+
 /** Group actions by page without coupling an action grant to browser access. */
 export function registerBusinesses(
   authz: AppAuthorization,
@@ -89,7 +93,8 @@ export function registerBusinesses(
       actionsMap.set(spec.action, spec);
     authz.resources.define({
       id: business,
-      usedOn: [{ page: 'approvals-admin', linkPage: false }],
+      surface: 'settings',
+      usedOn: [SETTINGS_APPROVALS_PAGE_ID],
       title: businessText(business, 'title'),
       description: businessText(business, 'description'),
       legacyAliases: [{ type: RESOURCE_TYPE, id: business }],
@@ -102,6 +107,9 @@ export function registerBusinesses(
             ...(spec.requires ? { requires: [...spec.requires] } : {}),
             ...(spec.humanOnly ? { humanOnly: spec.humanOnly } : {}),
             ...(spec.risk ? { risk: spec.risk } : {}),
+            ...(`${business}/${action}` === PAGE_DEFAULT_KEY
+              ? { defaultFor: [SETTINGS_APPROVALS_PAGE_ID] }
+              : {}),
             ...(spec.agentDefault ||
             effective.agentDefaults.has(business + '/' + action)
               ? { agentDefault: true }

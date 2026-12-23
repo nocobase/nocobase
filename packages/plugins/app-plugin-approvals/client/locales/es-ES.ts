@@ -110,6 +110,11 @@ const esES: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Todavía no puedes ver nada aquí',
+      deniedHint:
+        'Pide a un administrador el permiso «Ver flujos de aprobación» o «Ver todas las solicitudes».',
+    },
     designer: {
       ...admin.designer,
       back: 'Volver a las aprobaciones',

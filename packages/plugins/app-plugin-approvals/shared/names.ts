@@ -43,8 +43,13 @@ export interface VersionChange {
   readonly paths: readonly string[];
 }
 
-/** The todo center requires sign-in and management uses business actions. Neither has a page grant. */
-export const PAGES = [] as const;
+/** The page grant that opens approval management under System settings. */
+export const SETTINGS_APPROVALS_PAGE_ID = 'settings.approvals' as const;
+
+/** The pages a role is granted. The todo center has none: it needs only sign-in. */
+export const PAGES: readonly [typeof SETTINGS_APPROVALS_PAGE_ID] = [
+  SETTINGS_APPROVALS_PAGE_ID,
+];
 
 export type Page = (typeof PAGES)[number];
 

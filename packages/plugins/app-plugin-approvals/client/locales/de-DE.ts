@@ -112,6 +112,11 @@ const deDE: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Sie können hier noch nichts sehen',
+      deniedHint:
+        'Bitten Sie einen Administrator um die Berechtigung „Genehmigungsabläufe ansehen“ oder „Alle Anträge ansehen“.',
+    },
     designer: {
       ...admin.designer,
       back: 'Zurück zu den Genehmigungen',

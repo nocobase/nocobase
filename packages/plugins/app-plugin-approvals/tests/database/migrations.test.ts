@@ -1,9 +1,17 @@
 import { fileURLToPath } from 'node:url';
 
-import { validateMigrations } from '@nocobase/db';
-import { describeMigration } from '@nocobase/app-testing/server';
+import {
+  createMigrator,
+  validateMigrations,
+  type MigrationContext,
+} from '@nocobase/db';
+import {
+  createTestDatabase,
+  describeMigration,
+} from '@nocobase/app-testing/server';
 import { describe, expect, it, vi } from 'vitest';
 
+import pageAccess from '../../database/migrations/202612230001_approval_settings_page_access.js';
 import { COLLECTIONS } from '../../shared/names.js';
 
 const migrationsDirectory = fileURLToPath(
@@ -27,7 +35,142 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
     expect(loaded.map((migration) => migration.name)).toEqual([
       '202612170001_approvals_create_collections',
       '202612200001_approval_version_hooks',
+      '202612230001_approval_settings_page_access',
     ]);
+  });
+
+  it('opens approval management to the roles that could view it, never to keys or agents, and rolls back', async () => {
+    const fixture = await createTestDatabase();
+    try {
+      await createMigrator({
+        database: fixture.database,
+        sources: [
+          'app-plugin-authentication',
+          'app-plugin-authorization',
+          'app-plugin-api-keys',
+        ].map((plugin) => ({
+          packageName: `@nocobase/${plugin}`,
+          directory: fileURLToPath(
+            new URL(`../../../${plugin}/database/migrations`, import.meta.url),
+          ),
+        })),
+      }).latest();
+      const connection = fixture.database.connection();
+      const { builder, query } = connection;
+      await builder.createCollection('agAgents', (table) => {
+        table.string('id').primary().notNull();
+        table.json('actions').notNull();
+        table.integer('revision').notNull();
+        table.datetime('updatedAt');
+      });
+      const context = {
+        builder,
+        query,
+        connection,
+      } as unknown as MigrationContext;
+      const dates = { createdAt: new Date(), updatedAt: new Date() };
+      const grant = (type: string, id: string, ...actions: string[]) => ({
+        resource: { type, id },
+        actions: actions.map((action) => ({ action })),
+      });
+      const page = grant('page', 'settings.approvals', 'access');
+      const flows = grant('resource', 'approvalFlows.flows', 'view', 'manage');
+      const roles: Record<string, ReturnType<typeof grant>[]> = {
+        flows: [flows],
+        documents: [grant('resource', 'approvalFlows.documents', 'view')],
+        handover: [grant('resource', 'approvalFlows.documents', 'handover')],
+        former: [
+          grant('approvalFlows', 'approvalFlows.flows', 'view'),
+          grant('approvalFlows', 'approvalFlows.documents', 'view', 'handover'),
+        ],
+        // Only named like a system key: no such key exists.
+        'system-key-lookalike': [flows],
+        'system-key-robot': [flows],
+        unrelated: [grant('page', 'settings.users', 'access')],
+        opened: [flows, page],
+      };
+      const table = 'authorizationPermissionSets';
+      for (const [key, grants] of Object.entries(roles))
+        await query
+          .insertInto(table)
+          .values({ ...dates, id: key, key, grants: JSON.stringify(grants) })
+          .execute();
+      const permissions = JSON.stringify({ $v: '2', grants: [flows] });
+      await query
+        .insertInto('apikey')
+        .values({
+          ...dates,
+          id: 'personal',
+          key: 'unused-hash',
+          referenceId: 'owner',
+          permissions,
+        })
+        .execute();
+      await query
+        .insertInto('apiKeySystemKeys')
+        .values({ ...dates, identityId: 'robot', keyId: 'robot' })
+        .execute();
+      const actions = ['approvalFlows.flows/view'];
+      await query
+        .insertInto('agAgents')
+        .values({ id: 'agent', actions: JSON.stringify(actions), revision: 1 })
+        .execute();
+      const parse = (value: unknown): unknown =>
+        typeof value === 'string' ? JSON.parse(value) : value;
+      const stored = async () =>
+        Object.fromEntries(
+          (
+            await query.selectFrom(table).select(['key', 'grants']).execute()
+          ).map((row) => [String(row.key), parse(row.grants)]),
+        );
+      const credentials = async () => ({
+        key: parse(
+          (
+            await query
+              .selectFrom('apikey')
+              .select(['permissions'])
+              .executeTakeFirstOrThrow()
+          ).permissions,
+        ),
+        agent: parse(
+          (
+            await query
+              .selectFrom('agAgents')
+              .select(['actions'])
+              .executeTakeFirstOrThrow()
+          ).actions,
+        ),
+      });
+      const before = await stored();
+      const untouched = { key: { $v: '2', grants: [flows] }, agent: actions };
+
+      await pageAccess.up(context);
+      const after = await stored();
+      for (const key of [
+        'flows',
+        'documents',
+        'handover',
+        'former',
+        'system-key-lookalike',
+      ]) {
+        expect(after[key]).toHaveLength(roles[key]!.length + 1);
+        expect(after[key]).toEqual(
+          expect.arrayContaining([...roles[key]!, page]),
+        );
+      }
+      for (const key of ['system-key-robot', 'unrelated', 'opened'])
+        expect(after[key]).toEqual(roles[key]);
+      expect(await credentials()).toEqual(untouched);
+
+      await pageAccess.down!(context);
+      expect(await stored()).toEqual(before);
+      expect(await credentials()).toEqual(untouched);
+      expect(
+        await builder.hasCollection('approvalFlowAuthorizationJournal'),
+      ).toBe(false);
+    } finally {
+      await fixture.destroy();
+    }
   });
 });
 describeMigration('202612170001_approvals_create_collections', {
@@ -68,5 +211,18 @@ describeMigration('202612200001_approval_version_hooks', {
       'compiledHooks',
     );
     await expectCollection(COLLECTIONS.versions).toHaveField('files');
+  },
+});
+
+describeMigration('202612230001_approval_settings_page_access', {
+  sources: migrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('approvalFlowAuthorizationJournal').toHaveField(
+      'value',
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('approvalFlowAuthorizationJournal').not.toExist();
+    await expectCollection(COLLECTIONS.versions).toHaveField('compiledHooks');
   },
 });

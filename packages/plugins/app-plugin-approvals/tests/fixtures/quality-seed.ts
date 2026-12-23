@@ -23,7 +23,11 @@ import {
   approvalDefinitionsServiceToken,
   approvalFunctionsToken,
 } from '../../server/tokens.js';
-import { businessResource, type Business } from '../../shared/access.js';
+import {
+  businessResource,
+  SETTINGS_APPROVALS_PAGE_ID,
+  type Business,
+} from '../../shared/access.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer } from './app.js';
 
@@ -156,6 +160,15 @@ try {
               },
             ],
           }))
+        : []),
+      // Whoever holds an approval business works in approval management, which needs its page.
+      ...(businesses.length
+        ? [
+            {
+              resource: { type: 'page', id: SETTINGS_APPROVALS_PAGE_ID },
+              actions: [{ action: 'access' }],
+            },
+          ]
         : []),
       ...businesses.map(([business, actions]) => ({
         resource: businessResource(business),

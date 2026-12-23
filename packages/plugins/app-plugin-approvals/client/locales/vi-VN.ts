@@ -103,6 +103,11 @@ const viVN: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Bạn chưa thể xem nội dung nào ở đây',
+      deniedHint:
+        'Hãy yêu cầu quản trị viên cấp quyền “Xem quy trình phê duyệt” hoặc “Xem mọi yêu cầu phê duyệt”.',
+    },
     designer: {
       ...admin.designer,
       back: 'Quay lại danh sách phê duyệt',

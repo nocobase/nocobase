@@ -103,6 +103,11 @@ const jaJP: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: '表示できる内容がありません',
+      deniedHint:
+        '「承認フローを表示」または「すべての申請を表示」の権限を管理者に依頼してください。',
+    },
     designer: {
       ...admin.designer,
       back: '承認一覧に戻る',

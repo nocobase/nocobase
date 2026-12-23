@@ -112,6 +112,11 @@ const frFR: ApprovalFlowsResource = {
   },
   admin: {
     ...admin,
+    home: {
+      denied: 'Vous ne pouvez encore rien voir ici',
+      deniedHint:
+        'Demandez à un administrateur l’autorisation « Voir les circuits d’approbation » ou « Voir toutes les demandes ».',
+    },
     designer: {
       ...admin.designer,
       back: 'Retour aux approbations',
