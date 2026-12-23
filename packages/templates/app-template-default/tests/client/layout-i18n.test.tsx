@@ -957,7 +957,11 @@ describe('configured shell', () => {
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
     // In icon mode Back stays centered in the header without the compact brand mark, and search hides.
-    expect(screen.getByRole('link', { name: 'Back' })).toBeVisible();
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toBeVisible();
+    act(() => back.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Back');
+    act(() => back.blur());
     expect(
       document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
     ).toBeNull();

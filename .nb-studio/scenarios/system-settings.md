@@ -19,12 +19,12 @@ function: System settings navigation
   {
     "key": "system-settings.desktop-search",
     "title": "An administrator finds a setting by name on a desktop",
-    "expected": "The search box shares one row with the back arrow above the menu. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
+    "expected": "The search box fills the row under the sidebar header, across the sidebar's width. Typing part of a page's or its group's name narrows the menu to the matching pages; pressing Escape or Clear search restores the full menu."
   },
   {
     "key": "system-settings.desktop-leave",
     "title": "An administrator leaves System settings from the sidebar on a desktop",
-    "expected": "The back arrow, which shows Back on hover, returns to the business page the administrator left, or to the home page when System settings were opened directly. With the sidebar folded to icons, the back arrow stays and the search box is hidden."
+    "expected": "The sidebar header shows a back arrow with the title System settings, lined up with the menu icons; clicking it returns to the business page the administrator left, or to the home page when System settings were opened directly. Hovering over it shows no tooltip or background. With the sidebar folded to icons, only the back arrow stays in the header, with a Back tooltip on hover and keyboard focus, and the search box is hidden."
   },
   {
     "key": "system-settings.phone-home",
@@ -45,12 +45,12 @@ function: System settings navigation
   {
     "key": "system-settings.phone-leave",
     "title": "An administrator leaves System settings from its list on a phone",
-    "expected": "The back arrow beside the search box at the top of the list returns to the business page the administrator left, or to the home page when System settings were opened directly."
+    "expected": "The back arrow to the left of the System settings title, above the full-width search box, returns to the business page the administrator left, or to the home page when System settings were opened directly."
   },
   {
     "key": "system-settings.empty",
     "title": "A member with no settings page opens System settings",
-    "expected": "A message says no settings are available, and on a phone Back still leads out of System settings.",
+    "expected": "A message says no settings are available, and on a phone the back arrow beside the page title still leads out of System settings.",
     "permission": true
   }
 ]

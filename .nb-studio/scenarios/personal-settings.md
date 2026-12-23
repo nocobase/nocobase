@@ -84,9 +84,14 @@ function: Personal settings
     "expected": "The list of personal settings pages appears instead of another settings page."
   },
   {
+    "key": "personal-settings.desktop-leave",
+    "title": "A user leaves personal settings from the sidebar on a desktop",
+    "expected": "The back arrow with the title Personal settings in the sidebar header, above the user's name and email, returns to the business page the user left, or to the home page when personal settings were opened directly."
+  },
+  {
     "key": "personal-settings.phone-leave",
     "title": "A user leaves personal settings from its list on a phone",
-    "expected": "Back at the top of the list returns to the business page the user left, or to the home page when personal settings were opened directly."
+    "expected": "The back arrow to the left of the Personal settings title returns to the business page the user left, or to the home page when personal settings were opened directly."
   }
 ]
 ```

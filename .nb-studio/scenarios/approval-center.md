@@ -12,7 +12,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.center-sidebar",
     "title": "A person moves between the approval center's lists from its own sidebar",
-    "expected": "Inside /approvals the left sidebar shows only Back, Start an approval and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. Back returns to the page the person came from. Approval administration appears in the sidebar footer only for people who may view it.",
+    "expected": "Inside /approvals the left sidebar shows only a back arrow with the title Approvals and the small application logo in its header, a full-width Start an approval button, and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. The back arrow returns to the page the person came from. Approval administration appears in the sidebar footer only for people who may view it.",
     "permission": true
   },
   {

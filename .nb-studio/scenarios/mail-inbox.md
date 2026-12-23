@@ -129,7 +129,7 @@ function: Mailbox and message management
   {
     "key": "mail-inbox.route-sidebar",
     "title": "A user opens Mail from another page",
-    "expected": "The application's sidebar turns into the Mail navigation with Back and Compose on one row, the account picker, Inbox, Unread, Starred, Sent, Drafts, Archive, Spam and Trash, the accounts' own folders and the labels, with unread inbox mail counted in red; its footer shows Team mailboxes, Mail settings and Mail administration to the people allowed to open them, and the page shows only the message list and the conversation.",
+    "expected": "The application's sidebar turns into the Mail navigation: its header shows a back arrow with the title Mailboxes and, on a desktop, the small application logo; below it are a full-width Compose button for people with a mail account, the account picker, Inbox, Unread, Starred, Sent, Drafts, Archive, Spam and Trash, the accounts' own folders and the labels, with unread inbox mail counted in red; its footer shows Team mailboxes, Mail settings and Mail administration to the people allowed to open them, and the page shows only the message list and the conversation.",
     "permission": true
   },
   {

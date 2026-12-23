@@ -39,6 +39,7 @@ import {
 } from '../../client/layouts/use-sidebar-preference.js';
 import enUS from '../../client/locales/en-US.js';
 import settingsShellRoutes from '../../client/pages/settings/shell-routes.js';
+import { usePageLeave } from '../../client/routing/route-leave-boundary.js';
 import { withSettingsShell } from '../../client/routing/settings-shell.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -320,6 +321,16 @@ function ActiveSidebar(): ReactElement {
   );
 }
 
+function DraftPage(): ReactElement {
+  const leave = usePageLeave(true, false);
+  return (
+    <>
+      <h1>Unsaved draft</h1>
+      {leave.dialog}
+    </>
+  );
+}
+
 function DemoDetail(): ReactElement {
   useNavigationSelection('demo-a');
   return <h1>Demo detail</h1>;
@@ -355,6 +366,7 @@ async function renderShell(
           <Route path='/demo/admin' element={<h1>Demo admin page</h1>} />
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
           <Route path='/demo/admin-detail' element={<AdminDetail />} />
+          <Route path='/demo/draft' element={<DraftPage />} />
           <Route path='/demo/:id' element={<DemoDetail />} />
           <Route path='/settings/users' element={<h1>Users settings</h1>} />
           <Route path='/me/profile' element={<h1>Profile page</h1>} />
@@ -603,6 +615,76 @@ describe('route sidebar', () => {
       'menu-button',
     );
   });
+
+  it('names Back in a tooltip on hover and keyboard focus only while the sidebar is collapsed', async () => {
+    const user = userEvent.setup();
+    await renderShell('/demo/a', {
+      demoBackLabel: { 'en-US': 'Return to workspace' },
+    });
+    const back = () =>
+      screen.getByRole('link', { name: 'Return to workspace' });
+    const home = screen.getByRole('link', { name: 'NocoBase home' });
+    for (const link of [back(), home]) {
+      await user.hover(link);
+      act(() => link.focus());
+      // Long enough for a tooltip without delay to open.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      await user.unhover(link);
+    }
+
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    await user.hover(back());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Return to workspace',
+    );
+    await user.unhover(back());
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.tab();
+    expect(back()).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Return to workspace',
+    );
+  });
+
+  it.each([
+    ['Back', '/orders'],
+    ['NocoBase home', '/'],
+  ])(
+    'asks before %s in the sidebar header leaves a page with unsaved changes',
+    async (name, destination) => {
+      const user = userEvent.setup();
+      await renderShell('/orders');
+      await go('/demo/draft');
+      await screen.findByRole('heading', { name: 'Unsaved draft' });
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', destination);
+
+      await user.click(link);
+      let question = await screen.findByRole('alertdialog');
+      await user.click(
+        within(question).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(
+        screen.getByRole('heading', { name: 'Unsaved draft' }),
+      ).toBeVisible();
+
+      await user.click(screen.getByRole('link', { name }));
+      question = await screen.findByRole('alertdialog');
+      await user.click(
+        within(question).getByRole('button', { name: 'Confirm' }),
+      );
+      await waitFor(() => expect(activeSidebar()).toBe('none'));
+      expect(
+        screen.queryByRole('heading', { name: 'Unsaved draft' }),
+      ).toBeNull();
+    },
+  );
 
   it('keeps Back in the header and omits the top action row while no primary action shows', async () => {
     authorization.client.can = () => new Promise<boolean>(() => {});

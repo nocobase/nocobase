@@ -75,7 +75,7 @@ export function SettingsBack({
           >
             <ArrowLeft className='size-4' aria-hidden />
           </TooltipTrigger>
-          <TooltipContent side='right' sideOffset={8}>
+          <TooltipContent role='tooltip' side='right' sideOffset={8}>
             {label}
           </TooltipContent>
         </Tooltip>
