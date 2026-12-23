@@ -943,6 +943,11 @@ export function PendingItem({
             ) : null}
           </div>
         ) : null}
+        {failed && message.attachmentsGone ? (
+          <p role='alert' className='mt-1 text-xs text-destructive'>
+            {t('chat.pending.attachmentsGone')}
+          </p>
+        ) : null}
         {failed ? (
           <div className='mt-1 flex gap-1'>
             <Button variant='ghost' size='xs' onClick={onDiscard}>

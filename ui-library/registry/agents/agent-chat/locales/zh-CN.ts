@@ -428,6 +428,8 @@ const agentChatZhCN: AgentChatLocale = {
       failed: '没有发出',
       retry: '重新发送',
       discard: '丢弃',
+      attachmentsGone:
+        '部分附件已失效：未发送的附件只保留 1 天。请先复制需要的文字，丢弃这条消息，再重新添加附件。',
     },
     composer: {
       label: '发给 Agent 的消息',

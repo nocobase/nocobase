@@ -1955,6 +1955,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       failed: '送信できませんでした',
       retry: 'もう一度送信',
       discard: '破棄',
+      attachmentsGone:
+        '一部の添付ファイルは利用できなくなりました。未送信のファイルの保存期間は 1 日です。必要なテキストをコピーし、このメッセージを破棄してから、ファイルを追加し直してください。',
     },
     composer: {
       label: 'エージェントへのメッセージ',

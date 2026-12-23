@@ -1928,6 +1928,8 @@ const viVN: LocaleResource<typeof enUS> = {
       failed: 'Chưa gửi',
       retry: 'Gửi lại',
       discard: 'Bỏ',
+      attachmentsGone:
+        'Một số tệp không còn khả dụng: tệp chưa gửi chỉ được giữ trong một ngày. Hãy sao chép nội dung cần thiết, bỏ tin nhắn này rồi thêm lại tệp.',
     },
     composer: {
       label: 'Tin nhắn cho Agent',

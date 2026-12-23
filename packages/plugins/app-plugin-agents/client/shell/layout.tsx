@@ -20,6 +20,7 @@ import {
   type PropsWithChildren,
   type ReactElement,
 } from 'react';
+import { useHref } from 'react-router';
 
 import { PageDraftStoreContext, PageDraftStore } from '../chat/page-draft.js';
 import { CONVERSATIONS_TOPIC } from '../../shared/conversations.js';
@@ -27,6 +28,7 @@ import { AIFormRegistryProvider } from '../chat/ai-form.js';
 import { CHAT_DOCK_QUERY, clearPanelState } from '../chat/panel-state.js';
 import { useChatPages } from '../chat/chat-pages.js';
 import { ChatProvider, useChatPanel } from '../chat/provider.js';
+import { clearUnsentMessages } from '../chat/unsent-messages.js';
 import { agentsQueryClient } from '../query.js';
 import { AgentsOptionsContext, type ResolvedAgentsOptions } from './options.js';
 import { ChatPanelPlaceholder } from './panel-placeholder.js';
@@ -253,6 +255,10 @@ export function agentsLayoutExtension(
   function AgentsLayoutProvider({ children }: PropsWithChildren): ReactElement {
     const { session, isPending } = useAuthentication();
     const userId = isPending ? null : (session?.user.id ?? null);
+    const base = useHref('/');
+    // Signing out leaves the signed-in layout. Not in IdentityChat, which also unmounts while the session is read
+    // again; a different person signing in without leaving is covered by the owner the messages are kept with.
+    useLayoutEffect(() => () => clearUnsentMessages(base), [base]);
     return (
       <AgentsOptionsContext.Provider value={options}>
         {userId ? (

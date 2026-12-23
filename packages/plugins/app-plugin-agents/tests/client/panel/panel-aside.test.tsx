@@ -23,10 +23,10 @@ vi.mock('@nocobase/app-client', async () => {
 });
 
 // Who is signed in; a test switches it.
-const session = { userId: 'alice' };
+const session = { userId: 'alice', isPending: false };
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
   useAuthentication: () => ({
-    isPending: false,
+    isPending: session.isPending,
     session: { user: { id: session.userId } },
   }),
 }));
@@ -62,6 +62,8 @@ const {
   useChatPanelPreload,
 } = await import('../../../client/shell/panel-preload.js');
 const { chatKeys } = await import('../../../client/chat/keys.js');
+const { unsentMessages } =
+  await import('../../../client/chat/unsent-messages.js');
 
 const runtime = await createTestI18nRuntime({
   namespaces: { '@nocobase/app-plugin-agents': enUS },
@@ -291,6 +293,57 @@ describe('prefetching across a change of person', () => {
       await screen.findByRole('button', { name: 'Open chat' }),
     ).toHaveAttribute('aria-expanded', 'false');
     session.userId = 'alice';
+  });
+
+  it('keeps unsent messages while the session is read again, and forgets them for another person and on sign-out', async () => {
+    const Provider = agentsLayoutExtension(
+      resolveAgentsOptions({ chatPath: '/chat', panel: false }),
+    ).provider as ComponentType<{ readonly children?: ReactElement }>;
+    const shell = (): ReactElement => (
+      <TestI18nProvider runtime={runtime}>
+        <MemoryRouter>
+          <Provider>
+            <p>{`${session.userId} ${session.isPending}`}</p>
+          </Provider>
+        </MemoryRouter>
+      </TestI18nProvider>
+    );
+    const keep = (): void =>
+      unsentMessages('/', 'alice').write([
+        {
+          clientId: 'kept-1',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          content: 'Hello',
+          context: undefined,
+          attachments: [],
+          conversationId: 'c',
+          editorKey: 'registry:panel:c:0',
+          create: {},
+          operation: 0,
+          status: 'notSubmitted',
+        },
+      ]);
+    keep();
+    const view = render(shell());
+    await screen.findByText('alice false');
+    session.isPending = true;
+    view.rerender(shell());
+    session.isPending = false;
+    view.rerender(shell());
+    await screen.findByText('alice false');
+    expect(unsentMessages('/', 'alice').read()).toHaveLength(1);
+
+    session.userId = 'bob';
+    view.rerender(shell());
+    await screen.findByText('bob false');
+    expect(unsentMessages('/', 'alice').read()).toEqual([]);
+
+    session.userId = 'alice';
+    view.rerender(shell());
+    await screen.findByText('alice false');
+    keep();
+    view.unmount();
+    expect(unsentMessages('/', 'alice').read()).toEqual([]);
   });
 
   it('keeps a request made for the previous person out of the next person’s cache', async () => {

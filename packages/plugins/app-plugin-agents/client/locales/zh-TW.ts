@@ -1795,6 +1795,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       failed: '沒有送出',
       retry: '重新送出',
       discard: '捨棄',
+      attachmentsGone:
+        '部分附件已失效：未送出的附件只保留 1 天。請先複製需要的文字，捨棄這則訊息，再重新加入附件。',
     },
     composer: {
       label: '給 Agent 的訊息',
