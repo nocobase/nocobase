@@ -497,7 +497,11 @@ const settings = {
     added: 'Allowed',
     removed: 'Removed',
     scope: 'Scope changed',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'From {{before}} to {{after}}',
+    scopeSet: 'Scope: {{scope}}',
+    scopeFilter: 'Conditions of {{scope}} changed',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Back to editing',
     confirm: 'Confirm and save',
   },
@@ -584,7 +588,7 @@ const settings = {
       'Turns on every operation except sensitive and high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',
@@ -606,9 +610,9 @@ const settings = {
     confirmRiskyAction: 'Turn on',
     dismiss: 'Dismiss',
     noticeScopeReset_one:
-      '{{actions}} now follows the view scope ({{view}}) again.',
+      '{{actions}} is now limited to the view scope ({{view}}) and will not widen when view does.',
     noticeScopeReset_other:
-      '{{actions}} now follow the view scope ({{view}}) again.',
+      '{{actions}} are now limited to the view scope ({{view}}) and will not widen when view does.',
     noticeAutoEnabled: 'Also turned on {{actions}}, which this needs.',
     noticeStaysOff_one: '{{actions}} stays off.',
     noticeStaysOff_other: '{{actions}} stay off.',

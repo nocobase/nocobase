@@ -516,7 +516,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: '許可',
     removed: '取り消し',
     scope: '範囲を変更',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}：{{action}}',
+    scopeChange: '「{{before}}」から「{{after}}」に変更',
+    scopeSet: '範囲：{{scope}}',
+    scopeFilter: '「{{scope}}」の条件を変更',
+    scopeOf: '{{name}}：{{change}}',
     back: '編集に戻る',
     confirm: '確認して保存',
   },
@@ -602,7 +606,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: '要注意や高リスクの操作を除き、すべての操作をオンにします',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
-      'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',
+      'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲で、「表示」を変更すると一緒に変わります。',
     onlyEnabled: 'オンの操作のみ表示',
     sameAsView: '「表示」と同じ（{{scope}}）',
     sameAsObjectView: '{{object}}の「表示」と同じ（{{scope}}）',
@@ -624,9 +628,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'オンにする',
     dismiss: '閉じる',
     noticeScopeReset_one:
-      '{{actions}}の範囲を「表示」と同じ範囲（{{view}}）に戻しました。',
+      '{{actions}}の範囲を「表示」の範囲（{{view}}）までに制限しました。後で「表示」の範囲を広げても、この範囲は広がりません。',
     noticeScopeReset_other:
-      '{{actions}}の範囲を「表示」と同じ範囲（{{view}}）に戻しました。',
+      '{{actions}}の範囲を「表示」の範囲（{{view}}）までに制限しました。後で「表示」の範囲を広げても、この範囲は広がりません。',
     noticeAutoEnabled: '必要な{{actions}}も同時にオンにしました。',
     noticeStaysOff_one: '{{actions}}はオフのままです。',
     noticeStaysOff_other: '{{actions}}はオフのままです。',

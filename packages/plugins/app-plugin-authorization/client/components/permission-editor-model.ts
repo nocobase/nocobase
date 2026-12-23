@@ -3,13 +3,24 @@
  *
  * Menus and data permissions are separate. A menu only decides whether its entry shows in the sidebar. What a role may
  * see and do is set once per business object, whichever menus use it: data scope is chosen on the object's View
- * action, and other actions follow it ("Same as view") unless they are set narrower, never wider. Pages may declare
+ * action, and other actions follow it ("Same as view") or keep a scope of their own, never wider. Pages may declare
  * the objects they use; that only produces reference tags and a warning when a checked menu would open empty, and never
  * grants anything. Every function returns a new value and never mutates its input.
  */
 import type { ReactNode } from 'react';
 
 export type PermissionRisk = 'sensitive' | 'high';
+
+/** The record access every other scope is inside, whatever a slot declares. */
+export const ALL_RECORDS = 'allRecords';
+/** The scope whose records are decided by conditions kept beside the draft, by {@link filterKey}. */
+export const CUSTOM_FILTER = 'customFilter';
+
+/** Conditions of custom filters by `filterKey(action, scope)`, the part of a scope a select cannot carry. */
+export type PermissionFilters = Readonly<Record<string, unknown>>;
+
+export const filterKey = (actionId: string, scope: string): string =>
+  JSON.stringify([actionId, scope]);
 
 export interface PermissionScopeOption {
   readonly value: string;
@@ -28,7 +39,8 @@ export interface PermissionScopeSlot {
   /** The value an enabled action uses before anyone picks one. Defaults to the first option. */
   readonly defaultValue?: string | undefined;
   /**
-   * Follows the View scope of the same object: unset means "Same as view", and only narrower options are offered. An
+   * Follows the View scope of the same object: unset means "Same as view", which changes with View. A value of its own,
+   * equal to View's or narrower, stays as it is when View widens. An
    * action id follows the first scope of that action instead. It may name another object's View, such as a Contacts
    * action reading customers following Customers' View, so an object's data scope is set in one place. That View is
    * then a requirement of the action: turning the action on turns it on, and turning it off asks before turning the
@@ -43,6 +55,12 @@ export interface PermissionScopeSlot {
   readonly narrower?: Readonly<Record<string, readonly string[]>> | undefined;
   /** Extra controls for the selected value, such as a custom filter. */
   readonly configuration?: ReactNode;
+  /**
+   * For values whose records depend on more than the value, such as the conditions of a custom filter: a key of what this
+   * slot holds for them, or null while that is not set yet. Two slots with the same value and different keys reach
+   * different records. Values left out mean the same records everywhere.
+   */
+  readonly configured?: Readonly<Record<string, string | null>> | undefined;
 }
 
 export interface PermissionAction {
@@ -174,7 +192,7 @@ export type PermissionCheckState = 'checked' | 'unchecked' | 'mixed';
 
 export type PermissionNotice =
   | {
-      /** Followers that were wider than the new View scope and follow it again. */
+      /** Followers not provably inside the new View scope, now set to that scope as a value of their own. */
       readonly kind: 'scope-reset';
       readonly view: string;
       readonly actions: readonly string[];
@@ -432,13 +450,34 @@ function isNarrower(
   value: string,
   than: string,
 ): boolean {
-  if (!listed(leader, value) || !listed(leader, than) || value === than)
-    return false;
+  if (value === than) return false;
+  // Every scope is inside All records, one the leader does not list included.
+  if (than === ALL_RECORDS) return true;
+  if (!listed(leader, value) || !listed(leader, than)) return false;
   if (leader.narrower) return leader.narrower[than]?.includes(value) ?? false;
   const options = leader.options ?? [];
   const rank = (key: string): number =>
     options.findIndex((option) => option.value === key);
   return rank(value) > rank(than);
+}
+
+/**
+ * Whether a follower may take the current scope of the View it follows as a value of its own. Not while that scope still
+ * waits for its configuration, such as a custom filter without conditions: there is nothing to take yet.
+ */
+export function viewScopeReady(
+  object: PermissionObject,
+  grants: PermissionGrants,
+  slot: PermissionScopeSlot,
+  objects?: readonly PermissionObject[],
+): boolean {
+  const leader = leaderOf(object, slot, objects, grants);
+  const current = viewScopeValue(object, grants, slot, objects);
+  return (
+    leader !== undefined &&
+    current !== undefined &&
+    leader.slot.configured?.[current] !== null
+  );
 }
 
 /** The label of the scope a follower follows; the object's View scope without a slot. For "Same as view (X)". */
@@ -639,18 +678,14 @@ function enableWithRequirements(
   }
   if (auto.length)
     notices.unshift({ kind: 'auto-enabled', actions: labelsOf(objects, auto) });
-  // A View turned on caps the followers that kept their stored value while it was off: any not narrower than its scope
-  // now follows it, and the notice names them.
+  // A View turned on caps the followers that kept their stored value while it was off: any not inside its scope is set to
+  // it, and the notice names them.
   const enabled = new Set(
     Object.keys(next).filter((key) => !grants[key] && next[key]),
   );
   const capped = enabled.size
-    ? resetWiderFollowers(
-        objects,
-        next,
-        (leader) => enabled.has(leader.action.id),
-        undefined,
-        true,
+    ? resetWiderFollowers(objects, next, (leader) =>
+        enabled.has(leader.action.id),
       )
     : undefined;
   return capped
@@ -910,8 +945,9 @@ export function applyQuickSet(
 }
 
 /**
- * Pick a scope value. Undefined on a follower means "Same as view". Narrowing View sends followers that are not
- * provably narrower than the new View scope back to "Same as view" and reports them; widening it keeps every follower.
+ * Pick a scope value. Undefined on a follower means "Same as view"; a value of its own may equal View's scope or be
+ * narrower, and a wider one is refused. Narrowing View sets followers that are not provably inside the new scope to that
+ * scope, as a value of their own, and reports them; widening it keeps every value of their own.
  */
 export function setScopeValue(
   objects: readonly PermissionObject[],
@@ -920,27 +956,32 @@ export function setScopeValue(
   slotId: string,
   value: string | undefined,
 ): PermissionChange {
+  const unchanged = { grants, notices: [] };
   const found = findAction(objects, actionId);
   const grant = grants[actionId];
-  if (!found || !grant || found.action.managed) return { grants, notices: [] };
+  if (!found || !grant || found.action.managed) return unchanged;
   const { object, action } = found;
   const slot = action.scopes?.find((item) => item.id === slotId);
   // A follower whose View is off keeps its value until that View is on; it cannot become wider meanwhile.
   if (slot && blockedLeaderObject(object, slot, objects, grants))
-    return { grants, notices: [] };
-  // A follower is never wider than what it follows, and one equal to it simply follows it.
-  const chosen =
+    return unchanged;
+  // A follower is never set wider than what it follows. One stored wider keeps its value until another is picked.
+  if (
     value !== undefined &&
     slot &&
     leaderOf(object, slot, objects, grants) &&
+    !(
+      value === viewScopeValue(object, grants, slot, objects) &&
+      viewScopeReady(object, grants, slot, objects)
+    ) &&
     !narrowerOptions(object, grants, slot, objects).some(
       (option) => option.value === value,
     )
-      ? undefined
-      : value;
+  )
+    return unchanged;
   const scopes: Record<string, string> = { ...grant.scopes };
-  if (chosen === undefined) delete scopes[slotId];
-  else scopes[slotId] = chosen;
+  if (value === undefined) delete scopes[slotId];
+  else scopes[slotId] = value;
   const next: Record<string, PermissionGrant> = {
     ...grants,
     [actionId]: { ...grant, scopes },
@@ -957,19 +998,14 @@ export function setScopeValue(
     )
       return { grants: next, notices: [] };
   }
-  return resetWiderFollowers(
-    objects,
-    next,
-    (leader) => leader.action.id === actionId && leader.slot.id === slotId,
-    actionId,
-  );
+  return capFollowers(objects, next, actionId, slotId);
 }
 
 /**
- * Cap the followers of one scope after the host changed what its value means, such as the conditions of a custom
- * filter, with the value itself unchanged. Such a change cannot be shown to be wider or narrower, so every follower not
- * provably narrower goes back to "Same as view", as when View is narrowed; the notices name them. Call it only when the
- * meaning actually changed: opening a role, saving it, or applying the same conditions again changes nothing.
+ * Cap the followers of one scope to it: after it changed to a value not provably wider, or after the host changed what
+ * its value means, such as the conditions of a custom filter, with the value itself unchanged. Every follower with a
+ * value of its own not provably inside the scope is set to it; the notices name them. Call it only when the scope
+ * actually changed: opening a role, saving it, or applying the same conditions again changes nothing.
  */
 export function capFollowers(
   objects: readonly PermissionObject[],
@@ -989,16 +1025,15 @@ export function capFollowers(
 }
 
 /**
- * Send followers of the matching leaders that are not provably narrower than them back to "Same as view", and name them
- * in a notice. Only an active change of a leader calls this; opening or saving a role keeps every stored value. A value
- * the leader does not list cannot be shown to stay within the new scope, so it follows too.
+ * Set followers of the matching leaders that are not provably inside them to the leader's scope, and name them in a
+ * notice. The scope is stored as their own value rather than "Same as view", so widening View afterwards never widens
+ * them again. Only an active change of a leader calls this; opening or saving a role keeps every stored value.
  */
 function resetWiderFollowers(
   objects: readonly PermissionObject[],
   grants: PermissionGrants,
   matches: (leader: Leader) => boolean,
   skip?: string,
-  quietWhenEqual = false,
 ): PermissionChange {
   const next: Record<string, PermissionGrant> = { ...grants };
   const reset: string[] = [];
@@ -1010,26 +1045,30 @@ function resetWiderFollowers(
       if (other.id === skip || !otherGrant?.scopes) continue;
       const otherScopes: Record<string, string> = { ...otherGrant.scopes };
       let changed = false;
-      let named = false;
       for (const follower of other.scopes ?? []) {
         const own = otherScopes[follower.id];
         const leader = leaderOf(owner, follower, objects, next);
         if (own === undefined || !leader || !matches(leader)) continue;
         const current = viewScopeValue(owner, next, follower, objects);
-        // A value that is not provably narrower, whether wider, now equal or one the leader does not list, goes back to
-        // following it, and the notice names it so the change in the list is explained.
-        if (current === undefined || isNarrower(leader.slot, own, current))
+        // A scope still waiting for its configuration caps nothing yet: the host caps once it is set.
+        if (
+          current === undefined ||
+          !viewScopeReady(owner, next, follower, objects)
+        )
           continue;
-        delete otherScopes[follower.id];
+        if (
+          own === current
+            ? follower.configured?.[own] === leader.slot.configured?.[current]
+            : isNarrower(leader.slot, own, current)
+        )
+          continue;
+        otherScopes[follower.id] = current;
         changed = true;
-        // One equal to the scope it now follows keeps its records: it follows without a notice when asked.
-        if (quietWhenEqual && own === current) continue;
-        named = true;
         leaderLabel = viewScopeLabel(owner, next, follower, objects) ?? current;
       }
       if (changed) {
         next[other.id] = { ...otherGrant, scopes: otherScopes };
-        if (named) reset.push(other.label);
+        reset.push(other.label);
       }
     }
   return {
@@ -1377,6 +1416,17 @@ export function setSettingsLevel(
 
 export type PermissionChangeTab = 'menus' | 'objects' | 'settings';
 
+/** The records an action reaches through one of its scopes, before and after a change, by the scopes' names. */
+export interface PermissionScopeChange {
+  /** The scope's own name, for an action with several. */
+  readonly label?: string | undefined;
+  /** Absent for an action that was off. */
+  readonly before?: string | undefined;
+  readonly after: string;
+  /** The scope is a custom filter before and after, with other conditions. */
+  readonly filterChanged?: boolean | undefined;
+}
+
 /** One difference between two drafts, as the review before saving lists it. */
 export interface PermissionDraftChange {
   readonly tab: PermissionChangeTab;
@@ -1386,15 +1436,24 @@ export interface PermissionDraftChange {
   /** The object or settings page an action belongs to. */
   readonly owner?: string | undefined;
   readonly risk?: PermissionRisk | undefined;
+  /** The scopes that changed, or every scope of an action turned on. */
+  readonly scopes?: readonly PermissionScopeChange[] | undefined;
 }
 
-/** Every difference from `before` to `after`: pages opened or closed, actions turned on or off, and scopes changed. */
+/**
+ * Every difference from `before` to `after`: pages opened or closed, actions turned on or off, and scopes changed. Scopes
+ * are compared by the records they actually reach, so an action that follows a View is listed when that View changes, and
+ * one that only stops or starts following it is not. `scopeLabels` names values no option lists.
+ */
 export function permissionChanges(
   before: PermissionValue,
   after: PermissionValue,
   menus: readonly PermissionMenuNode[],
   objects: readonly PermissionObject[],
   settings: readonly PermissionSettingsPage[],
+  beforeFilters: PermissionFilters = {},
+  afterFilters: PermissionFilters = {},
+  scopeLabels: Readonly<Record<string, string>> = {},
 ): readonly PermissionDraftChange[] {
   const changes: PermissionDraftChange[] = [];
   const was = new Set(before.menus);
@@ -1423,6 +1482,7 @@ export function permissionChanges(
       })),
     ),
   ];
+  const all = owners.map((owner) => owner.object);
   // An action listed in two places is still one grant, so it is one change, counted where it is listed first.
   const seenActionIds = new Set<string>();
   for (const { tab, owner, object } of owners)
@@ -1431,11 +1491,21 @@ export function permissionChanges(
       seenActionIds.add(action.id);
       const old = before.grants[action.id];
       const next = after.grants[action.id];
+      const scopes = next
+        ? scopeChanges(
+            all,
+            object,
+            action,
+            old ? { grants: before.grants, filters: beforeFilters } : undefined,
+            { grants: after.grants, filters: afterFilters },
+            scopeLabels,
+          )
+        : [];
       const kind = next
         ? old
-          ? sameScopes(old.scopes, next.scopes)
-            ? undefined
-            : 'scope'
+          ? scopes.length
+            ? 'scope'
+            : undefined
           : 'added'
         : old
           ? 'removed'
@@ -1448,20 +1518,105 @@ export function permissionChanges(
           owner,
           // Taking a risky action away is never itself a risk.
           ...(action.risk && kind !== 'removed' ? { risk: action.risk } : {}),
+          ...(scopes.length ? { scopes } : {}),
         });
     }
   return changes;
 }
 
-function sameScopes(
-  left: PermissionGrant['scopes'],
-  right: PermissionGrant['scopes'],
-): boolean {
-  const a = left ?? {};
-  const b = right ?? {};
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => a[key] === b[key])
+interface ScopeDraft {
+  readonly grants: PermissionGrants;
+  readonly filters: PermissionFilters;
+}
+
+/** The scopes of an action that reach other records in `after` than in `before`; all of them without a `before`. */
+function scopeChanges(
+  objects: readonly PermissionObject[],
+  object: PermissionObject,
+  action: PermissionAction,
+  before: ScopeDraft | undefined,
+  after: ScopeDraft,
+  labels: Readonly<Record<string, string>>,
+): readonly PermissionScopeChange[] {
+  return (action.scopes ?? []).flatMap((slot): PermissionScopeChange[] => {
+    const valueIn = (draft: ScopeDraft): string | undefined =>
+      effectiveScopeValue(object, draft.grants, action, slot, objects);
+    const filterIn = (draft: ScopeDraft): unknown => {
+      const leader =
+        ownScopeValue(object, draft.grants, action, slot, objects) === undefined
+          ? leaderOf(object, slot, objects, draft.grants)
+          : undefined;
+      return draft.filters[
+        filterKey(leader?.action.id ?? action.id, leader?.slot.id ?? slot.id)
+      ];
+    };
+    const nameOf = (value: string): string =>
+      [
+        slotOptions(object, slot, objects),
+        leaderOf(object, slot, objects)?.slot.options ?? [],
+        ...objects.flatMap((item) =>
+          item.actions.flatMap((other) =>
+            (other.scopes ?? []).map((scope) => scope.options ?? []),
+          ),
+        ),
+      ]
+        .flat()
+        .find((option) => option.value === value)?.label ??
+      labels[value] ??
+      value;
+    const next = valueIn(after);
+    if (next === undefined) return [];
+    const label = slot.label ? { label: slot.label } : {};
+    if (!before) return [{ ...label, after: nameOf(next) }];
+    const old = valueIn(before);
+    if (old !== next)
+      return [
+        {
+          ...label,
+          ...(old === undefined ? {} : { before: nameOf(old) }),
+          after: nameOf(next),
+        },
+      ];
+    return next === CUSTOM_FILTER &&
+      !sameFilter(filterIn(before), filterIn(after))
+      ? [
+          {
+            ...label,
+            before: nameOf(next),
+            after: nameOf(next),
+            filterChanged: true,
+          },
+        ]
+      : [];
+  });
+}
+
+/** A value with object keys sorted at every level, so key order never makes two equal values differ. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, canonical(Reflect.get(value, key))]),
   );
+}
+
+/**
+ * A key of a custom filter's conditions, or null for one without any yet. The filter form reads a single stored condition
+ * and applies it as a group of one, and stored keys may come in any order; neither changes which records match, so
+ * neither changes the key.
+ */
+export function filterSignature(filter: unknown): string | null {
+  if (filter === undefined || filter === null) return null;
+  const group =
+    typeof filter === 'object' && Reflect.get(filter, 'kind') === 'condition'
+      ? { kind: 'group', logic: 'and', items: [filter] }
+      : filter;
+  return JSON.stringify(canonical(group));
+}
+
+/** Whether two custom filters hold the same conditions. */
+export function sameFilter(a: unknown, b: unknown): boolean {
+  return filterSignature(a) === filterSignature(b);
 }

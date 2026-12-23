@@ -510,7 +510,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Cho phép',
     removed: 'Gỡ bỏ',
     scope: 'Đổi phạm vi',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'Từ “{{before}}” thành “{{after}}”',
+    scopeSet: 'Phạm vi: {{scope}}',
+    scopeFilter: 'Đã đổi điều kiện của “{{scope}}”',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Quay lại chỉnh sửa',
     confirm: 'Xác nhận và lưu',
   },
@@ -596,7 +600,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quickAllHint: 'Bật mọi thao tác, trừ thao tác nhạy cảm và rủi ro cao',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
-      'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',
+      'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem và thay đổi theo phạm vi đó.',
     onlyEnabled: 'Chỉ hiện mục đang bật',
     sameAsView: 'Như quyền xem ({{scope}})',
     sameAsObjectView: 'Như quyền xem {{object}} ({{scope}})',
@@ -618,9 +622,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Bật',
     dismiss: 'Đóng thông báo',
     noticeScopeReset_one:
-      '{{actions}} đã trở lại dùng phạm vi của quyền xem ({{view}}).',
+      '{{actions}} hiện được giới hạn trong phạm vi của quyền xem ({{view}}) và sẽ không mở rộng theo khi mở rộng quyền xem.',
     noticeScopeReset_other:
-      '{{actions}} đã trở lại dùng phạm vi của quyền xem ({{view}}).',
+      '{{actions}} hiện được giới hạn trong phạm vi của quyền xem ({{view}}) và sẽ không mở rộng theo khi mở rộng quyền xem.',
     noticeAutoEnabled: 'Đã bật thêm {{actions}} vì thao tác này cần đến.',
     noticeStaysOff_one: '{{actions}} vẫn tắt.',
     noticeStaysOff_other: '{{actions}} vẫn tắt.',
