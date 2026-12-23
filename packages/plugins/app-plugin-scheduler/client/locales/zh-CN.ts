@@ -201,7 +201,15 @@ const zhCN: SchedulerResource = {
     timed_out: '已超时',
     triggered: '已触发（旧记录）',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: '没有查看定时任务的权限。',
+    SCHEDULE_MANAGE_REQUIRED: '没有管理定时任务的权限。',
+    SCHEDULE_NOT_FOUND: '找不到这个任务。',
+    OCCURRENCE_NOT_FOUND: '找不到这条执行记录。',
+    SCHEDULER_CONFIG_READ_ONLY: '此应用不能在运行时修改配置。',
+  },
   reason: {
+    paused: '已跳过：任务处于暂停状态',
     overlap: '已跳过：上一次执行仍在进行中',
     'lease-expired': '已中断：所在实例失去响应，已由其他实例接管',
     interrupted: '已中断：应用已停止',

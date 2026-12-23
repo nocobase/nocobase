@@ -20,7 +20,7 @@ import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   ApprovalSlotContext,
@@ -168,6 +168,7 @@ const V1 = view(1, { current: true });
 const V2 = view(2, { state: 'pendingActivation' });
 
 const overview: ApprovalFlowOverview = {
+  settingsRevision: 1,
   key: 'trip',
   name: 'Business trip',
   enabled: true,
@@ -538,12 +539,12 @@ describe('community version page', () => {
     expect(await screen.findByText('Assigned to Procurement')).toBeVisible();
   });
 
-  it('names a condition type another plugin registers by its title, on the diagram, in the step’s details and in the node list', async () => {
+  it('says whom a condition type another plugin registers names, on the diagram, in the step’s details and in the node list', async () => {
     const leaders = {
       ...flow,
       nodes: flow.nodes.map((node) =>
         node.key === 'gm'
-          ? { ...node, assignee: [{ type: 'team.leaders', params: {} }] }
+          ? { ...node, assignee: [{ type: 'team.leaders', params: { up: 2 } }] }
           : node,
       ),
     };
@@ -565,26 +566,31 @@ describe('community version page', () => {
       undefined,
       (app) => {
         const types = new UserScopeTypeRegistry();
-        types.add({
+        types.add<{ up: number }>({
           key: 'team.leaders',
           title: 'Team leaders',
-          defaultParams: () => ({}),
+          defaultParams: () => ({ up: 0 }),
+          describe: ({ up }, { subject }) => `Leaders ${up} above ${subject}`,
           Editor: () => null,
         });
         app.container.singleton(userScopeTypesToken, () => types);
       },
     );
     const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
-    expect(within(diagram).getByText('Team leaders')).toBeVisible();
+    expect(
+      within(diagram).getByText('Leaders 2 above the applicant'),
+    ).toBeVisible();
     expect(within(diagram).queryByText(/team\.leaders/)).toBeNull();
     fireEvent.click(within(diagram).getByText('General manager'));
     const gm = await screen.findByRole('complementary', {
       name: 'General manager',
     });
-    expect(within(gm).getByText('Team leaders')).toBeVisible();
+    expect(within(gm).getByText('Leaders 2 above the applicant')).toBeVisible();
     fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
     const list = await screen.findByRole('region', { name: 'Flow' });
-    await within(list).findByRole('button', { name: /General manager/ });
+    expect(
+      await within(list).findByRole('button', { name: /General manager/ }),
+    ).toHaveTextContent('Leaders 2 above the applicant');
     expect(within(list).queryByText(/team\.leaders/)).toBeNull();
   });
 
@@ -707,6 +713,75 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
+  it('previews a template with sample words in its own language, under controls in the interface’s', async () => {
+    const version = detail(V1, { nodes: {} });
+    await open('/settings/approvals/flows/trip/1/notifications', {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...version,
+          // Languages only the approval has texts in; the application offers neither.
+          files: {
+            ...version.files,
+            'locales/ko-KR.json': '{}',
+            'locales/ru-RU.json': '{}',
+          },
+        },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved' }));
+    expect(
+      await screen.findByText(
+        'Your Business trip “Example request” was approved',
+      ),
+    ).toBeVisible();
+    const card = () =>
+      document.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
+    for (const [language, wording, sample, person] of [
+      ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
+      ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
+      ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
+    ] as const) {
+      const load = locales[language]!;
+      let arrive = (): void => undefined;
+      const held = new Promise<void>((resolve) => (arrive = resolve));
+      const loader = vi
+        .spyOn(locales, language)
+        .mockImplementation(() => held.then(load));
+      onTestFinished(() => {
+        arrive();
+        loader.mockRestore();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+      const choice = await screen.findByRole('menuitemradio', {
+        name: language,
+      });
+      fireEvent.click(choice);
+      // Choosing leaves the menu open.
+      fireEvent.keyDown(choice, { key: 'Escape' });
+      // While the language's words load, the message is left out: neither the interface's words nor the language before.
+      await waitFor(() => expect(loader).toHaveBeenCalled());
+      expect(card()).toHaveTextContent('Channel preview');
+      expect(card()).not.toHaveTextContent('Business trip');
+      expect(card().querySelector('[aria-busy="true"]')).not.toBeNull();
+      arrive();
+      const [title] = await screen.findAllByText(new RegExp(sample));
+      expect(title).toHaveTextContent('Business trip');
+      expect(title).toHaveTextContent(wording);
+      expect(screen.queryByText(/Example request/)).toBeNull();
+      expect(card().querySelector('[aria-busy="true"]')).toBeNull();
+      const preview = title.closest('td')!;
+      expect(within(preview).getByText('Channel preview')).toBeVisible();
+      const email = within(preview).getByRole('tab', { name: 'Email' });
+      fireEvent.click(email);
+      expect(
+        await within(preview).findByText(`${person} <alex@example.test>`),
+      ).toBeVisible();
+      fireEvent.click(within(preview).getByRole('tab', { name: 'In app' }));
+    }
+  });
+
   it('shows the default start form built from the fields the start step sees', async () => {
     await open('/settings/approvals/flows/trip/1/fields', {
       flows: ['view'],
@@ -737,7 +812,9 @@ describe('community version page', () => {
       undefined,
       'ja-JP',
     );
-    const fields = await screen.findByRole('region', { name: 'フォーム項目' });
+    const fields = await screen.findByRole('region', {
+      name: 'フォームの項目',
+    });
     expect(screen.getByRole('tab', { name: '基本情報' })).toBeVisible();
     expect(within(fields).getByText('表示形式')).toBeInTheDocument();
     expect(within(fields).getByText('項目の種類')).toBeInTheDocument();
@@ -745,13 +822,13 @@ describe('community version page', () => {
     expect(startForm).toBeVisible();
     // The reader's language first, then English, then the value.
     expect(
-      within(fields).getByText('選択肢：出張, Entertainment, Office, 其他'),
+      within(fields).getByText('選択肢：出張、Entertainment、Office、其他'),
     ).toBeVisible();
     fireEvent.mouseDown(startForm);
     fireEvent.click(startForm);
     expect(
       await within(fields).findByText(
-        'この既定のフォームは、フォーム項目と開始ステップの項目権限から自動生成されます。',
+        'この既定のフォームは、フォームの項目と申請ステップの権限をもとに自動で作成されています。',
       ),
     ).toBeVisible();
   });
@@ -855,6 +932,57 @@ describe('community version page', () => {
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
   });
 
+  it('names the kinds of the summary fields as the form fields do, whatever column stores them', async () => {
+    const kinds = {
+      headcount: ['Integer', { type: 'smallInt' }],
+      cost: ['Money', { type: 'decimal', interface: 'money' }],
+      tags: [
+        'Multiple choice',
+        { type: 'json', interface: 'multiSelect', values: ['a'] },
+      ],
+      contact: ['Email', { type: 'string', interface: 'email' }],
+      owner: ['Person', { type: 'belongsTo', target: 'users' }],
+      contract: ['Linked record', { type: 'hasOne', target: 'contracts' }],
+    } as const;
+    const version = detail(V1, { nodes: {} });
+    await open('/settings/approvals/flows/trip/1/basic', {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...version,
+          files: {
+            ...version.files,
+            'approval.json': JSON.stringify({
+              name: 'Business trip',
+              summary: Object.keys(kinds),
+            }),
+            'model.json': JSON.stringify({
+              fields: Object.entries(kinds).map(([name, [, field]]) => ({
+                name,
+                ...field,
+              })),
+            }),
+          },
+        },
+      },
+    });
+    const summary = await screen.findByRole('list', { name: 'Summary' });
+    const expected = Object.entries(kinds).map(([name, [kind]]) => name + kind);
+    expect(
+      within(summary)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(expected);
+
+    const tab = screen.getByRole('tab', { name: 'Form fields' });
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    const fields = await screen.findByRole('region', { name: 'Form fields' });
+    for (const [kind] of Object.values(kinds))
+      expect(within(fields).getAllByText(kind)[0]).toBeInTheDocument();
+  });
+
   it('shows a used version without a lock notice or a copy', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view', 'manage', 'configure'],
@@ -900,7 +1028,7 @@ describe('community version page', () => {
       server.calls.some(
         (call) =>
           call.method === 'POST' &&
-          call.path === 'approvalFlows/trip/versions/2/activate',
+          call.path === 'approvalFlows/trip/versions/2/enable',
       ),
     ).toBe(true);
   });

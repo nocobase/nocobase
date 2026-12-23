@@ -9,7 +9,7 @@ import type { SmsChannelConfig } from '../sms/types.js';
 import {
   validateDingTalkWebhookConfig,
   validateFeishuWebhookConfig,
-  validateWebhookConfig,
+  validateWeComWebhookConfig,
 } from '../im/config.js';
 import {
   defineAppConfig,
@@ -71,7 +71,7 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
         continue;
       }
       if (provider === 'wecom-webhook') {
-        validateWebhookConfig(normalized, ['qyapi.weixin.qq.com']);
+        validateWeComWebhookConfig(normalized);
         continue;
       }
       if (provider === 'feishu-webhook') {
@@ -179,7 +179,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
           ],
           'feishu-webhook': ['enabled', 'webhookUrl', 'secret'],
           'dingtalk-webhook': ['enabled', 'webhookUrl', 'secret'],
-          'wecom-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'wecom-webhook': ['enabled', 'webhookUrl'],
           'web-push': ['enabled'],
         },
         aliases: Object.fromEntries(

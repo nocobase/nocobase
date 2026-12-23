@@ -168,6 +168,7 @@ const messages = {
     unread: 'marked as unread',
     branch: 'entered a branch',
     emptyBranch: 'skipped an empty branch',
+    resolve: 'handlers found',
   },
   steps: {
     label: 'Progress',
@@ -183,6 +184,10 @@ const messages = {
     waitingFor: 'Waiting for {{people}}',
     unassigned: 'No assignee found; awaiting administrator assignment',
     system: 'System',
+    /** Between the parts of one line: a person and what they did, a time, a step. */
+    separator: ', ',
+    /** `status` is one of `taskStatus`. */
+    personStatus: '{{name}} {{status}}',
     notStarted: 'The approval has not started yet.',
     earlierRun: 'Submission {{seq}}, returned',
     end: 'End',

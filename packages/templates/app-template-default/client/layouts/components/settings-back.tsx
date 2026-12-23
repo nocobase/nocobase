@@ -34,7 +34,7 @@ export function SettingsBack({
 }: {
   /** Whether the location is inside a sidebar that replaces the main menu; defaults to whether it is a settings page. */
   readonly active?: boolean;
-  /** The arrow alone with its label in a tooltip, for the row shared with the search (`SettingsTop`). */
+  /** The arrow alone with its label in a tooltip, for the row shared with the search (`SettingsTop`) or a primary action (`RouteSidebarTop`). */
   readonly iconOnly?: boolean;
   /** Replaces the translated "Back". */
   readonly label?: string;

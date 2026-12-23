@@ -12,6 +12,8 @@ export {
   type DepartmentCandidatesInput,
   type DepartmentCandidatesPage,
 } from './directory/pickers.js';
+/** Answers the department errors a picker route throws in the request's language. */
+export { handleError as departmentErrorHandler } from './errors.js';
 export {
   departmentQueryServiceToken,
   departmentSourcesToken,

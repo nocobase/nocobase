@@ -248,6 +248,36 @@ export interface ModelRef {
   readonly model: string;
 }
 
+/** Why a model or a model list could not be reached, when it is not the provider that said so. */
+export const MODEL_CHECK_REASONS = [
+  'timeout',
+  'unreachable',
+  'httpStatus',
+  'noApiKey',
+  'baseUrlRequired',
+  'invalidModelList',
+  'badResponse',
+  'noVector',
+  'wrongDimensions',
+  'providerUnavailable',
+  'kindUnsupported',
+  'unexpected',
+] as const;
+
+export type ModelCheckReason = (typeof MODEL_CHECK_REASONS)[number];
+
+/** A failure this application names, for a page to say in the reader's language. */
+export interface ModelCheckFailure {
+  readonly reason: ModelCheckReason;
+  /** `httpStatus`: the HTTP status the provider answered with. */
+  readonly status?: number;
+  /** `providerUnavailable` and `kindUnsupported`: the provider. */
+  readonly provider?: string;
+  /** `wrongDimensions`: the vectors' size, and the size asked for. */
+  readonly size?: number;
+  readonly dimensions?: number;
+}
+
 /**
  * What stopped a request over a connection, when that is known: `auth`, the provider refused the API key; `network`,
  * the application's server got no answer from the provider, which says nothing of the key.
@@ -257,8 +287,10 @@ export type ModelConnectionFailure = 'auth' | 'network';
 /** Whether a model answered a short test request. */
 export interface ModelCheck {
   readonly ok: boolean;
-  /** Why not, in the provider's words. */
+  /** Why not: in the provider's words, or in English when `failure` names the reason. */
   readonly message: string | null;
+  /** The reason when the provider gave no words of its own; absent when `message` is the provider's. */
+  readonly failure?: ModelCheckFailure;
   /**
    * When it did not answer as the kind it was checked as but did as another kind its provider serves, that kind: the
    * model looks like a model of another kind. Null or absent otherwise.
@@ -423,6 +455,8 @@ export type ProviderModels =
   | {
       readonly ok: false;
       readonly message: string;
+      /** As `ModelCheck.failure`. */
+      readonly failure?: ModelCheckFailure;
       /** Absent when the failure is neither the key's nor the network's, or not known to be. */
       readonly reason?: ModelConnectionFailure;
     };

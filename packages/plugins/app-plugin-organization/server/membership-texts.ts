@@ -93,24 +93,24 @@ const texts: Readonly<Record<string, MembershipTexts>> = {
   },
   'ja-JP': {
     join: (path, isMain, isHead) =>
-      `参加：${path}${isMain ? '（主所属）' : ''}${isHead ? '、部署責任者として' : ''}`,
-    leave: (path) => `外す：${path}`,
-    main: (path) => `主所属の変更先：${path}`,
+      `追加：${path}${isMain ? '（主所属）' : ''}${isHead ? '、部署責任者に設定' : ''}`,
+    leave: (path) => `外れる部署：${path}`,
+    main: (path) => `新しい主所属：${path}`,
     head: (path, isHead) =>
-      `${isHead ? '部署責任者にする' : '部署責任者ではなくなる'}：${path}`,
+      `${isHead ? '部署責任者に設定' : '部署責任者から外す'}：${path}`,
     headReplaced: (department, person) =>
-      `「${department}」の現在の部署責任者 ${person} は一般メンバーになります`,
-    noHead: (department) => `「${department}」は部署責任者がいなくなります`,
+      `「${department}」の現在の責任者「${person}」は、一般のメンバーになります`,
+    noHead: (department) => `「${department}」の部署責任者がいなくなります`,
     noDepartment: (person) =>
-      `${person} はどの部署にも所属しなくなり、「部署未所属」に表示されます`,
+      `「${person}」はどの部署にも所属しなくなり、「部署未所属」に表示されます`,
     transfer: (person, from, to, previousMain) =>
       from === null
         ? `${person}：部署未所属 → ${to}`
-        : `${person}：${from} → ${to}、${previousMain === 'end' ? `${from} から外す` : `${from} は他の所属として残す`}`,
-    skipped: (person) => `${person}：主所属はすでにここのため、スキップ`,
-    summary: (person) => `${person} の所属部署を調整`,
+        : `${person}：${from} → ${to}（${previousMain === 'end' ? `${from}から外す` : `${from}はその他の所属として残す`}）`,
+    skipped: (person) => `${person}：すでに主所属のためスキップ`,
+    summary: (person) => `「${person}」の所属部署を変更`,
     transferSummary: (department, count) =>
-      `${count} 人の主所属を「${department}」に変更`,
+      `${count}人の主所属を「${department}」に変更`,
   },
   'es-ES': {
     join: (path, isMain, isHead) =>
@@ -244,6 +244,49 @@ const texts: Readonly<Record<string, MembershipTexts>> = {
     summary: (person) => `Ubah departemen ${person}`,
     transferSummary: (department, count) =>
       `Ubah departemen utama ${count} orang menjadi “${department}”`,
+  },
+  'ko-KR': {
+    join: (path, isMain, isHead) =>
+      `추가: ${path}${isMain ? '(주 소속)' : ''}${isHead ? ', 부서장으로 지정' : ''}`,
+    leave: (path) => `제외: ${path}`,
+    main: (path) => `새 주 소속: ${path}`,
+    head: (path, isHead) =>
+      `${isHead ? '부서장으로 지정' : '부서장 지정 해제'}: ${path}`,
+    headReplaced: (department, person) =>
+      `“${department}” 부서의 현재 부서장인 “${person}” 구성원이 일반 구성원이 됩니다`,
+    noHead: (department) => `“${department}” 부서의 부서장이 공석이 됩니다`,
+    noDepartment: (person) =>
+      `“${person}” 구성원은 모든 부서에서 제외되어 “부서 없음”에 표시됩니다`,
+    transfer: (person, from, to, previousMain) =>
+      from === null
+        ? `${person}: 부서 없음 → ${to}`
+        : `${person}: ${from} → ${to}, ${previousMain === 'end' ? `${from}에서 제외` : `${from}: 다른 소속 부서로 유지`}`,
+    skipped: (person) => `${person}: 이미 주 소속 부서이므로 건너뜀`,
+    summary: (person) => `“${person}” 구성원의 소속 부서 변경`,
+    transferSummary: (department, count) =>
+      `${count}명의 주 소속을 “${department}” 부서로 변경`,
+  },
+  'ru-RU': {
+    join: (path, isMain, isHead) =>
+      `Добавление в отдел: ${path}${isMain ? ' (основной)' : ''}${isHead ? ', руководитель' : ''}`,
+    leave: (path) => `Исключение из отдела: ${path}`,
+    main: (path) => `Новый основной отдел: ${path}`,
+    head: (path, isHead) =>
+      `${isHead ? 'Назначение руководителем' : 'Снятие с должности руководителя'}: ${path}`,
+    headReplaced: (department, person) =>
+      `Текущий руководитель отдела «${department}» (${person}) станет обычным сотрудником`,
+    noHead: (department) => `Отдел «${department}» останется без руководителя`,
+    noDepartment: (person) =>
+      `${person}: сотрудник не будет состоять ни в одном отделе и появится в списке «Без отдела»`,
+    transfer: (person, from, to, previousMain) =>
+      from === null
+        ? `${person}: Без отдела → ${to}`
+        : `${person}: ${from} → ${to}, ${previousMain === 'end' ? `исключение из отдела «${from}»` : `«${from}» останется дополнительным отделом`}`,
+    skipped: (person) =>
+      `${person}: этот отдел уже основной, изменений не будет`,
+    summary: (person) => `Изменение отделов сотрудника: ${person}`,
+    transferSummary: (department, count) =>
+      `Новый основной отдел «${department}» для сотрудников: ${count}`,
   },
 };
 

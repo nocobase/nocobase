@@ -1,5 +1,11 @@
 # @nocobase/jobs
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- eac8722: Release resources after failed startup or delivery, validate persisted job ownership, and handle long timer delays safely.
+
 ## 3.0.0-beta.2
 
 ### Minor Changes

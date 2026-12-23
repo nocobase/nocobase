@@ -76,9 +76,11 @@ export interface AuthenticationSignInMethod {
   readonly configNote?: SignInMethodText;
   /**
    * `incomplete`: single sign-on or social providers are configured, but each lacks a required setting, such as its
-   * client secret, so none can sign anybody in.
+   * client secret, so none can sign anybody in. `disabled`: turned off in the configuration. `error`: an authenticator
+   * is configured for it, but the application had to leave it out (`failedAuthenticators`).
    */
-  readonly status: 'enabled' | 'incomplete' | 'notConfigured';
+  readonly status:
+    'enabled' | 'incomplete' | 'disabled' | 'error' | 'notConfigured';
   readonly origin?: ConfigOrigin;
   readonly signInEntry: boolean;
   /** For a method with a sign-in entry: the name the application configured for that entry. */
@@ -92,6 +94,13 @@ export interface AuthenticationSignInMethod {
   readonly incompleteProviders?: readonly {
     readonly id: string;
     readonly missing: readonly string[];
+  }[];
+  /** The entry of `auth.authenticators` edited from the method's row, by name. */
+  readonly authenticator?: string;
+  /** The method's authenticators the application leaves out, each with the reason, without any secret. */
+  readonly failedAuthenticators?: readonly {
+    readonly name: string;
+    readonly message: string;
   }[];
   /** For a built-in method that is not configured: the guide that explains how to turn it on. */
   readonly guide?: 'sso' | 'social' | 'twoFactor' | 'passkey';

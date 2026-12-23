@@ -41,6 +41,7 @@ const admin = {
       role: 'Role “{{role}}”',
       specific: 'Chosen: {{names}}',
       applicant: 'Applicant',
+      subject: 'the applicant',
       andMore_one: '{{names}} and {{count}} more',
       andMore_other: '{{names}} and {{count}} more',
       separator: ', ',
@@ -204,6 +205,11 @@ const admin = {
   status: {
     enabled: 'Enabled',
     disabled: 'Disabled',
+  },
+  home: {
+    denied: 'You cannot view anything here yet',
+    deniedHint:
+      'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
   },
   list: {
     open: 'Open',

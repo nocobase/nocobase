@@ -17,6 +17,7 @@ import {
 } from '@nocobase/app-client';
 import { Navigate, useLocation } from 'react-router';
 import { isAppPath } from './app-path.js';
+import { holdInAppSignIn, releaseInAppSignIn } from './in-app-gate.js';
 import { authenticationClientToken } from './tokens.js';
 import type { AuthClient } from './auth-client.js';
 
@@ -103,6 +104,7 @@ export function AuthenticationProvider({
       } else if (current) {
         setSession(result.data ?? null);
         setPendingSessionToken(undefined);
+        if (result.data) releaseInAppSignIn();
       }
     } finally {
       if (attempt === refreshAttemptRef.current) setIsPending(false);
@@ -119,6 +121,7 @@ export function AuthenticationProvider({
   }, [refresh]);
   const signedOut = useCallback((): void => {
     refreshAttemptRef.current += 1;
+    holdInAppSignIn();
     setSession(null);
     setPendingSessionToken(undefined);
     setIsPending(false);

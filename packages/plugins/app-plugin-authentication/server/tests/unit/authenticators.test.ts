@@ -118,8 +118,20 @@ describe('compiled authenticators', () => {
     });
     expect([...snapshot.managedProviderIds]).toEqual(['github', 'okta']);
     expect(snapshot.publicSignIn).toEqual([
-      { name: 'github', type: 'social' },
-      { name: 'okta', type: 'oidc' },
+      {
+        name: 'github',
+        type: 'social',
+        mode: 'button',
+        provider: 'github',
+        label: 'GitHub',
+      },
+      {
+        name: 'okta',
+        type: 'oidc',
+        mode: 'button',
+        provider: 'okta',
+        label: 'Okta',
+      },
     ]);
     const validateClient = merged.plugins!.find(
       ({ id }) => id === 'device-authorization',
@@ -205,6 +217,12 @@ describe('compiled authenticators', () => {
       ['tokenUrl', { ...okta, ...endpoints, tokenUrl: 'data:,token' }],
       ['userInfoUrl', { ...okta, userInfoUrl: 'ftp://idp.example.com/me' }],
     ];
+    // Better Auth reports its own settings as a list of issues, which is told as a sentence.
+    expect(
+      compile({
+        device: { type: 'device-authorization', expiresIn: 'soon' },
+      }).snapshot.entries.get('device')?.diagnostic,
+    ).toMatch(/^expiresIn: Invalid time string format\./u);
     for (const [field, entry] of cases) {
       const { snapshot, merged } = compile({
         broken: entry,

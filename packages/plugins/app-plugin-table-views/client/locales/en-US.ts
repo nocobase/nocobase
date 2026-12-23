@@ -93,6 +93,7 @@ const enUS = {
       },
       pageSize: 'Rows per page',
       reset: 'Restore defaults',
+      close: 'Close',
       cancel: 'Cancel',
       setEveryoneDefault: 'Set as default for everyone',
       publishTitle: 'Make these settings the default for everyone?',

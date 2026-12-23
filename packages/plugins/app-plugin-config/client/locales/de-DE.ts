@@ -72,9 +72,9 @@ const deDE: ConfigClientResource = {
       watermarkNone: 'Leer: kein Wasserzeichen',
       watermarkHide: 'Wasserzeichen ausblenden',
       fallbacks: {
-        dark: 'Nicht gesetzt: verwendet das helle Logo',
-        mark: 'Nicht gesetzt: verwendet das helle Logo',
-        markDark: 'Nicht gesetzt: verwendet das helle Zeichen',
+        dark: 'Logo des hellen Modus',
+        mark: 'Logo des hellen Modus',
+        markDark: 'Zeichen des hellen Modus',
       },
       image: {
         upload: 'Hochladen',

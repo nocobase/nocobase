@@ -1,3 +1,4 @@
+import { useLocale } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import type { DemoConfigurationView } from '../demo-configuration.js';
@@ -19,6 +20,7 @@ export function ScheduleCard({
   readonly configuration: DemoConfigurationView;
 }): ReactElement {
   const t = useT();
+  const { locale } = useLocale();
   const { schedule, nextRun } = configuration;
   return (
     <Card>
@@ -47,7 +49,9 @@ export function ScheduleCard({
         ) : null}
         {nextRun ? (
           <p className='text-sm text-muted-foreground'>
-            {t('schedule.next', { time: new Date(nextRun).toLocaleString() })}
+            {t('schedule.next', {
+              time: new Date(nextRun).toLocaleString(locale || undefined),
+            })}
           </p>
         ) : null}
       </CardContent>

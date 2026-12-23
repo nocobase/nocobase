@@ -246,7 +246,7 @@ export const EditVersionBody: z.ZodType<{
     }),
 });
 
-export const ActivateBody: z.ZodType<{
+export const EnableBody: z.ZodType<{
   revision: number;
   enableFlow?: boolean | undefined;
   reviewedTest?: string | undefined;
@@ -465,6 +465,9 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
   .meta({ ref: 'ApprovalFlowsVersionDetail' });
 
 const overviewObject = z.object({
+  settingsRevision: z.number().int().min(0).meta({
+    description: 'Pass this value as revision when updating flow settings.',
+  }),
   key: z.string(),
   name: z.string(),
   enabled: z.boolean(),

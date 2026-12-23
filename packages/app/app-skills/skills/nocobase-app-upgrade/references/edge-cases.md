@@ -182,6 +182,16 @@ A release whose Default template has `testDir: './tests/playwright'` in `playwri
 
 A release whose template has `client/locales/system/en-US.ts` keeps the template's own copy there — the shell, the sign-in pages, shared components and the homepage — and `client/locales/en-US.ts` and `zh-CN.ts` spread it before the application's own groups. Earlier releases kept everything in one file per language. Take the template's `client/locales/system/` as it is, then reduce each application locale file to `...systemEnUS` (or `...systemZhCN`) followed by the groups the application added itself: compare each group with the template's previous locale file, drop the ones the application never changed, and keep a reworded template key after the spread. A shared group the application extended, such as `navigation`, becomes `navigation: { ...systemEnUS.navigation, <the application's entries> }`. Run `pnpm exec tsc -p tsconfig.json --noEmit` and `tests/client/app-locale-coverage.test.ts` afterward. From then on, an upgrade replaces `client/locales/system/` and leaves the application's locale files alone.
 
+### The template offers Japanese
+
+A release whose template has `client/locales/system/ja-JP.ts` adds Japanese to the language picker. Copy in every `ja-JP.ts` the target adds under `client/` and `server/`, and add the `ja-JP` loader entry to `client/locales/index.ts` and `server/locales/index.ts`, keeping the languages the application added itself. Leave the application's `en-US.ts` and `zh-CN.ts` alone: `ja-JP.ts` is typed as `PartialLocaleResource`, so the application's own groups need no Japanese for type checking and show in the default language until someone writes it.
+
+- **The application already has `ja-JP.ts`**: keep its file, spread `systemJaJP` and then `fileUi` first, and keep every key the application wrote after them.
+- **The application reworded a template key**, for example under `home` or `auth.*` in `en-US.ts`: Japanese readers would see the template's wording instead. List these keys for the user and add the Japanese wording after the spread in `ja-JP.ts`. For a key inside a group such as `home` or `navigation`, spread that group, and every nested group on the way to the key, first, as in `home: { ...systemJaJP.home, title: '<the wording>' }`: a group written there replaces the template's, so without the spread the group's other texts fall back to the default language, and type checking does not report it.
+- **The application should not offer Japanese**: leave out both loader entries, `client/locales/ja-JP.ts` and `server/locales/ja-JP.ts`.
+
+Run `pnpm exec tsc -p tsconfig.json --noEmit` and `pnpm nocobase locales check`, then switch the language in the account menu and check the shell, System settings and one page of the application.
+
 ## Where the user's code lives
 
 ```text

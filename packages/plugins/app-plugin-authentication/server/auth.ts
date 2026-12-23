@@ -54,6 +54,7 @@ import {
   guardSessionLookups,
   isInactiveUser,
 } from './account-state.js';
+import { managedLinkingPlugin } from './managed-linking.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -127,6 +128,11 @@ export interface AuthOptions extends Omit<BetterAuthOptions, 'database'> {
    * the configuration turns the `username` authenticator off.
    */
   defaultUsername?: boolean;
+  /**
+   * The providers `auth.authenticators` configures, rather than `socialProviders` or `plugins`. Their accounts are
+   * linked only when a signed-in person asks, whatever the email address.
+   */
+  managedProviderIds?: ReadonlySet<string>;
 }
 
 export interface CreateAuthenticationOptions extends Omit<
@@ -238,6 +244,8 @@ export interface AuthMiddlewareOptions {
 export interface AuthRequestOptions {
   /** The transport's real connection peer, never a client-supplied header. */
   readonly clientAddress?: string;
+  /** The language of the request, for the emails it causes. */
+  readonly locale?: string;
   /** Observe the identity established by the native HTTP endpoint. */
   readonly onIdentity?: (identity: AuthHttpIdentity) => void;
 }
@@ -388,6 +396,7 @@ export class Auth {
       passwordReset,
       passwordResetServices,
       defaultUsername: _defaultUsername,
+      managedProviderIds: _managedProviderIds,
       ...config
     } = options;
     if (!config.secret?.trim() && !config.secrets?.length) {
@@ -424,9 +433,11 @@ export class Auth {
       resetServices,
       email,
     );
+    const { resetPolicy } = this;
     this.verificationMail = EmailVerificationMail.for(
       config,
       resetServices.sender,
+      () => resetPolicy.requestLocale(),
       resetServices.report,
     );
     this.auth = this.createBetterAuth(config, connection);
@@ -440,6 +451,7 @@ export class Auth {
       | 'passwordReset'
       | 'passwordResetServices'
       | 'defaultUsername'
+      | 'managedProviderIds'
     >,
     connection: DatabaseConnection,
   ) {
@@ -546,6 +558,7 @@ export class Auth {
           protectUsernameAvailability:
             config.emailAndPassword?.disableSignUp === true,
         }),
+        managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
       ],
       hooks: {
         ...config.hooks,
@@ -774,7 +787,7 @@ export class Auth {
     if (options.onIdentity)
       this.httpObservers.set(anchored, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.handler(anchored),
       );
     } finally {
@@ -818,7 +831,7 @@ export class Auth {
   ): Promise<Response> {
     if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.api.signInUser({
           body: { userId },
           headers: request.headers,

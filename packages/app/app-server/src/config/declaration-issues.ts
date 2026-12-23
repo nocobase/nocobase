@@ -58,6 +58,22 @@ export function declarationIssues(
   for (const path of rules.variantConflicts) {
     add('error', path, 'has conflicting variant declarations.');
   }
+  for (const path of rules.missingVariantGroups ?? []) {
+    const parent = path.split('.').slice(0, -1).join('.');
+    const entries = configValueAt(value, parent);
+    if (isConfigMapping(entries) && Object.keys(entries).length > 0)
+      add(
+        'error',
+        parent,
+        `has entries, but the ${section} section does not declare ${path}. Declare the section with the helper of the plugin that owns it, or remove the entries.`,
+      );
+    else
+      add(
+        'warning',
+        parent,
+        `cannot be used, because the ${section} section does not declare ${path}. Declare the section with the helper of the plugin that owns it.`,
+      );
+  }
 
   if (rules.writable.length === 0 && Object.keys(rules.variants).length === 0)
     return issues;

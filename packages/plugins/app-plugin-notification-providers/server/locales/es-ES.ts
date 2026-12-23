@@ -9,6 +9,7 @@ const esES: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot de grupo de Feishu',
     dingtalkWebhook: 'Bot de grupo de DingTalk',
+    wecomWebhook: 'Bot de grupo de WeCom',
     sms: 'SMS',
   },
   summary: {
@@ -45,7 +46,7 @@ const esES: LocaleResource<typeof enUS> = {
     notificationTemplate: 'ID de plantilla de notificación',
   },
   usedBy: {
-    passwordReset: 'Restablecer contraseña',
+    passwordReset: 'Restablecimiento de contraseña',
     emailVerification: 'Verificación de correo',
     invitations: 'Invitaciones de usuarios',
   },
@@ -53,7 +54,7 @@ const esES: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Configura app.publicOrigin o APP_PUBLIC_ORIGIN para incluir enlaces a esta aplicación en los correos.',
     dingtalkSecret:
-      'No hay secreto de firma. Un robot de DingTalk con firma activada rechaza cualquier mensaje sin él: define secret con el secreto de firma del robot o protégelo con palabras clave o una lista de IP permitidas.',
+      'No hay secreto de firma. Un bot de DingTalk con la verificación de firma activada rechaza las solicitudes sin una firma válida: define secret con el secreto de firma del bot o protégelo con palabras clave o una lista de IP permitidas.',
     smsNoPhoneDirectory:
       'No hay fuente de teléfonos de usuarios: activa el plugin de verificación, que guarda los números verificados. Hasta entonces el canal solo envía a números indicados en el mensaje y no puede probarse.',
     smsNoNotificationTemplate:

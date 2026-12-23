@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const zhCN: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: '默认数据范围',
+  resourceTitle: '默认访问',
 };
 
 export default zhCN;

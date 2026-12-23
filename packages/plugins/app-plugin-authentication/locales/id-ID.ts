@@ -23,6 +23,106 @@ const idID: AuditLocaleResource = {
       deviceAuthorization: 'Otorisasi perangkat',
       twoFactor: 'Autentikasi dua faktor',
       passkey: 'Passkey',
+      testAuthenticator: 'Uji metode masuk',
+    },
+  },
+  authenticators: {
+    types: {
+      username: 'Masuk dengan nama pengguna',
+      deviceAuthorization: 'Masuk dari baris perintah',
+      bearer: 'Token Bearer',
+      social: 'Masuk dengan media sosial',
+      oidc: 'Sistem masuk tunggal (OIDC)',
+    },
+    fields: {
+      verificationUri: 'Halaman persetujuan',
+      verificationUriHint:
+        'Tempat orang menyetujui proses masuk, misalnya /device.',
+      expiresIn: 'Masa berlaku kode',
+      expiresInHint: 'Berapa lama kode dapat disetujui, misalnya 10m.',
+      interval: 'Interval pemeriksaan',
+      intervalHint:
+        'Seberapa sering baris perintah menanyakan hasil, misalnya 5s.',
+      clientIds: 'Klien yang diizinkan',
+      clientIdsHint:
+        'Klien baris perintah yang boleh meminta masuk. nocobase-cli jika kosong.',
+      provider: 'Penyedia',
+      clientId: 'ID klien',
+      clientSecret: 'Rahasia klien',
+      tenantId: 'ID penyewa',
+      tenantIdHint:
+        'Hanya untuk Microsoft: penyewa Entra ID yang akunnya boleh masuk.',
+      signUp: 'Akun tidak dikenal',
+      signUpHint:
+        'Apakah masuk dengan akun yang belum ditautkan membuat pengguna baru, atau hanya pengguna yang sudah ada yang boleh masuk.',
+      label: 'Nama di halaman masuk',
+      labelHint: 'Teks tombol masuk. Nama metode jika kosong.',
+      discoveryUrl: 'URL penemuan',
+      discoveryUrlHint:
+        'Alamat konfigurasi OpenID Connect milik penyedia. Alamat lain ditemukan secara otomatis.',
+      authorizationUrl: 'URL otorisasi',
+      authorizationUrlHint:
+        'Hanya untuk penyedia tanpa URL penemuan, bersama URL token.',
+      tokenUrl: 'URL token',
+      userInfoUrl: 'URL info pengguna',
+      scopes: 'Cakupan',
+      scopesHint:
+        'Yang diminta aplikasi dari penyedia. openid, profile, dan email jika kosong.',
+      pkce: 'PKCE',
+      pkceHint:
+        'Mencegah orang lain memakai kode masuk. Matikan hanya jika penyedia tidak mendukungnya.',
+    },
+    signUp: {
+      create: 'Buat pengguna',
+      existing: 'Hanya pengguna yang ada yang boleh masuk',
+    },
+    hints: {
+      callbackUrl: 'URL callback',
+      savedNotInUse: 'Tersimpan, tetapi tidak dipakai: {{message}}',
+      shadowed:
+        'Variabel lingkungan menetapkan nilainya: {{paths}}. Hapus variabel itu untuk mengubah nilai di sini.',
+    },
+    usedBy: {
+      notificationChannel: 'Saluran notifikasi: {{name}}',
+    },
+    test: {
+      connected: 'Koneksi berfungsi.',
+      failed: 'Koneksi gagal.',
+      unreachable:
+        'Penyedia tidak dapat dijangkau. Periksa alamat dan jaringan.',
+      discoveryInvalid:
+        'Alamat tidak mengembalikan konfigurasi OpenID Connect yang valid. Periksa URL penemuan.',
+      credentialsRejected: 'Penyedia menolak ID klien atau rahasia klien.',
+      tokenEndpointFailed:
+        'Alamat token penyedia tidak menjawab seperti yang diharapkan. Periksa URL token.',
+    },
+    problems: {
+      duration: '{{label}} harus berupa durasi, misalnya 30s, 10m, atau 1h.',
+    },
+    errors: {
+      readOnly:
+        'Aplikasi ini tidak dapat mengubah konfigurasinya saat berjalan.',
+      notFound: 'Tidak ada metode masuk bernama {{name}}.',
+      nameTaken: 'Nama {{name}} sudah dipakai. Pilih nama lain.',
+      typeUnknown:
+        'Tidak ada plugin aplikasi ini yang menyediakan jenis {{type}}.',
+      singletonExists:
+        'Hanya satu metode dari jenis ini yang diizinkan, dan {{name}} sudah ada.',
+      notRestorable:
+        '{{name}} ditambahkan di sini, jadi tidak ada definisi deployment untuk dipulihkan.',
+      notDeletable:
+        '{{name}} tidak dapat dihapus karena ditetapkan oleh deployment. Matikan saja.',
+      inUse:
+        '{{name}} sedang dipakai: {{labels}}. Pilih metode lain di sana terlebih dahulu.',
+      identityChange:
+        'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk. Konfirmasikan untuk melanjutkan.',
+      secretRequired:
+        'Alamat berada di server lain, jadi rahasia harus dimasukkan lagi. Jika rahasia diatur oleh deployment, ubah alamatnya di sana.',
+      testLimited: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',
+      testUnsupported:
+        'Metode dengan jenis {{type}} tidak memiliki uji koneksi.',
+      invalid:
+        '{{name}} tidak dapat dipakai dengan pengaturan ini: {{message}}',
     },
   },
 };

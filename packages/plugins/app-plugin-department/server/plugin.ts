@@ -1,4 +1,4 @@
-import locales from '../shared/directory-locales/index.js';
+import locales from './locales/index.js';
 import routes from './routes/index.js';
 import path from 'node:path';
 

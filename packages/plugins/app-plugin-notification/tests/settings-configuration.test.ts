@@ -18,6 +18,7 @@ import {
   channelConfigViews,
   createNotificationChannel,
   deleteNotificationChannel,
+  fieldView,
   NOTIFICATION_RUNTIME_SETTINGS,
   readRuntimeSettings,
   settingsConfiguration,
@@ -208,6 +209,39 @@ async function configuration({
     view: (name: string) => channelConfigViews(config, types, true).get(name),
   };
 }
+
+it('offers the entries of another section as a field’s options, only those of the type it asks for', async () => {
+  const { config } = await configuration({
+    deployed: {
+      auth: {
+        authenticators: {
+          default: 'staff',
+          staff: { type: 'feishu', appId: 'a' },
+          partners: { type: 'feishu', appId: 'b' },
+          okta: { type: 'oidc', clientId: 'c' },
+        },
+      },
+    },
+  });
+  const field = {
+    key: 'authenticator',
+    label: 'Authenticator',
+    input: 'select',
+    optionsFrom: 'auth.authenticators',
+  } as const;
+  const names = (extra: object) =>
+    fieldView(context, config, { ...field, ...extra }).options?.map(
+      ({ value }) => value,
+    );
+  expect(names({})).toEqual(['staff', 'partners', 'okta']);
+  expect(names({ optionsWhere: { field: 'type', equals: 'feishu' } })).toEqual([
+    'staff',
+    'partners',
+  ]);
+  expect(names({ optionsWhere: { field: 'type', equals: 'wecom' } })).toEqual(
+    [],
+  );
+});
 
 describe('notification settings saved at runtime', () => {
   it('adds, changes and deletes a channel without ever answering its secret', async () => {

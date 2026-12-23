@@ -192,7 +192,7 @@ When Demo Mode is enabled and `app.publicOrigin` is an HTTPS URL, the Server plu
 
 Quick sign-in expires matching legacy unpartitioned authentication cookies before issuing their partitioned replacements. Automatic entry verifies the next request has a usable session before reloading, so browsers that reject cookies fall back to normal entry instead of repeatedly reloading.
 
-Place `DemoModeMenu` in the application's top header actions, before the assistant, appearance and avatar controls. It is a standalone “Demo mode · Switch account” button, with the environment explanation and account list in one dropdown. Hovering or clicking opens it; selecting an account reloads the current location, and a check marks the current account. Use the same component in the guest header when the application has one:
+Place `DemoModeMenu` in the application's top header actions, before the assistant, appearance and avatar controls. It is a standalone “Demo mode · Switch account” button, with the environment explanation and account list in one dropdown; below 640px it shows only “Demo”. Hovering or clicking opens it; selecting an account reloads the current location, and a check marks the current account. Use the same component in the guest header when the application has one:
 
 ```tsx
 // client/plugins.ts

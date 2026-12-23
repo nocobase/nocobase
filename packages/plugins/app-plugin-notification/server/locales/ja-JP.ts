@@ -2,42 +2,44 @@ import type { NotificationServerResource } from './en-US.js';
 
 const jaJP: NotificationServerResource = {
   errors: {
-    invalidTemplate: 'テンプレートの形式または変数が正しくありません。',
-    templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
+    invalidTemplate:
+      '不明な変数があるか、テンプレートの形式が正しくありません。',
+    templateChanged:
+      'このテンプレートは変更されています。再読み込みしてから保存してください。',
     logNotFound: '通知ログが見つかりません。',
     kindNotFound: '通知テンプレートが見つかりません。',
     channelNotFound: '「{{name}}」という有効な通知チャネルはありません。',
     channelTestUnsupported:
-      '「{{name}}」チャネルはテストメッセージを送信できません。',
+      'チャネル「{{name}}」ではテストメッセージを送信できません。',
     channelNoRecipient:
-      '「{{name}}」チャネルにはあなたの宛先やデバイスがありません。',
-    deliveryNotFound: '配信記録が見つかりません。',
+      'チャネル「{{name}}」で受信できる宛先またはデバイスが登録されていません。',
+    deliveryNotFound: '通知の配信記録が見つかりません。',
     deliveryNotRetryable:
-      'この配信は再試行できません。再試行できるのは、チャネルが変更されていない失敗した配信だけです。',
+      'この配信は再試行できません。再試行できるのは、失敗後にチャネルが変更されていない配信だけです。',
     retryReasonRequired: '再試行の理由を入力してください。',
     preferenceUnknown: 'この通知にはそのチャネルがありません。',
     preferenceRequired:
       'この通知は常にこのチャネルで送信され、オフにできません。',
     channelUnavailable:
-      '「{{name}}」チャネルは無効か、起動できませんでした。設定とサーバーログを確認してください。',
+      'チャネル「{{name}}」は無効になっているか、起動できませんでした。設定とサーバーログを確認してください。',
     deliveryChannelUnavailable:
-      'この配信のチャネルは無効か起動できないため、今は再試行できません。',
+      'この配信のチャネルは無効になっているか、起動できなかったため、現在は再試行できません。',
     rateLimited:
-      'リクエストが多すぎます。{{retryAfterSeconds}} 秒後にもう一度お試しください。',
+      'リクエストが多すぎます。{{retryAfterSeconds}}秒後にもう一度お試しください。',
     settingsReadOnly: 'このアプリケーションの設定はここでは変更できません。',
     settingInvalid: '「{{field}}」の値が正しくありません。',
     settingRequired: '「{{field}}」を入力してください。',
     channelEntryTaken:
-      '「{{name}}」という名前の送信サービスは既にあります。別の名前にしてください。',
+      '「{{name}}」という名前の送信元はすでにあります。別の名前を入力してください。',
     channelEntryInUse:
-      '「{{entry}}」は {{users}} で使われているため、このチャネルは削除できません。先に別の送信サービスに切り替えてください。',
-    channelNameTaken: '「{{name}}」という名前のチャネルは既にあります。',
+      '「{{entry}}」はまだ使用されているため、チャネルを削除できません（使用元：{{users}}）。先に別の送信元に切り替えてください。',
+    channelNameTaken: '「{{name}}」という名前のチャネルはすでにあります。',
     channelNotDeletable:
-      '「{{name}}」チャネルは config.yml またはアプリケーションのコードで定義されているため、無効にすることしかできません。',
+      'チャネル「{{name}}」は config.yml またはアプリケーションのコードで定義されているため、削除できません。無効にすることはできます。',
     settingsChanged:
-      '開いた後に設定が変更されました。最新の値を読み込んだので、確認してからもう一度保存してください。',
+      '画面を開いた後に設定が変更されました。最新の値を読み込んだので、確認してからもう一度保存してください。',
     settingsStoreDisabled:
-      'このアプリケーションでは、ここでの設定の保存が無効になっています。',
+      'このアプリケーションでは、ここで設定を保存できません。',
     settingsSecretsUnavailable:
       'アプリケーションがまだシークレットを保存できないため、この値はここでは保存できません。config.yml または環境変数で設定してください。',
     settingsLocked:
@@ -49,7 +51,7 @@ const jaJP: NotificationServerResource = {
   },
   test: {
     title: 'テスト通知',
-    body: 'これは「設定 › 通知」から「{{channel}}」チャネルに送信したテストです。',
+    body: 'これは「システム設定 › 通知」から「{{channel}}」チャネルに送信したテスト通知です。',
   },
   authorization: {
     section: 'メッセージ',
@@ -60,14 +62,14 @@ const jaJP: NotificationServerResource = {
   },
   channelIssues: {
     unknownType:
-      'このチャネルタイプを提供するプラグインがインストールされていません。提供するプラグインをインストールするか、タイプを修正してください。',
+      'この種類のチャネルを提供するプラグインがインストールされていません。該当するプラグインをインストールするか、種類を修正してください。',
     startFailed:
-      'チャネルは現在の設定で起動できませんでした。設定とサーバーログを確認してください。',
+      '現在の設定ではチャネルを起動できませんでした。設定とサーバーログを確認してください。',
     restartToStart:
-      '保存しました。アプリケーションの再起動後にチャネルが動き始めます。',
+      '保存しました。アプリケーションの再起動後にチャネルが有効になります。',
     restartToApply: '保存した変更はアプリケーションの再起動後に反映されます。',
     restartToRemove:
-      '削除しました。アプリケーションの再起動後にチャネルがなくなります。',
+      '削除しました。アプリケーションの再起動後にチャネルが使われなくなります。',
   },
   settings: {
     usedByChannel: '通知チャネル {{name}}',
@@ -76,7 +78,7 @@ const jaJP: NotificationServerResource = {
         delivery: '配信',
         rateLimits: 'レート制限',
       },
-      maxAttempts: '配信ごとの試行回数',
+      maxAttempts: '配信1件あたりの試行回数',
       attemptsUnit: '回',
       retryInterval: '試行の間隔',
       secondsUnit: '秒',
@@ -85,7 +87,7 @@ const jaJP: NotificationServerResource = {
         channelTest: 'チャネルのテスト',
         deliveryRetry: '配信の再試行',
         kindPreview: 'テンプレートのプレビュー',
-        preferencesUpdate: '設定の変更',
+        preferencesUpdate: '受信設定の変更',
       },
     },
   },

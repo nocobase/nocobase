@@ -7,6 +7,7 @@ const enUS = {
     resend: 'Resend',
     feishuWebhook: 'Feishu group bot',
     dingtalkWebhook: 'DingTalk group bot',
+    wecomWebhook: 'WeCom group bot',
     sms: 'SMS',
   },
   summary: {
@@ -51,7 +52,7 @@ const enUS = {
     emailOrigin:
       'Set app.publicOrigin or APP_PUBLIC_ORIGIN to include links to this app in emails.',
     dingtalkSecret:
-      "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
+      "No signing secret is set. A DingTalk robot with signing turned on rejects every request without a valid signature: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
     smsNoPhoneDirectory:
       "No source of user phone numbers: enable the Verification plugin, which keeps users' verified numbers. Until then this channel only sends to numbers a message names, and cannot send a test.",
     smsNoNotificationTemplate:

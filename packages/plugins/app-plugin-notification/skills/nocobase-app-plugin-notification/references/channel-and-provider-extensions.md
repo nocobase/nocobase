@@ -6,20 +6,36 @@ Implement `ChannelInstance` in a class, and register the class once with `regist
 
 `registerChannelType(ChannelClass)` checks the constructor and static members against `ChannelTypeClass<TConfig, TMessage, TRecipient, TPrepared>`. `implements ChannelInstance` checks instance methods; it does not check statics by itself. Duplicate identifiers, including collisions with legacy Provider definitions, fail registration.
 
-| Member                          | Responsibility                                                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static `type`                   | Required, globally unique, non-empty trimmed identifier.                                                                                        |
-| Static `label`                  | Optional safe display label or translation descriptor.                                                                                          |
-| Static `validateConfig(config)` | Optional synchronous configuration validation, before constructing instances.                                                                   |
-| Constructor `(context, config)` | Receive this named channel's context and normalized configuration. Avoid allocating resources that cannot be cleaned up if construction throws. |
-| `initialize()`                  | Optional asynchronous resource initialization.                                                                                                  |
-| `validateMessage(unknown)`      | Validate and normalize the complete message; expand native recipient snapshots before persistence.                                              |
-| `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                            |
-| `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.        |
-| `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                         |
-| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                |
-| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
-| `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                         |
+| Member                          | Responsibility                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Static `type`                   | Required, globally unique, non-empty trimmed identifier.                                                                                               |
+| Static `label`                  | Optional safe display label or translation descriptor.                                                                                                 |
+| Static `validateConfig(config)` | Optional synchronous configuration validation, before constructing instances.                                                                          |
+| Constructor `(context, config)` | Receive this named channel's context and normalized configuration. Avoid allocating resources that cannot be cleaned up if construction throws.        |
+| `initialize()`                  | Optional asynchronous resource initialization.                                                                                                         |
+| `validateMessage(unknown)`      | Validate and normalize the complete message; expand native recipient snapshots before persistence.                                                     |
+| `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                                   |
+| `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.               |
+| `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                                |
+| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                       |
+| Static `fields`                 | Optional settings an administrator fills in on the settings page, one input each. See below for a list of choices.                                     |
+| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest?, link? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
+| `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                                |
+
+A `select` field lists fixed `options`, or the entry names of another configuration section with `optionsFrom`. Add `optionsWhere` to keep only the entries of one type, such as the authenticator an identity provider's channel sends through:
+
+```ts
+{
+  key: 'authenticator',
+  label: 'Authenticator',
+  input: 'select',
+  required: true,
+  optionsFrom: 'auth.authenticators',
+  optionsWhere: { field: 'type', equals: 'team-sso' },
+}
+```
+
+A problem's `link` leads to what fixes it, where `{{link}}` stands in the message: a tab of the notification settings page (`{ text, tab, field? }`) or another page of the application (`{ text, path: '/settings/authentication' }`). A path to another site is shown as text.
 
 The context has exactly these members:
 

@@ -257,6 +257,43 @@ describe('password registration outcomes', () => {
     },
   );
 
+  it('sends nothing to an address that stands in for a missing one', async () => {
+    const send = vi.fn(() =>
+      Promise.resolve({ status: 'accepted' as const, id: 'sent' }),
+    );
+    const fixture = await createAuthFixture({
+      baseURL: 'https://public.example.test/api/auth',
+      emailAndPassword: { enabled: true, requireEmailVerification: true },
+      passwordReset: { enabled: true },
+      passwordResetServices: { sender: { send } },
+    });
+    try {
+      for (const email of ['ou_1@Feishu.INVALID', 'bob@example.com']) {
+        const username = email.split('@')[0];
+        const { response } = await fixture.signUp({ email, username });
+        expect(response.status).toBe(200);
+        const reset = await fixture.router.request(
+          '/api/auth/request-password-reset',
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email }),
+          },
+        );
+        expect(reset.status).toBe(200);
+      }
+      // Bob's verification and reset, and neither of the placeholder's, which would have come first.
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(
+        send.mock.calls.map(
+          (call) => (call as unknown as [{ to: string }])[0].to,
+        ),
+      ).toEqual(['bob@example.com', 'bob@example.com']);
+    } finally {
+      await fixture.dispose();
+    }
+  });
+
   it('sends no verification email without a sender, and keeps unverified people out', async () => {
     const fixture = await createAuthFixture({
       baseURL: 'https://public.example.test/api/auth',

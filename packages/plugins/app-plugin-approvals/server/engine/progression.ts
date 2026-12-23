@@ -26,6 +26,7 @@ import { type EventAction, type NodeRunRow, type TaskRow } from './rows.js';
 import { fail } from './errors.js';
 import { readableStepName } from './titles.js';
 import {
+  type AssigneeTrace,
   type AutoDecision,
   type HookAction,
   type Id,
@@ -729,7 +730,7 @@ export class Progression {
     )
       ? await this.ctx.store.user(op.db, subjectId)
       : undefined;
-    const { inputs, assignees } = await this.evaluatePlan(
+    const { inputs, assignees, traces } = await this.evaluatePlan(
       plan,
       node.key,
       op.db,
@@ -767,6 +768,8 @@ export class Progression {
         conditions: plan.map((item) => item.condition),
         variables: inputs,
         assignees,
+        // How each condition found its people with the organization as it was, for the approval's record.
+        ...(traces.length ? { traces } : {}),
         ...(plan.some((item) => item.needs?.subject) ? { subjectId } : {}),
         ...(!assignees.length && node.type !== 'cc'
           ? { empty: this.emptyPolicy(op.model) }
@@ -787,8 +790,13 @@ export class Progression {
     values: Readonly<Record<string, unknown>>,
     subjectId: string,
     applicant: Record<string, unknown> | undefined,
-  ): Promise<{ inputs: Record<string, unknown>; assignees: string[] }> {
+  ): Promise<{
+    inputs: Record<string, unknown>;
+    assignees: string[];
+    traces: AssigneeTrace[];
+  }> {
     const inputs: Record<string, unknown> = {};
+    const traces: AssigneeTrace[] = [];
     const ids = new Set<string>();
     for (const [index, { condition, needs, ids: fixed }] of plan.entries()) {
       try {
@@ -814,20 +822,25 @@ export class Progression {
             } else target = (target[key] ??= {}) as Record<string, unknown>;
           }
         }
-        const resolved =
-          fixed ??
-          (await this.ctx.options.people.scopes!.resolve([condition], {
+        if (fixed) {
+          for (const id of fixed) if (active.has(id)) ids.add(id);
+          continue;
+        }
+        const { userIds, conditions } =
+          await this.ctx.options.people.scopes!.explain([condition], {
             connection: db,
             subjectId,
             variables,
-          }));
-        for (const id of resolved) if (!fixed || active.has(id)) ids.add(id);
+          });
+        for (const id of userIds) ids.add(id);
+        const steps = conditions[0]?.trace;
+        if (steps) traces.push({ condition: index, steps, userIds });
       } catch (error) {
         this.unavailable(nodeKey, index, error);
       }
     }
     const assignees = this.limit([...ids]);
-    return { inputs, assignees };
+    return { inputs, assignees, traces };
   }
   private limit(ids: string[]): string[] {
     if (ids.length > 500)

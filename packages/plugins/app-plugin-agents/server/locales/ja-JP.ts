@@ -6,47 +6,49 @@ const jaJP: LocaleResource<typeof enUS> = {
   scheduler: {
     skills: {
       title: 'スキルファイルの整理',
-      description: '猶予期間を過ぎた未参照のスキルファイルを削除します。',
+      description:
+        'どこからも参照されていないスキルファイルを、猶予期間の経過後に削除します。',
     },
     runs: {
       title: '実行データの整理',
       description:
-        '終了したエージェント実行の期限切れの処理データを削除します。',
+        '終了したエージェントの実行から、保存期間を過ぎた処理データを削除します。',
     },
     archived: {
-      title: 'アーカイブ済み会話の削除',
-      description: '保存期間を過ぎたアーカイブ済みの会話を削除します。',
+      title: 'アーカイブ済みの会話の削除',
+      description: 'アーカイブした会話を、保存期間の経過後に削除します。',
     },
   },
   access: {
-    section: 'エージェントチーム',
-    businessSection: 'エージェントチーム',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'エージェントとスキル',
-        description: 'チームのエージェントと彼らが使用するスキル。',
+        description: 'エージェントと、エージェントが使うスキルです。',
         actions: {
           edit: {
-            title: 'Agentsとスキルの変更',
+            title: 'エージェントとスキルを管理',
             description:
-              'Agentの設定、スキル、変数の変更、アーカイブ、復元、削除、スキルの編集を行います。Agentには編集者以上の権限は与えられません',
-            related: 'Agentsとスキルの変更（所有するAgentsと作成したスキル）',
-            relatedLabel: '私が所有するエージェントと私が作成したスキル',
-            relatedHint: '私がオーナーであるエージェントと私が作成したスキル',
-            all: 'チェンジAgentsとスキル(全て)',
+              'エージェントの設定・スキル・変数の変更、アーカイブ・復元・削除と、スキルの編集ができます。編集するユーザーが持っていない権限をエージェントに付与することはできません。',
+            related:
+              'エージェントとスキルを管理（所有するエージェントと作成したスキル）',
+            relatedLabel: '自分が所有するエージェントと作成したスキル',
+            relatedHint: '自分が所有者のエージェントと、自分が作成したスキル',
+            all: 'エージェントとスキルを管理（すべて）',
           },
         },
       },
       cli: {
-        title: 'アプリ CLI',
+        title: 'アプリケーション CLI',
         description:
-          '外部のコーディングエージェントからアプリ CLI をインストールして使用します。',
+          '外部のコーディングエージェントにアプリケーション CLI をインストールして使います。',
         actions: {
           use: {
             title: '外部エージェントで使用',
             description:
-              'アプリ CLI をダウンロードし、外部のコーディングエージェントからサインインします。',
-            all: 'アプリ CLI を使用',
+              'アプリケーション CLI をダウンロードし、外部のコーディングエージェントからサインインできます。',
+            all: 'アプリケーション CLI を使用',
           },
         },
       },
@@ -57,7 +59,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           use: {
             title: 'MCP を使用',
             description:
-              'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
+              'MCP アクセスを使って、外部の AI クライアントをアプリケーションに接続できます。使えるのは、呼び出すユーザー本人の権限の範囲だけです。',
             all: 'MCP を使用',
           },
         },
@@ -67,42 +69,39 @@ const jaJP: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'エージェント',
         runners: '実行環境',
-        prices: 'モデルの価格',
+        prices: '使用量',
         services: 'モデルサービス',
         skills: 'スキル',
         mcp: 'MCP アクセス',
       },
     },
     mcpSettings: { read: '設定を表示', manage: '設定を管理' },
-    actions: {
-      read: '表示',
-      manage: '管理する',
-    },
+    actions: { read: '表示', manage: '管理' },
     keyScopes: {
       agents: {
         title: 'エージェント',
         description:
-          'Agents、スキル、ランを参照。Agentsとスキルを変更し、実行をキャンセルして再試行します。',
+          'エージェント、スキル、実行の表示。エージェントとスキルの変更、実行のキャンセルと再試行。',
       },
       runners: {
         title: '実行環境',
-        description: '実行環境と登録トークンを参照。実行環境を管理します。',
+        description: '実行環境と登録トークンの表示。実行環境の管理。',
       },
       prices: {
-        title: 'モデルの価格',
+        title: '使用量',
         description:
-          'モデルの価格を参照してください。コストは以下から推定されます。それらを変更してください。',
+          'すべての実行の使用量と、コストの推定に使うモデルの価格の表示。価格の変更。',
       },
       services: {
         title: 'モデルサービス',
         description:
-          'モデル サービスとそれらが提供するモデルを参照し、そのキーを参照しないでください。',
+          'モデルサービスと提供されるモデルの表示。キーは表示されません。',
       },
     },
   },
   runnerConversation: {
     title: '会話：{{title}}',
-    other: '他の人の会話',
+    other: '他のユーザーの会話',
     untitled: '新しい会話',
   },
 };

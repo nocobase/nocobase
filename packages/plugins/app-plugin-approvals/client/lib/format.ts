@@ -23,7 +23,7 @@ export function approvalFieldName(t: Translate, field: string): string {
   }
 }
 
-/** `A、B` and, past three, `A、B、C and 2 more`; the full list is the title. */
+/** `A, B, C` and, past three, `A, B and 2 more`; the full list is the title. */
 export function formatPeople(
   t: Translate,
   people: readonly (ApprovalUserRef | null | undefined)[],
@@ -37,7 +37,7 @@ export function formatPeople(
   return {
     text: t('center.people.more', {
       names: names.slice(0, 2).join(separator),
-      count: names.length,
+      count: names.length - 2,
     }),
     title,
   };

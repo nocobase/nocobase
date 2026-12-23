@@ -1397,7 +1397,9 @@ function Outcome({
             name: returned?.assignee?.nickname ?? t('center.flow.system'),
             comment: returned?.comment ?? '',
           })}
-          {returned?.actedAt ? `, ${formatTime(returned.actedAt).text}` : ''}
+          {returned?.actedAt
+            ? t('center.flow.separator') + formatTime(returned.actedAt).text
+            : ''}
         </AlertDescription>
       </Alert>
     );

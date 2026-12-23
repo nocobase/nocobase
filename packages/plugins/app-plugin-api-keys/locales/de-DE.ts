@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const deDE: AuditLocaleResource = {
+  authenticator: {
+    label: 'API-Schlüssel',
+  },
   audit: {
     operations: {
       createPersonalKey: 'Persönlichen API-Schlüssel erstellen',

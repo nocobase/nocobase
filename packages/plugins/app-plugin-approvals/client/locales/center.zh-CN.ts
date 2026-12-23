@@ -165,6 +165,7 @@ const centerZhCN: typeof center = {
     unread: '标为未读',
     branch: '进入条件分支',
     emptyBranch: '跳过空分支',
+    resolve: '确定处理人',
   },
   steps: {
     label: '审批进度',
@@ -180,6 +181,8 @@ const centerZhCN: typeof center = {
     waitingFor: '待 {{people}} 处理',
     unassigned: '未匹配到处理人，等待管理员指定',
     system: '系统',
+    separator: '，',
+    personStatus: '{{name}} {{status}}',
     notStarted: '审批尚未开始。',
     earlierRun: '第 {{seq}} 次提交，已退回',
     end: '结束',
@@ -344,7 +347,7 @@ const centerZhCN: typeof center = {
   },
   people: {
     separator: '、',
-    more: '{{names}}等 {{count}} 人',
+    more: '{{names}}及另外 {{count}} 人',
   },
   values: display.values,
   errors: {

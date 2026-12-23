@@ -112,16 +112,17 @@ const ptBR: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Ativado',
       incomplete: 'Incompleto',
+      disabled: 'Desativado',
+      error: 'Fora de uso',
       notConfigured: 'Não configurado',
     },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
-      addProvider: 'Adicionar um provedor',
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
-      noteRedeploy:
-        'Ativar um método de acesso exige alterar o código ou a configuração e implantar de novo; métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',
+      noteMigration:
+        'Os métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) exigem uma migração do banco de dados.',
       noteUsers:
         'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
@@ -346,48 +347,60 @@ const ptBR: LocaleResource<typeof enUS> = {
       '(a URL de descoberta OIDC que {{name}} publica, terminando em /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Ative o login único com {{name}} neste aplicativo NocoBase (Better Auth genericOAuth, OIDC).',
-      add: 'Em server/config/auth.ts, adicione genericOAuth de better-auth/plugins aos plugins, mantendo os plugins que já estão lá, com providerId {{id}} e discoveryUrl {{discovery}}. Leia clientId e clientSecret das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca as escreva no código. O navegador não precisa de plugin de cliente: o login e a vinculação passam por signIn.social e linkSocial.',
+        'Ative o login único com {{name}} neste aplicativo NocoBase (auth.authenticators, type: oidc).',
+      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: oidc e discoveryUrl {{discovery}}, mantendo as entradas que já estão lá.',
     },
     application: 'O aplicativo é {{appName}}, acessado em {{origin}}.',
     oauth: {
       intro:
-        'Ative o login com {{name}} neste aplicativo NocoBase. {{name}} não é um dos provedores sociais integrados do Better Auth, então conecte-o com o plugin OAuth genérico (genericOAuth, OAuth 2.0 ou OIDC) em vez de socialProviders, que só aceita os ids integrados.',
-      add: 'Em server/config/auth.ts, adicione genericOAuth de better-auth/plugins aos plugins, mantendo os plugins que já estão lá, com providerId {{id}}. Se {{name}} publica descoberta OIDC, defina o discoveryUrl e nenhum accountSubject: o Better Auth obtém o id da conta da claim sub. Caso contrário, defina authorizationUrl, tokenUrl e userInfoUrl a partir da documentação de {{name}}: o Better Auth então lê o id da conta do campo id das informações do usuário, e somente quando {{name}} nomeia de outra forma o id estável da conta, como user_id, adicione accountSubject lendo esse campo, por exemplo ({ profile }) => String(profile.user_id). Use mapProfileToUser apenas para dados de perfil como e-mail, nome e imagem. Leia clientId e clientSecret das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca as escreva no código. O navegador não precisa de plugin de cliente: o login e a vinculação passam por signIn.social e linkSocial.',
+        'Ative o login com {{name}} neste aplicativo NocoBase. type: social não inclui {{name}}, então conecte-o em auth.authenticators com type: oidc, que também aceita os endpoints de um provedor OAuth 2.0.',
+      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: oidc, mantendo as entradas que já estão lá. Se {{name}} publica descoberta OIDC, defina o discoveryUrl. Caso contrário, defina authorizationUrl, tokenUrl e userInfoUrl a partir da documentação de {{name}}; as informações do usuário precisam então retornar o id da conta como sub ou id, e um e-mail. Se {{name}} funciona de outra forma, registre um tipo de autenticador para ele como descreve “Provide a type from the application” na referência authenticators da Skill.',
     },
     social: {
       intro:
-        'Ative o login com {{name}} neste aplicativo NocoBase (Better Auth socialProviders.{{id}}).',
-      add: 'Em server/config/auth.ts, adicione {{id}} a socialProviders. Leia clientId e clientSecret das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca as escreva no código.',
+        'Ative o login com {{name}} neste aplicativo NocoBase (auth.authenticators, type: social).',
+      add: 'Em server/config/auth.ts, adicione a authenticators {{id}} com type: social e provider: {{id}}, mantendo as entradas que já estão lá.',
     },
+    custom: {
+      intro:
+        'Ative o login único com {{name}} neste aplicativo NocoBase. O login do {{name}} não segue o padrão OIDC, então type: oidc não consegue conectá-lo: registre um tipo de autenticador para ele e configure-o em auth.authenticators.',
+      add: 'Como descreve “Provide a type from the application” na referência authenticators da Skill, registre o tipo {{type}} por meio de authenticatorTypesToken em server/providers/{{id}}-sign-in.ts e adicione esse provider a server/providers/index.ts. Depois adicione {{id}} com esse tipo a authenticators em server/config/auth.ts, mantendo as entradas que já estão lá.',
+      feishu:
+        'O ID do cliente é o App ID do aplicativo Feishu e o segredo do cliente, o App Secret; as contas são identificadas por union_id. Para receber o e-mail, ative a permissão contact:user.email:readonly no aplicativo Feishu e solicite-a em scopes.',
+      dingtalk:
+        'O ID e o segredo do cliente são os do aplicativo DingTalk, que precisa da permissão Contact.User.Read; as contas são identificadas por unionId. Para admitir apenas a sua organização, solicite os escopos openid e corpid e recuse tokens com outro corpId.',
+      wecom:
+        'O ID do cliente é o CorpID da empresa, o segredo do cliente é o Secret do aplicativo e agentId é o AgentId dele; as contas são identificadas por userid. No console de administração do WeCom, defina o domínio de {{origin}} como domínio de retorno do aplicativo para o login web e adicione o IP de saída do servidor aos IPs confiáveis.',
+    },
+    credentials:
+      'Mapeie clientId e clientSecret em env a partir das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca os escreva no código.',
     firstSignIn: {
       create:
-        'Primeiro login: crie uma conta automaticamente, com as mesmas funções do autocadastro (disableSignUp: false).',
+        'Primeiro login: crie uma conta automaticamente, com os mesmos papéis do autocadastro (signUp: create).',
       existing:
-        'Primeiro login: somente contas existentes (disableSignUp: true). As pessoas são convidadas primeiro em Usuários e vinculam {{name}} em Conta e segurança antes de entrar com ele.',
+        'Primeiro login: somente contas existentes (signUp: existing). As pessoas são convidadas primeiro em Usuários e vinculam {{name}} em Conta e segurança antes de entrar com ele.',
     },
     matching:
-      'Associe as contas pela identidade do provedor (issuer + subject) e nunca as mescle a um usuário existente pelo e-mail: defina account.accountLinking.disableImplicitLinking: true.',
+      'authenticators associa as contas pela identidade do provedor e nunca as mescla a um usuário existente pelo e-mail, então deixe account.accountLinking como está.',
     callback:
       'A URL de retorno é {{callback}}. Garanta que app.publicOrigin seja {{origin}}.',
     checkProvider:
-      'Verifique se a página de login mostra “Entrar com {{name}}” (nomeie também o provedor em authentication({ signInButtons })) e se Conta e segurança consegue vincular e desvincular {{name}}.',
+      'Verifique se a página de login mostra “Entrar com {{name}}” e se Conta e segurança consegue vincular e desvincular {{name}}. Ambas o exibem por conta própria, então client/plugins.ts não muda; somente uma página de login que ainda não chama useAuthenticatorSignInButtons() precisa adicioná-lo.',
     testsProvider:
       'Adicione um teste do fluxo de login e execute lint, typecheck, test e build. Nenhuma migração do banco de dados é necessária.',
     configIntro: 'Configuração para começar:',
     config: {
-      noImplicitLinking:
-        'nunca vincular um login a um usuário existente por e-mail',
-      chooseOne: 'Use uma das duas.',
-      discovery:
-        'A. O provedor publica o discovery OIDC: o Better Auth obtém o ID da conta da claim sub; não defina accountSubject.',
-      plainOauth:
-        'B. OAuth 2.0 simples: o Better Auth lê o ID da conta do campo id das informações do usuário.',
-      accountSubject:
-        'Somente quando o provedor nomeia de outra forma seu ID de conta estável, como user_id:',
-      profileOnly: 'Somente dados de perfil: o ID da conta nunca vem daqui.',
-      noClientPlugin:
-        'O navegador não precisa de plugin de cliente: login e vinculação passam por signIn.social e linkSocial.',
+      merge:
+        'mescle ao defineAuthConfig() existente e mantenha as entradas que já estão lá',
+      discovery: 'A. O provedor publica o discovery OIDC.',
+      endpoints:
+        'B. OAuth 2.0 simples: use esta entrada no lugar. As informações do usuário precisam retornar sub ou id, e email.',
+      placeholderEmail:
+        'O Better Auth exige um endereço de e-mail; os que terminam em .invalid nunca recebem mensagens.',
+      authCode:
+        'O DingTalk devolve o código como authCode; o Better Auth lê code.',
+      corpToken:
+        'Nunca retorne o token de acesso da empresa: o Better Auth o armazenaria como se fosse desta pessoa.',
     },
     doneProvider:
       'Quando terminar, diga-me quais arquivos você alterou e quais variáveis de ambiente a implantação deve definir.',
@@ -431,7 +444,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     other: 'Outro',
     id: 'Identificador',
     idLocked:
-      'O id do próprio Better Auth para {{name}}, exigido por socialProviders. Para outro provedor, escolha Outro.',
+      'O id de {{name}}, que faz parte da URL de retorno. Para outro provedor, escolha Outro.',
     idHint:
       'Faz parte da URL de retorno. Não o altere após a implantação, ou as contas vinculadas deixam de funcionar.',
     createApp: '1. Crie o aplicativo em {{name}}',
@@ -444,7 +457,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     firstSignIn: '2. Primeiro login',
     create: 'Criar uma conta automaticamente',
     createHint:
-      'O primeiro login com {{name}} cria um novo usuário, com as mesmas funções do autocadastro.',
+      'O primeiro login com {{name}} cria um novo usuário, com os mesmos papéis do autocadastro.',
     existing: 'Somente contas existentes',
     existingHint:
       'Convide as pessoas primeiro em Usuários; elas vinculam {{name}} em Conta e segurança antes de entrar com ele.',
@@ -455,6 +468,70 @@ const ptBR: LocaleResource<typeof enUS> = {
     deployDescription:
       'Defina {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET na implantação e reimplante. Em Métodos de login, a linha mostra Ativado, e a página de login mostra “Entrar com {{name}}”.',
     back: 'Voltar',
+  },
+  authenticatorUi: {
+    listFailed: 'Não foi possível carregar os métodos.',
+    loadFailed: 'Não foi possível carregar esta parte da página.',
+    edit: 'Editar',
+    editNamed: 'Editar {{name}}',
+    view: 'Ver',
+    viewNamed: 'Ver {{name}}',
+    close: 'Fechar',
+    copy: 'Copiar {{name}}',
+    copied: 'Copiado',
+    copyFailed:
+      'Não foi possível copiar. Selecione o texto e copie manualmente.',
+    columns: {
+      name: 'Nome',
+      type: 'Tipo',
+    },
+    signIn: {
+      failed: 'Não foi possível entrar. Tente novamente.',
+      notLinked:
+        'Esta conta ainda não está vinculada a um usuário. Entre de outra forma e vincule-a em Conta e segurança.',
+      signUpDisabled:
+        'Nenhum usuário corresponde a esta conta. Peça acesso a um administrador.',
+      cancelled: 'O acesso foi cancelado.',
+    },
+    form: {
+      addTitle: 'Adicionar um método',
+      editTitle: 'Editar {{name}}',
+      addDescription: 'Passa a ser usado assim que é salvo, sem reiniciar.',
+      nameHint:
+        'Letras minúsculas, dígitos e hifens, começando com uma letra. Não pode ser alterado depois.',
+      enabled: 'Ativado',
+      usernameHint:
+        'Quando desativado, só é possível entrar com e-mail e senha.',
+      callbackUrl: 'URL de retorno',
+      callbackHint: 'Registre este endereço no provedor de identidade.',
+      locked: 'Definido pela implantação, por isso não pode ser alterado aqui.',
+      onePerLine: 'Digite um por linha.',
+      choose: 'Escolher',
+      keepSecret: 'Salvo. Deixe vazio para manter.',
+      test: 'Testar conexão',
+      testPassed: 'A conexão funciona.',
+      testFailed: 'Não foi possível testar a conexão. Tente novamente.',
+      saved: '{{name}} foi salvo',
+      saveFailed: 'Não foi possível salvar o método. Tente novamente.',
+      errors: {
+        required: 'Preencha este campo.',
+        name: 'Use até 32 letras minúsculas, dígitos e hifens, começando com uma letra.',
+        nameTaken: 'Este nome já está em uso.',
+      },
+    },
+    restore: {
+      title: 'Restaurar {{name}}?',
+      description:
+        'As configurações salvas aqui são removidas, e as da implantação voltam a ser usadas.',
+      action: 'Restaurar as configurações da implantação',
+      done: '{{name}} foi restaurado',
+    },
+    identityChange: {
+      title: 'Mudar a forma de reconhecer as contas?',
+      description:
+        'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
+      action: 'Mudar mesmo assim',
+    },
   },
   account: {
     title: 'Conta e segurança',

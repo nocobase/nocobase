@@ -250,7 +250,7 @@ test('re-enabling a used flow skips built-in validation but checks for missing p
     const url = '/approvalFlows/' + key;
     const version = await data(
       await admin.fetch(
-        url + '/versions/1/activate',
+        url + '/versions/1/enable',
         request({ revision: 0, enableFlow: true }),
       ),
     );
@@ -326,7 +326,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     data(await get(admin, `${url}/versions/${no}`));
   const activate = async (no: number, enableFlow?: boolean) =>
     publisher.session.fetch(
-      `${url}/versions/${no}/activate`,
+      `${url}/versions/${no}/enable`,
       request({
         revision: (await versionOf(no)).revision,
         enableFlow,
@@ -348,6 +348,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'NO_CURRENT_VERSION',
   );
   expect(await data(await get(admin, `${url}/overview`))).toMatchObject({
+    settingsRevision: 0,
     currentVersion: { no: 1, state: 'pendingActivation' },
     enabled: false,
   });
@@ -381,7 +382,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
   expect(
     (
       await configurer.session.fetch(
-        url + '/versions/1/activate',
+        url + '/versions/1/enable',
         request({ revision: 0 }),
       )
     ).status,
@@ -395,6 +396,22 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     revision: 0,
   });
   const original = await data(await activate(1));
+  const overview = await data(await get(admin, url + '/overview'));
+  expect(overview).toMatchObject({
+    settingsRevision: 1,
+    currentVersion: { revision: 0 },
+  });
+  await failure(
+    await admin.fetch(
+      url + '/settings',
+      request(
+        { enabled: false, revision: overview.currentVersion.revision },
+        { method: 'PATCH' },
+      ),
+    ),
+    409,
+    'SETTINGS_CHANGED',
+  );
   expect(
     (
       await configurer.session.fetch(
@@ -553,7 +570,11 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
         await admin.fetch(
           url + '/settings',
           request(
-            { enabled: false, revision: 1, currentVersionId: nextVersion.id },
+            {
+              enabled: false,
+              revision: overview.settingsRevision,
+              currentVersionId: nextVersion.id,
+            },
             { method: 'PATCH' },
           ),
         ),
@@ -568,6 +589,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'APPROVAL_DISABLED',
   );
   const stoppedOverview = {
+    settingsRevision: 2,
     enabled: false,
     currentVersion: { no: 2, current: true },
     otherVersions: [
@@ -741,7 +763,7 @@ test('an agent works with approvals by the actions it was given and its person h
         await agent(
           publisher.id,
           [view, manage],
-          '/approvalFlows/travel/versions/1/activate',
+          '/approvalFlows/travel/versions/1/enable',
           'POST',
           { revision: 0 },
         ),

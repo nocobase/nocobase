@@ -108,6 +108,32 @@ describe('route sidebar declarations', () => {
     });
   });
 
+  it('keeps an action in place as the primary action, without a page behind it', () => {
+    const useAction = () => ({ onSelect: () => undefined });
+    const [, route] = resolve(
+      center({ primaryAction: { title: 'Compose', useAction } }),
+    );
+    expect(route?.sidebar?.primaryAction).toEqual({
+      title: 'Compose',
+      useAction,
+    });
+  });
+
+  it.each([
+    [{ routeId: 'center-new', title: 'Compose', useAction: () => undefined }],
+    [{ title: 'Compose', useAction: 'compose' }],
+    [{ useAction: () => undefined }],
+  ])('rejects the malformed primary action %j', (primaryAction) => {
+    expect(() =>
+      resolve(
+        center({
+          primaryAction:
+            primaryAction as unknown as AppClientRouteSidebar['primaryAction'],
+        }),
+      ),
+    ).toThrow(/sidebar primaryAction .*(not both|hook function|title)/);
+  });
+
   it('keeps contentLoader by reference without calling it', () => {
     let calls = 0;
     const contentLoader = async () => {
@@ -258,9 +284,20 @@ describe('route sidebar targets at start-up', () => {
       primaryAction: { routeId: 'center-new' },
       footerItems: [{ routeId: 'center-untitled', title: 'Untitled' }],
     });
-    expect(runtime.routes[0]?.sidebar?.primaryAction?.routeId).toBe(
-      '@example/center:center-new',
-    );
+    expect(runtime.routes[0]?.sidebar?.primaryAction).toEqual({
+      routeId: '@example/center:center-new',
+    });
+  });
+
+  it('asks no target page of an action in place', async () => {
+    const useAction = () => undefined;
+    const runtime = await runtimeWith({
+      primaryAction: { title: 'Compose', useAction },
+    });
+    expect(runtime.routes[0]?.sidebar?.primaryAction).toEqual({
+      title: 'Compose',
+      useAction,
+    });
   });
 
   it('rejects missing routes and route groups', async () => {

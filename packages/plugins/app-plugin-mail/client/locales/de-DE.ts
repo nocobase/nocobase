@@ -176,7 +176,7 @@ const deDE: LocaleResource<typeof enUS> = {
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
     conversation_one: '{{count}} Nachricht in dieser Unterhaltung',
     conversation_other: '{{count}} Nachrichten in dieser Unterhaltung',
-    subjectCount: '{{count}}-Nachrichten in dieser Konversation',
+    subjectCount: '{{count}} Nachrichten in dieser Konversation',
     attachmentCount_one: '{{count}} Anhang',
     attachmentCount_other: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
@@ -464,6 +464,13 @@ const deDE: LocaleResource<typeof enUS> = {
         'Bitten Sie zunächst einen Administrator, diesen E-Mail-Anbieter zu konfigurieren',
       emailAddress: 'E-Mail-Adresse',
       username: 'Benutzername (optional)',
+      passwordHints: {
+        appPassword: 'Geben Sie ein App-Passwort ein, nicht Ihr Kontopasswort.',
+        authorizationCode:
+          'Geben Sie einen Autorisierungscode oder ein Client-Passwort ein, nicht Ihr Anmeldepasswort.',
+        generic:
+          'Wenn das Postfach die Bestätigung in zwei Schritten oder eine sichere Anmeldung nutzt, geben Sie ein App-Passwort oder einen Autorisierungscode ein.',
+      },
       usernameDescription:
         'Normalerweise Ihre E-Mail-Adresse. Lassen Sie das Feld leer, um die von Ihnen eingegebene E-Mail-Adresse zu verwenden.',
       password: 'Passwort',
@@ -472,7 +479,7 @@ const deDE: LocaleResource<typeof enUS> = {
     accounts: {
       emptyTitle: 'Keine Konten verbunden',
       sync: 'Synchron',
-      syncProgress: '{{messages}}-Nachrichten in {{pages}}-Batches',
+      syncProgress: 'Nachrichten: {{messages}} · Stapel: {{pages}}',
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:
@@ -628,7 +635,7 @@ const deDE: LocaleResource<typeof enUS> = {
     authentication:
       'Die Autorisierung des E-Mail-Kontos ist ungültig oder abgelaufen. Verbinden Sie das Konto erneut und versuchen Sie es erneut.',
     configuration:
-      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Kontoeinstellungen zu überprüfen.',
+      'Die Konfiguration des E-Mail-Anbieters ist unvollständig oder ungültig. Bitten Sie den E-Mail-Administrator, die Anbietereinstellungen zu überprüfen.',
     recipient:
       'Der E-Mail-Anbieter hat einen oder mehrere Empfänger abgelehnt. Überprüfen Sie die Adressen und Empfängerrichtlinien.',
     content:

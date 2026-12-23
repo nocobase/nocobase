@@ -5,6 +5,17 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.preflight",
+    "title": "A developer checks a package before deployment",
+    "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."
+  },
+  {
+    "key": "approvals.remote-enable",
+    "title": "A publisher selects the version for new requests from the remote CLI",
+    "expected": "After confirmation, approvals get shows the reviewed version as current. A viewer cannot change the version.",
+    "permission": true
+  },
+  {
     "key": "approvals.delivery-check",
     "title": "A designer checks a flow that queues a function without a delivery adapter",
     "expected": "The check reports FEATURE_UNAVAILABLE and the version cannot be used."
@@ -37,7 +48,7 @@ function: Community approval management
   {
     "key": "approvals.community-fields-overview",
     "title": "An administrator reviews the form fields of a version",
-    "expected": "The Form fields tab lists every field of the version as the Pro designer does, under its package title with its type, how the form shows it and whether it is required, nested fields under their field; a choice field lists its options under its name in the reader's language, such as Annual leave, Personal leave and Sick leave for the leave request's Leave type. The tab headings and texts are in the reader's language in each of the ten languages. Nothing on the tab adds, edits, imports or deletes a field."
+    "expected": "The Form fields tab lists every field of the version as the Pro designer does, under its package title with its type, how the form shows it and whether it is required, nested fields under their field; a choice field lists its options under its name in the reader's language, such as Annual leave, Personal leave and Sick leave for the leave request's Leave type. The tab headings and texts are in the reader's language in each of the twelve languages. Nothing on the tab adds, edits, imports or deletes a field."
   },
   {
     "key": "approvals.community-start-form",
@@ -96,7 +107,19 @@ function: Community approval management
   {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
-    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
+    "expected": "In the role editor, System settings → Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition is offered except the retained handover action, marked as taking effect only with Approvals Pro. After saving, a person with that role sees Terminate on a running approval.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-role-review",
+    "title": "An administrator reviews the approval permissions about to be added to a role",
+    "expected": "Approval permissions appear only under System settings → Approvals, not under Business operations. After turning on Manage approval flows for an empty role and confirming the high-risk notice, Enter page stays off, the row offers Open the page, and Review changes lists exactly two additions (View approval flows and Manage approval flows), one of them high risk. After choosing Open the page it lists exactly three (Allow access as well), still with one high-risk permission.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-items-only-role",
+    "title": "An administrator gives a role approval management for viewing approvals only",
+    "expected": "After turning on only View all approvals for an empty role and choosing Open the page, the role holds Allow access and View all approvals and nothing else: View approval flows stays off, the role editor shows no warning that the page opens empty, and Permission check reports no empty page for a person with that role.",
     "permission": true
   },
   {
@@ -128,9 +151,14 @@ function: Community approval management
     "expected": "The confirmation warns that the next startup imports the flow again if its directory remains in Git."
   },
   {
-    "key": "approvals.community-options",
-    "title": "A developer checks available roles and hook data with the Community CLI",
-    "expected": "The options command lists roles and members, and data:options lists available connections, operations, collections, and fields."
+    "key": "approvals.remote-settings",
+    "title": "A publisher closes submissions after enabling an approval version from the CLI",
+    "expected": "The overview shows submissions closed and a new settings revision. An update using the previous revision cannot overwrite this change."
+  },
+  {
+    "key": "approvals.preserve-closed",
+    "title": "A publisher selects a new version while keeping submissions closed",
+    "expected": "With --no-enable-flow, the selected version becomes current and the closed flow stays closed."
   },
   {
     "key": "approvals.community-api-key",
@@ -142,7 +170,7 @@ function: Community approval management
     "key": "approvals.community-agent",
     "title": "An administrator gives a custom agent approval permissions in Community",
     "permission": true,
-    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person can read flows but is refused deleting or enabling one. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
+    "expected": "Approval permissions can be selected for an agent, and none that is sensitive or high risk is selected automatically. An agent given View flows and Delete flows deletes an unused flow when the person it works for holds both, and is refused when either of them lacks one. An agent that follows its person's business permissions takes no approval permission and is refused reading flows. An agent given View all approvals and Manage approvals can look people up. No agent can start or approve a request. The Skill library has no automatically installed approval skills."
   },
   {
     "key": "approvals.community-terminate-source",
@@ -153,7 +181,7 @@ function: Community approval management
   {
     "key": "approvals.pages",
     "title": "A person opens approval management according to their permissions",
-    "expected": "Users with flow access can open Flows. Users with document access can open Items. Users without either permission cannot open approval management.",
+    "expected": "With Allow access on for System settings → Approvals, a person who may view flows lands on Flows and one who may only view all approvals lands on Items. With Allow access alone, the page says there is nothing to view yet and names the permissions to ask for. Without Allow access, the menu entry is absent and a direct link shows Access denied.",
     "permission": true
   },
   {
@@ -184,65 +212,19 @@ function: Community approval management
     "permission": true
   },
   {
-    "key": "approvals.plugin-settings",
-    "title": "A designer inspects a plugin step",
-    "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."
-  },
-  {
-    "key": "approvals.plugin-wait",
-    "title": "An applicant checks a waiting plugin step",
-    "expected": "The progress bar and activity identify the step and explain what it is waiting for."
-  },
-  {
-    "key": "approvals.plugin-outcome",
-    "title": "An applicant follows a request after a plugin reports a result",
-    "expected": "The next reviewer matches the selected outcome and appears only once."
-  },
-  {
-    "key": "approvals.plugin-reject",
-    "title": "A plugin rejects a request",
-    "expected": "The applicant sees the rejection reason in Activity and no pending reviewer."
-  },
-  {
-    "key": "approvals.plugin-return",
-    "title": "A plugin sends a request back for changes",
-    "expected": "The applicant sees the reason in Activity and can revise and resubmit the returned request."
-  },
-  {
-    "key": "approvals.plugin-stop",
-    "title": "An applicant withdraws a request while a plugin is waiting",
-    "expected": "The request stays withdrawn after the plugin reports completion."
-  },
-  {
-    "key": "approvals.plugin-terminate",
-    "title": "A plugin terminates a request",
-    "expected": "The request stays terminated and its activity includes the reason."
-  },
-  {
-    "key": "approvals.plugin-missing",
-    "title": "An applicant opens a request paused by a missing plugin",
-    "expected": "The request still shows why it paused after the missing plugin is reinstalled."
-  },
-  {
     "key": "approvals.reenable-used",
     "title": "An administrator re-enables a previously used approval with only built-in steps and no scripts",
     "expected": "The approval accepts submissions again even if a department referenced by a reviewer condition was removed."
   },
   {
-    "key": "approvals.plugin-enable",
-    "title": "An administrator enables a version that requires a missing plugin",
-    "expected": "The administrator sees a validation error and the version stays inactive."
+    "key": "approvals.community-people-described",
+    "title": "An administrator reads whom a step names on the read-only flow",
+    "expected": "For a step assigned to the leaders of the department two levels above the applicant's, the diagram, the node list and the step's settings all read \"Leaders of the applicant's level-2 parent department\". A step assigned to chosen departments names those departments."
   },
   {
-    "key": "approvals.plugin-draft",
-    "title": "An applicant submits a draft created on their behalf",
-    "expected": "The saved draft shows the plugin banner and can be submitted even when new requests are disabled. Other users cannot use this exception.",
-    "permission": true
-  },
-  {
-    "key": "approvals.plugin-start",
-    "title": "A plugin submits a disabled approval for an applicant outside the starter list",
-    "expected": "The applicant sees the request in Started by me and cannot start another one from the approval center.",
+    "key": "approvals.community-people-found",
+    "title": "An applicant sees how the people of a step were found",
+    "expected": "When a step chosen by the applicant's department is reached, the activity has a line \"handlers found\" for it with the applicant, their department, the department reached and its level, and the people found. A department passed because it has no leader is marked \"no leader\". People who may manage approvals see the same line. Other participants do not.",
     "permission": true
   }
 ]

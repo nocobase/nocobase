@@ -952,10 +952,14 @@ describe('config check --json', () => {
     expect(destroyed()).toBe(true);
   });
 
-  it('reports a plugin variant targeting an undeclared group as CONFIG_INVALID', async () => {
+  it('reports entries of a group the section does not declare as CONFIG_INVALID', async () => {
     const { rootDir, runtime } = await createRuntime({
       file: SECRETS,
-      sections: { delivery: defineAppConfig({ defaults: {} }) },
+      sections: {
+        delivery: defineAppConfig({
+          defaults: { providers: { main: { provider: 'custom' } } },
+        }),
+      },
     });
     runtime.config.registerConfigVariants([
       defineConfigVariant({
@@ -980,7 +984,7 @@ describe('config check --json', () => {
           findings: expect.arrayContaining([
             expect.objectContaining({
               level: 'error',
-              key: 'delivery.providers.*',
+              key: 'delivery.providers',
             }),
           ]),
         },

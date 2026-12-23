@@ -98,6 +98,7 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
+  settingsPageMissing,
   settingsPageObject,
   slotOptions,
   viewActionOf,
@@ -401,7 +402,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
-    'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+    'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
   onlyEnabled: 'Only show enabled',
   sameAsView: (scope) => `Same as view (${scope})`,
   sameAsObjectView: (object, scope) => `Same as ${object} view (${scope})`,
@@ -1829,12 +1830,14 @@ export function PermissionEditor({
         true,
       );
       // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      // A page that already has something to show opens as it is, so no unrelated permission is added.
       const page = settings.find(
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
-      const linked = page?.defaults?.length
-        ? enableDefaults(allObjects, change.grants, page.defaults)
-        : undefined;
+      const linked =
+        page?.defaults && settingsPageMissing(page, change.grants).length
+          ? enableDefaults(allObjects, change.grants, page.defaults)
+          : undefined;
       if (linked?.added.length) {
         commitValue(
           { menus: value.menus, grants: linked.grants },
@@ -2437,7 +2440,7 @@ export function PermissionEditor({
     if (!entry) return undefined;
     if (value.grants[entry.id])
       // The page opens, but what it lists cannot be viewed: it opens empty.
-      return page.defaults?.some((id) => !value.grants[id])
+      return settingsPageMissing(page, value.grants).length
         ? 'missing'
         : undefined;
     const on = page.objects.filter((object) =>
@@ -2532,7 +2535,7 @@ export function PermissionEditor({
         ? { ...action, label: `${object.label} · ${action.label}` }
         : action,
     }));
-    const missing = (page.defaults ?? []).filter((id) => !value.grants[id]);
+    const missing = settingsPageMissing(page, value.grants);
     return (
       <section
         key={page.id}

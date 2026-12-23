@@ -43,10 +43,16 @@ People start and handle approvals at `/approvals`, which has its own sidebar in 
 
 ## Local CLI workflow
 
+Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
+
+In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people. A publisher can confirm `approvals versions enable <key> <no> --revision <revision>` after review. It calls `POST /api/approvalFlows/:key/versions/:versionNo/enable` and opens submissions by default. To keep a closed flow closed, pass `--no-enable-flow`. This preserves the current submission setting even if it is already open.
+
+To change submissions after enabling a version, run `approvals get <key> --json` again. Use `result.data.settingsRevision` as `revision` and `result.data.currentVersion.id` as `currentVersionId` in `settings.json`, for example `{"revision":1,"currentVersionId":"4","enabled":false}`. Run `approvals settings update <key> --file settings.json`. The version's own `revision` is for version changes. On `SETTINGS_CHANGED`, reload the overview and review the changes before retrying.
+
 1. Default preinstalls `@nocobase/app-plugin-approvals` without enabling it. Install it if missing. Run `pnpm nocobase plugin register approvals`. Confirm server, client and CLI registration in their respective `plugins.ts` files.
 2. The same command declares the Community section in `server/config/approvals.ts` and `server/config/index.ts`; run it again when an application registered the plugin without the section. For Pro follow `nocobase-app-plugin-approvals-pro` instead. Run `pnpm nocobase config check`.
-3. Inspect roles with `pnpm nocobase approvals options --json`. Create `approvals/<key>/`. Run `pnpm nocobase approvals check approvals/<key> --offline --json` and `pnpm nocobase approvals test approvals/<key> --json`. Resolve errors and explain warnings.
-4. With startup imports enabled, start or restart `pnpm dev`. Inspect import diagnostics. Run `pnpm nocobase approvals versions list <key> --json`. Match the delivery, read its `no`, revision and current flag, and check `result.meta.enabled` separately. For personnel changes follow [the repository workflow](references/repository.md).
+3. Inspect roles with the application’s role settings. Create `approvals/<key>/`. Run `pnpm nocobase approvals check approvals/<key> --offline --json` and `pnpm nocobase approvals test approvals/<key> --json`. Resolve errors and explain warnings.
+4. With startup imports enabled, start or restart `pnpm dev`. Inspect import diagnostics. In the authenticated application CLI run `approvals versions list <key> --json`. Match the delivery, read its `no`, revision and current flag, and check `result.meta.enabled` separately. For personnel changes follow [the repository workflow](references/repository.md).
 5. Report the key, candidate number, route, people, checks and outstanding work. Ask a human manager to review the candidate in System settings → Approvals, select **Use this version** if needed and enable submissions in the designer. Leave the switch untouched.
 
 ## Recipes

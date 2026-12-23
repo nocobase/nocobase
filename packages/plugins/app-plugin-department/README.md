@@ -2,7 +2,7 @@
 
 Community plugin enabled by default in new Default applications. In a custom application, register the default export from `/server` after Users and call the default factory from `/client` after Users. The directory owns one extension registry per application. Import the original tokens from `/server/tokens` and `/client`. Register contributions at boot and retain disposers for shutdown.
 
-The plugin registers department queries, selectable sources, two personal record scopes, four signed-in picker endpoints and four Users conditions. It requires Users, Authorization and Authentication. See [Directory integration](DIRECTORY.md) for permission boundaries and an isolated example. This package installs no sample records.
+The plugin registers department queries, selectable sources, two personal record scopes, four signed-in picker endpoints and four Users conditions. It requires Users, Authorization and Authentication. The conditions name the leaders or members of chosen departments, or of the department a person belongs to or one above it, and a person's superiors. See [Directory integration](DIRECTORY.md) for permission boundaries and an isolated example. This package installs no sample records.
 
 ## Pages
 

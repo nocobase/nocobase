@@ -40,7 +40,9 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     };
     const { container } = this.app;
     container.singleton(authenticationClientSettingsToken, () => ({
-      signInButtons: options.signInButtons ?? [],
+      ...(options.signInButtons
+        ? { signInButtons: options.signInButtons }
+        : {}),
       ...(options.signInMethods
         ? { signInMethods: options.signInMethods }
         : {}),
@@ -70,6 +72,17 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
           window.location.origin,
         ).href,
         ...config,
+        fetchOptions: {
+          ...config.fetchOptions,
+          // As the application's API client does, so an email this request causes is in the language of the page.
+          onRequest: (request) => {
+            request.headers.set(
+              'Accept-Language',
+              this.app.runtime.i18n.getLocale(),
+            );
+            return config.fetchOptions?.onRequest?.(request);
+          },
+        },
         plugins: clientAuthenticatorPlugins(types, plugins, authenticators),
       }) as unknown;
     });

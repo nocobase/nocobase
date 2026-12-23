@@ -39,10 +39,13 @@ import {
   type SystemModelMessage,
   type ToolSet,
 } from 'ai';
+import { STATUS_CODES } from 'node:http';
 
 import {
   type ModelCatalog,
+  MODEL_PROVIDERS,
   type ModelCheck,
+  type ModelCheckFailure,
   type ModelConnectionFailure,
   type ModelKind,
   type ModelRef,
@@ -65,9 +68,11 @@ import {
 } from './search/results.js';
 import { WEB_SEARCH_LIMITS } from '../../shared/web-search.js';
 import type { ModelUsageRecorder } from '../core/reports/model-usage.js';
+import { CheckFailedError } from './check-failure.js';
 import { modelProviderOf } from './provider-registry.js';
 import {
   embeddingModel,
+  httpStatusText,
   languageModel,
   RERANK_METADATA_KEY,
   rerankingModel,
@@ -309,11 +314,13 @@ export type CheckResult = ModelCheck & { readonly code?: ModelErrorCode };
 export const answered = ({
   ok,
   message,
+  failure,
   looksLike,
   reason,
 }: CheckResult): ModelCheck => ({
   ok,
   message,
+  ...(failure === undefined ? {} : { failure }),
   ...(looksLike === undefined ? {} : { looksLike }),
   ...(reason === undefined ? {} : { reason }),
 });
@@ -412,15 +419,66 @@ export function classify(error: unknown, signal?: AbortSignal): ModelError {
 }
 
 /**
+ * The failure of a check or a model list as this application names it; undefined when the provider said why, whose
+ * words are then shown as they are.
+ */
+export function checkFailureOf(
+  error: unknown,
+  provider: string,
+): ModelCheckFailure | undefined {
+  if (error instanceof CheckFailedError) return error.failure;
+  if (error instanceof ModelError && error.cause !== undefined)
+    return checkFailureOf(error.cause, provider);
+  if (RetryError.isInstance(error) && error.lastError !== undefined)
+    return checkFailureOf(error.lastError, provider);
+  if (LoadAPIKeyError.isInstance(error)) return { reason: 'noApiKey' };
+  if (APICallError.isInstance(error)) {
+    const status = error.statusCode;
+    if (status === undefined) return { reason: 'unreachable' };
+    // Answered, but not with what the request asks for.
+    if (status < 400) return { reason: 'badResponse' };
+    // The SDK gives the status line when the provider gave no reason.
+    return ['', STATUS_CODES[status], httpStatusText(status)].includes(
+      error.message.trim(),
+    )
+      ? { reason: 'httpStatus', status }
+      : undefined;
+  }
+  if (isRecord(error) && text(error.name) === 'TimeoutError')
+    return { reason: 'timeout' };
+  if (classify(error).code === 'network') return { reason: 'unreachable' };
+  // Another plugin's provider words its own errors; anything else here is the SDK's or this server's.
+  return MODEL_PROVIDERS.some((builtIn) => builtIn.name === provider)
+    ? { reason: 'unexpected' }
+    : undefined;
+}
+
+/** A `ModelError` this application words itself. */
+const named = (
+  code: ModelErrorCode,
+  message: string,
+  failure: ModelCheckFailure,
+): ModelError =>
+  new ModelError(code, message, {
+    cause: new CheckFailedError(message, failure),
+  });
+
+/**
  * Why a request over a connection being set up failed, as its form is told. The API key is named only when the provider
  * refused it: a 403 may as well be the region or the account, and Google answers a wrong key with a 400.
  */
-export function connectionAnswer(failure: ModelError): {
+export function connectionAnswer(
+  failure: ModelError,
+  provider: string,
+): {
   readonly ok: false;
   readonly message: string;
+  readonly failure?: ModelCheckFailure;
   readonly reason?: ModelConnectionFailure;
 } {
   const cause = failure.cause;
+  const worded = checkFailureOf(failure, provider);
+  const words = worded ? { failure: worded } : {};
   if (failure.code === 'network' && failure.status === null) {
     // Node reports every failure to connect as "fetch failed"; the code under it says which one it was.
     const under = isRecord(cause) && isRecord(cause.cause) ? cause.cause : {};
@@ -432,6 +490,7 @@ export function connectionAnswer(failure: ModelError): {
     return {
       ok: false,
       message: message.slice(0, MESSAGE_MAX),
+      ...words,
       reason: 'network',
     };
   }
@@ -442,8 +501,23 @@ export function connectionAnswer(failure: ModelError): {
   return {
     ok: false,
     message: failure.message.slice(0, MESSAGE_MAX),
+    ...words,
     ...(refused ? { reason: 'auth' as const } : {}),
   };
+}
+
+/** What a request over a connection being set up answers when it threw or ran out of time. */
+export function failedConnection(
+  error: unknown,
+  signal: AbortSignal,
+  provider: string,
+): ReturnType<typeof connectionAnswer> & { readonly code: ModelErrorCode } {
+  const failure = signal.aborted
+    ? named('network', 'The model did not answer in time.', {
+        reason: 'timeout',
+      })
+    : classify(error);
+  return { code: failure.code, ...connectionAnswer(failure, provider) };
 }
 
 /** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
@@ -644,7 +718,9 @@ export async function checkModel(
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   try {
     if (!connection.apiKey && modelProviderOf(connection.provider)?.keyRequired)
-      throw new ModelError('auth', 'The service has no API key.');
+      throw named('auth', 'The service has no API key.', {
+        reason: 'noApiKey',
+      });
     await generateText({
       model: languageModel(connection, model),
       prompt: 'Answer with one word: ok.',
@@ -653,10 +729,7 @@ export async function checkModel(
     });
     return { ok: true, message: null };
   } catch (error) {
-    const failure = signal.aborted
-      ? new ModelError('network', 'The model did not answer in time.')
-      : classify(error);
-    return { code: failure.code, ...connectionAnswer(failure) };
+    return failedConnection(error, signal, connection.provider);
   }
 }
 
@@ -677,11 +750,14 @@ export async function checkEmbedding(
     });
     const size = embeddings[0]?.length ?? 0;
     if (size === 0)
-      throw new ModelError('badResponse', 'The model answered no vector.');
+      throw named('badResponse', 'The model answered no vector.', {
+        reason: 'noVector',
+      });
     if (dimensions && size !== dimensions)
-      throw new ModelError(
+      throw named(
         'badResponse',
         `The model answered vectors of ${size} dimensions, not ${dimensions}.`,
+        { reason: 'wrongDimensions', size, dimensions },
       );
   });
 }
@@ -709,14 +785,13 @@ async function checked(
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   try {
     if (!connection.apiKey && modelProviderOf(connection.provider)?.keyRequired)
-      throw new ModelError('auth', 'The service has no API key.');
+      throw named('auth', 'The service has no API key.', {
+        reason: 'noApiKey',
+      });
     await attempt(signal);
     return { ok: true, message: null };
   } catch (error) {
-    const failure = signal.aborted
-      ? new ModelError('network', 'The model did not answer in time.')
-      : classify(error);
-    return { code: failure.code, ...connectionAnswer(failure) };
+    return failedConnection(error, signal, connection.provider);
   }
 }
 

@@ -100,7 +100,7 @@ export function VersionHistoryDrawer({
                   t('admin.designer.inFlight', { count: version.inFlight }),
               ]
                 .filter(Boolean)
-                .join(', ');
+                .join(t('center.flow.separator'));
               const canActivate =
                 access.manageFlows &&
                 (!version.current || version.state === 'pendingActivation');

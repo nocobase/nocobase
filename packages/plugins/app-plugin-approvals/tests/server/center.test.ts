@@ -1286,6 +1286,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
           'approvalFlows.documents/manage',
         ])
       : undefined;
+  const given: Record<string, readonly string[]> = {
+    'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
+    'run-view': ['approvalFlows.documents/view'],
+    'run-manage': ['approvalFlows.documents/manage'],
+    extension: [],
+  };
   const release = app.container
     .resolve(authenticationToken)
     .addCredentialResolver(async (headers) =>
@@ -1295,15 +1301,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
             id: headers.get('x-test-agent')!,
             userId: manager.id,
             scheme: 'runToken',
-            actions: async () =>
-              new Set(
-                headers.get('x-test-agent') === 'extension'
-                  ? []
-                  : [
-                      'approvalFlows.documents/view',
-                      'approvalFlows.documents/manage',
-                    ],
-              ),
+            actions: async () => new Set(given[headers.get('x-test-agent')!]),
           }
         : undefined,
     );
@@ -1320,6 +1318,16 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
+    const people = (agent: string) =>
+      testApp.request('/approvalFlows/people?q=stafftest', {
+        headers: { 'x-test-agent': agent },
+      });
+    expect(await data(await people('run-1'))).toEqual([
+      expect.objectContaining({ id: staff.id, username: 'stafftest' }),
+    ]);
+    for (const agent of ['run-view', 'run-manage'])
+      expect((await people(agent)).status).toBe(403);
   } finally {
     release();
   }
@@ -1576,36 +1584,71 @@ test('every approval center route is declared in the API document', async ({
     });
     expect(JSON.stringify(operation?.security)).not.toContain('runToken');
   }
+  expect(
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/enable']
+      ?.post,
+  ).toMatchObject({ operationId: 'approvalFlowsEnableVersion' });
+  for (const name of [
+    'ListRoles',
+    'ListNoticeTemplates',
+    'ListFunctions',
+    'ListFields',
+    'GetSettings',
+    'ListInitiators',
+  ]) {
+    const operation = paths
+      .flatMap(([, item]) => Object.values(item ?? {}))
+      .find((op) => op?.operationId === 'approvalFlows' + name);
+    expect(operation).toMatchObject({
+      'x-cli': { hidden: true, action: 'approvalFlows.flows/view' },
+    });
+  }
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
+  expect(commands).toHaveLength(15);
+  expect(
+    commands
+      .filter(({ confirm }) => confirm)
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual([
+    'approvals:delete',
+    'approvals:documents:terminate',
+    'approvals:versions:delete',
+    'approvals:versions:enable',
+  ]);
+  expect(
+    commands.find(({ id }) => id === 'approvals:versions:env:set'),
+  ).toMatchObject({ body: { file: 'file' } });
   expect(
     Object.fromEntries(commands.map((command) => [command.id, command.action])),
   ).toMatchInlineSnapshot(`
     {
-      "approval-flows:delete": "approvalFlows.flows/delete",
-      "approval-flows:deliveries:list": "approvalFlows.flows/view",
-      "approval-flows:documents:events:list": "approvalFlows.documents/view",
-      "approval-flows:documents:get": "approvalFlows.documents/view",
-      "approval-flows:documents:list": "approvalFlows.documents/view",
-      "approval-flows:documents:terminate": "approvalFlows.documents/manage",
-      "approval-flows:fields:list": "approvalFlows.flows/view",
-      "approval-flows:functions:list": "approvalFlows.flows/view",
-      "approval-flows:initiators:list": "approvalFlows.flows/view",
-      "approval-flows:list": "approvalFlows.flows/view",
-      "approval-flows:notice-templates:list": "approvalFlows.flows/view",
-      "approval-flows:overview:list": "approvalFlows.flows/view",
-      "approval-flows:people:list": "approvalFlows.flows/configure",
-      "approval-flows:roles:list": "approvalFlows.flows/view",
-      "approval-flows:settings:list": "approvalFlows.flows/view",
-      "approval-flows:settings:update": "approvalFlows.flows/manage",
-      "approval-flows:versions:activate": "approvalFlows.flows/manage",
-      "approval-flows:versions:delete": "approvalFlows.flows/delete",
-      "approval-flows:versions:env:update": "approvalFlows.flows/configure",
-      "approval-flows:versions:get": "approvalFlows.flows/view",
-      "approval-flows:versions:list": "approvalFlows.flows/view",
+      "approvals:delete": "approvalFlows.flows/delete",
+      "approvals:deliveries:list": "approvalFlows.flows/view",
+      "approvals:documents:events:list": "approvalFlows.documents/view",
+      "approvals:documents:get": "approvalFlows.documents/view",
+      "approvals:documents:list": "approvalFlows.documents/view",
+      "approvals:documents:terminate": "approvalFlows.documents/manage",
+      "approvals:get": "approvalFlows.flows/view",
+      "approvals:list": "approvalFlows.flows/view",
+      "approvals:people:list": undefined,
+      "approvals:settings:update": "approvalFlows.flows/manage",
+      "approvals:versions:delete": "approvalFlows.flows/delete",
+      "approvals:versions:enable": "approvalFlows.flows/manage",
+      "approvals:versions:env:set": "approvalFlows.flows/configure",
+      "approvals:versions:get": "approvalFlows.flows/view",
+      "approvals:versions:list": "approvalFlows.flows/view",
     }
   `);
+  expect(
+    commands.find((command) => command.id === 'approvals:people:list')
+      ?.requiresAny,
+  ).toEqual([
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
     /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,

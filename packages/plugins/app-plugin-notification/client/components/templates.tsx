@@ -161,7 +161,7 @@ export function NotificationKinds({
         !CHANNEL_FAMILIES.includes(value as (typeof CHANNEL_FAMILIES)[number]),
     ),
   ];
-  const display = useChannelTypeDisplay();
+  const display = useChannelTypeDisplay(channels);
   const query = search.trim().toLowerCase();
   const visible = items?.filter(
     (item) =>
@@ -647,7 +647,7 @@ function KindDetail({
 }): ReactElement {
   const api = useSettingsApi();
   const { t, text, language } = useNotificationText();
-  const display = useChannelTypeDisplay();
+  const display = useChannelTypeDisplay(channels);
   const canManage = useCanManageNotifications();
   const toaster = useToaster();
   const [loaded, reload] = useLoaded(() => api.kind(id), `kind:${id}`);

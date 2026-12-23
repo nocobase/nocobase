@@ -210,6 +210,8 @@ export type {
   AppClientRoutePresentation,
   AppClientRoutePresentationKind,
   AppClientRouteSidebar,
+  AppClientRouteSidebarAction,
+  AppClientRouteSidebarActionState,
   AppClientRouteSidebarContentLoader,
   AppClientRouteSidebarContentProps,
   AppClientRouteSidebarLink,

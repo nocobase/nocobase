@@ -21,10 +21,11 @@ const pagesViVN: MailPagesResource = {
     section: 'Hộp thư',
     team: {
       title: 'Hộp thư nhóm',
-      description: 'Thư đã đồng bộ của các thành viên, chỉ đọc.',
+      description: 'Thư đã đồng bộ của các thành viên, trừ thư nháp chưa gửi.',
       actions: {
         view: 'Xem',
-        process: 'Xử lý (đánh dấu đã đọc, gắn sao, lưu trữ)',
+        process:
+          'Xử lý (đánh dấu đã đọc hoặc chưa đọc, gắn sao, lưu trữ; di chuyển hoặc xóa qua API)',
       },
     },
     settings: {
@@ -55,7 +56,7 @@ const pagesViVN: MailPagesResource = {
     accounts: {
       title: 'Cài đặt thư',
       description:
-        'Kết nối hộp thư để gửi và nhận thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Hộp thư nhóm có thể đọc nhưng không thể thay đổi.',
+        'Kết nối hộp thư để gửi và nhận thư. Thành viên có quyền xem Hộp thư nhóm có thể đọc thư đã đồng bộ của bạn, trừ thư nháp chưa gửi. Thành viên có quyền xử lý còn có thể thay đổi trạng thái đã đọc và dấu sao, lưu trữ thư, cũng như di chuyển hoặc xóa thư qua API.',
       reauthorizationNotice:
         'Ủy quyền của {{addresses}} không còn được chấp nhận: sẽ không đồng bộ hay gửi thư cho đến khi bạn kết nối lại với cùng nhà cung cấp.',
       reauthorize: 'Kết nối lại',
@@ -114,7 +115,7 @@ const pagesViVN: MailPagesResource = {
       confirmArchive_one: 'Lưu trữ {{count}} thư?',
       confirmArchive_other: 'Lưu trữ {{count}} thư?',
       confirmDescription:
-        'Thao tác này thay đổi hộp thư của thành viên và nhà cung cấp thư của họ ở lần đồng bộ tiếp theo.',
+        'Thao tác này thay đổi hộp thư của thành viên. Các thay đổi được gửi ngay đến nhà cung cấp thư của họ.',
       confirmMarkRead_one: 'Đánh dấu {{count}} thư là đã đọc?',
       confirmMarkRead_other: 'Đánh dấu {{count}} thư là đã đọc?',
       download: 'Tải xuống {{name}}',
@@ -192,6 +193,18 @@ const pagesViVN: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com và Hotmail không còn chấp nhận mật khẩu qua IMAP/SMTP. Để kết nối, hãy chọn loại Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} tài khoản cần ủy quyền lại và sẽ không đồng bộ hay gửi cho đến khi thành viên kết nối lại',
@@ -463,6 +476,28 @@ const pagesViVN: MailPagesResource = {
         keepSecret: 'Không thay đổi',
         conflict:
           'Người khác đã thay đổi cấu hình trước. Cấu hình đã được tải lại; hãy lưu lại để áp dụng thay đổi của bạn.',
+        preset: 'Mẫu có sẵn',
+        presetCustom: 'Tùy chỉnh',
+        presetHints: {
+          'gmail-imap':
+            'Thành viên bật Xác minh 2 bước và kết nối bằng mật khẩu ứng dụng. Với nhóm hoặc Google Workspace, nên chọn loại Gmail (OAuth).',
+          'yahoo-mail':
+            'Thành viên kết nối bằng mật khẩu ứng dụng được tạo trong cài đặt bảo mật của tài khoản Yahoo.',
+          'icloud-mail':
+            'SMTP chỉ hoạt động trên cổng 587 với STARTTLS, đã được điền sẵn. Thành viên kết nối bằng mật khẩu dành riêng cho ứng dụng của Apple.',
+          'zoho-mail':
+            'Đây là máy chủ cho tài khoản khu vực Hoa Kỳ (.com). Với tài khoản ở EU, Ấn Độ hoặc Trung Quốc, hãy đổi hậu tố máy chủ thành .eu, .in hoặc .com.cn.',
+          fastmail:
+            'Thành viên kết nối bằng mật khẩu ứng dụng bên thứ ba được tạo trong cài đặt Fastmail.',
+          'tencent-exmail':
+            'Trước tiên thành viên bật IMAP/SMTP trong webmail, sau đó kết nối bằng mã ủy quyền hoặc mật khẩu dành riêng cho ứng dụng thư.',
+          'aliyun-qiye':
+            'Trước tiên thành viên bật IMAP/SMTP trong webmail, sau đó kết nối bằng mã ủy quyền hoặc mật khẩu dành riêng cho ứng dụng thư.',
+          'qq-mail':
+            'Trước tiên thành viên bật IMAP/SMTP trong webmail, sau đó kết nối bằng mã ủy quyền hoặc mật khẩu dành riêng cho ứng dụng thư.',
+          custom:
+            'Nhập địa chỉ máy chủ, cổng và phương thức mã hóa do dịch vụ thư cung cấp.',
+        },
         typeFixed: 'Không thể đổi loại sau khi đã thêm.',
         advanced: 'Nâng cao',
         port: 'Cổng',

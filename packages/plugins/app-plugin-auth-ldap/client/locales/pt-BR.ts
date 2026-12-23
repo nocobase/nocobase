@@ -93,7 +93,7 @@ const ptBR: AuthLdapResource = {
     test: {
       title: 'Testar a conexão',
       description:
-        'Conecta com as configurações acima e faz login com a conta de serviço. Informe um nome de usuário para também encontrar esse usuário e listar seus grupos com os conjuntos de permissões que concedem. Nenhuma senha é enviada e ninguém faz login.',
+        'Conecta com as configurações acima e usa as credenciais da conta de serviço, se houver uma configurada. Informe um nome de usuário para também encontrar esse usuário e listar seus grupos com os conjuntos de permissões que concedem. A senha desse usuário não é enviada e ninguém faz login em nome dele.',
       username: 'Nome de usuário (opcional)',
       run: 'Testar',
       running: 'Testando…',
@@ -115,7 +115,7 @@ const ptBR: AuthLdapResource = {
         skipped: 'Ignorado',
       },
       noPermission:
-        'Testar a conexão exige a permissão “Testar a conexão” do diretório LDAP, que sua função não tem.',
+        'Testar a conexão exige a permissão “Testar a conexão” do diretório LDAP, que seu papel não tem.',
       groupsTitle:
         'Os grupos do usuário e os conjuntos de permissões que concedem',
       noSets: 'nenhum conjunto de permissões',

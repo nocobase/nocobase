@@ -49,6 +49,7 @@ import { allowsDraft } from '../../../shared/definition/types.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 import { scopeValues } from '../../../shared/user-scope.js';
 import type { ApprovalUserRef } from '../../../shared/views.js';
+import type { FlowDescriber } from '../../extensions/slots.js';
 import { listenForCanvasPinch } from './canvas-pinch.js';
 import { Avatars, TypeChip, type StepType } from './node-visuals.js';
 
@@ -107,6 +108,8 @@ export interface FlowDiagramProps {
   readonly endSelectable?: boolean;
   readonly roleTitle?: (key: string) => string;
   readonly roleMembers?: (key: string) => FlowRoleMembers | undefined;
+  /** The titles of the form's fields, for people read from the form. */
+  readonly fieldTitle?: ((name: string) => string) | undefined;
   readonly decorations?: FlowDiagramDecorations;
   readonly className?: string;
 }
@@ -146,6 +149,7 @@ interface DiagramContext {
     ((nodeKey: string, branchKey: string) => void) | undefined;
   readonly roleTitle: (key: string) => string;
   readonly roleMembers: (key: string) => FlowRoleMembers | undefined;
+  readonly describers: readonly FlowDescriber[];
   readonly decorations: FlowDiagramDecorations;
   readonly mobile: boolean;
 }
@@ -161,6 +165,7 @@ export function FlowDiagram({
   endSelectable = false,
   roleTitle = asIs,
   roleMembers = () => undefined,
+  fieldTitle,
   decorations = {},
   className,
 }: FlowDiagramProps): ReactElement {
@@ -204,6 +209,7 @@ export function FlowDiagram({
     onSelectBranch,
     roleTitle,
     roleMembers,
+    describers: useFlowDescribers(fieldTitle),
     decorations,
     mobile,
   };
@@ -427,12 +433,16 @@ export function PeopleLine({
 
 function StartCard({ context }: { context: DiagramContext }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const flowDescribers = useFlowDescribers();
-  const { flow, env, text, roleTitle } = context;
+  const { flow, env, text, roleTitle, describers: flowDescribers } = context;
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
   const people = startUsers(env);
   const roleKeys = scopeValues(initiators, 'role');
   const hasUsers = initiators.some((entry) => entry.type === 'env');
+  const described = initiators.some(
+    (entry) => !['role', 'env'].includes(entry.type),
+  )
+    ? scopeSummary(t, env, 'start', roleTitle, initiators, flowDescribers)
+    : undefined;
   return (
     <Card
       context={context}
@@ -441,29 +451,22 @@ function StartCard({ context }: { context: DiagramContext }): ReactElement {
       title={text(flow.start?.name) || t('admin.flowView.diagram.applicant')}
       who={
         <>
-          <Users aria-hidden className='size-3.5 shrink-0' />
-          <span className='truncate'>
+          <Users aria-hidden className='mt-0.5 size-3.5 shrink-0 self-start' />
+          <span className='line-clamp-3 min-w-0 break-words'>
             {t('admin.flowView.diagram.initiators')}{' '}
             <b
               className='font-normal text-foreground'
-              title={roleKeys
-                .map(roleTitle)
-                .join(t('admin.flowView.people.separator'))}
+              title={
+                described ??
+                roleKeys
+                  .map(roleTitle)
+                  .join(t('admin.flowView.people.separator'))
+              }
             >
               {flow.start?.allUsers
                 ? t('admin.flowView.people.allUsers')
-                : initiators.some(
-                      (entry) => !['role', 'env'].includes(entry.type),
-                    )
-                  ? scopeSummary(
-                      t,
-                      env,
-                      'start',
-                      roleTitle,
-                      initiators,
-                      flowDescribers,
-                    )
-                  : recipientSummary(t, roleKeys, hasUsers ? people : [])}
+                : (described ??
+                  recipientSummary(t, roleKeys, hasUsers ? people : []))}
             </b>
           </span>
         </>
@@ -489,8 +492,14 @@ function NodeCard({
   node: Exclude<FlowNode, { type: 'branch' }>;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const flowDescribers = useFlowDescribers();
-  const { flow, env, text, roleTitle, roleMembers } = context;
+  const {
+    flow,
+    env,
+    text,
+    roleTitle,
+    roleMembers,
+    describers: flowDescribers,
+  } = context;
   const plugin = useApprovalSlots().nodeTypes.find(
     (item) => item.type === node.type,
   );
@@ -516,32 +525,27 @@ function NodeCard({
     const roleKeys = scopeValues(node.to, 'role');
     const hasUsers = node.to.some((entry) => entry.type === 'env');
     const hasApplicant = node.to.some((to) => to.type === 'applicant');
+    const described = node.to.some(
+      (entry) => !['role', 'env', 'applicant'].includes(entry.type),
+    )
+      ? scopeSummary(t, env, node.key, roleTitle, node.to, flowDescribers)
+      : undefined;
     who = (
       <>
-        <Users aria-hidden className='size-3.5 shrink-0' />
-        <span className='truncate'>
+        <Users aria-hidden className='mt-0.5 size-3.5 shrink-0 self-start' />
+        <span className='line-clamp-3 min-w-0 break-words'>
           {t('admin.flowView.diagram.ccTo')}{' '}
           <b
             className='font-normal text-foreground'
-            title={roleKeys.map(roleTitle).join(separator)}
+            title={described ?? roleKeys.map(roleTitle).join(separator)}
           >
-            {node.to.some(
-              (entry) => !['role', 'env', 'applicant'].includes(entry.type),
-            )
-              ? scopeSummary(
-                  t,
-                  env,
-                  node.key,
-                  roleTitle,
-                  node.to,
-                  flowDescribers,
-                )
-              : recipientSummary(
-                  t,
-                  roleKeys,
-                  hasUsers ? chosen : [],
-                  hasApplicant ? 'applicant' : undefined,
-                )}
+            {described ??
+              recipientSummary(
+                t,
+                roleKeys,
+                hasUsers ? chosen : [],
+                hasApplicant ? 'applicant' : undefined,
+              )}
           </b>
         </span>
       </>
@@ -557,31 +561,25 @@ function NodeCard({
     const entries = [node.assignee].flat();
     const assignee = entries.length === 1 ? entries[0] : { type: 'mixed' };
     const roles = scopeValues(entries, 'role');
+    const described = !['role', 'env'].includes(assignee.type)
+      ? scopeSummary(t, env, node.key, roleTitle, entries, flowDescribers)
+      : undefined;
     who = (
       <>
-        <ShieldCheck aria-hidden className='size-3.5 shrink-0' />
-        <span className='truncate'>
+        <ShieldCheck
+          aria-hidden
+          className='mt-0.5 size-3.5 shrink-0 self-start'
+        />
+        <span className='line-clamp-3 min-w-0 break-words'>
           {node.type === 'approve'
             ? t('admin.flowView.diagram.approvers')
             : t('admin.flowView.diagram.handlers')}{' '}
           <b
             className='font-normal text-foreground'
-            title={roles.map(roleTitle).join(separator)}
+            title={described ?? roles.map(roleTitle).join(separator)}
           >
-            {!['role', 'env'].includes(assignee.type)
-              ? scopeSummary(
-                  t,
-                  env,
-                  node.key,
-                  roleTitle,
-                  entries,
-                  flowDescribers,
-                )
-              : recipientSummary(
-                  t,
-                  roles,
-                  assignee.type === 'env' ? chosen : [],
-                )}
+            {described ??
+              recipientSummary(t, roles, assignee.type === 'env' ? chosen : [])}
           </b>
         </span>
       </>

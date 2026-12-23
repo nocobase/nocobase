@@ -91,7 +91,7 @@ const SOURCE_STYLES: Record<ConfigOrigin['source'], string> = {
 export function SourceBadge({
   origin,
 }: {
-  readonly origin: ConfigOrigin;
+  readonly origin: Pick<ConfigOrigin, 'source' | 'env'>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   return (

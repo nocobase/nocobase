@@ -36,7 +36,7 @@ const deDE: LocaleResource<typeof enUS> = {
     ACCOUNT_DISABLED:
       'Dieses Konto ist deaktiviert. Kontaktieren Sie Ihren Administrator.',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'Ein Dienstkonto kann sich nicht anmelden; es funktioniert nur über API-Tasten.',
+      'Ein Dienstkonto kann sich nicht anmelden; es funktioniert nur über API-Schlüssel.',
     invalidOriginWithAddress:
       'Dieser Ursprung ist nicht vertrauenswürdig. Setzen Sie app.publicOrigin in config.yml auf {{origin}}, starten Sie die Anwendung neu und versuchen Sie es erneut.',
     INVALID_ORIGIN:
@@ -112,16 +112,17 @@ const deDE: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'An',
       incomplete: 'Unvollständig',
+      disabled: 'Aus',
+      error: 'Nicht in Verwendung',
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
-      addProvider: 'Anbieter hinzufügen',
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
-      noteRedeploy:
-        'Um eine Anmeldemethode einzuschalten, ändern Sie Code oder Konfiguration und stellen neu bereit; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',
+      noteMigration:
+        'Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen eine Datenbankmigration.',
       noteUsers:
         'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
@@ -165,7 +166,7 @@ const deDE: LocaleResource<typeof enUS> = {
       providers: 'Mit {{names}} anmelden',
       noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
       noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
-      notRendered: 'aktiviert, aber deine Anmeldeseite zeigt es nicht an',
+      notRendered: 'aktiviert, aber Ihre Anmeldeseite zeigt es nicht an',
       hidden: 'nicht angezeigt',
     },
     registration: {
@@ -345,49 +346,61 @@ const deDE: LocaleResource<typeof enUS> = {
       '(die OIDC-Discovery-URL, die {{name}} veröffentlicht und die auf /.well-known/openid-configuration endet)',
     sso: {
       intro:
-        'Aktiviere Single Sign-on mit {{name}} in dieser NocoBase-Anwendung (Better Auth genericOAuth, OIDC).',
-      add: 'Füge in server/config/auth.ts genericOAuth aus better-auth/plugins zu den plugins hinzu und behalte die bereits vorhandenen Plugins bei, mit providerId {{id}} und discoveryUrl {{discovery}}. Lies clientId und clientSecret aus den Umgebungsvariablen {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET; schreibe sie niemals in den Code. Der Browser braucht kein Client-Plugin: Anmeldung und Verknüpfung laufen über signIn.social und linkSocial.',
+        'Aktiviere Single Sign-on mit {{name}} in dieser NocoBase-Anwendung (auth.authenticators, type: oidc).',
+      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: oidc und discoveryUrl {{discovery}} hinzu und behalte die vorhandenen Einträge bei.',
     },
     application:
       'Die Anwendung heißt {{appName}} und ist unter {{origin}} erreichbar.',
     oauth: {
       intro:
-        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung. {{name}} gehört nicht zu den integrierten Social-Anbietern von Better Auth; binde es daher über das generische OAuth-Plugin (genericOAuth, OAuth 2.0 oder OIDC) an, nicht über socialProviders, das nur die integrierten IDs akzeptiert.',
-      add: 'Füge in server/config/auth.ts genericOAuth aus better-auth/plugins zu den plugins hinzu und behalte die bereits vorhandenen Plugins bei, mit providerId {{id}}. Veröffentlicht {{name}} OIDC-Discovery, setze deren discoveryUrl und kein accountSubject: Better Auth übernimmt die Konto-ID aus dem sub-Claim. Andernfalls setze authorizationUrl, tokenUrl und userInfoUrl gemäß der Dokumentation von {{name}}: Better Auth liest dann die Konto-ID aus dem Feld id der Benutzerinfo, und nur wenn {{name}} seine stabile Konto-ID anders nennt, etwa user_id, füge accountSubject hinzu, das dieses Feld liest, zum Beispiel ({ profile }) => String(profile.user_id). Verwende mapProfileToUser nur für Profildaten wie E-Mail, Name und Bild. Lies clientId und clientSecret aus den Umgebungsvariablen {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET; schreibe sie niemals in den Code. Der Browser braucht kein Client-Plugin: Anmeldung und Verknüpfung laufen über signIn.social und linkSocial.',
+        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung. type: social unterstützt {{name}} nicht; binde es daher unter auth.authenticators mit type: oidc an, das auch die Endpunkte eines OAuth-2.0-Anbieters annimmt.',
+      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: oidc hinzu und behalte die vorhandenen Einträge bei. Veröffentlicht {{name}} OIDC-Discovery, setze deren discoveryUrl. Andernfalls setze authorizationUrl, tokenUrl und userInfoUrl gemäß der Dokumentation von {{name}}; die Benutzerinfo muss dann die Konto-ID als sub oder id sowie eine E-Mail-Adresse liefern. Arbeitet {{name}} anders, registriere dafür einen eigenen Authentifikatortyp, wie es „Provide a type from the application“ in der authenticators-Referenz des Skills beschreibt.',
     },
     social: {
       intro:
-        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung (Better Auth socialProviders.{{id}}).',
-      add: 'Füge in server/config/auth.ts {{id}} zu socialProviders hinzu. Lies clientId und clientSecret aus den Umgebungsvariablen {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET; schreibe sie niemals in den Code.',
+        'Aktiviere die Anmeldung mit {{name}} in dieser NocoBase-Anwendung (auth.authenticators, type: social).',
+      add: 'Füge in server/config/auth.ts unter authenticators {{id}} mit type: social und provider: {{id}} hinzu und behalte die vorhandenen Einträge bei.',
     },
+    custom: {
+      intro:
+        'Aktiviere Single Sign-on mit {{name}} in dieser NocoBase-Anwendung. Die Anmeldung von {{name}} folgt nicht dem OIDC-Standard, daher lässt sie sich nicht mit type: oidc anbinden: Registriere dafür einen eigenen Authentifikatortyp und konfiguriere ihn unter auth.authenticators.',
+      add: 'Registriere, wie es „Provide a type from the application“ in der authenticators-Referenz des Skills beschreibt, den Typ {{type}} über authenticatorTypesToken in server/providers/{{id}}-sign-in.ts und füge diesen Provider in server/providers/index.ts hinzu. Füge dann in server/config/auth.ts unter authenticators {{id}} mit diesem Typ hinzu und behalte die vorhandenen Einträge bei.',
+      feishu:
+        'Die Client-ID ist die App ID der Feishu-App, das Client-Secret das App Secret; Konten werden über union_id erkannt. Um E-Mail-Adressen zu erhalten, aktiviere in der Feishu-App die Berechtigung contact:user.email:readonly und fordere sie in scopes an.',
+      dingtalk:
+        'Client-ID und Client-Secret sind die der DingTalk-App, die die Berechtigung Contact.User.Read braucht; Konten werden über unionId erkannt. Um nur die eigene Organisation zuzulassen, fordere die Scopes openid und corpid an und lehne Tokens mit einer anderen corpId ab.',
+      wecom:
+        'Die Client-ID ist die CorpID des Unternehmens, das Client-Secret das Secret der App und agentId ihre AgentId; Konten werden über userid erkannt. Trage in der WeCom-Verwaltungskonsole die Domain von {{origin}} als Callback-Domain der App für die Web-Anmeldung ein und füge die ausgehende IP-Adresse des Servers den vertrauenswürdigen IPs hinzu.',
+    },
+    credentials:
+      'Ordne clientId und clientSecret in env den Umgebungsvariablen {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET zu; schreibe sie niemals in den Code.',
     firstSignIn: {
       create:
-        'Erste Anmeldung: ein Konto automatisch erstellen, mit denselben Rollen wie bei der Selbstregistrierung (disableSignUp: false).',
+        'Erste Anmeldung: ein Konto automatisch erstellen, mit denselben Rollen wie bei der Selbstregistrierung (signUp: create).',
       existing:
-        'Erste Anmeldung: nur bestehende Konten (disableSignUp: true). Personen werden zuerst unter „Benutzer“ eingeladen und verknüpfen {{name}} unter „Konto und Sicherheit“, bevor sie sich damit anmelden.',
+        'Erste Anmeldung: nur bestehende Konten (signUp: existing). Personen werden zuerst unter „Benutzer“ eingeladen und verknüpfen {{name}} unter „Konto und Sicherheit“, bevor sie sich damit anmelden.',
     },
     matching:
-      'Ordne Konten über die Identität des Anbieters (issuer + subject) zu und führe sie niemals per E-Mail mit einem bestehenden Benutzer zusammen: setze account.accountLinking.disableImplicitLinking: true.',
+      'authenticators ordnen Konten über die Identität des Anbieters zu und führen sie niemals per E-Mail mit einem bestehenden Benutzer zusammen; lass account.accountLinking daher unverändert.',
     callback:
       'Die Callback-URL ist {{callback}}. Stelle sicher, dass app.publicOrigin {{origin}} ist.',
     checkProvider:
-      'Prüfe, dass die Anmeldeseite „Mit {{name}} anmelden“ zeigt (nenne den Anbieter auch in authentication({ signInButtons })) und dass „Konto und Sicherheit“ {{name}} verknüpfen und trennen kann.',
+      'Prüfe, dass die Anmeldeseite „Mit {{name}} anmelden“ zeigt und dass „Konto und Sicherheit“ {{name}} verknüpfen und trennen kann. Beide Seiten listen authenticators selbst auf, client/plugins.ts bleibt also unverändert; nur eine Anmeldeseite, die useAuthenticatorSignInButtons() noch nicht aufruft, muss es ergänzen.',
     testsProvider:
       'Füge einen Test für den Anmeldeablauf hinzu und führe lint, typecheck, test und build aus. Eine Datenbankmigration ist nicht nötig.',
     configIntro: 'Konfiguration als Ausgangspunkt:',
     config: {
-      noImplicitLinking:
-        'Nie eine Anmeldung per E-Mail mit einem bestehenden Benutzer verknüpfen',
-      chooseOne: 'Verwende eine der beiden Varianten.',
-      discovery:
-        'A. Der Anbieter veröffentlicht OIDC-Discovery: Better Auth übernimmt die Konto-ID aus dem sub-Claim; accountSubject nicht setzen.',
-      plainOauth:
-        'B. Reines OAuth 2.0: Better Auth liest die Konto-ID aus dem Feld id der Benutzerinformationen.',
-      accountSubject:
-        'Nur wenn der Anbieter seine stabile Konto-ID anders benennt, etwa user_id:',
-      profileOnly: 'Nur Profildaten: Die Konto-ID stammt nie von hier.',
-      noClientPlugin:
-        'Der Browser braucht kein Client-Plugin: Anmeldung und Verknüpfung laufen über signIn.social und linkSocial.',
+      merge:
+        'in das vorhandene defineAuthConfig() einfügen und vorhandene Einträge beibehalten',
+      discovery: 'A. Der Anbieter veröffentlicht OIDC-Discovery.',
+      endpoints:
+        'B. Reines OAuth 2.0: Verwende stattdessen diesen Eintrag. Die Benutzerinfo muss sub oder id sowie email liefern.',
+      placeholderEmail:
+        'Better Auth verlangt eine E-Mail-Adresse; an Adressen mit der Endung .invalid wird nie etwas gesendet.',
+      authCode:
+        'DingTalk gibt den Code als authCode zurück; Better Auth liest code.',
+      corpToken:
+        'Gib niemals das Zugriffstoken des Unternehmens zurück: Better Auth würde es als das dieser Person speichern.',
     },
     doneProvider:
       'Sag mir danach, welche Dateien du geändert hast und welche Umgebungsvariablen die Bereitstellung setzen muss.',
@@ -431,7 +444,7 @@ const deDE: LocaleResource<typeof enUS> = {
     other: 'Andere',
     id: 'Kennung',
     idLocked:
-      'Die eigene ID von Better Auth für {{name}}, die socialProviders verlangt. Wählen Sie für einen anderen Anbieter „Andere“.',
+      'Die ID von {{name}}, die Teil der Callback-URL ist. Wählen Sie für einen anderen Anbieter „Andere“.',
     idHint:
       'Teil der Callback-URL. Ändern Sie sie nach der Bereitstellung nicht, sonst funktionieren verknüpfte Konten nicht mehr.',
     createApp: '1. Anwendung bei {{name}} erstellen',
@@ -455,6 +468,74 @@ const deDE: LocaleResource<typeof enUS> = {
     deployDescription:
       'Setzen Sie {{prefix}}_CLIENT_ID und {{prefix}}_CLIENT_SECRET in der Bereitstellung und stellen Sie erneut bereit. Unter „Anmeldemethoden“ zeigt die Zeile „An“, und die Anmeldeseite zeigt „Mit {{name}} anmelden“.',
     back: 'Zurück',
+  },
+  authenticatorUi: {
+    listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
+    loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
+    edit: 'Bearbeiten',
+    editNamed: '{{name}} bearbeiten',
+    view: 'Ansehen',
+    viewNamed: '{{name}} ansehen',
+    close: 'Schließen',
+    copy: '{{name}} kopieren',
+    copied: 'Kopiert',
+    copyFailed:
+      'Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn selbst.',
+    columns: {
+      name: 'Name',
+      type: 'Typ',
+    },
+    signIn: {
+      failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
+      notLinked:
+        'Dieses Konto ist noch mit keinem Benutzer verknüpft. Melden Sie sich anders an und verknüpfen Sie es unter „Konto und Sicherheit“.',
+      signUpDisabled:
+        'Zu diesem Konto gehört kein Benutzer. Bitten Sie einen Administrator um Zugang.',
+      cancelled: 'Die Anmeldung wurde abgebrochen.',
+    },
+    form: {
+      addTitle: 'Anmeldemethode hinzufügen',
+      editTitle: '{{name}} bearbeiten',
+      addDescription:
+        'Sie wird nach dem Speichern sofort verwendet, ohne Neustart.',
+      nameHint:
+        'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Später nicht mehr änderbar.',
+      enabled: 'Eingeschaltet',
+      usernameHint:
+        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
+      callbackUrl: 'Callback-URL',
+      callbackHint: 'Registrieren Sie diese Adresse beim Identitätsanbieter.',
+      locked:
+        'Wird durch die Bereitstellung festgelegt und kann hier nicht geändert werden.',
+      onePerLine: 'Ein Eintrag pro Zeile.',
+      choose: 'Auswählen',
+      keepSecret: 'Gespeichert. Leer lassen, um den Wert zu behalten.',
+      test: 'Verbindung testen',
+      testPassed: 'Die Verbindung funktioniert.',
+      testFailed:
+        'Die Verbindung konnte nicht getestet werden. Bitte versuchen Sie es erneut.',
+      saved: '{{name}} wurde gespeichert',
+      saveFailed:
+        'Die Anmeldemethode konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      errors: {
+        required: 'Füllen Sie dieses Feld aus.',
+        name: 'Höchstens 32 Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.',
+        nameTaken: 'Dieser Name ist bereits vergeben.',
+      },
+    },
+    restore: {
+      title: '{{name}} wiederherstellen?',
+      description:
+        'Die hier gespeicherten Einstellungen werden entfernt, und die der Bereitstellung gelten wieder.',
+      action: 'Bereitgestellte Einstellungen wiederherstellen',
+      done: '{{name}} wurde wiederhergestellt',
+    },
+    identityChange: {
+      title: 'Erkennung der Konten ändern?',
+      description:
+        'Mit {{name}} verknüpfte Konten: {{total}}. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
+      action: 'Trotzdem ändern',
+    },
   },
   account: {
     title: 'Konto und Sicherheit',

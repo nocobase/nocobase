@@ -4,7 +4,14 @@ import type {
   MailSettingsProviderType,
   MailUpdateSettingsProviderInput,
 } from '../../mail-client.js';
-import { mailProviderName } from '../../lib/mail-provider-label.js';
+import {
+  mailProviderName,
+  type MailTranslate,
+} from '../../lib/mail-provider-label.js';
+import {
+  MAIL_PROVIDER_PRESETS,
+  type MailProviderPresetServer,
+} from '../../../shared/provider-presets.js';
 import type { MailSettingsProvider } from './model.js';
 
 export interface ProviderServerValues {
@@ -16,6 +23,8 @@ export interface ProviderServerValues {
 /** What the Provider form holds, as typed; only the fields of the chosen type are shown, checked and sent. */
 export interface ProviderFormValues {
   readonly type: string;
+  /** The preset a new IMAP/SMTP Provider starts from, or `custom`. */
+  readonly preset: string;
   /** What people see it as. */
   readonly title: string;
   readonly clientId: string;
@@ -32,6 +41,9 @@ export interface ProviderFormValues {
   readonly sentFolder: string;
   readonly verify: boolean;
 }
+
+/** The choice of filling in the servers oneself. */
+export const CUSTOM_PRESET = 'custom';
 
 /** The longest name the server accepts. */
 export const PROVIDER_TITLE_MAX_LENGTH = 64;
@@ -60,6 +72,7 @@ export function providerFormValues(
   types: readonly MailSettingsProviderType[],
   /** What a new Provider of a type is first called. */
   newTitle: (type: MailSettingsProviderType) => string,
+  t: MailTranslate,
 ): ProviderFormValues {
   const settings = provider?.settings;
   const type = provider?.type ?? types[0]?.type ?? 'imap-smtp';
@@ -75,8 +88,9 @@ export function providerFormValues(
     value === undefined ? '' : String(value);
   return {
     type,
+    preset: CUSTOM_PRESET,
     title: provider
-      ? mailProviderName(provider)
+      ? mailProviderName(provider, t)
       : types[0]
         ? newTitle(types[0])
         : '',
@@ -159,6 +173,54 @@ export function providerFormErrors(
   return errors;
 }
 
+type PresetFields = Pick<
+  ProviderFormValues,
+  'imap' | 'smtp' | 'sentCopyMode' | 'sentFolder'
+>;
+
+/** What a preset fills in; `custom` leaves the servers empty. */
+function presetFields(key: string): PresetFields {
+  const config = MAIL_PROVIDER_PRESETS.find(
+    (preset) => preset.key === key,
+  )?.config;
+  const server = (
+    value: MailProviderPresetServer | undefined,
+    defaultPort: string,
+  ): ProviderServerValues => ({
+    host: value?.host ?? '',
+    port: value ? String(value.port) : defaultPort,
+    security: value?.secure === false ? 'starttls' : 'tls',
+  });
+  return {
+    imap: server(config?.imap, '993'),
+    smtp: server(config?.smtp, '465'),
+    sentCopyMode: config?.sentCopyMode ?? 'server',
+    sentFolder: '',
+  };
+}
+
+/** The fields choosing a preset changes. Custom clears what a preset filled in, but keeps what was typed over it. */
+export function choosePreset(
+  values: ProviderFormValues,
+  preset: string,
+): Partial<ProviderFormValues> {
+  const filled = presetFields(values.preset);
+  const edited = (Object.keys(filled) as (keyof PresetFields)[]).some(
+    (key) => JSON.stringify(values[key]) !== JSON.stringify(filled[key]),
+  );
+  return preset === CUSTOM_PRESET && edited
+    ? { preset }
+    : { preset, ...presetFields(preset) };
+}
+
+/** A preset's key, numbered when another Provider has it as its key or its name: `qq-mail`, then `qq-mail-2`. */
+function presetProviderName(preset: string, taken: readonly string[]): string {
+  let name = preset;
+  for (let index = 2; isNameTaken(name, taken); index += 1)
+    name = `${preset}-${index}`;
+  return name;
+}
+
 /** A whole number within the bounds, or `undefined` for anything else typed. */
 export function wholeNumber(
   value: string,
@@ -194,6 +256,15 @@ export function keepsEmptied(
 export function createProviderInput(
   values: ProviderFormValues,
   revision: string,
+  {
+    taken,
+    presetTitle,
+  }: {
+    /** The configuration keys and names of every Provider. */
+    readonly taken: readonly string[];
+    /** A preset's name in the current language. */
+    readonly presetTitle: (preset: string) => string;
+  },
 ): MailCreateSettingsProviderInput {
   const title = values.title.trim();
   switch (values.type) {
@@ -213,8 +284,21 @@ export function createProviderInput(
         clientSecret: values.clientSecret.trim(),
         ...microsoftFields(values),
       };
-    default:
-      return { revision, title, type: 'imap-smtp', ...imapSmtpFields(values) };
+    default: {
+      const fields = { type: 'imap-smtp', ...imapSmtpFields(values) } as const;
+      if (values.preset === CUSTOM_PRESET)
+        return { revision, title, ...fields };
+      const name = presetProviderName(values.preset, taken);
+      return {
+        revision,
+        name,
+        // Left out, the preset's name follows each person's language.
+        ...(name === values.preset && title === presetTitle(values.preset)
+          ? {}
+          : { title }),
+        ...fields,
+      };
+    }
   }
 }
 

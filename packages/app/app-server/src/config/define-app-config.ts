@@ -94,6 +94,8 @@ export interface AppConfigRules extends ConfigRules {
   readonly fields?: Readonly<Record<string, AppConfigField>>;
   readonly validators: readonly ConfigValidator<never>[];
   readonly variantConflicts: readonly string[];
+  /** Groups of named entries a plugin adds a variant to, while the section does not declare the group. */
+  readonly missingVariantGroups?: readonly string[];
   readonly public: readonly string[];
   readonly env?: Readonly<Record<string, EnvironmentMapping>>;
 }
@@ -136,7 +138,10 @@ export type AppConfigRuleInput = Pick<
   AppConfigRules,
   'validators' | 'public' | 'env' | 'fields'
 > &
-  Partial<ConfigRules & Pick<AppConfigRules, 'variantConflicts'>>;
+  Partial<
+    ConfigRules &
+      Pick<AppConfigRules, 'variantConflicts' | 'missingVariantGroups'>
+  >;
 
 export interface AppConfigFactory<T extends object = object> {
   (runtime: AppRuntimeContext): T;
@@ -214,6 +219,9 @@ export function normalizeAppConfigRules(
     }),
     variants: Object.freeze({ ...input?.variants }),
     variantConflicts: Object.freeze(union(input?.variantConflicts)),
+    ...(input?.missingVariantGroups?.length && {
+      missingVariantGroups: Object.freeze(union(input.missingVariantGroups)),
+    }),
   });
 }
 
@@ -292,6 +300,10 @@ export function mergeAppConfigRules(
     variants,
     ...(Object.keys(dynamicEntries).length ? { dynamicEntries } : {}),
     variantConflicts: conflicts,
+    missingVariantGroups: union(
+      existing.missingVariantGroups,
+      incoming.missingVariantGroups,
+    ),
   });
 }
 

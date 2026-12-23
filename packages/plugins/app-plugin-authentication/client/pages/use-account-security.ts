@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthentication } from '../auth-provider.js';
+import type { AuthenticatedUser } from '../authenticators.js';
 import type { AuthClient } from '../auth-client.js';
 
 export interface DeviceSession {
@@ -119,13 +120,7 @@ interface AccountSecurityState {
   client: AuthClient;
   sessions: ListQuery<DeviceSession>;
   accounts: ListQuery<LinkedAccount>;
-  user:
-    | {
-        readonly email?: string;
-        readonly username?: string | null;
-        readonly name?: string;
-      }
-    | undefined;
+  user: AuthenticatedUser | undefined;
   currentToken: string | undefined;
   /** This device's session was replaced and has not been read since: which device is this one is not settled yet. */
   syncing: boolean;
@@ -163,13 +158,7 @@ export function useAccountSecurity(): AccountSecurityState {
     client,
     personId,
   );
-  const user = session?.user as
-    | {
-        readonly email?: string;
-        readonly username?: string | null;
-        readonly name?: string;
-      }
-    | undefined;
+  const user = session?.user;
   // Changing the password with "Sign out of other devices" replaces this device's session. Until the provider has read
   // the new one, the token the change answered identifies this device; the provider keeps it, so it survives leaving
   // and coming back to this page.

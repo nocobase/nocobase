@@ -1,6 +1,10 @@
-import type { BetterAuthClientPlugin, User } from 'better-auth';
+import type { BetterAuthClientPlugin } from 'better-auth';
 import type { ComponentType } from 'react';
 
+import type {
+  ActiveAuthenticatorView,
+  SignInEntryView,
+} from '../shared/authenticators.js';
 import type { SignInMethodText } from '../shared/settings.js';
 import type { AuthClient } from './auth-client.js';
 
@@ -17,13 +21,17 @@ export type LazyComponentLoader<P = object> = () => Promise<{
   readonly default: ComponentType<P>;
 }>;
 
-/** An authenticator as the sign-in page and the account pages know it. Never holds a secret. */
-export interface AuthenticatorReference {
-  /** The entry's name in `auth.authenticators`. */
-  readonly name: string;
-  readonly type: string;
-  readonly label?: SignInMethodText;
-  readonly options?: Readonly<Record<string, unknown>>;
+/**
+ * An authenticator as the sign-in page knows it, from `GET /api/authentication/signIn`: its name in
+ * `auth.authenticators`, its type and its label in the person's language. Never holds a secret.
+ */
+export type AuthenticatorReference = SignInEntryView;
+
+/** One of the person's accounts, as Better Auth's `listAccounts` returns it. */
+export interface AuthenticatorAccount {
+  readonly id: string;
+  readonly providerId: string;
+  readonly accountId: string;
 }
 
 export interface AuthenticatorSignInFormProps {
@@ -41,19 +49,29 @@ export interface AuthenticatorButtonContext {
 
 /** Signs a person in without a click inside the identity provider's own app. */
 export interface AuthenticatorInAppAdapter {
-  /** Whether the page runs inside that app. Runs on every sign-in page, so it must stay cheap. */
+  /**
+   * Whether the page runs inside that app. Asked on the sign-in page, and only while the server has `inApp.enabled` for
+   * the authenticator; it must stay cheap.
+   */
   readonly match: () => boolean;
   readonly signIn: (context: AuthenticatorButtonContext) => Promise<void>;
 }
 
 export interface AccountSecurityPanelProps {
-  readonly authenticator: AuthenticatorReference;
+  readonly authenticator: ActiveAuthenticatorView;
   readonly client: AuthClient;
-  readonly user: User;
+  /** The signed-in person, with the fields the application's Better Auth plugins add. */
+  readonly user: AuthenticatedUser;
+  /** The person's accounts; `undefined` until they are read. */
+  readonly accounts?: readonly AuthenticatorAccount[];
 }
 
+export type AuthenticatedUser = AuthClient['$Infer']['Session']['user'];
+
 export interface AuthenticatorSettingsFormProps {
+  /** The authenticator's name; empty while a new one has none yet. */
   readonly name: string;
+  /** The settings without `type` and `enabled`. A secret is empty; leaving it empty keeps the saved one. */
   readonly value: Readonly<Record<string, unknown>>;
   readonly disabled?: boolean;
   readonly onChange: (value: Readonly<Record<string, unknown>>) => void;

@@ -213,7 +213,7 @@ function OptionSelect({
       }
     >
       <SelectTrigger
-        className={className ?? 'w-full sm:w-44'}
+        className={className ?? 'w-full sm:w-fit sm:max-w-64 sm:min-w-44'}
         aria-label={label}
       >
         <SelectValue />
@@ -492,7 +492,7 @@ function Toolbar({
           }}
         >
           <SelectTrigger
-            className='min-w-0 flex-1 sm:w-44 sm:flex-none'
+            className='min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-44 sm:flex-none'
             aria-label={t('usage.groupBy')}
           >
             <SelectValue />
@@ -887,7 +887,7 @@ function KeyFigures({
               {figure.value}
             </span>
             {figure.note ? (
-              <span className='truncate text-xs text-muted-foreground'>
+              <span className='text-xs text-muted-foreground'>
                 {figure.note}
               </span>
             ) : null}

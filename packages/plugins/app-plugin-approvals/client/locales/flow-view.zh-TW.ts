@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: '流程圖',
     zoom: '縮放',
@@ -11,7 +13,7 @@ const flowView: (typeof admin)['flowView'] = {
     applicant: '申請人',
     initiators: '可發起人：',
     ccTo: '副本給',
-    approvers: '審批人',
+    approvers: '簽核人',
     handlers: '辦理人',
     end: '結束',
     emptyBranch: '此分支無需處理',
@@ -21,7 +23,7 @@ const flowView: (typeof admin)['flowView'] = {
   },
   nodeTypes: {
     start: '發起',
-    approve: '審批',
+    approve: '簽核',
     handle: '辦理',
     branch: '條件',
     cc: '副本',
@@ -37,14 +39,15 @@ const flowView: (typeof admin)['flowView'] = {
     role: '角色「{{role}}」',
     specific: '指定：{{names}}',
     applicant: '申請人',
-    andMore_one: '{{names}} 等 {{count}} 人',
-    andMore_other: '{{names}} 等 {{count}} 人',
+    subject: '發起人',
+    andMore_one: '{{names}}及另外 {{count}} 人',
+    andMore_other: '{{names}}及另外 {{count}} 人',
     separator: '、',
   },
   modes: {
-    any: '或簽',
-    all: '會簽',
-    seq: '依序審批',
+    any: '任一人',
+    all: '所有人',
+    seq: '依序全員同意',
   },
   tags: {
     draft: '可存草稿',
@@ -53,9 +56,9 @@ const flowView: (typeof admin)['flowView'] = {
   details: {
     branches: '分支',
     condition: '條件',
-    steps_one: '{{count}} 個節點',
-    steps_other: '{{count}} 個節點',
-    noSteps: '無節點',
+    steps_one: '{{count}} 個關卡',
+    steps_other: '{{count}} 個關卡',
+    noSteps: '無關卡',
   },
   fields: {
     empty: '此版本沒有表單欄位。',
@@ -64,26 +67,26 @@ const flowView: (typeof admin)['flowView'] = {
     title: '通知',
     description: '在什麼情況下通知誰，以及應用程式已設定時透過哪些管道傳送。',
     event: '事件',
-    recipients: '收件人',
+    recipients: '收件者',
     channels: '管道',
     customized:
-      '此版本在 notifications.json 或節點上設定了自己的管道，安裝審批專業版後生效；在此之前使用下列管道。',
+      '此版本在 notifications.json 或關卡上設定了自己的管道，安裝簽核專業版後生效；在此之前使用下列管道。',
     events: {
-      todo: '有待辦',
+      todo: '有待處理的任務',
       cc: '收到副本',
-      approved: '已通過',
-      rejected: '已拒絕',
+      approved: '已核准',
+      rejected: '已駁回',
       returned: '已退回',
     },
     eventRecipients: {
-      todo: '節點的處理人',
-      cc: '收到副本的人',
+      todo: '此關卡的處理人',
+      cc: '副本收件者',
       approved: '申請人',
       rejected: '申請人',
       returned: '申請人',
     },
     channelNames: {
-      'in-app': '站內訊息',
+      'in-app': '站內通知',
       email: '電子郵件',
       'web-push': '瀏覽器推播',
     },
