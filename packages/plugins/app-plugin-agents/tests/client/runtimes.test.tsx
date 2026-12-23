@@ -747,6 +747,15 @@ describe('runtimes page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the add action in the header while there is no runtime', async () => {
+    api.routes['settings/agents/runners'] = () => [];
+    renderPage(<RuntimesPage />);
+    expect(await screen.findByText('runtimes.emptyTitle')).toBeInTheDocument();
+    const adds = screen.getAllByRole('button', { name: 'runtimes.add' });
+    expect(adds).toHaveLength(1);
+    expect(adds[0]!.closest('[data-slot="empty"]')).toBeNull();
+  });
+
   it('lists each runtime as one overview row, without switches', async () => {
     renderPage(<RuntimesPage />);
     const row = await screen.findByTestId('runner-r1');
