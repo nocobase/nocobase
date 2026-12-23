@@ -33,6 +33,7 @@ import {
   actionLabel,
   buttons as actionRegistry,
 } from '../../action-buttons.js';
+import { BottomBar } from '#components/bottom-bar';
 import { ActionDialog, ExtensionDialog } from '#components/action-dialog';
 import { ButtonLink } from '#components/button-link';
 import { ApprovalForm } from '#components/approval-form';
@@ -1530,10 +1531,7 @@ function MobileBar({
     ...tucked,
   ];
   return (
-    <div
-      className='fixed inset-x-0 bottom-0 z-20 border-t bg-background p-3'
-      data-slot='approval-action-bar'
-    >
+    <BottomBar data-slot='approval-action-bar'>
       <DisabledReasons buttons={buttons} />
       <div className='flex items-center justify-end gap-2'>
         {rest.length ? (
@@ -1566,7 +1564,7 @@ function MobileBar({
           onRun={onRun}
         />
       </div>
-    </div>
+    </BottomBar>
   );
 }
 

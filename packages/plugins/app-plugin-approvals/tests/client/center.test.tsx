@@ -2314,6 +2314,12 @@ describe('on a phone', () => {
         .getAllByRole('button')
         .map((button) => button.textContent);
       expect(visible).toEqual(['More', 'Approve']);
+      // The application's toasts keep above the bar.
+      expect(
+        document_().documentElement.style.getPropertyValue(
+          '--app-bottom-bar-height',
+        ),
+      ).not.toBe('');
       fireEvent.click(
         within(bar as HTMLElement).getByRole('button', { name: 'More' }),
       );
