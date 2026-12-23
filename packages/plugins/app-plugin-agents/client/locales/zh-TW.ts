@@ -201,7 +201,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       agent: 'Agent',
       goodAt: '擅長',
       where: '它執行的地方',
-      effort: '推理努力',
+      effort: '推理強度',
       state: '狀態',
       chatRoles: '誰可以對話',
     },
