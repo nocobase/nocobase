@@ -621,6 +621,32 @@ test("fills {{applicant.nickname}} in a title with the applicant's shown name", 
   ).toHaveLength(2);
 });
 
+test('titles an approval without a title template with its name and number only', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+  });
+  for (const submit of [true, false]) {
+    const { id } = await data<{ id: string }>(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          requestId: requestId(),
+          submit,
+          values: { reason: 'Holiday' },
+        }),
+      ),
+      201,
+    );
+    expect(
+      await data(await get(staff.session, `/approvalFlows/documents/${id}`)),
+    ).toMatchObject({ title: `Leave #${id}` });
+  }
+});
+
 test('ui.document.submit data.document: existing drafts can be saved and submitted after a field is removed', async ({
   app,
   testApp,
