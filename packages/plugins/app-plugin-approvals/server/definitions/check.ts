@@ -660,7 +660,12 @@ function checkFlow(
 
   // 6: at least one approve or handle node.
   if (
-    !nodes.some(({ node }) => node.type === 'approve' || node.type === 'handle')
+    !nodes.some(
+      ({ node }) =>
+        node.type === 'approve' ||
+        node.type === 'handle' ||
+        context.extensions?.some((e) => e.runtime.nodeTypes.has(node.type)),
+    )
   )
     problems.add(
       'error',

@@ -61,6 +61,11 @@ export function definitionSchemas(context: ApprovalCheckContext): {
       if (action.fields) fields.push(action.fields);
   }
   const options: FlowSchemaOptions = {
+    nodes: Object.fromEntries(
+      (context.extensions ?? []).flatMap(({ runtime }) =>
+        Array.from(runtime.nodeTypes, ([key, v]) => [key, v.schema]),
+      ),
+    ),
     policies: Object.fromEntries(policies),
     people: [...people],
     empty: [...empty],

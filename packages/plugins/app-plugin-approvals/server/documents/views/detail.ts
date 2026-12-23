@@ -154,30 +154,39 @@ export async function documentDetail(
       );
 
   if (run && model) {
-    nodes = nodeRuns.map((nodeRun) => {
-      const tasks = runTasks.filter(
-        (task) => String(task.nodeRunId) === String(nodeRun.id),
-      );
-      return {
-        ...ctx.options.engine.completion(
-          model.places.get(nodeRun.nodeKey)?.node,
-          tasks,
-        ),
-        key: nodeRun.nodeKey,
-        name: nodeName(model, nodeRun.nodeKey, viewer.locale),
-        type: nodeRun.nodeType,
-        status:
-          nodeRun.status === 'active'
-            ? 'active'
-            : nodeRun.status === 'completed'
-              ? 'done'
-              : // Cancelled: the run ended while this step was in progress; it was not skipped.
-                'stopped',
-        tasks: tasks.map((task) =>
-          taskView(ctx, model, task, refs, viewer.locale),
-        ),
-      };
-    });
+    nodes = await Promise.all(
+      nodeRuns.map(async (nodeRun): Promise<ApprovalNodeView> => {
+        const custom =
+          model.places.get(nodeRun.nodeKey)?.node.type === 'plugin';
+        const plugin = ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
+        const tasks = runTasks.filter(
+          (task) => String(task.nodeRunId) === String(nodeRun.id),
+        );
+        return {
+          ...ctx.options.engine.completion(
+            model.places.get(nodeRun.nodeKey)?.node,
+            tasks,
+          ),
+          key: nodeRun.nodeKey,
+          name: nodeName(model, nodeRun.nodeKey, viewer.locale),
+          type: nodeRun.nodeType,
+          ...(custom && !plugin ? { unavailable: true } : {}),
+          ...(plugin?.view
+            ? { pluginView: await plugin.view(nodeRun, viewer) }
+            : {}),
+          status:
+            nodeRun.status === 'active'
+              ? 'active'
+              : nodeRun.status === 'completed'
+                ? 'done'
+                : // Cancelled: the run ended while this step was in progress; it was not skipped.
+                  'stopped',
+          tasks: tasks.map((task) =>
+            taskView(ctx, model, task, refs, viewer.locale),
+          ),
+        };
+      }),
+    );
     nodes.push(
       ...todo.map((step) => ({
         key: step.nodeKey,
@@ -186,6 +195,7 @@ export async function documentDetail(
         // The engine names a step in the default locale; the page shows it in the viewer's.
         name: nodeName(model, step.nodeKey, viewer.locale),
         type: step.type,
+        ...(step.description ? { description: step.description } : {}),
         status: 'todo' as const,
         ...(step.deferred ? { deferred: true } : {}),
         tasks: [],

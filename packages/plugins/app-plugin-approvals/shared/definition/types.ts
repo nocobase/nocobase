@@ -27,6 +27,10 @@ export interface FlowSettings extends ApprovalFlowSettings {
   onApplicant?: 'normal' | 'autoApprove'; // D15, default normal
 }
 
+export interface PluginNode<C = unknown> extends NodeBase {
+  type: string;
+  config: C;
+}
 export type FlowNode = ApproveNode | HandleNode | BranchNode | CcNode;
 
 export interface NodeBase {

@@ -239,7 +239,23 @@ export class ApprovalEngine {
   // Checks.
 
   /** The model a new document of `key` starts on, when `userId` may start it (api.md section 2.3). */
-  public startable(key: string, userId: string): Promise<FlowModel> {
+  public async startable(
+    key: string,
+    userId: string,
+    draftId?: string,
+  ): Promise<FlowModel> {
+    const draft = draftId
+      ? await this.ctx.data.documentRow(
+          this.ctx.options.database.connection(),
+          draftId,
+        )
+      : undefined;
+    if (
+      draft?.applicantId === userId &&
+      draft.approvalKey === key &&
+      draft.status === 'draft'
+    )
+      return this.ctx.data.startable(key, userId, draft.ext?.pluginStart);
     return this.ctx.data.startable(key, userId);
   }
 

@@ -155,7 +155,7 @@ export class EngineStore {
     const values = {
       runId: op.run.id,
       nodeKey: node.key,
-      nodeType: node.type,
+      nodeType: node.type === 'plugin' ? node.pluginType : node.type,
       attempt,
       status,
       outcome,

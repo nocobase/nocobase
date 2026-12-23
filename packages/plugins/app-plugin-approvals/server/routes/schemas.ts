@@ -297,11 +297,20 @@ export const PeopleQuery: z.ZodType<{
 // --- Bodies ---------------------------------------------------------------------------------------------------------
 
 export const PreviewPathBody: z.ZodType<{
+  draftId?: string | undefined;
   values: Values;
   versionId?: string | undefined;
   revision?: number | undefined;
 }> = z.strictObject({
   versionId: z.string().min(1).optional(),
+  draftId: z
+    .string()
+    .regex(/^\d+$/)
+    .optional()
+    .meta({
+      description:
+        'The caller’s draft of this approval, when continuing a saved form.',
+    }),
   revision: z.number().int().nonnegative().optional(),
   values: values.default({}),
 });
@@ -542,9 +551,21 @@ const uiSchema = assetsSchema
   });
 
 export const StartFormQuery: z.ZodType<{
+  draftId?: string | undefined;
   locale?: string | undefined;
   requestId?: string | undefined;
-}> = z.object({ locale: displayLocale, requestId: requestId.optional() });
+}> = z.object({
+  locale: displayLocale,
+  requestId: requestId.optional(),
+  draftId: z
+    .string()
+    .regex(/^\d+$/)
+    .optional()
+    .meta({
+      description:
+        'The caller’s draft of this approval, when continuing a saved form.',
+    }),
+});
 
 export const StartFormSchema: z.ZodType<ApprovalStartForm> = z
   .object({
@@ -591,7 +612,8 @@ export const PathStepSchema: z.ZodType<ApprovalPathStepView> = z
   .object({
     nodeKey: z.string(),
     name: z.string(),
-    type: z.enum(['approve', 'handle', 'cc']),
+    type: z.string(),
+    description: z.string().optional(),
     deferred: z.boolean().optional(),
     assignees: z.array(UserRefSchema),
     ...completionFields,
@@ -1043,6 +1065,9 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     .meta({ ref: 'ApprovalFlowsTask' });
 
   const nodeViewSchema = z.object({
+    pluginView: z.unknown().optional(),
+    unavailable: z.boolean().optional(),
+    description: z.string().optional(),
     ...completionFields,
     key: z.string(),
     name: z.string(),

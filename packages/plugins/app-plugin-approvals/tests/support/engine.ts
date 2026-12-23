@@ -70,7 +70,9 @@ type Json = Record<string, unknown>;
 /** The keys of the nodes that have a column in permissions.json, inside branches too. */
 function nodeKeys(nodes: readonly Json[]): string[] {
   return nodes.flatMap((node) => [
-    ...(node['type'] === 'branch' ? [] : [node['key'] as string]),
+    ...(!['approve', 'handle', 'cc'].includes(String(node['type']))
+      ? []
+      : [node['key'] as string]),
     ...((node['branches'] as Json[] | undefined) ?? []).flatMap((branch) =>
       nodeKeys(branch['nodes'] as Json[]),
     ),

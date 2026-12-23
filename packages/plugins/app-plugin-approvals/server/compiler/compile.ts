@@ -1,3 +1,4 @@
+import type { ApprovalNodeTypes } from '../node-types.js';
 import type { UsesScope } from '../../shared/user-scope.js';
 import {
   sharedDocumentFields,
@@ -71,6 +72,7 @@ function compileNode(
   node: FlowNode,
   env: StoredEnv,
   usesScope: UsesScope,
+  types?: ApprovalNodeTypes,
 ): CompiledNode {
   const base = {
     ...((node.type === 'approve' || node.type === 'handle') &&
@@ -90,9 +92,21 @@ function compileNode(
     case 'handle':
       return compileHandle(node, base, users);
     case 'branch':
-      return compileBranch(node, base, env, usesScope);
+      return compileBranch(node, base, env, usesScope, types);
     case 'cc':
       return compileCc(node, base, users);
+    default: {
+      const custom =
+        node as import('../../shared/definition/types.js').PluginNode;
+      return {
+        ...base,
+        type: 'plugin',
+        pluginType: custom.type,
+        compiled: types
+          ?.get(custom.type)
+          ?.compile(custom.config, { key: custom.key }),
+      };
+    }
   }
 }
 
@@ -149,6 +163,7 @@ function compileBranch(
   base: Base,
   env: StoredEnv,
   usesScope: UsesScope,
+  types?: ApprovalNodeTypes,
 ): CompiledNode {
   const stepKeys = new Set<string>();
   const branches = (node.branches ?? []).map((branch): CompiledBranch => {
@@ -168,7 +183,9 @@ function compileBranch(
       name: branch.name ?? `br.${node.key}.${branch.key}`,
       ...(when === undefined ? {} : { when }),
       else: branch.else === true,
-      nodes: branch.nodes.map((child) => compileNode(child, env, usesScope)),
+      nodes: branch.nodes.map((child) =>
+        compileNode(child, env, usesScope, types),
+      ),
     };
   });
   return { ...base, type: 'branch', branches, stepKeys: [...stepKeys] };
@@ -207,6 +224,7 @@ function index(
 export function compileVersion(
   version: CompilableVersion,
   usesScope: UsesScope = () => false,
+  types?: ApprovalNodeTypes,
 ): FlowModel {
   const { files, env } = version;
   const approval = json<ApprovalInfo>(files, 'approval.json');
@@ -216,7 +234,9 @@ export function compileVersion(
     throw new FlowCompileError(`Invalid or missing ${MODEL_FILE}.`);
   const permissions = json<FieldPermissions>(files, 'permissions.json');
   const sharedFields = sharedDocumentFields(flow.nodes, permissions);
-  const nodes = flow.nodes.map((node) => compileNode(node, env, usesScope));
+  const nodes = flow.nodes.map((node) =>
+    compileNode(node, env, usesScope, types),
+  );
   const places = new Map<string, NodePlace>();
   index(nodes, places);
 

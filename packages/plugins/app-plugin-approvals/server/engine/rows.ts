@@ -30,13 +30,14 @@ export interface RunRow {
   readonly endedAt: Date | string | null;
 }
 
-export type NodeType = 'approve' | 'handle' | 'branch' | 'cc';
+export type NodeType = string;
 export type NodeRunStatus = 'active' | 'completed' | 'cancelled';
 
 export interface NodeRunRow {
   readonly id: string | number;
   readonly runId: string | number;
   readonly nodeKey: string;
+  readonly ext?: { values?: JsonObject } | null;
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;

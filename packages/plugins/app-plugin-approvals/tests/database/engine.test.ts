@@ -18,10 +18,13 @@ if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
   vi.setConfig({ testTimeout: 240_000 });
 else vi.setConfig({ testTimeout: 60_000 });
 
+import { ApprovalExtensionRegistry } from '../../server/spi.js';
+let extensions: ApprovalExtensionRegistry;
 let h: EngineHarness;
 
 beforeEach(async () => {
-  h = await createEngineHarness();
+  extensions = new ApprovalExtensionRegistry();
+  h = await createEngineHarness({ extensions });
 });
 
 afterEach(async () => {
@@ -47,6 +50,153 @@ const env = (nodes: Record<string, string[]>) => ({
 });
 
 describe('engine', () => {
+  it('checks, previews and resumes a plugin step once, including cancellation and scoped starts', async () => {
+    const leaves: string[] = [];
+    let immediate = false;
+    extensions.nodeTypes.set('review', {
+      type: 'review',
+      schema: { type: 'string' },
+      outcomes: ['ok'],
+      compile: (value) => String(value).toUpperCase(),
+      async preview(compiled) {
+        return { description: String(compiled) };
+      },
+      async enter({ compiled }) {
+        expect(compiled).toBe('CHECK');
+        return immediate
+          ? { kind: 'complete', outcome: 'ok' }
+          : { kind: 'wait' };
+      },
+      async leave(_, reason) {
+        leaves.push(reason);
+      },
+      async view() {
+        return 'In review';
+      },
+    });
+    const pkg = flowPackage({
+      nodes: [
+        { type: 'review', key: 'verify', name: 'Verify', config: 'check' },
+        {
+          type: 'branch',
+          key: 'gate',
+          branches: [
+            {
+              key: 'yes',
+              when: 'steps.verify.outcome == "ok"',
+              nodes: [approve('fin')],
+            },
+            { key: 'no', else: true, nodes: [] },
+          ],
+        },
+      ],
+    });
+    await h.install(pkg);
+    const { kernel } = h.engine;
+    const model = await h.engine.startable('purchase', USERS.lin);
+    expect(
+      (await h.engine.previewPath(model, {}, USERS.lin))[0]?.description,
+    ).toBe('CHECK');
+    for (const action of [
+      'complete',
+      'return',
+      'reject',
+      'withdraw',
+      'terminate',
+    ] as const) {
+      const id = await h.draft();
+      await h.submit(id);
+      const row = (await h.nodeRuns(id))[0];
+      expect(row.status).toBe('active');
+      expect(
+        (await h.views.document(id, { id: USERS.lin })).run?.nodes[0]
+          .pluginView,
+      ).toBe('In review');
+      if (action === 'withdraw')
+        await h.engine.withdraw({
+          documentId: id,
+          actor: { id: USERS.lin },
+          requestId: requestId(),
+        });
+      if (action === 'terminate')
+        await kernel.terminateDocument({
+          documentId: id,
+          source: 'example',
+          requestId: requestId(),
+          reason: 'Stopped',
+        });
+      const input = {
+        nodeRunId: String(row.id),
+        requestId: requestId(),
+        result:
+          action === 'reject' || action === 'return'
+            ? { kind: action }
+            : { kind: 'complete' as const, outcome: 'ok' },
+      };
+      await kernel.resumeNode(input);
+      await kernel.resumeNode(input);
+      expect(await h.status(id)).toBe(
+        {
+          complete: 'running',
+          return: 'returned',
+          reject: 'rejected',
+          terminate: 'terminated',
+          withdraw: 'withdrawn',
+        }[action],
+      );
+      if (action === 'complete')
+        expect(await h.pending(id)).toEqual({ fin: [USERS.mgr] });
+    }
+    expect(leaves).toEqual([
+      'completed',
+      'completed',
+      'completed',
+      'cancelled',
+      'cancelled',
+    ]);
+    await h.testDatabase.connection
+      .repository(COLLECTIONS.settings)
+      .updateMany({ filter: { key: 'purchase' }, values: { enabled: false } });
+    await expect(h.draft()).rejects.toMatchObject({
+      code: 'APPROVAL_DISABLED',
+    });
+    const input = {
+      key: 'purchase',
+      applicantId: USERS.gm,
+      values: { title: 'Test', supplier: 'Acme', total: 1 },
+      source: 'example',
+      skipEnabled: true,
+      skipInitiator: true,
+    };
+    await expect(
+      kernel.startDocument({
+        ...input,
+        skipInitiator: false,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_INITIATOR' });
+    immediate = true;
+    const draft = await kernel.startDocument({
+      ...input,
+      submit: false,
+      requestId: requestId(),
+    });
+    await h.submit(draft.documentId, USERS.gm);
+    expect(await h.pending(draft.documentId)).toEqual({ fin: [USERS.mgr] });
+    immediate = false;
+    const direct = await kernel.startDocument({
+      ...input,
+      submit: true,
+      requestId: requestId(),
+    });
+    extensions.nodeTypes.clear();
+    expect(
+      (await h.views.document(direct.documentId, { id: USERS.gm })).run
+        ?.nodes[0].unavailable,
+    ).toBe(true);
+    await expect(h.install(pkg)).rejects.toThrow();
+  });
   it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(
     'sequential countersign dispatches the next task only after approval (%j)',
     async (policy) => {

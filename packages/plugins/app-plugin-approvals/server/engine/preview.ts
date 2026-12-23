@@ -45,6 +45,28 @@ export class PathPreview {
     const steps: PathStep[] = [];
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
+      if (node.type === 'plugin') {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(
+          node.pluginType,
+        );
+        const preview = await plugin?.preview?.(node.compiled, {
+          initiatorId,
+          record,
+        });
+        steps.push({
+          nodeKey: node.key,
+          name: text(model, node.name),
+          type: node.pluginType,
+          assignees: [],
+          ...(preview?.description ? { description: preview.description } : {}),
+        });
+        if (!plugin) break;
+        outputs.set(node.key, {
+          outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
+        });
+        node = nodeAfter(model, node.key);
+        continue;
+      }
       if (node.type === 'branch') {
         const { branch } = chooseBranch(node, {
           values: numericDocumentValues(model, record),

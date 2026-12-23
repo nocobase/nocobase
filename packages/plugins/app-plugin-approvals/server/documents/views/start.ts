@@ -72,8 +72,9 @@ export async function startForm(
   key: string,
   viewer: Viewer,
   requestId?: string,
+  draftId?: string,
 ): Promise<ApprovalStartForm> {
-  const model = await ctx.options.engine.startable(key, viewer.id);
+  const model = await ctx.options.engine.startable(key, viewer.id, draftId);
   const description = model.approval.description
     ? modelText(model, model.approval.description, viewer.locale)
     : undefined;
@@ -223,11 +224,16 @@ export async function previewPath(
   viewer: Viewer,
   values: Readonly<Record<string, unknown>>,
   expected?: {
+    draftId?: string | undefined;
     versionId?: string | undefined;
     revision?: number | undefined;
   },
 ): Promise<ApprovalPathStepView[]> {
-  const model = await ctx.options.engine.startable(key, viewer.id);
+  const model = await ctx.options.engine.startable(
+    key,
+    viewer.id,
+    expected?.draftId,
+  );
   if (
     (expected?.versionId !== undefined &&
       expected.versionId !== model.versionId) ||
