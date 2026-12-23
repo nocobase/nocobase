@@ -1,5 +1,72 @@
 # @nocobase/app-plugin-mail
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 4ba202d: API keys and agents can be given the operations and system settings that used to be out of their reach; page access is not one of them. Operations that used to be reserved for signed-in people, such as changing roles, data rules, accounts, authentication, mail and model services, managing API keys, deleting approval flows and editing knowledge, are now marked sensitive or high risk instead: select-all and templates, a plugin's own included, never tick them, a high-risk one asks for a confirmation, and their endpoints accept a key or an agent that was given the action.
+
+  A personal key that follows its owner (Same as me) takes every action its owner may take through the API, reading the user directory and high-risk actions included; only page access and browser sign-in flows stay out of its reach. An agent works with Community approvals by the approval permissions it was given and its person holds; what it does is recorded in the history as done by an agent, and what a person does in their own name, such as approving, stays closed to it. The initial permissions of a Custom personal key leave out every sensitive and high-risk action. An agent that follows its person's business permissions takes no high-risk action: give it a custom scope and select the action by name. A key or an agent that manages API keys can never give a key more than it holds itself. An agent edits or manages knowledge only when it was given `kb.knowledge/edit.*` or `manage.*` by name. It edits a skill only when it was given `agents.skills/manage` or `agents.workspace/edit.*` itself, not because its person created the skill.
+
+  For plugin authors: declare `risk: 'sensitive' | 'high'` instead of `humanOnly`, which is for `page:*` only, and accept scoped credentials on the route with `auth.required({ scopedKeys: true })`. `Authorization.risk(resource, action)` reads an action's risk, and an issued credential's `actions()` answers what it was given. `ScopedApiKeys.templatePermissions()` still returns a template's risky actions. An ejected New personal key page calls `applyTemplate` instead of `chooseTemplate` and drops its `confirming` dialog. `HUMAN_ONLY_SETTINGS` and `HUMAN_ONLY_BUSINESSES` of the agents plugin and `HUMAN_ONLY_KEYS` and `KEY_EXCLUDED_KEYS` of the approvals plugin are gone.
+
+### Patch Changes
+
+- eac8722: Use the selected language for form errors, stop resizing on unmount, and standardize demo and mail errors and notification logs.
+- 1c7b433: Fit each row of the Mail message list on three lines, the sender and time, the subject with its markers, and a single line of preview with the first label and any schedule status, so about twice as many messages show at once. The checkbox stays in place with the unread dot below it, and mail the user sent names its recipients as "To …". In All accounts, each row carries its account's colored alias, matching a colored dot beside the account in the sidebar, and an open message says which account it was received in or sent from when the user has more than one account.
+- ff6111f: Put Compose beside Back in the Mail sidebar, ask for a recipient only when sending, stop marking an untouched new message as unsaved or leaving a draft of it, show the account on list rows only when several mailboxes are connected, and make two-character Chinese, Japanese and Korean avatars smaller.
+- e13107a: Move the Mail workspace's pages to `/mailboxes`, `/mailboxes/team` and `/mailboxes/accounts`, matching the Mailboxes title. The former `/mail`, `/mail/team` and `/mail/accounts` stay as hidden routes (`legacyMail`, `legacyMailTeam`, `legacyMailAccounts`) that replace themselves with the new page, keeping the query and hash, so bookmarks and OAuth return addresses configured as `/mail/accounts` keep working, and `/me/mail` now goes straight to `/mailboxes/accounts`. `mail.oauthReturnUrl` defaults to `/mailboxes/accounts`, and `@nocobase/app-plugin-mail/client` exports `MAIL_PAGE_PATH`, `MAIL_TEAM_PAGE_PATH` and `MAIL_ACCOUNTS_PAGE_PATH`. Route names, the `/api/mail` and `/api/me/mail` APIs, the OAuth callback `/mail/oauth/callback`, Provider webhooks under `/mail/webhooks` and `/settings/mail` are unchanged; with `workspaceRoutes: false` the former addresses are left out along with the workspace, so an application can still claim them.
+- 56ae1fd: Preinstall Mail without enabling it by default in new applications: `@nocobase/app-plugin-mail` now declares the `preinstall-only` policy and carries its configuration field metadata directly in `mailConfig`, while `@nocobase/app-template-default` moves it to `devDependencies` and leaves it unregistered until enabled on demand with `pnpm nocobase plugin register mail`. Shared outbound mailers (`mailers`) for password reset, user invitations and email notification channels remain unaffected.
+- ca3156c: Start the application when Mailboxes is registered without its `mail` configuration section. The OAuth callback and starting an authorization now use the built-in defaults instead of failing. `@nocobase/app-plugin-mail/server/route-kit` exports `resolveMailConfig`. The unused `factory` and `environmentVariables` members of `nocobase.appConfig` in the package manifest are removed; `pnpm nocobase config env` lists the variables.
+- fc6a48b: Unify mobile filter sheets across `DataTableFilterSheet` and system settings plugins into a swipeable bottom `Drawer` with a rounded top, drag handle, centered title without a top-right close button, and a persistent two-button footer (`Clear filters` resetting in place when active, paired with a primary `Done` button).
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- c377b0f: Unify System settings page headers, refresh buttons, and mobile filter toolbars across core plugins and the Default template: keep `PageHeader` actions aligned on the right on every viewport with icon-only action buttons below `sm`, place one consistent outline icon Refresh button at the far right of non-form settings headers, inline the Personal API keys link into the API keys header note, remove Scheduler's disabled placeholder New task button, and collapse mobile (`< 768px`) list filter bars into a single row with a search input (or primary range selector) and a bottom filter sheet.
+- 9e91683: Point the comments of page, list and overlay components at the current frontend rules (`ui-rules.md`) instead of two removed documents. Behaviour is unchanged.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [05377a1]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [eac8722]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [3892ceb]
+- Updated dependencies [ff6111f]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [89c33e2]
+- Updated dependencies [67e148d]
+- Updated dependencies [9e91683]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.3
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.27
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.2
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.2
 
 ### Minor Changes

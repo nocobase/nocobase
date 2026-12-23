@@ -21,10 +21,12 @@ const pagesFrFR: MailPagesResource = {
     section: 'Boîtes mail',
     team: {
       title: "Boîtes mail de l'équipe",
-      description: 'Courrier synchronisé des membres, en lecture seule.',
+      description:
+        'Messages synchronisés des membres, hors brouillons non envoyés.',
       actions: {
         view: 'Afficher',
-        process: 'Traiter (marquer comme lu, suivre, archiver)',
+        process:
+          'Traiter (marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API)',
       },
     },
     settings: {
@@ -56,7 +58,7 @@ const pagesFrFR: MailPagesResource = {
     accounts: {
       title: 'Paramètres de messagerie',
       description:
-        "Connectez vos boîtes mail pour envoyer et recevoir des messages. Vous seul voyez votre courrier ; les personnes ayant accès aux Boîtes mail de l'équipe peuvent le lire sans le modifier.",
+        'Connectez vos boîtes mail pour envoyer et recevoir des messages. Les membres autorisés à afficher les Boîtes mail de l’équipe peuvent lire vos messages synchronisés, hors brouillons non envoyés. Ceux qui peuvent les traiter peuvent aussi modifier leur statut de lecture et leur suivi, les archiver et, via l’API, les déplacer ou les supprimer.',
       reauthorizationNotice:
         "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
       reauthorize: 'Reconnecter',
@@ -117,7 +119,7 @@ const pagesFrFR: MailPagesResource = {
       confirmArchive_other: 'Archiver {{count}} messages ?',
       confirmArchive_many: 'Archiver {{count}} messages ?',
       confirmDescription:
-        'Cela modifie les boîtes des membres et, à la prochaine synchronisation, leurs fournisseurs de messagerie.',
+        'Cela modifie les boîtes mail des membres. Les changements sont envoyés immédiatement à leurs fournisseurs de messagerie.',
       confirmMarkRead_one: 'Marquer {{count}} message comme lu ?',
       confirmMarkRead_other: 'Marquer {{count}} messages comme lus ?',
       confirmMarkRead_many: 'Marquer {{count}} messages comme lus ?',

@@ -1,45 +1,28 @@
+import type { TaskCenterUiLocale } from '../extensions/nocobase-task-center-ui/locales/en-US.js';
+
 /**
- * The task-center-ui block's wording (`client/extensions/nocobase-task-center-ui/locales`), reworded where the todo
- * center's navigation lists approvals rather than task types and its pages hold documents.
+ * What the todo center says differently from the task-center-ui block
+ * (`client/extensions/nocobase-task-center-ui/locales`): its navigation lists approvals rather than task types, and
+ * its pages hold documents.
  */
-import taskCenterUiEnUS, {
-  type TaskCenterUiLocale,
-} from '../extensions/nocobase-task-center-ui/locales/en-US.js';
-import taskCenterUiZhCN from '../extensions/nocobase-task-center-ui/locales/zh-CN.js';
+export interface TodoCenterWording {
+  readonly label: string;
+  readonly search: string;
+  readonly noMatches: string;
+  readonly subjects: string;
+  readonly summary: string;
+}
 
-const en = taskCenterUiEnUS.taskCenterUi;
-const zh = taskCenterUiZhCN.taskCenterUi;
-
-export const taskCenterUiEn: TaskCenterUiLocale = {
-  taskCenterUi: {
-    ...en,
-    nav: {
-      ...en.nav,
-      label: 'Todo sources',
-      search: 'Search approvals',
-      noMatches: 'No approval matches',
-      subjects: 'Approvals in {{name}}',
+/** The block's texts in one language with the todo center's wording put over them. */
+export function todoCenterUi(
+  { taskCenterUi: base }: TaskCenterUiLocale,
+  { summary, ...nav }: TodoCenterWording,
+): TaskCenterUiLocale {
+  return {
+    taskCenterUi: {
+      ...base,
+      nav: { ...base.nav, ...nav },
+      pagination: { ...base.pagination, summary },
     },
-    pagination: {
-      ...en.pagination,
-      summary: 'Page {{page}} of {{pages}}, {{total}} approvals',
-    },
-  },
-};
-
-export const taskCenterUiZh: TaskCenterUiLocale = {
-  taskCenterUi: {
-    ...zh,
-    nav: {
-      ...zh.nav,
-      label: '待办来源',
-      search: '搜索审批',
-      noMatches: '没有匹配的审批',
-      subjects: '{{name}}中的审批',
-    },
-    pagination: {
-      ...zh.pagination,
-      summary: '第 {{page}}/{{pages}} 页，共 {{total}} 个审批',
-    },
-  },
-};
+  };
+}

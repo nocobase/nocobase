@@ -94,6 +94,7 @@ const idID: TableViewsResource = {
       },
       pageSize: 'Baris per halaman',
       reset: 'Pulihkan default',
+      close: 'Tutup',
       cancel: 'Batal',
       setEveryoneDefault: 'Tetapkan sebagai default untuk semua',
       publishTitle: 'Jadikan pengaturan ini default untuk semua orang?',

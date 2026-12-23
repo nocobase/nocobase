@@ -355,7 +355,7 @@ const zhCN: KnowledgeClientResource = {
       archivedBadge: '已归档',
       pending: '{{count}} 条待决',
       back: '全部文档',
-      restricted: '受限：仅列出的人可以访问',
+      restricted: '受限：仅列出的人和空间管理者可以访问',
     },
     doc: {
       permissions: '权限',
@@ -511,7 +511,8 @@ const zhCN: KnowledgeClientResource = {
         manager: '你是{{space}}的管理者',
         entry: '授予{{subject}}，设置在「{{title}}」上',
       },
-      restrictedAt: '在「{{title}}」处受限：仅那里列出的人可以访问。',
+      restrictedAt:
+        '在「{{title}}」处受限：仅那里列出的人和空间管理者可以访问。',
       viewOnly: '只有管理者可以修改谁能访问。',
       mine: '（你的）',
       howTitle: '这里的权限规则',
@@ -628,8 +629,14 @@ const zhCN: KnowledgeClientResource = {
       open: '打开',
       readOnly: '由有编辑权限的人决定。',
     },
+    breadcrumb: '文档位置',
   },
   errors: {
+    DOC_NOT_FOUND: '找不到文档。',
+    VERSION_NOT_FOUND: '找不到版本。',
+    PROPOSAL_NOT_FOUND: '找不到提议。',
+    FILE_NOT_FOUND: '找不到文件。',
+    SPACE_NOT_FOUND: '找不到空间。',
     KNOWLEDGE_PROPOSAL_PENDING:
       '你之前对这篇文档的提议还在等待决定，需先处理它。',
     KNOWLEDGE_PROPOSAL_REJECTED: '同样的修改之前被拒绝过，请提出不同的修改。',
@@ -650,6 +657,17 @@ const zhCN: KnowledgeClientResource = {
     INVALID_FILE: '请发送一个文件。',
     INVALID_PARENT: '文件下面不能再放内容。',
     KNOWLEDGE_NOT_FAILED: '只有提取失败的文件才能重新提取。',
+    INVALID_CONTENT: '正文过长（最多 200,000 字）。',
+    INVALID_SUMMARY: '摘要过长（最多 300 字）。',
+    INVALID_NOTE: '修改说明过长（最多 500 字）。',
+    INVALID_COMMENT: '意见过长（最多 1,000 字）。',
+    INVALID_CHUNKING:
+      '标题层级须为 1 到 3，长度须为 200 到 8,000 字，且目标长度不能超过上限。',
+    UNSUPPORTED_CONTENT_TYPE: '无法读取该文件，请重新选择后再试。',
+    SEMANTIC_SEARCH_UNAVAILABLE: '语义检索不可用，请检查索引设置。',
+    INDEXING_DISABLED: '索引已关闭。',
+    INDEXING_UNAVAILABLE: '索引不可用，请检查索引设置。',
+    INDEXING_JOBS_UNAVAILABLE: '后台任务不可用，无法建立索引。',
   },
   ui: { nav: { knowledge: '知识库' } },
   common: {

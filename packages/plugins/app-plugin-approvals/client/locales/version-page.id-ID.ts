@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const versionPage: (typeof admin)['versionPage'] = {
+const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
   tabs: {
     flow: 'Alur',
   },

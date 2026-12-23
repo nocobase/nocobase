@@ -255,6 +255,7 @@ async function readOverview(
       key,
       name: textOf(files, approval?.name, locale) || key,
       enabled: settings?.enabled ?? false,
+      settingsRevision: settings?.revision ?? 0,
       currentVersion: needsReview(current, settings)
         ? { ...current, state: 'pendingActivation' }
         : current,

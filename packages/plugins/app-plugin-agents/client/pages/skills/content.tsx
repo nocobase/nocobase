@@ -220,7 +220,7 @@ export function SkillsContent({
               }
             >
               <SelectTrigger
-                className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-48 sm:flex-none'
                 aria-label={t('skills.filters.label')}
                 data-testid='skills-mount-filter'
               >

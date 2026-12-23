@@ -498,7 +498,7 @@ export function PushPreferences(): ReactElement {
 
 /** The browser push tile at the top of Personal settings › Notifications. */
 export function PushMethodStatus(): ReactElement {
-  const { devices, blocker, registered } = usePush();
+  const { devices, blocker, current } = usePush();
   const { t } = useTranslation(NAMESPACE);
   if (blocker === 'unconfigured')
     return (
@@ -516,7 +516,10 @@ export function PushMethodStatus(): ReactElement {
         tone='warning'
       />
     );
-  const active = devices.data?.filter((device) => device.enabled).length ?? 0;
+  const enabled = devices.data?.filter((device) => device.enabled) ?? [];
+  const active = enabled.length;
+  // A paused device is registered but not among the enabled ones counted above.
+  const here = enabled.some((device) => device.id === current);
   return (
     <NotificationMethodStatus
       value={
@@ -526,9 +529,7 @@ export function PushMethodStatus(): ReactElement {
             ? t('push.status.active', { n: active })
             : t('push.status.none')
       }
-      detail={t(
-        registered ? 'push.status.thisDevice' : 'push.status.notThisDevice',
-      )}
+      detail={t(here ? 'push.status.thisDevice' : 'push.status.notThisDevice')}
     />
   );
 }

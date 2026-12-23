@@ -21,6 +21,7 @@ import type {
 } from '../../shared/settings.js';
 import type {
   NotificationAttempt,
+  NotificationDeliveryError,
   NotificationRetryAudit,
   NotificationStatus,
 } from '../notification-client.js';
@@ -114,7 +115,7 @@ export interface NotificationDeliveryView {
   readonly attemptCount: number;
   readonly status: NotificationStatus;
   readonly nextRunAt?: string;
-  readonly lastError?: { readonly message: string; readonly code?: string };
+  readonly lastError?: NotificationDeliveryError;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

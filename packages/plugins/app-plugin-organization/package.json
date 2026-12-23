@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-organization",
   "displayName": "Organization",
   "description": "Deprecated (not recommended for new applications; existing applications can continue using it; use @nocobase/app-plugin-department for new applications). Department and member management for NocoBase applications.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -148,11 +148,31 @@
     "pluginPolicy": "deprecated",
     "title": {
       "en-US": "Organization",
-      "zh-CN": "组织"
+      "zh-CN": "组织",
+      "zh-TW": "組織",
+      "ja-JP": "組織",
+      "ko-KR": "조직",
+      "ru-RU": "Организация",
+      "de-DE": "Organisation",
+      "es-ES": "Organización",
+      "fr-FR": "Organisation",
+      "pt-BR": "Organização",
+      "id-ID": "Organisasi",
+      "vi-VN": "Tổ chức"
     },
     "description": {
       "en-US": "Deprecated (not recommended for new applications; existing applications can continue using it; use @nocobase/app-plugin-department for new applications). Manage departments and members",
-      "zh-CN": "已废弃（旧应用可继续使用，不推荐在新应用中使用，新应用请使用 @nocobase/app-plugin-department）。管理部门和成员"
+      "zh-CN": "已废弃（旧应用可继续使用，不推荐在新应用中使用，新应用请使用 @nocobase/app-plugin-department）。管理部门和成员",
+      "zh-TW": "不建議新應用程式使用（現有應用程式可繼續使用；新應用程式請改用 @nocobase/app-plugin-department）。管理部門和成員",
+      "ja-JP": "非推奨（既存のアプリケーションでは引き続き使用できます。新しいアプリケーションでは @nocobase/app-plugin-department を使用してください）。部署とメンバーを管理",
+      "ko-KR": "사용 비권장(기존 애플리케이션에서는 계속 사용할 수 있으며, 새 애플리케이션에서는 @nocobase/app-plugin-department를 사용해 주세요). 부서와 구성원 관리",
+      "ru-RU": "Устарел: в существующих приложениях можно использовать и дальше, для новых выберите @nocobase/app-plugin-department. Управление отделами и участниками",
+      "de-DE": "Veraltet (bestehende Anwendungen können es weiter nutzen; für neue Anwendungen @nocobase/app-plugin-department verwenden). Abteilungen und Mitglieder verwalten",
+      "es-ES": "Obsoleto (las aplicaciones existentes pueden seguir usándolo; en las nuevas, usa @nocobase/app-plugin-department). Gestiona departamentos y miembros",
+      "fr-FR": "Obsolète (les applications existantes peuvent continuer à l’utiliser ; pour les nouvelles, utilisez @nocobase/app-plugin-department). Gérer les services et les membres",
+      "pt-BR": "Descontinuado (os aplicativos existentes podem continuar a usá-lo; nos novos, use @nocobase/app-plugin-department). Gerencie departamentos e membros",
+      "id-ID": "Usang (aplikasi yang ada dapat terus memakainya; untuk aplikasi baru gunakan @nocobase/app-plugin-department). Kelola departemen dan anggota",
+      "vi-VN": "Không còn khuyến nghị (ứng dụng hiện có vẫn dùng được; ứng dụng mới hãy dùng @nocobase/app-plugin-department). Quản lý phòng ban và thành viên"
     },
     "ejectable": {
       "client": {

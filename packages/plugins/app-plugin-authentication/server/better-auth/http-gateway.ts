@@ -9,6 +9,7 @@ import {
   getClientAddress,
   isApiExecutionResultObserved,
 } from '@nocobase/app-server/router';
+import { getRequestLocale } from '@nocobase/i18n/server';
 import { Hono, type Context } from 'hono';
 import { authenticationToken } from '../tokens.js';
 
@@ -31,6 +32,7 @@ const authGateway: AppApiRouteContribution<AppPluginApplication> =
       (context: Context<AuthEnv>) =>
         auth.handler(context.req.raw, {
           clientAddress: getClientAddress(context),
+          locale: getRequestLocale(context),
           onIdentity: isApiExecutionResultObserved(context)
             ? ({ userId, session, apiKeyId }) => {
                 if (session) context.set('auth', session);

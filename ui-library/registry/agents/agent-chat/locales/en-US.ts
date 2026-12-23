@@ -852,7 +852,7 @@ const agentChatEnUS: AgentChatLocale = {
         truncated: 'Output exceeded 64 KB and was truncated.',
         unavailable: 'Could not read the saved output.',
         loading: 'Loading saved output…',
-        omitted: '… {{count}} earlier lines omitted',
+        omitted: '… Earlier lines omitted: {{count}}',
         tail: '{{total}} lines · showing the last {{shown}}',
       },
       input: 'Input',

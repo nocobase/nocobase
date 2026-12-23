@@ -1,5 +1,22 @@
 # @nocobase/app-cli-distribution
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [31e1633]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-cli-client@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

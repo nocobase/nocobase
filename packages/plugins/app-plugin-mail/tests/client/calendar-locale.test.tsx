@@ -10,6 +10,7 @@ import { expect, it } from 'vitest';
 import { MailScheduleField } from '../../client/components/mail-schedule-field.js';
 import { MailSyncPolicyFields } from '../../client/components/mail-sync-policy-fields.js';
 import locales from '../../client/locales/index.js';
+import { mailCalendarLocale } from '../../client/lib/mail-calendar-locale.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
 it('translates an exported date field in every language without remounting', async () => {
@@ -31,6 +32,9 @@ it('translates an exported date field in every language without remounting', asy
     expect(
       screen.getByRole('button', { name: 'Received after' }),
     ).toHaveTextContent(copy.settings.initialSync.pickDate);
+    expect(language).toMatch(
+      new RegExp(`^${mailCalendarLocale(language).code.slice(0, 2)}-`),
+    );
   }
 });
 

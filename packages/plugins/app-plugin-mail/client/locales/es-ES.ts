@@ -633,7 +633,7 @@ const esES: LocaleResource<typeof enUS> = {
     authentication:
       'La autorización de la cuenta de correo no es válida o ha caducado. Vuelve a conectar la cuenta e inténtalo de nuevo.',
     configuration:
-      'La configuración del proveedor de correo está incompleta o no es válida. Pídale al administrador de correo que verifique la configuración de la cuenta.',
+      'La configuración del proveedor de correo está incompleta o no es válida. Pide al administrador de correo que revise la configuración del proveedor.',
     recipient:
       'El proveedor de correo rechazó uno o más destinatarios. Consulta las direcciones y política de destinatarios.',
     content:

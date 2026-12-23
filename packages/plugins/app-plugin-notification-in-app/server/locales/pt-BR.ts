@@ -10,9 +10,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     builtIn: 'Integrado',
   },
   errors: {
-    authenticationRequired: 'Autenticação necessária.',
+    authenticationRequired: 'É necessário entrar.',
     invalidPageToken: 'pageToken não é um token retornado por esta lista.',
-    notFound: 'A mensagem de notificação não foi encontrada.',
+    notFound: 'A notificação não foi encontrada.',
   },
 };
 

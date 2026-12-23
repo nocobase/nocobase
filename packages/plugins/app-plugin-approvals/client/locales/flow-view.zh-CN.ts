@@ -37,8 +37,8 @@ const flowView: (typeof admin)['flowView'] = {
     role: '角色「{{role}}」',
     specific: '指定：{{names}}',
     applicant: '申请人',
-    andMore_one: '{{names}}等 {{count}} 项',
-    andMore_other: '{{names}}等 {{count}} 项',
+    andMore_one: '{{names}}及另外 {{count}} 人',
+    andMore_other: '{{names}}及另外 {{count}} 人',
     separator: '、',
   },
   modes: {

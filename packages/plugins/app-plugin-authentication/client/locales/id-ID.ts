@@ -67,7 +67,7 @@ const idID: LocaleResource<typeof enUS> = {
       env: 'Variabel lingkungan',
       file: 'config.yml',
       code: 'Kode',
-      default: 'Default',
+      default: 'Bawaan',
       store: 'Disimpan di sini',
     },
     columns: {
@@ -126,9 +126,9 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Email atau nama pengguna dan kata sandi',
       },
       device: {
-        title: 'Masuk lewat command line',
+        title: 'Masuk lewat baris perintah',
         description:
-          'Setujui proses masuk alat command line di browser (/device)',
+          'Setujui proses masuk alat baris perintah di browser (/device)',
       },
       apiKey: {
         title: 'Kunci API',
@@ -337,48 +337,60 @@ const idID: LocaleResource<typeof enUS> = {
       '(URL discovery OIDC yang dipublikasikan {{name}}, berakhiran /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Aktifkan single sign-on dengan {{name}} di aplikasi NocoBase ini (Better Auth genericOAuth, OIDC).',
-      add: 'Di server/config/auth.ts, tambahkan genericOAuth dari better-auth/plugins ke plugins, pertahankan plugin yang sudah ada, dengan providerId {{id}} dan discoveryUrl {{discovery}}. Baca clientId dan clientSecret dari variabel lingkungan {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET; jangan pernah menuliskannya di kode. Browser tidak memerlukan plugin klien: proses masuk dan penautan berjalan lewat signIn.social dan linkSocial.',
+        'Aktifkan single sign-on dengan {{name}} di aplikasi NocoBase ini (auth.authenticators, type: oidc).',
+      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: oidc dan discoveryUrl {{discovery}} ke authenticators, pertahankan entri yang sudah ada.',
     },
     application: 'Aplikasinya adalah {{appName}}, diakses di {{origin}}.',
     oauth: {
       intro:
-        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini. {{name}} bukan salah satu penyedia sosial bawaan Better Auth, jadi hubungkan dengan plugin OAuth generik (genericOAuth, OAuth 2.0 atau OIDC), bukan socialProviders yang hanya menerima id bawaan.',
-      add: 'Di server/config/auth.ts, tambahkan genericOAuth dari better-auth/plugins ke plugins, pertahankan plugin yang sudah ada, dengan providerId {{id}}. Jika {{name}} mempublikasikan discovery OIDC, atur discoveryUrl-nya dan jangan atur accountSubject: Better Auth mengambil id akun dari klaim sub. Jika tidak, atur authorizationUrl, tokenUrl, dan userInfoUrl dari dokumentasi {{name}}: Better Auth lalu membaca id akun dari field id pada info pengguna, dan hanya jika {{name}} menamai id akun stabilnya secara berbeda, seperti user_id, tambahkan accountSubject yang membaca field itu, misalnya ({ profile }) => String(profile.user_id). Gunakan mapProfileToUser hanya untuk data profil seperti email, nama, dan gambar. Baca clientId dan clientSecret dari variabel lingkungan {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET; jangan pernah menuliskannya di kode. Browser tidak memerlukan plugin klien: proses masuk dan penautan berjalan lewat signIn.social dan linkSocial.',
+        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini. type: social tidak mencakup {{name}}, jadi hubungkan di auth.authenticators dengan type: oidc, yang juga menerima endpoint penyedia OAuth 2.0.',
+      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: oidc ke authenticators, pertahankan entri yang sudah ada. Jika {{name}} mempublikasikan discovery OIDC, atur discoveryUrl-nya. Jika tidak, atur authorizationUrl, tokenUrl, dan userInfoUrl dari dokumentasi {{name}}; info pengguna harus mengembalikan id akun sebagai sub atau id, beserta email. Jika cara kerja {{name}} berbeda, daftarkan jenis autentikator untuknya seperti dijelaskan “Provide a type from the application” dalam referensi authenticators dari Skill.',
     },
     social: {
       intro:
-        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini (Better Auth socialProviders.{{id}}).',
-      add: 'Di server/config/auth.ts, tambahkan {{id}} ke socialProviders. Baca clientId dan clientSecret dari variabel lingkungan {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET; jangan pernah menuliskannya di kode.',
+        'Aktifkan proses masuk dengan {{name}} di aplikasi NocoBase ini (auth.authenticators, type: social).',
+      add: 'Di server/config/auth.ts, tambahkan {{id}} dengan type: social dan provider: {{id}} ke authenticators, pertahankan entri yang sudah ada.',
     },
+    custom: {
+      intro:
+        'Aktifkan single sign-on dengan {{name}} di aplikasi NocoBase ini. Proses masuk {{name}} tidak mengikuti standar OIDC, jadi type: oidc tidak dapat menghubungkannya: daftarkan jenis autentikator untuknya dan konfigurasikan di auth.authenticators.',
+      add: 'Seperti dijelaskan “Provide a type from the application” dalam referensi authenticators dari Skill, daftarkan jenis {{type}} lewat authenticatorTypesToken di server/providers/{{id}}-sign-in.ts dan tambahkan provider itu ke server/providers/index.ts. Lalu tambahkan {{id}} dengan jenis ini ke authenticators di server/config/auth.ts, pertahankan entri yang sudah ada.',
+      feishu:
+        'Client ID adalah App ID aplikasi Feishu dan client secret adalah App Secret-nya; akun dikenali dari union_id. Untuk menerima alamat email, aktifkan izin contact:user.email:readonly di aplikasi Feishu dan minta izin itu di scopes.',
+      dingtalk:
+        'Client ID dan client secret adalah milik aplikasi DingTalk, yang memerlukan izin Contact.User.Read; akun dikenali dari unionId. Untuk hanya menerima organisasi Anda sendiri, minta scope openid dan corpid lalu tolak token dengan corpId lain.',
+      wecom:
+        'Client ID adalah CorpID perusahaan, client secret adalah Secret aplikasi, dan agentId adalah AgentId aplikasi; akun dikenali dari userid. Di konsol admin WeCom, atur domain {{origin}} sebagai domain callback aplikasi untuk proses masuk web dan tambahkan alamat IP keluar server ke IP tepercaya.',
+    },
+    credentials:
+      'Petakan clientId dan clientSecret di env dari variabel lingkungan {{prefix}}_CLIENT_ID dan {{prefix}}_CLIENT_SECRET; jangan pernah menuliskannya di kode.',
     firstSignIn: {
       create:
-        'Masuk pertama kali: buat akun secara otomatis, dengan peran yang sama seperti pendaftaran mandiri (disableSignUp: false).',
+        'Masuk pertama kali: buat akun secara otomatis, dengan peran yang sama seperti pendaftaran mandiri (signUp: create).',
       existing:
-        'Masuk pertama kali: hanya akun yang sudah ada (disableSignUp: true). Orang diundang dulu di Pengguna dan menautkan {{name}} di Akun dan keamanan sebelum masuk dengannya.',
+        'Masuk pertama kali: hanya akun yang sudah ada (signUp: existing). Orang diundang dulu di Pengguna dan menautkan {{name}} di Akun dan keamanan sebelum masuk dengannya.',
     },
     matching:
-      'Cocokkan akun berdasarkan identitas penyedia (issuer + subject) dan jangan pernah menggabungkannya ke pengguna yang sudah ada berdasarkan email: atur account.accountLinking.disableImplicitLinking: true.',
+      'authenticators mencocokkan akun berdasarkan identitas penyedia dan tidak pernah menggabungkannya ke pengguna yang sudah ada berdasarkan email, jadi biarkan account.accountLinking apa adanya.',
     callback:
       'URL callback adalah {{callback}}. Pastikan app.publicOrigin adalah {{origin}}.',
     checkProvider:
-      'Periksa bahwa halaman masuk menampilkan “Masuk dengan {{name}}” (sebutkan juga penyedianya di authentication({ signInButtons })) dan bahwa Akun dan keamanan dapat menautkan dan memutuskan tautan {{name}}.',
+      'Periksa bahwa halaman masuk menampilkan “Masuk dengan {{name}}” dan bahwa Akun dan keamanan dapat menautkan dan memutuskan tautan {{name}}. Keduanya menampilkannya sendiri, jadi client/plugins.ts tidak perlu diubah; hanya halaman masuk yang belum memanggil useAuthenticatorSignInButtons() yang perlu menambahkannya.',
     testsProvider:
-      'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test and build. Tidak perlu migrasi database.',
+      'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test, dan build. Tidak perlu migrasi database.',
     configIntro: 'Konfigurasi sebagai titik awal:',
     config: {
-      noImplicitLinking:
-        'jangan pernah menautkan proses masuk ke pengguna yang sudah ada berdasarkan email',
-      chooseOne: 'Gunakan salah satu dari keduanya.',
-      discovery:
-        'A. Penyedia menerbitkan OIDC discovery: Better Auth mengambil ID akun dari klaim sub; jangan atur accountSubject.',
-      plainOauth:
-        'B. OAuth 2.0 biasa: Better Auth membaca ID akun dari kolom id pada informasi pengguna.',
-      accountSubject:
-        'Hanya jika penyedia menamai ID akun stabilnya secara berbeda, seperti user_id:',
-      profileOnly: 'Hanya data profil: ID akun tidak pernah berasal dari sini.',
-      noClientPlugin:
-        'Browser tidak memerlukan plugin klien: proses masuk dan penautan berjalan melalui signIn.social dan linkSocial.',
+      merge:
+        'gabungkan ke defineAuthConfig() yang ada dan pertahankan entri yang sudah ada',
+      discovery: 'A. Penyedia menerbitkan OIDC discovery.',
+      endpoints:
+        'B. OAuth 2.0 biasa: gunakan entri ini sebagai gantinya. Info pengguna harus mengembalikan sub atau id, serta email.',
+      placeholderEmail:
+        'Better Auth memerlukan alamat email; alamat yang berakhiran .invalid tidak pernah menerima surat.',
+      authCode:
+        'DingTalk mengembalikan kode sebagai authCode; Better Auth membaca code.',
+      corpToken:
+        'Jangan pernah mengembalikan token akses perusahaan: Better Auth akan menyimpannya sebagai milik orang ini.',
     },
     doneProvider:
       'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan variabel lingkungan apa yang harus diatur oleh deployment.',
@@ -393,7 +405,7 @@ const idID: LocaleResource<typeof enUS> = {
       signIn:
         'Di halaman masuk, saat proses masuk menjawab twoFactorRedirect, minta kodenya dan selesaikan dengan twoFactor.verifyTotp, atau twoFactor.verifyBackupCode untuk kode cadangan.',
       tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Autentikasi dua faktor. Tambahkan pengujian migrasi dan pengujian alur masuk, lalu jalankan lint, typecheck, test and build.',
+        'Pastikan Akun dan keamanan menampilkan bagian Autentikasi dua faktor. Tambahkan pengujian migrasi dan pengujian alur masuk, lalu jalankan lint, typecheck, test, dan build.',
     },
     passkey: {
       intro:
@@ -406,7 +418,7 @@ const idID: LocaleResource<typeof enUS> = {
       signIn:
         'Tambahkan “Masuk dengan passkey” ke halaman masuk (signIn.passkey).',
       tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Passkey dan halaman masuk menampilkan tombol passkey. Tambahkan pengujian migrasi dan jalankan lint, typecheck, test and build.',
+        'Pastikan Akun dan keamanan menampilkan bagian Passkey dan halaman masuk menampilkan tombol passkey. Tambahkan pengujian migrasi dan jalankan lint, typecheck, test, dan build.',
     },
     doneMethod:
       'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan hal apa yang perlu diperhatikan saat deployment.',
@@ -422,7 +434,7 @@ const idID: LocaleResource<typeof enUS> = {
     other: 'Lainnya',
     id: 'Pengenal',
     idLocked:
-      'Id milik Better Auth untuk {{name}}, yang diwajibkan oleh socialProviders. Untuk penyedia lain, pilih Lainnya.',
+      'Id {{name}}, yang menjadi bagian dari URL callback. Untuk penyedia lain, pilih Lainnya.',
     idHint:
       'Bagian dari URL callback. Jangan diubah setelah deployment, atau akun yang sudah tertaut berhenti berfungsi.',
     createApp: '1. Buat aplikasi di {{name}}',
@@ -558,14 +570,14 @@ const idID: LocaleResource<typeof enUS> = {
       signOutOthersDescription_other:
         '{{count}} perangkat lain harus masuk lagi. Perangkat ini tetap masuk.',
       loadFailed: 'Tidak dapat memuat perangkat Anda.',
-      commandLine: '{{client}} · command line',
+      commandLine: '{{client}} · baris perintah',
       unknown: 'Perangkat tidak dikenal',
       noAddress: 'Alamat tidak diketahui',
       current: 'Perangkat ini',
       lastUsed: 'Terakhir digunakan {{date}}',
       signOut: 'Keluar',
       signedOut: 'Perangkat berhasil dikeluarkan',
-      note: 'Alat command line yang disetujui lewat /device juga muncul di sini; mengeluarkannya akan mencabut akses masuknya. Kunci API tidak tercantum di sini.',
+      note: 'Alat baris perintah yang disetujui lewat /device juga muncul di sini; mengeluarkannya akan mencabut akses masuknya. Kunci API tidak tercantum di sini.',
     },
     linked: {
       title: 'Akun tertaut',

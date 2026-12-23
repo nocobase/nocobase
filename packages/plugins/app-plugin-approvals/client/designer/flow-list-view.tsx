@@ -64,7 +64,7 @@ function PeopleSummary({
       ? [recipientSummary(t, step.roles, people, relative)]
       : []),
     ...custom,
-  ].join(', ');
+  ].join(t('center.people.separator'));
   const detail = [
     ...step.roles.filter(Boolean).map(roleTitle),
     ...people.map((person) => person.nickname),

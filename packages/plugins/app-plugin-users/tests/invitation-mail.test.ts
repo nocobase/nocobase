@@ -51,7 +51,9 @@ it('falls back to at most the default language and English for a language withou
     defaultLocale: 'ja-JP',
   });
   // The subject follows the first block.
-  expect(email.subject).toBe('<Inviter> が Example に招待しました');
+  expect(email.subject).toBe(
+    '<Inviter>さんから Example への招待が届いています',
+  );
   expect(email.html.match(/<a href=/gu)).toHaveLength(2);
   expect(email.html.match(/<hr>/gu)).toHaveLength(1);
   expect(email.text).toContain('<Inviter> invited you to Example.');

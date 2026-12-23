@@ -32,15 +32,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       '此來源不受信任。將config.yml中的app.publicOrigin設定為{{origin}}，重新啟動應用程式，然後再試一次。',
     INVALID_ORIGIN:
       '此來源不受信任。檢查config.yml中的app.publicOrigin，重新啟動應用程式，然後再試一次。',
-    FAILED_TO_UNLINK_LAST_ACCOUNT: '你無法解除連結唯一的登入方式。',
+    FAILED_TO_UNLINK_LAST_ACCOUNT: '您無法解除連結唯一的登入方式。',
     INVALID_CSRF_ORIGIN: '此請求來自另一個站點，但被拒絕。重新載入頁面並重試。',
     SESSION_NOT_FRESH: '為了帳號安全，請登出後重新登入，再試一次。',
     ACCOUNT_NOT_FOUND: '找不到這個帳號，請重新整理頁面後再試。',
-    APP_ACCESS_DENIED: '你的帳號沒有存取此應用程式的權限。',
+    APP_ACCESS_DENIED: '您的帳號沒有此應用程式的存取權限。',
     SESSION_EXPIRED: '登入已過期，請重新登入後再試一次。',
     SOCIAL_ACCOUNT_ALREADY_LINKED: '這個外部帳號已連結到其他使用者。',
-    LINKED_ACCOUNT_ALREADY_EXISTS: '你已經連結過這個帳號。',
-    CREDENTIAL_ACCOUNT_NOT_FOUND: '你的帳號尚未設定密碼。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '您已經連結過這個帳號。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '您的帳號尚未設定密碼。',
   },
   settings: {
     title: '身分驗證',
@@ -240,7 +240,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       shadowed: '尚未生效：環境變數 {{name}} 仍在設定它。',
       overridden: '尚未生效：部署設定仍在設定它。',
       discardTitle: '捨棄未儲存的變更？',
-      discardDescription: '你的變更尚未儲存，繼續操作將會遺失。',
+      discardDescription: '您的變更尚未儲存，繼續操作將會遺失。',
       keepEditing: '繼續編輯',
       readOnlyFrom: '此處無法修改 · 來源',
       unit: '單位',
@@ -251,7 +251,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         days: '天',
       },
       viewOnly:
-        '你可以檢視這些設定，但無法修改：需要「身分驗證」的「設定」權限。',
+        '您可以檢視這些設定，但無法修改：需要「身分驗證」的「設定」權限。',
       storeDisabled:
         '應用程式未啟用設定儲存，這些設定無法在此儲存。請在 config.yml 中修改並重新啟動。',
       noStore:
@@ -266,25 +266,25 @@ const zhTW: LocaleResource<typeof enUS> = {
         noResetSender: '還沒有能寄送找回密碼郵件的寄件服務，請先新增郵件管道。',
         invalid: '這個值未被接受。',
         conflict:
-          '其他人先修改了這些設定。已載入最新的值並保留你的輸入，請確認後再儲存。',
+          '其他人先修改了這些設定。已載入最新的值並保留您的輸入，請確認後再儲存。',
         readOnly: '這些設定無法在此儲存。',
-        locked: '你修改的某項設定已被部署設定鎖定，無法在此修改。',
-        forbidden: '你沒有修改這些設定的權限。',
+        locked: '您修改的某項設定已被部署設定鎖定，無法在此修改。',
+        forbidden: '您沒有修改這些設定的權限。',
         failed: '設定儲存失敗，請再試一次。',
       },
     },
   },
   guide: {
-    handOver: '交給代理',
+    handOver: '交給 Agent',
     promptHint: '已根據此應用程式的設定填入；如有需要，複製前可以修改。',
     publicOriginMissing:
-      '未設定 app.publicOrigin，因此提示詞使用你目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
+      '未設定 app.publicOrigin，因此提示詞使用您目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
     notes: '注意事項',
     after: '部署後',
     twoFactor: {
       title: '開啟兩步驟驗證',
       description:
-        '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
+        '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
       note1: '不會強制任何人使用：每個人在帳號與安全中自行設定。',
       after:
         '在登入方式中，該列顯示為已開啟，帳號與安全中會出現兩步驟驗證區塊。',
@@ -292,7 +292,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     passkey: {
       title: '開啟通行金鑰',
       description:
-        '開啟後，使用者可以在帳號與安全中新增通行金鑰（指紋、臉部或安全金鑰），登入頁面會提供「使用通行金鑰登入」。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
+        '開啟後，使用者可以在帳號與安全中新增通行金鑰（指紋、臉部或安全金鑰），登入頁面會提供「使用通行金鑰登入」。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
       note1:
         '通行金鑰只能在 HTTPS 下使用（localhost 除外），否則瀏覽器會拒絕。',
       note2: '部署後更換網域，會使已新增的所有通行金鑰失效。',
@@ -303,7 +303,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   prompt: {
     title: '提示詞',
     copy: '複製提示詞',
-    label: '給開發代理的提示詞',
+    label: '給開發 Agent 的提示詞',
     followSignIn:
       '請遵循 nocobase-app-plugin-authentication Skill 中的「Adding sign-in methods」參考文件：',
     followPlugin:
@@ -312,47 +312,57 @@ const zhTW: LocaleResource<typeof enUS> = {
       '（{{name}} 發布的 OIDC discovery 網址，以 /.well-known/openid-configuration 結尾）',
     sso: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入（Better Auth genericOAuth，OIDC）。',
-      add: '在 server/config/auth.ts 中，將 better-auth/plugins 的 genericOAuth 加入 plugins，保留已有的外掛，providerId 為 {{id}}，discoveryUrl 為 {{discovery}}。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。瀏覽器端不需要用戶端外掛：登入和帳號連結都透過 signIn.social 和 linkSocial 進行。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入（auth.authenticators，type: oidc）。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，discoveryUrl 為 {{discovery}}，保留已有的項目。',
     },
     application: '應用程式是 {{appName}}，存取網址為 {{origin}}。',
     oauth: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入。{{name}} 不是 Better Auth 內建的社群提供者，因此請使用通用 OAuth 外掛（genericOAuth，OAuth 2.0 或 OIDC）連接，而不是只接受內建 id 的 socialProviders。',
-      add: '在 server/config/auth.ts 中，將 better-auth/plugins 的 genericOAuth 加入 plugins，保留已有的外掛，providerId 為 {{id}}。如果 {{name}} 發布了 OIDC discovery，就設定它的 discoveryUrl，不要設定 accountSubject：Better Auth 會從 sub 宣告取得帳號 id。否則，請根據 {{name}} 的文件設定 authorizationUrl、tokenUrl 和 userInfoUrl：Better Auth 會從使用者資訊的 id 欄位讀取帳號 id；只有當 {{name}} 以不同的名稱提供穩定的帳號 id（例如 user_id）時，才加入讀取該欄位的 accountSubject，例如 ({ profile }) => String(profile.user_id)。mapProfileToUser 只用於電子郵件、名稱和頭像等個人資料。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。瀏覽器端不需要用戶端外掛：登入和帳號連結都透過 signIn.social 和 linkSocial 進行。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 登入。type: social 不支援 {{name}}，請在 auth.authenticators 中使用 type: oidc 連接，它也支援填寫 OAuth 2.0 提供者的各個端點。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 oidc，保留已有的項目。如果 {{name}} 發布了 OIDC discovery，就設定它的 discoveryUrl；否則請根據 {{name}} 的文件設定 authorizationUrl、tokenUrl 和 userInfoUrl，此時使用者資訊必須以 sub 或 id 傳回帳號 id，並傳回電子郵件。如果 {{name}} 的介面不是這樣，請依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節為它註冊驗證器類型。',
     },
     social: {
       intro:
-        '在這個 NocoBase 應用程式中開啟 {{name}} 登入（Better Auth socialProviders.{{id}}）。',
-      add: '在 server/config/auth.ts 中，將 {{id}} 加入 socialProviders。從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 讀取 clientId 和 clientSecret，絕不要寫進程式碼。',
+        '在這個 NocoBase 應用程式中開啟 {{name}} 登入（auth.authenticators，type: social）。',
+      add: '在 server/config/auth.ts 的 authenticators 中加入 {{id}}，type 為 social，provider 為 {{id}}，保留已有的項目。',
     },
+    custom: {
+      intro:
+        '在這個 NocoBase 應用程式中開啟 {{name}} 單一登入。{{name}} 的登入介面不符合 OIDC 標準，無法使用 type: oidc 連接：請為它註冊一個驗證器類型，再於 auth.authenticators 中設定。',
+      add: '依照 Skill 的 authenticators 參考文件中「Provide a type from the application」一節，在 server/providers/{{id}}-sign-in.ts 中透過 authenticatorTypesToken 註冊類型 {{type}}，並將這個 provider 加入 server/providers/index.ts。接著在 server/config/auth.ts 的 authenticators 中加入使用此類型的 {{id}}，保留已有的項目。',
+      feishu:
+        '用戶端 ID 是飛書應用程式的 App ID，用戶端密鑰是 App Secret；帳號以 union_id 識別。需要電子郵件時，請在飛書應用程式中開通權限 contact:user.email:readonly，並在 scopes 中申請。',
+      dingtalk:
+        '用戶端 ID 和用戶端密鑰使用釘釘應用程式的，該應用程式需要權限 Contact.User.Read；帳號以 unionId 識別。如果只允許自己組織的人登入，請在 scopes 中申請 openid 和 corpid，並拒絕 corpId 不同的 token。',
+      wecom:
+        '用戶端 ID 是企業 ID（CorpID），用戶端密鑰是應用程式的 Secret，agentId 是應用程式的 AgentId；帳號以 userid 識別。在企業微信管理後台，將 {{origin}} 的網域設為應用程式網頁授權登入的回呼網域，並將伺服器的對外 IP 加入可信 IP。',
+    },
+    credentials:
+      '在 env 中從環境變數 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 對應 clientId 和 clientSecret，絕不要寫進程式碼。',
     firstSignIn: {
-      create:
-        '首次登入：自動建立帳號，角色與自行註冊相同（disableSignUp: false）。',
+      create: '首次登入：自動建立帳號，角色與自行註冊相同（signUp: create）。',
       existing:
-        '首次登入：僅限已有帳號（disableSignUp: true）。先在使用者頁面邀請使用者，他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
+        '首次登入：僅限已有帳號（signUp: existing）。先在使用者頁面邀請使用者，他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
     },
     matching:
-      '依提供者的身分（issuer + subject）比對帳號，絕不要依電子郵件合併到已有使用者：設定 account.accountLinking.disableImplicitLinking: true。',
+      '驗證器依提供者的身分比對帳號，不會依電子郵件合併到已有使用者，因此不必修改 account.accountLinking。',
     callback:
       '回呼網址是 {{callback}}。請確認 app.publicOrigin 為 {{origin}}。',
     checkProvider:
-      '確認登入頁面顯示「使用 {{name}} 登入」（同時在 authentication({ signInButtons }) 中指定提供者名稱），並確認帳號與安全可以連結和解除連結 {{name}}。',
+      '確認登入頁面顯示「使用 {{name}} 登入」，並確認帳號與安全可以連結和解除連結 {{name}}。兩處都會自動列出驗證器，因此不必修改 client/plugins.ts；只有登入頁面尚未呼叫 useAuthenticatorSignInButtons() 時才需要加入。',
     testsProvider:
-      '新增登入流程測試，並執行 lint, typecheck, test and build。不需要資料庫遷移。',
+      '新增登入流程測試，並執行 lint、typecheck、test、build。不需要資料庫遷移。',
     configIntro: '可作為起點的設定：',
     config: {
-      noImplicitLinking: '不要依電子郵件將登入自動關聯到既有使用者',
-      chooseOne: '兩種寫法擇一。',
-      discovery:
-        'A. 提供者發布了 OIDC discovery：Better Auth 從 sub 宣告讀取帳號 ID，不要設定 accountSubject。',
-      plainOauth:
-        'B. 一般 OAuth 2.0：Better Auth 從使用者資訊的 id 欄位讀取帳號 ID。',
-      accountSubject:
-        '僅當提供者的穩定帳號 ID 使用了其他欄位名稱（如 user_id）時：',
-      profileOnly: '僅用於個人資料欄位，帳號 ID 不從這裡取得。',
-      noClientPlugin:
-        '瀏覽器端不需要用戶端外掛：登入與綁定透過 signIn.social 和 linkSocial 進行。',
+      merge: '合併到現有的 defineAuthConfig()，保留已有的項目',
+      discovery: 'A. 提供者發布了 OIDC discovery。',
+      endpoints:
+        'B. 一般 OAuth 2.0：改用這個項目。使用者資訊必須傳回 sub 或 id，以及 email。',
+      placeholderEmail:
+        'Better Auth 要求有電子郵件；以 .invalid 結尾的地址不會收到郵件。',
+      authCode: '釘釘以 authCode 傳回授權碼，Better Auth 讀取的是 code。',
+      corpToken:
+        '不要傳回企業的 access token：Better Auth 會把它當成這個人自己的 token 儲存。',
     },
     doneProvider:
       '完成後，告訴我你修改了哪些檔案，以及部署時必須設定哪些環境變數。',
@@ -367,7 +377,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       signIn:
         '在登入頁面，當登入回應 twoFactorRedirect 時，要求輸入驗證碼並用 twoFactor.verifyTotp 完成；備用碼則用 twoFactor.verifyBackupCode。',
       tests:
-        '確認帳號與安全顯示兩步驟驗證區塊。新增遷移測試和登入流程測試，並執行 lint, typecheck, test and build。',
+        '確認帳號與安全顯示兩步驟驗證區塊。新增遷移測試和登入流程測試，並執行 lint、typecheck、test、build。',
     },
     passkey: {
       intro:
@@ -379,7 +389,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '在帳號與安全中新增通行金鑰區塊（擴充該頁面，或用 authentication({ accountSecurityComponentLoader }) 取代），讓使用者新增、重新命名和刪除自己的通行金鑰。',
       signIn: '在登入頁面新增「使用通行金鑰登入」（signIn.passkey）。',
       tests:
-        '確認帳號與安全顯示通行金鑰區塊，且登入頁面顯示通行金鑰按鈕。新增遷移測試，並執行 lint, typecheck, test and build。',
+        '確認帳號與安全顯示通行金鑰區塊，且登入頁面顯示通行金鑰按鈕。新增遷移測試，並執行 lint、typecheck、test、build。',
     },
     doneMethod: '完成後，告訴我你修改了哪些檔案，以及部署時需要注意什麼。',
   },
@@ -388,13 +398,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '開啟單一登入（OIDC）',
     socialTitle: '開啟社群登入',
     description:
-      '先在身分提供者那裡建立應用程式，再把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。用戶端密鑰保存在部署環境的環境變數中，不會在這裡輸入。本頁不會儲存任何內容。',
+      '先在身分提供者端建立應用程式，再把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。用戶端密鑰會儲存在部署環境的環境變數中，不會在這裡輸入。本頁不會儲存任何內容。',
     provider: '身分提供者',
     presets: { feishu: '飛書', dingtalk: '釘釘', wecom: '企業微信' },
     other: '其他',
     id: '識別碼',
     idLocked:
-      'Better Auth 為 {{name}} 定義的 id，socialProviders 需要它。其他提供者請選擇「其他」。',
+      '這是 {{name}} 的 id，會出現在回呼網址中。其他提供者請選擇「其他」。',
     idHint: '是回呼網址的一部分。部署後不要修改，否則已連結的帳號將無法使用。',
     createApp: '1. 在 {{name}} 中建立應用程式',
     copy: '複製',
@@ -402,14 +412,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     callbackHint:
       '把這個回呼網址填入 {{name}} 開發者主控台的重新導向網址，並記下用戶端 ID 和用戶端密鑰。',
     publicOriginMissing:
-      '未設定 app.publicOrigin，因此回呼網址使用你目前瀏覽的網址。請確認它是公開網址。',
+      '未設定 app.publicOrigin，因此回呼網址使用您目前瀏覽的網址。請確認它是公開網址。',
     firstSignIn: '2. 首次登入',
     create: '自動建立帳號',
     createHint: '首次使用 {{name}} 登入時會建立新使用者，角色與自行註冊相同。',
     existing: '僅限已有帳號',
     existingHint:
       '先在使用者頁面邀請使用者；他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
-    handOver: '3. 交給代理',
+    handOver: '3. 交給 Agent',
     promptHint: '會隨上面的選擇更新；如有需要，複製前可以修改。',
     deploy: '4. 部署',
     deployDescription:
@@ -477,13 +487,13 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   account: {
     title: '帳號與安全',
-    navigationDescription: '你的登入資訊、密碼和裝置。',
+    navigationDescription: '您的登入資訊、密碼和裝置。',
     description:
-      '你的登入資訊、密碼和已登入的裝置。在這裡所做的修改只影響你自己。',
+      '您的登入資訊、密碼和已登入的裝置。在這裡所做的修改只影響您自己。',
     cancel: '取消',
     save: '儲存',
     failed: '出了點問題，請重試。',
-    loadFailed: '無法載入你的登入帳號。',
+    loadFailed: '無法載入您的登入帳號。',
     profile: {
       title: '個人資料',
       name: '顯示名稱',
@@ -500,7 +510,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '密碼',
       changedAt: '上次修改：{{date}}',
       change: '修改密碼',
-      none: '你透過已連結的帳號登入，沒有密碼。',
+      none: '您透過已連結的帳號登入，沒有密碼。',
       mismatch: '兩次輸入的新密碼不一致。',
       changed: '密碼已修改',
       current: '目前密碼',
@@ -521,7 +531,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '其他 {{count}} 個裝置需要重新登入。此裝置保持登入。',
       signOutOthersDescription_other:
         '其他 {{count}} 個裝置需要重新登入。此裝置保持登入。',
-      loadFailed: '無法載入你的裝置。',
+      loadFailed: '無法載入您的裝置。',
       commandLine: '{{client}} · 命令列',
       unknown: '未知裝置',
       noAddress: '位址未知',
@@ -540,9 +550,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       unlink: '解除連結',
       unlinked: '帳號已解除連結',
       unlinkTitle: '解除連結 {{name}}？',
-      unlinkDescription: '在重新連結之前，你將無法再使用 {{name}} 登入。',
-      loadFailed: '無法載入你已連結的帳號。',
-      lastMethod: '你無法解除連結唯一的登入方式。',
+      unlinkDescription: '在重新連結之前，您將無法再使用 {{name}} 登入。',
+      loadFailed: '無法載入您已連結的帳號。',
+      lastMethod: '您無法解除連結唯一的登入方式。',
     },
   },
 };

@@ -1,29 +1,8 @@
+import directory from '../../shared/directory-locales/id-ID.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const idID: DepartmentClientResource = {
-  Departments: 'Departemen',
-  Read: 'Baca',
-  Manage: 'Kelola',
-  recordAccess: {
-    myDepartment: 'Departemen saya',
-    myDepartmentHint: 'Catatan yang ditugaskan ke salah satu departemen Anda.',
-    myDepartmentAndBelow: 'Departemen saya dan subdepartemennya',
-    myDepartmentAndBelowHint:
-      'Catatan yang ditugaskan ke salah satu departemen Anda atau subdepartemennya.',
-  },
-  userScopes: {
-    members: 'Anggota departemen',
-    leaders: 'Pemimpin departemen',
-    subjectLeaders: 'Pemimpin departemen utama orang acuan',
-    subjectSuperiors: 'Atasan orang acuan',
-  },
-  choose: 'Pilih departemen',
-  noDepartmentOptions: 'Departemen tidak ditemukan',
-  missing: 'Departemen tidak ditemukan ({{id}})',
-  loadError: 'Tidak dapat memuat departemen.',
-  below: 'Sertakan subdepartemen',
-  level: 'Tingkat',
-  direct: 'Utamakan atasan langsung',
+  ...directory,
   navigation: {
     department: 'Departemen',
   },
@@ -178,11 +157,11 @@ const idID: DepartmentClientResource = {
     choose: 'Pilih tujuan…',
     targetOf: 'Tujuan {{name}}',
     thisDepartment: 'Departemen yang akan dihapus',
-    leave: 'Keluar dari organisasi',
+    leave: 'Keluarkan hanya dari departemen ini',
     noMembers: 'Tidak ada anggota di departemen ini',
     loadMore: 'Muat lebih banyak ({{shown}} dari {{total}})',
     moveHint:
-      'Jabatan ikut berpindah bersama orangnya; kepala menjadi anggota biasa di departemen baru.',
+      'Orang yang sudah memiliki jabatan di departemen baru tetap memakai jabatan itu; jika belum, jabatan saat ini ikut berpindah. Status kepala tidak ikut berpindah, tetapi yang sudah menjadi kepala di departemen baru tetap menjadi kepala.',
     records: 'Data yang ada',
     transfer: 'Alihkan ke departemen lain',
     archive: 'Arsipkan sebagai hanya-baca',

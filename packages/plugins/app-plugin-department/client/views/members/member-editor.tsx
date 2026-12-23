@@ -325,24 +325,26 @@ function Editor({
                       )}
                     >
                       {departmentCell(row)}
-                      <div className='flex items-center gap-3'>
-                        <div className='min-w-0 flex-1'>
+                      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                        <div className='min-w-28 flex-1'>
                           {jobTitleCell(row)}
                         </div>
-                        <label className='flex min-h-8 items-center gap-1 text-sm'>
-                          <RadioGroupItem
-                            value={row.key}
-                            aria-label={t('member.primaryOf', {
-                              name: name(row.departmentId),
-                            })}
-                          />
-                          {t('member.primary')}
-                        </label>
-                        <label className='flex min-h-8 items-center gap-1 text-sm'>
-                          {leaderCell(row)}
-                          {t('member.leader')}
-                        </label>
-                        {removeCell(row)}
+                        <div className='flex items-center gap-3'>
+                          <label className='flex min-h-8 items-center gap-1 text-sm'>
+                            <RadioGroupItem
+                              value={row.key}
+                              aria-label={t('member.primaryOf', {
+                                name: name(row.departmentId),
+                              })}
+                            />
+                            {t('member.primary')}
+                          </label>
+                          <label className='flex min-h-8 items-center gap-1 text-sm'>
+                            {leaderCell(row)}
+                            {t('member.leader')}
+                          </label>
+                          {removeCell(row)}
+                        </div>
                       </div>
                     </li>
                   ) : (

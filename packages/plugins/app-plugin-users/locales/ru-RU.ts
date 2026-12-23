@@ -11,7 +11,7 @@ const ruRU: AuditLocaleResource = {
       deleteUser: 'Удалить пользователя',
       disableUser: 'Отключить пользователя',
       enableUser: 'Включить пользователя',
-      replaceUserRoles: 'Заменить роли пользователя в области ролей',
+      replaceUserRoles: 'Изменить роли пользователя в выбранной области',
       resetUserPassword: 'Сбросить пароль пользователя',
       revokeUserSessions: 'Завершить все сеансы пользователя',
     },

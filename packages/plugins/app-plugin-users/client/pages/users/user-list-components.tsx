@@ -493,9 +493,9 @@ export function UserRoles({
         <StatusBadge
           // Two scopes can give roles of the same name; the second takes its position along.
           key={shown.indexOf(name) === index ? name : `${name}:${index}`}
-          className='max-w-40 truncate'
+          className='max-w-44'
         >
-          {name}
+          <span className='truncate'>{name}</span>
         </StatusBadge>
       ))}
       {rest.length > 0 ? (

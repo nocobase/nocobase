@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Ablaufdiagramm',
     zoom: 'Zoom',
@@ -71,13 +73,13 @@ const flowView: (typeof admin)['flowView'] = {
       'Diese Version legt in notifications.json oder an ihren Schritten eigene Kanäle fest. Sie wirken mit Approvals Pro; bis dahin werden die folgenden Kanäle verwendet.',
     events: {
       todo: 'Eine Aufgabe wartet',
-      cc: 'Eine Genehmigung wird in Kopie gesendet',
+      cc: 'Ein Antrag wird in Kopie gesendet',
       approved: 'Genehmigt',
       rejected: 'Abgelehnt',
       returned: 'Zurückgegeben',
     },
     eventRecipients: {
-      todo: 'Die Zuständigen des Schritts',
+      todo: 'Die Bearbeiter des Schritts',
       cc: 'Die Personen in Kopie',
       approved: 'Der Antragsteller',
       rejected: 'Der Antragsteller',

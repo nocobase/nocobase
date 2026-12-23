@@ -20,9 +20,9 @@ const zhTW: ApprovalFlowsResource = {
     REQUIRED: '此欄位為必填。',
     INVALID: '請輸入有效的值。',
     FIELD_OUT_OF_SCOPE: '請選擇範圍內的啟用使用者。',
-    UNAVAILABLE: '關聯記錄不存在或你無權查看。',
+    UNAVAILABLE: '關聯記錄不存在或您無權檢視。',
     NOT_WRITABLE: '此處不能修改這個欄位。',
-    COLUMNS_UNREADABLE: '你無權查看這個欄位需要的全部欄。',
+    COLUMNS_UNREADABLE: '您沒有檢視此欄位所需全部資料欄的權限。',
   },
 };
 

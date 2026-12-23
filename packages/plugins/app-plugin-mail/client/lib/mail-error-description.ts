@@ -56,7 +56,7 @@ const categoryDescriptions = {
   configuration: {
     key: 'errors.configuration',
     defaultValue:
-      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the account settings.',
+      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the provider settings.',
   },
   recipient: {
     key: 'errors.recipient',

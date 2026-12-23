@@ -42,6 +42,7 @@ import {
   type RegisteredNoticeDefaults,
 } from '../../shared/notifications/templates.js';
 import { createMessageRenderer } from '../../shared/notifications/render.js';
+import { noticeSample } from '../../shared/notifications/samples.js';
 import { saveTemplate, templateEdition } from './application-templates.js';
 
 export interface ApprovalNotificationEventDefinition {
@@ -370,18 +371,19 @@ function previewMessage(
   extension?: NoticeExtension,
   builtins?: RegisteredNoticeDefaults,
 ): NotificationTemplateContent {
+  const sample = noticeSample(locale);
   return createMessageRenderer(
     event,
     {
-      approval: { key: 'leave', name: 'Leave' },
+      approval: { key: 'leave', name: sample.approval },
       document: {
         id: '123',
         url,
-        title: 'Moving house',
+        title: sample.title,
         refKey: 'L-123',
         status: isNodeEvent(event) ? 'running' : event,
       },
-      node: { key: 'review', name: 'Team lead' },
+      node: { key: 'review', name: sample.node },
       applicant: {
         nickname: 'Alex',
         username: 'alex',
@@ -390,7 +392,7 @@ function previewMessage(
       actor: { nickname: 'Sam', username: 'sam' },
       action: {
         type: extension?.event ?? sampleNoticeAction[event],
-        comment: 'Reviewed',
+        comment: sample.comment,
       },
       values: {},
     },
