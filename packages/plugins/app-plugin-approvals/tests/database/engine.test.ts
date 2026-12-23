@@ -434,6 +434,97 @@ describe('engine', () => {
     expect((await h.views.taskGroups(viewer)).pending).toHaveLength(0);
     expect((await h.views.counts(viewer)).toRevise).toBe(0);
   });
+  it('commits a plugin link with its document and skips the callback on replay', async () => {
+    await h.install(flowPackage({ nodes: [approve('fin')] }));
+    const onCreated = vi.fn(async (db: DatabaseConnection, id: string) => {
+      expect(
+        await db.repository(COLLECTIONS.documents).findOne({ filter: { id } }),
+      ).toBeTruthy();
+    });
+    const input = {
+      key: 'purchase',
+      applicantId: USERS.lin,
+      source: 'test',
+      submit: true,
+      requestId: requestId(),
+      values: { title: 'Order', total: 1 },
+      onCreated,
+    };
+    onCreated.mockRejectedValueOnce(new Error('Link closed'));
+    await expect(h.engine.kernel.startDocument(input)).rejects.toThrow(
+      'Link closed',
+    );
+    expect(
+      await h.testDatabase.connection
+        .repository(COLLECTIONS.documents)
+        .count({}),
+    ).toBe(0);
+    const { documentId } = await h.engine.kernel.startDocument(input);
+    expect(await h.engine.kernel.startDocument(input)).toMatchObject({
+      documentId,
+      replayed: true,
+    });
+    expect(onCreated).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows missing top-level fields only on plugin drafts until submission and identifies stale options', async () => {
+    const pkg = flowPackage({ nodes: [approve('fin')] });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    model.fields.push(
+      { name: 'contractNo', type: 'integer', nullable: false },
+      { name: 'category', type: 'enum', values: ['new', 'other'] },
+    );
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.contractNo = permissions.fields.category = {
+      start: 'edit',
+      fin: 'read',
+    };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const actor = { id: USERS.lin };
+    const values = { title: 'Order', total: 1 };
+    const start = (category: string) =>
+      h.engine.kernel.startDocument({
+        key: 'purchase',
+        source: 'example',
+        applicantId: actor.id,
+        submit: false,
+        skipDraft: true,
+        trustedValues: true,
+        values: { ...values, category },
+        requestId: requestId(),
+      });
+    await expect(h.draft()).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(start('old')).rejects.toMatchObject({
+      details: {
+        fieldViolations: expect.arrayContaining([
+          expect.objectContaining({ field: 'values.category' }),
+        ]),
+      },
+    });
+    const { documentId } = await start('new');
+    const edit = { documentId, actor };
+    await expect(
+      h.engine.save({ ...edit, values: { contractNo: 'bad' } }),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await h.engine.save({ ...edit, values: { title: 'Edited' } });
+    await expect(h.submit(documentId)).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+    await h.engine.submit({
+      ...edit,
+      values: { contractNo: 12 },
+      requestId: requestId(),
+    });
+    expect(JSON.parse((await h.document(documentId)).data)).toMatchObject({
+      title: 'Edited',
+      category: 'new',
+      contractNo: 12,
+    });
+  });
+
   it('applies defaults to trusted starts and protects server fields across draft edits and submission', async () => {
     const pkg = flowPackage({ nodes: [approve('fin')] });
     const files = new Map(pkg.files);

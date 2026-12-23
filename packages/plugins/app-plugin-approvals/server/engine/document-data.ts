@@ -177,7 +177,11 @@ export class DocumentData {
       values,
       trusted,
     );
-    checkValues(model, column, patch, { current, required });
+    checkValues(model, column, patch, {
+      current,
+      required,
+      pluginDraft: document.status === 'draft' && !!document.ext?.pluginStart,
+    });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
     return {

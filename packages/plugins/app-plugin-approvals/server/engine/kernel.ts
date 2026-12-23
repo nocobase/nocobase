@@ -56,6 +56,8 @@ export interface ApprovalKernel {
   }): Promise<void>;
   startDocument(
     input: import('../node-types.js').PluginStart & {
+      /** Link a newly created document before commit. Not repeated on receipt replay. */
+      onCreated?: (db: DatabaseConnection, documentId: string) => Promise<void>;
       applicantId: string;
       versionId?: string;
       revision?: number;

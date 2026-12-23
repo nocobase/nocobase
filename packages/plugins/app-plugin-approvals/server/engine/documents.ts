@@ -154,6 +154,10 @@ export class Documents {
       readonly submit: boolean;
       readonly values: RecordValues;
       readonly refKey?: string | undefined;
+      readonly onCreated?: (
+        db: DatabaseConnection,
+        documentId: string,
+      ) => Promise<void>;
     },
     pluginStart?: import('../node-types.js').PluginStart,
   ): Promise<EngineResult> {
@@ -294,6 +298,7 @@ export class Documents {
               await this.ctx.data.documentRow(db, id),
             );
           }
+          if (pluginStart) await input.onCreated?.(db, id);
           return { documentId: id, replayed: false };
         }),
     );
