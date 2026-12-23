@@ -115,4 +115,6 @@ function main(argv) {
   return result.errors.length ? 1 : 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  process.exitCode = main(process.argv.slice(2));
+}
