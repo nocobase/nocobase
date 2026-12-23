@@ -31,6 +31,7 @@ import {
   type ApprovalTaskBoxViewProps,
   type DocumentDetailActionProps,
 } from '../../client/index.js';
+import { ActionDialog } from '../../client/components/action-dialog.js';
 import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
@@ -1396,6 +1397,24 @@ describe("a document's page", () => {
     );
   });
 
+  it('updates the extension picker when another task is selected', async () => {
+    await renderWithApp(
+      <ActionDialog
+        operation={{
+          kind: 'approve',
+          people: 'one',
+          choices: [task({ id: '501' }), task({ id: '502' })],
+          picker: ({ taskId }) => <output>Picking for {taskId}</output>,
+        }}
+        onClose={() => {}}
+        onConfirm={async () => {}}
+      />,
+      { namespace: PACKAGE_NAME, plugins: [approvalFlows()] },
+    );
+    expect(await screen.findByText('Picking for 501')).toBeVisible();
+    fireEvent.click(screen.getAllByRole('radio')[1]);
+    expect(await screen.findByText('Picking for 502')).toBeVisible();
+  });
   it('submits a registered action only for the selected task and refreshes its availability', async () => {
     const unregister = registerApprovalActionButton({
       key: 'test.note',
