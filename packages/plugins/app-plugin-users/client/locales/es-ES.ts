@@ -307,19 +307,19 @@ const esES: LocaleResource<typeof enUS> = {
     conditions: 'Personas seleccionadas',
     conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Aún no hay personas seleccionadas. Elija usuarios concretos o añada personas por rol, departamento, etc.',
+      'Aún no hay personas seleccionadas. Elige usuarios concretos o añade personas por rol, departamento, etc.',
     addCondition: 'Añadir personas',
     anyCondition:
       'Se incluye a todas las personas siguientes; las repetidas cuentan una sola vez.',
     reorder: 'Reordenar {{label}}',
     remove: 'Quitar {{label}}',
     unknownType:
-      'La forma de selección «{{type}}» no está disponible en esta aplicación. Quítela o instale el plugin que la proporciona.',
+      'La forma de selección «{{type}}» no está disponible en esta aplicación. Quita esta selección o instala el plugin que la proporciona.',
     preview: 'Previsualizar usuarios',
     previewing: 'Previsualizando…',
     previewResult: 'Resultado de la previsualización',
     previewRefused:
-      'No se pudo resolver una selección. Corrija la selección marcada y vuelva a previsualizar.',
+      'No se pudo resolver una selección. Corrige la selección marcada y vuelve a previsualizar.',
     resolvedCount_one: '{{count}} usuario',
     resolvedCount_other: '{{count}} usuarios',
     andMore_one: 'y {{count}} más',
@@ -343,17 +343,17 @@ const esES: LocaleResource<typeof enUS> = {
     missingRole: 'Rol eliminado: {{role}}',
     missingRoleScope: 'El tipo de rol «{{scope}}» ya no existe.',
     invalidCondition:
-      'La configuración guardada de esta selección no es válida. Restablézcala o quítela.',
+      'La configuración guardada de esta selección no es válida. Restablécela o quítala.',
     resetCondition: 'Restablecer selección',
     errors: {
-      incomplete: 'Complete esta selección o quítela.',
+      incomplete: 'Completa esta selección o quítala.',
       unavailable: 'Esta forma de selección no está disponible aquí.',
       typeNotFound:
         'Esta forma de selección no está disponible en el servidor.',
       subjectRequired:
         'Esta selección depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
       referenceNotFound:
-        'Algo a lo que hace referencia esta selección ya no existe, como un rol eliminado. Actualícela o quítela.',
+        'Algo a lo que hace referencia esta selección ya no existe, como un rol eliminado. Actualízala o quítala.',
       invalidParams: 'Esta selección está incompleta o no es válida.',
       previewFailed:
         'No se han podido previsualizar los usuarios. Inténtalo de nuevo.',

@@ -340,7 +340,7 @@ const koKR: LocaleResource<typeof enUS> = {
       unavailable: '여기서는 이 선택 방식을 사용할 수 없습니다.',
       typeNotFound: '서버에서 지원하지 않는 선택 방식입니다.',
       subjectRequired:
-        '이 항목의 대상은 작업을 시작하는 사람에 따라 달라지므로 여기서 미리 볼 수 없습니다.',
+        '이 항목의 대상은 작업을 시작하는 사람에 따라 달라집니다. 현재 기준으로 삼을 사람이 없어 미리 볼 수 없습니다.',
       referenceNotFound:
         '이 항목에서 지정한 대상(예: 역할)이 삭제되었습니다. 항목을 수정하거나 제거해 주세요.',
       invalidParams: '이 항목이 완전하지 않거나 올바르지 않습니다.',

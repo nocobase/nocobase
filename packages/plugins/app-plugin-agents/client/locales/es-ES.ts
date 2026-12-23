@@ -2255,7 +2255,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     connection: {
       apiKey: 'Clave de API',
-      keyPlaceholder: 'Pegue la clave de API',
+      keyPlaceholder: 'Pega la clave de API',
       baseUrl: 'URL base',
       baseUrlHint:
         'Vacío utiliza el valor predeterminado del proveedor, {{url}}.',

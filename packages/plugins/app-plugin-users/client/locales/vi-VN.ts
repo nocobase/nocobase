@@ -309,12 +309,12 @@ const viVN: LocaleResource<typeof enUS> = {
     reorder: 'Sắp xếp lại {{label}}',
     remove: 'Xóa {{label}}',
     unknownType:
-      'Cách chọn người “{{type}}” không có trong ứng dụng này. Hãy xóa nó hoặc cài plugin cung cấp cách chọn này.',
+      'Cách chọn người “{{type}}” không có trong ứng dụng này. Hãy xóa mục này hoặc cài plugin cung cấp cách chọn này.',
     preview: 'Xem trước người dùng',
     previewing: 'Đang xem trước…',
     previewResult: 'Kết quả xem trước',
     previewRefused:
-      'Không thể phân giải một mục. Hãy sửa mục được đánh dấu rồi xem trước lại.',
+      'Không thể xác định người dùng cho một mục. Hãy sửa mục được đánh dấu rồi xem trước lại.',
     resolvedCount_one: '{{count}} người dùng',
     resolvedCount_other: '{{count}} người dùng',
     andMore_one: 'và {{count}} người khác',
@@ -336,7 +336,7 @@ const viVN: LocaleResource<typeof enUS> = {
     missingRole: 'Vai trò đã xóa: {{role}}',
     missingRoleScope: 'Loại vai trò “{{scope}}” không còn tồn tại.',
     invalidCondition:
-      'Thiết lập đã lưu của mục này không hợp lệ. Hãy đặt lại hoặc xóa nó.',
+      'Thiết lập đã lưu của mục này không hợp lệ. Hãy đặt lại hoặc xóa mục này.',
     resetCondition: 'Đặt lại mục này',
     errors: {
       incomplete: 'Hãy hoàn thành hoặc xóa mục này.',

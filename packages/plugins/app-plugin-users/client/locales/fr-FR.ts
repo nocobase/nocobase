@@ -314,11 +314,11 @@ const frFR: LocaleResource<typeof enUS> = {
       'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, service, etc.',
     addCondition: 'Ajouter des personnes',
     anyCondition:
-      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
+      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
     reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
-      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
+      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
     preview: 'Aperçu des utilisateurs',
     previewing: 'Aperçu en cours…',
     previewResult: 'Résultat de l’aperçu',
