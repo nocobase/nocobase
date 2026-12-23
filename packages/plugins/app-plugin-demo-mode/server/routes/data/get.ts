@@ -17,6 +17,7 @@ import {
   demoDataToken,
   tags,
   DemoDataStatusSchema,
+  dataView,
   description,
   requireDataAccess,
 } from '@nocobase/app-plugin-demo-mode/server/route-kit/data';
@@ -55,7 +56,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           ...apiErrorResponses,
         },
       }),
-      async (context) => context.json({ data: await service.status() }),
+      async (context) =>
+        context.json({ data: await dataView(context, await service.status()) }),
     );
     return new Hono().route('/', router);
   });

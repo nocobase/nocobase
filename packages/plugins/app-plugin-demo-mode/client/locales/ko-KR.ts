@@ -53,6 +53,7 @@ const koKR: LocaleResource<typeof enUS> = {
       denied: '데모 설정을 볼 권한이 없습니다.',
     },
     data: {
+      viewOnly: '읽기 전용',
       title: '데모 데이터',
       state: {
         importing: '생성 중',

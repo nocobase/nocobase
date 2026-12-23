@@ -53,6 +53,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           requiresAll: ['demoMode.configuration/read'],
         }),
         tags: ['DemoMode'],
+        description:
+          'Browser writes require password sign-in (DEMO_PASSWORD_REQUIRED).',
         summary: 'Configure demo mocks',
         operationId: 'demoModeConfiguremocks',
         responses: {

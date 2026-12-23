@@ -53,6 +53,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       denied: 'У вас нет прав на просмотр настроек деморежима.',
     },
     data: {
+      viewOnly: 'Только просмотр',
       title: 'Демоданные',
       state: {
         importing: 'Создаются',
