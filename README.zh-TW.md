@@ -25,7 +25,7 @@
 
 NocoBase 是用 AI 開發商務系統的開源基礎平台。內建驗證、權限、組織架構、簽核等 30 多項企業級通用功能，讓 Coding Agent 直接站在經過驗證的模組上專注撰寫商業邏輯，交付更快、系統更可靠。
 
-https://github.com/user-attachments/assets/69c261f1-69db-4d85-9e10-ca8f36bf9d83
+https://github.com/user-attachments/assets/b7631123-7f15-4878-af9f-38646a550b4c
 
 [官網](https://www.nocobase.com/zh-TW/) · [全部特性](https://www.nocobase.com/zh-TW/features/) · [文件](https://docs.nocobase.com/zh-CN/) · [快速開始](#快速開始) · [NocoBase Studio](https://www.nocobase.com/zh-TW/studio/) · [開源應用](https://www.nocobase.com/zh-TW/solutions/) · [版本與價格](https://www.nocobase.com/zh-TW/pricing/) · [社群論壇](https://forum.nocobase.com/)
 

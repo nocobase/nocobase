@@ -25,7 +25,7 @@
 
 NocoBase est le socle open source pour créer des logiciels métier avec l’IA. Il intègre plus de 30 fonctions d’entreprise prêtes à l’emploi — authentification, permissions, organisation, validations — afin que vos agents de code s’appuient sur des briques éprouvées et livrent plus vite des systèmes fiables.
 
-https://github.com/user-attachments/assets/f3ba4d08-28db-49dc-ac9c-bcbefda35857
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
 [Site web](https://www.nocobase.com/fr-FR/) · [Fonctionnalités](https://www.nocobase.com/fr-FR/features/) · [Documentation](https://docs.nocobase.com/) · [Démarrage rapide](#démarrage-rapide) · [NocoBase Studio](https://www.nocobase.com/fr-FR/studio/) · [Applications open source](https://www.nocobase.com/fr-FR/solutions/) · [Éditions et tarifs](https://www.nocobase.com/fr-FR/pricing/) · [Communauté](https://forum.nocobase.com/)
 
