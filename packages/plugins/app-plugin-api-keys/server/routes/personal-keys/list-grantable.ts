@@ -7,6 +7,7 @@ import {
   personalKeyGuards,
   identity,
   tags,
+  keyManagementSecurity,
   personalKeyAccess,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
@@ -29,10 +30,11 @@ const apiKeysListGrantable: AppApiRouteContribution<AppPluginApplication> =
       '/apiKeys/grantable',
       personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List what I may give a key',
         operationId: 'apiKeysListGrantable',
-        ...cliRoute(false),
+        ...cliRoute({ identities: ['person'], hidden: true }),
         description: `${personalKeyAccess} The actions the caller holds today, those no key may hold marked with the reason, and the templates resolved to what the caller holds.`,
         responses: {
           200: dataResponse(GrantablePermissionsSchema),

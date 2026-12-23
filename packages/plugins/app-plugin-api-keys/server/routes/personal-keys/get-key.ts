@@ -7,6 +7,7 @@ import {
   handleApiKeysRouteError,
   personalKeyGuards,
   tags,
+  keyManagementSecurity,
   personalKeyAccess,
   keyNotFound,
   userId,
@@ -31,10 +32,11 @@ const apiKeysGetKey: AppApiRouteContribution<AppPluginApplication> =
       '/apiKeys/:keyId',
       personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'Get an API key',
         operationId: 'apiKeysGetKey',
-        ...cliRoute(false),
+        ...cliRoute({ identities: ['person'], hidden: true }),
         description: `${personalKeyAccess} One of the caller's keys, never its secret, with the actions it lost because the caller no longer holds them (\`lapsed\`).`,
         responses: {
           200: dataResponse(ApiKeyDetailSchema),

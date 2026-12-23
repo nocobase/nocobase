@@ -10,6 +10,7 @@ import {
   personalKeyGuards,
   identity,
   tags,
+  keyManagementSecurity,
   personalKeyAccess,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -33,10 +34,11 @@ const apiKeysListObjects: AppApiRouteContribution<AppPluginApplication> =
       '/apiKeys/objects/:business',
       personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List the records a key may be limited to',
         operationId: 'apiKeysListObjects',
-        ...cliRoute(false),
+        ...cliRoute({ identities: ['person'], hidden: true }),
         description: `${personalKeyAccess} The records of a business a key's permissions may be limited to (\`permissions.objects\`), bounded by what the caller can see and narrowed by \`q\` or repeated \`id\`; not paged.`,
         responses: {
           200: listResponse(KeyScopeObjectSchema, ApiKeysListMeta),

@@ -988,6 +988,7 @@ export class ScopedApiKeys {
     const byResource = new Map<string, { action: string }[]>();
     for (const key of actions) {
       const at = key.lastIndexOf('/');
+      if (at < 1) continue;
       const id = key.slice(0, at);
       byResource.set(id, [
         ...(byResource.get(id) ?? []),

@@ -8,6 +8,7 @@ import {
   identity,
   personalKeyGuards,
   tags,
+  keyManagementSecurity,
   personalKeyAccess,
   keyNotFound,
   userId,
@@ -38,10 +39,11 @@ const apiKeysGetKeyCatalog: AppApiRouteContribution<AppPluginApplication> =
       '/apiKeys/:keyId/catalog',
       personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List the permission catalogue of my key',
         operationId: 'apiKeysGetKeyCatalog',
-        ...cliRoute(false),
+        ...cliRoute({ identities: ['person'], hidden: true }),
         description: `${personalKeyAccess} The authorization catalogue limited to what the caller holds today, plus the actions of this key the caller no longer holds, so its detail can show them as lapsed. Answers 404 without the authorization plugin.`,
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),

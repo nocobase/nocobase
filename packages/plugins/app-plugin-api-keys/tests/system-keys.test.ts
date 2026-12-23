@@ -1548,6 +1548,56 @@ describe('system keys', () => {
       ).toEqual({ status: 400, reason: 'PERSON_REQUIRED' });
     });
 
+    it('answers an agent about its person’s keys only when it was given personalApiKeys/create', async () => {
+      const mine = await personalKey(readOrders);
+      authz.credentials.objectSources.add('orders', {
+        list: () => Promise.resolve([]),
+      });
+      const release = auth.addCredentialResolver((headers) => {
+        const given = headers.get('x-test-agent-actions');
+        return Promise.resolve(
+          given === null
+            ? undefined
+            : {
+                type: 'run',
+                id: 'run-1',
+                userId: adminId,
+                scheme: 'runToken',
+                actions: () => Promise.resolve(new Set(given.split(','))),
+              },
+        );
+      });
+      const asAgent = (path: string, given: string) =>
+        app.request('/api/apiKeys' + path, {
+          headers: { 'x-test-agent-actions': given },
+        });
+      try {
+        for (const path of [
+          `/${mine.key.id}`,
+          `/${mine.key.id}/catalog`,
+          '/grantable',
+          '/objects/orders',
+          '/scopeRecords?resource=orders&action=read&scope=order',
+        ]) {
+          const allowed = await asAgent(
+            path,
+            'personalApiKeys/create,orders/read',
+          );
+          expect({ path, status: allowed.status }).toEqual({
+            path,
+            status: 200,
+          });
+          // The person may; the agent was not given it.
+          expect(await reasonOf(await asAgent(path, 'orders/read'))).toEqual({
+            status: 403,
+            reason: 'API_KEY_SESSION_FORBIDDEN',
+          });
+        }
+      } finally {
+        release();
+      }
+    });
+
     it('bounds a credential another plugin issued by the actions it was given', async () => {
       const own = await keys.identityOf(adminId);
       await expect(
@@ -1555,8 +1605,13 @@ describe('system keys', () => {
       ).rejects.toMatchObject({ code: 'KEY_SCOPE_EXCEEDS_YOURS' });
       const bounded = await keys.issuedIdentity(own, {
         id: 'run',
-        actions: () => Promise.resolve(new Set(['apiKeys/read'])),
+        // An entry that names no resource, or no action of one, gives nothing and breaks nothing.
+        actions: () =>
+          Promise.resolve(new Set(['apiKeys/read', 'malformed', '/read', ''])),
       });
+      expect(bounded.keyScope?.permissions).toEqual([
+        { resource: { type: 'resource', id: 'apiKeys' }, actions: ['read'] },
+      ]);
       await expect(
         keys.checkPermissions({ grants: [grant('apiKeys', 'read')] }, bounded),
       ).resolves.toBeDefined();

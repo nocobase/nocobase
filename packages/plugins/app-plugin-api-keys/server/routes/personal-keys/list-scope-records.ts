@@ -9,6 +9,7 @@ import {
   personalKeyGuards,
   identity,
   tags,
+  keyManagementSecurity,
   personalKeyAccess,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -31,10 +32,11 @@ const apiKeysListScopeRecords: AppApiRouteContribution<AppPluginApplication> =
       '/apiKeys/scopeRecords',
       personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List the records a key’s data scope may be limited to',
         operationId: 'apiKeysListScopeRecords',
-        ...cliRoute(false),
+        ...cliRoute({ identities: ['person'], hidden: true }),
         description: `${personalKeyAccess} The records the caller can see through a composite action's data scope, which a key's permissions may limit that scope to (\`{ type: 'records', ids }\`); filtered by \`q\` (in the id or title) or repeated \`id\` and paged (\`page\`, 50 a page; \`meta.hasMore\`) by the database.`,
         responses: {
           200: listResponse(KeyScopeObjectSchema, ScopeRecordsMeta),
