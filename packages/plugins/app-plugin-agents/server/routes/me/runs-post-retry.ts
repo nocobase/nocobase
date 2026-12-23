@@ -16,13 +16,13 @@ import {
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { runForViewer, tags, RunSchema, caller } = adminRoutes;
+const { tags, RunSchema } = adminRoutes;
 
 /** POST /api/me/agents/runs/:runId/retry. */
 const agentsPersonalRetryRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runParam, noRun, machineViewer, runAccess } =
+    const { runParam, noRun, retryRun, runAccess } =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).post(
@@ -48,18 +48,7 @@ const agentsPersonalRetryRun: AppApiRouteContribution<AppPluginApplication> =
       runParam,
       async (context) =>
         context.json({
-          data: runForViewer(
-            await services.runs.retry(
-              context.req.valid('param').runId,
-              caller(context).userId,
-              // Display attribution trusts the client header. Other HTTP callers,
-              // including API-key scripts, are runRecord; api is for service callers.
-              context.req.header('x-nocobase-client') === 'cli'
-                ? 'cli'
-                : 'runRecord',
-            ),
-            await machineViewer(context),
-          ),
+          data: await retryRun(context, context.req.valid('param').runId),
         }),
     );
   });
