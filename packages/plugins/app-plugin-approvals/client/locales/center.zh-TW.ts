@@ -27,13 +27,15 @@ const centerZhTW: LocaleResource<typeof center> = {
     approval: '簽核',
     allApprovals: '所有簽核',
     searchApprovals: '篩選簽核',
+    selectedApproval: '已選簽核',
+    clear: '清除篩選',
   },
   emptyHint: {
     pending: '有簽核需要您處理時會顯示在這裡。',
     done: '您核准、駁回、退回或完成辦理的簽核會顯示在這裡。',
     mine: '您提交的簽核和草稿會顯示在這裡。',
     cc: '副本給您的簽核會顯示在這裡。',
-    filtered: '請改選其他簽核，或清除搜尋條件。',
+    filtered: '請嘗試其他簽核或搜尋詞，或清除篩選。',
   },
   statusTabs: {
     unread: '未讀',
@@ -72,6 +74,8 @@ const centerZhTW: LocaleResource<typeof center> = {
   form: {
     reviewCurrent: '無法驗證原本的內容，請核對目前的簽核。',
     uncertain: '這次操作可能已經成功。請確認狀態，或以原本的內容重試。',
+    uncertainReloaded:
+      '頁面重新載入前，這次操作可能已經成功。填寫的內容不會儲存在這部裝置上，因此表單是空的：請先確認狀態，或重新填寫相同內容後重試。',
     check: '確認狀態',
     retrySubmit: '以原本的內容重新提交',
     retrySave: '以原本的內容重新儲存',

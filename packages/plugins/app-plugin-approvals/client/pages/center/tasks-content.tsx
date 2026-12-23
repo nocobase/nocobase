@@ -10,7 +10,7 @@ import { usePageBreadcrumb, useRouteSidebarActive } from '@nocobase/app-client';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 
 import { ButtonLink } from '#components/button-link';
@@ -42,9 +42,15 @@ import {
 } from './task-box-view.js';
 import {
   PAGE_SIZE,
+  saveListReturn,
   useCardLinks,
+  useListReturn,
+  useListReturnKey,
+  useListSearch,
   useRefreshOnCounts,
+  useRestoreScroll,
   useTaskGroups,
+  type ListReturn,
 } from './task-list-data.js';
 import { ApprovalFlowFilter } from './flow-filter.js';
 
@@ -166,7 +172,12 @@ function MineView(): ReactElement {
   const [search, setSearch] = useSearchParams();
   const groups = useTaskGroups();
   useRefreshOnCounts(useTaskCounts());
-  const [q, setQ] = useState('');
+  const from = `${location.pathname}${location.search}`;
+  const left = useListReturn(useListReturnKey(from));
+  // Only the list first shown goes back to the page and the position it was left at.
+  const [restore, setRestore] = useState(left);
+  const listSearch = useListSearch(left?.q);
+  const { q } = listSearch;
   const approvalKey = search.get('approval') ?? '';
   const status = mineTabOf(search.get('status'));
   const update = (
@@ -183,6 +194,11 @@ function MineView(): ReactElement {
       },
       { replace },
     );
+  };
+  // The approval and the search together, in one step; the status tab stays.
+  const clearFilters = (): void => {
+    listSearch.clear();
+    if (approvalKey) update({ approval: '' }, false);
   };
   return (
     <div className='flex flex-col gap-4'>
@@ -202,8 +218,12 @@ function MineView(): ReactElement {
           </TabsList>
         </Tabs>
       </div>
-      <ListToolbar onSearch={setQ}>
+      <ListToolbar
+        search={listSearch}
+        onClear={q && approvalKey ? clearFilters : undefined}
+      >
         <ApprovalFlowFilter
+          loading={groups === undefined}
           // "Started by me" carries no totals per approval, so the filter lists names only.
           options={(groups?.mine ?? []).map((group) => ({
             key: group.approvalKey,
@@ -220,8 +240,11 @@ function MineView(): ReactElement {
         q={q}
         approvalKey={approvalKey}
         status={status}
-        from={`${location.pathname}${location.search}`}
+        from={from}
+        restore={restore}
+        onRestored={() => setRestore(undefined)}
         onShowAll={() => update({ status: '' }, true)}
+        onClearFilters={clearFilters}
       />
     </div>
   );
@@ -232,17 +255,24 @@ function MineList({
   approvalKey,
   status,
   from,
+  restore,
+  onRestored,
   onShowAll,
+  onClearFilters,
 }: {
   q: string;
   approvalKey: string;
   status: MineTab;
   from: string;
+  /** Where the list was left when one of its cards was opened: the page and the scroll position. */
+  restore: ListReturn | undefined;
+  onRestored: () => void;
   onShowAll: () => void;
+  onClearFilters: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(restore?.page ?? 1);
   const statuses = status === 'all' ? undefined : MINE_STATUSES[status];
   const query = useQuery({
     gcTime: 0,
@@ -268,7 +298,12 @@ function MineList({
   const cards = (query.data?.data ?? []).map((document) =>
     documentCard(t, document),
   );
-  const links = useCardLinks(cards, { from, box: 'mine' });
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const returnKey = useListReturnKey(from);
+  const links = useCardLinks(cards, { from, box: 'mine' }, () =>
+    saveListReturn(returnKey, listRef.current, { q, page }),
+  );
+  useRestoreScroll(listRef, restore?.top, query.isSuccess, onRestored);
   if (query.isPending) return <TaskListSkeleton />;
   if (query.isError)
     return <ListError error={query.error} retry={() => void query.refetch()} />;
@@ -280,10 +315,12 @@ function MineList({
         status={status === 'draft' ? 'pending' : status}
         filtered={Boolean(q || approvalKey)}
         onShowAll={onShowAll}
+        onClearFilters={onClearFilters}
       />
     );
   return (
     <div
+      ref={listRef}
       className={cn('flex flex-col gap-4', query.isFetching && 'opacity-70')}
       {...links.handlers}
     >

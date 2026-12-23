@@ -68,6 +68,19 @@ export interface ApprovalFieldView
   };
 }
 
+/** What a list needs to show a summary field's value as the document page does (`formatShownValue`). */
+export type ApprovalSummaryFieldDisplay = Pick<
+  ApprovalFieldView,
+  | 'interface'
+  | 'widget'
+  | 'decimals'
+  | 'currency'
+  | 'grouping'
+  | 'unit'
+  | 'trueLabel'
+  | 'falseLabel'
+>;
+
 export interface ApprovalFlowCard {
   readonly key: string;
   readonly name: string;
@@ -248,6 +261,10 @@ export interface ApprovalDocumentSummary {
   readonly title: string;
   readonly summary: Readonly<Record<string, unknown>>;
   readonly summaryTitles: Readonly<Record<string, string>>;
+  /** How each summary field reads, as on the document page: grouped numbers, money with its currency, local times. */
+  readonly summaryDisplay?: Readonly<
+    Record<string, ApprovalSummaryFieldDisplay>
+  >;
   readonly status: string;
   /** While `returned`: whether the applicant withdrew it or it was returned to them. */
   readonly revisionCause?: RevisionCause;

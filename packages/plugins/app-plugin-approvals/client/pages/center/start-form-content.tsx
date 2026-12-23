@@ -278,6 +278,8 @@ function StartFormBody({
   const submission = useSubmission({ scope });
   const original = useRef<StartIntent | undefined>(undefined);
   const [intent, setIntent] = useState(() => readPending(scope));
+  // An unconfirmed request restored after a reload, whose original values stayed only in the memory of the old page.
+  const [reloaded, setReloaded] = useState(() => intent !== undefined);
   const [confirmed, setConfirmed] = useState<ApprovalDocument>();
   const pending = submission.pending ? intent : undefined;
   const target = confirmed ?? draft;
@@ -567,6 +569,7 @@ function StartFormBody({
         input,
         async (requestId, signal, sent) => {
           original.current = sent;
+          setReloaded(false);
           const { documentId, submit, ...body } = sent;
           remember({ requestId, documentId, submit });
           try {
@@ -729,7 +732,13 @@ function StartFormBody({
       {pending && !busy ? (
         <Alert ref={recoveryRef}>
           <AlertDescription>
-            {t('center.form.uncertain')}
+            {/* The original values live only in memory, never in storage that outlasts the page, so a reload loses
+            them; the page says so rather than offering a retry that looks as if it kept them. */}
+            {t(
+              reloaded
+                ? 'center.form.uncertainReloaded'
+                : 'center.form.uncertain',
+            )}
             <div className='mt-2 flex flex-wrap gap-2'>
               <Button variant='outline' onClick={() => void check()}>
                 {t('center.form.check')}

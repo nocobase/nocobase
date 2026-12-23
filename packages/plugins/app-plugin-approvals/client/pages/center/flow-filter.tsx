@@ -2,6 +2,8 @@
  * The approval filter of a list's toolbar: a button naming the chosen approval ("All approvals" when none) that opens
  * the approvals of the list with a search over their names; "All approvals" stays first while searching. A count shows only where the server gives one (`count > 0`:
  * what waits in "Waiting for me", what is unread in "Copied to me"); handled and started lists carry no totals.
+ * An approval a link names but the list does not hold shows by its name from the approvals the viewer may start, or
+ * as "Selected approval", never by its key.
  */
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -16,6 +18,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { useStartableFlows } from './use-flow-options.js';
 
 export interface ApprovalFlowOption {
   readonly key: string;
@@ -31,6 +34,8 @@ export interface ApprovalFlowFilterProps {
   readonly onValueChange: (value: string) => void;
   /** Draws the counts as something waiting on the viewer. */
   readonly attention?: boolean;
+  /** The options are still loading, so a chosen approval missing from them may yet arrive. */
+  readonly loading?: boolean;
 }
 
 export function ApprovalFlowFilter({
@@ -38,15 +43,27 @@ export function ApprovalFlowFilter({
   value,
   onValueChange,
   attention = false,
+  loading = false,
 }: ApprovalFlowFilterProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const [open, setOpen] = useState(false);
   const [needle, setNeedle] = useState('');
-  // A link can name an approval the list no longer holds; it still shows, by its key, so the filter is never lost.
-  const all =
-    value && !options.some((option) => option.key === value)
-      ? [...options, { key: value, label: value }]
-      : options;
+  // A link can name an approval the list no longer holds; it still shows, so the filter is never lost, by its name
+  // where the viewer may start it, otherwise by a translated stand-in: a key is not something to read.
+  const missing =
+    Boolean(value) && !options.some((option) => option.key === value);
+  const { flows } = useStartableFlows({ enabled: missing && !loading });
+  const all = missing
+    ? [
+        ...options,
+        {
+          key: value,
+          label:
+            flows?.find((flow) => flow.key === value)?.name ??
+            t('center.filters.selectedApproval'),
+        },
+      ]
+    : options;
   const selected = all.find((option) => option.key === value);
   const query = needle.trim().toLocaleLowerCase();
   const shown = query

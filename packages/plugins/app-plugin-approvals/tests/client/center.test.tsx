@@ -7,6 +7,12 @@ import {
   usePageBreadcrumbLevels,
 } from '@nocobase/app-client';
 import {
+  AuthenticationProvider,
+  RequiredAuthentication,
+  authenticationClientToken,
+  type AuthClient,
+} from '@nocobase/app-plugin-authentication/client';
+import {
   answerApi,
   renderWithApp,
   type ApiCall,
@@ -106,11 +112,60 @@ function Pages({
         />
       ))}
       <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
-      <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+      <Route
+        path='/approvals/:id'
+        element={
+          <>
+            <ApprovalDocumentPage />
+            <History />
+          </>
+        }
+      />
       {start ? (
         <Route path='/go' element={<Go to={start.to} state={start.state} />} />
       ) : null}
     </Routes>
+  );
+}
+
+/** Who the pages see signed in: a user id, or `undefined` while the session read has not answered yet. */
+let viewer: string | undefined = '1';
+
+/**
+ * Renders `ui` as the application does, once `viewer` is known to be signed in; while it is not, `ui` shows at once,
+ * as a page already open does while the session is read again.
+ */
+function renderSignedIn(
+  ui: ReactElement,
+  options: NonNullable<Parameters<typeof renderWithApp>[1]>,
+): ReturnType<typeof renderWithApp> {
+  const signedIn = viewer;
+  return renderWithApp(
+    <AuthenticationProvider>
+      {signedIn === undefined ? (
+        ui
+      ) : (
+        <RequiredAuthentication>{ui}</RequiredAuthentication>
+      )}
+    </AuthenticationProvider>,
+    {
+      ...options,
+      services: (app) => {
+        options.services?.(app);
+        app.container.instance(authenticationClientToken, {
+          getSession: () =>
+            signedIn === undefined
+              ? new Promise(() => {})
+              : Promise.resolve({
+                  data: {
+                    user: { id: signedIn },
+                    session: { id: `session-${signedIn}` },
+                  },
+                  error: null,
+                }),
+        } as unknown as AuthClient);
+      },
+    },
   );
 }
 
@@ -121,7 +176,7 @@ async function open(
   start?: { readonly to: string; readonly state: unknown },
 ) {
   const pages = <Pages onQueryClient={onQueryClient} start={start} />;
-  return renderWithApp(
+  return renderSignedIn(
     start ? (
       <PageBreadcrumbProvider>
         <NavigationSelectionProvider>
@@ -345,7 +400,7 @@ describe('the todo center', () => {
     rendered.unmount();
 
     // In the center's own sidebar the shell links the boxes and the start page; the page shows only its title.
-    await renderWithApp(
+    await renderSignedIn(
       <RouteSidebarContext.Provider value={CENTER_ROUTE_ID}>
         <Pages />
       </RouteSidebarContext.Provider>,
@@ -640,7 +695,7 @@ describe('the todo center', () => {
       </Routes>
     );
     // `status` is the host's own here: a box without status tabs leaves it alone.
-    const rendered = await renderWithApp(host({}), {
+    const rendered = await renderSignedIn(host({}), {
       route: '/host?tab=tasks&status=open',
       namespace: PACKAGE_NAME,
       plugins: [approvalFlows()],
@@ -662,7 +717,7 @@ describe('the todo center', () => {
     rendered.unmount();
 
     // Copied to me owns `status` (its read tabs), so another approval resets it.
-    const copies = await renderWithApp(host({ box: 'cc' }), {
+    const copies = await renderSignedIn(host({ box: 'cc' }), {
       route: '/host?tab=tasks&status=pending',
       namespace: PACKAGE_NAME,
       plugins: [approvalFlows()],
@@ -685,7 +740,7 @@ describe('the todo center', () => {
 
     // Without the filter the view neither reads nor writes `approval`, and its search stays on the page.
     calls.length = 0;
-    await renderWithApp(host({ showFlowFilter: false }), {
+    await renderSignedIn(host({ showFlowFilter: false }), {
       route: '/host?tab=tasks&approval=trip',
       namespace: PACKAGE_NAME,
       plugins: [approvalFlows()],
@@ -818,6 +873,326 @@ describe('the todo center', () => {
         screen.getByRole('status', { name: 'Location' }),
       ).toHaveTextContent(/^\/approvals\/mine\?approval=trip$/),
     );
+  });
+
+  it('clears the approval and the search in one step, from the toolbar or the empty list', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/pending?approval=leave', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 1 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data:
+            call.query['q'] || call.query['approvalKey']
+              ? []
+              : [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/documents')
+        return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
+      return Response.json({}, { status: 404 });
+    });
+    const location = await screen.findByRole('status', { name: 'Location' });
+    const searchbox = screen.getByRole('searchbox', {
+      name: 'Search by title or number',
+    });
+    expect(await screen.findByText('Nothing matches the filter')).toBeVisible();
+    // One condition: the empty list offers clearing it, the toolbar does not.
+    expect(
+      screen.getAllByRole('button', { name: 'Clear filters' }),
+    ).toHaveLength(1);
+    fireEvent.change(searchbox, { target: { value: 'zzz-none' } });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Clear filters' }),
+      ).toHaveLength(2),
+    );
+    // The toolbar's button clears both at once.
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Clear filters' })[0]!,
+    );
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(location).toHaveTextContent(/^\/approvals\/pending$/);
+    const cleared = () =>
+      screen.getByRole('searchbox', { name: 'Search by title or number' });
+    expect(cleared()).toHaveValue('');
+    expect(
+      screen.getByRole('button', { name: 'Approval: All approvals' }),
+    ).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)?.query,
+    ).not.toHaveProperty('q');
+
+    // So does the empty list's.
+    fireEvent.change(cleared(), { target: { value: 'zzz-none' } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Clear filters' }),
+    );
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(cleared()).toHaveValue('');
+  });
+
+  it('shows summary values as the document page does, grouped and with their currency', async () => {
+    await open('/approvals/pending', (call) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 1, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [
+            {
+              task: task(),
+              document: summary({
+                summary: { amount: 12345.6, days: 1200 },
+                summaryTitles: { amount: 'Amount', days: 'Days' },
+                summaryDisplay: {
+                  amount: {
+                    interface: 'decimal',
+                    widget: 'money',
+                    currency: 'CNY',
+                  },
+                  days: { interface: 'integer' },
+                },
+              }),
+              ui: null,
+            },
+          ],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/documents')
+        return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
+      return Response.json({}, { status: 404 });
+    });
+    expect(await screen.findByText('¥12,345.6')).toBeInTheDocument();
+    expect(screen.getByText('1,200')).toBeInTheDocument();
+  });
+
+  it('names a linked approval the list does not hold by its name, or a translated stand-in, never by its key', async () => {
+    const answer = (startable: unknown[]) => (call: ApiCall) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+      if (call.path === 'approvalFlows') return { data: startable };
+      return Response.json({}, { status: 404 });
+    };
+    const named = await open(
+      '/approvals/pending?approval=expense',
+      answer([
+        {
+          key: 'expense',
+          name: 'Expense claim',
+          icon: 'receipt',
+          category: 'Finance',
+        },
+      ]),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Approval: Expense claim' }),
+    ).toHaveTextContent('Expense claim');
+    named.unmount();
+
+    await open('/approvals/pending?approval=expense', answer([]));
+    const button = await screen.findByRole('button', {
+      name: 'Approval: Selected approval',
+    });
+    fireEvent.click(button);
+    const options = await screen.findByRole('listbox', { name: 'Approval' });
+    expect(options).not.toHaveTextContent('expense');
+    expect(button).not.toHaveTextContent('expense');
+  });
+
+  it('comes back from a document to the search and the scroll position the list was left at', async () => {
+    // jsdom lays nothing out: the list scrolls the document's scrolling element.
+    const scroller = { scrollTop: 0 };
+    Object.defineProperty(document_(), 'scrollingElement', {
+      value: scroller,
+      configurable: true,
+    });
+    try {
+      const calls: ApiCall[] = [];
+      let revisions = Promise.resolve();
+      const answer = async (call: ApiCall) => {
+        calls.push(call);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 1, ccUnread: 0 } };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks')
+          return {
+            data: [{ task: task(), document: summary(), ui: null }],
+            meta: {},
+          };
+        if (call.path === 'approvalFlows/documents/7')
+          return { data: document() };
+        if (call.path === 'approvalFlows/documents') await revisions;
+        return { data: [], meta: {} };
+      };
+      const list = await open('/approvals/pending', answer);
+      fireEvent.change(
+        await screen.findByRole('searchbox', {
+          name: 'Search by title or number',
+        }),
+        { target: { value: 'Berlin' } },
+      );
+      await waitFor(() =>
+        expect(
+          calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+            ?.query,
+        ).toMatchObject({ q: 'Berlin' }),
+      );
+      scroller.scrollTop = 480;
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Trip to Berlin' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Location' }),
+        ).toHaveTextContent(/^\/approvals\/7$/),
+      );
+      scroller.scrollTop = 0;
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Location' }),
+        ).toHaveTextContent(/^\/approvals\/pending$/),
+      );
+      expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+      expect(
+        screen.getByRole('searchbox', { name: 'Search by title or number' }),
+      ).toHaveValue('Berlin');
+      await waitFor(() => expect(scroller.scrollTop).toBe(480));
+
+      // Without the cached list, the position waits for the approvals to revise, which stand above the tasks.
+      fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      list.unmount();
+      scroller.scrollTop = 0;
+      calls.length = 0;
+      let loaded = (): void => undefined;
+      revisions = new Promise((resolve) => {
+        loaded = resolve;
+      });
+      await open('/approvals/pending', answer);
+      await waitFor(() =>
+        expect(calls.map((call) => call.path)).toContain('approvalFlows/tasks'),
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      loaded();
+      expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+      await waitFor(() => expect(scroller.scrollTop).toBe(480));
+    } finally {
+      Reflect.deleteProperty(document_(), 'scrollingElement');
+    }
+  });
+
+  it("never gives a list's search back to another person signing in in the same tab, nor before it is known who is", async () => {
+    const calls: ApiCall[] = [];
+    const answer = (call: ApiCall) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 1, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      return { data: [], meta: {} };
+    };
+    const searchbox = () =>
+      screen.getByRole('searchbox', { name: 'Search by title or number' });
+    const listQueries = () =>
+      calls
+        .filter((call) => call.path === 'approvalFlows/tasks')
+        .map((call) => call.query);
+    const leave = async () => {
+      const first = await open('/approvals/done', answer);
+      fireEvent.change(
+        await screen.findByRole('searchbox', {
+          name: 'Search by title or number',
+        }),
+        { target: { value: 'Berlin' } },
+      );
+      await waitFor(() =>
+        expect(listQueries().at(-1)).toMatchObject({ q: 'Berlin' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Trip to Berlin' }),
+      );
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      first.unmount();
+    };
+    try {
+      sessionStorage.clear();
+      await leave();
+      // Someone else signs in in the same tab and opens the same list.
+      viewer = '2';
+      calls.length = 0;
+      const other = await open('/approvals/done', answer);
+      expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+      expect(searchbox()).toHaveValue('');
+      expect(listQueries().length).toBeGreaterThan(0);
+      expect(listQueries().every((query) => !('q' in query))).toBe(true);
+      other.unmount();
+      // While nobody is known to be signed in, the list neither restores nor uses up what was left.
+      viewer = undefined;
+      const unsettled = await open('/approvals/done', answer);
+      await waitFor(() => expect(searchbox()).toHaveValue(''));
+      unsettled.unmount();
+      // The person who left it still gets it back.
+      viewer = '1';
+      calls.length = 0;
+      await open('/approvals/done', answer);
+      await waitFor(() => expect(searchbox()).toHaveValue('Berlin'));
+      expect(listQueries().every((query) => query['q'] === 'Berlin')).toBe(
+        true,
+      );
+    } finally {
+      viewer = '1';
+      sessionStorage.clear();
+    }
+  });
+
+  it('comes back from a document to the page of what I started it was opened from', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/mine', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/documents')
+        return {
+          data: [summary()],
+          meta: { total: 41, page: Number(call.query['page']), pageSize: 20 },
+        };
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      return { data: [], meta: {} };
+    });
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(
+      await screen.findByText('Page 2 of 3, 41 approvals'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Location' }),
+      ).toHaveTextContent(/^\/approvals\/7$/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(
+      await screen.findByText('Page 2 of 3, 41 approvals'),
+    ).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
+        ?.query,
+    ).toMatchObject({ page: '2' });
   });
 
   it('shows each list its own empty state, also behind a trailing slash', async () => {
@@ -1253,6 +1628,10 @@ describe('starting an approval', () => {
     other.unmount();
     await page('12');
     await screen.findByText('Retry original submission');
+    // The original values were never stored, and the page says so.
+    expect(
+      screen.getByText(/What you entered is not stored on this device/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByText('Check status'));
     expect(await screen.findByText(/No result yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Retry original submission'));
@@ -1616,7 +1995,7 @@ describe("a document's page", () => {
       // Opened from an extension's box, which names itself and its menu entry.
       { to: '/approvals/7', state: EXTENSION_SOURCE },
     );
-    const selection = screen.getByRole('status', { name: 'Selection' });
+    const selection = await screen.findByRole('status', { name: 'Selection' });
     const breadcrumb = screen.getByRole('status', { name: 'Breadcrumb' });
     await waitFor(() =>
       expect(selection).toHaveTextContent('@example/extension:delegated'),

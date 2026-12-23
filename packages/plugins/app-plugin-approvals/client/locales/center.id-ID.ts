@@ -27,13 +27,15 @@ const centerIdID: LocaleResource<typeof center> = {
     approval: 'Persetujuan',
     allApprovals: 'Semua persetujuan',
     searchApprovals: 'Saring persetujuan',
+    selectedApproval: 'Persetujuan terpilih',
+    clear: 'Hapus filter',
   },
   emptyHint: {
     pending: 'Pengajuan akan muncul di sini saat menunggu tindakan Anda.',
     done: 'Pengajuan yang Anda setujui, tolak, kembalikan, atau selesaikan akan muncul di sini.',
     mine: 'Pengajuan yang Anda kirim dan draf Anda akan muncul di sini.',
     cc: 'Pengajuan yang ditembuskan kepada Anda akan muncul di sini.',
-    filtered: 'Coba persetujuan lain atau hapus pencarian.',
+    filtered: 'Coba persetujuan atau pencarian lain, atau hapus filter.',
   },
   statusTabs: {
     unread: 'Belum dibaca',
@@ -74,6 +76,8 @@ const centerIdID: LocaleResource<typeof center> = {
       'Periksa pengajuan saat ini. Nilai awal tidak dapat diverifikasi.',
     uncertain:
       'Permintaan mungkin berhasil. Periksa status atau coba lagi dengan nilai awal.',
+    uncertainReloaded:
+      'Permintaan mungkin sudah berhasil sebelum halaman dimuat ulang. Isian Anda tidak disimpan di perangkat ini, jadi formulirnya kosong: periksa status terlebih dahulu, atau isi kembali nilai yang sama untuk mencoba lagi.',
     check: 'Periksa status',
     retrySubmit: 'Coba kirim lagi seperti semula',
     retrySave: 'Coba simpan lagi seperti semula',
