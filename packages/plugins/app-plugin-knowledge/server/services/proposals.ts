@@ -62,6 +62,9 @@ import {
 import { filesUnavailable, type KnowledgeFileStore } from './storage.js';
 import {
   docsRepo,
+  filesOf,
+  type DocRecord,
+  type FileRecord,
   findDoc,
   findDocBySlug,
   findFile,
@@ -139,6 +142,11 @@ export interface ProposalService {
     viewer: KnowledgeReader,
     input: ProposalInput,
   ): Promise<KnowledgeProposal>;
+  listPage(
+    viewer: KnowledgeReader,
+    filter: ProposalFilter,
+    page?: { page: number; pageSize: number },
+  ): Promise<{ data: KnowledgeProposal[]; total: number }>;
   list(
     viewer: KnowledgeReader,
     filter?: ProposalFilter,
@@ -230,15 +238,16 @@ export function createProposalService(
    */
   async function rightsOver(
     access: AccessCheck,
-    record: ProposalRecord,
+    record: Pick<ProposalRecord, 'spaceId' | 'docId' | 'parentId'>,
     space: SpaceRef,
+    docs?: ReadonlyMap<string, DocRecord>,
   ): Promise<KnowledgeAccess> {
-    const conn = context.read();
-    const target = record.docId
-      ? await findDoc(conn, record.docId)
-      : record.parentId
-        ? await findDoc(conn, record.parentId)
-        : null;
+    const id = record.docId || record.parentId;
+    const target = id
+      ? docs
+        ? docs.get(id)
+        : await findDoc(context.read(), id)
+      : null;
     if (target && target.spaceId === record.spaceId)
       return (await access.doc(target)).access;
     return access.access(space);
@@ -253,11 +262,26 @@ export function createProposalService(
   async function viewOf(
     access: AccessCheck | null,
     record: ProposalRecord,
-    options: { readonly contents?: boolean } = {},
+    options: {
+      readonly contents?: boolean;
+      loaded?: {
+        space: SpaceRef;
+        doc: DocRecord | null;
+        edit: boolean;
+        names: ReadonlyMap<string, string>;
+        title: string | null;
+        file: FileRecord | null;
+      };
+    } = {},
   ): Promise<KnowledgeProposal> {
     const conn = context.read();
-    const space = await spaceOf(record);
-    const doc = record.docId ? await findDoc(conn, record.docId) : null;
+    const loaded = options.loaded;
+    const space = loaded?.space ?? (await spaceOf(record));
+    const doc = loaded
+      ? loaded.doc
+      : record.docId
+        ? await findDoc(conn, record.docId)
+        : null;
     const currentVersion = doc ? num(doc.currentVersion) : null;
     const baseVersion =
       record.baseVersion === null ? null : num(record.baseVersion);
@@ -267,15 +291,19 @@ export function createProposalService(
       currentVersion !== null &&
       baseVersion !== null &&
       currentVersion > baseVersion;
-    const names = await namesFor(context.access, [
-      { kind: record.proposerKind, id: record.proposerId },
-      { kind: 'user', id: record.authorizedById },
-      { kind: 'user', id: record.decidedById },
-    ]);
-    const spaceTitle = await context.access.title(space);
+    const names =
+      loaded?.names ??
+      (await namesFor(context.access, [
+        { kind: record.proposerKind, id: record.proposerId },
+        { kind: 'user', id: record.authorizedById },
+        { kind: 'user', id: record.decidedById },
+      ]));
+    const spaceTitle = loaded
+      ? loaded.title
+      : await context.access.title(space);
     const canDecide =
       record.status === 'pending' && access
-        ? (await rightsOver(access, record, space)).edit
+        ? (loaded?.edit ?? (await rightsOver(access, record, space)).edit)
         : false;
     let baseContent: string | null | undefined;
     let currentContent: string | null | undefined;
@@ -288,7 +316,11 @@ export function createProposalService(
         (await findVersion(conn, doc.id, num(doc.currentVersion)))?.content ??
         null;
     }
-    const stored = record.fileId ? await findFile(conn, record.fileId) : null;
+    const stored = loaded
+      ? loaded.file
+      : record.fileId
+        ? await findFile(conn, record.fileId)
+        : null;
     return {
       id: record.id,
       kind: record.kind,
@@ -829,57 +861,139 @@ export function createProposalService(
     },
 
     async list(viewer, filter = {}) {
+      return (await service.listPage(viewer, filter)).data;
+    },
+    async listPage(viewer, filter, page) {
       const access = resolverFor(viewer);
       const conn = context.read();
-      const spaceIds: string[] = [];
+      let spaceId: string | undefined;
       if (filter.space) {
         await access.requireRead(filter.space);
-        const record = await findSpace(conn, filter.space);
-        if (!record) return [];
-        spaceIds.push(record.id);
+        spaceId = (await findSpace(conn, filter.space))?.id;
+        if (!spaceId) return { data: [], total: 0 };
       }
-      const rows = await proposalsRepo(conn).findMany({
-        filter: (f) =>
-          f.and([
-            f.string('status').eq(filter.status ?? 'pending'),
-            ...(spaceIds.length > 0
-              ? [f.or(spaceIds.map((id) => f.string('spaceId').eq(id)))]
-              : []),
-            ...(filter.docId ? [f.string('docId').eq(filter.docId)] : []),
-          ]),
-        sort: (sort) => [
-          sort.field('createdAt').desc(),
-          sort.field('id').desc(),
-        ],
-      });
-      const spaces = new Map(
-        (
-          await spacesRepo(conn).findMany({
-            filter: (f) =>
-              f.or(
-                [...new Set(rows.map((row) => row.spaceId))].map((id) =>
-                  f.string('id').eq(id),
-                ),
-              ),
-          })
-        ).map((space) => [space.id, space]),
-      );
-      const result: KnowledgeProposal[] = [];
-      for (const row of rows) {
-        const space = spaces.get(row.spaceId);
-        if (!space) continue;
-        const rights = await rightsOver(access, row, {
-          scope: space.scope,
-          scopeId: space.scopeId ?? '',
+      const start = page ? (page.page - 1) * page.pageSize : 0;
+      const end = page ? start + page.pageSize : Infinity;
+      const data: KnowledgeProposal[] = [];
+      let total = 0;
+      const titles = new Map<string, string | null>();
+      const batchSize = 100;
+      let cursor: Pick<ProposalRecord, 'createdAt' | 'id'> | undefined;
+      // Document ACLs and own proposals determine the exact total. Scan only
+      // permission fields and load bodies and attachments for visible page rows.
+      for (;;) {
+        const rows = await proposalsRepo(conn).findMany({
+          filter: {
+            status: filter.status ?? 'pending',
+            ...(spaceId ? { spaceId } : {}),
+            ...(filter.docId ? { docId: filter.docId } : {}),
+          },
+          select: (s) =>
+            s.fields(
+              'id',
+              'createdAt',
+              'spaceId',
+              'docId',
+              'parentId',
+              'authorizedById',
+              'proposerId',
+            ),
+          sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          limit: batchSize,
+          cursor,
         });
-        const own =
-          row.authorizedById === viewer.userId ||
-          (viewer.actor && row.proposerId === viewer.actor.id);
-        if (!rights.read && !own) continue;
-        if (filter.decidable && !rights.edit) continue;
-        result.push(await viewOf(access, row));
+        if (!rows.length) break;
+        const spaceIds = [...new Set(rows.map((row) => row.spaceId))];
+        const spaces = new Map(
+          (
+            await spacesRepo(conn).findMany({
+              filter: (f) => f.or(spaceIds.map((id) => f.string('id').eq(id))),
+            })
+          ).map((space) => [
+            space.id,
+            { scope: space.scope, scopeId: space.scopeId ?? '' },
+          ]),
+        );
+        const ids = [
+          ...new Set(
+            rows
+              .map((row) => row.docId || row.parentId)
+              .filter((id): id is string => !!id),
+          ),
+        ];
+        const docs = new Map(
+          (ids.length
+            ? await docsRepo(conn).findMany({
+                filter: (f) => f.or(ids.map((id) => f.string('id').eq(id))),
+              })
+            : []
+          ).map((doc) => [doc.id, doc]),
+        );
+        const selected = new Map<
+          string,
+          { space: SpaceRef; doc: DocRecord | null; edit: boolean }
+        >();
+        for (const row of rows) {
+          const space = spaces.get(row.spaceId);
+          if (!space) continue;
+          const rights = await rightsOver(access, row, space, docs);
+          const own =
+            row.authorizedById === viewer.userId ||
+            (viewer.actor && row.proposerId === viewer.actor.id);
+          if ((!rights.read && !own) || (filter.decidable && !rights.edit))
+            continue;
+          if (total >= start && total < end)
+            selected.set(row.id, {
+              space,
+              doc: row.docId ? (docs.get(row.docId) ?? null) : null,
+              edit: rights.edit,
+            });
+          total++;
+        }
+        if (selected.size) {
+          const records = await proposalsRepo(conn).findMany({
+            filter: (f) =>
+              f.or([...selected.keys()].map((id) => f.string('id').eq(id))),
+            sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+          });
+          const stored = await filesOf(
+            conn,
+            records.map((row) => row.fileId),
+          );
+          const names = await namesFor(
+            context.access,
+            records.flatMap((row) => [
+              { kind: row.proposerKind, id: row.proposerId },
+              { kind: 'user', id: row.authorizedById },
+              { kind: 'user', id: row.decidedById },
+            ]),
+          );
+          for (const record of records) {
+            const item = selected.get(record.id)!;
+            if (!titles.has(record.spaceId))
+              titles.set(
+                record.spaceId,
+                await context.access.title(item.space),
+              );
+            data.push(
+              await viewOf(access, record, {
+                loaded: {
+                  ...item,
+                  names,
+                  title: titles.get(record.spaceId)!,
+                  file: record.fileId
+                    ? (stored.get(record.fileId) ?? null)
+                    : null,
+                },
+              }),
+            );
+          }
+        }
+        if (rows.length < batchSize) break;
+        const last = rows[rows.length - 1];
+        cursor = { createdAt: last.createdAt, id: last.id };
       }
-      return result;
+      return { data, total };
     },
 
     async get(viewer, id) {

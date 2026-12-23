@@ -32,7 +32,7 @@ import {
 import { passes, type SpaceGates } from './permissions.js';
 import { readableDocs } from './readable.js';
 import type { KnowledgeContext, KnowledgeTx } from './context.js';
-import { currentFiles, versionFileInfo } from './file-info.js';
+import { fileInfo, currentFiles, versionFileInfo } from './file-info.js';
 import {
   chunksById,
   excerptOf,
@@ -119,6 +119,11 @@ export interface DocumentService {
     space: SpaceRef,
     ref: string,
   ): Promise<KnowledgeDoc>;
+  versionPage(
+    viewer: KnowledgeReader,
+    docId: string,
+    page?: { page: number; pageSize: number },
+  ): Promise<{ data: KnowledgeVersion[]; total: number }>;
   versions(viewer: KnowledgeReader, docId: string): Promise<KnowledgeVersion[]>;
   version(
     viewer: KnowledgeReader,
@@ -481,9 +486,39 @@ export function createDocumentService(
     },
 
     async versions(viewer, docId) {
+      return (await service.versionPage(viewer, docId)).data;
+    },
+    async versionPage(viewer, docId, page) {
       const { doc } = await readableDoc(context, resolverFor(viewer), docId);
-      const rows = await versionsRepo(context.read()).findMany({
-        filter: { docId: doc.id },
+      const repo = versionsRepo(context.read());
+      const filter = { docId: doc.id };
+      const rows = await repo.findMany({
+        filter,
+        ...(page
+          ? { offset: (page.page - 1) * page.pageSize, limit: page.pageSize }
+          : {}),
+        select: (s) =>
+          s.fields(
+            'id',
+            'docId',
+            'version',
+            'title',
+            'summary',
+            'contentHash',
+            'fileId',
+            'parseStatus',
+            'parseError',
+            'authorKind',
+            'authorId',
+            'sourceKind',
+            'sourceId',
+            'sourceTitle',
+            'runId',
+            'proposalId',
+            'approvedById',
+            'note',
+            'createdAt',
+          ),
         sort: (sort) => sort.field('version').desc(),
       });
       const names = await namesFor(
@@ -498,24 +533,25 @@ export function createDocumentService(
         conn,
         rows.map((row) => row.fileId),
       );
-      const views = [];
-      for (const row of rows)
-        views.push(
-          versionView(
-            row,
-            names,
-            false,
-            row.fileId && files.has(row.fileId)
-              ? await versionFileInfo(
-                  conn,
-                  context.urls,
-                  row,
-                  num(row.version) === num(doc.currentVersion),
-                )
-              : null,
-          ),
+      const data = rows.map((row) => {
+        const file = row.fileId ? files.get(row.fileId) : undefined;
+        const version = num(row.version);
+        return versionView(
+          row,
+          names,
+          file
+            ? fileInfo(
+                file,
+                row,
+                context.urls.doc(
+                  doc.id,
+                  version === num(doc.currentVersion) ? undefined : version,
+                ),
+              )
+            : null,
         );
-      return views;
+      });
+      return { data, total: page ? await repo.count({ filter }) : data.length };
     },
 
     async version(viewer, docId, wanted) {
@@ -530,7 +566,6 @@ export function createDocumentService(
       return versionView(
         row,
         names,
-        true,
         await versionFileInfo(
           context.read(),
           context.urls,
