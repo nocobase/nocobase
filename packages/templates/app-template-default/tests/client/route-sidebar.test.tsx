@@ -103,6 +103,8 @@ interface RouteOptions {
   readonly demoContent?: AppClientRouteSidebarContentLoader;
   /** Replaces the Demo sidebar's primary action, the link to its New demo page. */
   readonly demoAction?: AppClientRouteSidebar['primaryAction'];
+  /** Custom back label declared on `sidebar.backLabel`. */
+  readonly demoBackLabel?: AppClientRouteSidebar['backLabel'];
 }
 
 function buildRoutes(
@@ -143,6 +145,9 @@ function buildRoutes(
             sidebar: {
               primaryAction: options.demoAction ?? { routeId: 'demo-new' },
               footerItems: [{ routeId: 'demo-admin' }],
+              ...(options.demoBackLabel !== undefined
+                ? { backLabel: options.demoBackLabel }
+                : {}),
               ...(options.demoContent
                 ? { contentLoader: options.demoContent }
                 : {}),
@@ -563,37 +568,58 @@ describe('route sidebar', () => {
     ).not.toBeNull();
   });
 
-  /** The row the expanded sidebar gives Back and the primary action, when it shows both. */
+  /** The row the expanded sidebar gives the primary action, when it shows one. */
   const topRow = () =>
     document.querySelector<HTMLElement>('[data-slot="route-sidebar-top"]');
 
-  it('puts Back and the primary action on one row, and stacks them in the icon mode', async () => {
+  it('places Back with the workspace title and compact brand mark in the header, giving the primary action full width', async () => {
     const user = userEvent.setup();
     await renderShell('/demo/a');
     await screen.findByRole('link', { name: 'New demo' });
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Demo');
+    const compactBrand = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-header-brand-mark"]',
+    );
+    expect(compactBrand).not.toBeNull();
+    expect(compactBrand).toHaveAttribute('href', '/');
+    expect(back.parentElement).toContainElement(compactBrand);
     expect(
       within(topRow()!)
         .getAllByRole('link')
         .map((link) => link.getAttribute('aria-label') ?? link.textContent),
-    ).toEqual(['Back', 'New demo']);
+    ).toEqual(['New demo']);
     await user.click(
       screen.getByRole('button', { name: 'Collapse navigation' }),
     );
     expect(topRow()).toBeNull();
-    for (const name of ['Back', 'New demo'])
-      expect(screen.getByRole('link', { name })).toHaveAttribute(
-        'data-sidebar',
-        'menu-button',
-      );
+    expect(
+      document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent('');
+    expect(screen.getByRole('link', { name: 'New demo' })).toHaveAttribute(
+      'data-sidebar',
+      'menu-button',
+    );
   });
 
-  it('gives Back its own labeled row while no primary action shows', async () => {
+  it('keeps Back in the header and omits the top action row while no primary action shows', async () => {
     authorization.client.can = () => new Promise<boolean>(() => {});
-    await renderShell('/demo/a');
+    await renderShell('/demo/a', {
+      demoBackLabel: { 'en-US': 'Return to workspace' },
+    });
     expect(topRow()).toBeNull();
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent(
-      'Back',
+    const topSection = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-top-section"]',
     );
+    expect(topSection).not.toBeNull();
+    expect(
+      topSection!.querySelector('[data-sidebar="header"]')?.children,
+    ).toHaveLength(0);
+    const back = screen.getByRole('link', { name: 'Return to workspace' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Demo');
   });
 
   it('runs a primary action in place, following what its hook answers', async () => {
@@ -626,10 +652,14 @@ describe('route sidebar', () => {
     action.focus();
     await user.keyboard('{Enter}');
     expect(onSelect).not.toHaveBeenCalled();
-    // A finger's target beside the action.
-    expect(within(topRow()!).getByRole('link', { name: 'Back' })).toHaveClass(
-      'size-[44px]',
-    );
+    // A finger's target in the phone sheet header, without the compact desktop brand mark, leaving the primary action full width.
+    const sheetBack = within(sheet).getByRole('link', { name: 'Back' });
+    expect(sheetBack).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(sheetBack).toHaveClass('min-h-[44px]');
+    expect(topRow()!).not.toContainElement(sheetBack);
+    expect(
+      sheet.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
 
     act(() => show('ready'));
     await user.click(within(sheet).getByRole('button', { name: 'New demo' }));

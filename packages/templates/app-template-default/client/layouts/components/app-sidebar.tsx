@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { flushSync } from 'react-dom';
 import { useHref, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
@@ -99,15 +100,18 @@ function useSuppressSidebarShortcut(): void {
  */
 export function AppSidebar({
   children,
+  header: headerSlot,
   top,
   footer,
   label,
   workspace,
 }: {
   readonly children: ReactNode;
+  /** Replaces the full brand logo in the top header bar, paired with a compact brand mark on expanded desktop. */
+  readonly header?: ReactNode;
   /** The id of the route whose independent sidebar this shows, marked as `data-workspace-sidebar`. */
   readonly workspace?: string;
-  /** Rows kept in view above the scrolling navigation, such as the settings' way back and search, set off by a line. */
+  /** Rows kept in view above the scrolling navigation, such as the settings' search or a route's primary action, set off by a line. */
   readonly top?: ReactNode;
   readonly footer?: ReactNode;
   /** The accessible name of the sidebar, and the title of the phone's sheet. */
@@ -124,15 +128,25 @@ export function AppSidebar({
     if (!isMobile && openMobile) setOpenMobile(false);
   }, [isMobile, openMobile, setOpenMobile]);
 
+  const collapsedDesktop = state === 'collapsed' && !isMobile;
   const header = (
-    <SidebarHeader className='h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
-      <AppBrand compact={state === 'collapsed' && !isMobile} />
+    <SidebarHeader
+      className={cn(
+        'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
+        headerSlot ? 'gap-2 px-3' : 'px-5',
+        'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
+      )}
+    >
+      {headerSlot ?? <AppBrand compact={collapsedDesktop} />}
+      {headerSlot && !isMobile && !collapsedDesktop ? (
+        <AppBrand compact size='sm' />
+      ) : null}
       {isMobile ? (
         <Button
           aria-label={t('navigation.close', {
             defaultValue: 'Close navigation',
           })}
-          className='max-sm:size-[44px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
+          className='max-sm:size-[44px] shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
           onClick={() => setOpenMobile(false)}
           size='icon'
           variant='ghost'
@@ -146,11 +160,14 @@ export function AppSidebar({
     <>
       {header}
       {top ? (
-        <>
-          <SidebarHeader className='shrink-0'>{top}</SidebarHeader>
+        <div
+          data-slot='sidebar-top-section'
+          className='shrink-0 has-[>[data-sidebar=header]:empty]:hidden'
+        >
+          <SidebarHeader className='shrink-0 empty:hidden'>{top}</SidebarHeader>
           {/* The primitive's full width plus its side margins would overflow the sidebar; keep equal margins instead. */}
           <SidebarSeparator className='data-horizontal:w-auto' />
-        </>
+        </div>
       ) : null}
       {/* The primitive hides the icon mode's overflow; a long menu still scrolls there. */}
       <SidebarContent className='app-navigation group-data-[collapsible=icon]:overflow-y-auto'>

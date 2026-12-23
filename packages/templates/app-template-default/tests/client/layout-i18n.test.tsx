@@ -827,17 +827,25 @@ describe('configured shell', () => {
     expect(ai()).toHaveAttribute('aria-expanded', 'false');
     expect(link('Agents')).toBeNull();
 
-    // Search stays above the scrolling menu, after the way back, and opens matching submenus while active.
+    // Search stays above the scrolling menu, while Back moves into the sidebar header beside the compact brand mark.
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
-    // The way back shares the search's row as the arrow alone, named for screen readers.
     const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('System settings');
     expect(
       back.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(back).toHaveTextContent('');
-    expect(back.parentElement).toContainElement(search);
+    const compactBrand = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-header-brand-mark"]',
+    );
+    expect(compactBrand).not.toBeNull();
+    expect(compactBrand).toHaveAttribute('href', '/');
+    expect(back.parentElement).toContainElement(compactBrand);
+    const settingsTop = search.closest('[data-slot="settings-top"]');
+    expect(settingsTop).not.toBeNull();
+    expect(settingsTop).not.toContainElement(back);
     fireEvent.change(search, { target: { value: 'ai' } });
     expect(ai()).toHaveAttribute('aria-expanded', 'true');
     expect(link('Agents')).toBeVisible();
@@ -920,12 +928,13 @@ describe('configured shell', () => {
     expect(
       within(personal).getByRole('link', { name: 'API keys' }),
     ).toBeVisible();
-    // The person's identity stays above the menu, as the search does in System settings, under a labelled way back.
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent(
-      'Back',
-    );
+    // Back carries the Personal settings title in the sidebar header; the person's identity with email stays above the menu.
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Personal settings');
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(personal).not.toContainElement(screen.getByText('Ada Lovelace'));
+    expect(screen.getByText('ada@example.com')).toBeVisible();
   });
 
   it('renders flat entries as icons and submenus as popovers in the icon-only sidebar', async () => {
@@ -947,8 +956,11 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
-    // Of the row above the menu only the way back stays.
+    // In icon mode Back stays centered in the header without the compact brand mark, and search hides.
     expect(screen.getByRole('link', { name: 'Back' })).toBeVisible();
+    expect(
+      document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
     // The AI submenu stays one icon opening its entries in a popover.
     const ai = within(menu).getByRole('button', { name: 'AI' });
@@ -1014,11 +1026,25 @@ describe('configured shell', () => {
       });
     };
     let menu = await openSheet('Settings navigation');
-    // The sheet has the way back and the search on one row too.
+    // The phone sheet places Back with the title in its header above the full-width search and omits the compact brand mark.
     const sheet = within(screen.getByRole('dialog'));
+    const sheetBack = sheet.getByRole('link', { name: 'Back' });
+    expect(sheetBack).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(sheetBack).toHaveTextContent('System settings');
+    expect(sheetBack).toHaveClass('min-h-[44px]');
     expect(
-      sheet.getByRole('link', { name: 'Back' }).parentElement,
-    ).toContainElement(sheet.getByRole('searchbox'));
+      screen
+        .getByRole('dialog')
+        .querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    const sheetSearch = sheet.getByRole('searchbox');
+    expect(
+      sheetBack.compareDocumentPosition(sheetSearch) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      sheetSearch.closest('[data-slot="settings-top"]'),
+    ).not.toContainElement(sheetBack);
     // AI starts collapsed; open it, then open a page outside AI to close the sheet.
     fireEvent.click(within(menu).getByRole('button', { name: 'AI' }));
     expect(within(menu).getByRole('link', { name: 'Agents' })).toBeVisible();
