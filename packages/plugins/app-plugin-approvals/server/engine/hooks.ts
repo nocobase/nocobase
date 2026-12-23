@@ -254,7 +254,7 @@ export class EngineHooks {
     if (preview) return this.visibleSet(model, column, set);
     const after = { ...edited, ...set };
     await checkPersonFields(db, model, after, snapshots);
-    await this.ctx.data.storeValues(db, document, after);
+    await this.ctx.data.storeValues(db, document, after, model, snapshots);
     return fieldChanges(previous, edited, after);
   }
 

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   flowCondition,
   userConditions,
@@ -145,6 +146,18 @@ export class DocumentData {
       document.status === 'draft'
         ? stampDraftRelations(model, edited, snapshots)
         : edited,
+      model,
+      snapshots,
+    );
+  }
+
+  /** Retain only the server-supplied person snapshots that have not been replaced. */
+  public trustedPeople(
+    document: DocumentRow,
+    previous: JsonObject,
+  ): JsonObject {
+    return Object.fromEntries(
+      (document.ext?.trustedPeople ?? []).map((key) => [key, previous[key]]),
     );
   }
 
@@ -185,7 +198,10 @@ export class DocumentData {
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
     return {
-      snapshots: trusted ? values : draft?.snapshots,
+      snapshots: {
+        ...this.trustedPeople(document, current),
+        ...(trusted ? values : draft?.snapshots),
+      },
       previous: current,
       edited: { ...current, ...normalized },
     };
@@ -195,8 +211,15 @@ export class DocumentData {
     op: Operation,
     document: DocumentRow,
     after: JsonObject,
+    snapshots?: JsonObject,
   ): Promise<void> {
-    op.document = await this.storeValues(op.db, document, after);
+    op.document = await this.storeValues(
+      op.db,
+      document,
+      after,
+      op.model,
+      snapshots,
+    );
     if (op.document.data !== document.data) {
       const titles = await this.updateTitle(op.db, op.model, op.document);
       await this.ctx.store.setRun(op, titles);
@@ -208,9 +231,23 @@ export class DocumentData {
     db: DatabaseConnection,
     document: DocumentRow,
     values: JsonObject,
+    model?: FlowModel,
+    snapshots?: JsonObject,
   ): Promise<DocumentRow> {
     const data = JSON.stringify(values);
-    if (data === document.data) return document;
+    const trustedPeople = model
+      ? Object.keys(snapshots ?? {}).filter(
+          (key) =>
+            model.documentModel.properties[key]?.source?.target === 'users' &&
+            values[key] != null &&
+            isDeepStrictEqual(values[key], snapshots?.[key]),
+        )
+      : [];
+    const extra =
+      trustedPeople.length || document.ext?.trustedPeople?.length
+        ? { ext: { ...document.ext, trustedPeople } }
+        : {};
+    if (data === document.data && !extra.ext) return document;
     const documentId = String(document.id);
     const { updatedCount } = await db
       .repository<DocumentFields>(COLLECTIONS.documents)
@@ -222,11 +259,11 @@ export class DocumentData {
             f.date('updatedAt').notBefore(document.updatedAt),
             f.date('updatedAt').notAfter(document.updatedAt),
           ]),
-        values: { data, updatedAt: this.ctx.clock() },
+        values: { data, ...extra, updatedAt: this.ctx.clock() },
       });
     if (updatedCount !== 1)
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-    return { ...document, data };
+    return { ...document, ...extra, data };
   }
 
   public async updateTitle(

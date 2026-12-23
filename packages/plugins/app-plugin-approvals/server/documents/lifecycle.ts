@@ -46,6 +46,7 @@ export const FINAL_STATES: readonly DocumentState[] = [
 /** A row of the documents table (data-model.md section 4.1). */
 export interface DocumentFields {
   readonly ext?: {
+    trustedPeople?: string[];
     pluginStart?: import('../node-types.js').PluginStart;
   } | null;
   readonly id: string | number;

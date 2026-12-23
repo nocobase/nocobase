@@ -13,6 +13,7 @@ export type NodeResult =
   | {
       kind: 'complete';
       outcome: string;
+      comment?: string;
       values?: JsonObject;
       save?: JsonObject;
     }
@@ -34,6 +35,8 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   type: string;
   schema: JsonSchema;
   outcomes: readonly string[];
+  /** Opt in only for results safe for every document viewer. */
+  publishResults?: boolean;
   resultFields?(
     config: C,
   ): Readonly<Record<string, import('../shared/expressions.js').ValueType>>;

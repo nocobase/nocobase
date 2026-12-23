@@ -582,9 +582,10 @@ export class TaskActions {
       : {};
     if (precheck) return this.ctx.hooks.visibleSet(op.model, node.key, set);
     const after = { ...edited, ...set };
-    await checkPersonFields(op.db, op.model, after);
+    const snapshots = this.ctx.data.trustedPeople(document, previous);
+    await checkPersonFields(op.db, op.model, after, snapshots);
     op.changes = fieldChanges(previous, edited, after);
-    await this.ctx.data.storeEdits(op, document, after);
+    await this.ctx.data.storeEdits(op, document, after, snapshots);
     return set;
   }
 

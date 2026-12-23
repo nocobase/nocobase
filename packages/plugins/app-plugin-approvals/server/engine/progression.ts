@@ -91,7 +91,7 @@ export class Progression {
         op.db,
         context.documentId,
       );
-      const { previous, edited } = await this.ctx.data.edits(
+      const { previous, edited, snapshots } = await this.ctx.data.edits(
         op.db,
         op.model,
         document,
@@ -101,9 +101,9 @@ export class Progression {
         false,
         true,
       );
-      await checkPersonFields(op.db, op.model, edited, result.save);
+      await checkPersonFields(op.db, op.model, edited, snapshots);
       changes = fieldChanges(previous, edited);
-      await this.ctx.data.storeEdits(op, document, edited);
+      await this.ctx.data.storeEdits(op, document, edited, snapshots);
       context.values = edited;
     }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
@@ -126,9 +126,8 @@ export class Progression {
         nodeType: nodeRun.nodeType,
         ...(changes ? { changes } : {}),
         outcome,
-        ...(result.kind !== 'complete' && result.comment
-          ? { comment: result.comment }
-          : {}),
+        ...(plugin.publishResults && ext ? { values: ext.values } : {}),
+        ...(result.comment ? { comment: result.comment } : {}),
       },
       undefined,
       nodeRun.nodeKey,

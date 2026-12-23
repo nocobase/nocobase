@@ -227,6 +227,8 @@ Pass `onDelete: async (db) => { ... }` to `kernel.deleteDraft` to update plugin 
 
 `trustedValues: true` accepts server-authorized fields, relation snapshots and attachment references, with the same trust requirements as `save`. Missing fields receive normal defaults. The optional `onCreated(db, documentId)` runs once inside the creation transaction, after validation and before post-commit notifications. Use its connection to persist a link, throw to abort both writes and never lock another document. Replaying a receipt skips the callback. Only plugin-created drafts can omit required top-level fields when created or saved. Supplied values still undergo schema validation. Submission validates the complete document. For invalid values, inspect `details.fieldViolations[].field` (for example, `values.category` for an obsolete option). Compatible read-only values survive draft edits and submission. The applicant's own changes still require write access and validation.
 
+Person snapshots provided through `trustedValues` or `save` keep their stored identity during later review and resubmission. Replacements are validated normally. Set `publishResults: true` only when every viewer of the document may see all returned `values` in its event history. A completed result can include a `comment` for that history.
+
 Register `registry.beforeDeleteFlow.add(async (db, key) => { ... })` and throw to block deletion of a referenced flow. Use `registry.onDocumentEnd.add(async ({ documentId, actorId, status }) => { ... })` for final states and draft deletion (`deleted`) after commit. A listener may run before `startDocument` returns. Failures are logged, so make handlers idempotent and reconcile missed events.
 
 ### Client

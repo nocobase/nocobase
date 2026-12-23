@@ -77,6 +77,7 @@ describe('engine', () => {
       type: 'audit',
       schema: { type: 'object' },
       outcomes: ['ok'],
+      publishResults: true,
       resultFields: () => ({ score: 'number' }),
       async check(config, context) {
         checked(config, context);
@@ -233,7 +234,12 @@ describe('engine', () => {
         (e) => e.data['changes'] && e.action === 'extension',
       ),
     ).toMatchObject([
-      { data: { changes: { title: { from: 'Laptops', to: 'Updated' } } } },
+      {
+        data: {
+          values: { score: 7 },
+          changes: { title: { from: 'Laptops', to: 'Updated' } },
+        },
+      },
     ]);
     expect(await h.pending(id)).toEqual({ fin: [USERS.mgr] });
     const cancelled = await start();
@@ -680,6 +686,12 @@ describe('engine', () => {
     expect(
       JSON.parse((await h.document(draft.documentId)).data).owner,
     ).toMatchObject(owner);
+    for (const id of [documentId, draft.documentId]) {
+      await h.act(id, USERS.mgr, 'approve');
+      expect(JSON.parse((await h.document(id)).data).owner).toMatchObject(
+        owner,
+      );
+    }
     expect(copy.owner).toMatchObject(owner);
     expect(copy.vendor).toMatchObject(vendor);
     expect(copy.attachment.fileId).not.toBe(fileId);
