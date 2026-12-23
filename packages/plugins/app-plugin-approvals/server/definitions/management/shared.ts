@@ -74,7 +74,10 @@ export const ROLE_MEMBERS_SHOWN = 5;
 
 export const IN_FLIGHT = ['running', 'returned'] as const;
 
-export interface ManagementOptions {
+export interface ManagementOptions extends Pick<
+  import('../../engine/types.js').EngineOptions,
+  'deleteAttachment' | 'logger'
+> {
   readonly noticeDocumentUrl?: () => string | undefined;
   readonly noticeChannelDisplays?: () => ApprovalDesignerOptions['noticeChannelDisplays'];
   readonly functions?: import('../../code/functions.js').ApprovalFunctions;

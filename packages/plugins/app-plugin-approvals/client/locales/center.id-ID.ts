@@ -331,6 +331,10 @@ const centerIdID: LocaleResource<typeof center> = {
       hint: 'Komentar tidak mengubah alur. Semua orang yang dapat melihat pengajuan ini dapat membacanya.',
     },
     terminate: {
+      skip: 'Lewati hook dan akhiri',
+      warning:
+        'Jika hook dilewati, logika bisnisnya tidak akan dijalankan. Tugas tertunda tetap ditutup dan pemohon akan diberi tahu.',
+      skipped: 'diakhiri (hook dilewati)',
       title: 'Hentikan',
       description: '',
       hint: 'Persetujuan langsung berakhir. Pemohon diberi tahu dan dapat membaca alasannya.',

@@ -95,6 +95,7 @@ export class Transitions {
     check: (op: Operation) => Promise<void>,
     /** How the document ends; left out when it goes back to the applicant instead (`withdraw`). */
     end?: {
+      skipHooks?: boolean;
       status: 'terminated' | 'withdrawn';
       reason: string | null;
       notify?: (op: Operation) => Promise<void>;
@@ -102,10 +103,13 @@ export class Transitions {
   ): Promise<EngineResult> {
     return this.onDocument(input, transition, async (op) => {
       await check(op);
+      const runHooks =
+        !(transition === 'terminate' && end?.skipHooks) &&
+        this.ctx.hooks.hooksEnabled(op.model);
       const previousKey = op.run.currentNodeKey;
       const activeNode = previousKey && op.model.places.get(previousKey)?.node;
       const active =
-        this.ctx.hooks.hooksEnabled(op.model) &&
+        runHooks &&
         activeNode &&
         (activeNode.type === 'approve' || activeNode.type === 'handle')
           ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findOne({
@@ -130,7 +134,7 @@ export class Transitions {
           },
         ),
       );
-      if (this.ctx.hooks.hooksEnabled(op.model)) {
+      if (runHooks) {
         op.document = await this.ctx.data.documentRow(
           op.db,
           String(op.run.documentId),
@@ -207,37 +211,55 @@ export class Transitions {
     const timelineOnly = extension ? !extension.bump : operation === 'comment';
     const lock =
       timelineOnly || extension ? await this.runLock(runId) : undefined;
-    const outcome = await this.guarded(() =>
-      this.transaction(async (tx) => {
-        const db = tx.handle as DatabaseConnection;
-        await lock?.(db);
-        const run = await this.ctx.store.run(db, runId);
-        const seen = extension?.preview
-          ? undefined
-          : await this.request(db, runId, requestId, operation);
-        if (seen) return { response: seen.response, replayed: true };
-        const opened = openedRevision?.(model);
-        if (extension?.bump && opened === undefined)
-          fail('INVALID_ARGUMENT', 'A revision is required.', {
-            field: 'revision',
-          });
-        const revision = opened ?? run.revision;
-        if (!run.latest || revision !== run.revision)
-          fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-        const now = this.ctx.clock();
-        const op = this.operation(
-          db,
-          tx,
-          timelineOnly ? run : await this.bump(db, run, revision),
-          actor,
-          now,
-          prepared,
+    const outcome = await this.confirmAfterRollback(
+      async () => {
+        if (lock) return undefined;
+        const seen = await this.request(
+          this.ctx.options.database.connection(),
+          runId,
+          requestId,
+          operation,
         );
-        const response = await work(op);
-        await this.finish(op);
-        await this.saveRequest(db, runId, requestId, operation, response, now);
-        return { response, replayed: false };
-      }),
+        return seen && { response: seen.response, replayed: true };
+      },
+      () =>
+        this.transaction(async (tx) => {
+          const db = tx.handle as DatabaseConnection;
+          await lock?.(db);
+          const run = await this.ctx.store.run(db, runId);
+          const seen = extension?.preview
+            ? undefined
+            : await this.request(db, runId, requestId, operation);
+          if (seen) return { response: seen.response, replayed: true };
+          const opened = openedRevision?.(model);
+          if (extension?.bump && opened === undefined)
+            fail('INVALID_ARGUMENT', 'A revision is required.', {
+              field: 'revision',
+            });
+          const revision = opened ?? run.revision;
+          if (!run.latest || revision !== run.revision)
+            fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+          const now = this.ctx.clock();
+          const op = this.operation(
+            db,
+            tx,
+            timelineOnly ? run : await this.bump(db, run, revision),
+            actor,
+            now,
+            prepared,
+          );
+          const response = await work(op);
+          await this.finish(op);
+          await this.saveRequest(
+            db,
+            runId,
+            requestId,
+            operation,
+            response,
+            now,
+          );
+          return { response, replayed: false };
+        }),
     );
     const result = await this.result(
       String(before.documentId),
@@ -359,14 +381,6 @@ export class Transitions {
     await db.repository(COLLECTIONS.requests).createOne({
       values: { runId, requestId, operation, response, createdAt: now },
     });
-  }
-
-  private async guarded<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      translate(error);
-    }
   }
 
   /** A competing transaction may have committed while this one lost its claim. Never repeat its work. */

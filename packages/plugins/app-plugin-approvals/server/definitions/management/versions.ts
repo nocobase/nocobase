@@ -1,3 +1,4 @@
+import { deleteDraftAttachments } from '../../documents/attachments.js';
 import { hookDataAccess, versionMap } from '../../code/hooks.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, flowLockName } from '../../../shared/names.js';
@@ -58,6 +59,33 @@ export async function remove(
           `Approval "${key}" has documents: disable it instead.`,
           { key, documents: runs },
         );
+      const documents = tx.repository<{
+        id: string;
+        approvalKey: string;
+        versionId: number;
+      }>(COLLECTIONS.documents);
+      const filter = { approvalKey: key, versionId: 0 };
+      for (;;) {
+        const drafts = await documents.findMany({
+          filter,
+          select: (s) => s.fields('id'),
+          limit: 200,
+        });
+        if (!drafts.length) break;
+        const ids = drafts.map((d) => String(d.id));
+        const { deletedCount } = await documents.deleteMany({
+          filter: (f) =>
+            f.and([f.number('id').in(ids), f.number('versionId').eq(0)]),
+        });
+        if (deletedCount !== ids.length)
+          throw new ApprovalFlowsError(
+            'HAS_DOCUMENTS',
+            'A draft changed during deletion.',
+            { key },
+          );
+        await deleteDraftAttachments(tx, ids, ctx.options);
+      }
+      await ctx.options.extensions?.removeFlow?.(tx, key);
       for (const collection of [
         COLLECTIONS.settings,
         COLLECTIONS.deliveries,

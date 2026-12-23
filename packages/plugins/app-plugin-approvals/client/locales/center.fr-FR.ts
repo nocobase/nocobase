@@ -338,6 +338,10 @@ const centerFrFR: LocaleResource<typeof center> = {
       hint: 'Un commentaire ne modifie pas le circuit. Toutes les personnes ayant accès à cette demande peuvent le lire.',
     },
     terminate: {
+      skip: 'Ignorer les hooks et terminer',
+      warning:
+        'Si vous ignorez les hooks, leur logique métier ne sera pas exécutée. Les tâches en attente seront fermées et le demandeur sera averti.',
+      skipped: 'a terminé (hooks ignorés)',
       title: 'Interrompre',
       description: '',
       hint: 'L’approbation prend fin immédiatement. Le demandeur est prévenu et peut lire le motif.',

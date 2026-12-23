@@ -290,12 +290,16 @@ export { registerTypeScript } from './code/typescript.js';
 import { ApprovalNodeTypes } from './node-types.js';
 export * from './node-types.js';
 export class ApprovalExtensionRegistry {
+  /** Delete extension-owned data inside the flow deletion transaction. */
+  public removeFlow:
+    ((tx: DatabaseConnection, key: string) => Promise<void>) | undefined;
   public readonly nodeTypes: ApprovalNodeTypes = new ApprovalNodeTypes();
   public readonly reservedHookCollections: Set<string> = new Set();
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
       'management',
+      'removeFlow',
       'viewSchemas',
       'defaultEmpty',
       'simulation',

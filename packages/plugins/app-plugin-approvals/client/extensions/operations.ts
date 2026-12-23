@@ -33,6 +33,7 @@ export interface Operation {
 }
 
 export interface OperationInput {
+  readonly skipHooks?: boolean;
   readonly requestId: string;
   readonly comment?: string;
   readonly target?: string;

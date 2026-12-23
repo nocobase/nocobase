@@ -50,7 +50,7 @@ const approvalFlowsTerminateDocument: AppApiRouteContribution<AppPluginApplicati
         ...operation('approvalFlowsTerminateDocument'),
         summary: 'Terminate a document',
         description:
-          'Needs `approvalFlows.documents/manage`. Ends a running or returned document; the reason is required.',
+          'Needs `approvalFlows.documents/manage`. Ends a running or returned document; the reason is required. Set skipHooks to true to bypass failing business hooks.',
         responses: documentActionResponses(app),
       }),
       jsonLimit,
@@ -63,7 +63,11 @@ const approvalFlowsTerminateDocument: AppApiRouteContribution<AppPluginApplicati
           await documents().terminateWithReplay(
             params.id,
             await viewerOf(c, app),
-            { requestId: requestIdOf(body), reason: body.reason },
+            {
+              requestId: requestIdOf(body),
+              reason: body.reason,
+              skipHooks: body.skipHooks === true,
+            },
           );
         // A retried request changed nothing, so the audit trail skips it; the recorded reason stays the first one.
         if (replayed) c.header('Idempotency-Replayed', 'true');
@@ -71,7 +75,11 @@ const approvalFlowsTerminateDocument: AppApiRouteContribution<AppPluginApplicati
           targets: [
             {
               collection: 'approvalFlowDocuments',
-              key: { id: params.id, reason: body.reason },
+              key: {
+                id: params.id,
+                reason: body.reason,
+                ...(body.skipHooks ? { hooksSkipped: true } : {}),
+              },
             },
           ],
         });

@@ -686,6 +686,7 @@ function DocumentView({
             await api.documentAction(document.id, 'terminate', {
               requestId: input.requestId,
               reason: comment ?? '',
+              ...(input.skipHooks ? { skipHooks: true } : {}),
             }),
           );
           toaster.show({

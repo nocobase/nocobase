@@ -441,7 +441,7 @@ const adminViVN: LocaleResource<typeof admin> = {
       go: 'Đi đến',
     },
     deleteConfirm:
-      'Nếu thư mục phê duyệt vẫn còn trong Git, hệ thống sẽ nhập lại khi khởi động lần tới. Các phiên bản và cài đặt của nó sẽ bị xóa. Nhập {{key}} để xác nhận.',
+      'Tất cả bản nháp và tệp đính kèm cũng sẽ bị xóa. Nếu thư mục phê duyệt vẫn còn trong Git, hệ thống sẽ nhập lại khi khởi động lần tới. Các phiên bản và cài đặt của nó sẽ bị xóa. Nhập {{key}} để xác nhận.',
     deleteTyped: 'Mã của phê duyệt',
     deleted: 'Đã xóa phê duyệt',
     collectionRefresh: 'Làm mới các trường',

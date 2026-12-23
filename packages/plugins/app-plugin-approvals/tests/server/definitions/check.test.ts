@@ -131,7 +131,7 @@ describe('check.schema', () => {
       expect.objectContaining({
         code: 'FEATURE_UNAVAILABLE',
         path: '/nodes/0/when',
-        message: expect.stringContaining('"when"'),
+        message: '"when" is unknown or not provided by the installed plugins.',
       }),
     ]);
   });
@@ -1146,6 +1146,8 @@ describe('community edition gating', () => {
           code: 'FEATURE_UNAVAILABLE',
           file: 'flow.json',
           path: '/settings/onEmpty',
+          message:
+            '"admin" is unknown or not provided by the installed plugins.',
         }),
         expect.objectContaining({
           code: 'FEATURE_UNAVAILABLE',

@@ -409,7 +409,7 @@ const adminZhCN: typeof admin = {
       go: '去设置',
     },
     deleteConfirm:
-      '如果流程目录仍在 Git 中，下次启动时将重新导入。它的所有版本和设置都会删除。输入 {{key}} 确认。',
+      '所有草稿及其附件也会被删除。 如果流程目录仍在 Git 中，下次启动时将重新导入。它的所有版本和设置都会删除。输入 {{key}} 确认。',
     deleteTyped: '审批标识',
     deleted: '审批已删除',
     collectionRefresh: '刷新表结构',

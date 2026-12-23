@@ -130,9 +130,10 @@ describe('engine', () => {
           requestId: requestId(),
         });
       if (action === 'terminate')
-        await kernel.terminateDocument({
+        await h.engine.terminate({
           documentId: id,
-          source: 'example',
+          actor: { id: USERS.mgr, admin: true },
+          skipHooks: true,
           requestId: requestId(),
           reason: 'Stopped',
         });

@@ -327,6 +327,10 @@ const centerViVN: LocaleResource<typeof center> = {
       hint: 'Bình luận không làm thay đổi quy trình. Mọi người xem được yêu cầu này đều đọc được.',
     },
     terminate: {
+      skip: 'Bỏ qua hook và kết thúc',
+      warning:
+        'Nếu bỏ qua hook, logic nghiệp vụ của hook sẽ không chạy. Các tác vụ đang chờ vẫn sẽ đóng và người yêu cầu sẽ nhận được thông báo.',
+      skipped: 'đã kết thúc (bỏ qua hook)',
       title: 'Chấm dứt',
       description: '',
       hint: 'Phê duyệt kết thúc ngay. Người đề nghị được thông báo và có thể đọc lý do.',

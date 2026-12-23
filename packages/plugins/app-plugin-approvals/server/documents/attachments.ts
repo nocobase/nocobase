@@ -281,3 +281,36 @@ export async function bindAttachments(
 
   return (await normalize(values, model.documentModel, 'values')) as JsonObject;
 }
+
+export async function deleteDraftAttachments(
+  db: DatabaseConnection,
+  ids: string[],
+  options: Pick<
+    import('../engine/types.js').EngineOptions,
+    'deleteAttachment' | 'logger'
+  >,
+): Promise<void> {
+  const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+
+  const files = await attachments.findMany({
+    filter: (f) => f.number('documentId').in(ids),
+  });
+  if (files.length) {
+    await attachments.deleteMany({
+      filter: (f) => f.number('documentId').in(ids),
+    });
+    db.afterCommit(async () => {
+      for (const file of files) {
+        if (file.sourceCollection) continue;
+        try {
+          await options.deleteAttachment?.(file);
+        } catch (error) {
+          options.logger?.error('Could not delete a draft attachment.', {
+            fileId: file.id,
+            error,
+          });
+        }
+      }
+    });
+  }
+}

@@ -1397,7 +1397,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
   const terminate = (session: Session, reason = 'Duplicate request') =>
     session.fetch(
       `${path}/terminate`,
-      request({ requestId: requestId(), reason }),
+      request({ requestId: requestId(), reason, skipHooks: true }),
     );
 
   // Only a holder of documents/manage is offered terminating and the administrator's custom action.
@@ -1513,6 +1513,14 @@ test('documents.manage: an approval manager terminates and takes administrator a
       expect.objectContaining({
         actor: expect.objectContaining({ id: manager.id }),
         viaAgent,
+        ...(id === document.id
+          ? {
+              data: expect.objectContaining({
+                hooksSkipped: true,
+                reason: 'Duplicate request',
+              }),
+            }
+          : {}),
       }),
     ]);
     const stored = await connection(app)
@@ -2804,6 +2812,62 @@ test('data.document.refKey: reference lookups keep participant visibility and li
   expect(progress[0]).not.toHaveProperty('summary');
 });
 
+test('deleting an unused flow removes draft files and extension data atomically', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, staff, stamp } = await setUp(app, testApp);
+  const body = new FormData();
+  body.set('file', new File(['draft'], 'draft.txt', { type: 'text/plain' }));
+  const attachment = await data(
+    await staff.session.fetch('/approvalFlows/attachments?approvalKey=leave', {
+      method: 'POST',
+      headers: { Origin: 'http://localhost' },
+      body,
+    }),
+    201,
+  );
+  const draft = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        submit: false,
+        values: { reason: 'Trip', attachment },
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  const db = connection(app);
+  const rows = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+  const file = await rows.findOne({ filter: { id: attachment.fileId } });
+  const disk = app.container.resolve(driveManagerToken).use(file!.disk);
+  let removed = '';
+  app.container.resolve(approvalExtensionsToken).removeFlow = async (
+    tx,
+    key,
+  ) => {
+    expect(
+      await tx
+        .repository(COLLECTIONS.documents)
+        .exists({ filter: { id: draft.id } }),
+    ).toBe(false);
+    removed = key;
+  };
+  expect(
+    (
+      await admin.fetch(
+        '/approvalFlows/leave',
+        request(undefined, { method: 'DELETE' }),
+      )
+    ).status,
+  ).toBe(204);
+  expect(removed).toBe('leave');
+  expect(await rows.exists({ filter: { id: attachment.fileId } })).toBe(false);
+  expect(await disk.exists(file!.key)).toBe(false);
+});
+
 test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
   app,
   testApp,
@@ -2901,6 +2965,13 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   );
   expect((await create(false, attachment)).status).toBe(400);
 
+  const blockedDelete = await admin.fetch(
+    '/approvalFlows/leave',
+    request(undefined, { method: 'DELETE' }),
+  );
+  expect(await blockedDelete.json()).toMatchObject({
+    error: { reason: 'HAS_DOCUMENTS' },
+  });
   const exclusive = await data(await upload(staff.session), 201);
   const draft = await data(await create(false, exclusive), 201);
   const draftPath = `/approvalFlows/documents/${draft.id}`;
