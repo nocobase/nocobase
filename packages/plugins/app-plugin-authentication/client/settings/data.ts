@@ -169,12 +169,13 @@ export function useAuthenticationSettings(): Query<AuthenticationSettings> {
   return useRead<AuthenticationSettings>('authentication/settings');
 }
 
-/** `GET /api/authentication/providers`: the single sign-on and social providers a person can link. */
+/** `GET /api/authentication/providers`: the single sign-on and social providers a person can link, in their language. */
 export function useAuthenticationProviders(): Query<
   readonly AuthenticationProviderSummary[]
 > {
   return useRead<readonly AuthenticationProviderSummary[]>(
     'authentication/providers',
+    useLocale().locale,
   );
 }
 
@@ -187,7 +188,7 @@ export function useActiveAuthenticators(): readonly ActiveAuthenticatorView[] {
     readonly meta?: {
       readonly authenticators?: readonly ActiveAuthenticatorView[];
     };
-  }>('authentication/providers');
+  }>('authentication/providers', useLocale().locale);
   return data?.meta?.authenticators ?? NO_AUTHENTICATORS;
 }
 

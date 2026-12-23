@@ -1,4 +1,8 @@
-import { useClientApplication, useToaster } from '@nocobase/app-client';
+import {
+  useClientApplication,
+  useService,
+  useToaster,
+} from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   KeyRoundIcon,
@@ -32,6 +36,7 @@ import {
   useAuthenticationProviders,
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
+import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
 import {
   canUnlink,
@@ -658,6 +663,7 @@ export function LinkedAccountsPanel({
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const providers = useAuthenticationProviders();
+  const types = useService(clientAuthenticatorTypesToken);
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
@@ -665,6 +671,8 @@ export function LinkedAccountsPanel({
     readonly provider: AuthenticationProviderSummary;
     readonly account: LinkedAccount;
   }>();
+  const unlinkingName =
+    unlinking?.provider.label ?? unlinking?.provider.name ?? '';
   const passwordSignIn = passwordSignInKnownOn(
     useClientApplication().config.public,
   );
@@ -766,18 +774,21 @@ export function LinkedAccountsPanel({
           const account = linked.find(
             (item) => item.providerId === provider.id,
           );
+          const Icon =
+            (provider.authenticatorType !== undefined &&
+              types.get(provider.authenticatorType)?.icon) ||
+            KeyRoundIcon;
           return (
             <li
               key={provider.id}
               data-testid={`linked-account-${provider.id}`}
               className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
             >
-              <KeyRoundIcon
-                className='size-4 text-muted-foreground'
-                aria-hidden
-              />
+              <span className='flex text-muted-foreground' aria-hidden>
+                <Icon className='size-4' />
+              </span>
               <div className='min-w-32 flex-1 text-sm font-medium'>
-                {provider.name}
+                {provider.label ?? provider.name}
               </div>
               <span className='text-sm text-muted-foreground'>
                 {account
@@ -819,10 +830,10 @@ export function LinkedAccountsPanel({
       <ConfirmDialog
         open={unlinking !== undefined}
         title={t('account.linked.unlinkTitle', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         description={t('account.linked.unlinkDescription', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         action={t('account.linked.unlink')}
         onCancel={() => setUnlinking(undefined)}

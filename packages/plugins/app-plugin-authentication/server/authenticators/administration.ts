@@ -28,6 +28,7 @@ import type {
   AuthenticatorView,
   SignInEntryView,
 } from '../../shared/authenticators.js';
+import type { AuthenticationProviderSummary } from '../../shared/settings.js';
 import {
   authenticatorError,
   serverText,
@@ -112,6 +113,13 @@ export interface AuthenticatorAdministration {
   signIn(text: RequestText): readonly SignInEntryView[];
   /** The authenticators in use, whether or not they have an entry on the sign-in page. */
   active(text: RequestText): readonly ActiveAuthenticatorView[];
+  /** What the authenticators in use tell about the providers they configure, by provider id. */
+  providers(
+    text: RequestText,
+  ): ReadonlyMap<
+    string,
+    Pick<AuthenticationProviderSummary, 'authenticatorType' | 'label'>
+  >;
 }
 
 export const authenticatorAdministrationToken: ServiceToken<AuthenticatorAdministration> =
@@ -136,6 +144,18 @@ export function createAuthenticatorAdministration(
   const configured = (): Readonly<
     Record<string, AuthenticatorEntry | undefined>
   > => config.get(GROUP) ?? {};
+  /** An entry's name on the sign-in page, in the language of the request. */
+  const signInLabel = (
+    text: RequestText,
+    {
+      name,
+      type,
+      label,
+    }: Pick<
+      AuthenticatorCompileSnapshot['publicSignIn'][number],
+      'name' | 'type' | 'label'
+    >,
+  ): string => text(label ?? types.get(type)?.label ?? name);
   const entryOf = (name: string): AuthenticatorEntry | undefined => {
     const entries = configured();
     return Object.hasOwn(entries, name) ? entries[name] : undefined;
@@ -662,6 +682,27 @@ export function createAuthenticatorAdministration(
         }));
     },
 
+    providers(text) {
+      const { entries, publicSignIn } = options.running().snapshot;
+      return new Map(
+        [...entries.values()].flatMap(({ name, type, providerIds }) => {
+          const shown = publicSignIn.find((entry) => entry.name === name);
+          return providerIds.map(
+            (id) =>
+              [
+                id,
+                {
+                  authenticatorType: type,
+                  ...(shown && (shown.provider ?? name) === id
+                    ? { label: signInLabel(text, shown) }
+                    : {}),
+                },
+              ] as const,
+          );
+        }),
+      );
+    },
+
     signIn(text) {
       const hidden = options.hiddenProviders();
       return options
@@ -673,7 +714,7 @@ export function createAuthenticatorAdministration(
           name,
           type,
           ...(provider ? { provider } : {}),
-          label: text(label ?? types.get(type)?.label ?? name),
+          label: signInLabel(text, { name, type, label }),
           mode,
           ...(inApp ? { inApp } : {}),
         }));
