@@ -40,16 +40,12 @@ import { getRepositoryRequestConstraints } from './repository-constraints.js';
 import type { ApiSchema } from './openapi/describe.js';
 import { describeRepositoryEndpoint } from './openapi/repository-document.js';
 
-export type RepositoryApiAction =
-  | 'findMany'
-  | 'findOne'
-  | 'count'
-  | 'aggregate'
-  | 'groupBy'
-  | 'exists'
-  | 'createOne'
-  | 'updateOne'
-  | 'deleteOne';
+import {
+  allowedOptions,
+  type RepositoryApiAction,
+} from './repository-options.js';
+
+export type { RepositoryApiAction };
 
 /**
  * Options an action accepts. An action decides whether an endpoint exists;
@@ -128,27 +124,6 @@ export interface DefineRepositoryApiRoutesOptions<P = unknown> {
 export interface RepositoryApiRoutesApplication {
   readonly container: ServiceContainer;
 }
-
-const allowedOptions: Record<RepositoryApiAction, readonly string[]> = {
-  findMany: [
-    'filter',
-    'select',
-    'sort',
-    'distinct',
-    'limit',
-    'offset',
-    'cursor',
-    'direction',
-  ],
-  findOne: ['filter', 'select', 'sort'],
-  count: ['filter'],
-  aggregate: ['filter', 'aggregate'],
-  groupBy: ['by', 'filter', 'aggregate', 'having', 'sort'],
-  exists: ['filter'],
-  createOne: ['values', 'select'],
-  updateOne: ['filter', 'values', 'select', 'ifVersion'],
-  deleteOne: ['filter', 'select', 'ifVersion'],
-};
 
 const repositoryStreamMediaType = 'application/x-ndjson';
 
