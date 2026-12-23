@@ -72,6 +72,11 @@ export class Progression {
     } else {
       op.conclusion = result.kind;
       op.conclusionComment = result.comment ?? null;
+      op.action = {
+        type: result.kind,
+        comment: op.conclusionComment,
+        actorId: null,
+      };
     }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
     const ext =
@@ -125,7 +130,7 @@ export class Progression {
     const row = await db
       .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
       .findOne({ filter: { id: nodeRunId } });
-    if (row?.status !== 'active') return;
+    if (row?.status !== 'active' || row.ext?.missingAtEntry) return;
     const runId = String(row.runId);
     const before = await store.run(db, runId);
     const model = await this.ctx.options.definitions.model(before.versionId);
@@ -218,14 +223,15 @@ export class Progression {
   ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
     switch (node.type) {
       case 'plugin': {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(
+          node.pluginType,
+        );
         const row = await this.ctx.store.createNodeRun(
           op,
           node,
           'active',
           null,
-        );
-        const plugin = this.ctx.options.extensions?.nodeTypes.get(
-          node.pluginType,
+          plugin ? undefined : { missingAtEntry: true },
         );
         await this.ctx.store.event(
           op,

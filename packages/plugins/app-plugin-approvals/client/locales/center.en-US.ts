@@ -1,7 +1,7 @@
 import display from '../../shared/locales/document-display.en-US.js';
 /** The todo center's wording: lists, the start form, a document's page and the operation dialog (ui.md 3–4). */
 const messages = {
-  unavailableNode: 'Step paused. The {{type}} plugin is unavailable.',
+  unavailableNode: 'Step paused because the {{type}} plugin was unavailable.',
   copy: {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',

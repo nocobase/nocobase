@@ -221,6 +221,12 @@ function eventRow(
   document: ApprovalDocument,
   nodeTypes: readonly import('../extensions/slots.js').ApprovalClientNodeType[],
 ): Row {
+  const comment =
+    typeof event.data['comment'] === 'string'
+      ? event.data['comment']
+      : typeof event.data['reason'] === 'string'
+        ? event.data['reason']
+        : null;
   const plugin =
     event.action === 'extension' &&
     nodeTypes.find((item) => item.type === event.data['nodeType']);
@@ -230,6 +236,7 @@ function eventRow(
       title: event.nodeName || plugin.name,
       tone: 'note',
       time: event.at,
+      comment,
       sub: plugin.activity?.(event, document) ?? plugin.name,
     };
   const extra = history?.eventRow(event, document);
@@ -240,12 +247,6 @@ function eventRow(
       : undefined;
   const button = key ? actionRegistry.get(key) : undefined;
   const Activity = button?.activity;
-  const comment =
-    typeof event.data['comment'] === 'string'
-      ? event.data['comment']
-      : typeof event.data['reason'] === 'string'
-        ? event.data['reason']
-        : null;
   return {
     key: `event-${event.id}`,
     tone:

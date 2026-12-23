@@ -285,7 +285,7 @@ export class RunningLifecycle {
       const active = await db
         .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
         .findOne({ filter: { runId, status: 'active' } });
-      if (active) {
+      if (active && !active.ext?.missingAtEntry) {
         const plugin = this.ctx.options.extensions.nodeTypes.get(
           active.nodeType,
         );

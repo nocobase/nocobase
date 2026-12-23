@@ -19,12 +19,23 @@ if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
 else vi.setConfig({ testTimeout: 60_000 });
 
 import { ApprovalExtensionRegistry } from '../../server/spi.js';
+import type { ApprovalNotice } from '../../server/engine/engine.js';
+const notices: ApprovalNotice[] = [];
 let extensions: ApprovalExtensionRegistry;
 let h: EngineHarness;
 
 beforeEach(async () => {
   extensions = new ApprovalExtensionRegistry();
-  h = await createEngineHarness({ extensions });
+  notices.length = 0;
+  h = await createEngineHarness({
+    extensions,
+    notifier: {
+      channelTypes: ['in-app'],
+      async send(batch) {
+        notices.push(...batch);
+      },
+    },
+  });
 });
 
 afterEach(async () => {
@@ -130,7 +141,7 @@ describe('engine', () => {
         requestId: requestId(),
         result:
           action === 'reject' || action === 'return'
-            ? { kind: action }
+            ? { kind: action, comment: 'Vendor not confirmed' }
             : { kind: 'complete' as const, outcome: 'ok' },
       };
       await kernel.resumeNode(input);
@@ -144,6 +155,12 @@ describe('engine', () => {
           withdraw: 'withdrawn',
         }[action],
       );
+      if (action === 'return' || action === 'reject')
+        expect(notices.at(-1)?.action).toEqual({
+          type: action,
+          comment: 'Vendor not confirmed',
+          actorId: null,
+        });
       if (action === 'complete')
         expect(await h.pending(id)).toEqual({ fin: [USERS.mgr] });
     }
@@ -226,7 +243,9 @@ describe('engine', () => {
     );
   });
   it('stops at a missing plugin after an earlier reviewer approves', async () => {
+    const leave = vi.fn(async () => {});
     extensions.nodeTypes.set('external', {
+      leave,
       type: 'external',
       schema: { type: 'string' },
       outcomes: ['ok'],
@@ -246,6 +265,7 @@ describe('engine', () => {
     );
     const id = await h.draft();
     await h.submit(id);
+    const plugin = extensions.nodeTypes.get('external')!;
     extensions.nodeTypes.clear();
     await h.act(id, USERS.mgr, 'approve');
     const detail = await h.views.document(id, { id: USERS.lin });
@@ -255,6 +275,18 @@ describe('engine', () => {
       status: 'active',
     });
     expect(await h.pending(id)).toEqual({});
+    extensions.nodeTypes.set('external', plugin);
+    expect(
+      (await h.views.document(id, { id: USERS.lin })).run?.nodes.at(-1)
+        ?.unavailable,
+    ).toBe(true);
+    await h.engine.kernel.terminateDocument({
+      documentId: id,
+      source: 'example',
+      requestId: requestId(),
+      reason: 'Restart after installation',
+    });
+    expect(leave).not.toHaveBeenCalled();
   });
   it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(
     'sequential countersign dispatches the next task only after approval (%j)',

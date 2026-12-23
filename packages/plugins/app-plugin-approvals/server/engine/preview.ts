@@ -40,7 +40,8 @@ export class PathPreview {
       ) {
         const plugin = this.ctx.options.extensions?.nodeTypes.get(row.nodeType);
         const node = model.places.get(row.nodeKey)?.node;
-        if (!plugin || node?.type !== 'plugin') return [];
+        if (row.ext?.missingAtEntry || !plugin || node?.type !== 'plugin')
+          return [];
         const preview = await plugin.preview?.(node.compiled, {
           initiatorId,
           record,

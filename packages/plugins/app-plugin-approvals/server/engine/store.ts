@@ -146,6 +146,7 @@ export class EngineStore {
     node: CompiledNode,
     status: 'active' | 'completed',
     outcome: string | null,
+    ext?: NodeRunRow['ext'],
   ): Promise<NodeRunRow> {
     const repository = op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns);
     const attempt =
@@ -159,6 +160,7 @@ export class EngineStore {
       attempt,
       status,
       outcome,
+      ...(ext ? { ext } : {}),
       auto: null,
       startedAt: op.now,
       endedAt: status === 'completed' ? op.now : null,

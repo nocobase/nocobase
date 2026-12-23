@@ -37,7 +37,7 @@ export interface NodeRunRow {
   readonly id: string | number;
   readonly runId: string | number;
   readonly nodeKey: string;
-  readonly ext?: { values?: JsonObject } | null;
+  readonly ext?: { values?: JsonObject; missingAtEntry?: boolean } | null;
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;

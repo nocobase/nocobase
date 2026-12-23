@@ -12,7 +12,12 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
-import { approvalDefinitionsServiceToken } from '../../server/tokens.js';
+import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import { z } from 'zod';
+import {
+  approvalExtensionsToken,
+  approvalDefinitionsServiceToken,
+} from '../../server/tokens.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
 
@@ -189,6 +194,99 @@ test('approval key "documents" coexists with the list while fixed route segments
   const list = await get(admin, '/approvalFlows/documents?page=1&pageSize=20');
   expect(list.status).toBe(200);
   expect(await list.json()).toMatchObject({ data: [], meta: { total: 0 } });
+});
+
+test('re-enabling a used flow skips built-in validation but checks for missing plugin steps', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const reviewer = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .repository('user')
+    .findOne({ filter: { username: DEFAULT_ADMIN_CREDENTIALS.username } });
+  const removeDepartment = app.container
+    .resolve(userScopeServiceToken)
+    .register({
+      key: 'department',
+      title: 'Department',
+      params: z.strictObject({ name: z.string() }),
+      resolve: async () => [String(reviewer!.id)],
+    });
+  const types = app.container.resolve(approvalExtensionsToken).nodeTypes;
+  types.set('external', {
+    type: 'external',
+    schema: { type: 'string' },
+    outcomes: ['ok'],
+    compile: (value) => value,
+    async enter() {
+      return { kind: 'wait' };
+    },
+  });
+  for (const key of ['builtin', 'extended']) {
+    const nodes = [
+      {
+        key: 'fin',
+        type: 'approve',
+        assignee:
+          key === 'builtin'
+            ? { type: 'department', params: { name: 'Finance' } }
+            : { type: 'applicant' },
+      },
+    ];
+    const pkg = buildPackage(key, key, {
+      'flow.json': json({
+        start: { allUsers: true },
+        nodes:
+          key === 'builtin'
+            ? nodes
+            : [{ key: 'verify', type: 'external', config: 'test' }, ...nodes],
+      }),
+    });
+    await app.container
+      .resolve(approvalDefinitionsServiceToken)
+      .importPackage(pkg, { activate: false });
+    const url = '/approvalFlows/' + key;
+    const version = await data(
+      await admin.fetch(
+        url + '/versions/1/activate',
+        request({ revision: 0, enableFlow: true }),
+      ),
+    );
+    await data(
+      await admin.fetch(
+        url + '/documents',
+        request({
+          versionId: version.id,
+          revision: 0,
+          values: { reason: 'Trip' },
+          submit: true,
+          requestId: randomUUID(),
+        }),
+      ),
+      201,
+    );
+    const settings = (enabled: boolean, revision: number) =>
+      admin.fetch(
+        url + '/settings',
+        request({ enabled, revision }, { method: 'PATCH' }),
+      );
+    const stopped = await data(await settings(false, 1));
+    if (key === 'builtin') {
+      removeDepartment();
+      expect(await data(await settings(true, stopped.revision))).toMatchObject({
+        enabled: true,
+      });
+    } else {
+      types.delete('external');
+      await failure(
+        await settings(true, stopped.revision),
+        400,
+        'DEFINITION_INVALID',
+      );
+    }
+  }
 });
 
 test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({

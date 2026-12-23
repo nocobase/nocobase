@@ -201,12 +201,12 @@ function: Community approval management
   {
     "key": "approvals.plugin-reject",
     "title": "A plugin rejects a request",
-    "expected": "The applicant sees a rejected request with no pending reviewer."
+    "expected": "The applicant sees the rejection reason in Activity and no pending reviewer."
   },
   {
     "key": "approvals.plugin-return",
     "title": "A plugin sends a request back for changes",
-    "expected": "The applicant can revise and resubmit the returned request."
+    "expected": "The applicant sees the reason in Activity and can revise and resubmit the returned request."
   },
   {
     "key": "approvals.plugin-stop",
@@ -221,7 +221,12 @@ function: Community approval management
   {
     "key": "approvals.plugin-missing",
     "title": "An applicant opens a request paused by a missing plugin",
-    "expected": "The request identifies the unavailable step and remains in progress."
+    "expected": "The request still shows why it paused after the missing plugin is reinstalled."
+  },
+  {
+    "key": "approvals.reenable-used",
+    "title": "An administrator re-enables a previously used approval with only built-in steps and no scripts",
+    "expected": "The approval accepts submissions again even if a department referenced by a reviewer condition was removed."
   },
   {
     "key": "approvals.plugin-enable",

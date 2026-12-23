@@ -4,6 +4,9 @@ import {
   activePersonFilter,
   resolveApprovalScope,
 } from '../../engine/people.js';
+import { isHookFile } from '../../code/hooks.js';
+import { placedNodes } from '../../../shared/definition/node-paths.js';
+import { nodeType } from '../../../shared/definition/node-types.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { flowLockName, USER_COLLECTION } from '../../../shared/names.js';
 import { parse } from '../version-labels.js';
@@ -91,13 +94,21 @@ export async function patchSettings(
           { key },
         );
 
-      await validateExecutable(
-        ctx,
-        key,
-        current.files,
-        current.env,
-        current.compiledHooks,
-      );
+      // Used built-in flows keep their original checks. Plugin types can disappear after publication.
+      if (
+        !current.firstUsedAt ||
+        Object.keys(current.files).some(isHookFile) ||
+        [
+          ...placedNodes(parse<Flow>(current.files['flow.json'])?.nodes ?? []),
+        ].some(({ node }) => !nodeType(node.type))
+      )
+        await validateExecutable(
+          ctx,
+          key,
+          current.files,
+          current.env,
+          current.compiledHooks,
+        );
       validated = current;
     }
     await ctx.db().transaction(async (tx) => {

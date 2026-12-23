@@ -201,7 +201,11 @@ export function FlowSteps({
       {steps.map((step, index) => (
         <li
           key={step.key}
-          className={cn('flex items-center', index > 0 && 'flex-1')}
+          className={cn(
+            'flex items-center',
+            step.showOnMobile && 'min-w-max',
+            index > 0 && 'flex-1',
+          )}
           data-step={step.key}
           data-tone={step.tone}
         >

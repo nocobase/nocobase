@@ -158,7 +158,9 @@ export async function documentDetail(
       nodeRuns.map(async (nodeRun): Promise<ApprovalNodeView> => {
         const custom =
           model.places.get(nodeRun.nodeKey)?.node.type === 'plugin';
-        const plugin = ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
+        const plugin = nodeRun.ext?.missingAtEntry
+          ? undefined
+          : ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
         const tasks = runTasks.filter(
           (task) => String(task.nodeRunId) === String(nodeRun.id),
         );
