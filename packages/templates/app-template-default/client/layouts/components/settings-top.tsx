@@ -7,7 +7,7 @@ import { SettingsSearch } from './settings-navigation.js';
 
 /**
  * What stays above the System settings menu: the search box, optionally sharing the row with Back (`showBack`) when
- * the surrounding container does not carry back navigation in its header (such as the mobile `SettingsDirectory`).
+ * the surrounding container does not carry back navigation in its header.
  */
 export function SettingsTop({
   query,

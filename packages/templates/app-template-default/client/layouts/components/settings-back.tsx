@@ -29,13 +29,17 @@ import {
  */
 export function SettingsBack({
   active,
+  className,
+  iconClassName,
   iconOnly = false,
   label: labelOverride,
   title,
 }: {
   /** Whether the location is inside a sidebar that replaces the main menu; defaults to whether it is a settings page. */
   readonly active?: boolean;
-  /** The arrow alone with its label in a tooltip, for a compact row shared with another control. */
+  readonly className?: string;
+  readonly iconClassName?: string;
+  /** The arrow alone, for placing beside a page heading or sharing a compact row with another control. */
   readonly iconOnly?: boolean;
   /** Replaces the translated "Back". */
   readonly label?: string | undefined;
@@ -99,21 +103,19 @@ export function SettingsBack({
   }
   if (iconOnly)
     return (
-      <Tooltip>
-        <TooltipTrigger
-          render={link}
-          aria-label={label}
-          className={cn(
-            buttonVariants({ variant: 'ghost', size: 'icon' }),
-            'shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent',
-            // A finger's target wherever the sidebar is a sheet, in every theme's spacing.
-            isMobile && 'size-[44px]',
-          )}
-        >
-          <ArrowLeft aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent side='bottom'>{label}</TooltipContent>
-      </Tooltip>
+      <Link
+        to={to}
+        onClick={closeMobile}
+        aria-label={label}
+        className={cn(
+          'inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,transform] hover:-translate-x-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none motion-reduce:hover:translate-x-0',
+          // A finger's target wherever the sidebar is a sheet, in every theme's spacing.
+          isMobile && 'size-[44px]',
+          className,
+        )}
+      >
+        <ArrowLeft className={cn('size-4', iconClassName)} aria-hidden />
+      </Link>
     );
   return (
     <SidebarMenu>
