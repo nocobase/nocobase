@@ -1,7 +1,7 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { renderWithApp, answerApi } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
@@ -271,20 +271,28 @@ it.each([
     );
     if (outcome.startsWith('lists')) {
       // A page's way back on a phone leads here, so it stays rather than moving on to the first page.
-      await waitFor(() =>
-        expect(
-          screen.getByRole('heading', { name: 'Personal settings' }),
-        ).toBeVisible(),
-      );
+      const heading = await screen.findByRole('heading', {
+        name: 'Personal settings',
+      });
+      expect(heading).toBeVisible();
       expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute(
         'href',
         '/me/profile',
       );
-      // Leaving personal settings takes one tap, without opening the sheet.
-      expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
-        'href',
-        '/',
-      );
+      // Leaving personal settings takes one tap beside the page title, without a separate Back row or divider.
+      const back = screen.getByRole('link', { name: 'Back' });
+      expect(back).toHaveAttribute('href', '/');
+      expect(back).toHaveTextContent('');
+      const header = back.closest('[data-slot="settings-directory-header"]');
+      expect(header).not.toBeNull();
+      expect(header).toContainElement(heading);
+      expect(
+        back.compareDocumentPosition(heading) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        document.querySelector('[data-slot="sidebar-separator"]'),
+      ).toBeNull();
     } else {
       expect(
         await screen.findByRole('heading', { name: 'Profile page' }),

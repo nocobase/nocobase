@@ -79,6 +79,7 @@ export interface EngineResult {
 
 export interface EngineOptions {
   readonly simulateNodes?: boolean;
+  readonly roleScopes?: import('@nocobase/app-plugin-users/server/tokens').UserRoleScopeRegistry;
   readonly extensions?: ApprovalExtensionRegistry | undefined;
   readonly actions?: ApprovalActions | undefined;
   readonly database: DatabaseManager;

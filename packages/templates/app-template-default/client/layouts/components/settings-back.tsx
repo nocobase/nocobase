@@ -29,19 +29,26 @@ import {
  */
 export function SettingsBack({
   active,
+  className,
+  iconClassName,
   iconOnly = false,
   label: labelOverride,
+  title,
 }: {
   /** Whether the location is inside a sidebar that replaces the main menu; defaults to whether it is a settings page. */
   readonly active?: boolean;
-  /** The arrow alone with its label in a tooltip, for the row shared with the search (`SettingsTop`) or a primary action (`RouteSidebarTop`). */
+  readonly className?: string;
+  readonly iconClassName?: string;
+  /** The arrow alone, for placing beside a page heading or sharing a compact row with another control. */
   readonly iconOnly?: boolean;
   /** Replaces the translated "Back". */
-  readonly label?: string;
+  readonly label?: string | undefined;
+  /** When set, renders the workspace sidebar header (`← Title`) in expanded mode and a centered icon with tooltip when collapsed. */
+  readonly title?: string | undefined;
 } = {}): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const label = labelOverride ?? t('settings.back', { defaultValue: 'Back' });
   // Read on every location of such a sidebar, after the layout stored the page the viewer left
   // (`useRememberSettingsReturn`); the page the document opened on leads home.
@@ -50,31 +57,71 @@ export function SettingsBack({
     inAlternateSidebar && !isOpeningLocation(location)
       ? readSettingsReturn()
       : '/';
-  const link = (
-    <Link
-      to={to}
-      onClick={() => {
-        if (isMobile) setOpenMobile(false);
-      }}
-    />
-  );
+  const closeMobile = () => {
+    if (isMobile) setOpenMobile(false);
+  };
+  const link = <Link to={to} onClick={closeMobile} />;
+  if (title) {
+    if (state === 'collapsed' && !isMobile)
+      return (
+        <Tooltip>
+          <TooltipTrigger
+            render={link}
+            aria-label={label}
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'icon' }),
+              'size-8 shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent',
+            )}
+          >
+            <ArrowLeft className='size-4' aria-hidden />
+          </TooltipTrigger>
+          <TooltipContent role='tooltip' side='right' sideOffset={8}>
+            {label}
+          </TooltipContent>
+        </Tooltip>
+      );
+    return (
+      <Link
+        to={to}
+        onClick={closeMobile}
+        aria-label={label}
+        data-slot='sidebar-back-header'
+        className={cn(
+          'group/back inline-flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          isMobile && 'min-h-[44px]',
+        )}
+      >
+        <ArrowLeft
+          aria-hidden
+          className='size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-sidebar-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0'
+        />
+        <span className='truncate text-base font-semibold tracking-tight'>
+          {title}
+        </span>
+      </Link>
+    );
+  }
   if (iconOnly)
     return (
-      <Tooltip>
-        <TooltipTrigger
-          render={link}
-          aria-label={label}
+      <Link
+        to={to}
+        onClick={closeMobile}
+        aria-label={label}
+        className={cn(
+          'group/back inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          // A finger's target wherever the sidebar is a sheet, in every theme's spacing.
+          isMobile && 'size-[44px]',
+          className,
+        )}
+      >
+        <ArrowLeft
           className={cn(
-            buttonVariants({ variant: 'ghost', size: 'icon' }),
-            'shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent',
-            // A finger's target wherever the sidebar is a sheet, in every theme's spacing.
-            isMobile && 'size-[44px]',
+            'size-4 transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0',
+            iconClassName,
           )}
-        >
-          <ArrowLeft aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent side='bottom'>{label}</TooltipContent>
-      </Tooltip>
+          aria-hidden
+        />
+      </Link>
     );
   return (
     <SidebarMenu>

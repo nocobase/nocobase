@@ -1,4 +1,8 @@
-import { flowCondition, userConditions } from '../../shared/user-scope.js';
+import {
+  flowCondition,
+  userConditions,
+  scopeValues,
+} from '../../shared/user-scope.js';
 import {
   checkPersonFields,
   compatibleDraft,
@@ -414,15 +418,61 @@ export class DocumentData {
     return model;
   }
 
-  public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
-    if (!(await this.ctx.options.people.isActive(userId))) return false;
-    if (model.start.allUsers) return true;
-    const conditions = userConditions(
+  /** The active account and its direct role assignments belong to one start-page request. */
+  public async initiatorCheck(
+    userId: string,
+  ): Promise<(model: FlowModel) => Promise<boolean>> {
+    const { people, roleScopes, database } = this.ctx.options;
+    if (!(await people.isActive(userId))) return async () => false;
+    const roles = new Map<string, Set<string>>();
+    return async (model) => {
+      if (model.start.allUsers) return true;
+      const conditions = this.initiatorConditions(model);
+      if (
+        !people.scopes ||
+        !roleScopes ||
+        conditions.some((c) => c.type !== 'role' && c.type !== 'users')
+      ) {
+        return (
+          await resolveApprovalScope(people, conditions, userId, 'start')
+        ).includes(userId);
+      }
+      people.scopes.validate(conditions, { subject: true });
+      let allowed = scopeValues(conditions, 'users').includes(userId);
+      for (const condition of conditions) {
+        if (condition.type !== 'role') continue;
+        const { scope } = condition.params as { scope: string };
+        const source = roleScopes.get(scope);
+        if (!source)
+          return (
+            await resolveApprovalScope(people, conditions, userId, 'start')
+          ).includes(userId);
+        let held = roles.get(scope);
+        if (!held) {
+          const value = await source.get(userId, database.connection());
+          held = new Set(typeof value === 'string' ? [value] : value);
+          roles.set(scope, held);
+        }
+        if (scopeValues([condition], 'role').some((role) => held.has(role)))
+          allowed = true;
+      }
+      return allowed;
+    };
+  }
+
+  private initiatorConditions(model: FlowModel) {
+    return userConditions(
       model.start.initiators,
       model.start.users,
       model.start.scope,
       this.ctx.usesScope,
     );
+  }
+
+  public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
+    if (!(await this.ctx.options.people.isActive(userId))) return false;
+    if (model.start.allUsers) return true;
+    const conditions = this.initiatorConditions(model);
     return (
       await resolveApprovalScope(
         this.ctx.options.people,

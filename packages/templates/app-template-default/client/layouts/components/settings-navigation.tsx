@@ -917,7 +917,7 @@ export function SettingsSearch({
         id={id}
         type='search'
         // The clear button below replaces the browser's own.
-        className='ps-8 pe-8 [&::-webkit-search-cancel-button]:appearance-none'
+        className='border-transparent bg-muted/70 ps-8 pe-8 hover:bg-muted focus-visible:bg-background dark:bg-muted/60 dark:hover:bg-muted dark:focus-visible:bg-background [&::-webkit-search-cancel-button]:appearance-none'
         aria-label={label}
         placeholder={label}
         value={value}

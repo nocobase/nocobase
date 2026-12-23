@@ -218,6 +218,114 @@ async function setUp(
   };
 }
 
+test('approval center query counts stay constant as flows and drafts grow', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, outsider, files } = await setUp(app, testApp);
+  const db = connection(app);
+  const knex =
+    await db.client<ReturnType<DatabaseDriverRuntimeContext['getClient']>>();
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  const startable = '/approvalFlows?startable=true';
+  const paths = [
+    '/approvalFlows/tasks/groups',
+    startable,
+    '/approvalFlows/documents?mine=true',
+  ];
+  async function measure(size: number) {
+    const counts: number[] = [];
+    for (const path of paths) {
+      // Exclude one-time schema discovery on the first request.
+      await data(await get(staff.session, path));
+      let queries = 0;
+      const count = () => {
+        queries++;
+      };
+      knex.on('query', count);
+      try {
+        const result = await data(await get(staff.session, path));
+        expect(result.mine ?? result).toHaveLength(size);
+        expect(queries).toBeGreaterThan(0);
+        counts.push(queries);
+      } finally {
+        knex.off('query', count);
+      }
+    }
+    return counts;
+  }
+  let baseline: number[] = [];
+  for (let index = 1; index <= 10; index++) {
+    const key = index === 1 ? 'leave' : 'leave' + index;
+    if (index > 1) {
+      await definitions.importPackage({ key, files }, { activate: true });
+      await db
+        .repository(COLLECTIONS.settings)
+        .updateMany({ filter: { key }, values: { enabled: true } });
+    }
+    const { versionId, revision } = await data(
+      await get(staff.session, '/approvalFlows/' + key + '/startForm'),
+    );
+    await data(
+      await staff.session.fetch(
+        '/approvalFlows/' + key + '/documents',
+        request({
+          versionId,
+          revision,
+          values: { reason: 'Trip' },
+          submit: false,
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+    if (index === 3) baseline = await measure(index);
+  }
+  expect(await measure(10)).toEqual(baseline);
+  expect(await data(await get(outsider.session, startable))).toEqual([]);
+  const roles = app.container.resolve(authorizationToken).permissionSets;
+  const assignment = randomUUID();
+  await roles.assign({
+    id: assignment,
+    subject: { type: 'user', id: outsider.id },
+    permissionSet: 'staff',
+  });
+  expect(await data(await get(outsider.session, startable))).toHaveLength(10);
+  await db
+    .repository(COLLECTIONS.settings)
+    .updateMany({ filter: { key: 'leave' }, values: { enabled: false } });
+  expect(await data(await get(outsider.session, startable))).toHaveLength(9);
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups'))).mine,
+  ).toContainEqual(
+    expect.objectContaining({ approvalKey: 'leave', name: 'Leave' }),
+  );
+  await roles.revoke(assignment);
+  expect(await data(await get(outsider.session, startable))).toEqual([]);
+
+  const next = new Map(files);
+  next.set(
+    'approval.json',
+    JSON.stringify({ name: 'Annual leave', title: '{{reason}}' }),
+  );
+  next.set(
+    'flow.json',
+    JSON.stringify({ ...leaveFlow, start: { draft: true, allUsers: true } }),
+  );
+  await definitions.importPackage(
+    { key: 'leave2', files: next },
+    { activate: true },
+  );
+  expect(await data(await get(outsider.session, startable))).toEqual([
+    expect.objectContaining({ key: 'leave2', name: 'Annual leave' }),
+  ]);
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups'))).mine,
+  ).toContainEqual(
+    expect.objectContaining({ approvalKey: 'leave2', name: 'Annual leave' }),
+  );
+});
+
 test('writes required start defaults without giving the applicant permission to set them', async ({
   app,
   testApp,
