@@ -79,7 +79,7 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
   expect(scope.getByText('alice@example.test')).toBeVisible();
   expect(scope.getByText('Sales team')).toBeVisible();
   expect(
-    screen.getByRole('button', { name: 'Actions for Alice' }),
+    await scope.findByRole('button', { name: 'Actions for Alice' }),
   ).toBeVisible();
 
   const toolbar = screen
