@@ -501,6 +501,386 @@ async function act(
   await engine.act(String(task.id), action, actor, input);
 }
 
+async function assertPath(
+  scratch: Scratch,
+  suite: TestSuite,
+  testCase: TestCase,
+  step: JsonObject,
+): Promise<void> {
+  const alias =
+    (typeof step['as'] === 'string' ? step['as'] : undefined) ??
+    testCase.applicant ??
+    suite.people.defaultApplicant;
+  if (!alias)
+    throw new StepFailure(
+      'The step names no "as" and the case has no applicant.',
+    );
+  const model = await scratch.model();
+  if (!model) throw new StepFailure('The approval has no current version.');
+  const userId = scratch.userId(alias);
+  const actual: Record<string, unknown> = {};
+  if ('startable' in step)
+    actual['startable'] = await scratch.engine.isInitiator(model, userId);
+  if ('nodes' in step || 'assignees' in step) {
+    const path = await scratch.engine.previewPath(
+      model,
+      stepValues(step, suite),
+      userId,
+    );
+    actual['nodes'] = path.map((entry) => entry.nodeKey);
+    actual['assignees'] = Object.fromEntries(
+      path.map((entry) => [
+        entry.nodeKey,
+        entry.assignees.map((id) => scratch.alias(id)),
+      ]),
+    );
+    actual['modes'] = Object.fromEntries(
+      path.map((entry) => [entry.nodeKey, entry.policy?.name ?? null]),
+    );
+  }
+  if ('startable' in step && step['startable'] !== actual['startable'])
+    throw new StepFailure(
+      'Who may start it differs.',
+      step['startable'],
+      actual['startable'],
+    );
+  if ('nodes' in step && !matches(step['nodes'], actual['nodes']))
+    throw new StepFailure('The path differs.', step['nodes'], actual['nodes']);
+  if (isObject(step['assignees']))
+    for (const [node, expected] of Object.entries(step['assignees'])) {
+      const people =
+        (actual['assignees'] as Record<string, string[]>)[node] ?? [];
+      const want = isObject(expected) ? expected['users'] : expected;
+      if (Array.isArray(want) && !sameSet(want.map(String), people))
+        throw new StepFailure(`The people of ${node} differ.`, want, people);
+      if (isObject(expected) && 'mode' in expected) {
+        const mode = (actual['modes'] as Record<string, unknown>)[node];
+        if (expected['mode'] !== mode)
+          throw new StepFailure(
+            `The mode of ${node} differs.`,
+            expected['mode'],
+            mode,
+          );
+      }
+    }
+}
+
+async function assertVisible(
+  scratch: Scratch,
+  state: CaseState,
+  step: JsonObject,
+): Promise<void> {
+  const participant = typeof step['as'] === 'string' ? step['as'] : undefined;
+  const column = participant ?? text(step['node']);
+  if (!column)
+    throw new StepFailure('"visible" needs a node or a participant (as).');
+  const access = new Map<string, string>();
+  if (participant) {
+    if (!state.documentId || !scratch.views)
+      throw new StepFailure('No document was started yet.');
+    try {
+      const detail = await scratch.views.document(state.documentId, {
+        id: scratch.userId(participant),
+      });
+      for (const field of detail.fields)
+        access.set(field.name, field.permission);
+      for (const field of Object.keys({
+        ...detail.values,
+        ...detail.initialValues,
+      }))
+        if (!access.has(field))
+          throw new StepFailure(
+            `The detail exposes a hidden value for ${field}.`,
+          );
+    } catch (error) {
+      if (error instanceof ApprovalFlowsError)
+        throw new StepFailure(
+          `${participant} cannot open the document: ${error.code}.`,
+        );
+      throw error;
+    }
+  } else {
+    const model = await scratch.model();
+    if (!model) throw new StepFailure('The approval has no current version.');
+    for (const [name, value] of model.columnFields(column))
+      access.set(name, value);
+  }
+  const check = (
+    list: unknown,
+    wanted: (value: string | undefined) => boolean,
+    label: string,
+  ) => {
+    if (!Array.isArray(list)) return;
+    for (const field of list.map(String))
+      if (!wanted(access.get(field)))
+        throw new StepFailure(
+          `${field} is not ${label} at ${column}.`,
+          label,
+          access.get(field) ?? 'hide',
+        );
+  };
+  check(
+    step['fields'],
+    (value) => value !== undefined && value !== 'hide',
+    'visible',
+  );
+  check(
+    step['hidden'],
+    (value) => value === undefined || value === 'hide',
+    'hidden',
+  );
+  check(step['readonly'], (value) => value === 'read', 'read-only');
+  check(
+    step['editable'],
+    (value) => value === 'edit' || value === 'req',
+    'editable',
+  );
+}
+
+function assertCalls(scratch: Scratch, step: JsonObject): void {
+  const actual = scratch.calls ?? [];
+  if (!matches(step['calls'], actual))
+    throw new StepFailure(
+      'The approval function calls differ.',
+      step['calls'],
+      actual,
+    );
+}
+
+async function assertWrites(
+  scratch: Scratch,
+  suite: TestSuite,
+  step: JsonObject,
+): Promise<void> {
+  const input = z
+    .object({
+      collection: dataName,
+      connection: dataName.optional(),
+      filter: z.record(dataName, dataScalar).optional(),
+      rows: z.array(z.record(dataName, z.unknown())).optional(),
+      delta: z.record(dataName, z.number()).optional(),
+    })
+    .parse(step);
+  if (!input.rows && !input.delta)
+    throw new StepFailure('A writes assertion needs rows or delta.');
+  const connection = input.connection ?? MAIN_CONNECTION;
+  const tables =
+    connection === MAIN_CONNECTION
+      ? suite.records.collections
+      : suite.records.connections[connection];
+  if (!tables || !Object.hasOwn(tables, input.collection))
+    throw new StepFailure('The collection needs a records fixture.');
+  const db = scratch.database!.connection(
+    connection === MAIN_CONNECTION ? undefined : connection,
+  );
+  const definition = await db.collections.get(input.collection);
+  const primary =
+    definition?.constraints?.flatMap((constraint) =>
+      constraint.type === 'primary' && 'fields' in constraint
+        ? constraint.fields
+        : [],
+    ) ?? [];
+  const rows = await db.repository(input.collection).findMany({
+    ...(input.filter ? { filter: input.filter } : {}),
+    ...(primary.length
+      ? { sort: (sort) => primary.map((name) => sort.field(name).asc()) }
+      : {}),
+  });
+  if (input.rows && !matches(input.rows, rows))
+    throw new StepFailure(
+      'The final collection rows differ.',
+      input.rows,
+      rows,
+    );
+  if (input.delta) {
+    const fixtures = input.connection
+      ? scratch.fixtures?.connections[input.connection]
+      : scratch.fixtures?.collections;
+    const previous = (fixtures?.[input.collection]?.rows ?? []).filter((row) =>
+      matches(input.filter ?? {}, row),
+    );
+    const sum = (rows: readonly Record<string, unknown>[], field: string) =>
+      rows.reduce((total, row) => total + Number(row[field] ?? 0), 0);
+    const actual = Object.fromEntries(
+      Object.keys(input.delta).map((field) => [
+        field,
+        sum(rows, field) - sum(previous, field),
+      ]),
+    );
+    if (!matches(input.delta, actual))
+      throw new StepFailure(
+        'The collection changes differ.',
+        input.delta,
+        actual,
+      );
+  }
+}
+
+async function assertPrecheck(
+  scratch: Scratch,
+  suite: TestSuite,
+  testCase: TestCase,
+  state: CaseState,
+  step: JsonObject,
+): Promise<void> {
+  if (!state.documentId)
+    throw new StepFailure('Save a document before prechecking it.');
+  const alias =
+    typeof step['as'] === 'string'
+      ? step['as']
+      : (testCase.applicant ?? suite.people.defaultApplicant);
+  if (!alias)
+    throw new StepFailure(
+      'The step names no "as" and the case has no applicant.',
+    );
+  const {
+    event,
+    taskId,
+    decision: action,
+    revision,
+    values,
+    comment,
+    target,
+  } = step;
+  const precheck = precheckSchemas(scratch.runtime);
+  const body = precheck.body.parse({
+    event,
+    ...(event === 'extension'
+      ? await extensionInput(scratch, state, step, scratch.userId(alias))
+      : {}),
+    ...(action === undefined ? {} : { action }),
+    ...(taskId === undefined ? {} : { taskId }),
+    ...(revision === undefined ? {} : { revision }),
+    ...(comment === undefined ? {} : { comment }),
+    ...(target === undefined ? {} : { target }),
+    ...(values === undefined && step['valuesFrom'] === undefined
+      ? {}
+      : { values: stepValues(step, suite) }),
+  });
+  const actual = await scratch.engine.precheck(
+    state.documentId,
+    { id: scratch.userId(alias) },
+    precheck.input(body),
+  );
+  if (!isObject(step['result']) || !matches(step['result'], actual))
+    throw new StepFailure(
+      'The precheck result differs.',
+      step['result'],
+      actual,
+    );
+}
+
+async function assertCopies(
+  scratch: Scratch,
+  db: DatabaseConnection,
+  documentId: string,
+  step: JsonObject,
+): Promise<void> {
+  const actor = scratch.userId(text(step['actor']));
+  const copies = (await openTasks(db, documentId)).filter(
+    (task) =>
+      task.kind === 'cc' &&
+      task.assigneeId === actor &&
+      (!step['node'] || task.nodeKey === step['node']),
+  );
+  const read = step['read'];
+  if (
+    copies.length !== step['count'] ||
+    (typeof read === 'boolean' &&
+      copies.some((task) => task.status !== (read ? 'read' : 'unread')))
+  )
+    throw new StepFailure(
+      'The copy records differ.',
+      step,
+      copies.map((task) => ({ node: task.nodeKey, status: task.status })),
+    );
+}
+
+function assertNotices(
+  scratch: Scratch,
+  documentId: string,
+  step: JsonObject,
+): void {
+  const actual = (scratch.notices ?? [])
+    .filter((item) => item.documentId === documentId)
+    .map(({ type, to, channel, title, body }) => ({
+      type,
+      to,
+      channel,
+      title,
+      body,
+    }));
+  const remaining = [...actual];
+  const items = step['items'];
+  if (
+    !Array.isArray(items) ||
+    ((step['exact'] || !items.length) && items.length !== actual.length)
+  )
+    throw new StepFailure('The notifications differ.', items, actual);
+  // A broad event match must not consume a specifically requested delivery.
+  for (const item of [...items].sort(
+    (a, b) => Object.keys(b ?? {}).length - Object.keys(a ?? {}).length,
+  )) {
+    const index = remaining.findIndex((sent) => matches(item, sent));
+    if (index < 0)
+      throw new StepFailure('The notifications differ.', items, actual);
+    remaining.splice(index, 1);
+  }
+}
+
+async function assertPendingExactly(
+  scratch: Scratch,
+  db: DatabaseConnection,
+  documentId: string,
+  step: JsonObject,
+): Promise<void> {
+  const actual: Record<string, string[]> = {};
+  for (const task of await openTasks(db, documentId))
+    if (task.status === 'pending' && task.assigneeId && task.kind !== 'cc')
+      (actual[task.nodeKey] ??= []).push(scratch.alias(task.assigneeId));
+  const expected = isObject(step['tasks']) ? step['tasks'] : {};
+  const nodes = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+  for (const node of nodes) {
+    const want = Array.isArray(expected[node]) ? expected[node].map(text) : [];
+    if (!sameSet(want, actual[node] ?? []))
+      throw new StepFailure('The open tasks differ.', expected, actual);
+  }
+}
+
+async function assertDocument(
+  db: DatabaseConnection,
+  documentId: string,
+  step: JsonObject,
+): Promise<void> {
+  const row = await db
+    .repository<DocumentFields>(COLLECTIONS.documents)
+    .findOne({ filter: { id: documentId } });
+  if (!row) throw new StepFailure('The document is gone.');
+  const run = await lastRun(db, documentId);
+  const actual: Record<string, unknown> = {
+    status: row.status,
+    title: row.title,
+    refKey: row.refKey,
+    data: JSON.parse(row.data) as unknown,
+    initialValues: run ? (JSON.parse(run.initialData) as unknown) : null,
+    revision: run?.revision ?? null,
+  };
+  for (const field of [
+    'status',
+    'title',
+    'refKey',
+    'data',
+    'initialValues',
+    'revision',
+  ])
+    if (field in step && !matches(step[field], actual[field]))
+      throw new StepFailure(
+        `The document's ${field} differs.`,
+        step[field],
+        actual[field],
+      );
+}
+
 async function assert(
   scratch: Scratch,
   suite: TestSuite,
@@ -509,357 +889,20 @@ async function assert(
   step: JsonObject,
 ): Promise<void> {
   const kind = text(step['expect']);
-  if (kind === 'path') {
-    const alias =
-      (typeof step['as'] === 'string' ? step['as'] : undefined) ??
-      testCase.applicant ??
-      suite.people.defaultApplicant;
-    if (!alias)
-      throw new StepFailure(
-        'The step names no "as" and the case has no applicant.',
-      );
-    const model = await scratch.model();
-    if (!model) throw new StepFailure('The approval has no current version.');
-    const userId = scratch.userId(alias);
-    const actual: Record<string, unknown> = {};
-    if ('startable' in step)
-      actual['startable'] = await scratch.engine.isInitiator(model, userId);
-    if ('nodes' in step || 'assignees' in step) {
-      const path = await scratch.engine.previewPath(
-        model,
-        stepValues(step, suite),
-        userId,
-      );
-      actual['nodes'] = path.map((entry) => entry.nodeKey);
-      actual['assignees'] = Object.fromEntries(
-        path.map((entry) => [
-          entry.nodeKey,
-          entry.assignees.map((id) => scratch.alias(id)),
-        ]),
-      );
-      actual['modes'] = Object.fromEntries(
-        path.map((entry) => [entry.nodeKey, entry.policy?.name ?? null]),
-      );
-    }
-    if ('startable' in step && step['startable'] !== actual['startable'])
-      throw new StepFailure(
-        'Who may start it differs.',
-        step['startable'],
-        actual['startable'],
-      );
-    if ('nodes' in step && !matches(step['nodes'], actual['nodes']))
-      throw new StepFailure(
-        'The path differs.',
-        step['nodes'],
-        actual['nodes'],
-      );
-    if (isObject(step['assignees']))
-      for (const [node, expected] of Object.entries(step['assignees'])) {
-        const people =
-          (actual['assignees'] as Record<string, string[]>)[node] ?? [];
-        const want = isObject(expected) ? expected['users'] : expected;
-        if (Array.isArray(want) && !sameSet(want.map(String), people))
-          throw new StepFailure(`The people of ${node} differ.`, want, people);
-        if (isObject(expected) && 'mode' in expected) {
-          const mode = (actual['modes'] as Record<string, unknown>)[node];
-          if (expected['mode'] !== mode)
-            throw new StepFailure(
-              `The mode of ${node} differs.`,
-              expected['mode'],
-              mode,
-            );
-        }
-      }
-    return;
-  }
-  if (kind === 'visible') {
-    const participant = typeof step['as'] === 'string' ? step['as'] : undefined;
-    const column = participant ?? text(step['node']);
-    if (!column)
-      throw new StepFailure('"visible" needs a node or a participant (as).');
-    const access = new Map<string, string>();
-    if (participant) {
-      if (!state.documentId || !scratch.views)
-        throw new StepFailure('No document was started yet.');
-      try {
-        const detail = await scratch.views.document(state.documentId, {
-          id: scratch.userId(participant),
-        });
-        for (const field of detail.fields)
-          access.set(field.name, field.permission);
-        for (const field of Object.keys({
-          ...detail.values,
-          ...detail.initialValues,
-        }))
-          if (!access.has(field))
-            throw new StepFailure(
-              `The detail exposes a hidden value for ${field}.`,
-            );
-      } catch (error) {
-        if (error instanceof ApprovalFlowsError)
-          throw new StepFailure(
-            `${participant} cannot open the document: ${error.code}.`,
-          );
-        throw error;
-      }
-    } else {
-      const model = await scratch.model();
-      if (!model) throw new StepFailure('The approval has no current version.');
-      for (const [name, value] of model.columnFields(column))
-        access.set(name, value);
-    }
-    const check = (
-      list: unknown,
-      wanted: (value: string | undefined) => boolean,
-      label: string,
-    ) => {
-      if (!Array.isArray(list)) return;
-      for (const field of list.map(String))
-        if (!wanted(access.get(field)))
-          throw new StepFailure(
-            `${field} is not ${label} at ${column}.`,
-            label,
-            access.get(field) ?? 'hide',
-          );
-    };
-    check(
-      step['fields'],
-      (value) => value !== undefined && value !== 'hide',
-      'visible',
-    );
-    check(
-      step['hidden'],
-      (value) => value === undefined || value === 'hide',
-      'hidden',
-    );
-    check(step['readonly'], (value) => value === 'read', 'read-only');
-    check(
-      step['editable'],
-      (value) => value === 'edit' || value === 'req',
-      'editable',
-    );
-    return;
-  }
-  if (kind === 'calls') {
-    const actual = scratch.calls ?? [];
-    if (!matches(step['calls'], actual))
-      throw new StepFailure(
-        'The approval function calls differ.',
-        step['calls'],
-        actual,
-      );
-    return;
-  }
-  if (kind === 'writes') {
-    const input = z
-      .object({
-        collection: dataName,
-        connection: dataName.optional(),
-        filter: z.record(dataName, dataScalar).optional(),
-        rows: z.array(z.record(dataName, z.unknown())).optional(),
-        delta: z.record(dataName, z.number()).optional(),
-      })
-      .parse(step);
-    if (!input.rows && !input.delta)
-      throw new StepFailure('A writes assertion needs rows or delta.');
-    const connection = input.connection ?? MAIN_CONNECTION;
-    const tables =
-      connection === MAIN_CONNECTION
-        ? suite.records.collections
-        : suite.records.connections[connection];
-    if (!tables || !Object.hasOwn(tables, input.collection))
-      throw new StepFailure('The collection needs a records fixture.');
-    const db = scratch.database!.connection(
-      connection === MAIN_CONNECTION ? undefined : connection,
-    );
-    const definition = await db.collections.get(input.collection);
-    const primary =
-      definition?.constraints?.flatMap((constraint) =>
-        constraint.type === 'primary' && 'fields' in constraint
-          ? constraint.fields
-          : [],
-      ) ?? [];
-    const rows = await db.repository(input.collection).findMany({
-      ...(input.filter ? { filter: input.filter } : {}),
-      ...(primary.length
-        ? { sort: (sort) => primary.map((name) => sort.field(name).asc()) }
-        : {}),
-    });
-    if (input.rows && !matches(input.rows, rows))
-      throw new StepFailure(
-        'The final collection rows differ.',
-        input.rows,
-        rows,
-      );
-    if (input.delta) {
-      const fixtures = input.connection
-        ? scratch.fixtures?.connections[input.connection]
-        : scratch.fixtures?.collections;
-      const previous = (fixtures?.[input.collection]?.rows ?? []).filter(
-        (row) => matches(input.filter ?? {}, row),
-      );
-      const sum = (rows: readonly Record<string, unknown>[], field: string) =>
-        rows.reduce((total, row) => total + Number(row[field] ?? 0), 0);
-      const actual = Object.fromEntries(
-        Object.keys(input.delta).map((field) => [
-          field,
-          sum(rows, field) - sum(previous, field),
-        ]),
-      );
-      if (!matches(input.delta, actual))
-        throw new StepFailure(
-          'The collection changes differ.',
-          input.delta,
-          actual,
-        );
-    }
-    return;
-  }
-  if (kind === 'precheck') {
-    if (!state.documentId)
-      throw new StepFailure('Save a document before prechecking it.');
-    const alias =
-      typeof step['as'] === 'string'
-        ? step['as']
-        : (testCase.applicant ?? suite.people.defaultApplicant);
-    if (!alias)
-      throw new StepFailure(
-        'The step names no "as" and the case has no applicant.',
-      );
-    const {
-      event,
-      taskId,
-      decision: action,
-      revision,
-      values,
-      comment,
-      target,
-    } = step;
-    const precheck = precheckSchemas(scratch.runtime);
-    const body = precheck.body.parse({
-      event,
-      ...(event === 'extension'
-        ? await extensionInput(scratch, state, step, scratch.userId(alias))
-        : {}),
-      ...(action === undefined ? {} : { action }),
-      ...(taskId === undefined ? {} : { taskId }),
-      ...(revision === undefined ? {} : { revision }),
-      ...(comment === undefined ? {} : { comment }),
-      ...(target === undefined ? {} : { target }),
-      ...(values === undefined && step['valuesFrom'] === undefined
-        ? {}
-        : { values: stepValues(step, suite) }),
-    });
-    const actual = await scratch.engine.precheck(
-      state.documentId,
-      { id: scratch.userId(alias) },
-      precheck.input(body),
-    );
-    if (!isObject(step['result']) || !matches(step['result'], actual))
-      throw new StepFailure(
-        'The precheck result differs.',
-        step['result'],
-        actual,
-      );
-    return;
-  }
+  if (kind === 'path') return assertPath(scratch, suite, testCase, step);
+  if (kind === 'visible') return assertVisible(scratch, state, step);
+  if (kind === 'calls') return assertCalls(scratch, step);
+  if (kind === 'writes') return assertWrites(scratch, suite, step);
+  if (kind === 'precheck')
+    return assertPrecheck(scratch, suite, testCase, state, step);
   if (!state.documentId) throw new StepFailure('No document was started yet.');
   const db = connectionOf(scratch);
-  if (kind === 'copies') {
-    const actor = scratch.userId(text(step['actor']));
-    const copies = (await openTasks(db, state.documentId)).filter(
-      (task) =>
-        task.kind === 'cc' &&
-        task.assigneeId === actor &&
-        (!step['node'] || task.nodeKey === step['node']),
-    );
-    const read = step['read'];
-    if (
-      copies.length !== step['count'] ||
-      (typeof read === 'boolean' &&
-        copies.some((task) => task.status !== (read ? 'read' : 'unread')))
-    )
-      throw new StepFailure(
-        'The copy records differ.',
-        step,
-        copies.map((task) => ({ node: task.nodeKey, status: task.status })),
-      );
-    return;
-  }
-  if (kind === 'notices') {
-    const actual = (scratch.notices ?? [])
-      .filter((item) => item.documentId === state.documentId)
-      .map(({ type, to, channel, title, body }) => ({
-        type,
-        to,
-        channel,
-        title,
-        body,
-      }));
-    const remaining = [...actual];
-    const items = step['items'];
-    if (
-      !Array.isArray(items) ||
-      ((step['exact'] || !items.length) && items.length !== actual.length)
-    )
-      throw new StepFailure('The notifications differ.', items, actual);
-    // A broad event match must not consume a specifically requested delivery.
-    for (const item of [...items].sort(
-      (a, b) => Object.keys(b ?? {}).length - Object.keys(a ?? {}).length,
-    )) {
-      const index = remaining.findIndex((sent) => matches(item, sent));
-      if (index < 0)
-        throw new StepFailure('The notifications differ.', items, actual);
-      remaining.splice(index, 1);
-    }
-    return;
-  }
-  if (kind === 'pendingExactly') {
-    const actual: Record<string, string[]> = {};
-    for (const task of await openTasks(db, state.documentId))
-      if (task.status === 'pending' && task.assigneeId && task.kind !== 'cc')
-        (actual[task.nodeKey] ??= []).push(scratch.alias(task.assigneeId));
-    const expected = isObject(step['tasks']) ? step['tasks'] : {};
-    const nodes = new Set([...Object.keys(expected), ...Object.keys(actual)]);
-    for (const node of nodes) {
-      const want = Array.isArray(expected[node])
-        ? expected[node].map(text)
-        : [];
-      if (!sameSet(want, actual[node] ?? []))
-        throw new StepFailure('The open tasks differ.', expected, actual);
-    }
-    return;
-  }
-  if (kind === 'document') {
-    const row = await db
-      .repository<DocumentFields>(COLLECTIONS.documents)
-      .findOne({ filter: { id: state.documentId } });
-    if (!row) throw new StepFailure('The document is gone.');
-    const run = await lastRun(db, state.documentId);
-    const actual: Record<string, unknown> = {
-      status: row.status,
-      title: row.title,
-      refKey: row.refKey,
-      data: JSON.parse(row.data) as unknown,
-      initialValues: run ? (JSON.parse(run.initialData) as unknown) : null,
-      revision: run?.revision ?? null,
-    };
-    for (const field of [
-      'status',
-      'title',
-      'refKey',
-      'data',
-      'initialValues',
-      'revision',
-    ])
-      if (field in step && !matches(step[field], actual[field]))
-        throw new StepFailure(
-          `The document's ${field} differs.`,
-          step[field],
-          actual[field],
-        );
-    return;
-  }
+  if (kind === 'copies')
+    return assertCopies(scratch, db, state.documentId, step);
+  if (kind === 'notices') return assertNotices(scratch, state.documentId, step);
+  if (kind === 'pendingExactly')
+    return assertPendingExactly(scratch, db, state.documentId, step);
+  if (kind === 'document') return assertDocument(db, state.documentId, step);
   throw new StepFailure(`"${kind}" is not an assertion of this phase.`);
 }
 
