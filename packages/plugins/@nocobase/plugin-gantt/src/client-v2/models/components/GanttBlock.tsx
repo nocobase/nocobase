@@ -8,7 +8,7 @@
  */
 
 import { MultiRecordResource, observer } from '@nocobase/flow-engine';
-import { Pagination, Table, theme } from 'antd';
+import { ConfigProvider, Pagination, Table, theme } from 'antd';
 import { debounce } from 'lodash';
 import React, { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { convertToBarTasks } from '../../shared/helpers/bar-helper';
@@ -45,6 +45,7 @@ type ScrollToDatePayload = Date | { date: Date; behavior?: ScrollBehavior };
 export const GanttBlock = observer(
   ({ model }: { model: GanttBlockModel }) => {
     const { token } = theme.useToken();
+    const { getPrefixCls } = React.useContext(ConfigProvider.ConfigContext);
     const {
       ganttHeight = 0,
       preStepsCount = 1,
@@ -197,6 +198,7 @@ export const GanttBlock = observer(
     });
     const selectedRowKeys = model.resource.getSelectedRows().map((row) => getGanttRowKey(model, row));
     const pagination = model.pagination();
+    const paginationPrefix = getPrefixCls('pagination', pagination.prefixCls);
 
     const getChartMaxScrollLeft = useCallback(() => {
       const chartContainer = verticalGanttContainerRef.current;
@@ -621,6 +623,18 @@ export const GanttBlock = observer(
       syncHorizontalScroll(event.currentTarget.scrollLeft, 'scrollbar');
     };
 
+    const handlePaginationKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const { key, target } = event;
+      if (key !== 'Enter' || !(target instanceof HTMLButtonElement)) {
+        return;
+      }
+      const itemClasses = target.closest('li')?.classList;
+      if (itemClasses?.contains(`${paginationPrefix}-prev`) || itemClasses?.contains(`${paginationPrefix}-next`)) {
+        // rc-pagination already handled Enter on the list item. Cancel the button's native click.
+        event.preventDefault();
+      }
+    };
+
     const handlePaginationChange = useCallback(
       async (page: number, pageSize: number) => {
         const nextPageSize = model.normalizePageSize(pageSize);
@@ -693,7 +707,10 @@ export const GanttBlock = observer(
     );
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-      event.preventDefault();
+      if (event.defaultPrevented || event.target !== event.currentTarget) {
+        return;
+      }
+
       let newScrollY = scrollYRef.current;
       let newScrollX = scrollXRef.current;
       let isX = true;
@@ -716,7 +733,10 @@ export const GanttBlock = observer(
         case 'ArrowRight':
           newScrollX += columnWidth;
           break;
+        default:
+          return;
       }
+      event.preventDefault();
       if (isX) {
         newScrollX = clampHorizontalScrollLeft(newScrollX, getChartMaxScrollLeft());
         syncHorizontalScroll(newScrollX);
@@ -877,7 +897,7 @@ export const GanttBlock = observer(
               />
             </div>
           </div>
-          <div className={paginationClass}>
+          <div className={paginationClass} onKeyDown={handlePaginationKeyDown}>
             <Pagination {...pagination} onChange={handlePaginationChange} />
           </div>
         </div>
