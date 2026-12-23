@@ -1,4 +1,5 @@
 import {
+  AppConfigRevisionConflictError,
   commitNamedEntryChanges,
   matchesConfigPath,
   namedEntryConfig,
@@ -949,7 +950,7 @@ function restorePlan(
 // Both inline SMTP channels and named mailers must replace the password in the same write as a new destination.
 function checkSmtpPassword(
   context: Context,
-  config: AppConfigAccessor,
+  config: WritableConfig,
   prefix: string,
   saved: Readonly<Record<string, NotificationSettingValue>>,
 ): void {
@@ -957,7 +958,11 @@ function checkSmtpPassword(
     Object.hasOwn(saved, key),
   );
   if (!changed.length) return;
-  const items = config.items?.() ?? [];
+  // A failed reload reports the observed revision but retains the previous credentials.
+  const status = config.status();
+  if (status.errors.length)
+    throw new AppConfigRevisionConflictError(status.revision);
+  const items = config.items();
   const passwordPath = `${prefix}.auth.pass`;
   const password = items.find((item) => item.path === passwordPath);
   if (!(password ? pendingOrCurrent(password) : config.get(passwordPath)))
@@ -972,7 +977,9 @@ function checkSmtpPassword(
     return;
   // An environment override would still send the old password even if the request included a replacement.
   if (password?.source === 'env') throw invalidField(context, 'auth.pass');
-  if (!saved['auth.pass']) throw requiredField(context, 'auth.pass');
+  // Named entry patches skip the redaction marker and keep the stored secret.
+  if (!saved['auth.pass'] || saved['auth.pass'] === REDACTED)
+    throw requiredField(context, 'auth.pass');
 }
 
 /** Changes the given fields of a channel and leaves every other one as it is; a secret left out is kept. */
@@ -985,6 +992,11 @@ export async function updateNotificationChannel(
   actor: string,
 ): Promise<NotificationSettingsChange> {
   const writable = requireWritable(context, config);
+  // A request can reach an instance that has not loaded the revision the caller edited.
+  // The store still checks for concurrent writes at commit.
+  const local = writable.status();
+  if (revision !== local.revision)
+    throw new AppConfigRevisionConflictError(local.revision);
   const configured = configuredChannels(writable).find(
     (item) => item.name === name,
   );

@@ -84,13 +84,46 @@ const push: NotificationSettingsGroup = {
   ],
 };
 
+function memoryStore() {
+  let snapshot: {
+    revision: string;
+    entries: Record<string, unknown>;
+  } = { revision: '0', entries: {} };
+  return {
+    stored: () => snapshot.entries,
+    name: 'memory',
+    shared: false,
+    supportsSecrets: true,
+    read: async () => snapshot,
+    write: async (
+      changes: readonly {
+        readonly op: 'set' | 'unset';
+        readonly path: string;
+        readonly value?: unknown;
+      }[],
+      { expectedRevision }: { readonly expectedRevision: string },
+    ) => {
+      if (expectedRevision !== snapshot.revision)
+        throw new AppConfigRevisionConflictError(snapshot.revision);
+      const entries = { ...snapshot.entries };
+      for (const change of changes)
+        if (change.op === 'set') entries[change.path] = change.value;
+        else delete entries[change.path];
+      snapshot = { revision: String(Number(snapshot.revision) + 1), entries };
+      return snapshot;
+    },
+  };
+}
+
 /** The configuration as an application declares it, with config.yml's channels and a store kept in memory. */
 async function configuration({
   store = true,
+  memory = memoryStore(),
   env = {},
   deployed = {},
 }: {
   readonly store?: boolean;
+  readonly memory?: ReturnType<typeof memoryStore>;
   readonly env?: Readonly<Record<string, string>>;
   /** More of config.yml, such as mailers or password reset. */
   readonly deployed?: Readonly<Record<string, unknown>>;
@@ -170,34 +203,7 @@ async function configuration({
     ]),
   );
   await config.loadSectionEnvironment(env);
-  let snapshot: {
-    revision: string;
-    entries: Record<string, unknown>;
-  } = { revision: '0', entries: {} };
-  if (store)
-    await config.attachStore({
-      name: 'memory',
-      shared: false,
-      supportsSecrets: true,
-      read: async () => snapshot,
-      write: async (
-        changes: readonly {
-          readonly op: 'set' | 'unset';
-          readonly path: string;
-          readonly value?: unknown;
-        }[],
-        { expectedRevision }: { readonly expectedRevision: string },
-      ) => {
-        if (expectedRevision !== snapshot.revision)
-          throw new AppConfigRevisionConflictError(snapshot.revision);
-        const entries = { ...snapshot.entries };
-        for (const change of changes)
-          if (change.op === 'set') entries[change.path] = change.value;
-          else delete entries[change.path];
-        snapshot = { revision: String(Number(snapshot.revision) + 1), entries };
-        return snapshot;
-      },
-    } as never);
+  if (store) await config.attachStore(memory as never);
   config.toApiError = async (error) =>
     error instanceof AppConfigRevisionConflictError
       ? new ApiError({
@@ -209,7 +215,7 @@ async function configuration({
       : undefined;
   return {
     config,
-    stored: () => snapshot.entries,
+    stored: memory.stored,
     view: (name: string) => channelConfigViews(config, types, true).get(name),
   };
 }
@@ -378,12 +384,110 @@ describe('notification settings saved at runtime', () => {
     await expect(change({ host: 'new.test' })).rejects.toMatchObject({
       reason: 'NOTIFICATION_SETTING_REQUIRED',
     });
+    await expect(
+      change({ host: 'new.test', 'auth.pass': '[redacted]' }),
+    ).rejects.toMatchObject({
+      reason: 'NOTIFICATION_SETTING_REQUIRED',
+    });
     expect(stored()).toEqual({});
+    expect(config.get('notification.channels.inline.host')).toBe(
+      'original.test',
+    );
+    expect(config.get('notification.channels.inline.auth.pass')).toBe(
+      'original',
+    );
     await change({ host: 'new.test', 'auth.pass': 'replacement' });
     expect(stored()).toMatchObject({
       'notification.channels.inline.host': 'new.test',
       'notification.channels.inline.auth.pass': 'replacement',
     });
+  });
+
+  it('rejects an edit based on a newer store revision until the instance has loaded the password', async () => {
+    const memory = memoryStore();
+    const deployed = {
+      notification: { channels: { ops: { type: 'sender', mailer: 'shared' } } },
+      mailers: {
+        shared: { provider: 'smtp', host: 'original.test', port: 587 },
+      },
+    };
+    const first = await configuration({ deployed, memory });
+    const second = await configuration({ deployed, memory });
+    const edit = (config: AppConfig, values: Record<string, string>) =>
+      updateNotificationChannel(
+        context,
+        config,
+        [sender],
+        'ops',
+        {
+          revision: first.config.revisions!().store,
+          values,
+        },
+        'admin',
+      );
+    await edit(first.config, { 'auth.user': 'ops', 'auth.pass': 'first' });
+    expect(second.config.revisions!().store).toBe('0');
+    expect(first.config.revisions!().store).toBe('1');
+    const before = second.stored();
+    const conflict = await edit(second.config, { host: 'new.test' }).catch(
+      (error: unknown) =>
+        toNotificationSettingsError(second.config, error, context),
+    );
+    expect(conflict).toMatchObject({
+      status: 'ABORTED',
+      reason: 'CONFIG_REVISION_CONFLICT',
+    });
+    expect(second.stored()).toEqual(before);
+    await second.config.reload();
+    expect(second.config.get('mailers.shared.host')).toBe('original.test');
+    expect(second.config.get('mailers.shared.auth.pass')).toBe('first');
+    await expect(
+      edit(second.config, { host: 'new.test' }),
+    ).rejects.toMatchObject({ reason: 'NOTIFICATION_SETTING_REQUIRED' });
+    await edit(second.config, { host: 'new.test', 'auth.pass': 'replacement' });
+    expect(second.stored()).toMatchObject({
+      'mailers.shared.host': 'new.test',
+      'mailers.shared.auth.pass': 'replacement',
+    });
+  });
+
+  it('refuses a destination change when a failed reload reports the new revision but retains old values', async () => {
+    const memory = memoryStore();
+    const { config, stored } = await configuration({
+      memory,
+      deployed: {
+        mailers: {
+          shared: { provider: 'smtp', host: 'original.test', port: 587 },
+        },
+      },
+    });
+    const snapshot = await memory.write(
+      [
+        { op: 'set', path: 'mailers.shared.auth.user', value: 'ops' },
+        { op: 'set', path: 'mailers.shared.auth.pass', value: 'first' },
+        { op: 'set', path: 'mailers.shared.port', value: -1 },
+      ],
+      { expectedRevision: '0' },
+    );
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.revisions!().store).toBe(snapshot.revision);
+    expect(config.get('mailers.shared.auth.pass')).toBeUndefined();
+    await expect(
+      updateNotificationChannel(
+        context,
+        config,
+        [sender],
+        'shared',
+        {
+          revision: snapshot.revision,
+          values: { port: 465, host: 'new.test' },
+        },
+        'admin',
+      ),
+    ).rejects.toBeInstanceOf(AppConfigRevisionConflictError);
+    expect(stored()).toEqual(snapshot.entries);
   });
 
   it('refuses a new server when the environment would override the replacement password', async () => {
@@ -502,6 +606,8 @@ describe('notification settings saved at runtime', () => {
     const revision = config.revisions!().store;
     for (const values of [
       { host: 'smtp.changed.test' },
+      { host: 'smtp.changed.test', 'auth.pass': '[redacted]' },
+      { host: 'smtp.changed.test', 'auth.pass': '  [redacted] ' },
       { port: 465, 'auth.pass': '' },
       { secure: true, 'auth.pass': '   ' },
       { host: null, 'auth.pass': null },
@@ -518,6 +624,10 @@ describe('notification settings saved at runtime', () => {
       ).rejects.toMatchObject({ reason: 'NOTIFICATION_SETTING_REQUIRED' });
     }
     expect(config.revisions!().store).toBe(revision);
+    expect(stored()).toMatchObject({
+      'mailers.backup.host': 'smtp.backup.test',
+      'mailers.backup.auth.pass': 'private-password',
+    });
     await updateNotificationChannel(
       context,
       config,
