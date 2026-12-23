@@ -94,16 +94,17 @@ const zhTW: LocaleResource<typeof enUS> = {
     status: {
       enabled: '已開啟',
       incomplete: '待補全',
+      disabled: '已關閉',
+      error: '未生效',
       notConfigured: '未設定',
     },
     methods: {
       details: '詳情',
       howToEnable: '如何開啟',
-      addProvider: '新增提供者',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
-      noteRedeploy:
-        '來自設定檔或程式碼的方式需要在原處修改並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還要執行資料庫遷移。',
+      noteMigration:
+        '需要新資料表的方式（兩步驟驗證、通行金鑰）要執行資料庫遷移。',
       noteUsers:
         '停用使用者、重設密碼或撤銷登入狀態，可在使用者頁面中該使用者所在列的操作選單進行。',
       password: {
@@ -416,9 +417,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     back: '返回',
   },
   authenticatorUi: {
-    title: '驗證器',
-    add: '新增',
-    empty: '還沒有驗證器。',
     listFailed: '無法載入驗證器。',
     loadFailed: '無法載入頁面的這個部分。',
     edit: '編輯',
@@ -429,18 +427,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     copy: '複製{{name}}',
     copied: '已複製',
     copyFailed: '複製失敗，請選取文字手動複製。',
-    usedBy: '使用者：{{names}}',
     columns: {
       name: '名稱',
       type: '類型',
-      status: '狀態',
-      source: '來源',
-      accounts: '已綁定帳號',
-    },
-    status: {
-      active: '已開啟',
-      disabled: '已關閉',
-      error: '未生效',
     },
     signIn: {
       failed: '登入失敗，請重試。',
@@ -452,10 +441,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     form: {
       addTitle: '新增驗證器',
       editTitle: '編輯 {{name}}',
-      viewTitle: '{{name}}',
       addDescription: '儲存後立即生效，無需重新啟動。',
       nameHint: '小寫字母、數字和連字號，以字母開頭。之後不能修改。',
       enabled: '啟用',
+      usernameHint: '關閉後只能用電子郵件和密碼登入',
       callbackUrl: '回呼網址',
       callbackHint: '請在身分提供者處登記這個網址。',
       locked: '由部署設定決定，不能在此修改。',
@@ -465,7 +454,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       test: '測試連線',
       testPassed: '連線正常。',
       testFailed: '無法測試連線，請重試。',
-      saved: '已儲存 {{name}}',
+      saved: '已儲存「{{name}}」',
       saveFailed: '無法儲存驗證器，請重試。',
       errors: {
         required: '請填寫此項。',
@@ -473,18 +462,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         nameTaken: '這個名稱已被使用。',
       },
     },
-    delete: {
-      title: '刪除 {{name}}？',
-      description: '刪除後不能再用它登入。',
-      linked: '{{total}} 個已綁定帳號將不能再用它登入。',
-      action: '刪除',
-      done: '已刪除 {{name}}',
-    },
     restore: {
-      title: '還原 {{name}}？',
+      title: '還原「{{name}}」？',
       description: '在此儲存的設定會被移除，重新使用部署設定。',
       action: '還原部署設定',
-      done: '已還原 {{name}}',
+      done: '已還原「{{name}}」',
     },
     identityChange: {
       title: '變更帳號的識別方式？',

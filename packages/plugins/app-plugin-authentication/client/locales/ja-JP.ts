@@ -109,15 +109,20 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すでにアカウントがあるメールアドレスで登録しても、本人には何も案内されません。登録後のサインイン、メール確認、または既存ユーザーへの通知を有効にしてください。',
       view: '表示',
     },
-    status: { enabled: 'オン', incomplete: '未完了', notConfigured: '未設定' },
+    status: {
+      enabled: 'オン',
+      incomplete: '未完了',
+      disabled: 'オフ',
+      error: '使用されていません',
+      notConfigured: '未設定',
+    },
     methods: {
       details: '詳細',
       howToEnable: '有効にする方法',
-      addProvider: 'プロバイダーを追加',
       missingSettings: '{{provider}} に {{settings}} がありません',
       migration: 'データベース移行',
-      noteRedeploy:
-        '設定ファイルやコードで定義した方法は、そこで変更して再デプロイします。新しいテーブルが必要な方法（2 要素認証、パスキー）はデータベースの移行も必要です。',
+      noteMigration:
+        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースの移行が必要です。',
       noteUsers:
         'ユーザーの無効化、パスワードのリセット、セッションの取り消しは、ユーザー一覧の各行のアクションメニューから行えます。',
       password: {
@@ -446,9 +451,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     back: '戻る',
   },
   authenticatorUi: {
-    title: '認証方法',
-    add: '追加',
-    empty: '認証方法はまだありません。',
     listFailed: '認証方法を読み込めませんでした。',
     loadFailed: 'ページのこの部分を読み込めませんでした。',
     edit: '編集',
@@ -460,18 +462,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     copied: 'コピーしました',
     copyFailed:
       'コピーできませんでした。テキストを選択してコピーしてください。',
-    usedBy: '使用元：{{names}}',
     columns: {
       name: '名前',
       type: 'タイプ',
-      status: '状態',
-      source: '設定元',
-      accounts: '連携済みアカウント',
-    },
-    status: {
-      active: 'オン',
-      disabled: 'オフ',
-      error: '使用されていません',
     },
     signIn: {
       failed: 'サインインできませんでした。もう一度お試しください。',
@@ -484,11 +477,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     form: {
       addTitle: '認証方法を追加',
       editTitle: '{{name}} を編集',
-      viewTitle: '{{name}}',
       addDescription: '保存するとすぐに使用されます。再起動は不要です。',
       nameHint:
         '英小文字、数字、ハイフンを使用し、英字で始めます。後から変更できません。',
       enabled: '有効にする',
+      usernameHint:
+        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
       callbackUrl: 'コールバック URL',
       callbackHint: 'この URL を ID プロバイダーに登録してください。',
       locked: 'デプロイで設定されているため、ここでは変更できません。',
@@ -505,14 +499,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         name: '英小文字、数字、ハイフンを 32 文字以内で使用し、英字で始めてください。',
         nameTaken: 'この名前はすでに使用されています。',
       },
-    },
-    delete: {
-      title: '{{name}} を削除しますか？',
-      description: 'この方法ではサインインできなくなります。',
-      linked:
-        '連携済みの {{total}} 件のアカウントが、この方法でサインインできなくなります。',
-      action: '削除',
-      done: '{{name}} を削除しました',
     },
     restore: {
       title: '{{name}} を元に戻しますか？',

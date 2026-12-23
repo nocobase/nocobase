@@ -112,16 +112,17 @@ const deDE: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'An',
       incomplete: 'Unvollständig',
+      disabled: 'Aus',
+      error: 'Nicht in Verwendung',
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
-      addProvider: 'Anbieter hinzufügen',
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
-      noteRedeploy:
-        'Methoden aus der Konfigurationsdatei oder dem Code werden dort geändert und brauchen eine neue Bereitstellung; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',
+      noteMigration:
+        'Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen eine Datenbankmigration.',
       noteUsers:
         'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
@@ -457,9 +458,6 @@ const deDE: LocaleResource<typeof enUS> = {
     back: 'Zurück',
   },
   authenticatorUi: {
-    title: 'Konfigurierte Anmeldemethoden',
-    add: 'Hinzufügen',
-    empty: 'Noch keine Anmeldemethoden.',
     listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
     loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
     edit: 'Bearbeiten',
@@ -471,18 +469,9 @@ const deDE: LocaleResource<typeof enUS> = {
     copied: 'Kopiert',
     copyFailed:
       'Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn selbst.',
-    usedBy: 'Verwendet von {{names}}',
     columns: {
       name: 'Name',
       type: 'Typ',
-      status: 'Status',
-      source: 'Quelle',
-      accounts: 'Verknüpfte Konten',
-    },
-    status: {
-      active: 'Ein',
-      disabled: 'Aus',
-      error: 'Nicht in Verwendung',
     },
     signIn: {
       failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
@@ -495,12 +484,13 @@ const deDE: LocaleResource<typeof enUS> = {
     form: {
       addTitle: 'Anmeldemethode hinzufügen',
       editTitle: '{{name}} bearbeiten',
-      viewTitle: '{{name}}',
       addDescription:
         'Sie wird nach dem Speichern sofort verwendet, ohne Neustart.',
       nameHint:
         'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Später nicht mehr änderbar.',
       enabled: 'Eingeschaltet',
+      usernameHint:
+        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
       callbackUrl: 'Callback-URL',
       callbackHint: 'Registrieren Sie diese Adresse beim Identitätsanbieter.',
       locked:
@@ -520,14 +510,6 @@ const deDE: LocaleResource<typeof enUS> = {
         name: 'Höchstens 32 Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.',
         nameTaken: 'Dieser Name ist bereits vergeben.',
       },
-    },
-    delete: {
-      title: '{{name}} löschen?',
-      description: 'Damit kann sich niemand mehr anmelden.',
-      linked:
-        'Verknüpfte Konten, die sich damit nicht mehr anmelden können: {{total}}.',
-      action: 'Löschen',
-      done: '{{name}} wurde gelöscht',
     },
     restore: {
       title: '{{name}} wiederherstellen?',

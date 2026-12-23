@@ -57,16 +57,17 @@ const messages = {
     status: {
       enabled: 'On',
       incomplete: 'Incomplete',
+      disabled: 'Off',
+      error: 'Not in use',
       notConfigured: 'Not configured',
     },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
-      addProvider: 'Add a provider',
       missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
-      noteRedeploy:
-        'Methods from the configuration file or code are changed there and need a redeployment; methods that need new tables (two-factor authentication, passkeys) also need a database migration.',
+      noteMigration:
+        'Methods that need new tables (two-factor authentication, passkeys) need a database migration.',
       noteUsers:
         'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
@@ -397,9 +398,6 @@ const messages = {
   },
 
   authenticatorUi: {
-    title: 'Authenticators',
-    add: 'Add',
-    empty: 'No authenticators yet.',
     listFailed: 'Could not load the authenticators.',
     loadFailed: 'This part of the page could not be loaded.',
     edit: 'Edit',
@@ -410,18 +408,9 @@ const messages = {
     copy: 'Copy {{name}}',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
-    usedBy: 'Used by {{names}}',
     columns: {
       name: 'Name',
       type: 'Type',
-      status: 'Status',
-      source: 'Source',
-      accounts: 'Linked accounts',
-    },
-    status: {
-      active: 'On',
-      disabled: 'Off',
-      error: 'Not in use',
     },
     signIn: {
       failed: 'Could not sign in. Please try again.',
@@ -434,11 +423,12 @@ const messages = {
     form: {
       addTitle: 'Add an authenticator',
       editTitle: 'Edit {{name}}',
-      viewTitle: '{{name}}',
       addDescription: 'It is used as soon as it is saved, without a restart.',
       nameHint:
         'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
       enabled: 'Turned on',
+      usernameHint:
+        'When off, people can only sign in with their email and password.',
       callbackUrl: 'Callback URL',
       callbackHint: 'Register this address with the identity provider.',
       locked: 'The deployment sets this, so it cannot be changed here.',
@@ -455,13 +445,6 @@ const messages = {
         name: 'Use up to 32 lowercase letters, digits and hyphens, starting with a letter.',
         nameTaken: 'This name is taken.',
       },
-    },
-    delete: {
-      title: 'Delete {{name}}?',
-      description: 'People can no longer sign in with it.',
-      linked: 'Linked accounts that can no longer sign in with it: {{total}}.',
-      action: 'Delete',
-      done: '{{name}} was deleted',
     },
     restore: {
       title: 'Restore {{name}}?',

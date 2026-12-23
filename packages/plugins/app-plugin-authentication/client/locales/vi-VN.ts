@@ -109,16 +109,17 @@ const viVN: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Bật',
       incomplete: 'Chưa hoàn tất',
+      disabled: 'Tắt',
+      error: 'Chưa được dùng',
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
-      addProvider: 'Thêm nhà cung cấp',
       missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
-      noteRedeploy:
-        'Các phương thức từ tệp cấu hình hoặc mã được sửa tại đó và cần triển khai lại; các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu.',
+      noteMigration:
+        'Các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) cần di chuyển cơ sở dữ liệu.',
       noteUsers:
         'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
@@ -448,9 +449,6 @@ const viVN: LocaleResource<typeof enUS> = {
     back: 'Quay lại',
   },
   authenticatorUi: {
-    title: 'Phương thức đã cấu hình',
-    add: 'Thêm',
-    empty: 'Chưa có phương thức nào.',
     listFailed: 'Không thể tải các phương thức.',
     loadFailed: 'Không thể tải phần này của trang.',
     edit: 'Sửa',
@@ -461,18 +459,9 @@ const viVN: LocaleResource<typeof enUS> = {
     copy: 'Sao chép {{name}}',
     copied: 'Đã sao chép',
     copyFailed: 'Không thể sao chép. Hãy chọn văn bản và tự sao chép.',
-    usedBy: 'Được dùng bởi {{names}}',
     columns: {
       name: 'Tên',
       type: 'Loại',
-      status: 'Trạng thái',
-      source: 'Nguồn',
-      accounts: 'Tài khoản đã liên kết',
-    },
-    status: {
-      active: 'Bật',
-      disabled: 'Tắt',
-      error: 'Chưa được dùng',
     },
     signIn: {
       failed: 'Không thể đăng nhập. Vui lòng thử lại.',
@@ -485,11 +474,11 @@ const viVN: LocaleResource<typeof enUS> = {
     form: {
       addTitle: 'Thêm phương thức',
       editTitle: 'Sửa {{name}}',
-      viewTitle: '{{name}}',
       addDescription: 'Được dùng ngay sau khi lưu, không cần khởi động lại.',
       nameHint:
         'Chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái. Không thể đổi về sau.',
       enabled: 'Bật',
+      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
       callbackUrl: 'URL gọi lại',
       callbackHint: 'Đăng ký địa chỉ này với nhà cung cấp danh tính.',
       locked: 'Do cấu hình triển khai quy định nên không thể đổi ở đây.',
@@ -506,14 +495,6 @@ const viVN: LocaleResource<typeof enUS> = {
         name: 'Dùng tối đa 32 chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái.',
         nameTaken: 'Tên này đã được dùng.',
       },
-    },
-    delete: {
-      title: 'Xóa {{name}}?',
-      description: 'Không ai có thể đăng nhập bằng phương thức này nữa.',
-      linked:
-        '{{total}} tài khoản đã liên kết sẽ không thể đăng nhập bằng phương thức này nữa.',
-      action: 'Xóa',
-      done: 'Đã xóa {{name}}',
     },
     restore: {
       title: 'Khôi phục {{name}}?',

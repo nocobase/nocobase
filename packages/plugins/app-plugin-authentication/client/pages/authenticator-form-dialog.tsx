@@ -3,6 +3,7 @@ import {
   CircleCheckIcon,
   InfoIcon,
   PlugIcon,
+  RotateCcwIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
 import {
@@ -116,7 +117,11 @@ export function AuthenticatorFormDialog({
   const [error, setError] = useState<string>();
   const [testing, setTesting] = useState(false);
   const [outcome, setOutcome] = useState<AuthenticatorTestOutcome>();
-  const [confirming, setConfirming] = useState<number>();
+  const [confirming, setConfirming] = useState<{
+    readonly accounts: number;
+    readonly restoring: boolean;
+  }>();
+  const [askingRestore, setAskingRestore] = useState(false);
   const [discarding, setDiscarding] = useState(false);
 
   const type = typeOf(form.type);
@@ -132,6 +137,9 @@ export function AuthenticatorFormDialog({
   for (let index = 2; names.includes(suggested); index += 1)
     suggested = `${base}-${index}`;
   const name = authenticator?.name ?? (form.name ?? suggested).trim();
+  // The only entry of its type is known by what it does; entries of the others only by their names.
+  const title =
+    authenticator && type && !type.multiple ? authenticator.typeLabel : name;
   const nameProblem = !creating
     ? undefined
     : !AUTHENTICATOR_NAME.test(name)
@@ -159,6 +167,10 @@ export function AuthenticatorFormDialog({
         : []
       : (authenticator?.callbackHints ?? []);
   const settingsForm = clientTypes.get(form.type)?.settingsForm;
+  const enabledHint =
+    form.type === 'username' ? t('authenticatorUi.form.usernameHint') : null;
+  const testable = editable && type?.testable === true;
+  const restorable = editable && authenticator?.restorable === true;
 
   const change = (next: Partial<FormState>): void => {
     setError(undefined);
@@ -176,8 +188,12 @@ export function AuthenticatorFormDialog({
     return !nameProblem && !missing.length;
   };
 
-  const save = async (confirmIdentityChange = false): Promise<void> => {
+  const save = async ({
+    restoring = false,
+    confirmIdentityChange = false,
+  } = {}): Promise<void> => {
     setSaving(true);
+    setError(undefined);
     try {
       const values = Object.keys(changes).length ? { values: changes } : {};
       const saved = creating
@@ -190,17 +206,30 @@ export function AuthenticatorFormDialog({
           })
         : await api.update(name, {
             revision,
-            ...(form.enabled === initial.enabled
-              ? {}
-              : { enabled: form.enabled }),
-            ...values,
+            ...(restoring
+              ? { restore: true }
+              : {
+                  ...(form.enabled === initial.enabled
+                    ? {}
+                    : { enabled: form.enabled }),
+                  ...values,
+                }),
             ...(confirmIdentityChange ? { confirmIdentityChange } : {}),
           });
-      showChange(toaster, t('authenticatorUi.form.saved', { name }), saved);
+      showChange(
+        toaster,
+        t(
+          restoring
+            ? 'authenticatorUi.restore.done'
+            : 'authenticatorUi.form.saved',
+          { name: title },
+        ),
+        saved,
+      );
       onSaved();
     } catch (cause) {
       const accounts = identityChangeAccounts(cause);
-      if (accounts !== undefined) setConfirming(accounts);
+      if (accounts !== undefined) setConfirming({ accounts, restoring });
       else
         setError(refusalMessage(cause, t('authenticatorUi.form.saveFailed')));
       if (
@@ -257,15 +286,17 @@ export function AuthenticatorFormDialog({
           <DialogTitle>
             {creating
               ? t('authenticatorUi.form.addTitle')
-              : editable
+              : editable && title === name
                 ? t('authenticatorUi.form.editTitle', { name })
-                : t('authenticatorUi.form.viewTitle', { name })}
+                : title}
           </DialogTitle>
-          <DialogDescription>
-            {creating
-              ? t('authenticatorUi.form.addDescription')
-              : authenticator.typeLabel}
-          </DialogDescription>
+          {creating || title === name ? (
+            <DialogDescription>
+              {creating
+                ? t('authenticatorUi.form.addDescription')
+                : authenticator.typeLabel}
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         <form
           id={formId}
@@ -329,16 +360,29 @@ export function AuthenticatorFormDialog({
               </FormField>
             </div>
           ) : null}
-          <div className='flex items-center gap-3'>
+          <div className='flex items-start gap-3'>
             <Switch
               id={`${formId}-enabled`}
+              aria-describedby={
+                enabledHint ? `${formId}-enabled-hint` : undefined
+              }
               checked={form.enabled}
               disabled={!editable || saving || readonly.has('enabled')}
               onCheckedChange={(enabled) => change({ enabled })}
             />
-            <Label htmlFor={`${formId}-enabled`}>
-              {t('authenticatorUi.form.enabled')}
-            </Label>
+            <div className='grid gap-1'>
+              <Label htmlFor={`${formId}-enabled`}>
+                {t('authenticatorUi.form.enabled')}
+              </Label>
+              {enabledHint ? (
+                <p
+                  id={`${formId}-enabled-hint`}
+                  className='text-xs text-muted-foreground'
+                >
+                  {enabledHint}
+                </p>
+              ) : null}
+            </div>
           </div>
           {hints.map((hint) => (
             <div key={hint.label} className='grid gap-1.5'>
@@ -389,7 +433,19 @@ export function AuthenticatorFormDialog({
           </div>
         ) : null}
         <DialogFooter>
-          {type?.testable && editable ? (
+          {/* On the left, away from Cancel and Save. */}
+          {restorable ? (
+            <Button
+              className={testable ? undefined : 'sm:mr-auto'}
+              variant='outline'
+              disabled={testing || saving}
+              onClick={() => setAskingRestore(true)}
+            >
+              <RotateCcwIcon aria-hidden />
+              {t('authenticatorUi.restore.action')}
+            </Button>
+          ) : null}
+          {testable ? (
             <Button
               className='sm:mr-auto'
               variant='outline'
@@ -419,14 +475,28 @@ export function AuthenticatorFormDialog({
         open={confirming !== undefined}
         title={t('authenticatorUi.identityChange.title')}
         description={t('authenticatorUi.identityChange.description', {
-          name,
-          total: confirming ?? 0,
+          name: title,
+          total: confirming?.accounts ?? 0,
         })}
         action={t('authenticatorUi.identityChange.action')}
         onCancel={() => setConfirming(undefined)}
         onConfirm={() => {
           setConfirming(undefined);
-          void save(true);
+          void save({
+            restoring: confirming?.restoring,
+            confirmIdentityChange: true,
+          });
+        }}
+      />
+      <ConfirmDialog
+        open={askingRestore}
+        title={t('authenticatorUi.restore.title', { name: title })}
+        description={t('authenticatorUi.restore.description')}
+        action={t('authenticatorUi.restore.action')}
+        onCancel={() => setAskingRestore(false)}
+        onConfirm={() => {
+          setAskingRestore(false);
+          void save({ restoring: true });
         }}
       />
       <ConfirmDialog

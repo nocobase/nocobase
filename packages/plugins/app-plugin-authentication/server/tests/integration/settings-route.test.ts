@@ -289,12 +289,19 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     const methods = Object.fromEntries(
       data.methods.map((method) => [method.id, method]),
     );
-    expect(methods.password?.status).toBe('enabled');
+    // Usernames are on without an authenticator that says so, and providers in code are named where they are set.
+    expect(methods.password).toMatchObject({
+      status: 'enabled',
+      config: 'auth.emailAndPassword · auth.authenticators.username',
+    });
+    expect(methods.device?.config).toBe('auth.authenticators.device');
     expect(methods.sso).toMatchObject({
+      config: 'auth.plugins',
       status: 'enabled',
       providers: ['acme-sso'],
     });
     expect(methods.social).toMatchObject({
+      config: 'auth.socialProviders',
       status: 'enabled',
       providers: ['github', 'google'],
       incompleteProviders: [{ id: 'google', missing: ['clientSecret'] }],

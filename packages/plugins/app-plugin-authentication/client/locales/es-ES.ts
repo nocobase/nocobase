@@ -113,16 +113,17 @@ const esES: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Activado',
       incomplete: 'Incompleto',
+      disabled: 'Desactivado',
+      error: 'Sin uso',
       notConfigured: 'Sin configurar',
     },
     methods: {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
-      addProvider: 'Añadir un proveedor',
       missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
-      noteRedeploy:
-        'Los métodos del archivo de configuración o del código se cambian allí y requieren un nuevo despliegue; los que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) también requieren una migración de la base de datos.',
+      noteMigration:
+        'Los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) requieren una migración de la base de datos.',
       noteUsers:
         'Desactiva a un usuario, restablece su contraseña o revoca sus sesiones desde el menú de acciones de su fila en Usuarios.',
       password: {
@@ -460,9 +461,6 @@ const esES: LocaleResource<typeof enUS> = {
     back: 'Volver',
   },
   authenticatorUi: {
-    title: 'Métodos configurados',
-    add: 'Añadir',
-    empty: 'Todavía no hay métodos.',
     listFailed: 'No se pudieron cargar los métodos.',
     loadFailed: 'No se pudo cargar esta parte de la página.',
     edit: 'Editar',
@@ -473,18 +471,9 @@ const esES: LocaleResource<typeof enUS> = {
     copy: 'Copiar {{name}}',
     copied: 'Copiado',
     copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo usted.',
-    usedBy: 'Usado por {{names}}',
     columns: {
       name: 'Nombre',
       type: 'Tipo',
-      status: 'Estado',
-      source: 'Origen',
-      accounts: 'Cuentas vinculadas',
-    },
-    status: {
-      active: 'Activado',
-      disabled: 'Desactivado',
-      error: 'Sin uso',
     },
     signIn: {
       failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
@@ -497,11 +486,12 @@ const esES: LocaleResource<typeof enUS> = {
     form: {
       addTitle: 'Añadir un método',
       editTitle: 'Editar {{name}}',
-      viewTitle: '{{name}}',
       addDescription: 'Se usa en cuanto se guarda, sin reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos y guiones, empezando por una letra. No se puede cambiar después.',
       enabled: 'Activado',
+      usernameHint:
+        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre esta dirección en el proveedor de identidad.',
       locked: 'Lo fija el despliegue, así que no se puede cambiar aquí.',
@@ -518,14 +508,6 @@ const esES: LocaleResource<typeof enUS> = {
         name: 'Use hasta 32 letras minúsculas, dígitos y guiones, empezando por una letra.',
         nameTaken: 'Este nombre ya está en uso.',
       },
-    },
-    delete: {
-      title: '¿Eliminar {{name}}?',
-      description: 'Nadie podrá iniciar sesión con este método.',
-      linked:
-        'Cuentas vinculadas que ya no podrán iniciar sesión con este método: {{total}}.',
-      action: 'Eliminar',
-      done: 'Se eliminó {{name}}',
     },
     restore: {
       title: '¿Restaurar {{name}}?',

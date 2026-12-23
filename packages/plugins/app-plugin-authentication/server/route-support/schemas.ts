@@ -104,7 +104,13 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         description: TextSchema.optional(),
         config: z.string().optional(),
         configNote: TextSchema.optional(),
-        status: z.enum(['enabled', 'incomplete', 'notConfigured']),
+        status: z.enum([
+          'enabled',
+          'incomplete',
+          'disabled',
+          'error',
+          'notConfigured',
+        ]),
         origin: ConfigOriginSchema.optional(),
         signInEntry: z.boolean(),
         entryLabel: z
@@ -119,6 +125,17 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         incompleteProviders: z
           .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
           .optional(),
+        authenticator: z.string().optional().meta({
+          description:
+            'The entry of `auth.authenticators` that is edited for this method.',
+        }),
+        failedAuthenticators: z
+          .array(z.object({ name: z.string(), message: z.string() }))
+          .optional()
+          .meta({
+            description:
+              'The authenticators of this method the application leaves out, with the reason.',
+          }),
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
       }),
     ),

@@ -78,7 +78,7 @@ The sign-in page shows the authenticators in use through two hooks; see [offerin
 
 ## Manage them over HTTP
 
-System settings › Authentication lists the authenticators, and these routes are behind it. They take a browser session, never an API key or an agent token; reading takes the `read` action of `authentication.settings` and the rest its `configure` action.
+System settings › Authentication edits the `username`, `device-authorization` and `api-key` entries; these routes manage every entry. They take a browser session, never an API key or an agent token; reading takes the `read` action of `authentication.settings` and the rest its `configure` action.
 
 | Route                                                         | Purpose                                                                                             |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

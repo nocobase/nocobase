@@ -112,16 +112,17 @@ const ptBR: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Ativado',
       incomplete: 'Incompleto',
+      disabled: 'Desativado',
+      error: 'Fora de uso',
       notConfigured: 'Não configurado',
     },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
-      addProvider: 'Adicionar um provedor',
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
-      noteRedeploy:
-        'Métodos do arquivo de configuração ou do código são alterados lá e exigem uma nova implantação; os que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',
+      noteMigration:
+        'Os métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) exigem uma migração do banco de dados.',
       noteUsers:
         'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
@@ -457,9 +458,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     back: 'Voltar',
   },
   authenticatorUi: {
-    title: 'Métodos configurados',
-    add: 'Adicionar',
-    empty: 'Ainda não há métodos.',
     listFailed: 'Não foi possível carregar os métodos.',
     loadFailed: 'Não foi possível carregar esta parte da página.',
     edit: 'Editar',
@@ -471,18 +469,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     copied: 'Copiado',
     copyFailed:
       'Não foi possível copiar. Selecione o texto e copie manualmente.',
-    usedBy: 'Usado por {{names}}',
     columns: {
       name: 'Nome',
       type: 'Tipo',
-      status: 'Status',
-      source: 'Origem',
-      accounts: 'Contas vinculadas',
-    },
-    status: {
-      active: 'Ativado',
-      disabled: 'Desativado',
-      error: 'Fora de uso',
     },
     signIn: {
       failed: 'Não foi possível entrar. Tente novamente.',
@@ -495,11 +484,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     form: {
       addTitle: 'Adicionar um método',
       editTitle: 'Editar {{name}}',
-      viewTitle: '{{name}}',
       addDescription: 'Passa a ser usado assim que é salvo, sem reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos e hifens, começando com uma letra. Não pode ser alterado depois.',
       enabled: 'Ativado',
+      usernameHint:
+        'Quando desativado, só é possível entrar com e-mail e senha.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre este endereço no provedor de identidade.',
       locked: 'Definido pela implantação, por isso não pode ser alterado aqui.',
@@ -516,14 +506,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         name: 'Use até 32 letras minúsculas, dígitos e hifens, começando com uma letra.',
         nameTaken: 'Este nome já está em uso.',
       },
-    },
-    delete: {
-      title: 'Excluir {{name}}?',
-      description: 'Ninguém mais poderá entrar com este método.',
-      linked:
-        'Contas vinculadas que não poderão mais entrar com este método: {{total}}.',
-      action: 'Excluir',
-      done: '{{name}} foi excluído',
     },
     restore: {
       title: 'Restaurar {{name}}?',

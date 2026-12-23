@@ -56,6 +56,7 @@ import {
   authenticationSettingsConfigureAccessToken,
   authenticationToken,
   authenticatorTypesToken,
+  signInMethodsToken,
 } from '../../tokens.js';
 import type {
   AuthenticatorListMeta,
@@ -582,8 +583,8 @@ describe('authenticators of a running application', () => {
     const { methods } = await first.app.container
       .resolve(authenticationSettingsServiceToken)
       .read();
-    const origin = (id: string) =>
-      methods.find((method) => method.id === id)?.origin;
+    const method = (id: string) => methods.find((item) => item.id === id);
+    const origin = (id: string) => method(id)?.origin;
     expect(origin('device')).toEqual({
       path: 'auth.authenticators.device',
       source: 'store',
@@ -592,6 +593,13 @@ describe('authenticators of a running application', () => {
       path: 'auth.authenticators.keycloak',
       source: 'store',
     });
+    expect(method('device')).toMatchObject({
+      config: 'auth.authenticators.device',
+      authenticator: 'device',
+    });
+    expect(method('sso')?.config).toBe('auth.authenticators.* (oidc)');
+    // Several entries may stand behind single sign-on, so none is named to edit.
+    expect(method('sso')).not.toHaveProperty('authenticator');
   });
 
   it('keeps describing the running sign-in methods when Better Auth refuses a change', async () => {
@@ -617,7 +625,10 @@ describe('authenticators of a running application', () => {
     await save({ 'ping.refused': false });
     expect(await code()).toBe(404);
     expect(await pong(first.app)).toBe(200);
-    expect(await device()).toMatchObject({ status: 'notConfigured' });
+    expect(await device()).toMatchObject({
+      status: 'disabled',
+      authenticator: 'device',
+    });
     await save({ 'device.enabled': true });
   });
 
@@ -650,6 +661,24 @@ describe('authenticators of a running application', () => {
     expect(await state()).toMatchObject({
       status: 'error',
       diagnostic: 'Better Auth cannot use this plugin.',
+    });
+    const release = app.container.resolve(signInMethodsToken).add({
+      id: 'pings',
+      title: { key: 'pings', ns: 'test', defaultValue: 'Pings' },
+      authenticatorType: 'ping',
+      describe: () => ({ status: 'notConfigured' }),
+    });
+    const settings = await app.container
+      .resolve(authenticationSettingsServiceToken)
+      .read();
+    release();
+    expect(settings.methods.find(({ id }) => id === 'pings')).toMatchObject({
+      status: 'error',
+      config: 'auth.authenticators.ping',
+      authenticator: 'ping',
+      failedAuthenticators: [
+        { name: 'ping', message: 'Better Auth cannot use this plugin.' },
+      ],
     });
     await config.update(
       [{ op: 'set', path: 'auth.authenticators.ping.refused', value: false }],

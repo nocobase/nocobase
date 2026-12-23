@@ -115,16 +115,17 @@ const frFR: LocaleResource<typeof enUS> = {
     status: {
       enabled: 'Activé',
       incomplete: 'Incomplet',
+      disabled: 'Désactivé',
+      error: 'Non utilisé',
       notConfigured: 'Non configuré',
     },
     methods: {
       details: 'Détails',
       howToEnable: 'Comment activer',
-      addProvider: 'Ajouter un fournisseur',
       missingSettings: '{{provider}} : {{settings}} manquant',
       migration: 'Migration de base de données',
-      noteRedeploy:
-        'Les méthodes du fichier de configuration ou du code se modifient à cet endroit et demandent un redéploiement ; celles qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent aussi une migration de la base de données.',
+      noteMigration:
+        'Les méthodes qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent une migration de la base de données.',
       noteUsers:
         "Désactivez un utilisateur, réinitialisez son mot de passe ou révoquez ses sessions depuis le menu d'actions de sa ligne dans Utilisateurs.",
       password: {
@@ -464,9 +465,6 @@ const frFR: LocaleResource<typeof enUS> = {
     back: 'Retour',
   },
   authenticatorUi: {
-    title: 'Méthodes configurées',
-    add: 'Ajouter',
-    empty: 'Aucune méthode pour le moment.',
     listFailed: 'Impossible de charger les méthodes.',
     loadFailed: 'Impossible de charger cette partie de la page.',
     edit: 'Modifier',
@@ -478,18 +476,9 @@ const frFR: LocaleResource<typeof enUS> = {
     copied: 'Copié',
     copyFailed:
       'Copie impossible. Sélectionnez le texte et copiez-le vous-même.',
-    usedBy: 'Utilisée par {{names}}',
     columns: {
       name: 'Nom',
       type: 'Type',
-      status: 'État',
-      source: 'Origine',
-      accounts: 'Comptes liés',
-    },
-    status: {
-      active: 'Activée',
-      disabled: 'Désactivée',
-      error: 'Non utilisée',
     },
     signIn: {
       failed: 'Connexion impossible. Veuillez réessayer.',
@@ -502,12 +491,13 @@ const frFR: LocaleResource<typeof enUS> = {
     form: {
       addTitle: 'Ajouter une méthode',
       editTitle: 'Modifier {{name}}',
-      viewTitle: '{{name}}',
       addDescription:
         'Elle est utilisée dès l’enregistrement, sans redémarrage.',
       nameHint:
         'Lettres minuscules, chiffres et tirets, en commençant par une lettre. Non modifiable ensuite.',
       enabled: 'Activée',
+      usernameHint:
+        'Une fois désactivée, seule la connexion par e-mail et mot de passe reste possible.',
       callbackUrl: 'URL de rappel',
       callbackHint:
         'Enregistrez cette adresse auprès du fournisseur d’identité.',
@@ -525,14 +515,6 @@ const frFR: LocaleResource<typeof enUS> = {
         name: 'Utilisez au plus 32 lettres minuscules, chiffres et tirets, en commençant par une lettre.',
         nameTaken: 'Ce nom est déjà utilisé.',
       },
-    },
-    delete: {
-      title: 'Supprimer {{name}} ?',
-      description: 'Plus personne ne pourra se connecter avec cette méthode.',
-      linked:
-        'Comptes liés qui ne pourront plus se connecter avec cette méthode : {{total}}.',
-      action: 'Supprimer',
-      done: '{{name}} a été supprimée',
     },
     restore: {
       title: 'Restaurer {{name}} ?',

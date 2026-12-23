@@ -185,7 +185,8 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
             ns: '@nocobase/app-plugin-authentication',
             defaultValue: 'Programs call the API without the sign-in page',
           },
-          config: 'apiKey()',
+          config: 'auth.authenticators.api-key',
+          authenticatorType: 'api-key',
           signInEntry: false,
           // Read each time the settings page asks, from the plugins Better Auth runs with, whether an authenticator or
           // the application's code added them.
