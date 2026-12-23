@@ -82,7 +82,7 @@ Read https://docs.nocobase.com/manual/start/create-and-start/ and create a local
 <summary>Hoặc tạo thủ công bằng dòng lệnh</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
