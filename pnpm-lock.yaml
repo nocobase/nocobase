@@ -2236,9 +2236,6 @@ importers:
 
   packages/examples/app-plugin-skills-example:
     dependencies:
-      '@nocobase/app-plugin-agents':
-        specifier: workspace:^
-        version: link:../../plugins/app-plugin-agents
       '@nocobase/app-plugin-authentication':
         specifier: workspace:^
         version: link:../../plugins/app-plugin-authentication
