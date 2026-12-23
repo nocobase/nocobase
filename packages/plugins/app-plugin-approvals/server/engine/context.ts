@@ -67,6 +67,8 @@ export class EngineContext {
       resumeNode: (input) => this.progression.resume(input),
       startDocument: ({
         source,
+        skipDraft,
+        trustedValues,
         skipEnabled = false,
         skipInitiator = false,
         applicantId,
@@ -75,7 +77,20 @@ export class EngineContext {
         if (!source.trim()) throw new Error('An approval source is required.');
         return this.documents.start(
           { ...input, actor: { id: applicantId } },
-          { source, skipEnabled, skipInitiator },
+          {
+            source,
+            skipEnabled,
+            skipInitiator,
+            ...(skipDraft ? { skipDraft } : {}),
+            ...(trustedValues ? { trustedValues } : {}),
+          },
+        );
+      },
+      deleteDraft: ({ documentId, source }) => {
+        if (!source.trim()) throw new Error('An approval source is required.');
+        return this.documents.removeDraft(
+          { documentId, actor: { id: 'system' } },
+          source,
         );
       },
       terminateDocument: ({ source, ...input }) => {

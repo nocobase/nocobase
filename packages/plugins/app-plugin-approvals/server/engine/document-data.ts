@@ -22,7 +22,12 @@ import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
 import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
-import { type WorkNode, type PeopleSnapshot, type PlanItem } from './types.js';
+import {
+  type Operation,
+  type WorkNode,
+  type PeopleSnapshot,
+  type PlanItem,
+} from './types.js';
 import type { EngineContext } from './context.js';
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
@@ -143,6 +148,7 @@ export class DocumentData {
     actorId: string,
     values: JsonObject,
     required: boolean,
+    trusted = false,
   ): Promise<{ previous: JsonObject; edited: JsonObject }> {
     const stored = JSON.parse(document.data) as JsonObject;
     const current =
@@ -151,18 +157,32 @@ export class DocumentData {
         : stored;
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
-    if (column !== 'start') checkWritable(model, column, values);
+    if (!trusted && column !== 'start') checkWritable(model, column, values);
     const patch = await bindAttachments(
       db,
       model,
       String(document.id),
       actorId,
       values,
+      trusted,
     );
     checkValues(model, column, patch, { current, required });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
     return { previous: current, edited: { ...current, ...normalized } };
+  }
+
+  public async storeEdits(
+    op: Operation,
+    document: DocumentRow,
+    after: JsonObject,
+  ): Promise<void> {
+    op.document = await this.storeValues(op.db, document, after);
+    if (op.document.data !== document.data) {
+      const titles = await this.updateTitle(op.db, op.model, op.document);
+      await this.ctx.store.setRun(op, titles);
+      op.document = { ...op.document, ...titles };
+    }
   }
 
   public async storeValues(

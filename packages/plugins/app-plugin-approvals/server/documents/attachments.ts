@@ -172,6 +172,7 @@ export async function bindAttachments(
   documentId: string,
   actorId: string,
   values: JsonObject,
+  trusted = false,
 ): Promise<JsonObject> {
   const files = db.repository<AttachmentRow>(COLLECTIONS.attachments);
   const refs = new Map<string, ApprovalAttachmentRef>();
@@ -229,6 +230,24 @@ export async function bindAttachments(
     const row = await files.findOne({ filter: { id } });
     if (!row) return invalid();
     if (String(row.documentId) !== documentId) {
+      if (trusted && row.documentId !== null) {
+        const now = new Date();
+        const { record } = await files.createOne({
+          values: {
+            ...row,
+            id: randomUUID(),
+            documentId,
+            uploadedById: actorId,
+            sourceCollection: row.sourceCollection ?? COLLECTIONS.attachments,
+            sourceId: row.sourceId ?? id,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+        const copy = attachmentRef(record);
+        refs.set(id, copy);
+        return { ...copy };
+      }
       if (row.documentId !== null || row.uploadedById !== actorId)
         return invalid();
       const { updatedCount } = await files.updateMany({

@@ -434,7 +434,7 @@ export function createFlowSchema(fields: FlowSchemaOptions = {}): JsonSchema {
                   type: 'string',
                   minLength: 1,
                   description:
-                    'Condition evaluated on arrival using values.<field>, applicant.<field> and steps.<key>.outcome.',
+                    'Condition evaluated on arrival using values.<field>, applicant.<field> and upstream steps.<key>.outcome or steps.<key>.values.<field>.',
                 },
                 else: {
                   const: true,

@@ -30,6 +30,31 @@ function: Community approval plugin steps
     "expected": "The applicant sees the reason in Activity and can revise and resubmit the returned request."
   },
   {
+    "key": "approvals.plugin-save",
+    "title": "An applicant checks a request updated by a plugin step",
+    "expected": "The current title and fields reflect the saved result, Activity shows the changes, and the original submission is intact."
+  },
+  {
+    "key": "approvals.plugin-condition",
+    "title": "A designer routes requests using a plugin result field",
+    "expected": "The preview and submitted request follow the matching branch for the same result."
+  },
+  {
+    "key": "approvals.plugin-cancel",
+    "title": "A plugin cancels a waiting request",
+    "expected": "The applicant sees one cancellation notice and a canceled document with the reason and no option to resume."
+  },
+  {
+    "key": "approvals.plugin-processed",
+    "title": "An applicant checks withdrawal after someone handled a plugin step",
+    "expected": "A request that allows withdrawal only before the first action can no longer be withdrawn."
+  },
+  {
+    "key": "approvals.plugin-reference",
+    "title": "An administrator tries to delete an approval referenced by a plugin",
+    "expected": "The administrator sees why deletion is blocked and the approval remains available."
+  },
+  {
     "key": "approvals.plugin-stop",
     "title": "An applicant withdraws a request while a plugin is waiting",
     "expected": "The request stays with the applicant for changes after the plugin reports completion, and resubmitting it starts the plugin step again."
@@ -52,7 +77,7 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-draft",
     "title": "An applicant submits a draft created on their behalf",
-    "expected": "The saved draft shows the plugin banner and can be submitted even when new requests are disabled. Other users cannot use this exception.",
+    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The item disappears after submission.",
     "permission": true
   },
   {

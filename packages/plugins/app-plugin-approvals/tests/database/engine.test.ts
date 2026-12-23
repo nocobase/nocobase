@@ -18,6 +18,9 @@ if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
   vi.setConfig({ testTimeout: 240_000 });
 else vi.setConfig({ testTimeout: 60_000 });
 
+import { randomUUID } from 'node:crypto';
+import { ApprovalManagement } from '../../server/definitions/management.js';
+import { checkContext } from '../fixtures/approval-package.js';
 import { ApprovalExtensionRegistry } from '../../server/spi.js';
 import type { ApprovalNotice } from '../../server/engine/engine.js';
 const notices: ApprovalNotice[] = [];
@@ -61,6 +64,287 @@ const env = (nodes: Record<string, string[]>) => ({
 });
 
 describe('engine', () => {
+  it('commits plugin values, changes and cancellation once and arbitrates a racing withdrawal', async () => {
+    const ended: string[] = [];
+    extensions.onDocumentEnd.add(async (event) => {
+      ended.push(event.documentId + ':' + event.status);
+    });
+    let processed = false;
+    let rollback = true;
+    extensions.nodeTypes.set('audit', {
+      type: 'audit',
+      schema: { type: 'object' },
+      outcomes: ['ok'],
+      resultFields: () => ({ score: 'number' }),
+      compile: () => null,
+      async enter({ values }) {
+        expect(values['title']).toBe('Laptops');
+        return { kind: 'wait' };
+      },
+      async preview() {
+        return { values: { score: 7 } };
+      },
+      async hasProcessed() {
+        return processed;
+      },
+      async leave(_, reason) {
+        if (rollback && reason === 'completed') throw new Error('rollback');
+      },
+    });
+    await h.install(
+      flowPackage({
+        nodes: [
+          { type: 'audit', name: 'Audit', key: 'verify', config: {} },
+          {
+            type: 'branch',
+            key: 'gate',
+            branches: [
+              {
+                key: 'yes',
+                when: 'steps.verify.values.score > 5',
+                nodes: [approve('fin')],
+              },
+              { key: 'no', else: true, nodes: [] },
+            ],
+          },
+        ],
+      }),
+    );
+    const model = await h.engine.startable('purchase', USERS.lin);
+    expect(
+      (await h.engine.previewPath(model, {}, USERS.lin)).map((s) => s.nodeKey),
+    ).toContain('fin');
+    const start = async () => {
+      const id = await h.draft();
+      await h.submit(id);
+      const row = (await h.nodeRuns(id))[0];
+      const input = { nodeRunId: String(row.id), requestId: requestId() };
+      return {
+        id,
+        input,
+        withdraw: () =>
+          h.engine.withdraw({
+            documentId: id,
+            actor: { id: USERS.lin },
+            requestId: requestId(),
+          }),
+      };
+    };
+    const { id, input, withdraw } = await start();
+    processed = true;
+    await expect(withdraw()).rejects.toMatchObject({
+      code: 'WITHDRAW_NOT_ALLOWED',
+    });
+    processed = false;
+    const { kernel } = h.engine;
+    const resume = () =>
+      kernel.resumeNode({
+        ...input,
+        result: {
+          kind: 'complete',
+          outcome: 'ok',
+          values: { score: 7 },
+          save: { title: 'Updated' },
+        },
+      });
+    await expect(resume()).rejects.toThrow('rollback');
+    expect((await h.nodeRuns(id))[0].status).toBe('active');
+    expect(JSON.parse((await h.document(id)).data)).toMatchObject({
+      title: 'Laptops',
+    });
+    expect(ended).toEqual([]);
+    rollback = false;
+    await resume();
+    await resume();
+    expect((await h.nodeRuns(id))[0].ext?.values).toEqual({ score: 7 });
+    expect(JSON.parse((await h.document(id)).data)).toMatchObject({
+      title: 'Updated',
+    });
+    expect(JSON.parse((await h.runs(id))[0].initialData)).toMatchObject({
+      title: 'Laptops',
+    });
+    expect(
+      (await h.events(id)).filter(
+        (e) => e.data['changes'] && e.action === 'extension',
+      ),
+    ).toMatchObject([
+      { data: { changes: { title: { from: 'Laptops', to: 'Updated' } } } },
+    ]);
+    expect(await h.pending(id)).toEqual({ fin: [USERS.mgr] });
+    const cancelled = await start();
+    const cancel = () =>
+      kernel.resumeNode({
+        ...cancelled.input,
+        result: { kind: 'cancel', comment: 'Stopped' },
+      });
+    await cancel();
+    await cancel();
+    expect(await h.status(cancelled.id)).toBe('withdrawn');
+    expect(ended).toEqual([cancelled.id + ':withdrawn']);
+    expect(
+      notices.filter((n) => String(n.document.id) === cancelled.id),
+    ).toMatchObject([
+      { status: 'withdrawn', action: { type: 'cancel', comment: 'Stopped' } },
+    ]);
+    expect((await h.document(id)).title).toContain('Updated');
+    const race = await start();
+    const results = await Promise.allSettled([
+      race.withdraw(),
+      kernel.resumeNode({ ...race.input, result: { kind: 'cancel' } }),
+    ]);
+    expect(results.some((r) => r.status === 'fulfilled')).toBe(true);
+    const state = await h.status(race.id);
+    expect(['returned', 'withdrawn']).toContain(state);
+    expect((await h.nodeRuns(race.id))[0].status).toBe(
+      state === 'returned' ? 'cancelled' : 'completed',
+    );
+    expect(ended.filter((s) => s.startsWith(race.id + ':'))).toHaveLength(
+      state === 'returned' ? 0 : 1,
+    );
+  });
+  it('lists only the applicant’s plugin draft and only lets its source delete it', async () => {
+    await h.install(
+      flowPackage({
+        start: {
+          draft: false,
+          initiators: [{ type: 'role', params: { roles: ['member'] } }],
+        },
+        nodes: [approve('fin')],
+      }),
+    );
+    const { kernel } = h.engine;
+    const applicant = { id: USERS.lin };
+    const deleted: string[] = [];
+    extensions.onDocumentEnd.add(async (e) => {
+      deleted.push(e.status);
+    });
+    await expect(h.draft()).rejects.toMatchObject({
+      code: 'ACTION_NOT_ALLOWED',
+    });
+    const draft = () =>
+      kernel.startDocument({
+        key: 'purchase',
+        source: 'example',
+        applicantId: USERS.lin,
+        values: { title: 'A', supplier: 'Acme', total: 1 },
+        submit: false,
+        skipDraft: true,
+        requestId: requestId(),
+      });
+    const { documentId } = await draft();
+    expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 1 });
+    expect(await h.views.counts({ id: USERS.gm })).toMatchObject({
+      toRevise: 0,
+    });
+    const query = { mine: true, status: ['returned'], page: 1, pageSize: 10 };
+    expect((await h.views.documents(applicant, query)).data).toHaveLength(0);
+    expect(
+      (
+        await h.views.documents(applicant, {
+          ...query,
+          includePluginDrafts: true,
+        })
+      ).data,
+    ).toMatchObject([{ id: documentId, status: 'draft' }]);
+    await expect(
+      kernel.deleteDraft({ documentId, source: 'other' }),
+    ).rejects.toMatchObject({ code: 'NOT_PARTICIPANT' });
+    await kernel.deleteDraft({ documentId, source: 'example' });
+    expect(deleted).toEqual(['deleted']);
+    await h.submit((await draft()).documentId);
+    expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
+  });
+  it('guards flow deletion and copies trusted attachments and relation snapshots into a new document', async () => {
+    const pkg = flowPackage({ nodes: [approve('fin')] });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    model.fields.push(
+      {
+        name: 'attachment',
+        type: 'belongsTo',
+        target: 'files',
+        ui: { widget: 'file' },
+      },
+      {
+        name: 'vendor',
+        type: 'belongsTo',
+        target: 'vendors',
+        targetKey: 'id',
+        snapshot: [{ name: 'name', type: 'string', nullable: false }],
+      },
+    );
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.attachment = { start: 'edit', fin: 'read' };
+    permissions.fields.vendor = { start: 'edit', fin: 'read' };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const manager = new ApprovalManagement({
+      extensions,
+      definitions: h.definitions,
+      database: h.testDatabase.database,
+      people: h.people,
+      config: { mode: 'development', agent: false },
+      lock: (_, work) => work(),
+      checkContext: async () => checkContext,
+    });
+    extensions.beforeDeleteFlow.add(async (_, key) => {
+      throw new Error('Referenced ' + key);
+    });
+    await expect(manager.remove('purchase')).rejects.toThrow(
+      'Referenced purchase',
+    );
+    const fileId = randomUUID();
+    const attachment = {
+      fileId,
+      filename: 'a.txt',
+      size: 1,
+      mimeType: 'text/plain',
+    };
+    const db = h.testDatabase.connection;
+    const now = new Date();
+    await db.repository(COLLECTIONS.attachments).createOne({
+      values: {
+        filename: 'a.txt',
+        size: 1,
+        mimeType: 'text/plain',
+        id: fileId,
+        documentId: null,
+        uploadedById: USERS.lin,
+        key: 'file',
+        disk: 'local',
+        ext: 'txt',
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    const source = await h.draft({ attachment });
+    await h.submit(source);
+    const vendor = { id: 1, name: 'Snapshot' };
+    const input = {
+      key: 'purchase',
+      source: 'example',
+      applicantId: USERS.lin,
+      submit: true,
+      values: { title: 'B', total: 2, supplier: 'Acme', attachment, vendor },
+    };
+    const { documentId } = await h.engine.kernel.startDocument({
+      ...input,
+      requestId: requestId(),
+      trustedValues: true,
+    });
+    const copy = JSON.parse((await h.document(documentId)).data);
+    expect(copy.vendor).toMatchObject(vendor);
+    expect(copy.attachment.fileId).not.toBe(fileId);
+    expect(
+      await db
+        .repository(COLLECTIONS.attachments)
+        .findOne({ filter: { id: copy.attachment.fileId } }),
+    ).toMatchObject({ key: 'file', sourceId: fileId });
+    await expect(h.draft({ attachment })).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+  });
   it('checks, previews and resumes a plugin step once, including cancellation and scoped starts', async () => {
     const leaves: string[] = [];
     let immediate = false;

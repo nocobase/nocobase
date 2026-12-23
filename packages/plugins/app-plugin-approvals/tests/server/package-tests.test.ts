@@ -2,6 +2,7 @@ import {
   ApprovalFunctions,
   defineApprovalFunction,
 } from '../../server/code/functions.js';
+import { ApprovalExtensionRegistry } from '../../server/spi.js';
 import { z } from 'zod';
 // The package test runner (docs/approval/spec/agent-and-dev.md section 5): JSON cases run on a throwaway engine each,
 // and the report says per case what happened. The check reports what is wrong with the test files.
@@ -14,6 +15,53 @@ import { expensePackage } from '../fixtures/expense-package.js';
 
 vi.setConfig({ testTimeout: 60_000 });
 
+test('a package can supply a plugin result without invoking the live node', async () => {
+  const runtime = new ApprovalExtensionRegistry();
+  const live = vi.fn(async () => {
+    throw new Error('live callback');
+  });
+  runtime.nodeTypes.set('audit', {
+    type: 'audit',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    enter: live,
+    leave: live,
+  });
+  runtime.onDocumentEnd.add(live);
+  const flow = JSON.parse(expensePackage().files.get('flow.json')!);
+  flow.nodes.unshift({
+    key: 'audit',
+    type: 'audit',
+    name: 'Audit',
+    config: {},
+  });
+  const report = await runPackageTests(
+    expensePackage({
+      'flow.json': flow,
+      'tests/plugin.test.json': {
+        title: 'Plugin',
+        steps: [
+          { action: 'submit', valuesFrom: 'small' },
+          {
+            action: 'resumeNode',
+            node: 'audit',
+            result: {
+              kind: 'complete',
+              outcome: 'ok',
+              save: { title: 'Checked' },
+            },
+          },
+          { expect: 'document', status: 'running', data: { title: 'Checked' } },
+        ],
+      },
+    }),
+    { only: 'plugin', extensions: [{ runtime }] },
+  );
+  expect(report.problems).toEqual([]);
+  expect(report.cases).toMatchObject([{ status: 'passed' }]);
+  expect(live).not.toHaveBeenCalled();
+});
 test('test.run: the cases pass; a changed condition fails the case at the step, with the branch condition behind it', async () => {
   const passing = await runPackageTests(expensePackage());
   expect(passing.problems).toEqual([]);

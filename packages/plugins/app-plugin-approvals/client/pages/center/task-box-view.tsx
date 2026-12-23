@@ -493,6 +493,7 @@ function BoxList({
         locale: i18n.language,
         mine: true,
         status: 'returned',
+        includePluginDrafts: true,
         page: pageParam,
         pageSize: PAGE_SIZE,
         ...(q ? { q } : {}),

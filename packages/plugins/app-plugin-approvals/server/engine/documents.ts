@@ -3,12 +3,16 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
 import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
 import type { FlowModel } from '../compiler/index.js';
-import { type AttachmentRow } from '../documents/attachments.js';
+import {
+  bindAttachments,
+  type AttachmentRow,
+} from '../documents/attachments.js';
 import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
 import {
   sameId,
   type EventAction,
   type EventRow,
+  type NodeRunRow,
   type RequestRow,
   type RunRow,
 } from './rows.js';
@@ -200,16 +204,19 @@ export class Documents {
         'The approval definition changed. Refresh the form.',
       );
 
-    if (!input.submit && !model.start.draft)
+    if (!input.submit && !model.start.draft && !pluginStart?.skipDraft)
       fail('ACTION_NOT_ALLOWED', 'This approval does not keep drafts.');
-    const values = await prepareRelationValues(
-      outside,
-      model,
-      'start',
-      actor,
-      jsonObject(input.values),
-      {},
-    );
+    const initial = jsonObject(input.values);
+    const values = pluginStart?.trustedValues
+      ? initial
+      : await prepareRelationValues(
+          outside,
+          model,
+          'start',
+          actor,
+          initial,
+          {},
+        );
     const prepared = await this.ctx.transitions.prepare(model, actor, actor.id);
     const outcome = await this.ctx.transitions.confirmAfterRollback(
       () => receipt(outside),
@@ -247,12 +254,15 @@ export class Documents {
             now,
           );
           const document = created as DocumentRow;
+          const bound = pluginStart?.trustedValues
+            ? await bindAttachments(db, model, id, actor.id, values, true)
+            : values;
           if (input.submit) {
             const changes = await this.ctx.hooks.startValues(
               tx,
               prepared,
               document,
-              values,
+              bound,
             );
             await this.ctx.transitions.firing(
               id,
@@ -276,7 +286,7 @@ export class Documents {
               id,
               'start',
               actor.id,
-              values,
+              bound,
               false,
               document,
             );
@@ -340,13 +350,20 @@ export class Documents {
   }
 
   /** Deletes an applicant’s draft (api.md section 3). */
-  public async removeDraft(input: {
-    readonly documentId: string;
-    readonly actor: EngineActor;
-  }): Promise<undefined> {
+  public async removeDraft(
+    input: {
+      readonly documentId: string;
+      readonly actor: EngineActor;
+    },
+    source?: string,
+  ): Promise<undefined> {
     const outside = this.ctx.options.database.connection();
     const before = await this.ctx.data.documentRow(outside, input.documentId);
-    if (before.applicantId !== input.actor.id)
+    if (
+      source !== undefined
+        ? before.ext?.pluginStart?.source !== source
+        : before.applicantId !== input.actor.id
+    )
       fail('NOT_PARTICIPANT', 'Only the applicant can change this document.');
     if (before.status !== 'draft')
       fail('INVALID_DOCUMENT_STATE', 'Only a draft can be deleted.', {
@@ -359,6 +376,11 @@ export class Documents {
         .deleteMany({ filter: { id: before.id, status: 'draft' } });
       if (deletedCount === 0)
         fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+      this.ctx.transitions.documentChanged(tx, {
+        documentId: input.documentId,
+        status: 'deleted',
+        actorId: input.actor.id,
+      });
       const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
       const filter = { documentId: before.id };
       const files = await attachments.findMany({ filter });
@@ -573,7 +595,27 @@ export class Documents {
           ),
         ]),
     });
-    return acted ? 'beforeFirstAction' : undefined;
+    if (acted) return 'beforeFirstAction';
+    const types = this.ctx.options.extensions?.nodeTypes;
+    if (
+      !this.ctx.options.simulateNodes &&
+      types &&
+      [...model.places.values()].some(
+        ({ node }) =>
+          node.type === 'plugin' && types.get(node.pluginType)?.hasProcessed,
+      )
+    ) {
+      const rows = await db
+        .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+        .findMany({ filter: { runId: run.id } });
+      for (const row of rows)
+        if (
+          !row.ext?.missingAtEntry &&
+          (await types.get(row.nodeType)?.hasProcessed?.(db, row))
+        )
+          return 'beforeFirstAction';
+    }
+    return undefined;
   }
 
   /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */

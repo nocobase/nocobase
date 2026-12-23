@@ -290,7 +290,7 @@ export class RunningLifecycle {
         const plugin = this.ctx.options.extensions.nodeTypes.get(
           active.nodeType,
         );
-        if (plugin?.leave) {
+        if (!this.ctx.options.simulateNodes && plugin?.leave) {
           const model =
             this.ctx.prepared.getStore()?.data.model ??
             (await this.ctx.options.definitions.model(
@@ -302,6 +302,7 @@ export class RunningLifecycle {
             await plugin.leave(
               {
                 nodeRun: active,
+                values: JSON.parse(context.record.data) as JsonObject,
                 db,
                 compiled: node.compiled,
                 documentId: String(context.record.id),

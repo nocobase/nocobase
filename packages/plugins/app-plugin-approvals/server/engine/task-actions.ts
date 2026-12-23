@@ -584,16 +584,7 @@ export class TaskActions {
     const after = { ...edited, ...set };
     await checkPersonFields(op.db, op.model, after);
     op.changes = fieldChanges(previous, edited, after);
-    op.document = await this.ctx.data.storeValues(op.db, document, after);
-    if (op.document.data !== document.data) {
-      const titles = await this.ctx.data.updateTitle(
-        op.db,
-        op.model,
-        op.document,
-      );
-      await this.ctx.store.setRun(op, titles);
-      op.document = { ...op.document, ...titles };
-    }
+    await this.ctx.data.storeEdits(op, document, after);
     return set;
   }
 

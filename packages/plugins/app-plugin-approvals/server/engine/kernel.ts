@@ -64,6 +64,7 @@ export interface ApprovalKernel {
       refKey?: string;
     },
   ): Promise<EngineResult>;
+  deleteDraft(input: { documentId: string; source: string }): Promise<void>;
   terminateDocument(input: {
     documentId: string;
     source: string;

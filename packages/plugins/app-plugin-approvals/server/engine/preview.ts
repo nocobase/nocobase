@@ -30,10 +30,16 @@ export class PathPreview {
       initiatorId,
     );
     // History is ordered by execution. Preview assumes each remaining work step succeeds.
-    const outputs = new Map<string, { outcome: string | null }>();
+    const outputs = new Map<
+      string,
+      { outcome: string | null; values?: unknown }
+    >();
     for (const row of history) {
       if (row.status === 'completed')
-        outputs.set(row.nodeKey, { outcome: row.outcome });
+        outputs.set(row.nodeKey, {
+          outcome: row.outcome,
+          values: row.ext?.values,
+        });
       else if (
         row.status === 'active' &&
         model.places.get(row.nodeKey)?.node.type === 'plugin'
@@ -47,6 +53,7 @@ export class PathPreview {
           record,
         });
         outputs.set(row.nodeKey, {
+          values: preview?.values,
           outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
         });
       } else if (
@@ -77,6 +84,7 @@ export class PathPreview {
         });
         if (!plugin) break;
         outputs.set(node.key, {
+          values: preview?.values,
           outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
         });
         node = nodeAfter(model, node.key);

@@ -9,20 +9,34 @@ import type { Viewer } from './documents/views/shared.js';
 
 export type NodeResult =
   | { kind: 'wait' }
-  | { kind: 'complete'; outcome: string; values?: JsonObject }
-  | { kind: 'reject' | 'return'; comment?: string };
+  | {
+      kind: 'complete';
+      outcome: string;
+      values?: JsonObject;
+      save?: JsonObject;
+    }
+  | { kind: 'reject' | 'return' | 'cancel'; comment?: string };
 export interface ApprovalNodeContext<T> {
   db: DatabaseConnection;
   afterCommit(callback: () => void | Promise<void>): void;
   nodeRun: NodeRunRow;
   documentId: string;
   initiatorId: string;
+  values: Readonly<JsonObject>;
   compiled: T;
 }
 export interface ApprovalNodeType<C = unknown, T = unknown> {
   type: string;
   schema: JsonSchema;
   outcomes: readonly string[];
+  resultFields?(
+    config: C,
+  ): Readonly<Record<string, import('../shared/expressions.js').ValueType>>;
+  hasProcessed?(
+    this: void,
+    db: DatabaseConnection,
+    run: NodeRunRow,
+  ): Promise<boolean>;
   compile(config: C, context: { key: string }): T;
   check?(
     config: C,
@@ -36,7 +50,7 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
   preview?(
     compiled: T,
     context: { initiatorId: string; record: Readonly<Record<string, unknown>> },
-  ): Promise<{ outcome?: string; description?: string }>;
+  ): Promise<{ outcome?: string; values?: JsonObject; description?: string }>;
   view?(run: NodeRunRow, viewer: Viewer): Promise<unknown>;
 }
 export class ApprovalNodeTypes extends Map<string, ApprovalNodeType> {
@@ -54,6 +68,8 @@ export class ApprovalNodeTypes extends Map<string, ApprovalNodeType> {
 }
 export interface PluginStart {
   source: string;
+  skipDraft?: boolean;
+  trustedValues?: boolean;
   skipEnabled?: boolean;
   skipInitiator?: boolean;
 }
