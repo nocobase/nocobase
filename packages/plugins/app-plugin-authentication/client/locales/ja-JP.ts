@@ -123,7 +123,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       missingSettings: '「{{provider}}」に不足している設定：{{settings}}',
       migration: 'データベースのマイグレーション',
       noteMigration:
-        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースの移行が必要です。',
+        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースのマイグレーションが必要です。',
       noteUsers:
         'ユーザーを無効にする、パスワードをリセットする、セッションを終了するには、「ユーザー」で該当する行の操作メニューを使います。',
       password: {
