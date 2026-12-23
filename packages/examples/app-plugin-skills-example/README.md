@@ -22,7 +22,7 @@ that package-owned Skill into the target App's `.agents/skills/` directory.
 
 ## Skills the plugin ships into the application's library
 
-`ai/skills/` holds three skills agents use at work: `lead-follow-up`, `approval-review` and `form-capture`. `SkillsExampleProvider.boot()` declares them with `agents.skills.declareShipped()` when the Agents plugin is registered, and Settings › AI › Skills then lists them as **App-provided**. They are unrelated to `skills/`, which holds the Plugin Skill for developers.
+`ai/skills/` holds five skills agents use at work, such as `lead-follow-up` and `approval-review`. `SkillsExampleProvider.boot()` declares them with `agents.skills.declareShipped()` when the Agents plugin is registered, and Settings › AI › Skills then lists them as **App-provided**. They are unrelated to `skills/`, which holds the Plugin Skill for developers.
 
 To see an update, change a `SKILL.md` under `ai/skills/` and restart the application: a skill nobody edited takes the new content, an edited one shows **New version available**. The build copies `ai/` into `dist/`, since the server reads it beside its compiled code. The [Agents plugin guide](https://github.com/nocobase/nocobase/blob/v3/packages/plugins/app-plugin-agents/docs/shipped-skills.md) describes the rules and how to replace start-up code that writes skills itself.
 
