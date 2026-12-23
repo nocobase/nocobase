@@ -518,7 +518,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Разрешено',
     removed: 'Убрано',
     scope: 'Область изменена',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'Было «{{before}}», стало «{{after}}»',
+    scopeSet: 'Область: {{scope}}',
+    scopeFilter: 'Изменены условия: «{{scope}}»',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Вернуться к редактированию',
     confirm: 'Подтвердить и сохранить',
   },
@@ -631,13 +635,13 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Включить',
     dismiss: 'Скрыть',
     noticeScopeReset_one:
-      'Снова используется область просмотра ({{view}}): {{actions}}.',
+      'Теперь ограничено областью просмотра ({{view}}) и не расширится вместе с ней: {{actions}}.',
     noticeScopeReset_few:
-      'Снова используется область просмотра ({{view}}): {{actions}}.',
+      'Теперь ограничено областью просмотра ({{view}}) и не расширится вместе с ней: {{actions}}.',
     noticeScopeReset_many:
-      'Снова используется область просмотра ({{view}}): {{actions}}.',
+      'Теперь ограничено областью просмотра ({{view}}) и не расширится вместе с ней: {{actions}}.',
     noticeScopeReset_other:
-      'Снова используется область просмотра ({{view}}): {{actions}}.',
+      'Теперь ограничено областью просмотра ({{view}}) и не расширится вместе с ней: {{actions}}.',
     noticeAutoEnabled: 'Также включены необходимые действия: {{actions}}.',
     noticeStaysOff_one: 'Осталось отключено: {{actions}}.',
     noticeStaysOff_few: 'Осталось отключено: {{actions}}.',

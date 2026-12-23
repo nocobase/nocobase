@@ -851,6 +851,101 @@ describe('what a system key may be given', () => {
     const picked = { type: 'records', ids: ['o1'] };
     expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
   });
+
+  const orders = (view: unknown, edit: unknown): PermissionGrant[] => [
+    {
+      resource: { type: 'resource', id: 'orders' },
+      actions: Object.entries({ view, edit }).map(([action, scope]) => ({
+        action,
+        policy: { type: 'composite', scopes: { orders: scope } },
+      })),
+    },
+  ];
+  const records = (...chosen: string[]) => ({ type: 'records', ids: chosen });
+  const pickOrders = async (
+    user: ReturnType<typeof userEvent.setup>,
+    action: string,
+    option: string,
+  ) => {
+    const tag = new RegExp(`^Data scope of ${action} orders`);
+    await user.click(screen.getByRole('button', { name: tag }));
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: option }));
+    await user.keyboard('{Escape}');
+  };
+
+  it('keeps the scope a saved key gives Edit when View narrows and widens, until it is set to Same as view', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: false,
+      ceiling: unrestricted,
+      initial: orders('allRecords', 'mine'),
+    });
+    await pickOrders(user, 'View', 'My records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: 'mine', edit: 'mine' });
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'mine',
+    });
+    await pickOrders(user, 'Edit', 'Same as view (All records)');
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Same as view');
+    await pickOrders(user, 'View', 'My records');
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'allRecords',
+    });
+  });
+
+  it('keeps the records a saved key chose for Edit apart from View’s, and never adds to them', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      initial: orders(records('o1', 'o2'), records('o1', 'o2')),
+    });
+    // The host's picker leaves View only o1: Edit is limited to it, and Undo brings both lists back.
+    await user.click(
+      await screen.findByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1'),
+      edit: records('o1'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1', 'o2'),
+      edit: records('o1', 'o2'),
+    });
+    // Every record holds the chosen ones: Edit keeps them.
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+    // A View without records leaves Edit none; Undo in the table restores the records Edit had.
+    await pickOrders(user, 'View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records(),
+      edit: records(),
+    });
+    await user.click(
+      within(await screen.findByRole('status')).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+  });
 });
 
 describe('the role permission editor', () => {

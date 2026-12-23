@@ -521,7 +521,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Permitido',
     removed: 'Removido',
     scope: 'Escopo alterado',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'De “{{before}}” para “{{after}}”',
+    scopeSet: 'Escopo: {{scope}}',
+    scopeFilter: 'Condições de “{{scope}}” alteradas',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Voltar à edição',
     confirm: 'Confirmar e salvar',
   },
@@ -632,11 +636,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Ativar',
     dismiss: 'Dispensar',
     noticeScopeReset_one:
-      '{{actions}} volta a usar o escopo de “Ver” ({{view}}).',
+      '{{actions}} agora se limita ao escopo de “Ver” ({{view}}) e não será ampliada quando “Ver” for ampliado.',
     noticeScopeReset_many:
-      '{{actions}} voltam a usar o escopo de “Ver” ({{view}}).',
+      '{{actions}} agora se limitam ao escopo de “Ver” ({{view}}) e não serão ampliadas quando “Ver” for ampliado.',
     noticeScopeReset_other:
-      '{{actions}} voltam a usar o escopo de “Ver” ({{view}}).',
+      '{{actions}} agora se limitam ao escopo de “Ver” ({{view}}) e não serão ampliadas quando “Ver” for ampliado.',
     noticeAutoEnabled: 'O que ela exige também foi ativado: {{actions}}.',
     noticeStaysOff_one: '{{actions}} continua sem ativação.',
     noticeStaysOff_many: '{{actions}} continuam sem ativação.',

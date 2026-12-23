@@ -523,7 +523,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: 'Permitido',
     removed: 'Quitado',
     scope: 'Alcance cambiado',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}: {{action}}',
+    scopeChange: 'De «{{before}}» a «{{after}}»',
+    scopeSet: 'Alcance: {{scope}}',
+    scopeFilter: 'Condiciones de «{{scope}}» modificadas',
+    scopeOf: '{{name}}: {{change}}',
     back: 'Seguir editando',
     confirm: 'Confirmar y guardar',
   },
@@ -634,11 +638,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: 'Activar',
     dismiss: 'Cerrar',
     noticeScopeReset_one:
-      '{{actions}} vuelve a usar el alcance de «Ver» ({{view}}).',
+      '{{actions}} queda limitada al alcance de «Ver» ({{view}}) y no se ampliará cuando se amplíe «Ver».',
     noticeScopeReset_many:
-      '{{actions}} vuelven a usar el alcance de «Ver» ({{view}}).',
+      '{{actions}} quedan limitadas al alcance de «Ver» ({{view}}) y no se ampliarán cuando se amplíe «Ver».',
     noticeScopeReset_other:
-      '{{actions}} vuelven a usar el alcance de «Ver» ({{view}}).',
+      '{{actions}} quedan limitadas al alcance de «Ver» ({{view}}) y no se ampliarán cuando se amplíe «Ver».',
     noticeAutoEnabled: 'También se ha activado lo que necesita: {{actions}}.',
     noticeStaysOff_one: '{{actions}} sigue sin activarse.',
     noticeStaysOff_many: '{{actions}} siguen sin activarse.',
