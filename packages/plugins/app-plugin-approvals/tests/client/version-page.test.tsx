@@ -976,20 +976,35 @@ describe('community version page', () => {
     expect(await screen.findByText('Version “9” does not exist')).toBeVisible();
   });
 
-  it('lists the approval’s documents on its own tab', async () => {
+  it('lists the approval’s documents of every version until one is chosen, without a count on the tab', async () => {
     const server: Server = {
       flows: ['view'],
       documents: ['view'],
       calls: [],
+      overview: { inFlight: 5 },
     };
+    const lastQuery = () =>
+      server.calls
+        .filter((call) => call.path === 'approvalFlows/documents')
+        .at(-1)?.query;
     await open('/settings/approvals/flows/trip/2/items', server);
     await waitFor(() =>
-      expect(
-        server.calls.find((call) => call.path === 'approvalFlows/documents')
-          ?.query,
-      ).toMatchObject({ approvalKey: 'trip', versionNo: '2' }),
+      expect(lastQuery()).toMatchObject({ approvalKey: 'trip' }),
     );
-    expect(screen.getByRole('tab', { name: 'Items' })).toBeVisible();
+    expect(lastQuery()).not.toHaveProperty('versionNo');
+    expect(screen.getByRole('tab', { name: 'Items' })).toHaveTextContent(
+      /^Items$/,
+    );
+    const choose = async (name: string) => {
+      fireEvent.click(await screen.findByRole('combobox', { name: 'Version' }));
+      const option = await screen.findByRole('option', { name });
+      fireEvent.pointerDown(option, { pointerType: 'mouse' });
+      fireEvent.click(option);
+    };
+    await choose('V2');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ versionNo: '2' }));
+    await choose('All versions');
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('versionNo'));
   });
 
   it('opens the version history drawer and lets someone with delete permission delete an unreferenced version', async () => {
