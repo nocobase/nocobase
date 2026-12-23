@@ -47,7 +47,9 @@ export function SettingsDirectory({
           className='-ms-3 -me-1 -my-1.5'
           iconClassName='size-5'
         />
-        <PageHeader title={title} />
+        <div className='min-w-0 flex-1'>
+          <PageHeader title={title} />
+        </div>
       </div>
       <div className='app-navigation -mx-2'>
         {hasPages && searchable ? (

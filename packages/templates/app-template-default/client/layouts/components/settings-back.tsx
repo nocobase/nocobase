@@ -95,7 +95,7 @@ export function SettingsBack({
           aria-hidden
           className='size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-sidebar-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0'
         />
-        <span className='truncate text-[15px] font-semibold tracking-tight'>
+        <span className='truncate text-base font-semibold tracking-tight'>
           {title}
         </span>
       </Link>
