@@ -13,35 +13,15 @@ import { LayoutHeader } from '../../client/layouts/components/layout-header';
 import enUS from '../../client/locales/en-US';
 import '../../client/styles.css';
 
-// The header's buttons in the real stylesheet: ordinary ones, the inbox wrapped by a tooltip as plugins do, and
-// one beside the account menu. `?current` marks the inbox as the current page and `?dark` uses the dark colors. No
-// backend or authentication is needed for this fixture.
+// The header's buttons in the real stylesheet: ordinary ones and one beside the account menu, their `data-slot` replaced
+// as a tooltip around a button does. `?current` marks the inbox as the current page and `?dark` uses the dark colors.
+// No backend or authentication is needed for this fixture.
 const params = new URLSearchParams(location.search);
 document.documentElement.classList.toggle('dark', params.has('dark'));
 const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/header-fixture', resources: enUS },
   strict: false,
 });
-
-const look = 'size-10 rounded-xl border-border bg-background/60';
-
-function InboxButton() {
-  const [open, setOpen] = useState(false);
-  return (
-    <Button
-      variant='outline'
-      size='icon'
-      data-slot='tooltip-trigger'
-      className={look}
-      aria-label='Inbox'
-      aria-expanded={open}
-      aria-current={params.has('current') ? 'page' : undefined}
-      onClick={() => setOpen(!open)}
-    >
-      <Inbox />
-    </Button>
-  );
-}
 
 const action = (
   name: string,
@@ -57,10 +37,20 @@ const action = (
   ...rest,
 });
 
-const icon = (label: string, Icon: ComponentType) =>
+const icon = (label: string, Icon: ComponentType, current = false) =>
   function IconButton() {
+    const [open, setOpen] = useState(false);
     return (
-      <Button variant='outline' size='icon' className={look} aria-label={label}>
+      <Button
+        variant='outline'
+        size='icon'
+        data-slot='tooltip-trigger'
+        className='size-10 rounded-xl border-border bg-background/60'
+        aria-label={label}
+        aria-expanded={open}
+        aria-current={current ? 'page' : undefined}
+        onClick={() => setOpen(!open)}
+      >
         <Icon />
       </Button>
     );
@@ -72,7 +62,9 @@ createRoot(document.getElementById('root')!).render(
       <span className='min-w-0 truncate'>Page</span>
       <HeaderActionBar
         actions={[
-          action('inbox', InboxButton, { badge: () => ({ count: 120 }) }),
+          action('inbox', icon('Inbox', Inbox, params.has('current')), {
+            badge: () => ({ count: 120 }),
+          }),
           action('assistant', icon('Assistant', Bot)),
           action('settings', icon('Settings', Settings), {
             badge: () => ({ count: 120 }),
