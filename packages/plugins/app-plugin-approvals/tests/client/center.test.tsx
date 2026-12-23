@@ -2422,3 +2422,94 @@ describe('document header actions', () => {
     expect(screen.queryByRole('button', { name: 'Print 7' })).toBeNull();
   });
 });
+
+it('restarts polling for each new batch of pending hooks on the same document', async () => {
+  let client: QueryClient;
+  let pending: string[] = [];
+  const reads = vi.fn(() => ({
+    data: pending.map((id) => ({
+      id,
+      runId: '1',
+      runSeq: 1,
+      action: 'hook',
+      data: { queued: true },
+      at: '2026-12-01T00:00:00Z',
+    })),
+    meta: {},
+  }));
+  function WithHistory(): ReactElement {
+    const slots = useApprovalSlots();
+    return (
+      <ApprovalSlotContext.Provider
+        value={{
+          ...slots,
+          histories: [{ pending: (event) => event.data['queued'] === true }],
+        }}
+      >
+        <Pages
+          onQueryClient={(value) => {
+            client = value;
+          }}
+        />
+      </ApprovalSlotContext.Provider>
+    );
+  }
+  renderWithApp(<WithHistory />, {
+    route: '/approvals/7',
+    namespace: PACKAGE_NAME,
+    plugins: [approvalFlows()],
+    fetch: answerApi((call) => {
+      if (call.path.endsWith('/documents/7')) return { data: document() };
+      if (call.path.endsWith('/events')) return reads();
+      return Response.json({}, { status: 404 });
+    }),
+  });
+  await waitFor(() => expect(reads).toHaveBeenCalledOnce());
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const refresh = async (ids: string[]) => {
+    pending = ids;
+    await act(() =>
+      client.invalidateQueries({
+        queryKey: [...DOCUMENT_QUERY_KEY, '7', 'events'],
+      }),
+    );
+    reads.mockClear();
+  };
+  const advance = async (ms: number) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+  try {
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      await refresh([id]);
+      await advance(1999);
+      expect(reads).not.toHaveBeenCalled();
+      await advance(1);
+      expect(reads).toHaveBeenCalledOnce();
+      pending = [];
+      await advance(4000);
+      expect(reads).toHaveBeenCalledTimes(2);
+      await advance(60000);
+      expect(reads).toHaveBeenCalledTimes(2);
+    }
+    await refresh(['f', 'g']);
+    await advance(2000);
+    pending.reverse();
+    for (const [index, delay] of [
+      4000, 8000, 16000, 30000, 30000, 30000, 30000,
+    ].entries()) {
+      await advance(delay - 1);
+      expect(reads).toHaveBeenCalledTimes(index + 1);
+      await advance(1);
+      expect(reads).toHaveBeenCalledTimes(index + 2);
+    }
+    await advance(600000);
+    expect(reads).toHaveBeenCalledTimes(8);
+    await refresh(['h', 'g']);
+    await advance(2000);
+    expect(reads).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

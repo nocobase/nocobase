@@ -22,6 +22,7 @@ import type {
 import {
   type Id,
   type Viewer,
+  containsPattern,
   bigIntParam,
   fail,
   encodeToken,
@@ -45,14 +46,13 @@ export async function tasks(
   if (box) {
     let tasks = db.query.selectFrom(COLLECTIONS.tasks + ' as t');
     if (query.q) {
-      const needle = query.q;
+      const pattern = containsPattern(db, query.q);
       tasks = tasks
         .innerJoin(COLLECTIONS.runs + ' as r', 'r.id', 't.runId')
         .where((eb) =>
-          eb(
+          eb.fn.escapedLike(
             eb.fn.lower('r.title'),
-            'like',
-            eb.fn.lower(eb.val('%' + needle + '%')),
+            eb.fn.lower(eb.val(pattern)),
           ),
         );
       const hidden = await ctx.options.definitions.hiddenTitleVersions(
@@ -138,74 +138,51 @@ async function searchTasks(
   const hidden = await ctx.options.definitions.hiddenTitleVersions(
     query.approvalKey,
   );
-  const needle = query.q ?? '';
-  const lowerNeedle = needle.toLocaleLowerCase();
-  const hasWildcard = /[%_]/.test(needle);
-  const needed = query.pageSize + 1;
-  const matchedIds: string[] = [];
-  let cursor = before;
-  const batchLimit = hasWildcard ? Math.max(needed * 2, 100) : needed;
+  const pattern = containsPattern(db, query.q ?? '');
+  let qb = db.query
+    .selectFrom(`${COLLECTIONS.tasks} as t`)
+    .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
+    .select('t.id as id')
+    .where((eb) =>
+      eb.fn.escapedLike(eb.fn.lower('r.title'), eb.fn.lower(eb.val(pattern))),
+    );
 
-  for (;;) {
-    let qb = db.query
-      .selectFrom(`${COLLECTIONS.tasks} as t`)
-      .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
-      .select(['t.id as id', 'r.title as title'])
-      .where((eb) =>
-        eb(eb.fn.lower('r.title'), 'like', eb.fn.lower(eb.val(`%${needle}%`))),
-      );
-
-    for (const ids of chunked(hidden))
-      qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
-    switch (query.box) {
-      case 'pending':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.status', '=', 'pending');
-        break;
-      case 'done':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.status', 'in', ctx.acted())
-          .where('t.kind', '!=', 'cc');
-        break;
-      case 'cc':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.kind', '=', 'cc');
-        if (query.read === false) qb = qb.where('t.status', '=', 'unread');
-        else if (query.read === true) qb = qb.where('t.status', '=', 'read');
-        break;
-      default:
-        fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
-    }
-    if (query.approvalKey)
-      qb = qb.where('t.approvalKey', '=', query.approvalKey);
-    if (cursor) {
-      qb = qb.where('t.id', '<', bigIntParam(cursor));
-    }
-
-    const candidates = await qb
-      .orderBy('t.id', 'desc')
-      .limit(batchLimit)
-      .execute<{ id: Id; title: string }>();
-    if (candidates.length === 0) break;
-
-    for (const candidate of candidates) {
-      if (
-        hasWildcard &&
-        !(candidate.title ?? '').toLocaleLowerCase().includes(lowerNeedle)
-      )
-        continue;
-      matchedIds.push(String(candidate.id));
-      if (matchedIds.length >= needed) break;
-    }
-    if (matchedIds.length >= needed || candidates.length < batchLimit) break;
-    const last = candidates[candidates.length - 1];
-    cursor = String(last.id);
+  for (const ids of chunked(hidden))
+    qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
+  switch (query.box) {
+    case 'pending':
+      qb = qb
+        .where('t.assigneeId', '=', viewer.id)
+        .where('t.status', '=', 'pending');
+      break;
+    case 'done':
+      qb = qb
+        .where('t.assigneeId', '=', viewer.id)
+        .where('t.status', 'in', ctx.acted())
+        .where('t.kind', '!=', 'cc');
+      break;
+    case 'cc':
+      qb = qb.where('t.assigneeId', '=', viewer.id).where('t.kind', '=', 'cc');
+      if (query.read === false) qb = qb.where('t.status', '=', 'unread');
+      else if (query.read === true) qb = qb.where('t.status', '=', 'read');
+      break;
+    default:
+      fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
+  }
+  if (query.approvalKey) qb = qb.where('t.approvalKey', '=', query.approvalKey);
+  if (before) {
+    qb = qb.where('t.id', '<', bigIntParam(before));
   }
 
-  return tasksInOrder(ctx, db, matchedIds);
+  const candidates = await qb
+    .orderBy('t.id', 'desc')
+    .limit(query.pageSize + 1)
+    .execute<{ id: Id }>();
+  return tasksInOrder(
+    ctx,
+    db,
+    candidates.map((row) => String(row.id)),
+  );
 }
 
 function boxFilter(

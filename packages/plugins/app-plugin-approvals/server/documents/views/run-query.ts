@@ -13,6 +13,7 @@ import {
   LIVE_RUN_STATUSES,
   LIVE_RUN_STATUS_LIST,
   type RunQueryScope,
+  containsPattern,
   bigIntParam,
 } from './shared.js';
 import type { ViewContext } from './context.js';
@@ -87,10 +88,9 @@ function baseRunSubquery(
     qb = qb.where((eb) => {
       const terms = [
         eb.and([
-          eb(
+          eb.fn.escapedLike(
             eb.fn.lower('r.title'),
-            'like',
-            eb.fn.lower(eb.val(`%${scope.trimmedQ}%`)),
+            eb.fn.lower(eb.val(containsPattern(db, scope.trimmedQ))),
           ),
           ...chunked(scope.hiddenTitles).map((ids) =>
             eb('r.versionId', 'not in', ids.map(bigIntParam)),
@@ -117,10 +117,9 @@ function baseRunSubquery(
               .where((ueb) =>
                 ueb.or(
                   fields.map((field, index) => {
-                    const match = ueb(
+                    const match = ueb.fn.escapedLike(
                       ueb.fn.lower(`u.${field}`),
-                      'like',
-                      ueb.fn.lower(eb.val(`%${scope.trimmedQ}%`)),
+                      ueb.fn.lower(eb.val(containsPattern(db, scope.trimmedQ))),
                     );
                     if (index === 0) return match;
                     const priorEmpty = fields
