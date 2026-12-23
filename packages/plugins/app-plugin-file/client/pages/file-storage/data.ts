@@ -195,8 +195,11 @@ export function formatAgo(
     format = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
   }
   if (abs < 60) return format.format(seconds, 'second');
-  if (abs < 3600) return format.format(Math.round(seconds / 60), 'minute');
-  if (abs < 86400) return format.format(Math.round(seconds / 3600), 'hour');
+  // Pick the unit after rounding, so 59 min 50 s reads "1 hour ago", not "60 minutes ago".
+  const minutes = Math.round(seconds / 60);
+  if (minutes > -60) return format.format(minutes, 'minute');
+  const hours = Math.round(seconds / 3600);
+  if (hours > -24) return format.format(hours, 'hour');
   return format.format(Math.round(seconds / 86400), 'day');
 }
 
