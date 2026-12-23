@@ -477,7 +477,9 @@ describe('the configuration health endpoint', () => {
         title: 'Sales',
         resource: { type: 'resource', id: 'orders' },
         action: 'archive',
+        code: 'UNKNOWN_ACTION',
         reason: expect.any(String),
+        problem: { code: 'UNKNOWN_ACTION', action: 'orders.archive' },
       },
     ]);
     expect(data.unplaced).toEqual([]);

@@ -363,7 +363,7 @@ function AddFlow({
             ? t('agents.add.notOfferedNow')
             : reason instanceof ServiceManageRequired
               ? t('agents.add.serviceManageRequired')
-              : errorText(t, reason, '')
+              : errorText(t, reason, t('common.requestFailed'))
         }`.trim(),
       );
     } finally {
@@ -736,7 +736,8 @@ function SourceSection({
         <>
           <span
             className={cn(
-              'min-w-0 break-words',
+              // On a phone the counts wrap before the name breaks letter by letter.
+              'min-w-0 break-words max-sm:min-w-20',
               source.problem || done ? 'font-normal' : 'font-medium',
             )}
           >
@@ -747,7 +748,7 @@ function SourceSection({
             {source.subtitle}
           </span>
           <span className='flex-1' />
-          <span className='shrink-0 text-xs text-muted-foreground'>
+          <span className='text-xs text-muted-foreground max-sm:text-right sm:shrink-0'>
             {chosen > 0 && !searching ? (
               <b className='font-medium text-primary'>
                 {t('agents.add.chosen', { count: chosen })}

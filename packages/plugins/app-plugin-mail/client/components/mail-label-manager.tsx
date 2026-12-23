@@ -299,7 +299,7 @@ export function MailLabelManager({
                       })}
                       aria-pressed={selected}
                       className={cn(
-                        'w-28 justify-start font-normal',
+                        'min-w-28 justify-start font-normal',
                         selected &&
                           'border-primary bg-primary/5 dark:border-primary',
                       )}

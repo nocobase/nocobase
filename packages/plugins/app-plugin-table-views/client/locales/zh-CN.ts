@@ -89,6 +89,7 @@ const zhCN: TableViewsResource = {
       },
       pageSize: '每页条数',
       reset: '恢复默认',
+      close: '关闭',
       cancel: '取消',
       setEveryoneDefault: '设为所有人默认',
       publishTitle: '将当前设置设为所有人的默认设置？',

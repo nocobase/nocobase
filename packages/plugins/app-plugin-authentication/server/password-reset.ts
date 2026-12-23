@@ -12,6 +12,7 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getIP } from 'better-auth/api';
 
+import { accountEmail } from './account-email.js';
 import { isPlaceholderEmail } from './placeholder-email.js';
 import { configuredResetOrigin } from './public-origin.js';
 
@@ -101,7 +102,10 @@ export class PasswordResetPolicy {
     { count: number; expires: number }
   >();
   private readonly resetWrites = new AsyncLocalStorage<string>();
-  private readonly requestAddress = new AsyncLocalStorage<string | undefined>();
+  private readonly request = new AsyncLocalStorage<{
+    readonly clientAddress?: string;
+    readonly locale?: string;
+  }>();
 
   public constructor(
     config: PasswordResetConfig,
@@ -171,10 +175,15 @@ export class PasswordResetPolicy {
     this.sender = this.available
       ? (custom ??
         (async (data, request) => {
-          const message = (config.template ?? defaultPasswordResetEmail)(
-            data,
-            options.appName ?? 'NocoBase',
-          );
+          const appName = options.appName ?? 'NocoBase';
+          const message = config.template
+            ? config.template(data, appName)
+            : await accountEmail(
+                'passwordResetEmail',
+                data,
+                appName,
+                this.requestLocale(),
+              );
           const sendOptions = { signal: request?.signal };
           const result = await selected!.send(message, sendOptions);
           if (result.status !== 'accepted')
@@ -463,12 +472,20 @@ export class PasswordResetPolicy {
       throw new AggregateError(failures, 'Password reset shutdown failed.');
   }
 
-  public runRequest<T>(address: string | undefined, handler: () => T): T {
-    return this.requestAddress.run(address, handler);
+  public runRequest<T>(
+    request: { readonly clientAddress?: string; readonly locale?: string },
+    handler: () => T,
+  ): T {
+    return this.request.run(request, handler);
+  }
+
+  /** The language of the request being served, for the emails it causes. */
+  public requestLocale(): string | undefined {
+    return this.request.getStore()?.locale;
   }
 
   private clientAddress(request: Request | undefined): string | null {
-    const peer = this.requestAddress.getStore();
+    const peer = this.request.getStore()?.clientAddress;
     return resolveClientAddress(request?.headers, peer, this.options);
   }
 
@@ -527,28 +544,4 @@ function requestWithSignal(request: Request, signal: AbortSignal): Request {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
-}
-
-export function defaultPasswordResetEmail(
-  data: ResetData,
-  appName: string,
-): EmailMessage {
-  const escape = (value: string): string =>
-    value.replace(
-      /[&<>"']/gu,
-      (char) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[char]!,
-    );
-  return {
-    to: data.user.email,
-    subject: `${appName} — Reset your password / 重置密码`,
-    text: `Reset your ${appName} password using this link:\n${data.url}\n\n请通过此链接重置密码。若非本人申请，请忽略此邮件。\nIf you did not request this, ignore this email.`,
-    html: `<p>Reset your ${escape(appName)} password / 重置密码</p><p><a href="${escape(data.url)}">Reset password / 重置密码</a></p><p>If you did not request this, ignore this email. 若非本人申请，请忽略此邮件。</p>`,
-  };
 }

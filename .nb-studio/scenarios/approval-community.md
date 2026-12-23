@@ -48,7 +48,7 @@ function: Community approval management
   {
     "key": "approvals.community-fields-overview",
     "title": "An administrator reviews the form fields of a version",
-    "expected": "The Form fields tab lists every field of the version as the Pro designer does, under its package title with its type, how the form shows it and whether it is required, nested fields under their field; a choice field lists its options under its name in the reader's language, such as Annual leave, Personal leave and Sick leave for the leave request's Leave type. The tab headings and texts are in the reader's language in each of the ten languages. Nothing on the tab adds, edits, imports or deletes a field."
+    "expected": "The Form fields tab lists every field of the version as the Pro designer does, under its package title with its type, how the form shows it and whether it is required, nested fields under their field; a choice field lists its options under its name in the reader's language, such as Annual leave, Personal leave and Sick leave for the leave request's Leave type. The tab headings and texts are in the reader's language in each of the twelve languages. Nothing on the tab adds, edits, imports or deletes a field."
   },
   {
     "key": "approvals.community-start-form",

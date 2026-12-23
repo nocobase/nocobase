@@ -69,7 +69,7 @@ export function PermissionOverview({
   readonly roleTitle: (key: string) => string;
   readonly onPick: (resource: string, action: string) => void;
 }): ReactElement {
-  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const labels = usePermissionEditorLabels();
   const { workspace, tabs } = context;
   const decisions = decided.data;
@@ -160,18 +160,24 @@ export function PermissionOverview({
     [tabs, decisions, credential, context, roleTitle, onPick],
   );
   // The editor's words for a role, said of whoever is checked.
-  const checkLabels = useMemo(
-    () => ({
+  const checkLabels = useMemo(() => {
+    const format = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
+    const list = (items: readonly string[]): string => format.format(items);
+    return {
       ...labels,
       readOnly: t('settings.permissionCheck.overviewHint'),
       objectsHint: t('settings.permissionCheck.editor.objectsHint'),
       missingPage: (pages: readonly string[]) =>
         t('settings.permissionCheck.editor.missingPage', {
-          pages: pages.map((page) => `“${page}”`).join(', '),
+          pages: list(
+            pages.map((text) =>
+              t('settings.permissionEditor.quoted', { text }),
+            ),
+          ),
         }),
       settingsVisible: (pages: readonly string[]) =>
         t('settings.permissionCheck.editor.settingsVisible', {
-          pages: pages.join(', '),
+          pages: list(pages),
         }),
       settingsNoneVisible: t(
         'settings.permissionCheck.editor.settingsNoneVisible',
@@ -180,9 +186,8 @@ export function PermissionOverview({
       pageClosed: t('settings.permissionCheck.editor.pageClosed'),
       pageNotOpen: t('settings.permissionCheck.editor.pageNotOpen'),
       pageMissingView: t('settings.permissionCheck.editor.pageMissingView'),
-    }),
-    [labels, t],
-  );
+    };
+  }, [labels, t, i18n.language]);
   const issues = useMemo(
     () => (credential ? [] : consistencyIssues(workspace, value)),
     [credential, workspace, value],
@@ -496,7 +501,7 @@ function ConsistencyList({
   readonly issues: readonly ConsistencyIssue[];
   readonly onPick: (resource: string, action: string) => void;
 }): ReactElement {
-  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   return (
     <section
       className='flex flex-col gap-2 rounded-lg border px-4 py-3'
@@ -551,7 +556,9 @@ function ConsistencyList({
                       })
                     : t('settings.permissionCheck.consistency.unreachable', {
                         object: issue.object,
-                        pages: issue.pages.join(', '),
+                        pages: new Intl.ListFormat(i18n.language, {
+                          type: 'conjunction',
+                        }).format(issue.pages),
                       })}
                 </span>
               </span>

@@ -65,7 +65,7 @@ const ptBR: SchedulerResource = {
     },
     search: 'Pesquisar por nome, scope ou job',
     columns: {
-      task: 'Tarefa e responsável',
+      task: 'Tarefa e escopo',
       rule: 'Regra',
       next: 'Próxima execução',
       last: 'Última execução',
@@ -211,7 +211,18 @@ const ptBR: SchedulerResource = {
     timed_out: 'Tempo esgotado',
     triggered: 'Disparada (registro antigo)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED:
+      'Você não tem permissão para ver os agendamentos.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Você não tem permissão para gerenciar os agendamentos.',
+    SCHEDULE_NOT_FOUND: 'A tarefa não foi encontrada.',
+    OCCURRENCE_NOT_FOUND: 'A execução não foi encontrada.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'A configuração deste aplicativo não pode ser alterada enquanto ele está em execução.',
+  },
   reason: {
+    paused: 'Ignorada: a tarefa estava pausada',
     overlap: 'Pulada: a execução anterior ainda estava em andamento',
     'lease-expired':
       'Interrompida: a instância parou de responder e outra assumiu',
@@ -336,19 +347,23 @@ const ptBR: SchedulerResource = {
     },
   },
   every: {
-    milliseconds_one: 'A cada milissegundo',
+    milliseconds_one: 'A cada {{count}} milissegundo',
     milliseconds_other: 'A cada {{count}} milissegundos',
     milliseconds_many: 'A cada {{count}} milissegundos',
     seconds_one: 'A cada segundo',
+    seconds_zero: 'A cada {{count}} segundos',
     seconds_other: 'A cada {{count}} segundos',
     seconds_many: 'A cada {{count}} segundos',
     minutes_one: 'A cada minuto',
+    minutes_zero: 'A cada {{count}} minutos',
     minutes_other: 'A cada {{count}} minutos',
     minutes_many: 'A cada {{count}} minutos',
     hours_one: 'A cada hora',
+    hours_zero: 'A cada {{count}} horas',
     hours_other: 'A cada {{count}} horas',
     hours_many: 'A cada {{count}} horas',
     days_one: 'Todos os dias',
+    days_zero: 'A cada {{count}} dias',
     days_other: 'A cada {{count}} dias',
     days_many: 'A cada {{count}} dias',
   },

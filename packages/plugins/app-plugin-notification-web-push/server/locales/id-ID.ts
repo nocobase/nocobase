@@ -1,7 +1,7 @@
 import type { WebPushServerResource } from './en-US.js';
 
 const idID: WebPushServerResource = {
-  testNotification: 'Notifikasi uji coba',
+  testNotification: 'Notifikasi uji',
   'issues.runtimeLink': 'Pengaturan runtime › Push browser',
   'issues.unconfigured':
     'Kunci privat VAPID belum diatur, jadi tidak ada push yang dikirim. Buat di {{link}}, atau atur WEB_PUSH_PRIVATE_KEY lalu mulai ulang.',

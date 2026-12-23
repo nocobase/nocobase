@@ -376,7 +376,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Mapeie clientId e clientSecret em env a partir das variáveis de ambiente {{prefix}}_CLIENT_ID e {{prefix}}_CLIENT_SECRET; nunca os escreva no código.',
     firstSignIn: {
       create:
-        'Primeiro login: crie uma conta automaticamente, com as mesmas funções do autocadastro (signUp: create).',
+        'Primeiro login: crie uma conta automaticamente, com os mesmos papéis do autocadastro (signUp: create).',
       existing:
         'Primeiro login: somente contas existentes (signUp: existing). As pessoas são convidadas primeiro em Usuários e vinculam {{name}} em Conta e segurança antes de entrar com ele.',
     },
@@ -457,7 +457,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     firstSignIn: '2. Primeiro login',
     create: 'Criar uma conta automaticamente',
     createHint:
-      'O primeiro login com {{name}} cria um novo usuário, com as mesmas funções do autocadastro.',
+      'O primeiro login com {{name}} cria um novo usuário, com os mesmos papéis do autocadastro.',
     existing: 'Somente contas existentes',
     existingHint:
       'Convide as pessoas primeiro em Usuários; elas vinculam {{name}} em Conta e segurança antes de entrar com ele.',

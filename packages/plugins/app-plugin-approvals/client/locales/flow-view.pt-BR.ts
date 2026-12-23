@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Diagrama do fluxo',
     zoom: 'Zoom',
@@ -12,7 +14,7 @@ const flowView: (typeof admin)['flowView'] = {
     initiators: 'Quem pode iniciar:',
     ccTo: 'Enviado para',
     approvers: 'Aprovadores',
-    handlers: 'Responsáveis',
+    handlers: 'Pessoas designadas',
     end: 'Fim',
     emptyBranch: 'Nada a fazer neste ramo',
     priority: 'Prioridade {{n}}',
@@ -31,13 +33,16 @@ const flowView: (typeof admin)['flowView'] = {
     missing: 'Ninguém ainda',
     roleEmpty: 'O papel não tem membros',
     rolesCount_one: '{{count}} papel',
+    rolesCount_many: '{{count}} papéis',
     rolesCount_other: '{{count}} papéis',
     usersCount_one: '{{count}} usuário',
+    usersCount_many: '{{count}} usuários',
     usersCount_other: '{{count}} usuários',
     role: 'Papel “{{role}}”',
     specific: 'Escolhidos: {{names}}',
     applicant: 'Solicitante',
     andMore_one: '{{names}} e mais {{count}}',
+    andMore_many: '{{names}} e mais {{count}}',
     andMore_other: '{{names}} e mais {{count}}',
     separator: ', ',
   },
@@ -54,6 +59,7 @@ const flowView: (typeof admin)['flowView'] = {
     branches: 'Ramos',
     condition: 'Condição',
     steps_one: '{{count}} etapa',
+    steps_many: '{{count}} etapas',
     steps_other: '{{count}} etapas',
     noSteps: 'Sem etapas',
   },
@@ -63,7 +69,7 @@ const flowView: (typeof admin)['flowView'] = {
   notifications: {
     title: 'Notificações',
     description:
-      'Quem é avisado do quê e por quais canais, quando o aplicativo os tem configurados.',
+      'Quem é avisado do quê e por quais canais, quando a aplicação os tem configurados.',
     event: 'Evento',
     recipients: 'Destinatários',
     channels: 'Canais',
@@ -77,7 +83,7 @@ const flowView: (typeof admin)['flowView'] = {
       returned: 'Devolvida',
     },
     eventRecipients: {
-      todo: 'Os responsáveis da etapa',
+      todo: 'As pessoas designadas na etapa',
       cc: 'As pessoas em cópia',
       approved: 'O solicitante',
       rejected: 'O solicitante',

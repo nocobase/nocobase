@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Sharing rules",
-      "zh-CN": "共享规则"
+      "zh-CN": "共享规则",
+      "zh-TW": "共用規則",
+      "ja-JP": "共有ルール",
+      "ko-KR": "공유 규칙",
+      "ru-RU": "Правила общего доступа",
+      "de-DE": "Freigaberegeln",
+      "es-ES": "Reglas de uso compartido",
+      "fr-FR": "Règles de partage",
+      "pt-BR": "Regras de compartilhamento",
+      "id-ID": "Aturan berbagi",
+      "vi-VN": "Quy tắc chia sẻ"
     },
     "description": {
       "en-US": "Share records with other members",
-      "zh-CN": "把记录共享给其他成员"
+      "zh-CN": "把记录共享给其他成员",
+      "zh-TW": "將記錄共用給其他成員",
+      "ja-JP": "レコードをほかのメンバーと共有",
+      "ko-KR": "다른 구성원과 레코드 공유",
+      "ru-RU": "Предоставление другим участникам доступа к записям",
+      "de-DE": "Datensätze für andere Mitglieder freigeben",
+      "es-ES": "Comparte registros con otros miembros",
+      "fr-FR": "Partager des enregistrements avec d’autres membres",
+      "pt-BR": "Compartilhe registros com outros membros",
+      "id-ID": "Bagikan data dengan anggota lain",
+      "vi-VN": "Chia sẻ bản ghi với thành viên khác"
     },
     "ejectable": {
       "client": {

@@ -97,6 +97,7 @@ const deDE: TableViewsResource = {
       },
       pageSize: 'Zeilen pro Seite',
       reset: 'Standard wiederherstellen',
+      close: 'Schließen',
       cancel: 'Abbrechen',
       setEveryoneDefault: 'Als Standard für alle festlegen',
       publishTitle: 'Diese Einstellungen als Standard für alle festlegen?',

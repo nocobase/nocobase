@@ -233,7 +233,11 @@ const failed = {
     recipientKey: 'alice@example.com',
     attemptCount: 3,
     status: 'failed',
-    lastError: { message: 'Mailbox unavailable' },
+    lastError: {
+      message: 'A sentence only the server words',
+      code: 'EENVELOPE',
+      category: 'recipient',
+    },
     createdAt: '2026-11-20T08:00:00.000Z',
     updatedAt: '2026-11-20T08:05:00.000Z',
   },
@@ -318,7 +322,7 @@ describe('delivery retry', () => {
     await renderDeliveries(['read'], calls);
     const drawer = await screen.findByRole('dialog');
     expect(
-      await within(drawer).findByText('Mailbox unavailable'),
+      await within(drawer).findByText('Recipient was rejected'),
     ).toBeVisible();
     await waitFor(() =>
       expect(
@@ -753,7 +757,7 @@ describe('notification settings page', () => {
 
     // Following the banner dismisses it: not on the log, nor back on the channels.
     fireEvent.click(screen.getByRole('button', { name: show }));
-    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(await screen.findByText('Recipient was rejected')).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -1611,6 +1615,7 @@ describe('notification settings page', () => {
                       input: 'number',
                       min: 1,
                       max: 20,
+                      unit: 'attempts',
                       value: 1,
                       source: 'default',
                       editable: true,
@@ -1673,6 +1678,8 @@ describe('notification settings page', () => {
     );
     const attempts = await screen.findByLabelText('Attempts per delivery');
     expect(screen.getByLabelText('Time between attempts')).toHaveValue('5');
+    // The unit agrees with the number typed before it.
+    expect(attempts.parentElement).toHaveTextContent(/attempt$/u);
     expect(screen.getByLabelText('Contact')).toBeDisabled();
     expect(
       screen.getByText('Set by the environment variable WEB_PUSH_CONTACT'),
@@ -1692,6 +1699,7 @@ describe('notification settings page', () => {
     );
     expect(saved).toBeUndefined();
     fireEvent.change(attempts, { target: { value: '30' } });
+    expect(attempts.parentElement).toHaveTextContent(/attempts$/u);
     expect(screen.getByText('Unsaved changes')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(

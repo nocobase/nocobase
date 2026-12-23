@@ -33,7 +33,7 @@ const viVN: LocaleResource<typeof enUS> = {
     ACCOUNT_DISABLED:
       'Tài khoản này bị vô hiệu hóa. Liên hệ với quản trị viên của bạn.',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'Tài khoản dịch vụ không thể đăng nhập; nó chỉ hoạt động thông qua các phím API.',
+      'Tài khoản dịch vụ không thể đăng nhập; tài khoản này chỉ hoạt động qua khóa API.',
     invalidOriginWithAddress:
       'Nguồn gốc này không đáng tin cậy. Đặt app.publicOrigin trong config.yml thành {{origin}}, khởi động lại ứng dụng và thử lại.',
     INVALID_ORIGIN:
@@ -377,7 +377,7 @@ const viVN: LocaleResource<typeof enUS> = {
     checkProvider:
       'Kiểm tra trang đăng nhập hiển thị “Đăng nhập bằng {{name}}” và Tài khoản và bảo mật có thể liên kết và hủy liên kết {{name}}. Cả hai tự hiển thị nên không cần sửa client/plugins.ts; chỉ trang đăng nhập chưa gọi useAuthenticatorSignInButtons() mới cần thêm vào.',
     testsProvider:
-      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test and build. Không cần di chuyển cơ sở dữ liệu.',
+      'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test và build. Không cần migration cơ sở dữ liệu.',
     configIntro: 'Cấu hình để bắt đầu:',
     config: {
       merge: 'gộp vào defineAuthConfig() hiện có và giữ nguyên các mục đã có',
@@ -403,7 +403,7 @@ const viVN: LocaleResource<typeof enUS> = {
       signIn:
         'Trên trang đăng nhập, khi đăng nhập trả về twoFactorRedirect, hãy yêu cầu mã và hoàn tất bằng twoFactor.verifyTotp, hoặc twoFactor.verifyBackupCode với mã dự phòng.',
       tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test and build.',
+        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test và build.',
     },
     passkey: {
       intro:
@@ -416,7 +416,7 @@ const viVN: LocaleResource<typeof enUS> = {
       signIn:
         'Thêm “Đăng nhập bằng khóa truy cập” vào trang đăng nhập (signIn.passkey).',
       tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Khóa truy cập và trang đăng nhập hiển thị nút khóa truy cập. Thêm một bài kiểm thử migration và chạy lint, typecheck, test and build.',
+        'Xác nhận Tài khoản và bảo mật hiển thị mục Khóa truy cập và trang đăng nhập hiển thị nút khóa truy cập. Thêm một bài kiểm thử migration và chạy lint, typecheck, test và build.',
     },
     doneMethod:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và cần lưu ý gì khi triển khai.',

@@ -72,9 +72,9 @@ const frFR: ConfigClientResource = {
       watermarkNone: 'Vide : aucun filigrane',
       watermarkHide: 'Masquer le filigrane',
       fallbacks: {
-        dark: 'Non défini : utilise le logo clair',
-        mark: 'Non défini : utilise le logo clair',
-        markDark: 'Non défini : utilise l’emblème clair',
+        dark: 'Logo du mode clair',
+        mark: 'Logo du mode clair',
+        markDark: 'Symbole du mode clair',
       },
       image: {
         upload: 'Importer',

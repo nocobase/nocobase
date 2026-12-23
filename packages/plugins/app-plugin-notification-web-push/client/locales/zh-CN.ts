@@ -62,7 +62,7 @@ const messages = {
   'push.status.unavailableDetail': '管理员尚未配置推送',
   'push.status.denied': '此浏览器已阻止通知',
   'push.status.unsupported': '此浏览器无法接收推送',
-  'push.status.otherDevices': '其他设备仍可接收',
+  'push.status.otherDevices': '不影响其他已开启推送的设备',
   'push.status.active': '{{n}} 台设备已开启',
   'push.status.none': '还没有开启的设备',
   'push.status.thisDevice': '包括这台设备',

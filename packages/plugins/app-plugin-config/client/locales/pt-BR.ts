@@ -71,9 +71,9 @@ const ptBR: ConfigClientResource = {
       watermarkNone: 'Vazio: sem marca d’água',
       watermarkHide: 'Ocultar a marca d’água',
       fallbacks: {
-        dark: 'Não definido: usa o logotipo claro',
-        mark: 'Não definido: usa o logotipo claro',
-        markDark: 'Não definido: usa a marca clara',
+        dark: 'Logo do modo claro',
+        mark: 'Logo do modo claro',
+        markDark: 'Símbolo do modo claro',
       },
       image: {
         upload: 'Enviar',

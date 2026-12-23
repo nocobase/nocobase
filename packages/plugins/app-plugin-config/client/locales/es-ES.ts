@@ -64,13 +64,13 @@ const esES: ConfigClientResource = {
       hintNoUploads:
         'Escriba una ruta que empiece por / dentro de public/ o un enlace https://. Para subir imágenes se necesita un disco de almacenamiento predeterminado.',
       darkPreview: 'Vista oscura',
-      watermarkBuiltin: 'Predeterminada: NocoBase',
+      watermarkBuiltin: 'Por defecto: NocoBase',
       watermarkNone: 'Vacío: sin marca de agua',
       watermarkHide: 'Ocultar la marca de agua',
       fallbacks: {
-        dark: 'Sin definir: usa el logotipo claro',
-        mark: 'Sin definir: usa el logotipo claro',
-        markDark: 'Sin definir: usa la marca clara',
+        dark: 'Logotipo del modo claro',
+        mark: 'Logotipo del modo claro',
+        markDark: 'Símbolo del modo claro',
       },
       image: {
         upload: 'Subir',

@@ -71,6 +71,12 @@ const resource: DemoModeResource = {
       failed: 'Der letzte Lauf wurde nicht abgeschlossen',
       unavailable: 'Keine Demo-Daten',
       unavailableHelp: 'Diese Anwendung registriert keinen Demo-Datensatz.',
+      failures: {
+        DEMO_DATA_INTERRUPTED:
+          'Der Vorgang wurde unterbrochen. Führen Sie ihn erneut aus.',
+        DEMO_DATA_CLEAR_FAILED:
+          'Die Demodaten wurden nicht vollständig gelöscht. Versuchen Sie es erneut, um den Vorgang abzuschließen.',
+      },
     },
     visitors: {
       unavailable: 'Derzeit sind keine Konten verfügbar.',

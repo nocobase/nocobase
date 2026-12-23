@@ -311,7 +311,7 @@ const idID: LocaleResource<typeof enUS> = {
     previewing: 'Membuat pratinjau…',
     previewResult: 'Hasil pratinjau',
     previewRefused:
-      'Sebuah pilihan tidak dapat diselesaikan. Perbaiki pilihan yang ditandai lalu pratinjau lagi.',
+      'Ada pilihan yang tidak dapat diproses. Perbaiki pilihan yang ditandai, lalu pratinjau lagi.',
     resolvedCount_one: '{{count}} pengguna',
     resolvedCount_other: '{{count}} pengguna',
     andMore_one: 'dan {{count}} lainnya',

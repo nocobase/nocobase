@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Notification channels",
-      "zh-CN": "通知渠道"
+      "zh-CN": "通知渠道",
+      "zh-TW": "通知管道",
+      "ja-JP": "通知チャネル",
+      "ko-KR": "알림 채널",
+      "ru-RU": "Каналы уведомлений",
+      "de-DE": "Benachrichtigungskanäle",
+      "es-ES": "Canales de notificación",
+      "fr-FR": "Canaux de notification",
+      "pt-BR": "Canais de notificação",
+      "id-ID": "Saluran notifikasi",
+      "vi-VN": "Kênh thông báo"
     },
     "description": {
       "en-US": "Email, IM and other delivery channels",
-      "zh-CN": "邮件、IM 等发送渠道"
+      "zh-CN": "邮件、IM 等发送渠道",
+      "zh-TW": "電子郵件、即時通訊等傳送管道",
+      "ja-JP": "メール、チャットなどの配信チャネル",
+      "ko-KR": "이메일, 메신저 등 발송 채널",
+      "ru-RU": "Почта, мессенджеры и другие каналы доставки",
+      "de-DE": "E-Mail, Messenger und weitere Zustellkanäle",
+      "es-ES": "Correo, mensajería y otros canales de envío",
+      "fr-FR": "E-mail, messagerie et autres canaux d’envoi",
+      "pt-BR": "E-mail, mensageiros e outros canais de envio",
+      "id-ID": "Email, pesan instan, dan saluran pengiriman lainnya",
+      "vi-VN": "Email, tin nhắn tức thời và các kênh gửi khác"
     }
   },
   "sideEffects": false,

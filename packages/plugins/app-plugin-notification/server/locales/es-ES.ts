@@ -3,45 +3,45 @@ import type { NotificationServerResource } from './en-US.js';
 const esES: NotificationServerResource = {
   errors: {
     invalidTemplate: 'Plantilla no válida o variable desconocida.',
-    templateChanged: 'La plantilla ha cambiado. Vuelve a cargarla.',
+    templateChanged: 'La plantilla ha cambiado. Recárgala antes de guardar.',
     logNotFound: 'No se encontró el registro de notificación.',
     kindNotFound: 'No se encontró la plantilla de notificación.',
     channelNotFound:
-      'No hay ningún canal de notificación habilitado llamado "{{name}}".',
+      'No hay ningún canal de notificación activado llamado «{{name}}».',
     channelTestUnsupported:
-      'El canal "{{name}}" no puede enviar un mensaje de prueba.',
+      'El canal «{{name}}» no puede enviar un mensaje de prueba.',
     channelNoRecipient:
-      'El canal "{{name}}" no tiene una dirección ni un dispositivo tuyo.',
-    deliveryNotFound: 'No se encontró la entrega.',
+      'El canal «{{name}}» no tiene una dirección ni un dispositivo tuyo.',
+    deliveryNotFound: 'No se encontró el envío.',
     deliveryNotRetryable:
-      'Esta entrega no se puede reintentar: solo se puede reintentar una entrega fallida cuyo canal no haya cambiado.',
+      'Este envío no se puede reintentar: solo se puede reintentar un envío fallido cuyo canal no haya cambiado.',
     retryReasonRequired: 'Indica el motivo del reintento.',
     preferenceUnknown: 'Esta notificación no tiene ese canal.',
     preferenceRequired:
       'Esta notificación siempre se envía por este canal; no se puede desactivar.',
     channelUnavailable:
-      'El canal "{{name}}" está desactivado o no pudo iniciarse. Revise su configuración y el registro del servidor.',
+      'El canal «{{name}}» está desactivado o no pudo iniciarse. Revisa su configuración y el registro del servidor.',
     deliveryChannelUnavailable:
-      'El canal de esta entrega está desactivado o no pudo iniciarse, así que ahora no se puede reintentar.',
+      'El canal de este envío está desactivado o no pudo iniciarse, así que ahora no se puede reintentar.',
     rateLimited:
       'Demasiadas solicitudes. Inténtalo de nuevo en {{retryAfterSeconds}} segundos.',
     settingsReadOnly:
       'La configuración de esta aplicación no se puede cambiar aquí.',
-    settingInvalid: '"{{field}}" no es un valor válido.',
-    settingRequired: 'Rellene "{{field}}".',
+    settingInvalid: '«{{field}}» no es un valor válido.',
+    settingRequired: 'Rellena «{{field}}».',
     channelEntryTaken:
-      'Ya existe un servicio de envío llamado "{{name}}". Elija otro nombre.',
+      'Ya existe un servicio de envío llamado «{{name}}». Elige otro nombre.',
     channelEntryInUse:
-      '"{{entry}}" lo sigue usando {{users}}, así que no se puede eliminar el canal. Cámbielos primero a otro servicio de envío.',
-    channelNameTaken: 'Ya existe un canal llamado "{{name}}".',
+      '«{{entry}}» sigue en uso por: {{users}}. Por eso no se puede eliminar el canal. Cambia primero su configuración a otro servicio de envío.',
+    channelNameTaken: 'Ya existe un canal llamado «{{name}}».',
     channelNotDeletable:
-      'El canal "{{name}}" procede de config.yml o del código de la aplicación, así que solo se puede desactivar.',
+      'El canal «{{name}}» procede de config.yml o del código de la aplicación, así que solo se puede desactivar.',
     settingsChanged:
-      'La configuración cambió desde que la abrió. Se cargaron los valores más recientes; revíselos y guarde de nuevo.',
+      'La configuración ha cambiado desde que la abriste. Se cargaron los valores más recientes; revísalos y vuelve a guardar.',
     settingsStoreDisabled:
-      'Guardar la configuración aquí está desactivado para esta aplicación.',
+      'En esta aplicación no se puede guardar la configuración desde aquí.',
     settingsSecretsUnavailable:
-      'Este valor no se puede guardar aquí porque la aplicación aún no puede almacenar secretos. Defínalo en config.yml o en una variable de entorno.',
+      'Este valor no se puede guardar aquí porque la aplicación aún no puede almacenar secretos. Defínelo en config.yml o en una variable de entorno.',
     settingsLocked:
       'Este valor lo define config.yml o una variable de entorno, así que no se puede cambiar aquí.',
     settingsRejected: 'No se pudo guardar la configuración.',
@@ -51,42 +51,42 @@ const esES: NotificationServerResource = {
   },
   test: {
     title: 'Notificación de prueba',
-    body: 'Esto es una prueba desde Configuración › Notificaciones para el canal "{{channel}}".',
+    body: 'Esta es una notificación de prueba desde Configuración del sistema › Notificaciones para el canal «{{channel}}».',
   },
   authorization: {
     section: 'Mensajes',
     title: 'Notificaciones',
     read: 'Ver',
-    manage: 'Administrar',
+    manage: 'Gestionar',
     configure: 'Configurar',
   },
   channelIssues: {
     unknownType:
-      'Ningún plugin instalado proporciona este tipo de canal. Instale el plugin que lo proporciona o corrija el tipo.',
+      'Ningún plugin instalado proporciona este tipo de canal. Instala el plugin que lo proporciona o corrige el tipo.',
     startFailed:
-      'El canal no pudo iniciarse con su configuración. Revise sus ajustes y el registro del servidor.',
+      'El canal no pudo iniciarse con su configuración. Revisa sus ajustes y el registro del servidor.',
     restartToStart:
-      'Guardado. El canal se inicia cuando se reinicie la aplicación.',
+      'Guardado. El canal se iniciará cuando se reinicie la aplicación.',
     restartToApply:
-      'Los cambios guardados se aplican cuando se reinicie la aplicación.',
+      'Los cambios guardados se aplicarán cuando se reinicie la aplicación.',
     restartToRemove:
-      'Eliminado. El canal desaparece cuando se reinicie la aplicación.',
+      'Eliminado. El canal desaparecerá cuando se reinicie la aplicación.',
   },
   settings: {
     usedByChannel: 'Canal de notificación {{name}}',
     runtime: {
       groups: {
-        delivery: 'Entrega',
+        delivery: 'Envío',
         rateLimits: 'Límites de frecuencia',
       },
-      maxAttempts: 'Intentos por entrega',
+      maxAttempts: 'Intentos por envío',
       attemptsUnit: 'intentos',
       retryInterval: 'Tiempo entre intentos',
       secondsUnit: 'segundos',
       jobs: 'Cola de trabajos',
       rateLimits: {
         channelTest: 'Pruebas de canal',
-        deliveryRetry: 'Reintentos de entrega',
+        deliveryRetry: 'Reintentos de envío',
         kindPreview: 'Vistas previas de plantillas',
         preferencesUpdate: 'Cambios de preferencias',
       },

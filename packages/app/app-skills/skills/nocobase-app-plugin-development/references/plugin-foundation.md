@@ -31,7 +31,7 @@ An App owns its page composition, business models, call sites, and permission co
 
 ## Product plugin manifests in the source repository
 
-For each product package directly under `packages/plugins/`, provide nonblank `en-US` and `zh-CN` strings in both `nocobase.title` and `nocobase.description`. Set `nocobase.pluginPolicy` in the same package manifest and align the Default template with that policy in the same change.
+For each product package directly under `packages/plugins/`, provide `nocobase.title` and `nocobase.description` in all twelve [supported languages](i18n.md#ship-all-twelve-supported-languages); `pnpm i18n:check --strict` enforces it. Set `nocobase.pluginPolicy` in the same package manifest and align the Default template with that policy in the same change.
 
 | Policy | Default template dependency | Default registration |
 | --- | --- | --- |
@@ -202,7 +202,7 @@ Treat changed public names, paths, inputs, outputs, options, and permissions as 
 
 ## Name and description for people
 
-An application's System settings › System › Plugins page lists each plugin by the name and one-line description its `package.json` declares under `nocobase`, next to `appConfig`, `cli` and `skills`. `title` and `description` are either one string or one string per locale; `docs` is an optional documentation link in the same form. Without a `title` the page shows the short package name, and it never shows the package's own `description`, which is written for developers. Write the description as what a user gets, in a few words, and give at least `en-US` and `zh-CN`:
+An application's System settings › System › Plugins page lists each plugin by the name and one-line description its `package.json` declares under `nocobase`, next to `appConfig`, `cli` and `skills`. `title` and `description` are either one string or one string per locale; `docs` is an optional documentation link in the same form. Without a `title` the page shows the short package name, and it never shows the package's own `description`, which is written for developers. Write the description as what a user gets, in a few words, and give one string for each of the [supported languages](i18n.md#ship-all-twelve-supported-languages); a language left out shows another one's text. Two of them, as an example:
 
 ```json
 {
