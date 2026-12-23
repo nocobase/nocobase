@@ -78,6 +78,28 @@ function: Agent skills
     "title": "An agent restores an earlier skill version for the person it works for",
     "expected": "The earlier content becomes the skill's current content as a new version, and the version it replaced stays in the history, when both the agent and the person may edit that skill. An agent that was not given managing or editing skills is refused and the current version stays, even for a skill its person created.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.shipped-update",
+    "title": "An application upgrade updates an unchanged app-provided skill",
+    "expected": "After the upgraded application starts, the skill tagged App-provided shows the new content as its current version, and its history says Updated with the application's name and version."
+  },
+  {
+    "key": "agent-skills.shipped-keep-changes",
+    "title": "An administrator's changes to app-provided skills survive an application upgrade",
+    "expected": "After the upgrade, an edited skill keeps its content and shows New version available, a renamed one keeps its name, and a deleted one is still missing from the Skills list."
+  },
+  {
+    "key": "agent-skills.shipped-take",
+    "title": "An administrator takes the application's newer version of a skill they changed",
+    "expected": "After comparing the two versions and choosing Update, the application's content is the current version, New version available is gone, and the changed version stays in the history.",
+    "permission": true
+  },
+  {
+    "key": "agent-skills.shipped-dismiss",
+    "title": "An administrator keeps their own version of an app-provided skill",
+    "expected": "After Keep my version, the skill's content is unchanged and New version available disappears, until a later application release changes the skill again.",
+    "permission": true
   }
 ]
 ```
