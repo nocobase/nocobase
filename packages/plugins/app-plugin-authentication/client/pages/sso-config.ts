@@ -1,47 +1,63 @@
+import { customTypeSource, type CustomPlatform } from './sso-custom-types.js';
+
 /** The comments the configuration explains itself with, in the reader's language; code stays as it is. */
 export interface SsoConfigComments {
-  readonly noImplicitLinking: string;
-  readonly chooseOne: string;
+  readonly merge: string;
   readonly discovery: string;
-  readonly plainOauth: string;
-  readonly accountSubject: string;
-  readonly profileOnly: string;
-  readonly noClientPlugin: string;
+  readonly endpoints: string;
+  readonly placeholderEmail: string;
+  readonly authCode: string;
+  readonly corpToken: string;
 }
 
 /** The English comments, under `prompt.config` in the locales. */
 export const SSO_CONFIG_COMMENTS: SsoConfigComments = {
-  noImplicitLinking: 'never link a sign-in to an existing user by email',
-  chooseOne: 'Use one of the two.',
-  discovery:
-    'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
-  plainOauth:
-    "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
-  accountSubject:
-    'Only when the provider names its stable account id differently, such as user_id:',
-  profileOnly: 'Profile data only: the account id never comes from here.',
-  noClientPlugin:
-    'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+  merge:
+    'merge into the existing defineAuthConfig() and keep the entries already there',
+  discovery: 'A. The provider publishes OIDC discovery.',
+  endpoints:
+    'B. Plain OAuth 2.0: use this entry instead. The user info has to return sub or id, and email.',
+  placeholderEmail:
+    'Better Auth requires an email address; one ending in .invalid never receives mail.',
+  authCode: 'DingTalk sends the code back as authCode; Better Auth reads code.',
+  corpToken:
+    'Never return the corporation’s access token: Better Auth would store it as this person’s own.',
 };
 
+/** The providers `type: social` takes, in the order of the server's `builtinAuthenticatorVariants`. */
+export const SOCIAL_PROVIDER_IDS: readonly string[] = [
+  'github',
+  'google',
+  'microsoft',
+  'apple',
+  'gitlab',
+  'discord',
+  'slack',
+  'wechat',
+  'line',
+];
+
+/**
+ * How the guide connects a provider under `auth.authenticators`. `social`: one `type: social` takes; `sso`: `type: oidc`
+ * with discovery; `oauth`: `type: oidc` with discovery or the endpoints of an OAuth 2.0 provider. Feishu, DingTalk and
+ * WeCom follow neither standard and get an authenticator type the application registers itself.
+ */
+export type SsoConfigType = 'sso' | 'social' | 'oauth' | CustomPlatform;
+
 export interface SsoConfigInput {
-  /**
-   * `sso`: an OIDC provider through `genericOAuth()`; `social`: one of Better Auth's built-in social providers;
-   * `oauth`: any other OAuth 2.0 provider, also through `genericOAuth()`, because `socialProviders` accepts only the
-   * built-in ids and refuses to start with another key.
-   */
-  readonly type: 'sso' | 'social' | 'oauth';
-  /** The provider id, such as `feishu` or `github`. */
+  readonly type: SsoConfigType;
+  /** The authenticator's name, which is also its provider id, such as `okta` or `github`. */
   readonly id: string;
+  /** What the sign-in page calls the provider. */
+  readonly name: string;
   readonly discoveryUrl?: string;
   /** `existing`: only people who already have an account, linked in Account and security, sign in with it. */
   readonly signUp: 'create' | 'existing';
 }
 
 /**
- * The callback URL to register with the identity provider. Better Auth 1.7 registers a `genericOAuth()` provider as
- * one more social provider, so both kinds return to `<auth base>/callback/<id>`, the `redirect_uri` its authorization
- * request sends.
+ * The callback URL to register with the identity provider. Better Auth registers every OAuth provider as a social
+ * provider, so all of them return to `<auth base>/callback/<id>`, the `redirect_uri` its authorization request sends.
  */
 export function ssoCallbackUrl(authBase: string, id: string): string {
   return `${authBase.replace(/\/+$/u, '')}/callback/${id}`;
@@ -52,85 +68,125 @@ export function variablePrefix(id: string): string {
   return `AUTH_${id.toUpperCase().replace(/[^A-Z0-9]+/gu, '_')}`;
 }
 
+/** What somebody types as an authenticator's name, held to what the server accepts (`AUTHENTICATOR_NAME_PATTERN`). */
+export function toAuthenticatorName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/gu, '')
+    .replace(/^[^a-z]+/u, '')
+    .slice(0, 32);
+}
+
+/** A text as a single-quoted literal of the generated code. */
+export function quoted(text: string): string {
+  return `'${text.replace(/['\\]/gu, '\\$&').replace(/\r/gu, '\\r').replace(/\n/gu, '\\n')}'`;
+}
+
+const DISCOVERY_PLACEHOLDER =
+  'https://<issuer>/.well-known/openid-configuration';
+
+/** The lines of one entry, without the closing of the objects around it. */
+function entry(
+  input: SsoConfigInput,
+  fields: readonly (readonly [name: string, value: string])[],
+): string[] {
+  const key = /^[a-z][a-z0-9]*$/u.test(input.id) ? input.id : `'${input.id}'`;
+  return [
+    `${key}: {`,
+    ...[...fields, ['signUp', input.signUp] as const].map(
+      ([name, value]) => `  ${name}: ${quoted(value)},`,
+    ),
+    '},',
+  ];
+}
+
+function fieldsOf(
+  input: SsoConfigInput,
+): readonly (readonly [string, string])[] {
+  switch (input.type) {
+    case 'social':
+      return [
+        ['type', 'social'],
+        ['provider', input.id],
+      ];
+    case 'sso':
+    case 'oauth':
+      return [
+        ['type', 'oidc'],
+        ['label', input.name],
+        ['discoveryUrl', input.discoveryUrl ?? DISCOVERY_PLACEHOLDER],
+      ];
+    case 'wecom':
+      return [
+        ['type', customTypeName(input.type)],
+        ['agentId', '<AgentId>'],
+      ];
+    default:
+      return [['type', customTypeName(input.type)]];
+  }
+}
+
+/** The authenticator type the application registers. Its own name, so a plugin can still provide `feishu`. */
+export function customTypeName(platform: CustomPlatform): string {
+  return `${platform}-oauth`;
+}
+
 /**
- * The configuration the single sign-on guide hands over. It keeps the guide's promises:
- * - accounts are matched by the provider's own identity, never merged into an existing user by email
- *   (`account.accountLinking.disableImplicitLinking`), while a person can still link the provider explicitly from
- *   Account and security;
- * - "existing accounts only" turns off every sign-up through the provider (`disableSignUp`), including one the browser
- *   asks for explicitly, which the social providers' `disableImplicitSignUp` would still allow.
+ * The code the single sign-on guide hands over: an entry of `auth.authenticators`, its credentials from environment
+ * variables, and for Feishu, DingTalk and WeCom the authenticator type behind it. Authenticators match accounts by the
+ * provider's identity and show their own button, so neither account linking nor the sign-in page is configured.
  */
 export function ssoConfig(
   input: SsoConfigInput,
   comments: SsoConfigComments = SSO_CONFIG_COMMENTS,
 ): string {
   const prefix = variablePrefix(input.id);
-  const existingOnly = input.signUp === 'existing';
-  const accountLinking = [
-    `// server/config/auth.ts → defaults: ${comments.noImplicitLinking}`,
-    'account: {',
-    '  accountLinking: { disableImplicitLinking: true },',
+  const indent = (lines: readonly string[]) =>
+    lines.map((line) => `    ${line}`);
+  const lines = [
+    `// server/config/auth.ts: ${comments.merge}`,
+    "import { envString } from '@nocobase/app-server/config';",
+    '',
+    'env: {',
+    `  ${prefix}_CLIENT_ID: envString('authenticators.${input.id}.clientId'),`,
+    `  ${prefix}_CLIENT_SECRET: envString('authenticators.${input.id}.clientSecret'),`,
+    '},',
+    'defaults: {',
+    '  authenticators: {',
+    ...(input.type === 'oauth' ? [`    // ${comments.discovery}`] : []),
+    ...indent(entry(input, fieldsOf(input))),
+    '  },',
     '},',
   ];
-  if (input.type === 'social')
-    return [
-      ...accountLinking,
+  if (input.type === 'oauth')
+    lines.push(
       '',
-      '// server/config/auth.ts → defaults',
-      'socialProviders: {',
-      `  '${input.id}': {`,
-      `    clientId: process.env.${prefix}_CLIENT_ID!,`,
-      `    clientSecret: process.env.${prefix}_CLIENT_SECRET!,`,
-      `    disableSignUp: ${existingOnly},`,
-      '  },',
-      '},',
-    ].join('\n');
-  if (input.type === 'oauth') {
-    const credentials = [
-      `  clientId: process.env.${prefix}_CLIENT_ID!,`,
-      `  clientSecret: process.env.${prefix}_CLIENT_SECRET!,`,
-      `  disableSignUp: ${existingOnly},`,
-    ];
-    return [
-      ...accountLinking,
+      `// ${comments.endpoints}`,
+      ...entry(input, [
+        ['type', 'oidc'],
+        ['label', input.name],
+        ['authorizationUrl', 'https://<provider>/oauth/authorize'],
+        ['tokenUrl', 'https://<provider>/oauth/token'],
+        ['userInfoUrl', 'https://<provider>/oauth/userinfo'],
+      ]),
+    );
+  if (
+    input.type === 'feishu' ||
+    input.type === 'dingtalk' ||
+    input.type === 'wecom'
+  )
+    lines.push(
       '',
-      `// server/config/auth.ts → plugins (import { genericOAuth } from 'better-auth/plugins'). ${comments.chooseOne}`,
-      '',
-      `// ${comments.discovery}`,
-      'genericOAuth({ config: [{',
-      `  providerId: '${input.id}',`,
-      "  discoveryUrl: 'https://<issuer>/.well-known/openid-configuration',",
-      ...credentials,
-      '}] })',
-      '',
-      `// ${comments.plainOauth}`,
-      'genericOAuth({ config: [{',
-      `  providerId: '${input.id}',`,
-      "  authorizationUrl: 'https://<provider>/oauth/authorize',",
-      "  tokenUrl: 'https://<provider>/oauth/token',",
-      "  userInfoUrl: 'https://<provider>/oauth/userinfo',",
-      `  // ${comments.accountSubject}`,
-      '  accountSubject: ({ profile }) => String(profile.user_id),',
-      `  // ${comments.profileOnly}`,
-      '  mapProfileToUser: (profile) => ({ email: profile.email, name: profile.name }),',
-      ...credentials,
-      '}] })',
-      '',
-      `// ${comments.noClientPlugin}`,
-    ].join('\n');
-  }
-  return [
-    ...accountLinking,
-    '',
-    "// server/config/auth.ts → plugins (import { genericOAuth } from 'better-auth/plugins')",
-    'genericOAuth({ config: [{',
-    `  providerId: '${input.id}',`,
-    `  discoveryUrl: '${input.discoveryUrl ?? 'https://<issuer>/.well-known/openid-configuration'}',`,
-    `  clientId: process.env.${prefix}_CLIENT_ID!,`,
-    `  clientSecret: process.env.${prefix}_CLIENT_SECRET!,`,
-    `  disableSignUp: ${existingOnly},`,
-    '}] })',
-    '',
-    `// ${comments.noClientPlugin}`,
-  ].join('\n');
+      `// server/providers/${input.id}-sign-in.ts`,
+      customTypeSource(
+        {
+          platform: input.type,
+          id: input.id,
+          type: customTypeName(input.type),
+          label: quoted(input.name),
+        },
+        comments,
+      ),
+    );
+  return lines.join('\n');
 }

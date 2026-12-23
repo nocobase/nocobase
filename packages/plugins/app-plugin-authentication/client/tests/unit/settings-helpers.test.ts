@@ -12,33 +12,62 @@ import {
   SSO_CONFIG_COMMENTS,
   ssoCallbackUrl,
   ssoConfig,
+  toAuthenticatorName,
 } from '../../pages/sso-config.js';
 import type { AuthenticationSignInMethod } from '../../settings/data.js';
 
+const CONFIG_TYPES = [
+  'sso',
+  'social',
+  'oauth',
+  'feishu',
+  'dingtalk',
+  'wecom',
+] as const;
+
 describe('ssoConfig', () => {
-  it('never links a provider sign-in to an existing user by email', () => {
-    for (const type of ['sso', 'social'] as const)
-      for (const signUp of ['create', 'existing'] as const)
-        expect(ssoConfig({ type, id: 'acme', signUp })).toContain(
-          'accountLinking: { disableImplicitLinking: true }',
+  it('writes an authenticator, and nothing authenticators already do', () => {
+    for (const type of CONFIG_TYPES)
+      for (const signUp of ['create', 'existing'] as const) {
+        const config = ssoConfig({ type, id: 'acme', name: 'Acme', signUp });
+        expect(config).toContain('  authenticators: {\n');
+        expect(config).toContain(`signUp: '${signUp}',`);
+        expect(config).toContain(
+          "AUTH_ACME_CLIENT_SECRET: envString('authenticators.acme.clientSecret'),",
         );
+        expect(config).not.toMatch(
+          /genericOAuth|socialProviders|accountLinking|disableImplicitLinking|signInButtons|process\.env/u,
+        );
+        expect(config).not.toContain('client/');
+      }
   });
 
-  it('turns every sign-up through the provider off for existing accounts only', () => {
-    const social = ssoConfig({
-      type: 'social',
-      id: 'github',
-      signUp: 'existing',
+  it('quotes a name that is no identifier, and a label with a quote', () => {
+    const config = ssoConfig({
+      type: 'oauth',
+      id: 'corp-id',
+      name: "Ada's",
+      signUp: 'create',
     });
-    expect(social).toContain('disableSignUp: true');
-    // `disableImplicitSignUp` still lets the browser ask for a sign-up explicitly.
-    expect(social).not.toContain('disableImplicitSignUp');
-    expect(
-      ssoConfig({ type: 'sso', id: 'feishu', signUp: 'existing' }),
-    ).toContain('disableSignUp: true');
-    expect(
-      ssoConfig({ type: 'sso', id: 'feishu', signUp: 'create' }),
-    ).toContain('disableSignUp: false');
+    expect(config).toContain("    'corp-id': {\n");
+    expect(config).toContain("label: 'Ada\\'s',");
+    expect(config).toContain('AUTH_CORP_ID_CLIENT_ID');
+  });
+
+  it('gives a platform’s authenticator type a name of its own', () => {
+    for (const type of ['feishu', 'dingtalk', 'wecom'] as const) {
+      const config = ssoConfig({
+        type,
+        id: 'staff',
+        name: 'Staff',
+        signUp: 'create',
+      });
+      expect(config).toContain(`    staff: {\n      type: '${type}-oauth',`);
+      expect(config).toContain(`        type: '${type}-oauth',`);
+      expect(config).toContain('// server/providers/staff-sign-in.ts');
+      expect(config).toContain('.resolve(authenticatorTypesToken)');
+      expect(config).toContain("publicSignIn: { label: 'Staff' }");
+    }
   });
 });
 
@@ -47,34 +76,31 @@ describe('the comments of the configuration', () => {
     const comments = Object.fromEntries(
       Object.keys(SSO_CONFIG_COMMENTS).map((key) => [key, `«${key}»`]),
     ) as unknown as typeof SSO_CONFIG_COMMENTS;
-    for (const type of ['sso', 'social', 'oauth'] as const) {
+    const used = new Set<string>();
+    for (const type of CONFIG_TYPES) {
       const config = ssoConfig(
-        { type, id: 'acme', signUp: 'create' },
+        { type, id: 'acme', name: 'Acme', signUp: 'create' },
         comments,
       );
-      expect(config).toContain(
-        '// server/config/auth.ts → defaults: «noImplicitLinking»',
-      );
-      expect(config).toContain(
-        'accountLinking: { disableImplicitLinking: true }',
-      );
+      expect(config).toContain('// server/config/auth.ts: «merge»');
+      for (const [, key] of config.matchAll(/«(\w+)»/gu)) used.add(key);
       for (const text of Object.values(SSO_CONFIG_COMMENTS))
         expect(config).not.toContain(text);
     }
+    expect([...used].sort()).toEqual(Object.keys(SSO_CONFIG_COMMENTS).sort());
   });
 });
 
-describe('ssoCallbackUrl and the OIDC configuration', () => {
-  it('returns every provider, social or genericOAuth(), to /callback/<id>', () => {
+describe('the name and callback of an authenticator', () => {
+  it('returns every provider to /callback/<id>', () => {
     expect(
       ssoCallbackUrl('https://apps.example.com/main/api/auth/', 'feishu'),
     ).toBe('https://apps.example.com/main/api/auth/callback/feishu');
   });
 
-  it('asks for no browser plugin Better Auth does not ship', () => {
-    const config = ssoConfig({ type: 'sso', id: 'feishu', signUp: 'create' });
-    expect(config).not.toContain('genericOAuthClient');
-    expect(config).not.toContain('client/config/auth.ts');
+  it('holds what somebody types to a name the server accepts', () => {
+    expect(toAuthenticatorName('1-Acme ID_2')).toBe('acmeid2');
+    expect(toAuthenticatorName('a'.repeat(40))).toHaveLength(32);
   });
 });
 

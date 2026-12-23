@@ -338,50 +338,60 @@ const jaJP: LocaleResource<typeof enUS> = {
       '（{{name}} が公開している OIDC ディスカバリー URL。/.well-known/openid-configuration で終わります）',
     sso: {
       intro:
-        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください（Better Auth genericOAuth、OIDC）。',
-      add: 'server/config/auth.ts で、better-auth/plugins の genericOAuth を plugins に追加してください。すでにあるプラグインは残し、providerId は {{id}}、discoveryUrl は {{discovery}} にします。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。ブラウザー側にクライアントプラグインは不要です。サインインとアカウント連携は signIn.social と linkSocial を通じて行います。',
+        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください（auth.authenticators、type: oidc）。',
+      add: 'server/config/auth.ts の authenticators に、type: oidc、discoveryUrl {{discovery}} の {{id}} を追加し、すでにある項目は残してください。',
     },
     application:
       'アプリケーションは {{appName}} で、{{origin}} からアクセスします。',
     oauth: {
       intro:
-        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください。{{name}} は Better Auth 組み込みのソーシャルプロバイダーではないため、組み込みの ID しか受け付けない socialProviders ではなく、汎用 OAuth プラグイン（genericOAuth、OAuth 2.0 または OIDC）で接続します。',
-      add: 'server/config/auth.ts で、better-auth/plugins の genericOAuth を plugins に追加してください。すでにあるプラグインは残し、providerId は {{id}} にします。{{name}} が OIDC ディスカバリーを公開している場合は、discoveryUrl を設定し、accountSubject は設定しないでください。Better Auth は sub クレームからアカウント ID を取得します。公開していない場合は、{{name}} のドキュメントに従って authorizationUrl、tokenUrl、userInfoUrl を設定してください。この場合、Better Auth はユーザー情報の id フィールドからアカウント ID を読み取ります。{{name}} が安定したアカウント ID を user_id などの別の名前で返す場合に限り、そのフィールドを読む accountSubject を追加してください（例: ({ profile }) => String(profile.user_id)）。mapProfileToUser は、メールアドレス、名前、画像などのプロフィール情報にのみ使用してください。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。ブラウザー側にクライアントプラグインは不要です。サインインとアカウント連携は signIn.social と linkSocial を通じて行います。',
+        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください。type: social は {{name}} に対応していないため、auth.authenticators で type: oidc を使って接続します。これは OAuth 2.0 プロバイダーのエンドポイントも受け付けます。',
+      add: 'server/config/auth.ts の authenticators に type: oidc の {{id}} を追加し、すでにある項目は残してください。{{name}} が OIDC ディスカバリーを公開している場合は discoveryUrl を設定します。公開していない場合は、{{name}} のドキュメントに従って authorizationUrl、tokenUrl、userInfoUrl を設定してください。この場合、ユーザー情報はアカウント ID を sub または id で返し、メールアドレスも返す必要があります。{{name}} の仕様がこれと異なる場合は、Skill の authenticators リファレンスの「Provide a type from the application」に従って、専用の認証方法のタイプを登録してください。',
     },
     social: {
       intro:
-        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください（Better Auth socialProviders.{{id}}）。',
-      add: 'server/config/auth.ts で、socialProviders に {{id}} を追加してください。clientId と clientSecret は環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から読み込み、コードには決して書き込まないでください。',
+        'この NocoBase アプリケーションで {{name}} でのサインインを有効にしてください（auth.authenticators、type: social）。',
+      add: 'server/config/auth.ts の authenticators に、type: social、provider: {{id}} の {{id}} を追加し、すでにある項目は残してください。',
     },
+    custom: {
+      intro:
+        'この NocoBase アプリケーションで {{name}} とのシングルサインオンを有効にしてください。{{name}} のサインインは OIDC 標準に従っていないため、type: oidc では接続できません。専用の認証方法のタイプを登録し、auth.authenticators で設定してください。',
+      add: 'Skill の authenticators リファレンスの「Provide a type from the application」に従い、server/providers/{{id}}-sign-in.ts で authenticatorTypesToken を通じてタイプ {{type}} を登録し、そのプロバイダーを server/providers/index.ts に追加してください。次に、server/config/auth.ts の authenticators にこのタイプの {{id}} を追加し、すでにある項目は残してください。',
+      feishu:
+        'クライアント ID は Feishu アプリの App ID、クライアントシークレットは App Secret です。アカウントは union_id で識別します。メールアドレスが必要な場合は、Feishu アプリで権限 contact:user.email:readonly を有効にし、scopes で要求してください。',
+      dingtalk:
+        'クライアント ID とクライアントシークレットは DingTalk アプリのものを使います。アプリには権限 Contact.User.Read が必要です。アカウントは unionId で識別します。自分の組織だけに限定する場合は、scopes で openid と corpid を要求し、corpId が異なるトークンを拒否してください。',
+      wecom:
+        'クライアント ID は企業の CorpID、クライアントシークレットはアプリの Secret、agentId はアプリの AgentId です。アカウントは userid で識別します。WeCom の管理コンソールで、{{origin}} のドメインをアプリの Web サインイン用コールバックドメインに設定し、サーバーの送信元 IP アドレスを信頼済み IP に追加してください。',
+    },
+    credentials:
+      'clientId と clientSecret は、env で環境変数 {{prefix}}_CLIENT_ID と {{prefix}}_CLIENT_SECRET から割り当て、コードには決して書き込まないでください。',
     firstSignIn: {
       create:
-        '初回サインイン: セルフ登録と同じロールでアカウントを自動作成します（disableSignUp: false）。',
+        '初回サインイン: セルフ登録と同じロールでアカウントを自動作成します（signUp: create）。',
       existing:
-        '初回サインイン: 既存のアカウントのみ（disableSignUp: true）。ユーザーはまずユーザー一覧で招待され、アカウントとセキュリティで {{name}} を連携してから、それでサインインします。',
+        '初回サインイン: 既存のアカウントのみ（signUp: existing）。ユーザーはまずユーザー一覧で招待され、アカウントとセキュリティで {{name}} を連携してから、それでサインインします。',
     },
     matching:
-      'アカウントはプロバイダーの ID（issuer + subject）で照合し、メールアドレスで既存ユーザーに統合することは決してしないでください。account.accountLinking.disableImplicitLinking: true を設定します。',
+      'authenticators はプロバイダー側の ID でアカウントを照合し、メールアドレスで既存ユーザーに統合することはありません。account.accountLinking は変更しないでください。',
     callback:
       'コールバック URL は {{callback}} です。app.publicOrigin が {{origin}} であることを確認してください。',
     checkProvider:
-      'サインインページに「{{name}} でサインイン」が表示されること（authentication({ signInButtons }) にもプロバイダー名を指定）と、アカウントとセキュリティで {{name}} の連携と連携解除ができることを確認してください。',
+      'サインインページに「{{name}} でサインイン」が表示されることと、アカウントとセキュリティで {{name}} の連携と連携解除ができることを確認してください。どちらにも自動で表示されるため、client/plugins.ts の変更は不要です。サインインページがまだ useAuthenticatorSignInButtons() を呼び出していない場合だけ、追加してください。',
     testsProvider:
       'サインインフローのテストを追加し、lint, typecheck, test and build を実行してください。データベースのマイグレーションは不要です。',
     configIntro: '出発点となる設定:',
     config: {
-      noImplicitLinking:
-        'メールアドレスで、サインインを既存ユーザーに自動で紐付けない',
-      chooseOne: 'どちらか一方を使用します。',
-      discovery:
-        'A. プロバイダーが OIDC discovery を公開している場合: Better Auth は sub クレームからアカウント ID を取得します。accountSubject は設定しません。',
-      plainOauth:
-        'B. 通常の OAuth 2.0: Better Auth はユーザー情報の id フィールドからアカウント ID を読み取ります。',
-      accountSubject:
-        'プロバイダーが安定したアカウント ID を別の名前で提供している場合のみ（例: user_id）:',
-      profileOnly:
-        'プロフィールデータ専用: アカウント ID はここからは取得されません。',
-      noClientPlugin:
-        'ブラウザーにクライアントプラグインは不要です。サインインとリンクは signIn.social と linkSocial を通じて行われます。',
+      merge: '既存の defineAuthConfig() に統合し、すでにある項目は残す',
+      discovery: 'A. プロバイダーが OIDC discovery を公開している場合。',
+      endpoints:
+        'B. 通常の OAuth 2.0: 代わりにこの項目を使います。ユーザー情報は sub または id と、email を返す必要があります。',
+      placeholderEmail:
+        'Better Auth にはメールアドレスが必要です。.invalid で終わるアドレスにメールは届きません。',
+      authCode:
+        'DingTalk は認可コードを authCode で返しますが、Better Auth は code を読み取ります。',
+      corpToken:
+        '企業のアクセストークンは返さないでください。Better Auth が本人のトークンとして保存してしまいます。',
     },
     doneProvider:
       '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
@@ -425,7 +435,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     other: 'その他',
     id: '識別子',
     idLocked:
-      '{{name}} 用の Better Auth 固有の ID で、socialProviders に必要です。別のプロバイダーを使う場合は「その他」を選んでください。',
+      '{{name}} の ID で、コールバック URL の一部になります。別のプロバイダーを使う場合は「その他」を選んでください。',
     idHint:
       'コールバック URL の一部です。デプロイ後に変更すると、連携済みのアカウントが使えなくなります。',
     createApp: '1. {{name}} でアプリケーションを作成',
