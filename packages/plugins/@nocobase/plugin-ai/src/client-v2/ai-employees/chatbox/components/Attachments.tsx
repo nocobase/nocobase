@@ -120,17 +120,21 @@ export const FileCardList: React.FC<{
 export const useAttachmentFileCards = (attachments: Attachment[] | null | undefined): AntAttachmentItem[] =>
   useMemo(
     () =>
-      (Array.isArray(attachments) ? attachments : []).map((attachment, index) => ({
-        ...attachment,
-        uid: getAttachmentUid(attachment) || `${getAttachmentFilename(attachment) || 'file'}-${index}`,
-        name: getAttachmentFilename(attachment) || String(index),
-        status: getAttachmentStatus(attachment),
-        url: getAttachmentUrl(attachment),
-        size: typeof attachment.size === 'number' ? attachment.size : undefined,
-        thumbUrl: getAttachmentPreview(attachment),
-        response: attachment.response,
-        source: attachment,
-      })),
+      (Array.isArray(attachments) ? attachments : []).map((attachment, index) => {
+        const status = getAttachmentStatus(attachment);
+        return {
+          ...attachment,
+          uid: getAttachmentUid(attachment) || `${getAttachmentFilename(attachment) || 'file'}-${index}`,
+          name: getAttachmentFilename(attachment) || String(index),
+          status,
+          url: getAttachmentUrl(attachment),
+          size: typeof attachment.size === 'number' ? attachment.size : undefined,
+          thumbUrl: getAttachmentPreview(attachment),
+          // Upload returns the whole list on each change. Keep completed records available to useUploadFiles.
+          response: attachment.response ?? (status === 'done' ? { data: attachment } : undefined),
+          source: attachment,
+        };
+      }),
     [attachments],
   );
 
