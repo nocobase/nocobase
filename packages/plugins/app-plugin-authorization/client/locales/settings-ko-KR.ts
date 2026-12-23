@@ -14,7 +14,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     '“{{name}}” 역할을 삭제하시겠습니까? 구성원은 이 역할로만 부여받은 권한을 더 이상 사용할 수 없습니다.',
   roleKeyHint: '역할 식별자는 만든 후에 변경할 수 없습니다.',
   editRole: '역할 편집',
-  ruleSessionOnly: '데이터 규칙은 로그인한 사용자만 관리할 수 있습니다.',
   dataRules: '데이터 규칙',
   chooseRecords: '특정 레코드 선택',
   recordsRequired: '레코드를 하나 이상 선택해 주세요.',
@@ -155,7 +154,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       disabled: '비활성화된 키입니다. 이 키로 보내는 요청은 모두 거부됩니다.',
       expired: '만료된 키입니다. 이 키로 보내는 요청은 모두 거부됩니다.',
       unbounded:
-        '키 소유자의 역할에서 허용하는 기능을 모두 사용할 수 있습니다.',
+        '키 소유자의 역할에서 허용하는 기능을 모두 사용할 수 있습니다. 단, 페이지 접근은 제외됩니다.',
       bounded:
         '키에 허용된 기능: {{count}}개. 키 소유자의 역할과 데이터 규칙에서도 허용하는 범위까지만 접근할 수 있습니다.',
       personless:
@@ -558,7 +557,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API 키에는 페이지 접근 권한과 {{count}}개 영역의 사용자 전용 기능을 부여할 수 없어 해당 권한을 숨겼습니다.',
     hiddenPagesOnly:
-      'API 키에는 페이지 접근 권한을 부여할 수 없어 해당 권한을 숨겼습니다.',
+      'API 키에는 페이지 접근 권한을 부여할 수 없어 해당 권한을 숨겼습니다. 주의 기능과 고위험 기능은 자동으로 선택되지 않으니 키에 필요한 기능을 하나씩 켜 주세요.',
     hiddenShow: '숨긴 항목 보기',
     hiddenHide: '숨기기',
     hiddenPages: '모든 페이지 접근',
@@ -585,8 +584,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}의 모든 기능',
     selectGroup: '{{group}}의 모든 기능',
     selectAll: '모든 기능',
-    quickAllHint:
-      '일괄 설정할 수 있는 기능을 켭니다. 주의 기능, 고위험 기능, 애플리케이션에서 관리하는 기능은 변경되지 않습니다.',
+    quickAllHint: '주의 기능과 고위험 기능을 제외한 모든 기능을 켭니다',
     sameAsViewShort: '보기와 동일',
     objectsHint:
       '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',

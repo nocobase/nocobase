@@ -16,8 +16,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   roleKeyHint:
     'O identificador do papel não pode ser alterado depois da criação.',
   editRole: 'Editar papel',
-  ruleSessionOnly:
-    'Somente pessoas com sessão iniciada podem gerenciar as regras de dados.',
   dataRules: 'Regras de dados',
   chooseRecords: 'Selecionar registros específicos',
   recordsRequired: 'Selecione pelo menos um registro.',
@@ -161,7 +159,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Esta chave está desativada: todas as solicitações feitas com ela são recusadas.',
       expired:
         'Esta chave expirou: todas as solicitações feitas com ela são recusadas.',
-      unbounded: 'A chave pode fazer tudo o que os papéis do titular permitem.',
+      unbounded:
+        'A chave pode fazer tudo o que os papéis do titular permitem, exceto acessar páginas.',
       bounded:
         'Ações que a chave permite: {{count}}. Ela só alcança o que os papéis do titular e as regras de dados também permitem.',
       personless:
@@ -574,7 +573,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Chaves de API não podem ter acesso a páginas nem as ações reservadas a pessoas em {{count}} áreas, por isso essas permissões estão ocultas.',
     hiddenPagesOnly:
-      'Chaves de API não podem ter acesso a páginas, por isso as permissões de página estão ocultas.',
+      'Chaves de API não podem ter acesso a páginas, por isso as permissões de página estão ocultas. As ações sensíveis e de alto risco nunca são selecionadas automaticamente: ative uma a uma as que a chave precisar.',
     hiddenShow: 'Mostrar ocultas',
     hiddenHide: 'Ocultar',
     hiddenPages: 'Todo o acesso às páginas',
@@ -602,7 +601,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectGroup: 'Todas as ações em {{group}}',
     selectAll: 'Todas as ações',
     quickAllHint:
-      'Ativa as ações que podem ser definidas em lote. As sensíveis, as de alto risco e as gerenciadas pela aplicação não mudam.',
+      'Ativa todas as ações, exceto as sensíveis e as de alto risco',
     sameAsViewShort: 'Igual a “Ver”',
     objectsHint:
       'Marcar uma página também marca as ações padrão que podem ser ativadas automaticamente. As alterações de permissões só valem depois de salvas. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver”.',

@@ -13,7 +13,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   deleteRoleHint: '要刪除角色「{{name}}」嗎？成員將失去僅由此角色授予的權限。',
   roleKeyHint: '角色建立後，識別碼就不能變更。',
   editRole: '編輯角色',
-  ruleSessionOnly: '只有已登入的使用者可以管理資料規則。',
   dataRules: '資料規則',
   chooseRecords: '選擇特定記錄',
   recordsRequired: '請至少選擇一筆記錄。',
@@ -146,7 +145,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       step: '金鑰',
       disabled: '此金鑰已停用，使用它發出的請求都會遭到拒絕。',
       expired: '此金鑰已過期，使用它發出的請求都會遭到拒絕。',
-      unbounded: '持有者的角色允許什麼，此金鑰就能做什麼。',
+      unbounded: '此金鑰可執行持有者的角色允許的所有操作，但不包括頁面存取。',
       bounded:
         '金鑰允許的操作：{{count}}。實際可存取的範圍，仍以持有者的角色和資料規則允許的為限。',
       personless:
@@ -524,7 +523,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     clear: '清除',
     hiddenSummary:
       'API 金鑰不能擁有頁面存取權限，也不能擁有 {{count}} 個類別中僅限使用者本人執行的操作，因此已隱藏這些權限。',
-    hiddenPagesOnly: 'API 金鑰不能擁有頁面存取權限，因此已隱藏頁面權限。',
+    hiddenPagesOnly:
+      'API 金鑰不能擁有頁面存取權限，因此已隱藏頁面權限。敏感和高風險操作不會自動勾選，請依需要逐項開啟。',
     hiddenShow: '顯示已隱藏的項目',
     hiddenHide: '隱藏',
     hiddenPages: '所有頁面存取權限',
@@ -551,8 +551,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}} 的所有操作',
     selectGroup: '{{group}} 中的所有操作',
     selectAll: '所有操作',
-    quickAllHint:
-      '開啟可批次設定的操作；敏感、高風險和由應用程式管理的操作維持不變。',
+    quickAllHint: '開啟除敏感和高風險以外的所有操作',
     sameAsViewShort: '同檢視',
     objectsHint:
       '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍。',

@@ -15,8 +15,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     '¿Eliminar el rol «{{name}}»? Los miembros perderán los permisos que solo otorga este rol.',
   roleKeyHint: 'El identificador del rol no se puede cambiar una vez creado.',
   editRole: 'Editar rol',
-  ruleSessionOnly:
-    'Solo una persona con la sesión iniciada puede gestionar las reglas de datos.',
   dataRules: 'Reglas de datos',
   chooseRecords: 'Seleccionar registros concretos',
   recordsRequired: 'Selecciona al menos un registro.',
@@ -162,7 +160,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       expired:
         'Esta clave ha caducado: se rechazan todas las solicitudes hechas con ella.',
       unbounded:
-        'La clave puede hacer todo lo que permiten los roles de su titular.',
+        'La clave puede hacer todo lo que permiten los roles de su titular, salvo acceder a páginas.',
       bounded:
         'Acciones que permite la clave: {{count}}. Solo llega hasta donde también lo permiten los roles de su titular y las reglas de datos.',
       personless:
@@ -577,7 +575,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Las claves de API no admiten acceso a páginas ni acciones reservadas a personas en {{count}} áreas, así que esos permisos están ocultos.',
     hiddenPagesOnly:
-      'Las claves de API no admiten acceso a páginas, así que los permisos de página están ocultos.',
+      'Las claves de API no admiten acceso a páginas, así que los permisos de página están ocultos. Las acciones sensibles y de alto riesgo nunca se seleccionan automáticamente: activa una a una las que necesite la clave.',
     hiddenShow: 'Mostrar ocultos',
     hiddenHide: 'Ocultar',
     hiddenPages: 'Todo el acceso a páginas',
@@ -605,7 +603,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectGroup: 'Todas las acciones en {{group}}',
     selectAll: 'Todas las acciones',
     quickAllHint:
-      'Activa las acciones que se pueden configurar en bloque. Las sensibles, las de alto riesgo y las que gestiona la aplicación no cambian.',
+      'Activa todas las acciones, salvo las sensibles y las de alto riesgo',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
       'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver».',

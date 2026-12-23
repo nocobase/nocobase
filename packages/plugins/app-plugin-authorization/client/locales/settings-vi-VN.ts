@@ -15,8 +15,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'Xóa vai trò “{{name}}”? Thành viên sẽ mất các quyền chỉ do vai trò này cấp.',
   roleKeyHint: 'Không thể thay đổi mã vai trò sau khi tạo.',
   editRole: 'Chỉnh sửa vai trò',
-  ruleSessionOnly:
-    'Chỉ người dùng đã đăng nhập mới có thể quản lý quy tắc dữ liệu.',
   dataRules: 'Quy tắc dữ liệu',
   chooseRecords: 'Chọn bản ghi cụ thể',
   recordsRequired: 'Chọn ít nhất một bản ghi.',
@@ -158,7 +156,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       disabled: 'Khóa này đã tắt: mọi yêu cầu dùng khóa đều bị từ chối.',
       expired: 'Khóa này đã hết hạn: mọi yêu cầu dùng khóa đều bị từ chối.',
       unbounded:
-        'Khóa được làm mọi việc mà vai trò của người giữ khóa cho phép.',
+        'Khóa được làm mọi việc mà vai trò của người giữ khóa cho phép, trừ việc truy cập trang.',
       bounded:
         'Số thao tác khóa cho phép: {{count}}. Khóa chỉ truy cập được những gì mà vai trò của người giữ khóa và quy tắc dữ liệu cũng cho phép.',
       personless:
@@ -564,7 +562,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Khóa API không thể có quyền truy cập trang hay các thao tác chỉ dành cho người dùng trong {{count}} nhóm, nên các quyền này được ẩn.',
     hiddenPagesOnly:
-      'Khóa API không thể có quyền truy cập trang, nên các quyền này được ẩn.',
+      'Khóa API không thể có quyền truy cập trang, nên các quyền này được ẩn. Thao tác nhạy cảm và rủi ro cao không bao giờ được tự động chọn. Hãy bật từng thao tác mà khóa cần.',
     hiddenShow: 'Hiện mục đã ẩn',
     hiddenHide: 'Ẩn',
     hiddenPages: 'Toàn bộ quyền truy cập trang',
@@ -591,8 +589,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Mọi thao tác trên {{object}}',
     selectGroup: 'Mọi thao tác trong {{group}}',
     selectAll: 'Tất cả thao tác',
-    quickAllHint:
-      'Bật các thao tác có thể đặt hàng loạt. Thao tác nhạy cảm, rủi ro cao hoặc do ứng dụng quản lý được giữ nguyên.',
+    quickAllHint: 'Bật mọi thao tác, trừ thao tác nhạy cảm và rủi ro cao',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
       'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',

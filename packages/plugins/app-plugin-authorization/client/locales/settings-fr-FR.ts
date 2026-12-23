@@ -16,8 +16,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   roleKeyHint:
     'L’identifiant du rôle ne peut plus être modifié après la création.',
   editRole: 'Modifier le rôle',
-  ruleSessionOnly:
-    'Seules les personnes connectées peuvent gérer les règles de données.',
   dataRules: 'Règles de données',
   chooseRecords: 'Sélectionner des enregistrements précis',
   recordsRequired: 'Sélectionnez au moins un enregistrement.',
@@ -162,7 +160,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Cette clé est désactivée : toute requête qui l’utilise est refusée.',
       expired: 'Cette clé a expiré : toute requête qui l’utilise est refusée.',
       unbounded:
-        'La clé peut faire tout ce que les rôles de son titulaire autorisent.',
+        'La clé peut faire tout ce que les rôles de son titulaire autorisent, sauf accéder aux pages.',
       bounded:
         'Actions autorisées par la clé : {{count}}. Elle n’atteint que ce que les rôles de son titulaire et les règles de données autorisent aussi.',
       personless:
@@ -581,7 +579,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Les clés API ne peuvent recevoir ni l’accès aux pages ni les actions réservées aux personnes ({{count}} domaines) : ces autorisations sont masquées.',
     hiddenPagesOnly:
-      'Les clés API ne peuvent pas recevoir l’accès aux pages : ces autorisations sont masquées.',
+      'Les clés API ne peuvent pas recevoir l’accès aux pages : ces autorisations sont masquées. Les actions sensibles et à haut risque ne sont jamais sélectionnées automatiquement : activez une par une celles dont la clé a besoin.',
     hiddenShow: 'Afficher les éléments masqués',
     hiddenHide: 'Masquer',
     hiddenPages: 'Accès à toutes les pages',
@@ -609,7 +607,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectGroup: 'Toutes les actions de {{group}}',
     selectAll: 'Toutes les actions',
     quickAllHint:
-      'Active les actions modifiables en lot. Les actions sensibles, à haut risque ou gérées par l’application restent inchangées.',
+      'Active toutes les actions, sauf les actions sensibles et à haut risque',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
       'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',

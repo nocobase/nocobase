@@ -15,8 +15,6 @@ const resource: LocaleResource<typeof enUS> = {
     read: 'Lihat kunci sistem, kunci anggota, dan aturan kunci',
     manage: 'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
     create: 'Buat kunci API pribadi',
-    humanOnly:
-      'Kunci API tidak dapat mengelola kunci lain: hanya pengguna yang boleh melakukannya.',
   },
   templates: {
     readOnly: 'Hanya-baca',
@@ -306,14 +304,15 @@ const resource: LocaleResource<typeof enUS> = {
     scope: 'Izin',
     custom: 'Khusus (disarankan)',
     customHint:
-      'Pilih dari izin Anda saat ini; izin tidak dapat diubah setelah kunci dibuat. Untuk membaca direktori pengguna, pilih sendiri “Lihat pengguna”.',
+      'Pilih dari izin Anda saat ini; izin tidak dapat diubah setelah kunci dibuat. Tindakan sensitif dan berisiko tinggi harus Anda pilih sendiri.',
     sameAsMe: 'Sama seperti saya',
+    highRisk: 'Risiko tinggi',
     sameAsMeHint:
-      'Izin kunci mengikuti perubahan peran Anda, kecuali akses halaman, membaca direktori pengguna, dan tindakan khusus pengguna.',
+      'Melalui API, kunci dapat melakukan semua yang diizinkan peran Anda, dan izinnya mengikuti perubahan peran Anda.',
     sameAsMeKeeps:
-      'Selalu mengikuti tindakan yang diizinkan peran Anda, kecuali tindakan khusus pengguna dan membaca direktori pengguna, serta tunduk pada keempat lapisan aturan data, persis seperti Anda.',
+      'Mencakup semua tindakan API yang diizinkan peran Anda, termasuk yang sensitif dan berisiko tinggi. Semua aturan data Anda juga berlaku.',
     sameAsMeNever:
-      'Tidak pernah mencakup akses halaman atau tindakan khusus pengguna, seperti mengelola akun, peran, aturan data, kunci API, atau kunci layanan model. Untuk membaca direktori pengguna, buat kunci khusus lalu pilih “Lihat pengguna”.',
+      'Tidak mencakup akses halaman atau persetujuan kode perangkat di browser.',
     sameAsMeOff:
       'Dinonaktifkan oleh administrator: izin setiap kunci pribadi harus dipilih. Hubungi administrator jika Anda memerlukan opsi ini.',
     sameAsMeOffManager:
@@ -328,10 +327,6 @@ const resource: LocaleResource<typeof enUS> = {
     neverDiscouraged: 'Kunci yang tidak pernah kedaluwarsa tidak disarankan.',
     maxDays_one: 'Administrator mengizinkan maksimal {{count}} hari.',
     maxDays_other: 'Administrator mengizinkan maksimal {{count}} hari.',
-    riskyTemplateTitle: 'Aktifkan izin berisiko tinggi?',
-    riskyTemplate:
-      'Templat ini mengaktifkan tindakan berisiko tinggi: {{actions}}. Jika kunci bocor, tindakan itu dapat dilakukan atas nama Anda.',
-    riskyTemplateApply: 'Terapkan templat',
     template: 'Mulai dari templat…',
     quick: 'Pengaturan cepat',
     everything: 'Semua yang dapat saya lakukan',
@@ -395,7 +390,7 @@ const resource: LocaleResource<typeof enUS> = {
     description: 'Deskripsi',
     what: 'Yang dapat dilakukan',
     sameAsMe:
-      'Kunci ini dapat melakukan tindakan yang diizinkan peran Anda, termasuk yang Anda terima nanti, dengan aturan data yang sama seperti Anda. Kunci ini tidak pernah memiliki akses halaman atau tindakan khusus pengguna, dan tidak dapat membaca direktori pengguna: untuk itu diperlukan kunci khusus dengan “Lihat pengguna” dipilih.',
+      'Kunci ini dapat melakukan semua tindakan API yang diizinkan peran Anda, termasuk yang sensitif dan berisiko tinggi serta izin yang Anda terima nanti, dengan aturan data yang sama seperti Anda. Kunci ini tidak mencakup akses halaman atau persetujuan kode perangkat di browser.',
     lapsed_one:
       '{{count}} izin tidak lagi berlaku karena Anda sudah tidak memilikinya. Izin tersebut akan aktif kembali saat Anda memperolehnya lagi.',
     lapsed_other:

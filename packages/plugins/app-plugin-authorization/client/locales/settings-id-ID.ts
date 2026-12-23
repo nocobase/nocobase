@@ -15,8 +15,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'Hapus peran “{{name}}”? Anggota akan kehilangan izin yang hanya diberikan oleh peran ini.',
   roleKeyHint: 'Pengenal peran tidak dapat diubah setelah dibuat.',
   editRole: 'Edit peran',
-  ruleSessionOnly:
-    'Hanya pengguna yang sudah masuk yang dapat mengelola aturan data.',
   dataRules: 'Aturan data',
   chooseRecords: 'Pilih catatan tertentu',
   recordsRequired: 'Pilih minimal satu catatan.',
@@ -159,7 +157,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       expired:
         'Kunci ini sudah kedaluwarsa: semua permintaan yang memakainya ditolak.',
       unbounded:
-        'Kunci ini dapat melakukan semua yang diizinkan peran pemegangnya.',
+        'Kunci ini dapat melakukan semua yang diizinkan peran pemegangnya, kecuali mengakses halaman.',
       bounded:
         'Tindakan yang diizinkan kunci: {{count}}. Aksesnya hanya sejauh yang juga diizinkan peran pemegangnya dan aturan data.',
       personless:
@@ -567,7 +565,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'Kunci API tidak dapat memiliki akses halaman atau tindakan khusus pengguna di {{count}} area, jadi izin tersebut disembunyikan.',
     hiddenPagesOnly:
-      'Kunci API tidak dapat memiliki akses halaman, jadi izin halaman disembunyikan.',
+      'Kunci API tidak dapat memiliki akses halaman, jadi izin halaman disembunyikan. Tindakan sensitif dan berisiko tinggi tidak pernah dipilih secara otomatis. Aktifkan satu per satu sesuai kebutuhan kunci.',
     hiddenShow: 'Tampilkan yang tersembunyi',
     hiddenHide: 'Sembunyikan',
     hiddenPages: 'Semua akses halaman',
@@ -595,7 +593,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectGroup: 'Semua tindakan di {{group}}',
     selectAll: 'Semua tindakan',
     quickAllHint:
-      'Mengaktifkan tindakan yang dapat diatur sekaligus. Tindakan yang sensitif, berisiko tinggi, atau dikelola aplikasi tidak berubah.',
+      'Mengaktifkan semua tindakan, kecuali yang sensitif dan berisiko tinggi',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
       'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',

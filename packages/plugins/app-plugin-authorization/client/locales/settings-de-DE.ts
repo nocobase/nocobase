@@ -16,7 +16,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   roleKeyHint:
     'Der Rollenschlüssel kann nach dem Erstellen nicht mehr geändert werden.',
   editRole: 'Rolle bearbeiten',
-  ruleSessionOnly: 'Nur angemeldete Personen können Datenregeln verwalten.',
   dataRules: 'Datenregeln',
   chooseRecords: 'Bestimmte Datensätze auswählen',
   recordsRequired: 'Wählen Sie mindestens einen Datensatz aus.',
@@ -165,7 +164,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       expired:
         'Dieser Schlüssel ist abgelaufen: Alle Anfragen damit werden abgelehnt.',
       unbounded:
-        'Der Schlüssel darf alles, was die Rollen des Inhabers erlauben.',
+        'Der Schlüssel darf alles, was die Rollen des Inhabers erlauben, mit Ausnahme des Seitenzugriffs.',
       bounded:
         'Vom Schlüssel erlaubte Aktionen: {{count}}. Er erreicht nur, was auch die Rollen des Inhabers und die Datenregeln erlauben.',
       personless:
@@ -580,7 +579,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API-Schlüssel können weder Seitenzugriff noch die Personen vorbehaltenen Aktionen aus {{count}} Bereichen erhalten. Diese Berechtigungen sind ausgeblendet.',
     hiddenPagesOnly:
-      'API-Schlüssel können keinen Seitenzugriff erhalten. Die Seitenberechtigungen sind ausgeblendet.',
+      'API-Schlüssel können keinen Seitenzugriff erhalten. Die Seitenberechtigungen sind ausgeblendet. Sensible und risikoreiche Aktionen werden nie automatisch ausgewählt. Aktivieren Sie einzeln, was der Schlüssel benötigt.',
     hiddenShow: 'Ausgeblendete anzeigen',
     hiddenHide: 'Ausblenden',
     hiddenPages: 'Gesamter Seitenzugriff',
@@ -607,8 +606,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Alle Aktionen für {{object}}',
     selectGroup: 'Alle Aktionen in {{group}}',
     selectAll: 'Alle Aktionen',
-    quickAllHint:
-      'Aktiviert die Aktionen, die sich gemeinsam einstellen lassen. Sensible, risikoreiche und von der Anwendung verwaltete Aktionen bleiben unverändert.',
+    quickAllHint: 'Aktiviert alle Aktionen außer sensiblen und risikoreichen',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
       'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',

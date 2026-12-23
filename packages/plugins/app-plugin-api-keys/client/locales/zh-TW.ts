@@ -15,7 +15,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     read: '檢視系統金鑰、成員金鑰和金鑰規則',
     manage: '管理系統金鑰、撤銷成員金鑰並編輯規則',
     create: '建立個人 API 金鑰',
-    humanOnly: '金鑰不能用來管理金鑰，只能由使用者本人操作。',
   },
   templates: {
     readOnly: '唯讀',
@@ -292,14 +291,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     scope: '權限',
     custom: '自訂（建議）',
     customHint:
-      '從您目前的權限中選擇，建立後無法變更。如需讀取使用者目錄，請自行勾選「檢視使用者」。',
+      '從您目前的權限中選擇，建立後無法變更。敏感和高風險操作需自行勾選。',
     sameAsMe: '與我相同',
+    highRisk: '高風險',
     sameAsMeHint:
-      '金鑰的權限會隨您的角色變動，但不包括頁面存取、讀取使用者目錄和僅限本人執行的操作。',
+      '金鑰可透過 API 執行您的角色允許的所有操作，權限也會隨角色變動。',
     sameAsMeKeeps:
-      '隨時與您的角色允許的操作保持一致（僅限本人執行的操作和讀取使用者目錄除外），並和您一樣受全部四層資料規則約束。',
-    sameAsMeNever:
-      '一律不包含頁面存取，以及管理帳號、角色、資料規則、API 金鑰或模型服務金鑰等僅限本人執行的操作。如需讀取使用者目錄，請建立自訂金鑰並勾選「檢視使用者」。',
+      '包含您的角色允許的所有 API 操作（包括敏感和高風險操作），並套用您的全部資料規則。',
+    sameAsMeNever: '不包含頁面存取，也不能在瀏覽器中核准裝置代碼。',
     sameAsMeOff:
       '管理員已停用此選項，個人金鑰必須明確指定權限。如有需要，請聯絡管理員。',
     sameAsMeOffManager:
@@ -314,10 +313,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     neverDiscouraged: '不建議設為永不過期。',
     maxDays_one: '管理員允許的上限為 {{count}} 天。',
     maxDays_other: '管理員允許的上限為 {{count}} 天。',
-    riskyTemplateTitle: '要開啟高風險權限嗎？',
-    riskyTemplate:
-      '此範本會開啟高風險操作：{{actions}}。金鑰一旦外洩，他人就能以您的名義執行。',
-    riskyTemplateApply: '套用範本',
     template: '從範本開始…',
     quick: '快速設定',
     everything: '我能做的所有操作',
@@ -376,7 +371,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     description: '說明',
     what: '可執行的操作',
     sameAsMe:
-      '此金鑰可執行您的角色允許的操作，包括您日後獲得的權限，並適用與您相同的資料規則。它不會擁有頁面存取權限或僅限本人執行的操作，也不能讀取使用者目錄；如有需要，請建立自訂金鑰並勾選「檢視使用者」。',
+      '此金鑰可執行您的角色允許的所有 API 操作，包括敏感和高風險操作，以及您日後獲得的權限，並適用與您相同的資料規則。不包含頁面存取，也不能在瀏覽器中核准裝置代碼。',
     lapsed_one:
       '{{count}} 項權限已失效：您已不再擁有，金鑰也隨之失去。您重新取得後即會恢復。',
     lapsed_other:

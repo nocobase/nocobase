@@ -16,8 +16,6 @@ const viVN: LocaleResource<typeof enUS> = {
     manage:
       'Quản lý khóa hệ thống, thu hồi khóa của thành viên và chỉnh sửa quy tắc',
     create: 'Tạo khóa API cá nhân',
-    humanOnly:
-      'Không thể dùng khóa để quản lý khóa: chỉ người dùng mới được thực hiện.',
   },
   templates: {
     readOnly: 'Chỉ đọc',
@@ -309,14 +307,15 @@ const viVN: LocaleResource<typeof enUS> = {
     scope: 'Quyền',
     custom: 'Tùy chỉnh (khuyên dùng)',
     customHint:
-      'Chọn từ các quyền hiện tại của bạn; không thể thay đổi sau khi tạo. Để đọc danh bạ người dùng, hãy tự chọn “Xem người dùng”.',
+      'Chọn từ các quyền hiện tại của bạn; không thể thay đổi sau khi tạo. Bạn cần tự chọn các thao tác nhạy cảm và rủi ro cao.',
     sameAsMe: 'Giống quyền của tôi',
+    highRisk: 'Rủi ro cao',
     sameAsMeHint:
-      'Quyền của khóa thay đổi theo vai trò của bạn, trừ quyền truy cập trang, đọc danh bạ người dùng và các thao tác chỉ dành cho người dùng.',
+      'Qua API, khóa làm được mọi việc mà vai trò của bạn cho phép, và quyền của khóa thay đổi theo vai trò của bạn.',
     sameAsMeKeeps:
-      'Luôn khớp với những thao tác vai trò của bạn cho phép, trừ các thao tác chỉ dành cho người dùng và việc đọc danh bạ người dùng, đồng thời chịu cả bốn lớp quy tắc dữ liệu giống hệt bạn.',
+      'Bao gồm mọi thao tác API mà vai trò của bạn cho phép, kể cả thao tác nhạy cảm và rủi ro cao, đồng thời tuân theo mọi quy tắc dữ liệu áp dụng cho bạn.',
     sameAsMeNever:
-      'Không bao giờ bao gồm quyền truy cập trang hoặc các thao tác chỉ dành cho người dùng như quản lý tài khoản, vai trò, quy tắc dữ liệu, khóa API hay khóa dịch vụ mô hình. Để đọc danh bạ người dùng, hãy tạo khóa Tùy chỉnh và chọn “Xem người dùng”.',
+      'Không bao gồm quyền truy cập trang và việc phê duyệt mã thiết bị trong trình duyệt.',
     sameAsMeOff:
       'Quản trị viên đã tắt lựa chọn này: khóa cá nhân phải chỉ định quyền cụ thể. Hãy liên hệ quản trị viên nếu bạn cần dùng.',
     sameAsMeOffManager:
@@ -331,10 +330,6 @@ const viVN: LocaleResource<typeof enUS> = {
     neverDiscouraged: 'Không nên để khóa không hết hạn.',
     maxDays_one: 'Quản trị viên cho phép tối đa {{count}} ngày.',
     maxDays_other: 'Quản trị viên cho phép tối đa {{count}} ngày.',
-    riskyTemplateTitle: 'Bật các quyền rủi ro cao?',
-    riskyTemplate:
-      'Mẫu này bật các thao tác rủi ro cao: {{actions}}. Nếu khóa bị lộ, người khác có thể thực hiện chúng dưới tên bạn.',
-    riskyTemplateApply: 'Áp dụng mẫu',
     template: 'Bắt đầu từ mẫu…',
     quick: 'Thiết lập nhanh',
     everything: 'Mọi thao tác tôi được làm',
@@ -398,7 +393,7 @@ const viVN: LocaleResource<typeof enUS> = {
     description: 'Mô tả',
     what: 'Quyền sử dụng',
     sameAsMe:
-      'Khóa này thực hiện được những thao tác vai trò của bạn cho phép, kể cả các quyền bạn được cấp sau này, và chịu cùng quy tắc dữ liệu như bạn. Khóa không bao giờ có quyền truy cập trang hay các thao tác chỉ dành cho người dùng, và không đọc được danh bạ người dùng: việc đó cần khóa Tùy chỉnh có chọn “Xem người dùng”.',
+      'Khóa này thực hiện được mọi thao tác API mà vai trò của bạn cho phép, kể cả thao tác nhạy cảm, rủi ro cao và các quyền bạn được cấp sau này, đồng thời chịu cùng quy tắc dữ liệu như bạn. Khóa không bao gồm quyền truy cập trang và việc phê duyệt mã thiết bị trong trình duyệt.',
     lapsed_one:
       '{{count}} quyền không còn hiệu lực: bạn không còn quyền này nên khóa cũng mất theo. Quyền sẽ trở lại khi bạn được cấp lại.',
     lapsed_other:

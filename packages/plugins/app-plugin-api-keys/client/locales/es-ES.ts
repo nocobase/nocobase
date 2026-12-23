@@ -16,8 +16,6 @@ const resource: LocaleResource<typeof enUS> = {
     manage:
       'Gestionar las claves del sistema, revocar las de los miembros y editar las reglas',
     create: 'Crear claves de API personales',
-    humanOnly:
-      'Una clave nunca gestiona otras claves: solo puede hacerlo una persona.',
   },
   templates: {
     readOnly: 'Solo lectura',
@@ -317,14 +315,15 @@ const resource: LocaleResource<typeof enUS> = {
     scope: 'Permisos',
     custom: 'Personalizado (recomendado)',
     customHint:
-      'Elige entre tus permisos actuales; no se podrán cambiar después de crear la clave. Para que lea el directorio de usuarios, selecciona tú «Ver usuarios».',
+      'Elige entre tus permisos actuales; no se podrán cambiar después de crear la clave. Las acciones sensibles y de alto riesgo debes seleccionarlas tú.',
     sameAsMe: 'Igual que yo',
+    highRisk: 'Alto riesgo',
     sameAsMeHint:
-      'Los permisos de la clave siguen los cambios de tus roles, salvo el acceso a páginas, la lectura del directorio de usuarios y las acciones reservadas a personas.',
+      'A través de la API, la clave puede hacer todo lo que permiten tus roles, y sus permisos cambian con ellos.',
     sameAsMeKeeps:
-      'Se mantiene al día con las acciones que permiten tus roles, salvo las reservadas a personas y la lectura del directorio de usuarios, y se le aplican las cuatro capas de reglas de datos igual que a ti.',
+      'Incluye todas las acciones de la API que permiten tus roles, también las sensibles y las de alto riesgo, y se le aplican todas tus reglas de datos.',
     sameAsMeNever:
-      'Nunca incluye el acceso a páginas ni las acciones reservadas a personas, como gestionar cuentas, roles, reglas de datos, claves de API o claves de servicios de modelos. Para que lea el directorio de usuarios, crea una clave personalizada y selecciona «Ver usuarios».',
+      'No incluye el acceso a páginas ni la aprobación de códigos de dispositivo en el navegador.',
     sameAsMeOff:
       'Desactivado por tu administrador: hay que elegir los permisos de cada clave personal. Si necesitas esta opción, contacta con tu administrador.',
     sameAsMeOffManager:
@@ -341,10 +340,6 @@ const resource: LocaleResource<typeof enUS> = {
     maxDays_one: 'Tu administrador permite {{count}} día como máximo.',
     maxDays_many: 'Tu administrador permite {{count}} días como máximo.',
     maxDays_other: 'Tu administrador permite {{count}} días como máximo.',
-    riskyTemplateTitle: '¿Activar permisos de alto riesgo?',
-    riskyTemplate:
-      'Esta plantilla activa acciones de alto riesgo: {{actions}}. Si la clave se filtra, podrán realizarse en tu nombre.',
-    riskyTemplateApply: 'Aplicar plantilla',
     template: 'Empezar con una plantilla…',
     quick: 'Ajustes rápidos',
     everything: 'Todo lo que puedo hacer',
@@ -409,7 +404,7 @@ const resource: LocaleResource<typeof enUS> = {
     description: 'Descripción',
     what: 'Qué puede hacer',
     sameAsMe:
-      'Esta clave puede realizar las acciones que permiten tus roles, incluidas las que recibas más adelante, con las mismas reglas de datos que tú. Nunca tiene acceso a páginas ni acciones reservadas a personas, y no puede leer el directorio de usuarios: para eso hace falta una clave personalizada con «Ver usuarios» seleccionado.',
+      'Esta clave puede realizar todas las acciones de la API que permiten tus roles, también las sensibles, las de alto riesgo y las que recibas más adelante, con las mismas reglas de datos que tú. No incluye el acceso a páginas ni la aprobación de códigos de dispositivo en el navegador.',
     lapsed_one:
       '{{count}} permiso ya no funciona: tú ya no lo tienes, así que la clave tampoco. Volverá cuando lo recuperes.',
     lapsed_many:

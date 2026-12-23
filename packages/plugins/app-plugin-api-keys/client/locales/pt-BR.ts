@@ -16,8 +16,6 @@ const resource: LocaleResource<typeof enUS> = {
     manage:
       'Gerenciar as chaves do sistema, revogar as dos membros e editar as regras',
     create: 'Criar chaves de API pessoais',
-    humanOnly:
-      'Uma chave nunca gerencia outras chaves: somente uma pessoa pode fazer isso.',
   },
   templates: {
     readOnly: 'Somente leitura',
@@ -319,14 +317,15 @@ const resource: LocaleResource<typeof enUS> = {
     scope: 'Permissões',
     custom: 'Personalizado (recomendado)',
     customHint:
-      'Escolha entre suas permissões atuais; elas não podem ser alteradas depois da criação. Para ler o diretório de usuários, selecione manualmente “Ver usuários”.',
+      'Escolha entre suas permissões atuais; elas não podem ser alteradas depois da criação. Selecione manualmente as ações sensíveis e de alto risco.',
     sameAsMe: 'Igual a mim',
+    highRisk: 'Alto risco',
     sameAsMeHint:
-      'As permissões da chave acompanham as mudanças dos seus papéis, exceto o acesso às páginas, a leitura do diretório de usuários e as ações reservadas a pessoas.',
+      'Pela API, a chave pode fazer tudo o que seus papéis permitem, e as permissões dela acompanham as mudanças dos seus papéis.',
     sameAsMeKeeps:
-      'Acompanha as ações que seus papéis permitem, exceto as reservadas a pessoas e a leitura do diretório de usuários, e segue as quatro camadas de regras de dados, exatamente como você.',
+      'Inclui todas as ações da API que seus papéis permitem, até as sensíveis e as de alto risco, e segue todas as suas regras de dados.',
     sameAsMeNever:
-      'Nunca inclui acesso às páginas nem ações reservadas a pessoas, como gerenciar contas, papéis, regras de dados, chaves de API ou chaves de serviços de modelos. Para ler o diretório de usuários, crie uma chave personalizada e selecione “Ver usuários”.',
+      'Não inclui acesso às páginas nem a aprovação de códigos de dispositivo no navegador.',
     sameAsMeOff:
       'Desativado pelo administrador: é preciso escolher as permissões de cada chave pessoal. Se precisar desta opção, fale com o administrador.',
     sameAsMeOffManager:
@@ -343,10 +342,6 @@ const resource: LocaleResource<typeof enUS> = {
     maxDays_one: 'O administrador permite no máximo {{count}} dia.',
     maxDays_many: 'O administrador permite no máximo {{count}} dias.',
     maxDays_other: 'O administrador permite no máximo {{count}} dias.',
-    riskyTemplateTitle: 'Ativar permissões de alto risco?',
-    riskyTemplate:
-      'Este modelo ativa ações de alto risco: {{actions}}. Se a chave vazar, elas poderão ser realizadas em seu nome.',
-    riskyTemplateApply: 'Aplicar modelo',
     template: 'Começar com um modelo…',
     quick: 'Configurações rápidas',
     everything: 'Tudo o que posso fazer',
@@ -410,7 +405,7 @@ const resource: LocaleResource<typeof enUS> = {
     description: 'Descrição',
     what: 'O que pode fazer',
     sameAsMe:
-      'Esta chave pode realizar as ações que seus papéis permitem, inclusive as que você receber depois, com as mesmas regras de dados que você. Ela nunca tem acesso às páginas nem ações reservadas a pessoas, e não pode ler o diretório de usuários: para isso é preciso uma chave personalizada com “Ver usuários” selecionado.',
+      'Esta chave pode realizar todas as ações da API que seus papéis permitem, inclusive as sensíveis, as de alto risco e as que você receber depois, com as mesmas regras de dados que você. Ela não inclui acesso às páginas nem a aprovação de códigos de dispositivo no navegador.',
     lapsed_one:
       '{{count}} permissão não funciona mais: você não a tem mais, então a chave também a perdeu. Ela volta quando você a recuperar.',
     lapsed_many:

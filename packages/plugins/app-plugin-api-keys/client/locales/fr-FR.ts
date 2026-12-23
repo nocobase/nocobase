@@ -16,8 +16,6 @@ const frFR: LocaleResource<typeof enUS> = {
     manage:
       'Gérer les clés système, révoquer les clés des membres et modifier les règles',
     create: 'Créer des clés API personnelles',
-    humanOnly:
-      'Une clé ne peut pas gérer d’autres clés : seule une personne peut le faire.',
   },
   templates: {
     readOnly: 'Lecture seule',
@@ -320,14 +318,15 @@ const frFR: LocaleResource<typeof enUS> = {
     scope: 'Autorisations',
     custom: 'Personnalisé (recommandé)',
     customHint:
-      'Choisissez parmi vos autorisations actuelles ; elles ne pourront plus être modifiées après la création. Pour lire l’annuaire des utilisateurs, sélectionnez vous-même « Voir les utilisateurs ».',
+      'Choisissez parmi vos autorisations actuelles ; elles ne pourront plus être modifiées après la création. Sélectionnez vous-même les actions sensibles et à haut risque.',
     sameAsMe: 'Comme moi',
+    highRisk: 'Haut risque',
     sameAsMeHint:
-      'Les autorisations de la clé suivent l’évolution de vos rôles, sauf l’accès aux pages, la lecture de l’annuaire des utilisateurs et les actions réservées aux personnes.',
+      'Via l’API, la clé peut faire tout ce que vos rôles autorisent, et ses autorisations évoluent avec eux.',
     sameAsMeKeeps:
-      'Suit les actions que vos rôles autorisent, sauf les actions réservées aux personnes et la lecture de l’annuaire des utilisateurs. Les quatre niveaux de règles de données s’appliquent exactement comme pour vous.',
+      'Inclut toutes les actions de l’API que vos rôles autorisent, y compris les actions sensibles et à haut risque. Toutes vos règles de données s’appliquent.',
     sameAsMeNever:
-      'N’inclut jamais l’accès aux pages ni les actions réservées aux personnes, comme la gestion des comptes, des rôles, des règles de données, des clés API ou des clés de services de modèles. Pour lire l’annuaire des utilisateurs, créez une clé personnalisée et sélectionnez « Voir les utilisateurs ».',
+      'N’inclut ni l’accès aux pages ni l’approbation des codes d’appareil dans le navigateur.',
     sameAsMeOff:
       'Option désactivée par votre administrateur : les autorisations des clés personnelles doivent être choisies explicitement. Contactez-le si vous avez besoin de cette option.',
     sameAsMeOffManager:
@@ -344,10 +343,6 @@ const frFR: LocaleResource<typeof enUS> = {
     maxDays_one: 'Votre administrateur autorise {{count}} jour au maximum.',
     maxDays_many: 'Votre administrateur autorise {{count}} jours au maximum.',
     maxDays_other: 'Votre administrateur autorise {{count}} jours au maximum.',
-    riskyTemplateTitle: 'Activer des autorisations à haut risque ?',
-    riskyTemplate:
-      'Ce modèle active des actions à haut risque : {{actions}}. En cas de fuite de la clé, elles peuvent être effectuées en votre nom.',
-    riskyTemplateApply: 'Appliquer le modèle',
     template: 'Partir d’un modèle…',
     quick: 'Réglages rapides',
     everything: 'Tout ce que je peux faire',
@@ -412,7 +407,7 @@ const frFR: LocaleResource<typeof enUS> = {
     description: 'Description',
     what: 'Autorisations',
     sameAsMe:
-      'Cette clé peut effectuer les actions que vos rôles autorisent, y compris celles que vous recevrez plus tard, avec les mêmes règles de données que vous. Elle n’a jamais accès aux pages ni aux actions réservées aux personnes, et ne peut pas lire l’annuaire des utilisateurs : il faut pour cela une clé personnalisée avec « Voir les utilisateurs » sélectionné.',
+      'Cette clé peut effectuer toutes les actions de l’API que vos rôles autorisent, y compris les actions sensibles et à haut risque et celles que vous recevrez plus tard, avec les mêmes règles de données que vous. Elle n’inclut ni l’accès aux pages ni l’approbation des codes d’appareil dans le navigateur.',
     lapsed_one:
       '{{count}} autorisation n’est plus valable : vous ne l’avez plus, la clé l’a donc perdue aussi. Elle reviendra si vous l’obtenez de nouveau.',
     lapsed_many:

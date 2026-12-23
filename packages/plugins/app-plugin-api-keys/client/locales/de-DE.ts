@@ -16,8 +16,6 @@ const deDE: LocaleResource<typeof enUS> = {
     manage:
       'Systemschlüssel verwalten, Mitgliederschlüssel widerrufen und Regeln bearbeiten',
     create: 'Persönliche API-Schlüssel erstellen',
-    humanOnly:
-      'Schlüssel können keine Schlüssel verwalten: Das darf nur eine Person.',
   },
   templates: {
     readOnly: 'Nur lesen',
@@ -314,14 +312,15 @@ const deDE: LocaleResource<typeof enUS> = {
     scope: 'Berechtigungen',
     custom: 'Benutzerdefiniert (empfohlen)',
     customHint:
-      'Wählen Sie aus Ihren aktuellen Berechtigungen; nach dem Erstellen lassen sie sich nicht mehr ändern. Damit der Schlüssel das Benutzerverzeichnis lesen kann, wählen Sie „Benutzer anzeigen“ selbst aus.',
+      'Wählen Sie aus Ihren aktuellen Berechtigungen; nach dem Erstellen lassen sie sich nicht mehr ändern. Sensible und risikoreiche Aktionen müssen Sie selbst auswählen.',
     sameAsMe: 'Wie ich',
+    highRisk: 'Hohes Risiko',
     sameAsMeHint:
-      'Die Berechtigungen des Schlüssels folgen Ihren Rollen, wenn diese sich ändern. Ausgenommen sind Seitenzugriff, das Lesen des Benutzerverzeichnisses und Personen vorbehaltene Aktionen.',
+      'Der Schlüssel darf über die API alles, was Ihre Rollen erlauben. Ändern sich Ihre Rollen, ändern sich auch seine Berechtigungen.',
     sameAsMeKeeps:
-      'Entspricht stets den Aktionen, die Ihre Rollen erlauben, außer Personen vorbehaltenen Aktionen und dem Lesen des Benutzerverzeichnisses. Alle vier Ebenen der Datenregeln gelten genau wie für Sie.',
+      'Umfasst alle API-Aktionen, die Ihre Rollen erlauben, auch sensible und risikoreiche. Dabei gelten alle Ihre Datenregeln.',
     sameAsMeNever:
-      'Enthält niemals Seitenzugriff oder Personen vorbehaltene Aktionen wie das Verwalten von Konten, Rollen, Datenregeln, API-Schlüsseln oder Schlüsseln für Modelldienste. Um das Benutzerverzeichnis zu lesen, erstellen Sie einen benutzerdefinierten Schlüssel und wählen „Benutzer anzeigen“ aus.',
+      'Seitenzugriff und die Freigabe von Gerätecodes im Browser sind nicht enthalten.',
     sameAsMeOff:
       'Von der Administration deaktiviert: Für persönliche Schlüssel müssen Berechtigungen einzeln ausgewählt werden. Wenden Sie sich an Ihren Administrator, wenn Sie diese Option benötigen.',
     sameAsMeOffManager:
@@ -337,10 +336,6 @@ const deDE: LocaleResource<typeof enUS> = {
     maxDays_one: 'Von der Administration ist höchstens {{count}} Tag erlaubt.',
     maxDays_other:
       'Von der Administration sind höchstens {{count}} Tage erlaubt.',
-    riskyTemplateTitle: 'Berechtigungen mit hohem Risiko aktivieren?',
-    riskyTemplate:
-      'Diese Vorlage aktiviert Aktionen mit hohem Risiko: {{actions}}. Gelangt der Schlüssel in falsche Hände, können sie in Ihrem Namen ausgeführt werden.',
-    riskyTemplateApply: 'Vorlage anwenden',
     template: 'Mit einer Vorlage beginnen…',
     quick: 'Schnelleinstellungen',
     everything: 'Alles, was ich darf',
@@ -407,7 +402,7 @@ const deDE: LocaleResource<typeof enUS> = {
     description: 'Beschreibung',
     what: 'Berechtigungen',
     sameAsMe:
-      'Dieser Schlüssel darf alle Aktionen ausführen, die Ihre Rollen erlauben, auch später hinzukommende, und unterliegt denselben Datenregeln wie Sie. Er erhält niemals Seitenzugriff oder Personen vorbehaltene Aktionen und kann das Benutzerverzeichnis nicht lesen. Dafür benötigen Sie einen benutzerdefinierten Schlüssel, bei dem „Benutzer anzeigen“ ausgewählt ist.',
+      'Dieser Schlüssel darf alle API-Aktionen ausführen, die Ihre Rollen erlauben, auch sensible und risikoreiche sowie später hinzukommende, und unterliegt denselben Datenregeln wie Sie. Seitenzugriff und die Freigabe von Gerätecodes im Browser sind nicht enthalten.',
     lapsed_one:
       '{{count}} Berechtigung ist nicht mehr wirksam: Sie haben sie nicht mehr, daher hat auch der Schlüssel sie verloren. Sobald Sie sie wieder erhalten, gilt sie auch für den Schlüssel.',
     lapsed_other:

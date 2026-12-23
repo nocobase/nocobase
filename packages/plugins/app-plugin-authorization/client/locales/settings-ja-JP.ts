@@ -14,8 +14,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'ロール「{{name}}」を削除しますか？このロールでのみ付与されていた権限は失われます。',
   roleKeyHint: 'ロールの識別子は作成後に変更できません。',
   editRole: 'ロールを編集',
-  ruleSessionOnly:
-    'データルールを管理できるのは、サインインしているユーザー本人だけです。',
   dataRules: 'データルール',
   chooseRecords: 'レコードを指定',
   recordsRequired: 'レコードを1件以上選択してください。',
@@ -163,7 +161,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       expired:
         'このキーは期限切れです。このキーでのリクエストはすべて拒否されます。',
       unbounded:
-        'このキーでは、所有者のロールで許可された操作をすべて実行できます。',
+        'このキーでは、所有者のロールで許可された操作をすべて実行できます。ただし、ページアクセスは含まれません。',
       bounded:
         'キーで許可されている操作：{{count}}件。アクセスできるのは、所有者のロールとデータルールでも許可されている範囲だけです。',
       personless:
@@ -570,7 +568,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     hiddenSummary:
       'API キーには、ページアクセスと、{{count}}カテゴリにあるユーザー本人限定の操作を付与できないため、これらの権限は表示していません。',
     hiddenPagesOnly:
-      'API キーにはページアクセスを付与できないため、ページの権限は表示していません。',
+      'API キーにはページアクセスを付与できないため、ページの権限は表示していません。要注意の操作と高リスクの操作は自動では選択されません。キーに必要なものを1つずつオンにしてください。',
     hiddenShow: '非表示の権限を見る',
     hiddenHide: '隠す',
     hiddenPages: 'すべてのページアクセス',
@@ -598,7 +596,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectGroup: '{{group}}のすべての操作',
     selectAll: 'すべての操作',
     quickAllHint:
-      '一括設定できる操作をオンにします。要注意の操作、高リスクの操作、アプリケーションが管理する操作は変更されません。',
+      '要注意の操作と高リスクの操作を除き、すべての操作をオンにします',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
       'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',
