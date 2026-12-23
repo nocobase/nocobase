@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/plugin-custom-variables",
-  "displayName": "Custom variables",
-  "displayName.zh-CN": "自定义变量",
+  "displayName": "Custom variables (deprecated)",
+  "displayName.zh-CN": "自定义变量（已弃用）",
   "description": "Support for adding and using custom variables",
   "description.zh-CN": "支持新增和使用自定义变量",
   "version": "2.4.0-alpha.27",
