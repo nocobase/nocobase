@@ -52,7 +52,9 @@ import {
 } from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
-import { document, summary, task } from './center-fixtures.js';
+import { BOB, document, summary, task } from './center-fixtures.js';
+
+const CAROL = { id: '13', nickname: 'Carol' };
 
 /** Where the router is, and the browser's back button. */
 function History(): ReactElement {
@@ -1887,6 +1889,45 @@ describe('starting an approval', () => {
 });
 
 describe("a document's page", () => {
+  it('names the approver who returned a document last, without any plugin', async () => {
+    const base = document();
+    const returned = (id: string, person: typeof BOB, comment: string) => ({
+      ...base.run!.nodes[0],
+      status: 'stopped',
+      tasks: [
+        task({
+          id,
+          status: 'returned',
+          assignee: person,
+          comment,
+          actedAt: `2026-12-01T00:00:0${id}Z`,
+        }),
+      ],
+    });
+    await open('/approvals/7', (call) =>
+      call.path.endsWith('/documents/7')
+        ? {
+            data: {
+              ...base,
+              status: 'returned',
+              myTasks: [],
+              run: {
+                ...base.run!,
+                nodes: [
+                  returned('1', BOB, 'Check again'),
+                  { ...base.run!.nodes[0], status: 'done', tasks: [] },
+                  returned('2', CAROL, 'Attach the quote'),
+                ],
+              },
+            },
+          }
+        : { data: [], meta: {} },
+    );
+    expect(
+      await screen.findByText(/Carol returned it: Attach the quote/),
+    ).toBeInTheDocument();
+  });
+
   it('says who withdrew a document and warns that canceling it cannot be undone', async () => {
     const withdrawn = document({
       status: 'returned',
