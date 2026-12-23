@@ -73,9 +73,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         services: 'モデルサービス',
         skills: 'スキル',
         mcp: 'MCP アクセス',
+        cliAccess: 'CLI アクセス',
       },
     },
     mcpSettings: { read: '設定を表示', manage: '設定を管理' },
+    cliSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: { read: '表示', manage: '管理' },
     keyScopes: {
       agents: {

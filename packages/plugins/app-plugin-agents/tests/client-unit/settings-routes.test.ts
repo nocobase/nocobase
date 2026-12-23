@@ -24,7 +24,7 @@ const pages = (
   ]);
 
 describe('what registering the plugin brings', () => {
-  it('mounts six pages under System settings › AI, MCP access between Skills and Usage, each behind reading its settings item', () => {
+  it('mounts seven pages under System settings › AI, MCP and CLI access between Skills and Usage, each behind reading its settings item', () => {
     const routes = resolve(agents());
     const ai = routes.find((route) => route.name === 'systemSettings.ai');
     expect(ai).toBeDefined();
@@ -48,6 +48,7 @@ describe('what registering the plugin brings', () => {
         ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
         ['/settings/skills', 'skills.title', 'settings.skills'],
         ['/settings/mcp', 'mcp.menu', 'settings.mcp'],
+        ['/settings/cli', 'cliSettings.menu', 'settings.cli'],
         ['/settings/usage', 'usage.title', 'settings.usage'],
       ].map(([path, title, id]) => [
         path,
@@ -59,6 +60,10 @@ describe('what registering the plugin brings', () => {
       mounted.find((route) => route.path === '/settings/mcp')?.breadcrumb
         ?.title,
     ).toBe('mcp.title');
+    expect(
+      mounted.find((route) => route.path === '/settings/cli')?.breadcrumb
+        ?.title,
+    ).toBe('cliSettings.title');
   });
 
   it('adds Personal settings › Preferences › Agent and the conversation page, for anyone signed in', () => {

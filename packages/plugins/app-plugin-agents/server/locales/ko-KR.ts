@@ -72,9 +72,11 @@ const koKR: LocaleResource<typeof enUS> = {
         services: '모델 서비스',
         skills: '스킬',
         mcp: 'MCP 액세스',
+        cliAccess: 'CLI 액세스',
       },
     },
     mcpSettings: { read: '설정 보기', manage: '설정 관리' },
+    cliSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: { read: '보기', manage: '관리' },
     keyScopes: {
       agents: {

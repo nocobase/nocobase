@@ -2694,9 +2694,14 @@ const deDE: LocaleResource<typeof enUS> = {
         services: 'Modelldienste',
         skills: 'Fähigkeiten',
         mcp: 'MCP-Zugriff',
+        cliAccess: 'CLI-Zugriff',
       },
     },
     mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
+    },
+    cliSettings: {
       read: 'Einstellungen anzeigen',
       manage: 'Einstellungen verwalten',
     },
@@ -2808,6 +2813,15 @@ const deDE: LocaleResource<typeof enUS> = {
     dialogTitle: '{{appName}} im Agenten verwenden',
     dialogDescription:
       'Installieren Sie die CLI {{bin}}, damit Ihr lokaler Coding-Agent (Claude Code, Codex, T3 Code usw.) mit Ihren Berechtigungen auf {{appName}} zugreifen kann.',
+    readOnlyBadge: 'Nur Lesevorgänge',
+    disabledTitle: 'Der CLI-Zugriff ist nicht aktiviert',
+    disabledDescription:
+      'In dieser Anwendung ist der externe CLI-Zugriff noch nicht aktiviert. Sobald er aktiviert ist, können Mitglieder die CLI in externen Coding-Agenten installieren und sich anmelden.',
+    later: 'Später',
+    enableNow: 'CLI-Zugriff jetzt aktivieren',
+    enabledToast: 'CLI-Zugriff aktiviert',
+    usePermissionHint:
+      'Ihre Rolle enthält nicht die Berechtigung „In externen Agenten verwenden“, daher wird hier kein temporäres Download-Token erzeugt. Fordern Sie die Berechtigung für die Browser-Anmeldung an oder verbinden Sie sich unten mit einem API-Schlüssel.',
     unavailableDescription:
       'Auf dieser Instanz ist noch kein verteilbares CLI-Paket für {{bin}} verfügbar.',
     unavailableTitle: 'CLI-Paket der Anwendung noch nicht erstellt',
@@ -2820,9 +2834,16 @@ const deDE: LocaleResource<typeof enUS> = {
     regenerateToken: 'Token neu erzeugen',
     mintingToken: 'Temporäres Download-Token wird erzeugt…',
     tokenError: 'Das Download-Token für die CLI konnte nicht erzeugt werden.',
-    tabs: { agent: 'Prompt für den Agenten', manual: 'Manuelle Einrichtung' },
+    tabs: {
+      agent: 'Prompt für den Agenten',
+      manual: 'Manuelle Einrichtung',
+      apiKey: 'API-Schlüssel-Modus',
+    },
     agentTabHint:
       'Fügen Sie diesen Prompt in Claude Code, Codex oder T3 Code ein, um die CLI zu installieren, die Skills einzubinden und sich anzumelden:',
+    apiKeyTabHint:
+      'Für Headless-Server, CI-Pipelines oder eingeschränkte Automatisierungen authentifizieren Sie sich mit einem API-Schlüssel über {{prefix}}_SERVER und {{prefix}}_API_KEY.',
+    manageKeys: 'API-Schlüssel verwalten',
     promptIntro:
       'Richte auf diesem Computer die CLI von {{appName}} (`{{bin}}`) ein, damit du mit {{appName}} unter {{serverUrl}} arbeiten kannst.',
     promptSteps: {
@@ -2842,8 +2863,6 @@ const deDE: LocaleResource<typeof enUS> = {
     steps: {
       install: 'CLI installieren',
       login: 'Im Browser anmelden',
-      apiKeyHint:
-        'In Headless- oder CI-Umgebungen können Sie sich auch mit einem API-Schlüssel anmelden ({{prefix}}_API_KEY):',
       skills: 'Mitgelieferte Agent-Skills installieren',
       verify: 'Anmeldung prüfen und Befehle auflisten',
     },
@@ -2962,6 +2981,94 @@ const deDE: LocaleResource<typeof enUS> = {
         prompt:
           'Füge diese NocoBase-Anwendung als MCP-Server in deine persönliche Konfiguration auf Benutzerebene ein, damit du ihre Werkzeuge verwenden kannst:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, zustandslos, ohne OAuth)\n- URL: {{url}}\n- Authentifizierung: Jede Anfrage sendet den Header "Authorization: Bearer {{key}}"\n\nSchritte:\n1. Richte den Remote-MCP-Server nach deiner eigenen Dokumentation ein. Schreibe die obige Konfiguration in deine Konfigurationsdatei auf Benutzerebene, niemals in eine Datei eines gemeinsamen Projekts oder Repositorys. Lass {{key}} genau so stehen.\n2. Nenne mir den vollständigen Pfad der geänderten Datei und das Feld mit dem Header, und weise mich darauf hin, dass ich {{key}} dort durch meinen eigenen API-Schlüssel ersetzen muss.\n3. Frage mich im Chat nie nach dem API-Schlüssel und gib ihn niemals aus und wiederhole ihn nicht.\n4. Warte, bis ich dir sage, dass ich ihn eingetragen habe. Lade dann die Konfiguration neu, falls dein Client das braucht, verbinde dich und liste die Werkzeuge des Servers auf, um die Funktion zu prüfen: Du solltest list_modules, list_actions und invoke_action sehen.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'CLI-Zugriff',
+    menu: 'CLI',
+    description:
+      'Ermöglicht Mitgliedern, die Anwendungs-CLI in externen Coding-Agenten und Terminals zu installieren und zu nutzen. Authentifizierung, Rollenberechtigungen und Regeln auf Zeilenebene gelten weiterhin.',
+    status: {
+      enabled: 'Aktiviert',
+      disabled: 'Deaktiviert',
+      readOnly: 'Schreibgeschützt',
+    },
+    readOnlyAccess:
+      'Sie können die Einstellungen für den CLI-Zugriff anzeigen. Zum Ändern benötigen Sie „Einstellungen verwalten“.',
+    storeDisabled:
+      'Der Konfigurationsspeicher ist deaktiviert. Diese Einstellungen stammen daher aus der Bereitstellungskonfiguration und können hier nicht geändert werden.',
+    loadFailed:
+      'Einstellungen für den CLI-Zugriff konnten nicht geladen werden',
+    enable: {
+      title: 'Externen CLI-Zugriff aktivieren',
+      description:
+        'Solange der Zugriff deaktiviert ist, werden externe CLI-Installation, Manifest-Abruf und direkte CLI-Aufrufe abgelehnt; gehostete Laufzeitumgebungen und Online-Agenten sind davon nicht betroffen. Sie können Befehlsnamen und Module unten bereits vorher festlegen.',
+    },
+    readOnly: {
+      title: 'Nur Lesevorgänge',
+      description:
+        'Ist diese Option aktiviert, können externe CLI-Clients nur Lesebefehle ausführen; Schreibbefehle werden ausgeblendet und abgelehnt.',
+    },
+    brand: {
+      binLabel: 'CLI-Befehlsname',
+      binFormatError:
+        'Verwenden Sie 2 bis 32 Kleinbuchstaben, Ziffern oder Bindestriche, beginnend mit einem Buchstaben.',
+      binReservedError:
+        '„{{bin}}“ ist reserviert, um Konflikte mit gängigen Systembefehlen zu vermeiden. Wählen Sie einen anderen Namen.',
+      binNotEditable:
+        'Diese Anwendung verteilt ihre CLI über ein externes npm-Paket; der Befehlsname ist daher durch das Paket festgelegt.',
+      envPrefixHint:
+        'Umgebungsvariablen verwenden {{prefix}}_SERVER und {{prefix}}_API_KEY.',
+      displayNameLabel: 'CLI-Anzeigename',
+      displayNameHint:
+        'Wird im Installationsdialog, in Hilfetexten und in Agent-Skills angezeigt. Leer lassen, um „{{fallback}}“ zu verwenden.',
+      renameWarning:
+        'Das Ändern des Befehlsnamens von {{from}} zu {{to}} gilt für neue Installationen und Updates. Bestehende Nutzer können „{{from}} update“ ausführen, um zu „{{to}}“ zu wechseln.',
+    },
+    install: {
+      title: 'Installationsskript',
+      description:
+        'Mitglieder benötigen unter Geschäftsaktionen die Berechtigung „In externen Agenten verwenden“, um temporäre Download-Tokens zu erstellen und sich anzumelden.',
+      notBuilt: 'Nicht erstellt',
+      copy: 'Befehl kopieren',
+      copied: 'Befehl kopiert',
+      guide: 'Einrichtungsanleitung',
+    },
+    builtInCommands: 'Integrierte Befehle:',
+    excludedNote:
+      'Routen, die vom CLI-Manifest ausgeschlossen sind, werden nie bereitgestellt; Aktionen mit hohem Risiko erfordern ausdrückliche Berechtigungen.',
+    modules: {
+      title: 'Modulzugriff',
+      description:
+        'Legen Sie fest, welche Module externe CLI-Clients entdecken und aufrufen können. Ein Befehl funktioniert nur, wenn auch der Aufrufer die Berechtigung hat.',
+      open: 'Freigegebene Module: {{open}} / {{total}}',
+      readOnlyBanner:
+        '„Nur Lesevorgänge“ ist aktiviert: Schreibbefehle sind in der Anzahl je Modul unten nicht enthalten.',
+      search: 'Module oder Befehle suchen…',
+      clearSearch: 'Suche leeren',
+      business: 'Geschäftsmodule',
+      system: 'System- und Verwaltungsmodule',
+      groupOpen: 'Freigegeben: {{open}} / {{total}}',
+      blocked: 'Gesperrt',
+      commandCount: '{{count}} Befehle',
+      viewCommands: 'Befehle anzeigen',
+      hideCommands: 'Befehle ausblenden',
+      noMatch: 'Kein passendes Modul und kein passender Befehl gefunden.',
+      empty: 'Noch bietet kein Modul CLI-Befehle an.',
+      read: 'LESEN',
+      write: 'SCHREIBEN',
+    },
+    securityHint:
+      'Sicherheitshinweis: Um ein externes Skript oder einen Agenten weiter einzuschränken (z. B. Datensätze lesen, aber nicht ändern), stellen Sie unter „API-Schlüssel“ einen eingeschränkten Schlüssel mit minimalen Berechtigungen aus.',
+    unsaved: {
+      badge: 'Nicht gespeichert',
+      message:
+        'Die Einstellungen für den CLI-Zugriff enthalten nicht gespeicherte Änderungen',
+      reset: 'Zurücksetzen',
+      save: 'Speichern',
+      saved: 'Gespeichert. Die Änderung gilt sofort.',
+      conflict:
+        'Ein anderer Benutzer hat die Konfiguration inzwischen geändert. Die neuesten Einstellungen werden angezeigt. Nehmen Sie Ihre Änderung erneut vor.',
     },
   },
 };

@@ -2734,9 +2734,14 @@ const frFR: LocaleResource<typeof enUS> = {
         services: 'Services de modèles',
         skills: 'Compétences',
         mcp: 'Accès MCP',
+        cliAccess: 'Accès CLI',
       },
     },
     mcpSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
+    },
+    cliSettings: {
       read: 'Voir les paramètres',
       manage: 'Gérer les paramètres',
     },
@@ -2851,6 +2856,15 @@ const frFR: LocaleResource<typeof enUS> = {
     dialogTitle: 'Utiliser {{appName}} dans un agent',
     dialogDescription:
       'Installez la CLI {{bin}} pour que votre agent de développement local (Claude Code, Codex, T3 Code, etc.) accède à {{appName}} avec vos autorisations.',
+    readOnlyBadge: 'Appels en lecture seule',
+    disabledTitle: 'L’accès CLI n’est pas activé',
+    disabledDescription:
+      'L’accès CLI externe n’est pas encore activé dans cette application. Une fois activé, les membres peuvent installer la CLI et se connecter depuis des agents de développement externes.',
+    later: 'Plus tard',
+    enableNow: 'Activer l’accès CLI maintenant',
+    enabledToast: 'Accès CLI activé',
+    usePermissionHint:
+      'Votre rôle ne comprend pas « Utiliser dans des agents externes » ; aucun jeton de téléchargement temporaire n’est donc généré ici. Demandez cette autorisation pour la connexion par navigateur ou connectez-vous avec une clé API ci-dessous.',
     unavailableDescription:
       'Aucun paquet distribuable de la CLI {{bin}} n’est encore disponible sur cette instance.',
     unavailableTitle: 'Le paquet CLI de l’application n’est pas encore généré',
@@ -2863,9 +2877,16 @@ const frFR: LocaleResource<typeof enUS> = {
     regenerateToken: 'Régénérer le jeton',
     mintingToken: 'Génération du jeton de téléchargement temporaire…',
     tokenError: 'Impossible de générer le jeton de téléchargement de la CLI.',
-    tabs: { agent: 'Prompt pour l’agent', manual: 'Installation manuelle' },
+    tabs: {
+      agent: 'Prompt pour l’agent',
+      manual: 'Installation manuelle',
+      apiKey: 'Mode clé API',
+    },
     agentTabHint:
       'Collez ce prompt dans Claude Code, Codex ou T3 Code pour installer la CLI, lier les compétences et vous connecter :',
+    apiKeyTabHint:
+      'Pour les serveurs sans interface, les pipelines CI ou l’automatisation restreinte, authentifiez-vous avec une clé API via {{prefix}}_SERVER et {{prefix}}_API_KEY.',
+    manageKeys: 'Gérer les clés API',
     promptIntro:
       'Configure la CLI de {{appName}} (`{{bin}}`) sur cette machine afin de pouvoir travailler avec {{appName}} à l’adresse {{serverUrl}}.',
     promptSteps: {
@@ -2885,8 +2906,6 @@ const frFR: LocaleResource<typeof enUS> = {
     steps: {
       install: 'Installez la CLI',
       login: 'Connectez-vous dans votre navigateur',
-      apiKeyHint:
-        'Dans un environnement sans interface graphique (headless) ou de CI, vous pouvez aussi vous authentifier avec une clé API ({{prefix}}_API_KEY) :',
       skills: 'Installez les compétences d’agent fournies',
       verify: 'Vérifiez votre session et listez les commandes',
     },
@@ -3006,6 +3025,93 @@ const frFR: LocaleResource<typeof enUS> = {
         prompt:
           'Ajoute cette application NocoBase comme serveur MCP dans ta configuration personnelle, au niveau utilisateur, afin de pouvoir utiliser ses outils :\n\n- Nom : {{name}}\n- Transport : Streamable HTTP (distant, sans état, sans OAuth)\n- URL : {{url}}\n- Authentification : chaque requête envoie l’en-tête "Authorization: Bearer {{key}}"\n\nÉtapes :\n1. Suis ta propre documentation pour ajouter un serveur MCP distant et écris la configuration ci-dessus dans ton fichier de configuration utilisateur, jamais dans un fichier d’un projet ou d’un dépôt partagé. Laisse {{key}} exactement tel quel.\n2. Indique-moi le chemin complet du fichier modifié et le champ qui contient l’en-tête, et rappelle-moi d’y remplacer {{key}} par ma propre clé API.\n3. Ne me demande jamais la clé API dans la conversation, et ne l’affiche ni ne la répète jamais.\n4. Attends que je te dise que je l’ai renseignée. Recharge ensuite la configuration si ton client en a besoin, connecte-toi et liste les outils du serveur pour vérifier que tout fonctionne : tu devrais voir list_modules, list_actions et invoke_action.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'Accès CLI',
+    menu: 'CLI',
+    description:
+      'Permet aux membres d’installer et d’utiliser la CLI de l’application depuis des agents de développement externes et des terminaux, avec authentification du compte, autorisations du rôle et règles par ligne.',
+    status: {
+      enabled: 'Activé',
+      disabled: 'Désactivé',
+      readOnly: 'Lecture seule',
+    },
+    readOnlyAccess:
+      'Vous pouvez voir les paramètres d’accès CLI. Pour les modifier, il vous faut « Gérer les paramètres ».',
+    storeDisabled:
+      'Le stockage de configuration est désactivé : ces paramètres proviennent de la configuration de déploiement et ne peuvent pas être modifiés ici.',
+    loadFailed: 'Impossible de charger les paramètres d’accès CLI',
+    enable: {
+      title: 'Activer l’accès CLI externe',
+      description:
+        'Tant qu’il est désactivé, l’installation externe de la CLI, la découverte du manifeste et les appels directs CLI sont refusés ; les environnements d’exécution hébergés et les agents en ligne ne sont pas affectés. Vous pouvez configurer le nom de la commande et les modules ci-dessous avant de l’activer.',
+    },
+    readOnly: {
+      title: 'Lecture seule',
+      description:
+        'Lorsque cette option est activée, les clients CLI externes peuvent uniquement exécuter des commandes de lecture ; les commandes d’écriture sont masquées et refusées.',
+    },
+    brand: {
+      binLabel: 'Nom de la commande CLI',
+      binFormatError:
+        'Utilisez de 2 à 32 lettres minuscules, chiffres ou tirets, en commençant par une lettre.',
+      binReservedError:
+        '« {{bin}} » est réservé afin d’éviter tout conflit avec des commandes système courantes. Choisissez un autre nom.',
+      binNotEditable:
+        'Cette application distribue sa CLI via un paquet npm externe ; le nom de la commande est donc fixé par ce paquet.',
+      envPrefixHint:
+        'Les variables d’environnement utilisent {{prefix}}_SERVER et {{prefix}}_API_KEY.',
+      displayNameLabel: 'Nom d’affichage de la CLI',
+      displayNameHint:
+        'Affiché dans la fenêtre d’installation, l’aide et les compétences d’agent. Laissez vide pour utiliser « {{fallback}} ».',
+      renameWarning:
+        'Le changement du nom de commande de {{from}} à {{to}} s’applique aux nouvelles installations et aux mises à jour. Les utilisateurs existants peuvent exécuter « {{from}} update » pour passer à « {{to}} ».',
+    },
+    install: {
+      title: 'Script d’installation',
+      description:
+        'Les membres doivent disposer de « Utiliser dans des agents externes » dans Opérations métier pour générer des jetons de téléchargement temporaires et se connecter.',
+      notBuilt: 'Non généré',
+      copy: 'Copier la commande',
+      copied: 'Commande copiée',
+      guide: 'Guide de configuration',
+    },
+    builtInCommands: 'Commandes intégrées :',
+    excludedNote:
+      'Les routes exclues du manifeste CLI ne sont jamais exposées ; les opérations à haut risque nécessitent des autorisations explicites.',
+    modules: {
+      title: 'Accès aux modules',
+      description:
+        'Choisissez les modules que les clients CLI externes peuvent découvrir et appeler. Une commande ne fonctionne que si l’appelant en a aussi l’autorisation.',
+      open: 'Modules autorisés : {{open}} / {{total}}',
+      readOnlyBanner:
+        '« Lecture seule » est activé : le nombre de commandes de chaque module ci-dessous n’inclut pas les commandes d’écriture.',
+      search: 'Rechercher des modules ou commandes…',
+      clearSearch: 'Effacer la recherche',
+      business: 'Modules métier',
+      system: 'Modules système et d’administration',
+      groupOpen: 'Autorisés : {{open}} / {{total}}',
+      blocked: 'Bloqué',
+      commandCount: '{{count}} commandes',
+      viewCommands: 'Afficher les commandes',
+      hideCommands: 'Masquer les commandes',
+      noMatch: 'Aucun module ni aucune commande ne correspond.',
+      empty: 'Aucun module ne propose encore de commandes CLI.',
+      read: 'LECTURE',
+      write: 'ÉCRITURE',
+    },
+    securityHint:
+      'Conseil de sécurité : pour limiter davantage un script ou un agent externe (par exemple consulter des enregistrements sans les modifier), créez une clé API restreinte aux autorisations minimales dans « Clés API ».',
+    unsaved: {
+      badge: 'Non enregistré',
+      message:
+        'Les paramètres d’accès CLI contiennent des modifications non enregistrées',
+      reset: 'Réinitialiser',
+      save: 'Enregistrer',
+      saved: 'Enregistré ; la modification s’applique immédiatement.',
+      conflict:
+        'Quelqu’un d’autre a modifié la configuration entre-temps. Les derniers paramètres sont affichés ; refaites votre modification.',
     },
   },
 };

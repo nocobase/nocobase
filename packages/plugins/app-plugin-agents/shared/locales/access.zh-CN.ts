@@ -52,9 +52,11 @@ const accessZhCN: AccessLocale = {
         skills: '技能',
         prices: '用量',
         mcp: 'MCP 访问',
+        cliAccess: 'CLI 访问',
       },
     },
     mcpSettings: { read: '查看配置', manage: '管理配置' },
+    cliSettings: { read: '查看配置', manage: '管理配置' },
     actions: { read: '查看', manage: '管理' },
     keyScopes: {
       agents: {

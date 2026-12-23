@@ -430,10 +430,19 @@ const shellZhCN: typeof shellEnUS = {
     },
   },
   cli: {
-    menuLabel: '在 agent 中使用 {{appName}}',
-    dialogTitle: '在 agent 中使用 {{appName}}',
+    menuLabel: '在 Agent 中使用 {{appName}}',
+    dialogTitle: '在 Agent 中使用 {{appName}}',
     dialogDescription:
       '安装 {{bin}} 命令行工具，让本地 Coding Agent（Claude Code、Codex、T3 Code 等）在你的权限范围内操作 {{appName}}。',
+    readOnlyBadge: '仅允许只读调用',
+    disabledTitle: 'CLI 访问尚未启用',
+    disabledDescription:
+      '当前应用还未开启外部 CLI 访问，开启后成员即可在外部 Coding Agent 中安装并登录应用 CLI。',
+    later: '稍后再说',
+    enableNow: '立即开启 CLI 访问',
+    enabledToast: '已启用 CLI 访问',
+    usePermissionHint:
+      '你当前角色没有「在外部 Agent 中使用」权限，因此这里不生成临时下载凭证；如需通过浏览器设备码安装登录，请联系管理员授权，或使用下方的 API 密钥方式连接。',
     unavailableDescription: '当前实例尚未构建或挂载可分发的 {{bin}} CLI 包。',
     unavailableTitle: '尚未生成应用 CLI 分发包',
     unavailableHint:
@@ -448,9 +457,13 @@ const shellZhCN: typeof shellEnUS = {
     tabs: {
       agent: '发给 Agent',
       manual: '手动安装',
+      apiKey: 'API 密钥方式',
     },
     agentTabHint:
       '将以下提示词直接发送给 Claude Code、Codex 或 T3 Code，由它自动完成安装、导入 Skill 与登录引导：',
+    apiKeyTabHint:
+      '适用于无头服务器、CI 流水线或受限自动化脚本，可通过环境变量 {{prefix}}_SERVER 与 {{prefix}}_API_KEY 使用 API 密钥认证。',
+    manageKeys: '去管理 API 密钥',
     promptIntro:
       '请在这台机器上安装并配置 {{appName}} 的 CLI（`{{bin}}`），以连接 {{serverUrl}}。',
     promptSteps: {
@@ -472,8 +485,6 @@ const shellZhCN: typeof shellEnUS = {
     steps: {
       install: '安装 CLI',
       login: '浏览器设备码授权登录',
-      apiKeyHint:
-        '无头服务器或自动化脚本也可改用 API Key 环境变量（{{prefix}}_API_KEY）：',
       skills: '安装内置 Agent Skill',
       verify: '验证登录并查看可用命令',
     },

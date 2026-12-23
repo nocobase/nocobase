@@ -13,9 +13,11 @@ export interface AccessLocale {
         readonly skills: string;
         readonly prices: string;
         readonly mcp: string;
+        readonly cliAccess: string;
       };
     };
     readonly mcpSettings: { readonly read: string; readonly manage: string };
+    readonly cliSettings: { readonly read: string; readonly manage: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -111,9 +113,11 @@ const accessEnUS: AccessLocale = {
         skills: 'Skills',
         prices: 'Usage',
         mcp: 'MCP access',
+        cliAccess: 'CLI access',
       },
     },
     mcpSettings: { read: 'View settings', manage: 'Manage settings' },
+    cliSettings: { read: 'View settings', manage: 'Manage settings' },
     actions: { read: 'View', manage: 'Manage' },
     keyScopes: {
       agents: {

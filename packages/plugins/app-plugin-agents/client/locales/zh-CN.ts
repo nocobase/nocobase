@@ -9,6 +9,7 @@ import servicesZhCN from './services.zh-CN.js';
 import runtimesZhCN from './runtimes.zh-CN.js';
 import runWaitZhCN from './runWait.zh-CN.js';
 import mcpZhCN from './mcp.zh-CN.js';
+import cliSettingsZhCN from './cli-settings.zh-CN.js';
 import type { AgentsResource } from './en-US.js';
 
 const zhCN: AgentsResource = {
@@ -644,6 +645,7 @@ const zhCN: AgentsResource = {
   ...runWaitZhCN,
   access: accessZhCN.access,
   mcp: mcpZhCN.mcp,
+  cliSettings: cliSettingsZhCN.cliSettings,
   format: {
     accountWindow: '账户',
     days: '{{count}}天',

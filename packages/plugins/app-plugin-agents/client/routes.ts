@@ -22,6 +22,7 @@ import {
   Plug,
   Server,
   Sparkles,
+  Terminal,
 } from 'lucide-react';
 import { createElement } from 'react';
 
@@ -148,6 +149,18 @@ export const mcpRoute: AppClientRoutePageDefinition = {
 };
 
 /**
+ * `/cli`: the CLI access settings — whether external CLI access is enabled, whether it is read-only, its command name
+ * and display name, and which modules it exposes. Who reads `agents.cliAccess` sees them; who manages it changes them.
+ */
+export const cliRoute: AppClientRoutePageDefinition = {
+  name: 'cli',
+  path: '/cli',
+  auth: 'required',
+  authz: page('agents.cliAccess'),
+  componentLoader: () => import('./pages/cli/index.js'),
+};
+
+/**
  * The System settings category of MCP access. MCP access now sits inside AI, so this names the AI category and a page
  * that joins it with `parent` lands beside MCP access.
  *
@@ -179,6 +192,16 @@ export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
         icon: Plug,
         order: 450,
         description: 'mcp.description',
+      },
+    },
+    {
+      ...settingsPage(cliRoute, 'cliSettings', Terminal, 460),
+      // The menu says "CLI"; the page, its breadcrumb and permission say "CLI access".
+      navigation: {
+        title: 'cliSettings.menu',
+        icon: Terminal,
+        order: 460,
+        description: 'cliSettings.description',
       },
     },
     settingsPage(usageRoute, 'usage', ChartColumn, 500),

@@ -11,6 +11,7 @@ import servicesEnUS from './services.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 import mcpEnUS from './mcp.en-US.js';
+import cliSettingsEnUS from './cli-settings.en-US.js';
 
 const pages = {
   actionEditor: {
@@ -690,7 +691,8 @@ const enUS: typeof pages &
   typeof pricesEnUS &
   typeof skillsEnUS &
   typeof runWaitEnUS &
-  typeof mcpEnUS = {
+  typeof mcpEnUS &
+  typeof cliSettingsEnUS = {
   ...pages,
   openAgentSettings: panelEnUS.openAgentSettings,
   ...runtimesEnUS,
@@ -701,6 +703,7 @@ const enUS: typeof pages &
   ...skillsEnUS,
   ...runWaitEnUS,
   ...mcpEnUS,
+  ...cliSettingsEnUS,
   access: accessEnUS.access,
 };
 

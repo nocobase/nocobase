@@ -2626,9 +2626,11 @@ const idID: LocaleResource<typeof enUS> = {
         services: 'Layanan model',
         skills: 'Keterampilan',
         mcp: 'Akses MCP',
+        cliAccess: 'Akses CLI',
       },
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
+    cliSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: { read: 'Lihat', manage: 'Kelola' },
     keyScopes: {
       agents: {
@@ -2736,6 +2738,15 @@ const idID: LocaleResource<typeof enUS> = {
     dialogTitle: 'Gunakan {{appName}} di agen',
     dialogDescription:
       'Pasang CLI {{bin}} agar agen coding lokal Anda (Claude Code, Codex, T3 Code, dll.) dapat mengakses {{appName}} dengan izin Anda.',
+    readOnlyBadge: 'Hanya operasi baca',
+    disabledTitle: 'Akses CLI belum diaktifkan',
+    disabledDescription:
+      'Aplikasi ini belum mengaktifkan akses CLI eksternal. Setelah aktif, anggota dapat memasang dan masuk ke CLI dari agen coding eksternal.',
+    later: 'Nanti',
+    enableNow: 'Aktifkan akses CLI sekarang',
+    enabledToast: 'Akses CLI diaktifkan',
+    usePermissionHint:
+      'Peran Anda belum memiliki izin “Gunakan di agen eksternal”, sehingga token unduhan sementara tidak dibuat di sini. Minta izin tersebut untuk masuk melalui browser, atau sambungkan dengan kunci API di bawah.',
     unavailableDescription:
       'Belum ada paket CLI {{bin}} yang dapat didistribusikan di instans ini.',
     unavailableTitle: 'Paket CLI aplikasi belum dibuat',
@@ -2748,9 +2759,16 @@ const idID: LocaleResource<typeof enUS> = {
     regenerateToken: 'Buat ulang token',
     mintingToken: 'Membuat token unduhan sementara…',
     tokenError: 'Tidak dapat membuat token unduhan CLI.',
-    tabs: { agent: 'Prompt untuk agen', manual: 'Penyiapan manual' },
+    tabs: {
+      agent: 'Prompt untuk agen',
+      manual: 'Penyiapan manual',
+      apiKey: 'Mode kunci API',
+    },
     agentTabHint:
       'Tempel prompt ini ke Claude Code, Codex, atau T3 Code untuk memasang CLI, menautkan keterampilan, dan masuk:',
+    apiKeyTabHint:
+      'Untuk server headless, alur CI, atau otomatisasi terbatas, lakukan autentikasi dengan kunci API menggunakan {{prefix}}_SERVER dan {{prefix}}_API_KEY.',
+    manageKeys: 'Kelola kunci API',
     promptIntro:
       'Siapkan CLI {{appName}} (`{{bin}}`) di mesin ini agar Anda dapat bekerja dengan {{appName}} di {{serverUrl}}.',
     promptSteps: {
@@ -2769,8 +2787,6 @@ const idID: LocaleResource<typeof enUS> = {
     steps: {
       install: 'Pasang CLI',
       login: 'Masuk melalui browser',
-      apiKeyHint:
-        'Di lingkungan headless atau CI, Anda juga dapat mengautentikasi dengan kunci API ({{prefix}}_API_KEY):',
       skills: 'Pasang keterampilan agen bawaan',
       verify: 'Verifikasi sesi dan lihat daftar perintah',
     },
@@ -2882,6 +2898,88 @@ const idID: LocaleResource<typeof enUS> = {
         prompt:
           'Tambahkan aplikasi NocoBase ini sebagai server MCP ke konfigurasi pribadi tingkat pengguna Anda agar Anda dapat menggunakan alat-alatnya:\n\n- Nama: {{name}}\n- Transport: Streamable HTTP (jarak jauh, stateless, tanpa OAuth)\n- URL: {{url}}\n- Autentikasi: setiap permintaan mengirim header "Authorization: Bearer {{key}}"\n\nLangkah-langkah:\n1. Ikuti dokumentasi Anda sendiri untuk menambahkan server MCP jarak jauh, lalu tulis konfigurasi di atas ke file konfigurasi tingkat pengguna, jangan pernah menulisnya ke file dalam proyek atau repositori bersama. Biarkan {{key}} persis seperti tertulis.\n2. Beri tahu saya jalur lengkap file yang Anda ubah serta field yang memuat header, dan ingatkan saya untuk mengganti {{key}} di sana dengan kunci API saya sendiri.\n3. Jangan pernah meminta kunci API kepada saya di obrolan, dan jangan pernah menampilkan atau mengulanginya.\n4. Tunggu sampai saya memberi tahu bahwa kunci sudah diisi. Setelah itu, muat ulang konfigurasi jika klien Anda memerlukannya, sambungkan, dan tampilkan daftar alat server untuk memastikan semuanya berfungsi: seharusnya terlihat list_modules, list_actions, dan invoke_action.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'Akses CLI',
+    menu: 'CLI',
+    description:
+      'Izinkan anggota memasang dan menggunakan CLI aplikasi dari agen coding eksternal dan terminal, tunduk pada autentikasi akun, izin peran, dan aturan tingkat baris.',
+    status: { enabled: 'Aktif', disabled: 'Nonaktif', readOnly: 'Hanya baca' },
+    readOnlyAccess:
+      'Anda dapat melihat pengaturan akses CLI. Untuk mengubahnya, minta izin “Kelola pengaturan”.',
+    storeDisabled:
+      'Penyimpanan konfigurasi tidak aktif, jadi pengaturan ini berasal dari konfigurasi deployment dan tidak dapat diubah di sini.',
+    loadFailed: 'Tidak dapat memuat pengaturan akses CLI',
+    enable: {
+      title: 'Aktifkan akses CLI eksternal',
+      description:
+        'Saat nonaktif, pemasangan CLI eksternal, penemuan manifes, dan panggilan CLI langsung ditolak; lingkungan runtime terkelola dan agen online tidak terpengaruh. Anda dapat mengatur nama perintah dan modul di bawah sebelum mengaktifkannya.',
+    },
+    readOnly: {
+      title: 'Hanya operasi baca',
+      description:
+        'Jika aktif, klien CLI eksternal hanya dapat menjalankan perintah baca; perintah tulis disembunyikan dan ditolak.',
+    },
+    brand: {
+      binLabel: 'Nama perintah CLI',
+      binFormatError:
+        'Gunakan 2 hingga 32 huruf kecil, angka, atau tanda hubung, diawali huruf.',
+      binReservedError:
+        '“{{bin}}” dicadangkan agar tidak bentrok dengan perintah sistem umum. Pilih nama lain.',
+      binNotEditable:
+        'Aplikasi ini mendistribusikan CLI melalui paket npm eksternal, sehingga nama perintahnya ditetapkan oleh paket tersebut.',
+      envPrefixHint:
+        'Variabel lingkungan menggunakan {{prefix}}_SERVER dan {{prefix}}_API_KEY.',
+      displayNameLabel: 'Nama tampilan CLI',
+      displayNameHint:
+        'Ditampilkan di dialog pemasangan, teks bantuan, dan keterampilan agen. Kosongkan untuk menggunakan “{{fallback}}”.',
+      renameWarning:
+        'Mengubah nama perintah dari {{from}} ke {{to}} berlaku untuk pemasangan baru dan pembaruan. Pengguna yang sudah memasang dapat menjalankan “{{from}} update” untuk beralih ke “{{to}}”.',
+    },
+    install: {
+      title: 'Skrip pemasangan',
+      description:
+        'Anggota memerlukan izin “Gunakan di agen eksternal” di bagian Operasi bisnis untuk membuat token unduhan sementara dan masuk.',
+      notBuilt: 'Belum dibangun',
+      copy: 'Salin perintah',
+      copied: 'Perintah disalin',
+      guide: 'Panduan penyiapan',
+    },
+    builtInCommands: 'Perintah bawaan:',
+    excludedNote:
+      'Rute yang dikecualikan dari manifes CLI tidak pernah diekspos; operasi berisiko tinggi memerlukan pemberian izin secara eksplisit.',
+    modules: {
+      title: 'Akses modul',
+      description:
+        'Tentukan modul mana yang dapat ditemukan dan dipanggil klien CLI eksternal. Perintah hanya berjalan jika pemanggil juga memiliki izin.',
+      open: '{{open}} dari {{total}} modul dibuka',
+      readOnlyBanner:
+        '“Hanya operasi baca” aktif: jumlah perintah setiap modul di bawah tidak menyertakan perintah tulis.',
+      search: 'Cari modul atau perintah…',
+      clearSearch: 'Hapus pencarian',
+      business: 'Modul bisnis',
+      system: 'Modul sistem dan administrasi',
+      groupOpen: '{{open}} dari {{total}} dibuka',
+      blocked: 'Diblokir',
+      commandCount: '{{count}} perintah',
+      viewCommands: 'Lihat perintah',
+      hideCommands: 'Sembunyikan perintah',
+      noMatch: 'Tidak ada modul atau perintah yang cocok.',
+      empty: 'Belum ada modul yang menyediakan perintah CLI.',
+      read: 'BACA',
+      write: 'TULIS',
+    },
+    securityHint:
+      'Tips keamanan: untuk membatasi skrip atau agen eksternal lebih lanjut (misalnya membaca data tanpa mengubahnya), terbitkan kunci API terbatas dengan izin minimum di bagian “Kunci API”.',
+    unsaved: {
+      badge: 'Belum disimpan',
+      message: 'Pengaturan akses CLI memiliki perubahan yang belum disimpan',
+      reset: 'Atur ulang',
+      save: 'Simpan',
+      saved: 'Tersimpan; perubahan langsung berlaku.',
+      conflict:
+        'Pengguna lain baru saja mengubah konfigurasi. Pengaturan terbaru sudah ditampilkan; lakukan perubahan Anda lagi.',
     },
   },
 };
