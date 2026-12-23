@@ -180,11 +180,13 @@ const zhTW: OrganizationClientResource = {
   changes: {
     after: '儲存後：',
     chooseDepartment: '選擇部門…',
+    noDepartmentMatches: '沒有符合的部門',
     edit: '調整部門',
     editFor: '調整{{name}}的部門',
     editTitle: '{{name}}的部門',
+    editAccount: '帳號：{{account}}',
     editDescription:
-      '{{account}} · 一列一個部門：選部門、設一個主要部門；「移出」刪除這一列。',
+      '成員可加入多個部門，需指定其中一個為主要部門。移出部門不會刪除成員帳號。',
     departmentRow: '部門 {{index}}',
     head: '負責人',
     main: '主要部門',

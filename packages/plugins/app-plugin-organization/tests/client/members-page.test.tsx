@@ -42,6 +42,19 @@ const disabled = (element: Element) =>
   element.hasAttribute('disabled') ||
   element.getAttribute('aria-disabled') === 'true';
 
+/** What the department fields show for each department of the fake organization: its path from the root. */
+const PATHS = {
+  sales: 'Acme / Sales',
+  east: 'Acme / Sales / East',
+  support: 'Acme / Support',
+} as const;
+
+/** Opens a department field and picks the department with this path. */
+async function chooseDepartment(field: HTMLElement, path: string) {
+  await userEvent.click(field);
+  await userEvent.click(await screen.findByRole('option', { name: path }));
+}
+
 const editAda = () =>
   screen.getByRole('button', { name: 'Change departments of Ada' });
 
@@ -110,9 +123,9 @@ async function addEastToAda() {
   await userEvent.click(
     within(editor).getByRole('button', { name: 'Add department' }),
   );
-  await userEvent.selectOptions(
+  await chooseDepartment(
     within(editor).getByLabelText('Department 2'),
-    IDS.east,
+    PATHS.east,
   );
   await within(editor).findByText(`join ${IDS.east}`);
   await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -224,9 +237,9 @@ describe('Members page', () => {
     );
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Dee’s departments')).toBeTruthy();
-    await userEvent.selectOptions(
+    await chooseDepartment(
       within(dialog).getByLabelText('Department 1'),
-      IDS.support,
+      PATHS.support,
     );
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Add department' }),
@@ -235,19 +248,27 @@ describe('Members page', () => {
     expect(
       within(dialog).getByText('A row has no department yet.'),
     ).toBeTruthy();
-    await userEvent.selectOptions(
-      within(dialog).getByLabelText('Department 2'),
-      IDS.east,
-    );
-    // The department already chosen in another row cannot be chosen again.
+    const second = within(dialog).getByLabelText('Department 2');
+    // Typing keeps the departments whose own name matches, so Sales comes without East below it.
+    await userEvent.type(second, 'sales');
     expect(
-      (
-        within(within(dialog).getByLabelText('Department 2')).getByRole(
-          'option',
-          { name: /Support/ },
-        ) as HTMLOptionElement
-      ).disabled,
-    ).toBe(true);
+      screen
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('aria-label')),
+    ).toEqual([PATHS.sales]);
+    await userEvent.clear(second);
+    await userEvent.type(second, 'nowhere');
+    expect(await screen.findByText('No matching departments')).toBeTruthy();
+    // The department already chosen in another row cannot be chosen again.
+    await userEvent.clear(second);
+    await userEvent.type(second, 'sup');
+    expect(
+      screen
+        .getByRole('option', { name: PATHS.support })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    await userEvent.clear(second);
+    await chooseDepartment(second, PATHS.east);
     await userEvent.click(within(dialog).getAllByRole('radio')[1]!);
     await within(dialog).findByText(`join ${IDS.east}`);
     expect(
@@ -266,6 +287,65 @@ describe('Members page', () => {
     expect((await rendered).toasts().map((toast) => toast.title)).toContain(
       'Saved Dee’s departments',
     );
+  });
+
+  it('restores the selected path on blur after clearing the input with the list closed', async () => {
+    render();
+    await userEvent.click(
+      within(await row('Ada')).getByRole('button', {
+        name: 'Change departments of Ada',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole<HTMLInputElement>('combobox', {
+      name: 'Department 1',
+    });
+    field.focus();
+    await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+    expect(field.value).toBe('');
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.tab();
+    expect(field.value).toBe(PATHS.sales);
+    expect(within(dialog).getByText('Nothing has changed yet.')).toBeTruthy();
+  });
+
+  it('names the account apart from the rules and keeps the last preview on screen while the next one loads', async () => {
+    // Previews are answered at once until the test starts holding them back.
+    const hold = held();
+    let holding = false;
+    const { fake } = render({
+      answer: (call) =>
+        call.method === 'PUT' && holding
+          ? hold.answer.then(() => fake.answer(call))
+          : undefined,
+    });
+    await userEvent.click(
+      within(await row('Ben')).getByRole('button', {
+        name: 'Change departments of Ben',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Account: ben')).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Choose one primary department/),
+    ).toBeTruthy();
+    await within(dialog).findByText('Nothing has changed yet.');
+    holding = true;
+    await userEvent.click(
+      within(dialog).getAllByRole('checkbox', {
+        name: 'Department manager',
+      })[0]!,
+    );
+    // Until the new preview answers, the previous one stays where it was and nothing can be saved.
+    expect(within(dialog).getByText('Nothing has changed yet.')).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: 'Save' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    hold.release();
+    await within(dialog).findByText(`change ${IDS.sales}`);
+    expect(within(dialog).queryByText('Nothing has changed yet.')).toBeNull();
   });
 
   it('cannot save without a primary department or without any change', async () => {
@@ -288,9 +368,9 @@ describe('Members page', () => {
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Add department' }),
     );
-    await userEvent.selectOptions(
+    await chooseDepartment(
       within(dialog).getByLabelText('Department 2'),
-      IDS.support,
+      PATHS.support,
     );
     await within(dialog).findByText(`join ${IDS.support}`);
     expect(save.hasAttribute('disabled')).toBe(false);
@@ -485,9 +565,8 @@ describe('Members page', () => {
     );
     const editor = await screen.findByRole('dialog');
     expect(
-      (within(editor).getByLabelText('Department 1') as HTMLSelectElement)
-        .value,
-    ).toBe(IDS.support);
+      (within(editor).getByLabelText('Department 1') as HTMLInputElement).value,
+    ).toBe(PATHS.support);
     expect(within(editor).queryByLabelText('Department 2')).toBeNull();
     await userEvent.keyboard('{Escape}');
     expect(
@@ -528,15 +607,14 @@ describe('Members page', () => {
     await userEvent.click(editAda());
     const editor = await screen.findByRole('dialog');
     expect(
-      (within(editor).getByLabelText('Department 1') as HTMLSelectElement)
-        .value,
-    ).toBe(IDS.support);
+      (within(editor).getByLabelText('Department 1') as HTMLInputElement).value,
+    ).toBe(PATHS.support);
     await userEvent.click(
       within(editor).getByRole('button', { name: 'Add department' }),
     );
-    await userEvent.selectOptions(
+    await chooseDepartment(
       within(editor).getByLabelText('Department 2'),
-      IDS.east,
+      PATHS.east,
     );
     await within(editor).findByText(`join ${IDS.east}`);
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -665,9 +743,9 @@ describe('Members page', () => {
     await userEvent.click(
       within(editor).getByRole('button', { name: 'Add department' }),
     );
-    await userEvent.selectOptions(
+    await chooseDepartment(
       within(editor).getByLabelText('Department 2'),
-      IDS.east,
+      PATHS.east,
     );
     await within(editor).findByText(`join ${IDS.east}`);
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -771,9 +849,9 @@ describe('Members page', () => {
     await userEvent.click(
       within(editor).getByRole('button', { name: 'Add department' }),
     );
-    await userEvent.selectOptions(
+    await chooseDepartment(
       within(editor).getByLabelText('Department 3'),
-      IDS.support,
+      PATHS.support,
     );
     await within(editor).findByText(`join ${IDS.support}`);
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));

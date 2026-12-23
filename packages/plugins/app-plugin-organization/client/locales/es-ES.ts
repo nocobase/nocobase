@@ -206,11 +206,13 @@ const esES: OrganizationClientResource = {
   changes: {
     after: 'Después de guardar:',
     chooseDepartment: 'Elige un departamento…',
+    noDepartmentMatches: 'Ningún departamento coincide',
     edit: 'Cambiar departamentos',
     editFor: 'Cambiar los departamentos de {{name}}',
     editTitle: 'Departamentos de {{name}}',
+    editAccount: 'Cuenta: {{account}}',
     editDescription:
-      '{{account}} · Un departamento por fila: elige el departamento y un departamento principal; Quitar elimina la fila.',
+      'Una persona puede pertenecer a varios departamentos y uno de ellos debe ser el principal. Quitar un departamento no elimina la cuenta de la persona.',
     departmentRow: 'Departamento {{index}}',
     head: 'Responsable',
     main: 'Departamento principal',
