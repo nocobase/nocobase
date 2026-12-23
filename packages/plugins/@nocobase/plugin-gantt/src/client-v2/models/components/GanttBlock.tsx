@@ -621,6 +621,18 @@ export const GanttBlock = observer(
       syncHorizontalScroll(event.currentTarget.scrollLeft, 'scrollbar');
     };
 
+    const handlePaginationKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const { key, target } = event;
+      if (
+        key === 'Enter' &&
+        target instanceof HTMLButtonElement &&
+        target.closest('.ant-pagination-prev, .ant-pagination-next')
+      ) {
+        // rc-pagination already handled Enter on the list item. Cancel the button's native click.
+        event.preventDefault();
+      }
+    };
+
     const handlePaginationChange = useCallback(
       async (page: number, pageSize: number) => {
         const nextPageSize = model.normalizePageSize(pageSize);
@@ -883,7 +895,7 @@ export const GanttBlock = observer(
               />
             </div>
           </div>
-          <div className={paginationClass}>
+          <div className={paginationClass} onKeyDown={handlePaginationKeyDown}>
             <Pagination {...pagination} onChange={handlePaginationChange} />
           </div>
         </div>

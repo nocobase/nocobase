@@ -16,7 +16,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GanttBlockModel } from '../models/GanttBlockModel';
 import { GanttBlock } from '../models/components/GanttBlock';
 
-function renderGantt() {
+function renderGantt(pagination?: 'normal' | 'simple') {
   vi.stubGlobal(
     'ResizeObserver',
     vi.fn(() => ({ observe: vi.fn(), disconnect: vi.fn() })),
@@ -32,6 +32,15 @@ function renderGantt() {
     use: 'GanttBlockModel',
     stepParams: { resourceSettings: { init: { dataSourceKey: 'main', collectionName: 'tasks' } } },
   });
+  const { resource } = model;
+  if (pagination) {
+    resource
+      .setPage(1)
+      .setPageSize(1)
+      .setData([{ id: 1 }]);
+    resource.setMeta({ count: pagination === 'normal' ? 10 : undefined, hasNext: true });
+    model.getTasks = () => [];
+  }
   const widthInput = createPortal(<input type="number" aria-label="Custom column width" />, document.body);
   model.getColumns = () => [{ key: 'title', title: <span>Title{widthInput}</span> }];
   const { container } = render(
@@ -41,7 +50,7 @@ function renderGantt() {
   );
   const chart = container.querySelector('.ganttHeader').parentElement;
   Object.defineProperty(chart, 'scrollWidth', { value: 1000 });
-  return chart;
+  return { chart, container, resource };
 }
 
 describe('GanttBlock keyboard navigation', () => {
@@ -50,7 +59,7 @@ describe('GanttBlock keyboard navigation', () => {
   });
 
   test('allows typing and arrow keys in a column settings popup without scrolling the chart', async () => {
-    const chart = renderGantt();
+    const { chart } = renderGantt();
     const input = screen.getByRole('spinbutton', { name: 'Custom column width' });
     await userEvent.type(input, '235');
     expect(input).toHaveValue(235);
@@ -59,7 +68,7 @@ describe('GanttBlock keyboard navigation', () => {
   });
 
   test('scrolls with arrow keys on the chart wrapper and lets Tab move focus', async () => {
-    const chart = renderGantt();
+    const { chart } = renderGantt();
     const wrapper = chart.closest<HTMLDivElement>('div[tabindex="0"]');
     wrapper.focus();
     expect(fireEvent.keyDown(wrapper, { key: 'ArrowRight' })).toBe(false);
@@ -67,5 +76,28 @@ describe('GanttBlock keyboard navigation', () => {
 
     await userEvent.tab();
     expect(wrapper).not.toHaveFocus();
+  });
+
+  test.each(['normal', 'simple'] as const)('Enter moves only one page on %s pagination buttons', (mode) => {
+    const { container, resource } = renderGantt(mode);
+    const refresh = vi.spyOn(resource, 'refresh').mockResolvedValue(undefined);
+    const next = container.querySelector<HTMLButtonElement>('.ant-pagination-next button');
+    const prev = container.querySelector<HTMLButtonElement>('.ant-pagination-prev button');
+    const pressEnter = (button: HTMLButtonElement) => {
+      button.focus();
+      // Browsers also click the focused button unless the Enter keydown was canceled.
+      if (fireEvent.keyDown(button, { key: 'Enter' })) {
+        fireEvent.click(button);
+      }
+    };
+
+    fireEvent.click(next);
+    expect(resource.getPage()).toBe(2);
+    expect(fireEvent.keyDown(next, { key: ' ' })).toBe(true);
+    pressEnter(next);
+    expect(resource.getPage()).toBe(3);
+    pressEnter(prev);
+    expect(resource.getPage()).toBe(2);
+    expect(refresh).toHaveBeenCalledTimes(3);
   });
 });
