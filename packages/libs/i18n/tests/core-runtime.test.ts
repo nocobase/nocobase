@@ -438,6 +438,27 @@ describe('fallback language loaded on demand', () => {
     await vi.waitFor(() => expect(translate('hint')).toBe('Pick one'));
     expect(english.plugin).toHaveBeenCalledTimes(2);
   });
+
+  it('announces a fallback language that loaded even when the next one failed', async () => {
+    const runtime = new I18nRuntime({
+      defaultLocale: 'fr-FR',
+      applicationNamespace: APP_NS,
+      fallbackLoading: 'onDemand',
+    });
+    runtime.registerApplicationNamespace(APP_NS, {
+      'en-US': () => Promise.reject(new Error('Offline')),
+      'fr-FR': () => Promise.resolve({ default: { welcome: 'Bienvenue' } }),
+      'zh-CN': () => Promise.resolve({ default: { bye: '再见' } }),
+    });
+    await runtime.init('zh-CN');
+    const listener = vi.fn();
+    runtime.onFallbackLoaded(listener);
+
+    expect(runtime.getFixedT(APP_NS)('welcome')).toBe('welcome');
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+    expect(runtime.getFallbackRevision()).toBe(1);
+    expect(runtime.getFixedT(APP_NS)('welcome')).toBe('Bienvenue');
+  });
 });
 
 describe('changing the default language while running', () => {

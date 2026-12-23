@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   I18nProvider,
@@ -194,27 +195,68 @@ describe('useTranslation', () => {
   });
 });
 
-it('renders a missing key again once its fallback language has loaded', async () => {
-  const runtime = new I18nRuntime({
-    defaultLocale: 'en-US',
-    applicationNamespace: APP,
-    fallbackLoading: 'onDemand',
-  });
-  runtime.registerApplicationNamespace(APP, {
-    'en-US': () => Promise.resolve({ default: { title: 'App title' } }),
-    'zh-CN': () => Promise.resolve({ default: { save: '保存' } }),
-  });
-  await runtime.init('zh-CN');
+describe('a key missing from the language in use', () => {
+  function MissingTitle(): ReactElement {
+    const { t } = useNocoBaseTranslation(APP);
+    // Memoized on `t`, as callers do with column definitions and the like.
+    const title = useMemo(() => t('title', { defaultValue: 'Untitled' }), [t]);
+    return <span data-testid='title'>{title}</span>;
+  }
 
-  render(
-    <I18nProvider runtime={runtime}>
-      <NamespaceScope ns={APP}>
-        <ScopedTitle />
-      </NamespaceScope>
-    </I18nProvider>,
-  );
+  async function createOnDemandRuntime(
+    english: () => Promise<{ default: { title: string } }>,
+  ): Promise<I18nRuntime> {
+    const runtime = new I18nRuntime({
+      defaultLocale: 'en-US',
+      applicationNamespace: APP,
+      fallbackLoading: 'onDemand',
+    });
+    runtime.registerApplicationNamespace(APP, {
+      'en-US': english,
+      'zh-CN': () => Promise.resolve({ default: { save: '保存' } }),
+    });
+    await runtime.init('zh-CN');
+    return runtime;
+  }
 
-  await waitFor(() =>
-    expect(screen.getByTestId('title')).toHaveTextContent('App title'),
-  );
+  it('renders again once its fallback language has loaded', async () => {
+    const english = Promise.withResolvers<{ default: { title: string } }>();
+    const runtime = await createOnDemandRuntime(() => english.promise);
+    render(
+      <I18nProvider runtime={runtime}>
+        <MissingTitle />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('title')).toHaveTextContent('Untitled');
+
+    await act(async () => {
+      english.resolve({ default: { title: 'App title' } });
+      await english.promise;
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('title')).toHaveTextContent('App title'),
+    );
+  });
+
+  it('renders again when the fallback arrives before the component has subscribed', async () => {
+    const runtime = await createOnDemandRuntime(() =>
+      Promise.resolve({ default: { title: 'App title' } }),
+    );
+    // `act()` runs effects before the fallback can arrive, which hides the gap a browser leaves between the two.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      root.render(
+        <I18nProvider runtime={runtime}>
+          <MissingTitle />
+        </I18nProvider>,
+      );
+      await vi.waitFor(() => expect(container).toHaveTextContent('App title'));
+    } finally {
+      root.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
 });

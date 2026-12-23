@@ -98,6 +98,7 @@ export class I18nRuntime {
   /** Fallback languages every namespace has loaded, which a missing key therefore cannot gain anything from. */
   private readonly loadedLocales = new Set<Locale>();
   private fallbackLoad: Promise<void> | undefined;
+  private fallbackRevision = 0;
 
   public constructor(private readonly options: I18nRuntimeOptions) {
     this.defaultLocale = options.defaultLocale;
@@ -263,6 +264,20 @@ export class I18nRuntime {
     );
   }
 
+  /**
+   * How many times fallback resources have arrived after a lookup needed them.
+   *
+   * Together with `onFallbackLoaded` this is a store for `useSyncExternalStore`. The number is what lets a component
+   * notice resources that arrived after it rendered but before it could subscribe, which the event alone cannot.
+   */
+  public readonly getFallbackRevision = (): number => this.fallbackRevision;
+
+  /** Calls the listener whenever `getFallbackRevision` changes, until the returned function is called. */
+  public readonly onFallbackLoaded = (listener: () => void): (() => void) => {
+    this.i18n.on(FALLBACK_LOADED_EVENT, listener);
+    return () => this.i18n.off(FALLBACK_LOADED_EVENT, listener);
+  };
+
   /** Loads the remaining fallback resources after a lookup found a key missing, then has mounted components render. */
   private readonly loadMissingFallbacks = (): void => {
     const missing = fallbackChain(this.defaultLocale).filter(
@@ -270,11 +285,13 @@ export class I18nRuntime {
     );
     if (missing.length === 0 || this.fallbackLoad) return;
     this.fallbackLoad = Promise.all(
-      missing.map((locale) => this.loadOneLocale(locale)),
-    )
-      .then(() => {
+      missing.map(async (locale) => {
+        await this.loadOneLocale(locale);
+        this.fallbackRevision += 1;
         this.i18n.emit(FALLBACK_LOADED_EVENT);
-      })
+      }),
+    )
+      .then(() => undefined)
       // The next missing key tries again; until then the lookup keeps its default value or key.
       .catch(() => undefined)
       .finally(() => {
@@ -342,12 +359,6 @@ export class I18nRuntime {
       // An explicitly empty translation suppresses the fallback text.
       returnEmptyString: true,
       interpolation: { escapeValue: false },
-      react: {
-        // Without this react-i18next keeps only the first namespace of the list it is given, which would drop the
-        // fallback chain that `NamespaceScope` passes down and leave a plugin unable to reuse application wording.
-        nsMode: 'fallback',
-        bindI18n: `languageChanged ${FALLBACK_LOADED_EVENT}`,
-      },
       ...(this.options.fallbackLoading === 'onDemand'
         ? {
             saveMissing: true,
@@ -355,6 +366,13 @@ export class I18nRuntime {
           }
         : {}),
       ...this.options.initOptions,
+      react: {
+        // Without this react-i18next keeps only the first namespace of the list it is given, which would drop the
+        // fallback chain that `NamespaceScope` passes down and leave a plugin unable to reuse application wording.
+        nsMode: 'fallback',
+        bindI18n: `languageChanged ${FALLBACK_LOADED_EVENT}`,
+        ...this.options.initOptions?.react,
+      },
     });
 
     await this.ensureLocaleLoaded(resolved);
