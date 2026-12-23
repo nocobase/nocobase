@@ -16,13 +16,13 @@ import {
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { runForViewer, tags, RunSchema, caller } = adminRoutes;
+const { tags, RunSchema } = adminRoutes;
 
 /** POST /api/me/agents/runs/:runId/cancel. */
 const agentsPersonalCancelRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runParam, noRun, machineViewer, runAccess } =
+    const { runParam, noRun, cancelRun, runAccess } =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).post(
@@ -45,18 +45,7 @@ const agentsPersonalCancelRun: AppApiRouteContribution<AppPluginApplication> =
       runParam,
       async (context) =>
         context.json({
-          data: runForViewer(
-            await services.runs.cancel(
-              context.req.valid('param').runId,
-              caller(context).userId,
-              undefined,
-              // A run's own token stops work as that agent, not as the person it acts for.
-              caller(context).run
-                ? { byRunId: caller(context).run!.id }
-                : undefined,
-            ),
-            await machineViewer(context),
-          ),
+          data: await cancelRun(context, context.req.valid('param').runId),
         }),
     );
   });
