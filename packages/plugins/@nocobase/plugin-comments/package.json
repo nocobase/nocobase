@@ -1,8 +1,8 @@
 {
   "name": "@nocobase/plugin-comments",
   "version": "2.2.64",
-  "displayName": "Comments",
-  "displayName.zh-CN": "评论",
+  "displayName": "Comments (deprecated)",
+  "displayName.zh-CN": "评论（已弃用）",
   "description": "Provides comment collection template and block to add commenting functionality for any collection.",
   "description.zh-CN": "提供评论数据表模板和区块，为任意数据表的数据添加评论功能。",
   "main": "dist/server/index.js",
