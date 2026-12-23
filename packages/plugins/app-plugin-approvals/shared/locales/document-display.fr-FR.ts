@@ -4,10 +4,10 @@ const display: DocumentDisplay = {
   status: {
     draft: 'Brouillon',
     running: 'En approbation',
-    returned: 'Renvoyée pour modification',
+    returned: 'Renvoyée',
     approved: 'Approuvée',
     rejected: 'Refusée',
-    withdrawnToRevise: 'Retirée, à modifier',
+    withdrawnToRevise: 'Retirée',
     withdrawn: 'Annulée',
     terminated: 'Interrompue',
     unassigned: 'Sans personne chargée',

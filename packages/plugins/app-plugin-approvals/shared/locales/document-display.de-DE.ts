@@ -4,10 +4,10 @@ const display: DocumentDisplay = {
   status: {
     draft: 'Entwurf',
     running: 'In Genehmigung',
-    returned: 'Zur Überarbeitung zurückgegeben',
+    returned: 'Zurückgegeben',
     approved: 'Genehmigt',
     rejected: 'Abgelehnt',
-    withdrawnToRevise: 'Zurückgezogen, zu überarbeiten',
+    withdrawnToRevise: 'Zurückgezogen',
     withdrawn: 'Storniert',
     terminated: 'Beendet',
     unassigned: 'Bearbeiter fehlt',

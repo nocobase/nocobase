@@ -4,10 +4,10 @@ const display: DocumentDisplay = {
   status: {
     draft: 'Черновик',
     running: 'На согласовании',
-    returned: 'На доработке',
+    returned: 'Возвращена',
     approved: 'Согласована',
     rejected: 'Отклонена',
-    withdrawnToRevise: 'Отозвана, ждёт правок',
+    withdrawnToRevise: 'Отозвана',
     withdrawn: 'Отменена',
     terminated: 'Принудительно завершена',
     unassigned: 'Нужен исполнитель',

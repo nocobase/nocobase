@@ -46,6 +46,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { canonical } from '../../../shared/definition/canonical.js';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
 import {
   errorMessage,
@@ -488,7 +489,7 @@ function StartFormBody({
         title:
           result.status === 'running'
             ? t('center.form.submitted')
-            : t(`center.status.${result.status}`),
+            : t(`center.status.${documentStatusKey(result)}`),
       });
       openDocument(result, Boolean(target));
     }
@@ -760,7 +761,7 @@ function StartFormBody({
           <AlertDescription>
             {t('center.form.confirmed', {
               id: confirmed.id,
-              status: t(`center.status.${confirmed.status}`),
+              status: t(`center.status.${documentStatusKey(confirmed)}`),
             })}
             <Button
               variant='link'

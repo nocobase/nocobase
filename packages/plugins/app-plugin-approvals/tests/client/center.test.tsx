@@ -545,8 +545,8 @@ describe('the todo center', () => {
       return Response.json({}, { status: 404 });
     });
     const section = await screen.findByRole('region', { name: 'To revise' });
-    expect(section).toHaveTextContent('Withdrawn, to revise');
-    expect(section).toHaveTextContent('Returned for changes');
+    expect(within(section).getByText('Withdrawn')).toBeInTheDocument();
+    expect(within(section).getByText('Returned')).toBeInTheDocument();
     expect(within(section).queryByText('Trip to Berlin')).toBeNull();
     expect(screen.getByText('Trip to Berlin')).toBeInTheDocument();
     expect(
@@ -1410,7 +1410,7 @@ describe("a document's page", () => {
         : { data: [], meta: {} },
     );
     expect(await screen.findByText(/Alice withdrew it/)).toBeInTheDocument();
-    expect(screen.getByText('Withdrawn, to revise')).toBeInTheDocument();
+    expect(screen.getByText('Withdrawn')).toBeInTheDocument();
     expect(screen.queryByText(/returned it/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent(
@@ -1462,9 +1462,7 @@ describe("a document's page", () => {
       values: { reason: 'Edited' },
     });
     expect(writes[1]).toEqual(writes[0]);
-    expect(page.toasts().map((toast) => toast.title)).toContain(
-      'Returned for changes',
-    );
+    expect(page.toasts().map((toast) => toast.title)).toContain('Returned');
   });
 
   it('updates the extension picker when another task is selected', async () => {
