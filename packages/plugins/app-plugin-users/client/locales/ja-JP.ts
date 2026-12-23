@@ -299,7 +299,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadNamesFailed: '選択した一部のユーザーを読み込めませんでした。',
     types: {
       users: '指定ユーザー',
-      role: 'ロールで指定',
+      role: 'ロール',
     },
     conditions: '追加したユーザー',
     conditionLabel: '{{position}}. {{title}}',
@@ -315,6 +315,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     preview: 'ユーザーをプレビュー',
     previewing: 'プレビュー中…',
     previewResult: 'プレビュー結果',
+    subject: '対象者',
+    previewFor: 'プレビューの対象者',
+    previewForPlaceholder: '名前で検索',
+    trace: {
+      title: '決まるまでの流れ',
+      separator: '、',
+      more: 'ほか {{count}} 人',
+      nobody: '該当者なし',
+      withheld: 'この項目でたどった部署や人を表示する権限がありません。',
+      passed: '{{step}}（{{people}}）',
+      noted: '{{step}}（{{note}}）',
+    },
     previewRefused:
       '解決できない項目があります。示された項目を修正してもう一度プレビューしてください。',
     resolvedCount_one: '{{count}} 人のユーザー',
@@ -345,7 +357,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       unavailable: 'ここではこの選択方法を使用できません。',
       typeNotFound: 'サーバーにこの選択方法はありません。',
       subjectRequired:
-        'この項目は開始する人によって決まりますが、プレビューの対象となる人がいません。',
+        'この項目は対象者によって決まりますが、対象者が選択されていません。',
       referenceNotFound:
         'この項目が参照するもの（削除されたロールなど）が存在しません。修正するか削除してください。',
       invalidParams: 'この項目は不完全か無効です。',
@@ -353,6 +365,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         'ユーザーをプレビューできませんでした。もう一度お試しください。',
       previewForbidden:
         'ユーザーをプレビューするには、ユーザーを表示する権限が必要です。',
+      previewForForbidden:
+        '他の人としてプレビューするには、そのユーザーの編集権限が必要です。',
+      previewSubjectMissing:
+        'このユーザーは存在しません。別の人を選択してください。',
     },
   },
   accept: {

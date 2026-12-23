@@ -55,6 +55,7 @@ const esES: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'encargados determinados',
       transferTo: 'lo transfirió a {{name}}',
       transferFromTo: 'transfirió la tarea de {{from}} a {{to}}',
       moreSeats_one: 'Te queda {{count}} tarea más en esta aprobación.',

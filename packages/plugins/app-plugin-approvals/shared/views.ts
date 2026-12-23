@@ -278,6 +278,25 @@ export interface ApprovalTaskListItem {
   readonly ui: { readonly js: string; readonly css: string } | null;
 }
 
+interface ApprovalTraceText {
+  readonly text: string;
+  readonly i18nKey?: string;
+  readonly i18nNs?: string;
+  readonly values?: Readonly<Record<string, string | number>>;
+}
+
+/** How one condition of a step found its people, as the `traces` of a `resolve` event's data. */
+export interface ApprovalAssigneeTrace {
+  readonly condition: number;
+  readonly steps: readonly {
+    readonly label: ApprovalTraceText;
+    readonly note?: ApprovalTraceText;
+    readonly users?: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly users: readonly { readonly id: string; readonly name: string }[];
+  readonly total: number;
+}
+
 export interface ApprovalEventView {
   readonly id: string;
   readonly runId: string;

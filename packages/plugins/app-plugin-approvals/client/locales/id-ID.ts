@@ -54,6 +54,7 @@ const idID: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'penanggung jawab ditentukan',
       transferTo: 'mengalihkannya ke {{name}}',
       transferFromTo: 'mengalihkan tugas {{from}} ke {{to}}',
       moreSeats_one: 'Anda masih punya {{count}} tugas di persetujuan ini.',

@@ -55,6 +55,7 @@ const frFR: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'personnes chargées trouvées',
       transferTo: 'l’a transférée à {{name}}',
       transferFromTo: 'a transféré la tâche de {{from}} à {{to}}',
       moreSeats_one: 'Il vous reste {{count}} tâche sur cette approbation.',

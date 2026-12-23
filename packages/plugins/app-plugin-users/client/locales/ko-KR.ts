@@ -306,6 +306,18 @@ const koKR: LocaleResource<typeof enUS> = {
     preview: '사용자 미리 보기',
     previewing: '미리 보는 중…',
     previewResult: '미리 보기 결과',
+    subject: '대상자',
+    previewFor: '미리 볼 대상자',
+    previewForPlaceholder: '이름으로 검색',
+    trace: {
+      title: '찾은 과정',
+      separator: ', ',
+      more: '외 {{count}}명',
+      nobody: '해당자 없음',
+      withheld: '이 항목이 거친 사람과 부서를 볼 권한이 없습니다.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       '해석할 수 없는 항목이 있습니다. 표시된 항목을 수정한 뒤 다시 미리 보세요.',
     resolvedCount_one: '사용자 {{count}}명',
@@ -336,12 +348,16 @@ const koKR: LocaleResource<typeof enUS> = {
       unavailable: '여기서는 이 선택 방식을 사용할 수 없습니다.',
       typeNotFound: '서버에 이 선택 방식이 없습니다.',
       subjectRequired:
-        '이 항목은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
+        '이 항목은 대상자에 따라 달라지지만 선택된 대상자가 없습니다.',
       referenceNotFound:
         '이 항목이 참조하는 내용(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
       invalidParams: '이 항목이 불완전하거나 올바르지 않습니다.',
       previewFailed: '사용자를 미리 볼 수 없습니다. 다시 시도하세요.',
       previewForbidden: '사용자를 미리 보려면 사용자 보기 권한이 필요합니다.',
+      previewForForbidden:
+        '다른 사람을 기준으로 미리 보려면 해당 사용자를 편집할 권한이 필요합니다.',
+      previewSubjectMissing:
+        '이 사용자는 더 이상 존재하지 않습니다. 다른 사람을 선택하세요.',
     },
   },
   accept: {

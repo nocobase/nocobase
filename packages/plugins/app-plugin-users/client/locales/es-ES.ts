@@ -318,6 +318,19 @@ const esES: LocaleResource<typeof enUS> = {
     preview: 'Previsualizar usuarios',
     previewing: 'Previsualizando…',
     previewResult: 'Resultado de la previsualización',
+    subject: 'la persona en cuestión',
+    previewFor: 'Previsualizar para',
+    previewForPlaceholder: 'Buscar personas por nombre',
+    trace: {
+      title: 'Cómo se ha llegado a ellos',
+      separator: ', ',
+      more: 'y {{count}} más',
+      nobody: 'nadie',
+      withheld:
+        'No tiene permiso para ver las personas y los departamentos de esta selección.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'No se pudo resolver una selección. Corrija la selección marcada y vuelva a previsualizar.',
     resolvedCount_one: '{{count}} usuario',
@@ -351,7 +364,7 @@ const esES: LocaleResource<typeof enUS> = {
       typeNotFound:
         'Esta forma de selección no está disponible en el servidor.',
       subjectRequired:
-        'Esta selección depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
+        'Esta selección depende de la persona para la que se calcula y no se ha elegido a nadie.',
       referenceNotFound:
         'Algo a lo que hace referencia esta selección ya no existe, como un rol eliminado. Actualícela o quítela.',
       invalidParams: 'Esta selección está incompleta o no es válida.',
@@ -359,6 +372,9 @@ const esES: LocaleResource<typeof enUS> = {
         'No se pudo previsualizar a los usuarios. Inténtelo de nuevo.',
       previewForbidden:
         'Para previsualizar los usuarios se necesita permiso para ver usuarios.',
+      previewForForbidden:
+        'Para previsualizar en nombre de otra persona se necesita permiso para editar ese usuario.',
+      previewSubjectMissing: 'Este usuario ya no existe. Elija a otra persona.',
     },
   },
   accept: {

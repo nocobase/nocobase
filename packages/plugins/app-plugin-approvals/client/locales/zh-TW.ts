@@ -52,6 +52,7 @@ const zhTW: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: '確定處理人',
       transferTo: '轉交給 {{name}}',
       transferFromTo: '把 {{from}} 的任務轉交給 {{to}}',
       moreSeats_one: '這張單據上你還有 {{count}} 條待處理。',

@@ -164,6 +164,7 @@ const centerZhCN: typeof center = {
     unread: '标为未读',
     branch: '进入条件分支',
     emptyBranch: '跳过空分支',
+    resolve: '确定处理人',
   },
   steps: {
     label: '审批进度',

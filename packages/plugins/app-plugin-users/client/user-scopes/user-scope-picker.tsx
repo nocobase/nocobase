@@ -19,10 +19,13 @@ import {
 
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
+import { Label } from '../components/ui/label.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu.js';
 import { USERS_NAMESPACE } from '../namespace.js';
@@ -30,13 +33,18 @@ import {
   UsersClient,
   type ResolvedUserScope,
   type UserScopeCondition,
+  type UserScopeUser,
 } from '../user-client.js';
 import { AlwaysMultipleContext } from './choice-mode.js';
+import { PersonField } from './person-field.js';
 import {
   useUserScopeTypes,
+  type UserScopeChoice,
+  type UserScopeGroupKey,
   type UserScopeScene,
   type UserScopeTypeDefinition,
 } from './registry.js';
+import { UserScopeTrace } from './trace.js';
 
 const DEFAULT_SCENE: UserScopeScene = {
   subject: false,
@@ -58,9 +66,11 @@ export interface UserScopePickerProps {
   readonly previewSize?: number;
   /**
    * Whom the preview resolves conditions relative to a person for, such as "my department's leaders": the person who
-   * would start the work. Defaults to the signed-in user.
+   * would start the work. Without it, previewing such a condition first asks whom to preview for.
    */
   readonly previewSubjectId?: string;
+  /** The label of the field that asks whom to preview for, already translated. Defaults to "Preview for". */
+  readonly previewSubjectLabel?: string;
   /**
    * Why the preview cannot run yet, such as the person to preview for still loading. When set, the Preview button is
    * disabled and this text is shown beside it.
@@ -113,15 +123,21 @@ export function UserScopePicker({
   onChange,
   disabled = false,
   preview: showPreview = true,
-  scene = DEFAULT_SCENE,
+  scene: hostScene = DEFAULT_SCENE,
   alwaysMultiple = false,
   previewSize = 20,
-  previewSubjectId,
+  previewSubjectId: hostSubjectId,
+  previewSubjectLabel,
   previewUnavailable,
   className,
 }: UserScopePickerProps): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
   const types = useUserScopeTypes();
+  const subjectLabel = hostScene.subjectLabel ?? t('userScopes.subject');
+  const scene = useMemo(
+    () => ({ ...hostScene, subjectLabel }),
+    [hostScene, subjectLabel],
+  );
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
   const keys = useConditionKeys(value);
@@ -138,11 +154,29 @@ export function UserScopePicker({
   // the caller, shows none of it, and an answer that arrives after another preview started is dropped.
   const [previewState, setPreviewState] = useState<PreviewState>();
   const request = useRef(0);
+  // Whom to preview for, when a condition depends on it and the host names nobody.
+  const [askSubject, setAskSubject] = useState(false);
+  const [person, setPerson] = useState<UserScopeUser>();
+  const relative = value.some((condition) =>
+    needsSubject(
+      types.find((item) => item.key === condition.type),
+      condition.params,
+    ),
+  );
+  const previewSubjectId = hostSubjectId ?? (relative ? person?.id : undefined);
   const valueKey = useMemo(
     () => `${previewSubjectId ?? ''}:${scopeKey(value)}`,
     [value, previewSubjectId],
   );
-  const offered = types.filter((type) => available(type, scene));
+  const offered = offeredChoices(types, scene);
+  const menu = scene.groups
+    ? scene.groups.flatMap(({ key, title }) => {
+        const items = offered.filter((entry) => entry.group === key);
+        return items.length ? [{ key, title, items }] : [];
+      })
+    : offered.length
+      ? [{ key: 'all', title: undefined, items: offered }]
+      : [];
   const states = value.map((condition) =>
     conditionState(
       types.find((item) => item.key === condition.type),
@@ -164,10 +198,21 @@ export function UserScopePicker({
       errors.set(index, t('userScopes.errors.unavailable'));
   });
 
-  const title = (type: UserScopeTypeDefinition) =>
-    type.titleI18nKey
-      ? t(type.titleI18nKey, { ns: type.titleI18nNs, defaultValue: type.title })
-      : type.title;
+  const title = (
+    named: Pick<
+      UserScopeTypeDefinition,
+      'title' | 'titleI18nKey' | 'titleI18nNs'
+    >,
+  ) =>
+    named.titleI18nKey
+      ? t(named.titleI18nKey, {
+          ns: named.titleI18nNs,
+          defaultValue: named.title,
+          subject: subjectLabel,
+        })
+      : named.title;
+  const titleOf = (type: UserScopeTypeDefinition, params: unknown) =>
+    title(choiceOf(type, params) ?? type);
 
   // An edit drops the preview and any answer still on its way, so the configuration can be previewed again even when
   // the edit is undone and the conditions match the ones that were being previewed.
@@ -181,9 +226,9 @@ export function UserScopePicker({
     onChange(next);
   };
 
-  const add = (type: UserScopeTypeDefinition) => {
+  const add = ({ type, choice }: OfferedChoice) => {
     change(
-      [...value, { type: type.key, params: type.defaultParams() }],
+      [...value, { type: type.key, params: choice.defaultParams() }],
       [...keys.list, create()],
     );
   };
@@ -216,9 +261,9 @@ export function UserScopePicker({
     change(next);
   };
 
-  const runPreview = () => {
+  const runPreview = (subjectId = previewSubjectId) => {
     const id = ++request.current;
-    const key = valueKey;
+    const key = `${subjectId ?? ''}:${scopeKey(value)}`;
     // The server resolves the whole list and refuses an unfinished or malformed condition, as it does when the scope
     // is used; such conditions are marked here without asking it.
     const local = new Map<number, string>();
@@ -232,8 +277,13 @@ export function UserScopePicker({
       setPreviewState({ key, status: 'refused', errors: local });
       return;
     }
+    if (relative && !subjectId) {
+      setPreviewState(undefined);
+      setAskSubject(true);
+      return;
+    }
     setPreviewState({ key, status: 'loading', errors: NO_ERRORS });
-    client.resolveScope(value, previewSize, previewSubjectId).then(
+    client.resolveScope(value, previewSize, subjectId).then(
       (resolved) => {
         if (id !== request.current) return;
         setPreviewState({
@@ -246,7 +296,7 @@ export function UserScopePicker({
       (error: unknown) => {
         if (id !== request.current) return;
         const refused = refusedCondition(error);
-        const message = scopeErrorMessage(error, t);
+        const message = scopeErrorMessage(error, t, Boolean(subjectId));
         setPreviewState(
           refused !== undefined && refused < value.length
             ? { key, status: 'refused', errors: new Map([[refused, message]]) }
@@ -284,7 +334,7 @@ export function UserScopePicker({
               const type = types.find((item) => item.key === condition.type);
               const label = t('userScopes.conditionLabel', {
                 position: index + 1,
-                title: type ? title(type) : condition.type,
+                title: type ? titleOf(type, condition.params) : condition.type,
               });
               const Editor = type?.Editor;
               const state = states[index];
@@ -402,7 +452,7 @@ export function UserScopePicker({
                       {index + 1}
                     </span>
                     <span className='min-w-0 flex-1 truncate text-sm font-medium'>
-                      {type ? title(type) : condition.type}
+                      {type ? titleOf(type, condition.params) : condition.type}
                     </span>
                     <Button
                       type='button'
@@ -469,17 +519,27 @@ export function UserScopePicker({
       <div className='flex flex-wrap items-center gap-2'>
         <DropdownMenu>
           <DropdownMenuTrigger
-            disabled={disabled || offered.length === 0}
+            disabled={disabled || menu.length === 0}
             render={<Button type='button' variant='outline' size='sm' />}
           >
             <PlusIcon />
             {t('userScopes.addCondition')}
           </DropdownMenuTrigger>
           <DropdownMenuContent className='w-auto min-w-48'>
-            {offered.map((type) => (
-              <DropdownMenuItem key={type.key} onClick={() => add(type)}>
-                {title(type)}
-              </DropdownMenuItem>
+            {menu.map((group) => (
+              <DropdownMenuGroup key={group.key}>
+                {group.title && (
+                  <DropdownMenuLabel>{group.title}</DropdownMenuLabel>
+                )}
+                {group.items.map((entry) => (
+                  <DropdownMenuItem
+                    key={`${entry.type.key}:${entry.choice.key}`}
+                    onClick={() => add(entry)}
+                  >
+                    {title(entry.choice)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -497,7 +557,7 @@ export function UserScopePicker({
             {...(previewUnavailable
               ? { 'aria-describedby': `${idBase}-preview-unavailable` }
               : {})}
-            onClick={runPreview}
+            onClick={() => runPreview()}
           >
             <UsersIcon />
             {current?.status === 'loading'
@@ -515,6 +575,23 @@ export function UserScopePicker({
           </p>
         )}
       </div>
+      {preview && askSubject && relative && !hostSubjectId && (
+        <div className='flex max-w-sm flex-col gap-1.5'>
+          <Label htmlFor={`${idBase}-subject`}>
+            {previewSubjectLabel ?? t('userScopes.previewFor')}
+          </Label>
+          <PersonField
+            id={`${idBase}-subject`}
+            value={person}
+            disabled={disabled}
+            placeholder={t('userScopes.previewForPlaceholder')}
+            onChange={(next) => {
+              setPerson(next);
+              runPreview(next.id);
+            }}
+          />
+        </div>
+      )}
       {preview && current?.status === 'failed' && (
         <p role='alert' className='text-sm text-destructive'>
           {current.message}
@@ -552,6 +629,29 @@ export function UserScopePicker({
               )}
             </ol>
           )}
+          {!!result.traces?.length && (
+            <div className='flex flex-col gap-1 border-t pt-2'>
+              <p className='text-xs text-muted-foreground'>
+                {t('userScopes.trace.title')}
+              </p>
+              <ul className='flex flex-col gap-1 text-sm'>
+                {result.traces.map((trace) => (
+                  <li key={trace.condition} className='break-words'>
+                    {trace.withheld ? (
+                      t('userScopes.trace.withheld')
+                    ) : (
+                      <UserScopeTrace
+                        subject={result.subject?.name ?? person?.name}
+                        steps={trace.steps}
+                        users={trace.users}
+                        total={trace.total}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
     </div>
@@ -577,6 +677,76 @@ function available(
     (!type.requires?.subject || scene.subject) &&
     (!type.requires?.variables || scene.variables)
   );
+}
+
+interface OfferedChoice {
+  readonly type: UserScopeTypeDefinition;
+  readonly choice: Pick<
+    UserScopeChoice,
+    'key' | 'title' | 'titleI18nKey' | 'titleI18nNs' | 'defaultParams'
+  >;
+  readonly group: UserScopeGroupKey;
+}
+
+/** What the menu offers in this scene: each type once, or once for each of its choices. */
+function offeredChoices(
+  types: readonly UserScopeTypeDefinition[],
+  scene: UserScopeScene,
+): OfferedChoice[] {
+  return types
+    .filter((type) => !type.retired && available(type, scene))
+    .flatMap((type) =>
+      (type.choices ?? [type]).map((choice) => ({
+        type,
+        choice,
+        order: choice.order ?? type.order ?? 0,
+        requires: { ...type.requires, ...choice.requires },
+      })),
+    )
+    .filter(
+      ({ requires }) =>
+        (!requires.subject || scene.subject) &&
+        (!requires.variables || scene.variables),
+    )
+    .sort((left, right) => left.order - right.order)
+    .map(({ type, choice, requires }) => ({
+      type,
+      choice,
+      group: requires.subject
+        ? 'subject'
+        : requires.variables
+          ? 'variables'
+          : 'fixed',
+    }));
+}
+
+/** The choice whose shape the parameters have, if the type has several. */
+function choiceOf(
+  type: UserScopeTypeDefinition,
+  params: unknown,
+): UserScopeChoice | undefined {
+  try {
+    if (type.validate && !type.validate(params)) return undefined;
+    return type.choices?.find((choice) => choice.matches(params));
+  } catch {
+    return undefined;
+  }
+}
+
+function needsSubject(
+  type: UserScopeTypeDefinition | undefined,
+  params: unknown,
+): boolean {
+  if (!type) return false;
+  try {
+    return Boolean(
+      type.requires?.subject ||
+      ((!type.validate || type.validate(params)) &&
+        type.needs?.(params).subject),
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a condition's saved parameters fit its type, and are complete enough to resolve. */
@@ -733,7 +903,16 @@ function refusedCondition(error: unknown): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
+function scopeErrorMessage(
+  error: unknown,
+  t: (key: string) => string,
+  forSomeone: boolean,
+): string {
+  if (error instanceof ApiClientError && error.reason === 'USER_NOT_FOUND')
+    return t('userScopes.errors.previewSubjectMissing');
+  // Who may view users can still be refused someone else's preview, which takes the right to edit that account.
+  if (error instanceof ApiClientError && error.status === 403 && forSomeone)
+    return t('userScopes.errors.previewForForbidden');
   // The preview resolves through the Users API, which only someone who may view users can call.
   if (error instanceof ApiClientError && error.status === 403)
     return t('userScopes.errors.previewForbidden');

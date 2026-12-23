@@ -37,6 +37,7 @@ const flowView: (typeof admin)['flowView'] = {
     role: 'Rol «{{role}}»',
     specific: 'Elegidos: {{names}}',
     applicant: 'Solicitante',
+    subject: 'la persona solicitante',
     andMore_one: '{{names}} y {{count}} más',
     andMore_other: '{{names}} y {{count}} más',
     separator: ', ',

@@ -15,6 +15,9 @@ export type {
   ResolvedUserScope,
   UserScopeCandidatePage,
   UserScopeCondition,
+  UserScopePerson,
+  UserScopeTraceResult,
+  UserScopeTraceStepView,
   UserScopeUser,
   ManagedUser,
   ManagedUserPage,
@@ -106,7 +109,13 @@ export {
 export type {
   UserScopeCapabilities,
   UserScopeNeeds,
+  UserScopeText,
 } from '../shared/user-scope.js';
+export {
+  UserScopeTrace,
+  type UserScopeTraceProps,
+} from './user-scopes/trace.js';
+export { useUserScopeDescriber } from './user-scopes/describe.js';
 export {
   UserScopePicker,
   type UserScopePickerProps,
@@ -119,6 +128,10 @@ export {
   type UserScopeScene,
   type UserScopeParamsEditorProps,
   type UserScopeTypeDefinition,
+  type UserScopeChoice,
+  type UserScopeDescribeContext,
+  type UserScopeGroup,
+  type UserScopeGroupKey,
 } from './user-scopes/registry.js';
 export {
   roleScopeType,

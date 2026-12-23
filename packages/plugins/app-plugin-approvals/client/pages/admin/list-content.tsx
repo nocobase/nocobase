@@ -75,7 +75,7 @@ import { useFlowAccess } from '#hooks/use-flow-access';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useManagementApi } from '#hooks/use-management-api';
 import { useRoleTitle } from '#hooks/use-role-title';
-import { useScopeTitle } from '#hooks/use-flow-describers';
+import { useScopeDescriber } from '#hooks/use-flow-describers';
 import { errorMessage } from '#lib/errors';
 import { formatTime } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -837,7 +837,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     [flows],
   );
   const roleTitle = useRoleTitle(!child && hasRoles);
-  const titleOf = useScopeTitle();
+  const titleOf = useScopeDescriber();
   const scopeTitle = useCallback(
     (key: string) => titleOf(key) ?? key,
     [titleOf],

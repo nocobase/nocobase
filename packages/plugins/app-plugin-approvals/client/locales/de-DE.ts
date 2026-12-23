@@ -55,6 +55,7 @@ const deDE: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'zuständige Personen ermittelt',
       transferTo: 'hat sie an {{name}} übergeben',
       transferFromTo: 'hat die Aufgabe von {{from}} an {{to}} übergeben',
       moreSeats_one: 'Sie haben noch {{count}} Aufgabe in dieser Genehmigung.',

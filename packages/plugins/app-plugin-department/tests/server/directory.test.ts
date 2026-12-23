@@ -1,6 +1,6 @@
 import { fixture, directoryManifest } from '../fixtures/directory.js';
 import { registerPeople } from '../../server/directory/people.js';
-import type { ZodType } from 'zod';
+import type { UserScopeResolution } from '@nocobase/app-plugin-users/server';
 import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import { registerDirectory } from '../../server/directory/register.js';
 import { departmentRules } from '../../server/directory/record-access.js';
@@ -243,10 +243,19 @@ test('returns only personal fields and preserves unavailable ancestors and histo
   }
 });
 
-test('offers exact and relative conditions without replacing the host user policy', async ({
-  connection,
-}) => {
-  await fixture(connection);
+type Condition = (
+  key: string,
+  params: unknown,
+  subjectId?: string,
+) => Promise<UserScopeResolution>;
+
+/** The condition types on the fixture directory, called the way the user scope service calls them. */
+function conditions(connection: DatabaseConnection): {
+  explain: Condition;
+  resolve: (...args: Parameters<Condition>) => Promise<readonly string[]>;
+  types: Map<string, unknown>;
+  off: () => void;
+} {
   const container = new ServiceContainer();
   new DepartmentProvider({ container }).register();
   const queries = createQueries(
@@ -255,34 +264,40 @@ test('offers exact and relative conditions without replacing the host user polic
   );
   const types = new Map<
     string,
-    (params: unknown, subjectId?: string) => Promise<string[]>
+    (params: unknown, subjectId?: string) => Promise<UserScopeResolution>
   >();
   const off = registerPeople(queries, {
-    register<P>({
-      key,
-      params,
-      resolve,
-    }: {
-      key: string;
-      params: ZodType<P>;
-      resolve: (
-        p: P,
-        ctx: { connection: DatabaseConnection; subjectId?: string },
-      ) => Promise<string[]>;
-    }) {
-      types.set(key, async (value, subjectId) =>
-        resolve(params.parse(value), { connection, subjectId }),
-      );
+    register({ key, params, resolve }) {
+      types.set(key, async (value, subjectId) => {
+        const found = await resolve(params.parse(value), {
+          connection,
+          subjectId,
+        });
+        return 'userIds' in found ? found : { userIds: found, trace: [] };
+      });
       return () => {
         types.delete(key);
       };
     },
   });
-  function resolve(key: string, params: unknown, subjectId?: string) {
+  const explain: Condition = (key, params, subjectId) => {
     const run = types.get('department.' + key);
     if (!run) throw new Error('Unknown condition');
     return run(params, subjectId);
-  }
+  };
+  return {
+    explain,
+    resolve: async (...args) => (await explain(...args)).userIds,
+    types,
+    off,
+  };
+}
+
+test('offers exact and relative conditions without replacing the host user policy', async ({
+  connection,
+}) => {
+  await fixture(connection);
+  const { resolve, types, off } = conditions(connection);
   expect(
     await resolve('members', {
       departmentIds: ['top'],
@@ -307,6 +322,89 @@ test('offers exact and relative conditions without replacing the host user polic
   ).toEqual([]);
   off();
   expect(types.size).toBe(0);
+});
+
+test('finds the leaders and members of the subject’s department and the ones above it', async ({
+  connection,
+}) => {
+  await fixture(connection);
+  const { resolve, explain } = conditions(connection);
+  const leaders = (subject: string, params: object = {}) =>
+    resolve('leaders', { from: 'subject', ...params }, subject);
+  const lead = (id: string, isLeader: boolean) =>
+    connection.query
+      .updateTable('departmentAssignments')
+      .set({ isLeader })
+      .where('id', '=', id)
+      .execute();
+
+  // top is led by d, mid by b and the disabled c, and nobody leads leaf, where a works.
+  expect(await leaders('a')).toEqual(['b']);
+  expect(await leaders('a', { onVacant: 'stop' })).toEqual([]);
+  expect(await leaders('a', { up: 1, onVacant: 'stop' })).toEqual(['b']);
+  expect(await leaders('a', { up: 2, onVacant: 'stop' })).toEqual(['d']);
+  // Nobody decides on their own request, so the department above does, whether or not vacancies are passed on.
+  expect(await leaders('b', { onVacant: 'stop' })).toEqual(['d']);
+  expect(await leaders('d')).toEqual([]);
+  // No primary department, and more levels than there are departments.
+  expect(await leaders('other')).toEqual([]);
+  expect(await leaders('a', { up: 3 })).toEqual([]);
+  await expect(resolve('leaders', { from: 'subject' })).rejects.toMatchObject({
+    code: 'USER_SCOPE_SUBJECT_REQUIRED',
+  });
+
+  expect(await explain('leaders', { from: 'subject' }, 'a')).toMatchObject({
+    trace: [
+      { label: { text: 'leaf' }, note: { text: 'no leader' } },
+      {
+        label: {
+          text: 'Parent department, level 1: mid',
+          i18nKey: 'peopleTrace.up',
+          values: { up: 1, department: 'mid' },
+        },
+      },
+    ],
+  });
+  expect(
+    (await explain('leaders', { from: 'subject', up: 2 }, 'a')).trace,
+  ).toMatchObject([
+    { label: { text: 'leaf' } },
+    { label: { text: 'Parent department, level 2: top' } },
+  ]);
+  expect(
+    (await explain('leaders', { from: 'subject' }, 'other')).trace,
+  ).toMatchObject([{ label: { i18nKey: 'peopleTrace.noPrimary' } }]);
+
+  // With mid led by a disabled account only, two levels up is still top, and one level up passes on to top.
+  await lead('job2', false);
+  expect(await leaders('a', { up: 2, onVacant: 'stop' })).toEqual(['d']);
+  expect(await leaders('a')).toEqual(['d']);
+  // The rule for a vacant department still applies to the one reached because the subject leads the first.
+  await lead('job1', true);
+  expect(await leaders('a')).toEqual(['d']);
+  expect(await leaders('a', { onVacant: 'stop' })).toEqual([]);
+
+  const members = async (params: object) =>
+    [...(await resolve('members', { from: 'subject', ...params }, 'a'))].sort();
+  expect(await members({})).toEqual(['a']);
+  expect(await members({ up: 1 })).toEqual(['a', 'b', 'c']);
+  expect(await members({ up: 2 })).toEqual(['d']);
+  expect(await members({ up: 2, includeDescendants: true })).toEqual([
+    'a',
+    'b',
+    'c',
+    'd',
+  ]);
+  expect(await members({ up: 3 })).toEqual([]);
+
+  // A condition names departments or the subject's, not both.
+  for (const params of [
+    { from: 'subject', departmentIds: ['top'] },
+    { departmentIds: ['top'], up: 1 },
+    { from: 'subject', up: -1 },
+    { from: 'subject', onVacant: 'skip' },
+  ])
+    await expect(resolve('leaders', params, 'a')).rejects.toThrow();
 });
 
 test('denies oversized and unavailable scopes instead of truncating or disclosing errors', async ({

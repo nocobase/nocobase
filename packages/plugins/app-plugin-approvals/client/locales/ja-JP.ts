@@ -54,6 +54,7 @@ const jaJP: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: '担当者を決定',
       transferTo: '{{name}} に転送',
       transferFromTo: '{{from}} のタスクを {{to}} に転送',
       moreSeats_one: 'この承認にはあと {{count}} 件の処理待ちがあります。',

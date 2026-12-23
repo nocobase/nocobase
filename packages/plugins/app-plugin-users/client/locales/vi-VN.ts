@@ -313,6 +313,18 @@ const viVN: LocaleResource<typeof enUS> = {
     preview: 'Xem trước người dùng',
     previewing: 'Đang xem trước…',
     previewResult: 'Kết quả xem trước',
+    subject: 'người liên quan',
+    previewFor: 'Xem trước cho',
+    previewForPlaceholder: 'Tìm người theo tên',
+    trace: {
+      title: 'Cách xác định',
+      separator: ', ',
+      more: 'và {{count}} người khác',
+      nobody: 'không có ai',
+      withheld: 'Bạn không có quyền xem những người và phòng ban của mục này.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'Không thể phân giải một mục. Hãy sửa mục được đánh dấu rồi xem trước lại.',
     resolvedCount_one: '{{count}} người dùng',
@@ -343,12 +355,16 @@ const viVN: LocaleResource<typeof enUS> = {
       unavailable: 'Không thể dùng cách chọn người này ở đây.',
       typeNotFound: 'Máy chủ không có cách chọn người này.',
       subjectRequired:
-        'Mục này phụ thuộc vào người bắt đầu công việc và không có người nào để xem trước.',
+        'Mục này phụ thuộc vào người được xét và chưa có ai được chọn.',
       referenceNotFound:
         'Thứ mà mục này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa mục này.',
       invalidParams: 'Mục này chưa đầy đủ hoặc không hợp lệ.',
       previewFailed: 'Không thể xem trước người dùng. Hãy thử lại.',
       previewForbidden: 'Cần quyền xem người dùng để xem trước người dùng.',
+      previewForForbidden:
+        'Xem trước cho người khác cần quyền chỉnh sửa người dùng đó.',
+      previewSubjectMissing:
+        'Người dùng này không còn tồn tại. Hãy chọn người khác.',
     },
   },
   accept: {

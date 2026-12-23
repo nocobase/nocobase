@@ -41,6 +41,7 @@ const admin = {
       role: 'Role “{{role}}”',
       specific: 'Chosen: {{names}}',
       applicant: 'Applicant',
+      subject: 'the applicant',
       andMore_one: '{{names}} and {{count}} more',
       andMore_other: '{{names}} and {{count}} more',
       separator: ', ',

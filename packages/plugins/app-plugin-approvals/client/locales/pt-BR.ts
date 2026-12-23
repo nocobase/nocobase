@@ -55,6 +55,7 @@ const ptBR: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'responsáveis definidos',
       transferTo: 'transferiu para {{name}}',
       transferFromTo: 'transferiu a tarefa de {{from}} para {{to}}',
       moreSeats_one: 'Você ainda tem {{count}} tarefa nesta aprovação.',

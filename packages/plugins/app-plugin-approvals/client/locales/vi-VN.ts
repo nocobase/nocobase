@@ -53,6 +53,7 @@ const viVN: ApprovalFlowsResource = {
     },
     event: {
       ...center.event,
+      resolve: 'đã xác định người xử lý',
       transferTo: 'đã chuyển cho {{name}}',
       transferFromTo: 'đã chuyển nhiệm vụ của {{from}} cho {{to}}',
       moreSeats_one: 'Bạn còn {{count}} việc trong phê duyệt này.',
