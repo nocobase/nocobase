@@ -203,6 +203,15 @@ describe('skill pages', () => {
     );
   });
 
+  it('keeps the create actions in the header while there is no skill', async () => {
+    api.routes['agents/skills'] = () => [];
+    renderPage(<SkillsPage />);
+    expect(await screen.findByText('skills.emptyTitle')).toBeInTheDocument();
+    const create = screen.getAllByRole('button', { name: 'skills.new' });
+    expect(create).toHaveLength(1);
+    expect(create[0]!.closest('[data-slot="empty"]')).toBeNull();
+  });
+
   it('lists skills with links, compatibility and version', async () => {
     renderPage(<SkillsPage />);
     const row = await screen.findByTestId('skill-s1');
@@ -760,6 +769,21 @@ describe('skill pages', () => {
     });
     expect(await screen.findByText('elsewhere')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/skills/s9');
+  });
+
+  it('keeps the draft and says above it why creating failed', async () => {
+    api.routes['POST agents/skills'] = () => {
+      throw new FakeApiError(500);
+    };
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    const source = await screen.findByLabelText('skills.content');
+    const draft = `${(source as HTMLTextAreaElement).value}\nMine`;
+    fireEvent.change(source, { target: { value: draft } });
+    fireEvent.click(screen.getByRole('button', { name: 'common.create' }));
+    expect(await screen.findByTestId('skill-create-failed')).toHaveTextContent(
+      'common.requestFailed',
+    );
+    expect(screen.getByLabelText('skills.content')).toHaveValue(draft);
   });
 
   it('creates and links relative to where the library is mounted, such as System settings', async () => {

@@ -4,6 +4,7 @@ import display from '../../shared/locales/document-display.vi-VN.js';
 import type center from './center.en-US.js';
 
 const centerViVN: LocaleResource<typeof center> = {
+  unavailableNode: 'Bước này đã tạm dừng vì plugin {{type}} không khả dụng.',
   copy: {
     markRead: 'Đánh dấu đã đọc',
     markUnread: 'Đánh dấu chưa đọc',

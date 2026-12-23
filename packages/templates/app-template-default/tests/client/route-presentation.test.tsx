@@ -294,6 +294,45 @@ describe('route presentations', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'its presentation title',
+      { presentation: { kind: 'dialog', title: 'settings.newUser' } as const },
+      'You do not have permission to access New user.',
+    ],
+    [
+      'no name when it has no title',
+      { presentation: { kind: 'child-page' } as const },
+      'You do not have permission to access this page.',
+    ],
+  ])('names a denied page without navigation by %s', async (_, extra, text) => {
+    const user = await renderItems(
+      [
+        page(
+          'internal-page-name',
+          '/items/pages',
+          async () => ({ default: CreateForm }),
+          {
+            authz: {
+              resource: { type: 'page', id: 'items.pages' },
+              action: 'access',
+            },
+            ...extra,
+          },
+        ),
+      ],
+      answerApi(({ path }) =>
+        path === 'authorization/permissions'
+          ? { data: { unrestricted: false, permissions: [] } }
+          : null,
+      ),
+    );
+    await user.click(screen.getByRole('link', { name: 'Open child page' }));
+
+    expect(await screen.findByText(text, {}, LOAD)).toBeVisible();
+    expect(screen.queryByText(/internal-page-name/u)).toBeNull();
+  });
+
   it('retries a failed module inside its dialog without remounting the parent page', async () => {
     const load = vi
       .fn<() => Promise<AppClientRouteComponentModule>>()

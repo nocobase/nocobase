@@ -234,6 +234,7 @@ const viVN: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Mặc định của công cụ',
       off: 'Tắt',
+      none: 'Tắt',
       minimal: 'Tối thiểu',
       low: 'Thấp',
       medium: 'Vừa',

@@ -4,6 +4,8 @@ import display from '../../shared/locales/document-display.pt-BR.js';
 import type center from './center.en-US.js';
 
 const centerPtBR: LocaleResource<typeof center> = {
+  unavailableNode:
+    'A etapa foi pausada porque o plugin {{type}} estava indisponível.',
   copy: {
     markRead: 'Marcar como lida',
     markUnread: 'Marcar como não lida',

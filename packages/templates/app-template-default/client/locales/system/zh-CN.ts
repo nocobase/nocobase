@@ -163,6 +163,7 @@ const systemZhCN: SystemResource = {
   'routeOverlay.keepEditing': '继续编辑',
   'routeOverlay.discard': '放弃',
   'status.deniedDescription': '你没有访问 {{label}} 的权限。',
+  'status.deniedPage': '你没有访问此页面的权限。',
   'status.routeFailedDescription':
     '无法加载 {{packageName}} 的路由 {{label}}。',
   shell: {

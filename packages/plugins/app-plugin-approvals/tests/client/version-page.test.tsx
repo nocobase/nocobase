@@ -16,6 +16,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ServiceContainer } from '@nocobase/service-provider';
+import { BadgeCheck } from 'lucide-react';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
@@ -403,11 +404,19 @@ describe('community version page', () => {
     const extended = {
       ...flow,
       settings: { dedupe: true },
-      nodes: flow.nodes.map((node) =>
-        node.key === 'lead'
-          ? { ...node, actions: { addSigner: 'back' } }
-          : node,
-      ),
+      nodes: [
+        {
+          key: 'vendor',
+          type: 'verification',
+          name: 'Verify vendor',
+          config: 'Procurement',
+        },
+        ...flow.nodes.map((node) =>
+          node.key === 'lead'
+            ? { ...node, actions: { addSigner: 'back' } }
+            : node,
+        ),
+      ],
     };
     const withExtension = (version: ApprovalVersionView) => {
       const found = detail(version, { nodes: { lead: { users: [ALICE] } } });
@@ -481,7 +490,26 @@ describe('community version page', () => {
       const base = useApprovalSlots();
       return (
         <ApprovalSlotContext.Provider
-          value={{ ...base, flowDescribers: [describer] }}
+          value={{
+            ...base,
+            flowDescribers: [describer],
+            nodeTypes: [
+              {
+                type: 'verification',
+                icon: BadgeCheck,
+                name: 'Verification',
+                description: 'Check the vendor',
+                defaultConfig: () => '',
+                summary: (config) => String(config),
+                tags: () => ['External review'],
+                Settings: ({ config, readOnly }) => (
+                  <p>
+                    {readOnly ? 'Assigned to ' + String(config) : 'Editable'}
+                  </p>
+                ),
+              },
+            ],
+          }}
         >
           {page}
         </ApprovalSlotContext.Provider>
@@ -506,6 +534,9 @@ describe('community version page', () => {
       within(after.lead).getByRole('switch', { name: /Adding signers/ }),
     ).toBeChecked();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
+    expect(within(after.diagram).getByText('External review')).toBeVisible();
+    fireEvent.click(within(after.diagram).getByText('Verify vendor'));
+    expect(await screen.findByText('Assigned to Procurement')).toBeVisible();
   });
 
   it('says whom a condition type another plugin registers names, on the diagram, in the step’s details and in the node list', async () => {
@@ -1104,20 +1135,35 @@ describe('community version page', () => {
     expect(await screen.findByText('Version “9” does not exist')).toBeVisible();
   });
 
-  it('lists the approval’s documents on its own tab', async () => {
+  it('lists the approval’s documents of every version until one is chosen, without a count on the tab', async () => {
     const server: Server = {
       flows: ['view'],
       documents: ['view'],
       calls: [],
+      overview: { inFlight: 5 },
     };
+    const lastQuery = () =>
+      server.calls
+        .filter((call) => call.path === 'approvalFlows/documents')
+        .at(-1)?.query;
     await open('/settings/approvals/flows/trip/2/items', server);
     await waitFor(() =>
-      expect(
-        server.calls.find((call) => call.path === 'approvalFlows/documents')
-          ?.query,
-      ).toMatchObject({ approvalKey: 'trip', versionNo: '2' }),
+      expect(lastQuery()).toMatchObject({ approvalKey: 'trip' }),
     );
-    expect(screen.getByRole('tab', { name: 'Items' })).toBeVisible();
+    expect(lastQuery()).not.toHaveProperty('versionNo');
+    expect(screen.getByRole('tab', { name: 'Items' })).toHaveTextContent(
+      /^Items$/,
+    );
+    const choose = async (name: string) => {
+      fireEvent.click(await screen.findByRole('combobox', { name: 'Version' }));
+      const option = await screen.findByRole('option', { name });
+      fireEvent.pointerDown(option, { pointerType: 'mouse' });
+      fireEvent.click(option);
+    };
+    await choose('V2');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ versionNo: '2' }));
+    await choose('All versions');
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('versionNo'));
   });
 
   it('opens the version history drawer and lets someone with delete permission delete an unreferenced version', async () => {

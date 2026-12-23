@@ -4,6 +4,7 @@
  * changes nothing. The community version page shows it read-only; the Pro designer passes `decorations` to add its
  * badges, the insert buttons and adding a branch.
  */
+import { useApprovalSlots } from '../../extensions/slots.js';
 import { cn } from 'cn';
 import {
   Maximize,
@@ -499,6 +500,23 @@ function NodeCard({
     roleMembers,
     describers: flowDescribers,
   } = context;
+  const plugin = useApprovalSlots().nodeTypes.find(
+    (item) => item.type === node.type,
+  );
+  if (!['approve', 'handle', 'cc'].includes(node.type)) {
+    const config: unknown = Reflect.get(node, 'config');
+    return (
+      <Card
+        context={context}
+        type={node.type}
+        nodeKey={node.key}
+        title={text(node.name) || plugin?.name || node.type}
+        who={plugin?.name ?? node.type}
+        people={plugin?.summary(config)}
+        tags={plugin?.tags?.(config) ?? []}
+      />
+    );
+  }
   const chosen = nodeUsers(env, node.key);
   const separator = t('admin.flowView.people.separator');
   let who: ReactNode;

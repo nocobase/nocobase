@@ -238,6 +238,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Padrão da ferramenta',
       off: 'Desligado',
+      none: 'Desligado',
       minimal: 'Mínimo',
       low: 'Baixo',
       medium: 'Médio',

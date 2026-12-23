@@ -57,6 +57,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: 'Detalhes do escopo padrão',
     resource: 'Objeto de negócio',
     chooseResource: 'Escolha um objeto de negócio',
+    scopesAfterResource:
+      'Escolha um objeto de negócio para definir o escopo de dados de cada ação.',
     action: 'Ação',
     scope: 'Escopo de dados',
     scopes: 'Ações e escopos de dados',
@@ -372,15 +374,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: 'Adicionar',
     removeSubject: 'Remover {{name}}',
     addSubjectTitle: 'Adicionar pessoas',
-    addSubjectDescription:
-      'Escolha a quem a regra se aplica: um usuário, um papel ou outro tipo de grupo.',
+    addSubjectDescription: 'Escolha uma ou mais opções: {{types}}.',
     subjectType: 'Tipo',
     searchSubjects: 'Pesquisar',
     noSubjects: 'Nada encontrado',
-    add: 'Adicionar',
-    addNamed: 'Adicionar {{name}}',
-    added: 'Adicionado',
     required: 'Obrigatório',
+    coversEveryone:
+      'Inclui todas as pessoas que podem entrar, inclusive as adicionadas depois.',
+    coversEveryoneAndOthers:
+      '“{{name}}” já inclui os demais desta lista, inclusive as pessoas adicionadas depois. Os demais continuam na regra e passam a valer por si só quando você remove “{{name}}”.',
+    coversAny: 'Aplica-se a quem corresponder a pelo menos uma destas opções.',
   },
   unnamedPage: 'Página sem nome ({{path}})',
   keyConflict: 'Este identificador de papel já está em uso.',
@@ -416,6 +419,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: 'Alterações não salvas',
   discardTitle: 'Descartar as alterações?',
   discardHint: 'As alterações não salvas serão perdidas.',
+  keepEditing: 'Continuar editando',
   failed: 'Não foi possível concluir a solicitação. Tente novamente.',
   invalidRequest:
     'Alguns valores são inválidos. Verifique os dados ou os filtros e tente novamente.',

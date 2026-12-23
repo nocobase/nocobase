@@ -238,6 +238,7 @@ const esES: LocaleResource<typeof enUS> = {
     effort: {
       default: 'Valor predeterminado de la herramienta',
       off: 'Desactivado',
+      none: 'Desactivado',
       minimal: 'Mínimo',
       low: 'Bajo',
       medium: 'Medio',

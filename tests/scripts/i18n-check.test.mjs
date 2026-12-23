@@ -342,6 +342,42 @@ test('reports English copied into another language, wholly or in part', () => {
   assert.deepEqual(copied('`pnpm dev`', '`pnpm dev`', 'ja-JP'), []);
 });
 
+test('allows a quoted title only complete, and only in the messages that quote it', () => {
+  const exceptions = createExceptions([
+    {
+      reason: 'The title of a section, quoted.',
+      keys: ['guide.add'],
+      texts: ['Provide a type from the application'],
+    },
+  ]);
+  const copied = (key, source, value) =>
+    findCopiedEnglish({ [key]: source }, { [key]: value }, 'ja-JP', exceptions);
+  const source = 'As “Provide a type from the application” says, register it.';
+  const quoted =
+    '「Provide a type from the application」の説明に従って登録します。';
+
+  assert.deepEqual(copied('guide.add', source, quoted), []);
+  // Another message, a shortened title, and the same words beside the complete title are not the quotation.
+  assert.equal(copied('guide.other', source, quoted).length, 1);
+  assert.deepEqual(
+    copied('guide.add', source, '「from the application」に従って登録します。'),
+    ['guide.add: English words "from the application"'],
+  );
+  assert.equal(
+    copied('guide.add', source, `${quoted}from the application を参照。`)
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    copied(
+      'commands.restore',
+      'Restore the dependency from the application.',
+      'from the application 依存関係を復元します。',
+    ),
+    ['commands.restore: English words "from the application"'],
+  );
+});
+
 test('keeps the exception list explained and free of entries nothing uses', () => {
   assert.throws(
     () => createExceptions([{ reason: ' ', texts: ['Gmail'] }]),

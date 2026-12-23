@@ -4,7 +4,8 @@
 // A new entry needs a reason a reader of that language would accept: a name, or a word the language really uses.
 // "Technical term" alone is not one; look the term up in the translation guide first. Case, punctuation, numbers and
 // `{{variables}}` are ignored, so one entry covers "Version", "Version {{version}}" and "Version:". Without `locales`
-// an entry applies to every language. An entry nothing needs any more is reported as well: delete it.
+// an entry applies to every language, and `keys` limits it to the messages it was made for. Inside a longer message an
+// entry counts only where it stands complete: a few words of it are reported like any others. An entry nothing needs any more is reported as well: delete it.
 
 const EXCEPT_CHINESE = [
   'ja-JP',
@@ -138,6 +139,7 @@ export const keptEnglish = [
   {
     reason:
       'The title of a section in an English Skill reference, quoted so that the reader can find it.',
+    keys: ['prompt.oauth.add', 'prompt.custom.add'],
     texts: ['Provide a type from the application'],
   },
   {

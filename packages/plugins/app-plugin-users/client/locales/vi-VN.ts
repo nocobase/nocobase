@@ -145,6 +145,8 @@ const viVN: LocaleResource<typeof enUS> = {
     disabled: 'Đã vô hiệu hóa',
     discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
     discardTitle: 'Hủy bỏ thay đổi?',
+    keepEditing: 'Tiếp tục chỉnh sửa',
+    discardChanges: 'Hủy bỏ thay đổi',
     editUser: 'Sửa người dùng',
     userDetails: 'Chi tiết người dùng',
     close: 'Đóng',

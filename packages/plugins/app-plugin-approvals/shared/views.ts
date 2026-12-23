@@ -102,7 +102,8 @@ export interface ApprovalPathStepView extends Pick<
 > {
   readonly nodeKey: string;
   readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
+  readonly type: string;
+  readonly description?: string;
   readonly assignees: readonly ApprovalUserRef[];
   readonly deferred?: boolean;
   readonly empty?: string;
@@ -165,6 +166,9 @@ export interface ApprovalNodeView extends Pick<
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly pluginView?: unknown;
+  readonly unavailable?: boolean;
+  readonly description?: string;
   /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
   readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
   readonly tasks: readonly ApprovalTaskView[];

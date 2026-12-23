@@ -152,6 +152,8 @@ const frFR: LocaleResource<typeof enUS> = {
     disabled: 'Désactivé',
     discardHint: 'Vos modifications non enregistrées seront perdues.',
     discardTitle: 'Abandonner les modifications ?',
+    keepEditing: 'Continuer la modification',
+    discardChanges: 'Abandonner les modifications',
     editUser: 'Modifier l’utilisateur',
     userDetails: 'Détails de l’utilisateur',
     close: 'Fermer',

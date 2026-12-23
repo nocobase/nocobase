@@ -112,6 +112,8 @@ export function usePageLeave(
         open
         title={t('management.discardTitle')}
         description={t('management.discardHint')}
+        cancelLabel={t('management.keepEditing')}
+        confirmLabel={t('management.discardChanges')}
         busy={false}
         onCancel={() => controller.decide(false)}
         onConfirm={() => controller.decide(true)}

@@ -225,6 +225,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     effort: {
       default: '工具預設值',
       off: '關閉',
+      none: '關閉',
       minimal: '最小',
       low: '低',
       medium: '中號',

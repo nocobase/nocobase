@@ -8,6 +8,7 @@ import {
   useValueLabel,
   type History,
 } from '../extensions/history.js';
+import { useApprovalSlots } from '../extensions/slots.js';
 import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
 import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
@@ -220,7 +221,26 @@ function eventRow(
   language: string,
   event: ApprovalEventView,
   document: ApprovalDocument,
+  nodeTypes: readonly import('../extensions/slots.js').ApprovalClientNodeType[],
 ): Row {
+  const comment =
+    typeof event.data['comment'] === 'string'
+      ? event.data['comment']
+      : typeof event.data['reason'] === 'string'
+        ? event.data['reason']
+        : null;
+  const plugin =
+    event.action === 'extension' &&
+    nodeTypes.find((item) => item.type === event.data['nodeType']);
+  if (plugin)
+    return {
+      key: 'event-' + event.id,
+      title: event.nodeName || plugin.name,
+      tone: 'note',
+      time: event.at,
+      comment,
+      sub: plugin.activity?.(event, document) ?? plugin.name,
+    };
   const extra = history?.eventRow(event, document);
   if (extra) return extra;
   const key =
@@ -229,12 +249,6 @@ function eventRow(
       : undefined;
   const button = key ? actionRegistry.get(key) : undefined;
   const Activity = button?.activity;
-  const comment =
-    typeof event.data['comment'] === 'string'
-      ? event.data['comment']
-      : typeof event.data['reason'] === 'string'
-        ? event.data['reason']
-        : null;
   return {
     key: `event-${event.id}`,
     tone:
@@ -511,6 +525,7 @@ export function FlowTimeline({
   const history = useHistory();
   const label = useValueLabel();
   const { t, i18n } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   const [openRuns, setOpenRuns] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -596,7 +611,15 @@ export function FlowTimeline({
         at: event.at,
         first: event.action === 'submit' || event.action === 'resubmit',
         row: {
-          ...eventRow(history, t, label, i18n.language, event, document),
+          ...eventRow(
+            history,
+            t,
+            label,
+            i18n.language,
+            event,
+            document,
+            nodeTypes,
+          ),
           fields: <EventFields document={document} event={event} />,
         },
       });
@@ -609,7 +632,19 @@ export function FlowTimeline({
     ...happened.map((item) => item.row),
     ...run.nodes
       .filter((node) => node.status === 'active' && !isCc(node))
-      .map((node) => activeRow(history, t, node)),
+      .map((node): Row => {
+        const plugin = nodeTypes.find((item) => item.type === node.type);
+        return plugin || node.unavailable
+          ? {
+              key: 'active-' + node.key,
+              title: node.name || plugin?.name,
+              tone: 'active',
+              sub: node.unavailable
+                ? t('center.unavailableNode', { type: node.type })
+                : (plugin?.step?.(node) ?? plugin?.description),
+            }
+          : activeRow(history, t, node);
+      }),
     // Returned: the applicant has it now.
     ...(document.status === 'returned'
       ? [
@@ -692,6 +727,7 @@ export function FlowTimeline({
                             i18n.language,
                             event,
                             document,
+                            nodeTypes,
                           ),
                           fields: (
                             <EventFields document={document} event={event} />

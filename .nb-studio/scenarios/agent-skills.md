@@ -105,6 +105,11 @@ function: Agent skills
     "title": "An administrator keeps their own version of an app-provided skill",
     "expected": "After Keep my version, the skill's content is unchanged and New version available disappears, until a later application release changes the skill again.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.create-failure",
+    "title": "An administrator's new skill cannot be saved",
+    "expected": "When creating fails, for example because the server is unreachable, the reason stays above the editor in the interface language and the draft is kept; Create tries again and clears it."
   }
 ]
 ```

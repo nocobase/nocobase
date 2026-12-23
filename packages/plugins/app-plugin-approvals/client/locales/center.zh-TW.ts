@@ -4,6 +4,7 @@ import display from '../../shared/locales/document-display.zh-TW.js';
 import type center from './center.en-US.js';
 
 const centerZhTW: LocaleResource<typeof center> = {
+  unavailableNode: '流程因當時缺少 {{type}} 節點外掛而暫停。',
   copy: {
     markRead: '標為已讀',
     markUnread: '標為未讀',

@@ -2671,6 +2671,33 @@ describe('the Agent page', () => {
     );
   });
 
+  it('offers the model default once when the model lists the provider default too', async () => {
+    agents = [
+      ...agents,
+      chatAgent('flash', {
+        effort: 'provider-default',
+        efforts: ['provider-default', 'none', 'low'],
+      }),
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    expect(await screen.findByTestId('agent-flash')).toHaveTextContent(
+      'agents.effortModelDefault',
+    );
+    await editAgent('flash');
+    const sheet = await screen.findByTestId('agent-detail-page');
+    await userEvent.click(
+      within(sheet).getByRole('combobox', { name: 'agents.columns.effort' }),
+    );
+    expect(
+      (await screen.findAllByRole('option')).map((item) => item.textContent),
+    ).toEqual([
+      'agents.effortModelDefault',
+      'agents.effort.none',
+      'agents.effort.low',
+    ]);
+  });
+
   it('refuses to save an agent whose name was cleared', async () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
@@ -2679,6 +2706,10 @@ describe('the Agent page', () => {
     fireEvent.change(within(sheet).getByTestId('agent-name'), {
       target: { value: '  ' },
     });
+    // The page words the problem itself; the browser's own message would come first and in the browser's language.
+    expect(
+      (within(sheet).getByTestId('agent-name') as HTMLInputElement).form,
+    ).toHaveProperty('noValidate', true);
     fireEvent.click(within(sheet).getByTestId('agent-detail-save'));
     expect(
       await within(sheet).findByText('agents.settings.nameRequired'),
