@@ -10,6 +10,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     markUnread: 'Marquer comme non lu',
     round: 'Envoi {{seq}}',
   },
+  description: 'Traitez ce qui vous attend et suivez vos demandes.',
   tabs: {
     pending: 'À traiter',
     done: 'Traitées par moi',
@@ -39,8 +40,6 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Essayez une autre approbation ou une autre recherche, ou effacez les filtres.',
   },
   statusTabs: {
-    unread: 'Non lues',
-    read: 'Lues',
     inProgress: 'En cours',
     finished: 'Terminées',
     draft: 'Brouillons',

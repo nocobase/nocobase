@@ -19,6 +19,7 @@ import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
+import { BottomBar } from '#components/bottom-bar';
 import { ApprovalForm } from '#components/approval-form';
 import { ApprovalMark } from '#components/approval-mark';
 import { useLeaveGuard } from '#components/leave-guard';
@@ -852,9 +853,7 @@ function StartFormBody({
         {mobile ? null : pathCard}
       </div>
       {mobile ? (
-        <div className='fixed inset-x-0 bottom-0 z-20 flex justify-end gap-2 border-t bg-background p-3'>
-          {buttons}
-        </div>
+        <BottomBar className='flex justify-end gap-2'>{buttons}</BottomBar>
       ) : null}
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>

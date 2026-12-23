@@ -22,7 +22,6 @@ const jaJP: ApprovalFlowsResource = {
   },
   nav: {
     center: '承認',
-    groupApprovals: '承認',
     admin: '承認',
     administration: '承認の管理',
     adminDescription: '提出された申請を確認し、承認フローを管理します。',

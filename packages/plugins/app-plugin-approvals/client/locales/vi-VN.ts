@@ -22,7 +22,6 @@ const viVN: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Phê duyệt',
-    groupApprovals: 'Phê duyệt',
     admin: 'Phê duyệt',
     administration: 'Quản lý phê duyệt',
     adminDescription: 'Xem các yêu cầu đã gửi và quản lý quy trình phê duyệt.',

@@ -22,7 +22,6 @@ const esES: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Aprobaciones',
-    groupApprovals: 'Aprobaciones',
     admin: 'Aprobaciones',
     administration: 'Administración de aprobaciones',
     adminDescription:

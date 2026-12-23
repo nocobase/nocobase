@@ -11,6 +11,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     markUnread: 'Als ungelesen markieren',
     round: 'Einreichung {{seq}}',
   },
+  description:
+    'Bearbeiten Sie, was auf Sie wartet, und verfolgen Sie Ihre eigenen Anträge.',
   tabs: {
     pending: 'Wartet auf mich',
     done: 'Von mir bearbeitet',
@@ -40,8 +42,6 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Wählen Sie eine andere Genehmigung oder Suche oder löschen Sie die Filter.',
   },
   statusTabs: {
-    unread: 'Ungelesen',
-    read: 'Gelesen',
     inProgress: 'In Bearbeitung',
     finished: 'Abgeschlossen',
     draft: 'Entwürfe',

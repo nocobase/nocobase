@@ -22,7 +22,6 @@ const zhCN: ApprovalFlowsResource = {
   },
   nav: {
     center: '审批',
-    groupApprovals: '审批',
     admin: '审批管理',
     administration: '审批管理',
     adminDescription: '查看审批单并管理审批流程。',

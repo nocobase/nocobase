@@ -22,7 +22,6 @@ const koKR: ApprovalFlowsResource = {
   },
   nav: {
     center: '결재',
-    groupApprovals: '결재',
     admin: '결재',
     administration: '결재 관리',
     adminDescription: '제출된 결재 문서를 확인하고 결재 프로세스를 관리합니다.',

@@ -57,16 +57,16 @@ export const appMenu: AppMenuConfig | undefined = undefined;
  * } from '@nocobase/app-client';
  *
  * export const sidebarMenus: SidebarMenusConfig = {
- *   '@nocobase/app-plugin-approvals:approvals': [
- *     item('@nocobase/app-plugin-approvals:approvals-pending'),
- *     item('@nocobase/app-plugin-approvals:approvals-mine', {
- *       title: { 'en-US': 'My requests', 'zh-CN': '我的申请' },
+ *   projects: [
+ *     item('projects-active'),
+ *     item('projects-mine', {
+ *       title: { 'en-US': 'My projects', 'zh-CN': '我的项目' },
  *     }),
- *     hide('@nocobase/app-plugin-approvals:approvals-cc'),
+ *     hide('projects-archived'),
  *     remaining(),
  *   ],
  *   // Keep a module in the main sidebar instead of switching to its own:
- *   // projects: false,
+ *   // reports: false,
  * };
  * ```
  */

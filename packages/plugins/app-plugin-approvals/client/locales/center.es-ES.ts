@@ -11,6 +11,8 @@ const centerEsES: LocaleResource<typeof center> = {
     markUnread: 'Marcar como no leído',
     round: 'Envío {{seq}}',
   },
+  description:
+    'Atienda lo que tiene pendiente y siga las aprobaciones que ha iniciado.',
   tabs: {
     pending: 'Pendientes de mí',
     done: 'Gestionadas por mí',
@@ -40,8 +42,6 @@ const centerEsES: LocaleResource<typeof center> = {
       'Prueba con otra aprobación u otra búsqueda, o borra los filtros.',
   },
   statusTabs: {
-    unread: 'No leídas',
-    read: 'Leídas',
     inProgress: 'En curso',
     finished: 'Concluidas',
     draft: 'Borradores',

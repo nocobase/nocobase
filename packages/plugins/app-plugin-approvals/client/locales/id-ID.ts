@@ -22,7 +22,6 @@ const idID: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Persetujuan',
-    groupApprovals: 'Persetujuan',
     admin: 'Persetujuan',
     administration: 'Administrasi persetujuan',
     adminDescription:

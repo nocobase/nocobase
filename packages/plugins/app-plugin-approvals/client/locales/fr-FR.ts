@@ -22,7 +22,6 @@ const frFR: ApprovalFlowsResource = {
   },
   nav: {
     center: 'Approbations',
-    groupApprovals: 'Approbations',
     admin: 'Approbations',
     administration: 'Administration des approbations',
     adminDescription:

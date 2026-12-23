@@ -11,6 +11,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     markUnread: '未読にする',
     round: '{{seq}}回目の申請',
   },
+  description: '自分宛ての承認を処理し、申請した承認の状況を確認できます。',
   tabs: {
     pending: '対応待ち',
     done: '対応済み',
@@ -39,8 +40,6 @@ const centerJaJP: LocaleResource<typeof center> = {
     filtered: '別の承認フローや検索語を試すか、絞り込みを解除してください。',
   },
   statusTabs: {
-    unread: '未読',
-    read: '既読',
     inProgress: '進行中',
     finished: '終了',
     draft: '下書き',
