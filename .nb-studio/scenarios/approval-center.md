@@ -90,7 +90,7 @@ function: Approval requests and tasks
   {
     "key": "approval.reject",
     "title": "An approver rejects a request",
-    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history."
+    "expected": "The request ends Rejected, other open tasks close, and the applicant sees the rejection in the history. In Simplified Chinese, the approval status, built-in notification and inbox all show “已拒绝”, distinct from a return for revision."
   },
   {
     "key": "approval.return-and-resubmit",
