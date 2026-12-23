@@ -304,6 +304,19 @@ const messages = {
     preview: 'Preview users',
     previewing: 'Previewing…',
     previewResult: 'Preview result',
+    subject: 'the person concerned',
+    previewFor: 'Preview for',
+    previewForPlaceholder: 'Search people by name',
+    trace: {
+      title: 'How they were found',
+      separator: ', ',
+      more: 'and {{count}} more',
+      nobody: 'nobody',
+      withheld:
+        'You may preview for this person, but not see the people this condition reached.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'A selection could not be resolved. Fix the marked selection and preview again.',
     resolvedCount_one: '{{count}} user',
@@ -335,12 +348,15 @@ const messages = {
       typeNotFound:
         'This way of choosing people is not available on the server.',
       subjectRequired:
-        'This selection depends on who starts the work, and there is no such person to preview it for.',
+        'This selection depends on the person it is worked out for, and nobody was chosen.',
       referenceNotFound:
         'Something this selection refers to no longer exists, such as a deleted role. Update or remove it.',
       invalidParams: 'This selection is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
       previewForbidden: 'Previewing users needs permission to view users.',
+      previewForForbidden:
+        'Previewing for someone else needs permission to edit that user.',
+      previewSubjectMissing: 'This user no longer exists. Choose someone else.',
     },
   },
   accept: {

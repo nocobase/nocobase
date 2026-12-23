@@ -452,6 +452,13 @@ const koKR: LocaleResource<typeof enUS> = {
         '먼저 관리자에게 이 메일 제공업체의 설정을 요청하세요',
       emailAddress: '이메일 주소',
       username: '사용자 이름(선택 사항)',
+      passwordHints: {
+        appPassword: '계정 비밀번호가 아니라 앱 비밀번호를 입력하세요.',
+        authorizationCode:
+          '로그인 비밀번호가 아니라 인증 코드 또는 클라이언트 전용 비밀번호를 입력하세요.',
+        generic:
+          '메일함에서 2단계 인증이나 보안 로그인을 사용한다면 앱 비밀번호 또는 인증 코드를 입력하세요.',
+      },
       usernameDescription:
         '보통 이메일 주소와 같습니다. 비워 두면 입력한 이메일 주소를 사용합니다.',
       password: '비밀번호',

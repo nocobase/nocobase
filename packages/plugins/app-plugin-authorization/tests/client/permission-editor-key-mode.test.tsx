@@ -1036,6 +1036,90 @@ describe('the role permission editor', () => {
     );
     expect(within(region).queryByRole('note')).not.toBeInTheDocument();
   });
+  it('opens a page of several objects without adding one more View, and warns only while it shows none', async () => {
+    const user = userEvent.setup();
+    const approvals: PermissionSettingsPage = {
+      id: 'approvals',
+      label: 'Approvals',
+      objects: [
+        {
+          id: 'page:settings.approvals',
+          label: 'Approvals',
+          actions: [
+            { id: 'approvals/open', label: 'Allow access', view: true },
+          ],
+        },
+        {
+          id: 'resource:flows',
+          label: 'Flows',
+          actions: [
+            { id: 'flows/view', label: 'View flows', view: true },
+            { id: 'flows/manage', label: 'Manage flows', risk: 'high' },
+          ],
+        },
+        {
+          id: 'resource:documents',
+          label: 'Documents',
+          actions: [{ id: 'documents/view', label: 'View all', view: true }],
+        },
+        {
+          id: 'resource:policies',
+          label: 'Policies',
+          actions: [
+            { id: 'policies/view', label: 'View policies', view: true },
+          ],
+        },
+      ],
+      unlinked: ['resource:policies'],
+      defaults: ['flows/view'],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[approvals]} />,
+    );
+    const region = screen.getByRole('region', { name: 'Approvals' });
+    const box = (name: string) =>
+      within(region).getByRole('checkbox', { name });
+    const entry = within(region).getByRole('switch', { name: 'Enter page' });
+    const note = () => within(region).queryByRole('note');
+    const missing = 'The page opens, but this role cannot view what it lists';
+
+    // Documents alone fill the page: opening it leaves flows off.
+    await user.click(box('View all'));
+    await user.click(
+      within(region).getByRole('button', { name: 'Open the page' }),
+    );
+    expect(entry).toBeChecked();
+    expect(box('View flows')).not.toBeChecked();
+    expect(note()).not.toBeInTheDocument();
+
+    // With none left the page is empty, and either View fills it again; a reference-only object does not.
+    await user.click(box('View all'));
+    await user.click(box('View policies'));
+    expect(note()).toHaveTextContent(missing);
+    expect(
+      within(note()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Turn on “View flows”', 'Turn on “View all”']);
+    await user.click(
+      within(region).getByRole('button', { name: 'Turn on “View all”' }),
+    );
+    expect(note()).not.toBeInTheDocument();
+
+    // Turning on an action never opens the page by itself; from nothing, opening it turns on its default.
+    await user.click(box('View all'));
+    await user.click(entry);
+    expect(entry).not.toBeChecked();
+    await user.click(box('Manage flows'));
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(box('View flows')).toBeChecked();
+    expect(entry).not.toBeChecked();
+    expect(note()).toHaveTextContent('this role cannot open the page');
+    await user.click(box('View flows'));
+    await user.click(entry);
+    expect(box('View flows')).toBeChecked();
+    expect(box('View all')).not.toBeChecked();
+  });
   it('lists settings actions in one grid by risk, behind a switch that opens the page, in groups that fold', async () => {
     const user = userEvent.setup();
     const keys: PermissionSettingsPage = {

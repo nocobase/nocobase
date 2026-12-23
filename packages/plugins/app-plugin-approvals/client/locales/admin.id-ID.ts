@@ -16,6 +16,11 @@ const adminIdID: LocaleResource<typeof admin> = {
     enabled: 'Aktif',
     disabled: 'Nonaktif',
   },
+  home: {
+    denied: 'Anda belum dapat melihat apa pun di sini',
+    deniedHint:
+      'Minta izin “Lihat alur persetujuan” atau “Lihat semua pengajuan” kepada administrator.',
+  },
   list: {
     open: 'Buka',
     denied: 'Anda tidak dapat melihat alur persetujuan',

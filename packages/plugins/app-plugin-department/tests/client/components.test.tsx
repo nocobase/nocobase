@@ -1,7 +1,9 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import {
+  UserScopePicker,
   UserScopeTypeRegistry,
   userScopeTypesToken,
+  type UserScopeCondition,
 } from '@nocobase/app-plugin-users/client';
 import type { ClientApplication } from '@nocobase/app-client';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -15,6 +17,7 @@ import department, {
   DepartmentName,
   DepartmentPeoplePicker,
   DepartmentSelect,
+  departmentClientExtensionsToken,
   useMyDepartments,
   type DepartmentDirectoryClient,
   type DepartmentFilterValue,
@@ -1283,4 +1286,179 @@ it('keeps a late page of an earlier load away from the same department read agai
   expect(
     within(dialog).getByRole('button', { name: 'Load more' }),
   ).toBeEnabled();
+});
+
+it('edits people relative to a person: which department, what a vacant one does, and how superiors are found', async () => {
+  const user = userEvent.setup();
+  const change = vi.fn();
+  let direct: (() => void) | undefined;
+  function Host({ initial }: { initial: UserScopeCondition[] }): ReactElement {
+    const [value, setValue] = useState(initial);
+    return (
+      <UserScopePicker
+        scene={{
+          subject: true,
+          subjectLabel: 'the applicant',
+          variables: false,
+          fields: [],
+        }}
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          change(next);
+        }}
+      />
+    );
+  }
+  const view = await renderWithApp(
+    <Host
+      initial={[
+        {
+          type: 'department.leaders',
+          params: { from: 'subject', up: 12, onVacant: 'ascend' },
+        },
+        { type: 'department.members', params: { from: 'subject', up: 0 } },
+        { type: 'department.subjectSuperiors', params: { level: 1 } },
+        { type: 'department.subjectLeaders', params: {} },
+      ]}
+    />,
+    {
+      plugins: [department()],
+      // The picker's own texts; the Users plugin itself needs the authentication plugin's providers.
+      namespaces: {
+        '@nocobase/app-plugin-users': {
+          'en-US': async () => ({
+            default: {
+              userScopes: {
+                conditions: 'Selected people',
+                anyCondition: 'Anyone matching is included.',
+                conditionLabel: '{{position}}. {{title}}',
+                reorder: 'Reorder {{label}}',
+                remove: 'Remove {{label}}',
+                addCondition: 'Add people',
+                preview: 'Preview users',
+                subject: 'the person concerned',
+              },
+            },
+          }),
+        },
+      },
+      services(app: ClientApplication) {
+        app.container.instance(
+          userScopeTypesToken,
+          new UserScopeTypeRegistry(),
+        );
+        direct = () =>
+          app.container
+            .resolve(departmentClientExtensionsToken)
+            .memberEditorSections.add({
+              key: 'direct',
+              order: 1,
+              Section: () => null,
+            });
+      },
+      fetch: answerApi(directory()),
+    },
+  );
+  const card = (name: string) => within(screen.getByRole('listitem', { name }));
+  const leaders = card('1. Department leaders');
+  const level = await leaders.findByRole('combobox', {
+    name: 'Department of the applicant',
+  });
+  // A saved level beyond the ones offered by name is shown as a number, and can be changed to another.
+  const saved = () => change.mock.lastCall?.[0] as UserScopeCondition[];
+  expect(level).toHaveTextContent('Other level…');
+  const deeper = leaders.getByRole('spinbutton', { name: 'Level' });
+  expect(deeper).toHaveValue(12);
+  await user.clear(deeper);
+  expect(leaders.getByRole('alert')).toHaveTextContent(
+    'Enter a whole number from 1 to 100.',
+  );
+  await user.type(deeper, '11');
+  expect(saved()[0].params).toMatchObject({ up: 11 });
+  // A level the server refuses is not saved, and leaving the field shows the saved one.
+  await user.type(deeper, '1');
+  expect(deeper).toBeInvalid();
+  await user.tab();
+  expect(deeper).toHaveValue(11);
+  expect(leaders.queryByRole('alert')).toBeNull();
+  expect(saved()[0].params).toMatchObject({ up: 11 });
+  await user.click(level);
+  await user.click(
+    await screen.findByRole('option', { name: 'Parent department, level 2' }),
+  );
+  await user.click(
+    leaders.getByRole('combobox', { name: 'When nobody leads it' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Treat as vacant' }),
+  );
+  await user.click(
+    card('2. Department members').getByRole('switch', {
+      name: 'Include subdepartments',
+    }),
+  );
+  const superiors = card('3. Superiors');
+  await user.click(
+    superiors.getByRole('combobox', { name: 'Superior of the applicant' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Superior, level 2' }),
+  );
+  // Having left a deep level, one can go back to it; superiors have no deepest level.
+  await user.click(
+    superiors.getByRole('combobox', { name: 'Superior of the applicant' }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Other level…' }));
+  const superior = superiors.getByRole('spinbutton', { name: 'Level' });
+  await user.clear(superior);
+  await user.type(superior, '120');
+  expect(saved()[2].params).toMatchObject({ level: 120 });
+  await user.click(
+    superiors.getByRole('combobox', { name: 'Superior of the applicant' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Superior, level 2' }),
+  );
+  expect(superiors.queryByRole('spinbutton')).toBeNull();
+  expect(change).toHaveBeenLastCalledWith([
+    {
+      type: 'department.leaders',
+      params: { from: 'subject', up: 2, onVacant: 'stop' },
+    },
+    {
+      type: 'department.members',
+      params: { from: 'subject', up: 0, includeDescendants: true },
+    },
+    { type: 'department.subjectSuperiors', params: { level: 2 } },
+    { type: 'department.subjectLeaders', params: {} },
+  ]);
+  expect(
+    card('4. Leaders of the primary department').getByText(
+      /^Only the primary department of the applicant is used/u,
+    ),
+  ).toBeVisible();
+  // Nobody has a direct superior here until a plugin adds the field, unless a saved condition already relies on it.
+  expect(
+    superiors.queryByRole('combobox', { name: 'Find superiors by' }),
+  ).toBeNull();
+  direct!();
+  view.rerender(
+    <Host
+      key='direct'
+      initial={[{ type: 'department.subjectSuperiors', params: { level: 1 } }]}
+    />,
+  );
+  await user.click(
+    await screen.findByRole('combobox', { name: 'Find superiors by' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Direct superiors first' }),
+  );
+  expect(change).toHaveBeenLastCalledWith([
+    {
+      type: 'department.subjectSuperiors',
+      params: { level: 1, type: 'direct' },
+    },
+  ]);
 });

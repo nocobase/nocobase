@@ -198,6 +198,18 @@ const pagesPtBR: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'O Outlook.com e o Hotmail não aceitam mais senhas por IMAP/SMTP. Para conectá-los, escolha o tipo Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} conta precisa ser reautorizada e não sincronizará nem enviará até que seu membro a reconecte',
@@ -494,6 +506,28 @@ const pagesPtBR: MailPagesResource = {
         keepSecret: 'Sem alteração',
         conflict:
           'Outra pessoa alterou a configuração antes. Ela foi carregada novamente; salve de novo para aplicar suas alterações.',
+        preset: 'Modelo',
+        presetCustom: 'Personalizado',
+        presetHints: {
+          'gmail-imap':
+            'Os membros ativam a verificação em duas etapas e se conectam com uma senha de app. Para uma equipe ou o Google Workspace, prefira o tipo Gmail (OAuth).',
+          'yahoo-mail':
+            'Os membros se conectam com uma senha de app gerada nas configurações de segurança da conta do Yahoo.',
+          'icloud-mail':
+            'O SMTP funciona somente na porta 587 com STARTTLS, já preenchida. Os membros se conectam com uma senha específica de app da Apple.',
+          'zoho-mail':
+            'Estes são os servidores das contas dos EUA (.com). Para contas da UE, da Índia ou da China, altere o sufixo do host para .eu, .in ou .com.cn.',
+          fastmail:
+            'Os membros se conectam com uma senha de app criada para aplicativos de terceiros nas configurações do Fastmail.',
+          'tencent-exmail':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          'aliyun-qiye':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          'qq-mail':
+            'Os membros primeiro ativam o IMAP/SMTP no webmail e depois se conectam com um código de autorização ou uma senha específica do cliente.',
+          custom:
+            'Informe os endereços, as portas e a criptografia fornecidos pelo seu serviço de e-mail.',
+        },
         typeFixed: 'O tipo não pode ser alterado depois de adicionado.',
         advanced: 'Avançado',
         port: 'Porta',

@@ -1299,3 +1299,174 @@ it('gives a replaced configuration of the same length fresh conditions, and keep
   const again = within(list).getByRole('listitem');
   expect(again).not.toBe(replaced);
 });
+
+it('groups the menu, offers each choice of a type once, and asks whom to preview a relative condition for', async () => {
+  const user = userEvent.setup();
+  let refuse = false;
+  const calls = api((call) => {
+    if (refuse)
+      return Response.json(
+        { error: { code: 403, status: 'PERMISSION_DENIED', message: 'No' } },
+        { status: 403 },
+      );
+    const { subjectId } = call.json as { subjectId?: string };
+    return {
+      data: {
+        userIds: ['u7'],
+        total: 1,
+        users: [people[7]],
+        subject: people.find((person) => person.id === subjectId),
+        traces: [
+          {
+            condition: 0,
+            steps: [
+              { label: { text: 'Sales' }, note: { text: 'no leader' } },
+              { label: { text: 'Head office' } },
+            ],
+            total: 1,
+            users: [people[7]],
+          },
+        ],
+      },
+    };
+  });
+  const changes = vi.fn();
+  type Params = { readonly from?: 'subject' };
+  function Host({
+    fixedOnly = false,
+    initial = [],
+  }: {
+    readonly fixedOnly?: boolean;
+    readonly initial?: UserScopeCondition[];
+  }): ReactElement {
+    const [value, setValue] = useState<UserScopeCondition[]>(initial);
+    return (
+      <UserScopePicker
+        previewSubjectLabel='Started by'
+        scene={{
+          subject: true,
+          subjectLabel: 'the applicant',
+          variables: true,
+          fields: [],
+          groups: [
+            ...(fixedOnly
+              ? []
+              : [
+                  { key: 'subject' as const, title: 'About the applicant' },
+                  { key: 'variables' as const, title: 'From the form' },
+                ]),
+            { key: 'fixed', title: 'Fixed people' },
+          ],
+        }}
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          changes(next);
+        }}
+      />
+    );
+  }
+  const { rerender } = await renderWithApp(<Host />, {
+    namespace,
+    namespaces,
+    fetch: answerApi(calls),
+    services(app) {
+      new UsersClientServiceProvider(app).register();
+      const registry = app.container.resolve(userScopeTypesToken);
+      registry.add<Params>({
+        key: 'leaders',
+        title: 'Leaders',
+        needs: (params) => (params.from ? { subject: true } : {}),
+        defaultParams: () => ({}),
+        choices: [
+          {
+            key: 'own',
+            title: 'Leaders relative to someone',
+            requires: { subject: true },
+            defaultParams: () => ({ from: 'subject' }),
+            matches: (params) => params.from === 'subject',
+          },
+          {
+            key: 'fixed',
+            title: 'Leaders of chosen ones',
+            defaultParams: () => ({}),
+            matches: (params) => !params.from,
+          },
+        ],
+        Editor: ({ scene }) => <span>Relative to {scene.subjectLabel}</span>,
+      });
+      registry.add({
+        key: 'old',
+        title: 'Old leaders',
+        retired: true,
+        defaultParams: () => ({}),
+        Editor: () => <span>Still here</span>,
+      });
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Add people' }));
+  // A group nothing belongs to is left out, and so is the retired type.
+  expect(
+    (await screen.findAllByRole('group')).map((group) => [
+      group.firstChild?.textContent,
+      ...within(group)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ]),
+  ).toEqual([
+    ['About the applicant', 'Leaders relative to someone'],
+    [
+      'Fixed people',
+      'Specific users',
+      'Users with a role',
+      'Leaders of chosen ones',
+    ],
+  ]);
+  await user.click(
+    screen.getByRole('menuitem', { name: 'Leaders relative to someone' }),
+  );
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'leaders', params: { from: 'subject' } },
+  ]);
+  expect(screen.getByText('Relative to the applicant')).toBeVisible();
+
+  const resolved = () =>
+    calls.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'users/scopes/resolve');
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(resolved()).toEqual([]);
+  const field = screen.getByRole('combobox', { name: 'Started by' });
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: /Person 03/ }));
+  const result = await screen.findByRole('region', { name: 'Preview result' });
+  expect(resolved()[0]?.json).toMatchObject({ subjectId: 'u3' });
+  expect(within(result).getAllByText('→')[0]?.parentElement).toHaveTextContent(
+    'Person 03 → Sales (no leader) → Head office → Person 07',
+  );
+
+  // Previewing for someone else takes the right to edit them, which the message says.
+  refuse = true;
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(
+    await screen.findByText(enUS.userScopes.errors.previewForForbidden),
+  ).toBeVisible();
+
+  // A scene without the group no longer offers it, while a saved condition stays editable.
+  rerender(
+    <Host
+      key='fixed'
+      fixedOnly
+      initial={[
+        { type: 'leaders', params: { from: 'subject' } },
+        { type: 'old', params: {} },
+      ]}
+    />,
+  );
+  expect(await screen.findByText('Relative to the applicant')).toBeVisible();
+  expect(screen.getByText('Still here')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Add people' }));
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual(['Specific users', 'Users with a role', 'Leaders of chosen ones']);
+});

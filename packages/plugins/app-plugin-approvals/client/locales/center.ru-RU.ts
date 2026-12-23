@@ -182,6 +182,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     unread: 'отмечено как непрочитанное',
     branch: 'переход в ветку',
     emptyBranch: 'пустая ветка пропущена',
+    resolve: 'исполнители определены',
   },
   steps: {
     label: 'Ход согласования',

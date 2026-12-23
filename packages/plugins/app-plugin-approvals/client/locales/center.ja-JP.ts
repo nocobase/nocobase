@@ -174,6 +174,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     unread: '未読に設定',
     branch: '分岐へ進む',
     emptyBranch: '空の分岐をスキップ',
+    resolve: '担当者を決定',
   },
   steps: {
     label: '進捗',

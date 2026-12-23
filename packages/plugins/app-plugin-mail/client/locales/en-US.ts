@@ -452,6 +452,13 @@ const ownEnUS = {
         'Ask an administrator to configure this mail provider first',
       emailAddress: 'Email address',
       username: 'Username (optional)',
+      passwordHints: {
+        appPassword: 'Enter an app password, not your account password.',
+        authorizationCode:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+        generic:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      },
       usernameDescription:
         'Usually your email address. Leave blank to use the email address you entered.',
       password: 'Password',

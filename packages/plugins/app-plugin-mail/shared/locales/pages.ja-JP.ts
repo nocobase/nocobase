@@ -187,6 +187,18 @@ const pagesJaJP: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo メール',
+        'icloud-mail': 'iCloud メール',
+        'zoho-mail': 'Zoho メール',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent 企業メール',
+        'aliyun-qiye': 'Alibaba 企業メール',
+        'qq-mail': 'QQ メール',
+      },
+      outlookNote:
+        'Outlook.com / Hotmail はパスワードによる基本認証を廃止しました。接続するには、種類を「Microsoft 365（OAuth）」に切り替えてください。',
       alerts: {
         reauthorization_one:
           'アカウント{{count}}件で再認証が必要です。メンバーが再接続するまで、メールの同期と送信はできません。',
@@ -460,6 +472,28 @@ const pagesJaJP: MailPagesResource = {
         keepSecret: '変更なし',
         conflict:
           'ほかのユーザーが先に設定を変更したため、最新の設定を読み込み直しました。もう一度保存すると、変更内容が反映されます。',
+        preset: 'プリセット',
+        presetCustom: 'カスタム',
+        presetHints: {
+          'gmail-imap':
+            'メンバーは2段階認証を有効にし、アプリパスワードで接続します。チームや Google Workspace では種類に「Gmail（OAuth）」を選ぶことをおすすめします。',
+          'yahoo-mail':
+            'メンバーは Yahoo アカウントのセキュリティ設定で生成したアプリパスワードで接続します。',
+          'icloud-mail':
+            'SMTP はポート 587 の STARTTLS のみ対応しています（入力済み）。メンバーは Apple のアプリ用パスワードで接続します。',
+          'zoho-mail':
+            '米国（.com）のサーバーを入力しています。EU、インド、中国のアカウントでは、ホスト名の末尾を .eu、.in、.com.cn に変更してください。',
+          fastmail:
+            'メンバーは Fastmail の設定で作成したサードパーティ製アプリ用のパスワードで接続します。',
+          'tencent-exmail':
+            'メンバーは Web メールで IMAP/SMTP を有効にしてから、認証コードまたはクライアント専用パスワードで接続します。',
+          'aliyun-qiye':
+            'メンバーは Web メールで IMAP/SMTP を有効にしてから、認証コードまたはクライアント専用パスワードで接続します。',
+          'qq-mail':
+            'メンバーは Web メールで IMAP/SMTP を有効にしてから、認証コードまたはクライアント専用パスワードで接続します。',
+          custom:
+            'メールサービスが案内しているサーバーアドレス、ポート、暗号化方式を入力してください。',
+        },
         typeFixed: '追加した後は種類を変更できません。',
         advanced: '詳細設定',
         port: 'ポート',

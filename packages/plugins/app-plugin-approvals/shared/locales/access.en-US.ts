@@ -35,6 +35,8 @@ const accessEnUS = {
           manage: {
             title: 'Manage approvals',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Hand over approval tasks' },
         },
       },
     },

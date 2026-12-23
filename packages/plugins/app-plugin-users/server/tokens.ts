@@ -15,9 +15,13 @@ import type { UserScopeService } from './user-scopes/service.js';
 export type {
   UserScopeCapabilities,
   UserScopeNeeds,
+  UserScopeText,
+  UserScopeTraceStep,
 } from '../shared/user-scope.js';
 export type {
+  ExplainedUserScope,
   UserScopeCondition,
+  UserScopeResolution,
   UserScopeResolveContext,
   UserScopeResolveOptions,
   UserScopeService,

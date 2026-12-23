@@ -16,6 +16,11 @@ const adminJaJP: LocaleResource<typeof admin> = {
     enabled: '有効',
     disabled: '無効',
   },
+  home: {
+    denied: '表示できる内容がありません',
+    deniedHint:
+      '「承認フローを表示」または「すべての申請を表示」の権限を管理者に依頼してください。',
+  },
   list: {
     open: '開く',
     denied: '承認フローを表示する権限がありません',

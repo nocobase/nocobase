@@ -134,6 +134,22 @@ async function open(
     {
       route: start ? '/go' : route,
       namespace: PACKAGE_NAME,
+      // The texts the Users plugin's trace takes from its own namespace.
+      namespaces: {
+        '@nocobase/app-plugin-users': {
+          'en-US': async () => ({
+            default: {
+              userScopes: {
+                trace: {
+                  separator: ', ',
+                  noted: '{{step}} ({{note}})',
+                  nobody: 'nobody',
+                },
+              },
+            },
+          }),
+        },
+      },
       plugins: [approvalFlows()],
       fetch: answerApi(handler),
       services: (app) => {
@@ -1701,6 +1717,26 @@ describe("a document's page", () => {
       if (call.path.endsWith('/events'))
         return {
           data: [
+            {
+              ...event('1', 'resolve', '2026-11-28T01:00:00.000Z'),
+              nodeName: 'Lead',
+              actor: null,
+              data: {
+                traces: [
+                  {
+                    condition: 0,
+                    steps: [
+                      { label: { text: 'Sales' }, note: { text: 'vacant' } },
+                      { label: { text: 'Head office' } },
+                    ],
+                    users: [{ id: '9', name: 'Wang Qiang' }],
+                    total: 1,
+                  },
+                ],
+              },
+            },
+            // Without a trace, as events of earlier versions are, there is nothing to say.
+            event('4', 'resolve', '2026-11-28T01:10:00.000Z'),
             // Written a moment after the first tasks, but still the first line.
             event('2', 'submit', '2026-11-28T01:00:00.100Z'),
             event('3', 'comment', '2026-11-28T03:00:00.000Z'),
@@ -1722,8 +1758,12 @@ describe("a document's page", () => {
         line.getAttribute('data-task') ??
         `${line.getAttribute('data-node')}:${line.getAttribute('data-node-status')}`,
     );
+    expect(
+      document_().querySelector('[data-event="resolve"]'),
+    ).toHaveTextContent('Alice → Sales (vacant) → Head office → Wang Qiang');
     expect(lines).toEqual([
       'submit',
+      'resolve',
       '400',
       'comment',
       'manager:active',

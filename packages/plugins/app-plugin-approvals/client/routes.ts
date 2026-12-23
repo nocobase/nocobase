@@ -1,6 +1,7 @@
 import {
   defineAppRoutes,
   defineSystemSettingsRoutes,
+  pageAccess,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
@@ -14,7 +15,10 @@ import {
   Stamp,
 } from 'lucide-react';
 
-import { businessResource } from '../shared/access.js';
+import {
+  businessResource,
+  SETTINGS_APPROVALS_PAGE_ID,
+} from '../shared/access.js';
 import {
   useApprovalTodoBadge,
   useCcUnreadBadge,
@@ -132,7 +136,7 @@ export const adminRoutes: AppClientRouteContribution =
       path: '/approvals',
       parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       auth: 'required',
-      authz: [view('approvalFlows.documents'), view('approvalFlows.flows')],
+      authz: pageAccess(SETTINGS_APPROVALS_PAGE_ID),
       navigation: {
         title: 'nav.admin',
         description: 'nav.adminDescription',

@@ -176,6 +176,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     unread: 'marcou como não lida',
     branch: 'entrou em um ramo',
     emptyBranch: 'pulou um ramo vazio',
+    resolve: 'responsáveis definidos',
   },
   steps: {
     label: 'Progresso',

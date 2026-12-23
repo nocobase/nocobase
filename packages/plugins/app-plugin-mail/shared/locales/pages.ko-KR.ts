@@ -187,6 +187,18 @@ const pagesKoKR: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo 메일',
+        'icloud-mail': 'iCloud 메일',
+        'zoho-mail': 'Zoho 메일',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent 기업 메일',
+        'aliyun-qiye': 'Alibaba 기업 메일',
+        'qq-mail': 'QQ 메일',
+      },
+      outlookNote:
+        'Outlook.com과 Hotmail은 더 이상 IMAP/SMTP에서 비밀번호를 지원하지 않습니다. 연결하려면 유형을 “Microsoft 365(OAuth)”로 선택하세요.',
       alerts: {
         reauthorization_one:
           '계정 {{count}}개를 재인증해야 합니다. 구성원이 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다.',
@@ -460,6 +472,28 @@ const pagesKoKR: MailPagesResource = {
         keepSecret: '변경 없음',
         conflict:
           '다른 사용자가 먼저 설정을 변경하여 최신 설정을 다시 불러왔습니다. 한 번 더 저장하면 변경 사항이 적용됩니다.',
+        preset: '프리셋',
+        presetCustom: '직접 설정',
+        presetHints: {
+          'gmail-imap':
+            '구성원은 2단계 인증을 켜고 앱 비밀번호로 연결합니다. 팀이나 Google Workspace에서는 “Gmail(OAuth)” 유형을 권장합니다.',
+          'yahoo-mail':
+            '구성원은 Yahoo 계정 보안 설정에서 만든 앱 비밀번호로 연결합니다.',
+          'icloud-mail':
+            'SMTP는 587 포트의 STARTTLS만 지원하며 이미 입력되어 있습니다. 구성원은 Apple 앱 암호로 연결합니다.',
+          'zoho-mail':
+            '미국(.com) 계정용 서버입니다. EU, 인도, 중국 계정은 호스트 주소의 끝부분을 .eu, .in, .com.cn으로 변경하세요.',
+          fastmail:
+            '구성원은 Fastmail 설정에서 타사 앱용으로 만든 앱 비밀번호로 연결합니다.',
+          'tencent-exmail':
+            '구성원은 먼저 웹메일에서 IMAP/SMTP를 켠 다음, 인증 코드 또는 클라이언트 전용 비밀번호로 연결합니다.',
+          'aliyun-qiye':
+            '구성원은 먼저 웹메일에서 IMAP/SMTP를 켠 다음, 인증 코드 또는 클라이언트 전용 비밀번호로 연결합니다.',
+          'qq-mail':
+            '구성원은 먼저 웹메일에서 IMAP/SMTP를 켠 다음, 인증 코드 또는 클라이언트 전용 비밀번호로 연결합니다.',
+          custom:
+            '메일 서비스에서 안내하는 서버 주소, 포트, 암호화 방식을 입력하세요.',
+        },
         typeFixed: '추가한 다음에는 유형을 변경할 수 없습니다.',
         advanced: '고급',
         port: '포트',

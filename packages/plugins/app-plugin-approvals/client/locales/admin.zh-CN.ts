@@ -14,6 +14,10 @@ const adminZhCN: typeof admin = {
     enabled: '已启用',
     disabled: '已停用',
   },
+  home: {
+    denied: '没有可查看的内容',
+    deniedHint: '请联系管理员授予「查看审批流程」或「查看全部审批」权限。',
+  },
   list: {
     open: '查看',
     denied: '没有查看审批流程的权限',

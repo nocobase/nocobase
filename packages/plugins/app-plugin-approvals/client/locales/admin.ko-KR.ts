@@ -16,6 +16,11 @@ const adminKoKR: LocaleResource<typeof admin> = {
     enabled: '활성',
     disabled: '비활성',
   },
+  home: {
+    denied: '아직 여기에서 볼 수 있는 항목이 없습니다',
+    deniedHint:
+      '관리자에게 “결재 프로세스 보기” 또는 “모든 결재 문서 보기” 권한을 요청하세요.',
+  },
   list: {
     open: '열기',
     denied: '결재 프로세스를 볼 권한이 없습니다',

@@ -16,6 +16,11 @@ const adminPtBR: LocaleResource<typeof admin> = {
     enabled: 'Ativado',
     disabled: 'Desativado',
   },
+  home: {
+    denied: 'Você ainda não pode ver nada aqui',
+    deniedHint:
+      'Peça a um administrador a permissão “Ver fluxos de aprovação” ou “Ver todas as solicitações”.',
+  },
   list: {
     open: 'Abrir',
     denied: 'Você não pode ver os fluxos de aprovação',

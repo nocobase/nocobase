@@ -6,6 +6,12 @@ export {
   resolveMailConfig,
 } from './config.js';
 export type { MailConfig } from './config.js';
+export { MAIL_PROVIDER_PRESETS } from '../shared/provider-presets.js';
+export type {
+  MailProviderPreset,
+  MailProviderPresetKey,
+  MailProviderPresetServer,
+} from '../shared/provider-presets.js';
 export {
   mailCredentialVaultToken,
   mailProviderRegistryToken,
