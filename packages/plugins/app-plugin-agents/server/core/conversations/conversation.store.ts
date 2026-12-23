@@ -24,7 +24,7 @@ import {
   attachmentView,
   storedAttachments,
   type StoredAttachment,
-} from './attachments.js';
+} from './stored-attachments.js';
 
 export interface ConversationRecord {
   readonly projectId?: string | null;
