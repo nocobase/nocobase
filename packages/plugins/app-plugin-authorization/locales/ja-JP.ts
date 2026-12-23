@@ -13,9 +13,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   sections: {
-    pages: 'ページ権限',
+    pages: 'ページアクセス',
     page: 'ページ',
-    business: '営業許可',
+    business: '業務操作',
     administration: '管理',
     other: 'その他',
   },
@@ -28,10 +28,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       delete: '削除',
       assign: 'メンバーを割り当て',
     },
-    defaultAndSharing: 'デフォルトのデータスコープを使用する',
+    defaultAndSharing: '既定のデータスコープを使用',
     actions: {
       assign: '割り当ての管理',
-      configure: '設定する',
+      configure: '設定',
       read: '読み取り',
       create: '作成',
       update: '更新',
@@ -42,7 +42,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       authorization: '認可',
     },
     pages: {
-      all: '全ページ',
+      all: 'すべてのページ',
       allDescription:
         '後で追加されたページも含め、すべてのページへのアクセスを許可します。',
     },
@@ -57,9 +57,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       user: 'ユーザー',
     },
     recordAccessPolicies: {
-      allRecords: '全記録',
-      recordsIOwn: '私が所有するレコード',
-      recordsICreated: '私が作った記録',
+      allRecords: 'すべてのレコード',
+      recordsIOwn: '自分が所有するレコード',
+      recordsICreated: '自分が作成したレコード',
       customFilter: 'カスタムフィルター',
       customFilterHint: 'カスタムフィルター条件でレコードを選択します。',
     },
