@@ -46,6 +46,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     draft: 'Черновики',
   },
   list: {
+    toSubmit: 'Нужно отправить',
     toRevise: 'Нужно исправить',
     view: 'Открыть',
     unread: 'Не прочитано',
@@ -108,6 +109,9 @@ const centerRuRU: LocaleResource<typeof center> = {
     submitted: 'Заявка отправлена',
     draftSaved: 'Черновик сохранён',
     draftDeleted: 'Черновик удалён',
+    discard: 'Отменить',
+    discardTitle: 'Отменить эту заявку?',
+    discarded: 'Заявка отменена',
     required: 'Обязательное поле',
     invalid: 'Недопустимое значение',
     noFields: 'Здесь ничего заполнять не нужно.',

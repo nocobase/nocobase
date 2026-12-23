@@ -7,15 +7,22 @@ export type FormErrors = Readonly<Record<string, string>>;
 export const isEditable = (field: ApprovalFieldView): boolean =>
   field.permission === 'edit' || field.permission === 'req';
 
-/** The values of the fields this form may write: what a submit sends. */
+/**
+ * The values of the fields this form may write: what a submit sends. A `draft` leaves out an emptied field that cannot
+ * hold null; a submission still sends it, so the server names the field.
+ */
 export function writableValues(
   fields: readonly ApprovalFieldView[],
   values: FormValues,
+  draft = false,
 ): FormValues {
   const result: FormValues = {};
-  for (const field of fields)
-    if (isEditable(field) && values[field.name] !== undefined)
-      result[field.name] = values[field.name];
+  for (const field of fields) {
+    const value = values[field.name];
+    if (!isEditable(field) || value === undefined) continue;
+    if (draft && value === null && field.nullable === false) continue;
+    result[field.name] = value;
+  }
   return result;
 }
 

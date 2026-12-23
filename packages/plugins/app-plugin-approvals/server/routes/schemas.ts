@@ -508,6 +508,10 @@ export const FieldViewSchema: z.ZodType<ApprovalFieldView> = z
       .meta({ description: 'The input type derived from the form fields.' }),
     relation: FieldRelationViewSchema.optional(),
     permission: z.enum(['read', 'edit', 'req']),
+    nullable: z.literal(false).optional().meta({
+      description:
+        'Present when the field cannot hold null. A draft leaves it out while it is empty.',
+    }),
     widget: z.enum(FIELD_WIDGETS).optional(),
     decimals: z.number().int().optional(),
     currency: z.string().optional(),
@@ -1105,6 +1109,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       reviewRequired: z.boolean().optional().meta({
         description:
           'Review the current document when a legacy resubmission has no content digest.',
+      }),
+      pluginDraft: z.boolean().optional().meta({
+        description:
+          'A draft an extension started for its applicant to submit or discard.',
       }),
       writeBackResults: z
         .array(

@@ -46,6 +46,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     draft: '임시 저장',
   },
   list: {
+    toSubmit: '제출 대기',
     toRevise: '수정 대기',
     view: '보기',
     unread: '읽지 않음',
@@ -106,6 +107,9 @@ const centerKoKR: LocaleResource<typeof center> = {
     submitted: '제출했습니다',
     draftSaved: '임시 저장했습니다',
     draftDeleted: '임시 저장 문서를 삭제했습니다',
+    discard: '폐기',
+    discardTitle: '이 요청을 폐기할까요?',
+    discarded: '요청을 폐기했습니다',
     required: '필수 입력 항목입니다',
     invalid: '입력한 값이 올바르지 않습니다',
     noFields: '입력할 내용이 없습니다.',

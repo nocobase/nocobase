@@ -47,6 +47,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     draft: 'Entwürfe',
   },
   list: {
+    toSubmit: 'Einzureichen',
     toRevise: 'Zu überarbeiten',
     view: 'Ansehen',
     unread: 'Ungelesen',
@@ -108,6 +109,9 @@ const centerDeDE: LocaleResource<typeof center> = {
     submitted: 'Eingereicht',
     draftSaved: 'Entwurf gespeichert',
     draftDeleted: 'Entwurf gelöscht',
+    discard: 'Verwerfen',
+    discardTitle: 'Diesen Antrag verwerfen?',
+    discarded: 'Antrag verworfen',
     required: 'Dieses Feld ist erforderlich',
     invalid: 'Dieser Wert ist ungültig',
     noFields: 'Hier ist nichts auszufüllen.',

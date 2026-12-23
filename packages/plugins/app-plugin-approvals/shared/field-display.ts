@@ -342,6 +342,7 @@ export function fieldViews(
       ...(field?.columns
         ? { columns: presentColumns(field.columns, name) }
         : {}),
+      ...(field?.required ? { nullable: false as const } : {}),
       ...(field?.relation ? { relation: field.relation } : {}),
       ...(field?.grouping === undefined ? {} : { grouping: field.grouping }),
       ...(field?.readComponent ? { readComponent: field.readComponent } : {}),

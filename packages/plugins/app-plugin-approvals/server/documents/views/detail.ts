@@ -235,6 +235,9 @@ export async function documentDetail(
           ),
         }
       : {}),
+    ...(status === 'draft' && document.ext?.pluginStart
+      ? { pluginDraft: true }
+      : {}),
     approvalKey: document.approvalKey,
     name: model ? modelText(model, model.approval.name, viewer.locale) : '',
     icon: model?.approval.icon ?? 'file-check',

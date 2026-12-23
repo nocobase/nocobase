@@ -90,6 +90,26 @@ function: Community approval plugin steps
     "title": "A plugin submits a disabled approval for an applicant outside the starter list",
     "expected": "The applicant sees the request in Started by me and cannot start another one from the approval center.",
     "permission": true
+  },
+  {
+    "key": "approvals.plugin-to-submit",
+    "title": "An applicant opens Waiting for me with a draft a plugin started and a returned request",
+    "expected": "The draft appears under To submit and the returned request under To revise, each with its own status."
+  },
+  {
+    "key": "approvals.plugin-discard",
+    "title": "An applicant discards a draft a plugin started",
+    "expected": "The confirmation is titled Discard this request, includes the consequence the plugin explains, and the draft leaves the list after confirming."
+  },
+  {
+    "key": "approvals.draft-cleared-value",
+    "title": "An applicant clears a number that cannot be empty and saves the draft",
+    "expected": "The draft is saved without an error. Submitting it still points out the missing value."
+  },
+  {
+    "key": "approvals.plugin-activity",
+    "title": "An applicant follows a waiting plugin step in Activity",
+    "expected": "The step shows the live details the plugin provides in one row, not once for its start and again for its waiting state."
   }
 ]
 ```

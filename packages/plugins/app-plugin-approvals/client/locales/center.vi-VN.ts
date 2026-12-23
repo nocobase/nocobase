@@ -45,6 +45,7 @@ const centerViVN: LocaleResource<typeof center> = {
     draft: 'Bản nháp',
   },
   list: {
+    toSubmit: 'Cần gửi',
     toRevise: 'Cần chỉnh sửa',
     view: 'Xem',
     unread: 'Chưa đọc',
@@ -104,6 +105,9 @@ const centerViVN: LocaleResource<typeof center> = {
     submitted: 'Đã gửi',
     draftSaved: 'Đã lưu bản nháp',
     draftDeleted: 'Đã xóa bản nháp',
+    discard: 'Hủy bỏ',
+    discardTitle: 'Hủy bỏ yêu cầu này?',
+    discarded: 'Đã hủy bỏ yêu cầu',
     required: 'Trường này là bắt buộc',
     invalid: 'Giá trị này không hợp lệ',
     noFields: 'Không có gì cần điền ở đây.',

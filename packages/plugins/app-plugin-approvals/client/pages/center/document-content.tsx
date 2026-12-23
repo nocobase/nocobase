@@ -1372,6 +1372,7 @@ function DocumentView({
       ) : null}
       <ActionDialog
         operation={operation}
+        document={document}
         contexts={liveContexts}
         onClose={() => setOperation(null)}
         onConfirm={async (input) => {

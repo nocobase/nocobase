@@ -46,6 +46,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     draft: 'Rascunhos',
   },
   list: {
+    toSubmit: 'Para enviar',
     toRevise: 'Para ajustar',
     view: 'Ver',
     unread: 'Não lida',
@@ -106,6 +107,9 @@ const centerPtBR: LocaleResource<typeof center> = {
     submitted: 'Solicitação enviada',
     draftSaved: 'Rascunho salvo',
     draftDeleted: 'Rascunho excluído',
+    discard: 'Descartar',
+    discardTitle: 'Descartar esta solicitação?',
+    discarded: 'Solicitação descartada',
     required: 'Este campo é obrigatório',
     invalid: 'Este valor não é válido',
     noFields: 'Não há nada para preencher aqui.',

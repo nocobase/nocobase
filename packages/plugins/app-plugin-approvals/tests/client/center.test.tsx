@@ -25,6 +25,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { Link } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,7 @@ import {
   ApprovalTaskBoxView,
   registerApprovalActionButton,
   useApprovalSlots,
+  type ApprovalClientSlots,
   type ApprovalTaskBoxViewProps,
   type DocumentDetailActionProps,
 } from '../../client/index.js';
@@ -169,13 +171,35 @@ function renderSignedIn(
   );
 }
 
+/** The pages with what an extension contributes. */
+function WithSlots({
+  slots,
+  children,
+}: {
+  slots: Partial<ApprovalClientSlots>;
+  children: ReactElement;
+}): ReactElement {
+  return (
+    <ApprovalSlotContext.Provider value={{ ...useApprovalSlots(), ...slots }}>
+      {children}
+    </ApprovalSlotContext.Provider>
+  );
+}
+
 async function open(
   route: string,
   handler: (call: ApiCall) => unknown,
   onQueryClient?: (client: QueryClient) => void,
   start?: { readonly to: string; readonly state: unknown },
+  slots?: Partial<ApprovalClientSlots>,
 ) {
-  const pages = <Pages onQueryClient={onQueryClient} start={start} />;
+  const pages = slots ? (
+    <WithSlots slots={slots}>
+      <Pages onQueryClient={onQueryClient} start={start} />
+    </WithSlots>
+  ) : (
+    <Pages onQueryClient={onQueryClient} start={start} />
+  );
   return renderSignedIn(
     start ? (
       <PageBreadcrumbProvider>
@@ -618,6 +642,39 @@ describe('the todo center', () => {
         `approvalFlows/documents/${task().id}`,
       ),
     );
+  });
+
+  it('lists drafts a plugin started apart from returned documents, with the badges of extensions', async () => {
+    await open(
+      '/approvals/pending',
+      (call) => {
+        if (call.path === 'approvalFlows/documents')
+          return {
+            data: [
+              summary({ id: '8', title: 'Returned trip', status: 'returned' }),
+              summary({ id: '9', title: 'Requested seal', status: 'draft' }),
+            ],
+            meta: { page: 1, pageSize: 20, total: 2 },
+          };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      },
+      undefined,
+      undefined,
+      {
+        documentBadges: [
+          (item) =>
+            item.status === 'draft' ? <span>From an order</span> : null,
+        ],
+      },
+    );
+    const drafts = await screen.findByRole('region', { name: 'To submit' });
+    expect(within(drafts).getByText('Requested seal')).toBeInTheDocument();
+    expect(within(drafts).getByText('From an order')).toBeInTheDocument();
+    const returned = screen.getByRole('region', { name: 'To revise' });
+    expect(within(returned).getByText('Returned trip')).toBeInTheDocument();
+    expect(within(returned).queryByText('From an order')).toBeNull();
   });
 
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
@@ -1291,6 +1348,57 @@ describe('starting an approval', () => {
     );
   });
 
+  it('leaves a cleared field that cannot hold null out of a draft but not out of a submission', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/7', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            fields: ['days', 'nights'].map((name) => ({
+              name,
+              title: name,
+              interface: 'integer',
+              widget: 'number',
+              permission: 'edit',
+              ...(name === 'days' ? { nullable: false } : {}),
+            })),
+          },
+        };
+      if (call.method === 'PATCH') return error(500, 'UNKNOWN');
+      if (call.path.endsWith('/documents/7'))
+        return {
+          data: document({
+            status: 'draft',
+            run: null,
+            actions: { ...document().actions, edit: true, submit: true },
+            values: { days: 3, nights: 2 },
+          }),
+        };
+      if (call.path.endsWith('/submit')) return error(400, 'FIELD_REQUIRED');
+      return { data: [] };
+    });
+    for (const name of ['days', 'nights'])
+      fireEvent.change(await screen.findByLabelText(new RegExp(name)), {
+        target: { value: '' },
+      });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path.endsWith('/submit'))?.json,
+      ).toMatchObject({ values: { days: null, nights: null } }),
+    );
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+        values: { nights: null },
+      }),
+    );
+  });
+
   it('ui.fields: refreshes translated field text without discarding typed values', async () => {
     const { app } = await open('/approvals/new/trip', (call) => {
       if (call.path === 'approvalFlows/trip/startForm')
@@ -1847,6 +1955,7 @@ describe("a document's page", () => {
   it('updates the extension picker when another task is selected', async () => {
     await renderWithApp(
       <ActionDialog
+        document={document()}
         operation={{
           kind: 'approve',
           people: 'one',
@@ -2510,4 +2619,140 @@ it('restarts polling for each new batch of pending hooks on the same document', 
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('plugin steps and drafts', () => {
+  const pages = (
+    slots: Partial<ApprovalClientSlots>,
+    answer: (call: ApiCall) => unknown,
+  ) => open('/approvals/7', answer, undefined, undefined, slots);
+
+  it('lets a plugin write the rows of its step and hide an event another row covers', async () => {
+    const base = document();
+    const event = (id: string, runSeq: number, outcome?: string) => ({
+      id,
+      runId: runSeq === base.run!.seq ? base.run!.id : 'earlier',
+      runSeq,
+      action: 'extension',
+      nodeKey: 'seal',
+      nodeName: 'Seal',
+      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      at: '2026-12-01T00:00:00Z',
+    });
+    const entries: string[] = [];
+    await pages(
+      {
+        nodeTypes: [
+          {
+            type: 'linked',
+            icon: Link,
+            name: 'Linked approval',
+            description: '',
+            defaultConfig: () => ({}),
+            summary: () => null,
+            Settings: () => null,
+            timelineRow: ({ event: shown, last, node }) => {
+              entries.push(
+                [shown?.id ?? 'waiting', last, node?.key ?? '-'].join(' '),
+              );
+              return shown && !last ? null : { sub: <i>Row {shown?.id}</i> };
+            },
+          },
+        ],
+      },
+      (call) => {
+        if (call.path.endsWith('/events'))
+          return {
+            data: [
+              event('1', base.run!.seq),
+              event('2', base.run!.seq, 'approved'),
+            ],
+            meta: {},
+          };
+        if (call.path.endsWith('/documents/7'))
+          return {
+            data: {
+              ...base,
+              run: {
+                ...base.run!,
+                nodes: [
+                  {
+                    key: 'seal',
+                    name: 'Seal',
+                    type: 'linked',
+                    status: 'done',
+                    tasks: [],
+                  },
+                  {
+                    key: 'pay',
+                    name: 'Pay',
+                    type: 'linked',
+                    status: 'active',
+                    tasks: [],
+                  },
+                ],
+              },
+            },
+          };
+        return error(404, 'NOT_FOUND');
+      },
+    );
+    expect(await screen.findByText('Row 2')).toBeInTheDocument();
+    expect(screen.queryByText('Row 1')).toBeNull();
+    expect(new Set(entries)).toEqual(
+      new Set(['1 false -', '2 true seal', 'waiting true pay']),
+    );
+  });
+
+  it("asks before discarding a plugin's draft, with what extensions say it causes", async () => {
+    const calls: ApiCall[] = [];
+    await pages(
+      {
+        confirmations: [
+          (operation, shown) => (
+            <p>
+              {operation.kind} stops the order of #{shown?.id}
+            </p>
+          ),
+        ],
+      },
+      (call) => {
+        calls.push(call);
+        if (call.path.endsWith('/startForm'))
+          return {
+            data: {
+              key: 'trip',
+              versionId: '1',
+              revision: 1,
+              viewerId: '3',
+              name: 'Business trip',
+              fields: [],
+              icon: 'plane',
+              draftAllowed: true,
+              ui: null,
+            },
+          };
+        if (call.method === 'DELETE')
+          return new Response(null, { status: 204 });
+        if (call.path.endsWith('/documents/7'))
+          return {
+            data: document({
+              status: 'draft',
+              run: null,
+              pluginDraft: true,
+              actions: { ...document().actions, edit: true, submit: true },
+            }),
+          };
+        return { data: [] };
+      },
+    );
+    expect(await screen.findByText('To submit')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('discardDraft stops the order of #7');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
+    );
+  });
 });

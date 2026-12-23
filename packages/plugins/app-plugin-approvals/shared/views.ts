@@ -52,6 +52,8 @@ export interface ApprovalFieldView
   /** The field's input type derived from the model, such as `string` or `number`. */
   readonly interface: string;
   readonly permission: VisibleAccess;
+  /** `false` when the field cannot hold null: a draft leaves it out while it is empty. */
+  readonly nullable?: false;
   /** The model’s display widget, explicit or inferred. */
   readonly widget?: FieldWidget;
   readonly defaultValue?: unknown;
@@ -220,6 +222,8 @@ export interface ApprovalDocumentActions extends ApprovalActionFields {
 
 export interface ApprovalDocument {
   readonly reviewRequired?: boolean | undefined;
+  /** A draft an extension started for its applicant, who submits or discards it. */
+  readonly pluginDraft?: boolean;
   /** The document's id: its page and every operation on it use it. */
   readonly id: string;
   readonly writeBackResults?: readonly import('./hooks.js').WriteBackResult[];

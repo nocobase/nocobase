@@ -233,7 +233,7 @@ Register `registry.beforeDeleteFlow.add(async (db, key) => { ... })` and throw t
 
 ### Client
 
-Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. Translate the strings in the contributing plugin.
+Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. `documentBadges` marks the viewer's own drafts and returned documents in Waiting for me. Drafts a plugin started are listed there under To submit and carry `pluginDraft` on the document page, where the applicant discards them. `confirmations` receives the operation and the document, with the operation `discardDraft` for such a draft. Translate the strings in the contributing plugin.
 
 ```tsx
 const verification: ApprovalClientNodeType = {
@@ -257,3 +257,5 @@ const verification: ApprovalClientNodeType = {
     String(node.pluginView ?? node.description ?? 'Vendor verification'),
 };
 ```
+
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. Return `null` to hide an event another row covers.

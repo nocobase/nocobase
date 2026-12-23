@@ -42,6 +42,7 @@ const messages = {
     draft: 'Drafts',
   },
   list: {
+    toSubmit: 'To submit',
     toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
@@ -97,6 +98,9 @@ const messages = {
     submitted: 'Submitted',
     draftSaved: 'Draft saved',
     draftDeleted: 'Draft deleted',
+    discard: 'Discard',
+    discardTitle: 'Discard this request?',
+    discarded: 'Request discarded',
     required: 'This field is required',
     invalid: 'This value is not valid',
     noFields: 'There is nothing to fill in here.',

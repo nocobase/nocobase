@@ -350,7 +350,9 @@ function rowOf(node: ExpressionNode): ConditionRow | undefined {
   if (
     node.left.kind !== 'field' ||
     node.left.scope === 'applicant' ||
-    (node.left.scope === 'steps' && node.left.name !== 'outcome')
+    (node.left.scope === 'steps' &&
+      node.left.name !== 'outcome' &&
+      !node.left.name.startsWith('values.'))
   )
     return undefined;
   const value = literalText(node.right);
@@ -358,7 +360,7 @@ function rowOf(node: ExpressionNode): ConditionRow | undefined {
   return {
     field:
       node.left.scope === 'steps'
-        ? `steps.${node.left.step}.outcome`
+        ? `steps.${node.left.step}.${node.left.name}`
         : node.left.name,
     op: node.op as ConditionOperator,
     value,
