@@ -66,6 +66,12 @@ function: Agent skills
     "title": "A member who only reads skills opens the new skill page",
     "expected": "Opening /settings/skills/new without permission to manage skills shows that creating a skill needs that permission and a link back to the skills list, with no editor; a member who manages skills sees the editor.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.agent-edit",
+    "title": "An agent updates a skill for the person it works for",
+    "expected": "The skill shows the agent's edit as its current version when both the agent and the person may edit that skill; an agent that was not given managing or editing skills is refused, even for a skill its person created.",
+    "permission": true
   }
 ]
 ```

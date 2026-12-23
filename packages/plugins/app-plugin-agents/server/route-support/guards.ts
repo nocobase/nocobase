@@ -2,6 +2,7 @@ import {
   MCP_USE_ACTION,
   type SettingsItem,
   type SettingsAction,
+  type Scope,
 } from '../../shared/access.js';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AdminAuditLogger } from './runner-admin.js';
@@ -115,17 +116,26 @@ export function agentsGuards(container: Container): {
               .scopeOf(authz.identity, key);
           return 'none';
         }
+        // The person's level bounds an agent, and so does the level the agent was given itself.
+        const givenAll = await credentialHolds('agents.workspace/edit.all');
+        if (
+          !givenAll &&
+          !(await credentialHolds('agents.workspace/edit.related'))
+        )
+          return 'none';
+        const related: Scope = { users: [auth.user.id] };
+        let scope: Scope = 'none';
         if (container.has(agentsAccessToken))
-          return container
+          scope = await container
             .resolve(agentsAccessToken)
             .scopeOf(authz.identity, key);
-        if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
-          return 'all';
-        return (await authz.can(
-          actionAccess('agents.workspace', 'edit.related'),
-        ))
-          ? { users: [auth.user.id] }
-          : 'none';
+        else if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
+          scope = 'all';
+        else if (
+          await authz.can(actionAccess('agents.workspace', 'edit.related'))
+        )
+          scope = related;
+        return scope === 'all' && !givenAll ? related : scope;
       },
     });
     await next();

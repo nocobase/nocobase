@@ -28,9 +28,9 @@ import {
   type CallerIdentity,
 } from '../server/core/callers/index.js';
 import { apiRoutes } from './helpers/api-routes.js';
-import { agentsToken } from '../server/tokens.js';
+import { agentsAccessToken, agentsToken } from '../server/tokens.js';
 import { createCliApp } from './cli-app.js';
-import { createHarness, type Harness } from './harness.js';
+import { createHarness, skillMd, type Harness } from './harness.js';
 
 const keyScope: KeyScope = {
   keyId: 'key-1',
@@ -283,6 +283,72 @@ describe('scoped API keys', () => {
       ).status,
     ).toBe(403);
   });
+});
+
+describe('an agent editing skills', () => {
+  // The person, alice, may do everything; only what the agent was given bounds it.
+  it.each([
+    [[], undefined, 403, 403],
+    [['agents.workspace/edit.related'], undefined, 200, 403],
+    [['agents.workspace/edit.all'], undefined, 200, 200],
+    [['agents.skills/manage'], undefined, 200, 200],
+    // The same when the application resolves the person's level.
+    [[], 'all', 403, 403],
+    [['agents.workspace/edit.related'], 'all', 200, 403],
+    [['agents.workspace/edit.all'], 'none', 403, 403],
+  ] as const)(
+    'given %j beside reading them, with the application answering %s, answers %i for its person’s skill and %i for another’s',
+    async (given, level, own, another) => {
+      h.services.gate.set({
+        allowed: () =>
+          Promise.resolve(new Set<string>(['agents.skills/read', ...given])),
+      });
+      if (level)
+        container.instance(agentsAccessToken, {
+          scopeOf: () => Promise.resolve(level),
+        });
+      const getSession = vi.mocked(authentication.getSession);
+      const session = await getSession(new Headers());
+      getSession.mockResolvedValue({
+        ...session!,
+        credential: {
+          type: 'run',
+          id: 'run-1',
+          userId: 'alice',
+          scheme: 'runToken',
+          data: {
+            run: { run: { id: 'run-1', actorUserId: 'alice' } },
+            agent: { name: 'Editor' },
+          },
+        },
+      });
+      for (const [creator, status] of [
+        ['alice', own],
+        ['bob', another],
+      ] as const) {
+        const skill = await h.services.skills.create(creator, {
+          content: skillMd(`review-${creator}`, 'How we review.'),
+        });
+        const send = (method: string, path: string, body: unknown) =>
+          router.request(`/api/agents/skills/${skill.id}${path}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        const saved = await send('PATCH', '', {
+          content: skillMd(`review-${creator}`, 'How we review code.'),
+          files: [],
+          expectedRevision: 1,
+        });
+        const restored = await send('POST', '/versions/1/restore', {
+          expectedRevision: 2,
+        });
+        expect([saved.status, restored.status]).toEqual(
+          status === 200 ? [200, 200] : [403, 403],
+        );
+      }
+    },
+  );
 });
 
 describe('the permission groups for scoped keys', () => {

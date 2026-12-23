@@ -558,7 +558,7 @@ describe('agents API document', () => {
     expect(
       cli('PATCH', '/api/agents/conversations/{conversationId}'),
     ).toMatchObject({ identities: ['person'], bodyFile: 'file' });
-    // Run-capable commands name an action; OnlineAgent-only owner operations stay person-only in the CLI.
+    // Run-capable commands name an action, or several of which one is enough; OnlineAgent-only owner operations stay person-only in the CLI.
     expect(
       operations().filter(
         (item) =>
@@ -566,7 +566,9 @@ describe('agents API document', () => {
           !(item as { 'x-cli'?: { identities?: string[] } })[
             'x-cli'
           ]?.identities?.every((kind) => kind === 'person') &&
-          !(item as { 'x-cli'?: { action?: string } })['x-cli']?.action,
+          !(item as { 'x-cli'?: { action?: string } })['x-cli']?.action &&
+          !(item as { 'x-cli'?: { requiresAny?: string[] } })['x-cli']
+            ?.requiresAny?.length,
       ),
     ).toEqual([]);
   });
