@@ -174,7 +174,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.header-actions-phone",
     "title": "A phone user opens the composed header buttons folded into More",
-    "expected": "On a 390px phone the composed header keeps one line with a gap between the page path and the buttons, the inbox and More buttons show as icons without a border until opened, with their count on the icon and clear of the next button even at 99+, the extra buttons move into More with only their badge counts added on the More button, which turns red while one of them shows a red count and goes back to the color of the remaining counts once that count reaches zero, the More popover shows only the buttons without any vertical lines, and no line is left dangling beside More or the account menu."
+    "expected": "On a 390px phone the composed header keeps one line with a gap between the page path and the buttons, the inbox and More buttons show as icons close together without a border until opened, with their count on the icon, fully visible and clear of the next icon even at 99+ and while More is open, the extra buttons move into More with only their badge counts added on the More button, which turns red while one of them shows a red count and goes back to the color of the remaining counts once that count reaches zero, the More popover shows only the buttons without any vertical lines, and no line is left dangling beside More or the account menu."
   },
   {
     "key": "application.user-menu-composition",
