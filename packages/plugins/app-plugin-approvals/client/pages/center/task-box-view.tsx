@@ -437,7 +437,7 @@ function BoxWorkspace({
           ? totals.count
           : undefined
         : tab.count?.(totals)));
-  const days = byDay(rows, box !== 'mine' && box !== 'done');
+  const days = byDay(rows, box === 'pending' || box === 'cc');
 
   return (
     <div className='flex h-full min-h-0 w-full flex-1'>
@@ -559,7 +559,7 @@ function BoxWorkspace({
               <Fragment key={day}>
                 {day === 'all' ? null : (
                   <h2 className='sticky top-0 z-20 flex gap-2 border-b bg-muted px-3.5 py-1.5 text-xs text-muted-foreground'>
-                    {tGlobal(`taskCenterUi.groups.${day}`)}
+                    {t(`taskCenterUi.groups.${day}`)}
                     <span className='tabular-nums'>{items.length}</span>
                   </h2>
                 )}

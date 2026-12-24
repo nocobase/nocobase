@@ -1366,6 +1366,12 @@ describe('the list beside its document', () => {
     const row = document_().querySelector<HTMLElement>('[data-row]')!;
     expect(within(row).getByText('To assign')).toBeVisible();
     expect(within(row).queryByText('In approval')).toBeNull();
+    // An extension's list runs on without day headings, as history does.
+    expect(
+      within(
+        row.closest<HTMLElement>('[data-slot="approval-list"]')!,
+      ).queryAllByRole('heading', { level: 2 }),
+    ).toHaveLength(0);
     fireEvent.click(screen.getByRole('tab', { name: /Overdue/ }));
     await waitFor(() =>
       expect(
