@@ -125,7 +125,7 @@ this.app.container.resolve(departmentClientExtensionsToken).moduleTabs.add({
 });
 ```
 
-The tab shows only in the entries it names and only to viewers who pass both checks. `access` hides the tab alone; protect the page with the route's `authz`.
+Give the route the same `navigation.order` as the tab: the Departments entry of System settings opens the module's first page by that order, so a route without one takes the place of Departments & members. The tab shows only in the entries it names and only to viewers who pass both checks. `access` hides the tab alone; protect the page with the route's `authz`.
 
 ### Keep drawers and dialogs to one region
 
