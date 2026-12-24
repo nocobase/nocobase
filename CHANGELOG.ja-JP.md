@@ -2,6 +2,18 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 新機能
+
+- **[アプリ作成]** `--template tenant` で企業版のテナントアプリを作成でき、`--template tenant+multi-portal` で複数のポータルも同時に有効にできます。 ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 不具合修正
+
+- **[インターフェース]**
+  - 独立サイドバー上部の戻るタイトルの文字サイズと余白を調整して省略表示を防ぎ、承認、システム設定、個人設定などのサイドバー領域を順に戻れるように改善し、ページ再読み込み後も戻り先を保持します。 ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - モデル価格の編集やランタイムの追加など、一部のダイアログ下部の操作ボタンが他のダイアログより低く表示される問題を修正しました。 ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
 ## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
 
 ### 🎉 新機能
