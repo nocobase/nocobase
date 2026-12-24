@@ -54,6 +54,7 @@ import { OFFERS_BATCH } from './batch-entry.js';
 import { BatchBar, BatchToolbar } from './batch.js';
 import { boxTabOf, boxTabs, groupsOf, totalsOf, type BoxTab } from './boxes.js';
 import { CenterRow } from './center-row.js';
+import { ListScrollArea } from './list-scroll-area.js';
 import { documentRow, taskRow, type CenterRowData } from './row-data.js';
 import { DocumentDetail } from './document-content.js';
 import { MINE_QUERY_KEY, TASKS_QUERY_KEY, useCopyFocus } from './shared.js';
@@ -531,13 +532,9 @@ function BoxWorkspace({
             onClear={() => setChecked(new Set())}
           />
         ) : null}
-        <div
-          ref={listRef}
-          className={cn(
-            'min-h-0 flex-1 overflow-y-auto',
-            list.refreshing && 'opacity-70',
-          )}
-          data-slot='approval-list'
+        <ListScrollArea
+          viewportRef={listRef}
+          className={cn(list.refreshing && 'opacity-70')}
         >
           {list.pending ? (
             <ListSkeleton />
@@ -607,7 +604,7 @@ function BoxWorkspace({
               </Button>
             </div>
           ) : null}
-        </div>
+        </ListScrollArea>
         {list.pages && list.pages.count > 1 ? (
           <div className='shrink-0 border-t px-3 py-2'>
             <TaskPagination

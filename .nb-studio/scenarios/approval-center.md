@@ -38,7 +38,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.document-keeps-list",
     "title": "A person reads approvals beside the list",
-    "expected": "On a wide window, choosing a row opens the approval beside the list, marks the row with a bar on its left edge and leaves the list's scroll position, search and tab unchanged. The address of the selected approval opens the same list and approval after a reload. A draft opened from Started by me shows its form in the same place. An approval opened from Approval management stays in System settings."
+    "expected": "On a wide window, choosing a row opens the approval beside the list, marks the row with a bar on its left edge and a background that reaches the list's right border, and leaves the list's scroll position, search and tab unchanged. The address of the selected approval opens the same list and approval after a reload. A long list's scrollbar appears over its right edge while the pointer is on the list or the list scrolls, can be dragged, and takes no width from the rows. A draft opened from Started by me shows its form in the same place. An approval opened from Approval management stays in System settings."
   },
   {
     "key": "approvals.list-return",
