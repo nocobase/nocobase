@@ -20,6 +20,7 @@ const frFR: ApprovalFlowsResource = {
     pending: 'En attente de première activation',
     unpublished: 'V{{no}} non publiée',
   },
+  fileUsage: 'Pièces jointes des approbations',
   nav: {
     center: 'Approbations',
     groupApprovals: 'Approbations',

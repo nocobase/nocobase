@@ -143,7 +143,7 @@ export function formatMegabytes(value: number, locale: string): string {
 
 function formatUnit(
   value: number,
-  unit: (typeof BYTE_UNITS)[number],
+  unit: (typeof BYTE_UNITS)[number] | 'millisecond' | 'second',
   digits: number,
   locale: string,
 ): string {
@@ -159,6 +159,13 @@ function formatUnit(
   } catch {
     return new Intl.NumberFormat('en-US', options).format(value);
   }
+}
+
+/** `45 ms`, or `1.2 sec` from a second up, in the reader's locale. */
+export function formatDuration(ms: number, locale: string): string {
+  return ms < 1000
+    ? formatUnit(ms, 'millisecond', 0, locale)
+    : formatUnit(ms / 1000, 'second', 1, locale);
 }
 
 /** `a, b, and c`, joined as the reader's locale joins a list. */

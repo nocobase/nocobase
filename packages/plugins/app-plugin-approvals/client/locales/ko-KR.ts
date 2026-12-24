@@ -20,6 +20,7 @@ const koKR: ApprovalFlowsResource = {
     pending: '활성화 이력 없음',
     unpublished: 'V{{no}} 게시 안 됨',
   },
+  fileUsage: '결재 첨부 파일',
   nav: {
     center: '결재',
     groupApprovals: '결재',

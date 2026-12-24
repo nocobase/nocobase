@@ -64,9 +64,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       disk: 'Armazenado em',
       download: 'Download',
       files: 'Arquivos',
-      setting: 'Configuração',
-      value: 'Valor atual',
-      source: 'Origem',
       actions: 'Ações',
     },
     default: 'Padrão',
@@ -133,7 +130,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     defaultSubtitle: 'Novos envios são armazenados aqui por padrão.',
     notDefaultSubtitle: 'Usado apenas pelos recursos que o indicam.',
     notFound: 'O disco {{disk}} não está configurado.',
+    configuration: 'Configuração básica',
+    rowActions: 'Ações de {{disk}}',
+    viewDetails: 'Ver configuração e diagnóstico',
     howToChange: 'Como alterar',
+    howToChangeIntro:
+      'Defina `drive.disks.{{disk}}` em `config.yml` e implante a aplicação novamente.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) e drivers personalizados também são suportados. Faça uma nova implantação após a alteração e aumente o limite do corpo da requisição do proxy reverso para pelo menos o tamanho máximo do arquivo.',
     snippet: {
@@ -153,12 +155,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         'ou provider: aliyun-ecs-ram-role no lugar das chaves, nunca os dois',
     },
     check: {
-      title: 'Verificação',
-      run: 'Verificar',
-      rerun: 'Verificar novamente',
+      title: 'Verificação de leitura e gravação',
+      run: 'Verificar disco',
       all: 'Verificar todos os discos',
-      allRunning: 'Verificando discos…',
-      runDisk: 'Verificar {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Todos os discos foram verificados. OK: {{ok}}. Com falha ou não executados: {{failed}}.',

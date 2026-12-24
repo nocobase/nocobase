@@ -20,6 +20,7 @@ const idID: ApprovalFlowsResource = {
     pending: 'Belum pernah diaktifkan',
     unpublished: 'V{{no}} belum diterbitkan',
   },
+  fileUsage: 'Lampiran persetujuan',
   nav: {
     center: 'Persetujuan',
     groupApprovals: 'Persetujuan',

@@ -1,8 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useFileStorage,
+  useFileStorageChecks,
   useFileStorageNavigation,
   useStorageUsageTranslations,
+  FileStorageCheckAllButton,
   FileStorageStatus,
   FileStorageOverview,
   FileStorageDiskDetail,
@@ -17,7 +19,8 @@ import type { ReactElement } from 'react';
 export default function FileStoragePage(): ReactElement {
   const { t, i18n } = useTranslation('@nocobase/app-plugin-file');
   const storage = useFileStorage();
-  const { disk, tab, selectTab } = useFileStorageNavigation(t);
+  const navigation = useFileStorageNavigation(t);
+  const { disk } = navigation;
   useStorageUsageTranslations(storage.data);
   const locale = i18n.language || 'en-US';
   // A disk's details render their own header: while they load, the list's header is not shown in their place.
@@ -42,20 +45,50 @@ export default function FileStoragePage(): ReactElement {
     );
   }
   return (
+    <FileStorageList
+      storage={storage}
+      navigation={navigation}
+      t={t}
+      locale={locale}
+    />
+  );
+}
+
+/** The two lists. A component of its own, so opening a disk's details drops what the list's checks showed. */
+function FileStorageList({
+  storage,
+  navigation: { tab, selectTab },
+  t,
+  locale,
+}: {
+  readonly storage: ReturnType<typeof useFileStorage>;
+  readonly navigation: ReturnType<typeof useFileStorageNavigation>;
+  readonly t: ReturnType<typeof useTranslation>['t'];
+  readonly locale: string;
+}): ReactElement {
+  const checks = useFileStorageChecks(storage.check, t);
+  return (
     <PageContainer>
       <PageHeader
         title={t('storage.title')}
         description={t('storage.description')}
         actions={
-          <>
-            {storage.data ? (
+          storage.data ? (
+            <>
+              {tab === 'disks' ? (
+                <FileStorageCheckAllButton
+                  view={storage.data}
+                  checks={checks}
+                  t={t}
+                />
+              ) : null}
               <FileStorageRefreshButton
                 onReload={storage.reload}
                 reloading={storage.loading}
                 t={t}
               />
-            ) : null}
-          </>
+            </>
+          ) : null
         }
       />
       {storage.data ? (
@@ -65,7 +98,7 @@ export default function FileStoragePage(): ReactElement {
           selectTab={selectTab}
           t={t}
           locale={locale}
-          check={storage.check}
+          checks={checks}
           reloadError={storage.error}
         />
       ) : (

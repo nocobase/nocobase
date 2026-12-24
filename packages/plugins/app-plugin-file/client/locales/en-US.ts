@@ -57,9 +57,6 @@ export default {
       disk: 'Stored on',
       download: 'Download',
       files: 'Files',
-      setting: 'Setting',
-      value: 'Current value',
-      source: 'Source',
       actions: 'Actions',
     },
     default: 'Default',
@@ -124,7 +121,12 @@ export default {
     defaultSubtitle: 'New uploads are stored here by default.',
     notDefaultSubtitle: 'Used only by the features that name it.',
     notFound: 'Disk {{disk}} is not configured.',
+    configuration: 'Basic configuration',
+    rowActions: 'Actions for {{disk}}',
+    viewDetails: 'View configuration and diagnostics',
     howToChange: 'How to change',
+    howToChangeIntro:
+      'Set `drive.disks.{{disk}}` in `config.yml`, then redeploy the application.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) and custom drivers are supported too. Redeploy after the change, and raise the reverse proxy’s request body limit to at least the max file size.',
     snippet: {
@@ -144,12 +146,9 @@ export default {
         'or provider: aliyun-ecs-ram-role instead of the keys, never both',
     },
     check: {
-      title: 'Check',
-      run: 'Check',
-      rerun: 'Check again',
+      title: 'Read and write check',
+      run: 'Check disk',
       all: 'Check all disks',
-      allRunning: 'Checking disks…',
-      runDisk: 'Check {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'All disks checked. OK: {{ok}}. Failed or not run: {{failed}}.',

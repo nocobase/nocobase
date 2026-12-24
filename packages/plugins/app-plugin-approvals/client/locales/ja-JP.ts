@@ -20,6 +20,7 @@ const jaJP: ApprovalFlowsResource = {
     pending: '未有効化',
     unpublished: 'V{{no}} 未公開',
   },
+  fileUsage: '承認の添付ファイル',
   nav: {
     center: '承認',
     groupApprovals: '承認',

@@ -61,9 +61,6 @@ const koKR: LocaleResource<typeof enUS> = {
       disk: '저장 위치',
       download: '다운로드',
       files: '파일',
-      setting: '설정 항목',
-      value: '현재 값',
-      source: '설정 위치',
       actions: '관리',
     },
     default: '기본값',
@@ -124,7 +121,12 @@ const koKR: LocaleResource<typeof enUS> = {
     defaultSubtitle: '새로 업로드하는 파일은 기본적으로 여기에 저장됩니다.',
     notDefaultSubtitle: '이 디스크를 지정한 기능만 사용합니다.',
     notFound: '“{{disk}}” 디스크가 설정되어 있지 않습니다.',
+    configuration: '기본 설정',
+    rowActions: '“{{disk}}” 작업',
+    viewDetails: '설정 및 진단 보기',
     howToChange: '변경 방법',
+    howToChangeIntro:
+      '`config.yml`에서 `drive.disks.{{disk}}`을(를) 설정한 후 애플리케이션을 다시 배포하세요.',
     howToChangeNote:
       'Alibaba Cloud OSS(`oss`)와 사용자 정의 드라이버도 사용할 수 있습니다. 변경한 후 다시 배포하고, 리버스 프록시의 요청 본문 크기 제한도 최대 파일 크기 이상으로 설정하세요.',
     snippet: {
@@ -144,12 +146,9 @@ const koKR: LocaleResource<typeof enUS> = {
         '키 대신 provider: aliyun-ecs-ram-role을 지정할 수 있습니다(함께 사용할 수 없음)',
     },
     check: {
-      title: '점검',
-      run: '점검',
-      rerun: '다시 점검',
+      title: '읽기 및 쓰기 점검',
+      run: '디스크 점검',
       all: '모든 디스크 점검',
-      allRunning: '디스크 점검 중…',
-      runDisk: '“{{disk}}” 디스크 점검',
       announce: '{{disk}}: {{result}}',
       announceAll:
         '모든 디스크를 점검했습니다. 정상 {{ok}}개, 실패 또는 미실행 {{failed}}개.',
