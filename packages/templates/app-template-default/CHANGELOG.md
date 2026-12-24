@@ -1,5 +1,54 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.14
+
+### Patch Changes
+
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+- 89b4fcd: Show the column headings of the sign-in methods, notification channels, notification templates, delivery log, plugins and database fields lists in the same size, weight, height, padding and color as the other settings lists. Notification templates marks a channel type without a configured channel with a warning icon and tooltip instead of a second heading line, and shows its categories as lighter, shorter rows. The plugins list no longer repeats the enabled and not-enabled counts as bars inside the table.
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [331eecc]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [059d42e]
+- Updated dependencies [7560ea9]
+- Updated dependencies [ad12f2d]
+- Updated dependencies [4e47726]
+- Updated dependencies [d57dab2]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [4e47726]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [ea6cc25]
+- Updated dependencies [5c53559]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-agents@3.0.0-beta.5
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/app-plugin-notification@3.0.0-beta.5
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.4
+  - @nocobase/lifecycle@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-department@3.0.0-beta.3
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.5
+  - @nocobase/app-plugin-config@3.0.0-beta.5
+  - @nocobase/app-plugin-foundation@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+  - @nocobase/app-plugin-template-print@3.0.0-beta.3
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.3
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.3
+
 ## 3.0.0-beta.13
 
 ### Minor Changes

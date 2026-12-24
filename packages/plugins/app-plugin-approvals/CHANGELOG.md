@@ -1,5 +1,43 @@
 # @nocobase/app-plugin-approvals
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 2b49d66: Separate approval package assertions by kind while preserving failure diagnostics.
+- f899246: Separate scalar, relation and source metadata mapping for imported approval fields.
+- f8c1961: Reserve approval version activation and submission changes for publishers and remove both operations from the remote CLI.
+- 059d42e: Bring the File storage pages in line with the other settings pages: check actions sit in the page header and the row menus, both lists use the standard table, and a disk's details show its status beside its name, its settings in a grid and the check result step by step. The name of approval attachments in the list of features is now translated.
+- 4e47726: Keep approval version responses and knowledge file proposal fields consistent with their respective API schemas.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [331eecc]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [059d42e]
+- Updated dependencies [7560ea9]
+- Updated dependencies [ad12f2d]
+- Updated dependencies [4e47726]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [ea6cc25]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/app-plugin-notification@3.0.0-beta.5
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.4
+  - @nocobase/lifecycle@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/db-sqlite@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.3
 
 ### Minor Changes

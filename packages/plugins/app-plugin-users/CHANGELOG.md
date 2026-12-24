@@ -1,5 +1,30 @@
 # @nocobase/app-plugin-users
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 331eecc: Match the dropdown width of the searchable Mail filters and the user role selection to their fields.
+- 7560ea9: Use type-only imports and re-exports for invitation results, public previews and acceptance inputs. Keep distinct acceptance results because only the server includes the user ID.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [ea6cc25]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-plugin-notification@3.0.0-beta.5
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

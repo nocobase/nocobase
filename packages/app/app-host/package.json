@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-host",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "description": "Standalone runtime host for NocoBase apps.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

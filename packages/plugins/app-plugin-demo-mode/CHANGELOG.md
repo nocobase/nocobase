@@ -1,5 +1,36 @@
 # @nocobase/app-plugin-demo-mode
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- d0736e3: Share the session and read checks behind configuration and data routes and compute their management flag in one place. Preserve each resource’s denial behavior, explicit route registration and public route kit exports.
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [331eecc]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [7560ea9]
+- Updated dependencies [4e47726]
+- Updated dependencies [d57dab2]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [5c53559]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-agents@3.0.0-beta.5
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.4
 
 ### Patch Changes
