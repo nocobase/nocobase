@@ -17,9 +17,9 @@ import {
 } from '../../shared/knowledge.js';
 import { conflict, invalid } from '../errors.js';
 import { chunkMarkdown } from './chunks.js';
-import { chunkingFor } from './tuning.js';
 import type { KnowledgeContext, KnowledgeTx } from './context.js';
 import { aclKeysOf, keyedNodes } from './permissions.js';
+import { chunkingFor } from './space-settings.js';
 import {
   accessRepo,
   chunksRepo,
