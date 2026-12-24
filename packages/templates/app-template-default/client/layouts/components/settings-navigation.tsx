@@ -916,9 +916,9 @@ export function SettingsSearch({
         ref={input}
         id={id}
         type='search'
-        // The icon and the text start where a menu row's do (`.app-navigation` in client/styles.css), less the input's
-        // border. The clear button below replaces the browser's own.
-        className='border-transparent bg-muted/70 ps-[calc(--spacing(9.5)-1px)] pe-8 hover:bg-muted focus-visible:bg-background dark:bg-muted/60 dark:hover:bg-muted dark:focus-visible:bg-background [&::-webkit-search-cancel-button]:appearance-none'
+        // The icon and the text start where a menu row's do (`.app-navigation` in client/styles.css), 3.5 and 9.5 units
+        // in; the input's border takes a quarter unit of the text's. The clear button below replaces the browser's own.
+        className='border-transparent bg-muted/70 ps-9.25 pe-8 hover:bg-muted focus-visible:bg-background dark:bg-muted/60 dark:hover:bg-muted dark:focus-visible:bg-background [&::-webkit-search-cancel-button]:appearance-none'
         aria-label={label}
         placeholder={label}
         value={value}

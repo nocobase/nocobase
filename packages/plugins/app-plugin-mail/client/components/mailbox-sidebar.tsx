@@ -119,10 +119,10 @@ const folderIcons: Readonly<Record<KnownMailFolderType, LucideIcon>> = {
 };
 
 /**
- * Starts a button's content where the rows of the application's sidebar menu start theirs, 3.5 units in, less the
- * button's border.
+ * Starts a button's content where the rows of the application's sidebar menu start theirs, 3.5 units in; the button's
+ * border takes a quarter unit of it.
  */
-const ROUTE_ROW_INSET = 'ps-[calc(--spacing(3.5)-1px)]';
+const ROUTE_ROW_INSET = 'ps-3.25';
 
 export function MailboxSidebar({
   accounts,
