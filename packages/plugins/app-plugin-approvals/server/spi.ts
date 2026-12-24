@@ -289,7 +289,18 @@ export { registerTypeScript } from './code/typescript.js';
 
 import { ApprovalNodeTypes } from './node-types.js';
 export * from './node-types.js';
+export interface ApprovalDocumentEvent {
+  documentId: string;
+  actorId: string;
+  status: 'approved' | 'rejected' | 'withdrawn' | 'terminated' | 'deleted';
+}
 export class ApprovalExtensionRegistry {
+  public readonly onDocumentEnd: Set<
+    (event: ApprovalDocumentEvent) => Promise<void>
+  > = new Set();
+  public readonly beforeDeleteFlow: Set<
+    (db: DatabaseConnection, key: string) => Promise<void>
+  > = new Set();
   public readonly nodeTypes: ApprovalNodeTypes = new ApprovalNodeTypes();
   public readonly reservedHookCollections: Set<string> = new Set();
   constructor() {

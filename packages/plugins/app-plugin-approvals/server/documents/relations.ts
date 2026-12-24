@@ -703,6 +703,7 @@ export async function relationOptions(
 
 // A draft follows the current version. Keep the lookup contract with its snapshots until submission.
 const DRAFT_RELATIONS = '__approvalDraftRelations';
+const DRAFT_TRUSTED = '__approvalDraftTrusted';
 const DRAFT_DEFAULTS = '__approvalDraftDefaults';
 const DRAFT_LABELS = '__approvalDraftLabels';
 const draftContracts = new WeakMap<
@@ -750,7 +751,15 @@ function contracts(model: FlowModel): Readonly<Record<string, string>> {
 export function stampDraftRelations(
   model: FlowModel,
   values: JsonObject,
+  snapshots: JsonObject | undefined,
 ): JsonObject {
+  // Once editable, a field loses its server-owned provenance.
+  const protectedFields = Object.keys(snapshots ?? {}).filter(
+    (name) =>
+      Object.hasOwn(values, name) &&
+      (model.documentModel.properties[name]?.readOnly ||
+        !['edit', 'req'].includes(model.access('start', name) ?? '')),
+  );
   const stamps = Object.fromEntries(
     Object.entries(contracts(model)).filter(([name]) =>
       Object.hasOwn(values, name),
@@ -780,6 +789,7 @@ export function stampDraftRelations(
     ...values,
     ...(Object.keys(stamps).length ? { [DRAFT_RELATIONS]: stamps } : {}),
     ...(Object.keys(labels).length ? { [DRAFT_LABELS]: labels } : {}),
+    ...(protectedFields.length ? { [DRAFT_TRUSTED]: protectedFields } : {}),
     ...(defaults.length ? { [DRAFT_DEFAULTS]: defaults } : {}),
   };
 }
@@ -809,21 +819,27 @@ export function compatibleDraft(
 ): {
   values: JsonObject;
   dropped: string[];
+  snapshots: JsonObject;
 } {
+  const snapshots: RecordObject = {};
   const stamps = object(stored[DRAFT_RELATIONS]) ?? {};
   const expected = contracts(model);
+  const protectedFields = stored[DRAFT_TRUSTED];
   const defaults = stored[DRAFT_DEFAULTS];
   const values: RecordObject = {};
   const dropped: string[] = [];
   for (const [name, value] of Object.entries(stored)) {
     if (
       name === DRAFT_RELATIONS ||
+      name === DRAFT_TRUSTED ||
       name === DRAFT_DEFAULTS ||
       name === DRAFT_LABELS
     )
       continue;
     const field = model.documentModel.properties[name];
     const access = model.access('start', name);
+    const protectedField =
+      Array.isArray(protectedFields) && protectedFields.includes(name);
     const serverDefault =
       field?.source?.defaultValue !== undefined &&
       (access === 'read' || field.source.nullable === false) &&
@@ -834,12 +850,18 @@ export function compatibleDraft(
           access === 'read'));
     if (
       field &&
-      !field.readOnly &&
-      (access === 'edit' || access === 'req' || serverDefault) &&
+      (protectedField ||
+        (!field.readOnly &&
+          (access === 'edit' || access === 'req' || serverDefault))) &&
       stamps[name] === expected[name] &&
       valueValidator(field)(value)
     ) {
       values[name] = value;
+      if (
+        protectedField &&
+        (field.readOnly || (access !== 'edit' && access !== 'req'))
+      )
+        snapshots[name] = value;
     } else if (
       value !== null &&
       value !== '' &&
@@ -847,7 +869,7 @@ export function compatibleDraft(
     )
       dropped.push(name);
   }
-  return { values, dropped };
+  return { values, dropped, snapshots };
 }
 
 /** Prepare trusted snapshots and stable row IDs before the approval transaction. */
@@ -863,9 +885,11 @@ export async function prepareRelationValues(
   values: JsonObject,
   current: JsonObject,
   draft = false,
+  trusted = false,
 ): Promise<JsonObject> {
-  checkWritable(model, column, values);
-  if (draft) current = compatibleDraft(model, current).values;
+  if (!trusted) checkWritable(model, column, values);
+  const compatible = draft ? compatibleDraft(model, current) : undefined;
+  if (compatible) current = compatible.values;
   const batches = new Map<string, Map<DocumentField, Batch>>();
   const personLookups: Lookup[] = [];
   const omissions: Array<{
@@ -1008,6 +1032,13 @@ export async function prepareRelationValues(
     const result = top ? { ...input } : { ...previous, ...input };
     for (const field of fields) {
       const name = field.name;
+      // Supplied snapshots are already resolved. Missing fields still receive normal start defaults.
+      if (
+        top &&
+        ((trusted && Object.hasOwn(input, name)) ||
+          (compatible && Object.hasOwn(compatible.snapshots, name)))
+      )
+        continue;
       const prior = previous[name];
       const fieldPath = `${path}.${name}`;
       if (field.readOnly) {
@@ -1283,9 +1314,17 @@ export async function checkPersonFields(
   db: DatabaseConnection,
   model: FlowModel,
   values: JsonObject,
+  trusted?: JsonObject,
 ): Promise<void> {
   for (const { source } of Object.values(model.documentModel.properties)) {
     if (source?.target !== 'users') continue;
+    // Only snapshots supplied by the server are exempt. A hook can still replace one.
+    if (
+      trusted &&
+      Object.hasOwn(trusted, source.name) &&
+      isDeepStrictEqual(trusted[source.name], values[source.name])
+    )
+      continue;
     const raw = values[source.name];
     const ids = [
       ...new Set(

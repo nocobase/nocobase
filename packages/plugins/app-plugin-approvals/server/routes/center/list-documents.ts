@@ -54,6 +54,10 @@ const approvalFlowsListDocuments: AppApiRouteContribution<AppPluginApplication> 
         return c.json(
           await views().documents(await viewerOf(c, app, query.locale), {
             mine: query.mine === true,
+            includePluginDrafts:
+              query.mine === true &&
+              query.status === 'returned' &&
+              query.includePluginDrafts === true,
             ...(query.refKey ? { refKey: query.refKey } : {}),
             page: query.page,
             pageSize: query.pageSize,

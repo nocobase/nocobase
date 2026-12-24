@@ -654,23 +654,23 @@ function checkFlow(
   const checkBranches = (
     sequence: readonly FlowNode[],
     path: string,
-    incoming: ReadonlySet<string>,
+    incoming: ReadonlyMap<string, FlowNode>,
   ) => {
-    const available = new Set(incoming);
+    const available = new Map(incoming);
     sequence.forEach((node, index) => {
       const pointer = `${path}/${index}`;
       if (node.type === 'branch') {
         checkBranch(node, pointer, fields, context, problems, available);
-        available.add(node.key);
+        available.set(node.key, node);
         node.branches?.forEach((arm, i) =>
           checkBranches(arm.nodes, `${pointer}/branches/${i}/nodes`, available),
         );
       } else if (node.type !== 'cc') {
-        available.add(node.key);
+        available.set(node.key, node);
       }
     });
   };
-  checkBranches(flow.nodes, '/nodes', new Set());
+  checkBranches(flow.nodes, '/nodes', new Map());
 
   // 6: at least one approval, handling or plugin step.
   if (
@@ -870,7 +870,7 @@ function checkBranch(
   fields: ModelFieldTypes | undefined,
   context: ApprovalCheckContext,
   problems: ProblemList,
-  availableSteps: ReadonlySet<string>,
+  availableSteps: ReadonlyMap<string, FlowNode>,
 ): void {
   const file = 'flow.json';
   if (!node.branches?.length) return;
@@ -976,11 +976,21 @@ function checkBranch(
     }
     if (!fields) return;
     for (const problem of checkExpressionTypes(tree, (reference) => {
-      if (reference.scope === 'steps')
-        return reference.name === 'outcome' &&
-          availableSteps.has(reference.step)
-          ? 'string'
-          : undefined;
+      if (reference.scope === 'steps') {
+        const step = availableSteps.get(reference.step);
+        if (!step) return undefined;
+        if (reference.name === 'outcome') return 'string';
+        if (!reference.name.startsWith('values.') || !('config' in step))
+          return undefined;
+        const key = reference.name.slice(7);
+        for (const { runtime } of context.extensions ?? []) {
+          const outputs = runtime.nodeTypes
+            .get(step.type)
+            ?.resultFields?.(step.config);
+          if (outputs && Object.hasOwn(outputs, key)) return outputs[key];
+        }
+        return undefined;
+      }
       const applicant = context.applicantFields;
       const applicantType = applicant?.get(reference.name);
       const valueType =

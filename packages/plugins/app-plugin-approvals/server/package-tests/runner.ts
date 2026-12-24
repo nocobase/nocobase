@@ -397,6 +397,43 @@ async function act(
     return state.documentId;
   };
 
+  if (action === 'resumeNode') {
+    const run = await lastRun(db, document());
+    const key = text(step['node']);
+    const row =
+      run &&
+      (await db
+        .repository<import('../engine/rows.js').NodeRunRow>(
+          COLLECTIONS.nodeRuns,
+        )
+        .findOne({
+          filter: { runId: run.id, nodeKey: key, status: 'active' },
+        }));
+    if (!row || !scratch.runtime?.nodeTypes.has(row.nodeType))
+      throw new StepFailure('No active plugin node: ' + key);
+    const result = step['result'];
+    if (
+      !isObject(result) ||
+      typeof result['kind'] !== 'string' ||
+      !['complete', 'return', 'reject', 'cancel'].includes(result['kind']) ||
+      (result['kind'] === 'complete' &&
+        typeof result['outcome'] !== 'string') ||
+      ['values', 'save'].some(
+        (k) => result[k] !== undefined && !isObject(result[k]),
+      ) ||
+      (result['comment'] !== undefined && typeof result['comment'] !== 'string')
+    )
+      throw new StepFailure('Invalid plugin node result.');
+    await engine.kernel.resumeNode({
+      nodeRunId: String(row.id),
+      requestId,
+      result: result as Exclude<
+        import('../node-types.js').NodeResult,
+        { kind: 'wait' }
+      >,
+    });
+    return;
+  }
   if (action === 'submit' || action === 'save') {
     if (action === 'submit' && state.documentId) {
       await engine.submit({ documentId: state.documentId, actor, requestId });

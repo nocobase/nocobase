@@ -302,6 +302,7 @@ export async function openScratch(options: {
     });
     const notices: RecordedNotice[] = [];
     const engine = new ApprovalEngine({
+      simulateNodes: true,
       extensions: options.extensions?.find((e) => e.runtime)?.runtime,
       actions: options.actions,
       notifier: () => ({
@@ -485,6 +486,7 @@ export async function openModelScratch(options: {
     }),
   };
   const engine = new ApprovalEngine({
+    simulateNodes: true,
     extensions: options.extensions?.find((e) => e.runtime)?.runtime,
     database: users as never,
     runtime: {

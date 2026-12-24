@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   flowCondition,
   userConditions,
@@ -22,11 +23,20 @@ import {
   checkWritable,
   storedDocumentValues,
 } from '../documents/fields.js';
-import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
+import {
+  isPluginDraft,
+  type DocumentFields,
+  type DocumentRow,
+} from '../documents/lifecycle.js';
 import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
-import { type WorkNode, type PeopleSnapshot, type PlanItem } from './types.js';
+import {
+  type Operation,
+  type WorkNode,
+  type PeopleSnapshot,
+  type PlanItem,
+} from './types.js';
 import type { EngineContext } from './context.js';
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
@@ -120,9 +130,10 @@ export class DocumentData {
     values: JsonObject,
     required: boolean,
     document?: DocumentRow,
+    trusted = false,
   ): Promise<DocumentRow> {
     document ??= await this.documentRow(db, documentId);
-    const { edited } = await this.edits(
+    const { edited, snapshots } = await this.edits(
       db,
       model,
       document,
@@ -130,12 +141,27 @@ export class DocumentData {
       actorId,
       values,
       required,
+      trusted,
     );
-    await checkPersonFields(db, model, edited);
+    await checkPersonFields(db, model, edited, snapshots);
     return this.storeValues(
       db,
       document,
-      document.status === 'draft' ? stampDraftRelations(model, edited) : edited,
+      document.status === 'draft'
+        ? stampDraftRelations(model, edited, snapshots)
+        : edited,
+      model,
+      snapshots,
+    );
+  }
+
+  /** Retain only the server-supplied person snapshots that have not been replaced. */
+  public trustedPeople(
+    document: DocumentRow,
+    previous: JsonObject,
+  ): JsonObject {
+    return Object.fromEntries(
+      (document.ext?.trustedPeople ?? []).map((key) => [key, previous[key]]),
     );
   }
 
@@ -147,35 +173,88 @@ export class DocumentData {
     actorId: string,
     values: JsonObject,
     required: boolean,
-  ): Promise<{ previous: JsonObject; edited: JsonObject }> {
+    trusted = false,
+  ): Promise<{
+    previous: JsonObject;
+    edited: JsonObject;
+    snapshots: JsonObject | undefined;
+  }> {
     const stored = JSON.parse(document.data) as JsonObject;
-    const current =
-      document.status === 'draft'
-        ? compatibleDraft(model, stored).values
-        : stored;
+    const draft =
+      document.status === 'draft' ? compatibleDraft(model, stored) : undefined;
+    const current = draft?.values ?? stored;
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
-    if (column !== 'start') checkWritable(model, column, values);
+    if (!trusted && column !== 'start') checkWritable(model, column, values);
     const patch = await bindAttachments(
       db,
       model,
       String(document.id),
       actorId,
       values,
+      trusted,
     );
-    checkValues(model, column, patch, { current, required });
+    checkValues(model, column, patch, {
+      current,
+      required,
+      pluginDraft: isPluginDraft(document),
+    });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
-    return { previous: current, edited: { ...current, ...normalized } };
+    return {
+      snapshots: {
+        ...this.trustedPeople(document, current),
+        ...(trusted ? values : draft?.snapshots),
+      },
+      previous: current,
+      edited: { ...current, ...normalized },
+    };
+  }
+
+  public async storeEdits(
+    op: Operation,
+    document: DocumentRow,
+    after: JsonObject,
+    snapshots?: JsonObject,
+  ): Promise<void> {
+    op.document = await this.storeValues(
+      op.db,
+      document,
+      after,
+      op.model,
+      snapshots,
+    );
+    if (op.document.data !== document.data) {
+      const titles = await this.updateTitle(op.db, op.model, op.document);
+      await this.ctx.store.setRun(op, titles);
+      op.document = { ...op.document, ...titles };
+    }
   }
 
   public async storeValues(
     db: DatabaseConnection,
     document: DocumentRow,
     values: JsonObject,
+    model: FlowModel,
+    snapshots?: JsonObject,
   ): Promise<DocumentRow> {
     const data = JSON.stringify(values);
-    if (data === document.data) return document;
+    const trustedPeople = Object.keys(snapshots ?? {})
+      .filter(
+        (key) =>
+          model.documentModel.properties[key]?.source?.target === 'users' &&
+          values[key] != null &&
+          isDeepStrictEqual(values[key], snapshots?.[key]),
+      )
+      .sort();
+    const trustChanged = !isDeepStrictEqual(
+      trustedPeople,
+      [...(document.ext?.trustedPeople ?? [])].sort(),
+    );
+    if (data === document.data && !trustChanged) return document;
+    const extra = trustChanged
+      ? { ext: { ...document.ext, trustedPeople } }
+      : {};
     const documentId = String(document.id);
     const { updatedCount } = await db
       .repository<DocumentFields>(COLLECTIONS.documents)
@@ -187,11 +266,11 @@ export class DocumentData {
             f.date('updatedAt').notBefore(document.updatedAt),
             f.date('updatedAt').notAfter(document.updatedAt),
           ]),
-        values: { data, updatedAt: this.ctx.clock() },
+        values: { data, ...extra, updatedAt: this.ctx.clock() },
       });
     if (updatedCount !== 1)
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-    return { ...document, data };
+    return { ...document, ...extra, data };
   }
 
   public async updateTitle(

@@ -46,8 +46,11 @@ export const FINAL_STATES: readonly DocumentState[] = [
 /** A row of the documents table (data-model.md section 4.1). */
 export interface DocumentFields {
   readonly ext?: {
+    trustedPeople?: string[];
     pluginStart?: import('../node-types.js').PluginStart;
   } | null;
+  /** The source of a document a plugin started, stored apart from `ext` so queries can filter on it. */
+  readonly pluginSource?: string | null;
   readonly id: string | number;
   readonly approvalKey: string;
   readonly refKey: string | null;
@@ -70,6 +73,13 @@ export interface DocumentFields {
 /** A document as its lifecycle sees it. */
 export type DocumentRow = DocumentFields & LifecycleRecord;
 
+/** Whether a plugin left this draft for its applicant to complete. Lists and counts apply the same condition. */
+export function isPluginDraft(
+  document: Pick<DocumentFields, 'status' | 'pluginSource'>,
+): boolean {
+  return document.status === 'draft' && document.pluginSource != null;
+}
+
 export interface ApprovalLifecycleTypes {
   record: DocumentRow;
   state: DocumentState;
@@ -79,6 +89,7 @@ export type ApprovalTransition =
   | 'submit'
   | 'withdraw'
   | 'cancel'
+  | 'cancelByNode'
   | 'resubmit'
   | 'approve'
   | 'reject'
@@ -118,6 +129,7 @@ const TRANSITIONS: Readonly<
   submit: { from: 'draft', to: 'running', manual: true },
   // The applicant takes the document back to change it; `cancel` is what ends it.
   withdraw: { from: 'running', to: 'returned', manual: true },
+  cancelByNode: { from: 'running', to: 'withdrawn', manual: false },
   cancel: { from: 'returned', to: 'withdrawn', manual: true },
   resubmit: { from: 'returned', to: 'running', manual: true },
   approve: { from: 'running', to: 'approved', manual: false },

@@ -9,7 +9,6 @@ import type { FlowModel } from '../../compiler/index.js';
 import { modelText } from '../../engine/engine.js';
 import { type RunRow, type TaskRow } from '../../engine/rows.js';
 import { allColumns } from '../fields.js';
-import type { DocumentFields } from '../lifecycle.js';
 import { userRefs } from '../users.js';
 import type {
   ApprovalTaskView,
@@ -299,6 +298,28 @@ async function taskItems(
   return items;
 }
 
+function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
+  return (
+    db.query
+      .selectFrom(COLLECTIONS.documents + ' as d')
+      // Match draftPage's ready version requirement without excluding returned documents.
+      .leftJoin(COLLECTIONS.flows + ' as f', 'f.key', 'd.approvalKey')
+      .leftJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+      .where('d.applicantId', '=', viewer.id)
+      .where((eb) =>
+        eb.or([
+          eb('d.status', '=', 'returned'),
+          eb.and([
+            eb('d.status', '=', 'draft'),
+            eb('d.pluginSource', 'is not', null),
+            eb('v.state', '=', 'ready'),
+          ]),
+        ]),
+      )
+      .select((eb) => [eb.fn.countAll<number | string>().as('total')])
+  );
+}
+
 /**
  * The header badge: my pending tasks, my documents waiting for my changes, my unread copies, and for an administrator
  * the tasks waiting for one.
@@ -317,9 +338,10 @@ export async function counts(
   const pending = await tasks.count({
     filter: { assigneeId: viewer.id, status: 'pending' },
   });
-  const toRevise = await db
-    .repository<DocumentFields>(COLLECTIONS.documents)
-    .count({ filter: { applicantId: viewer.id, status: 'returned' } });
+  const [count] = await awaitingApplicant(db, viewer).execute<{
+    total: number | string;
+  }>();
+  const toRevise = Number(count.total);
   const ccUnread = await tasks.count({
     filter: { assigneeId: viewer.id, kind: 'cc', status: 'unread' },
   });
@@ -372,13 +394,10 @@ export async function taskGroups(
     () => true,
   );
   // My documents waiting for my changes are listed with my tasks, but are none.
-  for (const row of await db
-    .repository<DocumentFields>(COLLECTIONS.documents)
-    .groupBy({
-      by: ['approvalKey'],
-      filter: { applicantId: viewer.id, status: 'returned' },
-      aggregate: (a) => ({ total: a.count() }),
-    }))
+  for (const row of await awaitingApplicant(db, viewer)
+    .select('d.approvalKey as approvalKey')
+    .groupBy('d.approvalKey')
+    .execute<{ approvalKey: string; total: string | number }>())
     pending.set(
       row.approvalKey,
       (pending.get(row.approvalKey) ?? 0) + Number(row.total),

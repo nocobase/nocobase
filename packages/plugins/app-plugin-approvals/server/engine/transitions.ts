@@ -40,12 +40,31 @@ import {
 
 import type { EngineContext } from './context.js';
 const CONCLUSION_NOTICES: Readonly<Record<Conclusion, ApprovalNoticeType>> = {
+  cancel: 'terminated',
   approve: 'approved',
   reject: 'rejected',
   return: 'returned',
 };
 
 export class Transitions {
+  public documentChanged(
+    tx: LifecycleTransaction,
+    event: import('../spi.js').ApprovalDocumentEvent,
+  ): void {
+    if (this.ctx.options.simulateNodes) return;
+    for (const listener of this.ctx.options.extensions?.onDocumentEnd ?? [])
+      tx.afterCommit(async () => {
+        try {
+          await listener(event);
+        } catch (error) {
+          this.ctx.options.logger?.error('Approval document listener failed.', {
+            documentId: event.documentId,
+            error,
+          });
+        }
+      });
+  }
+
   public constructor(private readonly ctx: EngineContext) {}
   public transaction<T>(
     work: (tx: LifecycleTransaction) => Promise<T>,
@@ -143,6 +162,12 @@ export class Transitions {
           await this.ctx.hooks.afterLeave(op, activeNode, active, 'cancelled');
         if (end) await this.ctx.hooks.endHooks(op, end.status, end.reason);
       }
+      if (end)
+        this.documentChanged(op.tx, {
+          documentId: input.documentId,
+          actorId: op.actor.id,
+          status: end.status,
+        });
       await end?.notify?.(op);
       return {};
     });
@@ -255,7 +280,7 @@ export class Transitions {
       await op.tx.fire(
         lifecycleDefinitionName(),
         String(op.run.documentId),
-        op.conclusion,
+        op.conclusion === 'cancel' ? 'cancelByNode' : op.conclusion,
         {
           actor: { id: op.actor.id },
           expect: { version: op.run.recordVersion },
@@ -273,12 +298,20 @@ export class Transitions {
           'rejected',
         );
       }
-      if (op.conclusion === 'approve' || op.conclusion === 'reject')
-        await this.ctx.hooks.endHooks(
-          op,
-          op.conclusion === 'approve' ? 'approved' : 'rejected',
-          op.conclusionComment ?? null,
-        );
+      if (op.conclusion !== 'return') {
+        const status =
+          op.conclusion === 'cancel'
+            ? 'withdrawn'
+            : op.conclusion === 'approve'
+              ? 'approved'
+              : 'rejected';
+        this.documentChanged(op.tx, {
+          documentId: String(op.run.documentId),
+          actorId: op.actor.id,
+          status,
+        });
+        await this.ctx.hooks.endHooks(op, status, op.conclusionComment ?? null);
+      }
       await this.notice(
         op,
         CONCLUSION_NOTICES[op.conclusion],
@@ -576,7 +609,14 @@ export class Transitions {
         refKey,
         data,
       },
-      status: extension ? op.run.status : isNodeEvent(type) ? 'running' : type,
+      status:
+        op.conclusion === 'cancel'
+          ? 'withdrawn'
+          : extension
+            ? op.run.status
+            : isNodeEvent(type)
+              ? 'running'
+              : type,
       action: op.action ?? {
         type: 'auto_approve',
         comment: null,

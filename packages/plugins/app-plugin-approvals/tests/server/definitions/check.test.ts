@@ -374,6 +374,44 @@ describe('check.semantic', () => {
     ]);
   });
 
+  it('checks declared plugin result fields against the condition operators', () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('review', {
+      type: 'review',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      resultFields: () => ({ score: 'number' }),
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const problems = (when: string) =>
+      codes(
+        check(
+          {
+            'flow.json': changedFlow((flow) => {
+              flow.nodes[1].branches[0].when = when;
+              flow.nodes.unshift({
+                key: 'review',
+                type: 'review',
+                name: 'Review',
+                config: {},
+              });
+            }),
+          },
+          { ...checkContext, extensions },
+        ),
+      );
+    expect(problems('steps.review.values.score > 2')).toEqual([]);
+    expect(problems('steps.review.values.missing > 2')).toEqual([
+      'WHEN_FIELD_UNKNOWN',
+    ]);
+    expect(problems('steps.review.values.score == true')).toEqual([
+      'WHEN_TYPE',
+    ]);
+  });
+
   it('4: a condition parses and its fields exist with fitting types', () => {
     const at = (when: string) =>
       check({

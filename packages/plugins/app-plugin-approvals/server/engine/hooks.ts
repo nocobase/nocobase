@@ -221,13 +221,14 @@ export class EngineHooks {
     values: JsonObject,
     run?: RunRow,
     preview = false,
+    trusted = false,
   ): Promise<JsonObject> {
     const db = tx.handle as DatabaseConnection;
     const { model } = prepared;
     const actor = prepared.actor!;
     const resubmit = document.status === 'returned';
     const column = resubmit ? 'resubmit' : 'start';
-    const { previous, edited } = await this.ctx.data.edits(
+    const { previous, edited, snapshots } = await this.ctx.data.edits(
       db,
       model,
       document,
@@ -235,6 +236,7 @@ export class EngineHooks {
       actor.id,
       values,
       true,
+      trusted,
     );
     const set = await this.intercept(tx, prepared, document, {
       key: null,
@@ -251,8 +253,8 @@ export class EngineHooks {
     });
     if (preview) return this.visibleSet(model, column, set);
     const after = { ...edited, ...set };
-    await checkPersonFields(db, model, after);
-    await this.ctx.data.storeValues(db, document, after);
+    await checkPersonFields(db, model, after, snapshots);
+    await this.ctx.data.storeValues(db, document, after, model, snapshots);
     return fieldChanges(previous, edited, after);
   }
 

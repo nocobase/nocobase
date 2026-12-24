@@ -28,7 +28,7 @@ async function engine(): Promise<EngineHarness> {
 }
 
 describe('documents', () => {
-  it('one lifecycle on the documents table, with the seven states and eight transitions', async () => {
+  it('one lifecycle on the documents table, with the seven states and nine transitions', async () => {
     const definition = documentLifecycle();
     expect(definition.name).toBe(lifecycleDefinitionName());
     expect(definition.collection).toBe(COLLECTIONS.documents);
@@ -51,6 +51,7 @@ describe('documents', () => {
     ).toEqual({
       submit: [['draft'], ['running'], true],
       withdraw: [['running'], ['returned'], true],
+      cancelByNode: [['running'], ['withdrawn'], false],
       cancel: [['returned'], ['withdrawn'], true],
       resubmit: [['returned'], ['running'], true],
       approve: [['running'], ['approved'], false],

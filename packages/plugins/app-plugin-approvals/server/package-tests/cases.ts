@@ -69,6 +69,7 @@ export type { TestProblem } from '../../shared/test-report.js';
  * of installed extensions besides.
  */
 export const ACTIONS: ReadonlySet<string> = new Set([
+  'resumeNode',
   'submit',
   'save',
   'resubmit',

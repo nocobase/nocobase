@@ -375,6 +375,7 @@ export interface TaskListQuery {
 }
 
 export interface DocumentListQuery {
+  readonly includePluginDrafts?: boolean;
   readonly mine: boolean;
   readonly refKey?: string;
   readonly status?: readonly string[];
