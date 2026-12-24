@@ -59,9 +59,9 @@ const shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Answers directly through a model service. Suited to questions, looking up data and handling business within your permissions. Needs no runtime.',
+        'Answers questions, looks up data and handles business within your permissions. Needs no runtime.',
       codingHint:
-        'Works with a coding tool such as Codex or Claude Code on a runtime: reads and writes project files, runs commands and runs tests. Needs a connected runtime first.',
+        'Uses a coding tool to read and write project files, run commands and run tests. Connect a runtime first.',
     },
     search: 'Search agents',
     pageDescription:

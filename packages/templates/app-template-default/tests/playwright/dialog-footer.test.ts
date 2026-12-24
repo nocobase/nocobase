@@ -196,6 +196,24 @@ for (const kind of ['dialog', 'route', 'drawer']) {
   });
 }
 
+test('a route drawer titles itself like a sheet, smaller than a centered dialog', async ({
+  page,
+}) => {
+  for (const [kind, size, weight] of [
+    ['dialog', '18px', '600'],
+    ['alert', '18px', '600'],
+    ['route', '18px', '600'],
+    ['drawer', '16px', '500'],
+  ]) {
+    await page.goto(`${fixture}?kind=${kind}`);
+    const title = page.getByRole('heading', {
+      name: 'Create application instance',
+    });
+    await expect(title).toHaveCSS('font-size', size!);
+    await expect(title).toHaveCSS('font-weight', weight!);
+  }
+});
+
 test('route footer stays visible when the body scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto(`${fixture}?kind=route&long`);

@@ -310,10 +310,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       filterLabel: '依類型篩選',
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
-      chatHint:
-        '使用應用程式已設定的模型服務，可回答問題、查詢資料，並依權限執行業務操作，例如設定簽核草稿。',
+      chatHint: '適合問答、查詢資料及在您的權限內處理業務，無需執行環境。',
       codingHint:
-        '使用已連線執行環境中的 Codex、Claude Code 等工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
+        '使用編碼工具讀寫專案檔案、執行指令和執行測試，需先連線執行環境。',
     },
     search: '搜尋 Agent',
     pageDescription:

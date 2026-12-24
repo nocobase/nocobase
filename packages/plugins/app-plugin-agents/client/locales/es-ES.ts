@@ -336,9 +336,9 @@ const esES: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Usa los servicios de modelos de la aplicación. Responde preguntas, consulta datos y, según tus permisos, realiza acciones de negocio, como configurar borradores de aprobación.',
+        'Responde preguntas, consulta datos y gestiona operaciones de negocio según tus permisos. No necesita un entorno de ejecución.',
       codingHint:
-        'Usa Codex, Claude Code u otra herramienta de un entorno de ejecución conectado. Lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
+        'Usa una herramienta de programación para leer y escribir archivos del proyecto y ejecutar comandos y pruebas. Conecta antes un entorno de ejecución.',
     },
     search: 'Buscar agentes',
     pageDescription:

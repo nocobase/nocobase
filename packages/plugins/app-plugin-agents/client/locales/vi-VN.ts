@@ -327,9 +327,9 @@ const viVN: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Dùng dịch vụ mô hình đã cấu hình trong ứng dụng. Trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền, ví dụ cấu hình bản nháp phê duyệt.',
+        'Trả lời câu hỏi, tra cứu dữ liệu và xử lý nghiệp vụ trong phạm vi quyền của bạn. Không cần môi trường chạy.',
       codingHint:
-        'Dùng Codex, Claude Code hoặc công cụ khác trên môi trường chạy đã kết nối. Đọc, ghi tệp, chạy lệnh và chạy kiểm thử trong thư mục dự án.',
+        'Dùng công cụ lập trình để đọc, ghi tệp dự án, chạy lệnh và chạy kiểm thử. Cần kết nối môi trường chạy trước.',
     },
     search: 'Tìm Agent',
     pageDescription:

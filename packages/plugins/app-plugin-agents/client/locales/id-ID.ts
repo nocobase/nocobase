@@ -326,9 +326,9 @@ const idID: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Memakai layanan model yang dikonfigurasi aplikasi. Menjawab pertanyaan, mencari data, dan sesuai izin menjalankan tindakan bisnis, misalnya mengonfigurasi draf persetujuan.',
+        'Menjawab pertanyaan, mencari data, dan menangani urusan bisnis sesuai izin Anda. Tidak memerlukan runtime.',
       codingHint:
-        'Memakai Codex, Claude Code, atau alat lain di runtime yang terhubung. Membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
+        'Memakai alat coding untuk membaca dan menulis file proyek, menjalankan perintah dan pengujian. Hubungkan runtime terlebih dahulu.',
     },
     search: 'Cari agen',
     pageDescription:

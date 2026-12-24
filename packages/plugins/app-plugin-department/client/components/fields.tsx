@@ -78,7 +78,7 @@ function Field({
 
 function Chip({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <span className='inline-flex max-w-full items-center truncate rounded-md bg-muted px-2 py-0.5 text-sm'>
+    <span className='inline-block max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-sm'>
       {children}
     </span>
   );
