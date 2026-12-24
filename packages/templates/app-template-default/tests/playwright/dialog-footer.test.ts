@@ -175,7 +175,9 @@ for (const kind of ['dialog', 'dialog-close', 'alert', 'route', 'drawer']) {
             expect(action.minHeight).toBe(spacing * 10);
             expect(parseFloat(action.paddingLeft)).toBeCloseTo(spacing * 4, 1);
           }
-          // A long hint wraps before the actions do.
+          // A long hint wraps before the actions do, but never to a column of single characters.
+          const hint = await page.getByTestId('hint').boundingBox();
+          expect(hint!.width).toBeGreaterThanOrEqual(spacing * 24 - 1);
           if (!language) {
             expect(cancel.height).toBeCloseTo(spacing * 10, 0);
             expect(submit.height).toBeCloseTo(spacing * 10, 0);

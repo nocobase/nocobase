@@ -291,10 +291,12 @@ label:has(> .sr-only:focus-visible),
   margin-block: auto;
 }
 /* A hint gives way first, so it wraps before the action labels do. The factor
-   is this large because a fraction of a pixel is enough to wrap a label. */
+   is this large because a fraction of a pixel is enough to wrap a label. Its
+   minimum keeps text without spaces from narrowing to one character a line. */
 :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
-  > :not([data-slot], :has([data-slot])) {
+  > :is(p, span, div):not(:empty, [data-slot], :has([data-slot])) {
   flex-shrink: 1000000;
+  min-width: calc(var(--spacing) * 24);
 }
 /* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: at the end of
    the first line, on the left in a right-to-left language, with the header keeping clear of it on the same side. */
