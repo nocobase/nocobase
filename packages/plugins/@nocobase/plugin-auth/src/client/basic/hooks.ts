@@ -12,12 +12,17 @@ import React, { useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from '@formily/react';
 
-function shouldUseHardRedirect(target: string) {
+function resolveRedirectUrl(target: string | null) {
+  if (!target?.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) {
+    return null;
+  }
+
   try {
     const url = new URL(target, window.location.origin);
-    return /(?:^|\/)v2(?:\/|$)/.test(url.pathname);
-  } catch (_error) {
-    return /(?:^|\/)v2(?:\/|$)/.test(target);
+    // The normalized pathname must also be safe to use as a root-relative URL.
+    return url.origin === window.location.origin && !url.pathname.startsWith('//') ? url : null;
+  } catch {
+    return null;
   }
 }
 
@@ -26,9 +31,10 @@ export function useRedirect(next = '/admin') {
   const [searchParams] = useSearchParams();
 
   return useCallback(() => {
-    const target = searchParams.get('redirect') || next;
+    const url = resolveRedirectUrl(searchParams.get('redirect')) ?? resolveRedirectUrl(next);
+    const target = url ? `${url.pathname}${url.search}${url.hash}` : '/admin';
 
-    if (shouldUseHardRedirect(target)) {
+    if (url && /(?:^|\/)v2(?:\/|$)/.test(url.pathname)) {
       window.location.replace(target);
       return;
     }
