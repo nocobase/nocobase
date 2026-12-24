@@ -1,3 +1,4 @@
+import { departmentOperations as ops } from './directory-operations/index.js';
 import { randomUUID } from 'node:crypto';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import { databaseManagerToken } from '@nocobase/db';
@@ -41,11 +42,7 @@ export const actions: Actions = {
       c,
       actor,
       async (plan) => {
-        plan.departments.set(id, {
-          id,
-          name: input.name,
-          ancestorIds: input.parentId ? [input.parentId] : [],
-        });
+        ops.createDepartment(plan, id, input);
       },
       { users: [] },
     );
@@ -56,30 +53,7 @@ export const actions: Actions = {
       c,
       actor,
       async (plan) => {
-        const d = plan.departments.get(id);
-        if (!d) fail('NOT_FOUND');
-        if (input.parentId !== undefined)
-          d.ancestorIds = input.parentId ? [input.parentId] : [];
-        if (input.name) d.name = input.name;
-        if (input.leaderIds) {
-          const leaders = new Set(input.leaderIds);
-          for (const [user, rows] of plan.assignments) {
-            const assignment = rows.find((r) => r.departmentId === id);
-            if (assignment) assignment.isLeader = leaders.delete(user);
-          }
-          for (const user of leaders) {
-            const rows = plan.assignments.get(user) ?? [];
-            plan.assignments.set(user, [
-              ...rows,
-              {
-                departmentId: id,
-                jobTitleId: null,
-                isPrimary: !rows.length,
-                isLeader: true,
-              },
-            ]);
-          }
-        }
+        ops.updateDepartment(plan, id, input);
       },
       { users: input.leaderIds ?? [] },
     );
@@ -95,14 +69,7 @@ export const actions: Actions = {
       c,
       actor,
       async (plan) => {
-        if (!plan.departments.has(id)) fail('NOT_FOUND');
-        for (const { userId, jobTitleId, isLeader } of input.members) {
-          const rows = plan.assignments.get(userId) ?? [];
-          plan.assignments.set(userId, [
-            ...rows,
-            { departmentId: id, jobTitleId, isLeader, isPrimary: !rows.length },
-          ]);
-        }
+        ops.addMembers(plan, id, input);
         return { data: { added: input.members.length } };
       },
       { users: input.members.map((r) => r.userId) },
@@ -114,7 +81,7 @@ export const actions: Actions = {
       actor,
       async (plan, db) => {
         if (!(await persons(db, [id])).length) fail('NOT_FOUND');
-        plan.assignments.set(id, input.assignments);
+        ops.replaceAssignments(plan, id, input);
         for (const [key, value] of Object.entries(input.extensions ?? {})) {
           const entry = ext.memberEditor.list().find((e) => e.key === key);
           if (!entry) fail('INVALID_INPUT');
@@ -132,10 +99,7 @@ export const actions: Actions = {
       c,
       actor,
       async (plan) => {
-        const id = randomUUID(),
-          p = { name: input.name, enabled: true };
-        plan.jobTitles.set(id, p);
-        return { data: { id, ...p } };
+        return { data: ops.createJobTitle(plan, randomUUID(), input) };
       },
       { users: [] },
     ),
@@ -144,10 +108,7 @@ export const actions: Actions = {
       c,
       actor,
       async (plan) => {
-        const p = plan.jobTitles.get(id);
-        if (!p) fail('NOT_FOUND');
-        Object.assign(p, input);
-        return { data: { id, ...p } };
+        return { data: ops.updateJobTitle(plan, id, input) };
       },
       { users: [] },
     ),
@@ -156,15 +117,12 @@ export const actions: Actions = {
       c,
       actor,
       async (plan, db) => {
-        if (!plan.jobTitles.has(id)) fail('NOT_FOUND');
-        if (
-          await db.query
+        await ops.deleteJobTitle(plan, id, async (key) =>
+          db.query
             .selectFrom('departmentAssignments')
-            .where('jobTitleId', '=', id)
-            .exists()
-        )
-          fail('JOB_TITLE_IN_USE');
-        plan.jobTitles.delete(id);
+            .where('jobTitleId', '=', key)
+            .exists(),
+        );
       },
       { users: [] },
     ),

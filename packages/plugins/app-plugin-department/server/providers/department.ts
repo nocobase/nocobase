@@ -3,6 +3,7 @@ import {
   beforeUserRemovalToken,
   type UserRemovalHook,
 } from '@nocobase/app-plugin-authentication/server';
+import { departmentOperations } from '../directory-operations/index.js';
 import { mutate } from '../directory.js';
 import {
   ServiceProvider,
@@ -44,6 +45,7 @@ function createExtensions(container: ServiceContainer): DepartmentExtensions {
       },
       list: () => Array.from(listeners),
     },
+    removeDepartment: departmentOperations.removeDepartment,
     mutate: (actor, fn, options) =>
       mutate(container, actor, fn, { operation: options?.operation }),
   };

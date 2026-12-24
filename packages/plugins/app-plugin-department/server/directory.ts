@@ -1,210 +1,27 @@
+import { randomUUID } from 'node:crypto';
+import { snapshot, type Directory } from './directory-operations/read.js';
+import { prepareDirectory } from './directory-operations/check.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { setPrimaryDepartmentToken } from '@nocobase/app-plugin-users/server/tokens';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import type { ServiceContainer } from '@nocobase/service-provider';
-import { reportingGraph, findCycle, type NodeRow } from '../shared/rules.js';
+import type { NodeRow } from '../shared/rules.js';
 import {
-  current,
-  ancestors,
-  readTree,
   saveScope,
   saveAssignments,
   persons,
   group,
   fail,
-  type Assignment,
-  type JobTitle,
   batches,
-  startDay,
 } from './storage.js';
-import {
-  departmentExtensionsToken,
-  type DirectoryDraft,
-  type AssignmentInput,
-  type RemovedDepartment,
-} from './tokens.js';
+import { departmentExtensionsToken, type AssignmentInput } from './tokens.js';
 
-export interface Plan extends DirectoryDraft {
-  rows: Assignment[];
-  tree: Map<string, NodeRow>;
-  transferred: Set<string>;
-  /** What each department removed in this write did with its members and records. */
-  removals: Map<
-    string,
-    RemovedDepartment & { members: RemovedDepartment['members'][number][] }
-  >;
-}
 type Db = DatabaseConnection;
-async function snapshot(
-  container: ServiceContainer,
-  db: Db,
-  users?: string[],
-  department?: string,
-): Promise<Plan> {
-  const tree = await readTree(db);
-  const departments: DirectoryDraft['departments'] = new Map();
-  for (const [id, row] of tree)
-    if (!row.deletedAt)
-      departments.set(id, {
-        id,
-        name: row.name,
-        ancestorIds: ancestors(tree, id),
-      });
-  const jobTitles = new Map(
-    (await db.repository<JobTitle>('departmentJobTitles').findMany()).map(
-      ({ id, name, enabled }) => [id, { name, enabled }],
-    ),
-  );
-  const superiorEdges: DirectoryDraft['superiorEdges'] = new Map();
-  for (const source of container
-    .resolve(departmentExtensionsToken)
-    .superiorEdges.list())
-    superiorEdges.set(
-      source.key,
-      new Map(Object.entries(await source.all(db))),
-    );
-  let rows: Assignment[] = [];
-  if (users) {
-    // Only leaders and external endpoints can participate in a cycle outside the edited population.
-    const selected = new Set(users);
-    for (const row of await current(db, { isLeader: true }))
-      selected.add(row.userId);
-    if (department)
-      for (const row of await current(db, { departmentId: department }))
-        selected.add(row.userId);
-    for (const map of superiorEdges.values())
-      for (const [user, targets] of map) {
-        selected.add(user);
-        for (const id of targets) selected.add(id);
-      }
-    for (const ids of batches([...selected])) {
-      const list = await db.query
-        .selectFrom<
-          Assignment & { endedAt: Date | null } & Record<string, unknown>
-        >('departmentAssignments')
-        .selectAll()
-        .where('endedAt', 'is', null)
-        .where('userId', 'in', ids)
-        .execute<Assignment>();
-      rows.push(
-        ...list.map((r) => ({
-          ...r,
-          isPrimary: Boolean(r.isPrimary),
-          isLeader: Boolean(r.isLeader),
-        })),
-      );
-    }
-  } else rows = await current(db);
-  const assignments: DirectoryDraft['assignments'] = new Map();
-  for (const [id, list] of group(rows))
-    assignments.set(
-      id,
-      list.map(
-        ({ departmentId, jobTitleId, isPrimary, isLeader, startedAt }) => ({
-          departmentId,
-          jobTitleId,
-          isPrimary,
-          isLeader,
-          startedAt: startDay(startedAt),
-        }),
-      ),
-    );
-  return {
-    tree,
-    rows,
-    assignments,
-    departments,
-    jobTitles,
-    superiorEdges,
-    transferred: new Set(),
-    removals: new Map(),
-  };
-}
-function normalize(plan: Plan, tree: Map<string, NodeRow>, now: Date) {
-  const structure = new Set<string>();
-  const siblingNames = new Set<string>();
-  const sorts = new Map<string | null, number>();
-  for (const r of tree.values())
-    if (!r.deletedAt)
-      sorts.set(r.parentId, Math.max(sorts.get(r.parentId) ?? 0, r.sort));
-  for (const [id, row] of tree)
-    if (!row.deletedAt && !plan.departments.has(id)) {
-      if (!row.recordsDisposition) fail('INVALID_INPUT');
-      row.deletedAt = now;
-      structure.add(id);
-    }
-  for (const [id, d] of plan.departments) {
-    const parentId = d.ancestorIds.at(-1) ?? null;
-    if (parentId && !plan.departments.has(parentId))
-      fail('REFERENCED_RESOURCE_NOT_FOUND');
-    const name = d.name.trim();
-    if (!name || name.length > 100 || name.includes('/'))
-      fail('DEPARTMENT_NAME_INVALID');
-    const key = JSON.stringify([parentId, name]);
-    if (siblingNames.has(key)) fail('DEPARTMENT_NAME_TAKEN', { name });
-    siblingNames.add(key);
-    const old = tree.get(id);
-    if (old?.deletedAt || id !== d.id) fail('INVALID_INPUT');
-    let sort = old?.sort ?? 0;
-    if (!old || parentId !== old.parentId) {
-      sort = (sorts.get(parentId) ?? 0) + 1;
-      sorts.set(parentId, sort);
-      structure.add(id);
-    }
-    tree.set(id, {
-      id,
-      name,
-      parentId,
-      sort,
-      deletedAt: null,
-      recordsDisposition: null,
-      recordsTransferredToId: null,
-    });
-  }
-  for (const [id, d] of plan.departments) d.ancestorIds = ancestors(tree, id);
-  return structure;
-}
-function validate(plan: Plan, previous: Map<string, Assignment[]>) {
-  const names = new Set<string>();
-  for (const p of plan.jobTitles.values()) {
-    p.name = p.name.trim();
-    if (!p.name || p.name.length > 50) fail('INVALID_INPUT');
-    if (names.has(p.name)) fail('JOB_TITLE_NAME_TAKEN', { name: p.name });
-    names.add(p.name);
-  }
-  for (const [user, rows] of plan.assignments) {
-    const ids = new Set<string>();
-    for (const r of rows) {
-      if (!plan.departments.has(r.departmentId))
-        fail('REFERENCED_RESOURCE_NOT_FOUND');
-      if (ids.has(r.departmentId)) fail('ASSIGNMENT_DUPLICATED');
-      ids.add(r.departmentId);
-      if (r.jobTitleId !== null) {
-        const p = plan.jobTitles.get(r.jobTitleId);
-        if (!p) fail('REFERENCED_RESOURCE_NOT_FOUND');
-        if (
-          !p.enabled &&
-          !plan.transferred.has(user) &&
-          !previous
-            .get(user)
-            ?.some(
-              (old) =>
-                old.departmentId === r.departmentId &&
-                old.jobTitleId === r.jobTitleId,
-            )
-        )
-          fail('JOB_TITLE_DISABLED', { name: p.name });
-      }
-    }
-    if (rows.length && rows.filter((r) => r.isPrimary).length !== 1)
-      fail('PRIMARY_DEPARTMENT_REQUIRED');
-  }
-}
 async function persist(
   db: Db,
-  plan: Plan,
-  old: Plan,
+  plan: Directory,
+  old: Directory,
   structure: Set<string>,
   now: Date,
   actor: string,
@@ -244,20 +61,6 @@ async function persist(
       .values(batch.map((row) => ({ ...row, createdAt: now, updatedAt: now })))
       .execute();
   await saveScope(db, plan.tree, structure);
-  for (const [id, p] of plan.jobTitles) {
-    const prior = old.jobTitles.get(id);
-    if (!prior)
-      await db.query
-        .insertInto('departmentJobTitles')
-        .values({ id, ...p, createdAt: now, updatedAt: now })
-        .execute();
-    else if (prior.name !== p.name || prior.enabled !== p.enabled)
-      await db.query
-        .updateTable('departmentJobTitles')
-        .set({ ...p, updatedAt: now })
-        .where('id', '=', id)
-        .execute();
-  }
   for (const id of old.jobTitles.keys())
     if (!plan.jobTitles.has(id)) {
       if (
@@ -274,6 +77,34 @@ async function persist(
         .where('id', '=', id)
         .execute();
     }
+  // Free names needed by another title before assigning any final names.
+  const finalNames = new Set(
+    Array.from(plan.jobTitles.values(), (p) => p.name),
+  );
+  for (const [id, prior] of old.jobTitles) {
+    const next = plan.jobTitles.get(id);
+    if (next && next.name !== prior.name && finalNames.has(prior.name)) {
+      await db.query
+        .updateTable('departmentJobTitles')
+        .set({ name: '~' + randomUUID() })
+        .where('id', '=', id)
+        .execute();
+    }
+  }
+  for (const [id, p] of plan.jobTitles) {
+    const prior = old.jobTitles.get(id);
+    if (!prior)
+      await db.query
+        .insertInto('departmentJobTitles')
+        .values({ id, ...p, createdAt: now, updatedAt: now })
+        .execute();
+    else if (prior.name !== p.name || prior.enabled !== p.enabled)
+      await db.query
+        .updateTable('departmentJobTitles')
+        .set({ ...p, updatedAt: now })
+        .where('id', '=', id)
+        .execute();
+  }
 }
 function primary(rows?: readonly AssignmentInput[]) {
   return rows?.find((r) => r.isPrimary)?.departmentId ?? null;
@@ -281,7 +112,7 @@ function primary(rows?: readonly AssignmentInput[]) {
 export async function sync(
   container: ServiceContainer,
   db: Db,
-  plan: Plan,
+  plan: Directory,
   ids: Set<string>,
   dry = false,
   notify?: Set<string>,
@@ -314,7 +145,7 @@ export async function sync(
 export async function mutate<T>(
   container: ServiceContainer,
   actor: string,
-  fn: (plan: Plan, db: Db) => Promise<T>,
+  fn: (plan: Directory, db: Db) => Promise<T>,
   options: {
     users?: string[];
     department?: string;
@@ -339,11 +170,14 @@ export async function mutate<T>(
     const plan = structuredClone(old);
     const result = await fn(plan, db);
     const now = new Date();
-    const structure = normalize(plan, plan.tree, now);
-    const previous = group(old.rows);
-    validate(plan, previous);
-    const cycle = findCycle(reportingGraph(old), reportingGraph(plan));
-    if (cycle) {
+    const { structure, tree, departments, jobTitles, problems } =
+      prepareDirectory(old, plan, now);
+    const first = problems[0];
+    if (first) {
+      if (first.reason !== 'REPORTING_CYCLE')
+        fail(first.reason, first.metadata);
+      const cycle = first.ids;
+
       const names = new Map(
         (await persons(db, cycle)).map((p) => [p.id, p.name]),
       );
@@ -351,6 +185,8 @@ export async function mutate<T>(
         chain: cycle.map((id) => names.get(id) ?? id),
       });
     }
+    Object.assign(plan, { tree, departments, jobTitles });
+    const previous = group(old.rows);
     await persist(db, plan, old, structure, now, actor);
     const changed = await saveAssignments(db, previous, plan, now);
     if (options.removed) changed.add(options.removed);
@@ -401,7 +237,7 @@ export async function mutate<T>(
         now,
         before: old,
         after: plan,
-        removedDepartments: plan.removals,
+        removedDepartments: plan.removals ?? new Map(),
       };
       for (const listener of listeners) await listener(change, db);
     }

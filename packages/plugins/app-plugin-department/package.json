@@ -24,6 +24,10 @@
       "types": "./server/tokens.ts",
       "import": "./server/tokens.ts"
     },
+    "./server/directory-operations": {
+      "types": "./server/directory-operations/index.ts",
+      "import": "./server/directory-operations/index.ts"
+    },
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
@@ -77,6 +81,10 @@
       "./server/tokens": {
         "types": "./dist/server/tokens.d.ts",
         "import": "./dist/server/tokens.js"
+      },
+      "./server/directory-operations": {
+        "types": "./dist/server/directory-operations/index.d.ts",
+        "import": "./dist/server/directory-operations/index.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
