@@ -169,7 +169,16 @@ function MailSearchableSelect({
     >
       <ComboboxInput
         {...labelling}
-        className={cn('w-full', className)}
+        className={cn(
+          // Closed, it is a list to open; opened, a field to type in. The text and the space around the buttons follow.
+          'w-full [&_[data-slot=input-group-addon]]:[cursor:inherit] [&_input]:[cursor:inherit]',
+          disabled
+            ? 'cursor-default'
+            : search === undefined
+              ? 'cursor-pointer'
+              : 'cursor-text',
+          className,
+        )}
         placeholder={
           chosenText ||
           (typeof placeholder === 'string' ? placeholder : undefined)

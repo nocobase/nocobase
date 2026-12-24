@@ -11,12 +11,14 @@ import { MemoryRouter } from 'react-router';
 import {
   AppSidebar,
   AppSidebarProvider,
+  AppSidebarToggle,
 } from '../../client/layouts/components/app-sidebar';
 import { NavigationMenu } from '../../client/layouts/components/navigation-menu';
 import {
   ComposedNavigation,
   SettingsNavigation,
 } from '../../client/layouts/components/settings-navigation';
+import { SettingsTop } from '../../client/layouts/components/settings-top';
 import {
   createAppSidebarPreferenceStore,
   SidebarPreferenceProvider,
@@ -24,8 +26,8 @@ import {
 import type { RouteNavigationItem } from '../../client/routing/route-navigation';
 import '../../client/styles.css';
 
-// Long labels beside counts and expand buttons, a long settings category name beside its fold arrow, and a three-level
-// menu, in the real sidebar and application stylesheet. No backend or authentication is needed for this fixture.
+// The settings search over the menu, long labels beside counts and expand buttons, a long settings category name beside
+// its fold arrow, and a three-level menu, in the real sidebar and application stylesheet. No backend or authentication is needed for this fixture.
 const runtime = await createTestI18nRuntime({ strict: false });
 
 function page(
@@ -134,7 +136,12 @@ createRoot(document.getElementById('root')!).render(
         value={createAppSidebarPreferenceStore('/fixture')}
       >
         <AppSidebarProvider>
-          <AppSidebar label='Navigation'>
+          <AppSidebar
+            label='Navigation'
+            top={
+              <SettingsTop query='' onQueryChange={() => {}} showBack={false} />
+            }
+          >
             <NavigationMenu
               items={items}
               label='Menu'
@@ -151,6 +158,7 @@ createRoot(document.getElementById('root')!).render(
               selectedKey='fixture:/cables:cables'
             />
           </AppSidebar>
+          <AppSidebarToggle />
         </AppSidebarProvider>
       </SidebarPreferenceProvider>
     </MemoryRouter>
