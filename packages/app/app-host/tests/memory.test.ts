@@ -42,3 +42,44 @@ it('keeps heap and RSS as independent measurements', () => {
   });
   expect(sampleHostMemory()).toMatchObject({ heapUsed: 100, rss: 400 });
 });
+
+it.runIf(process.platform === 'linux').each([
+  ['v2', '0::/tenant', '/tenant', 'inactive_file 300', 400],
+  ['v2 root', '0::/', '', 'inactive_file 900', 600],
+  [
+    'v1',
+    '5:cpu,memory:/app\n0::/',
+    '/memory/app',
+    'inactive_file 10\ntotal_inactive_file 250',
+    350,
+  ],
+  ['v1 local', '5:memory:/', '/memory', 'inactive_file 200', 300],
+  ['active and shared only', '0::/', '', 'active_file 500\nshmem 400', 100],
+  ['invalid statistic', '0::/', '', 'inactive_file -200', 100],
+  ['read error', '0::/', '', null, 100],
+] as const)(
+  'accounts for reclaimable cache with %s',
+  (_, groups, directory, stats, expected) => {
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(600);
+    vi.spyOn(process, 'availableMemory').mockReturnValue(100);
+    vi.mocked(readFileSync).mockImplementation((path) => {
+      if (path === '/proc/meminfo') return 'MemAvailable: 1 kB\n';
+      if (path === '/proc/self/cgroup') return groups;
+      if (path === `/sys/fs/cgroup${directory}/memory.stat` && stats !== null)
+        return stats;
+      throw new Error('unavailable');
+    });
+    expect(sampleHostMemory().available).toBe(expected);
+    vi.mocked(readFileSync).mockReturnValueOnce('MemAvailable: 0 kB\n');
+    expect(sampleHostMemory().available).toBe(0);
+  },
+);
+
+it('keeps native availability without a cgroup limit', () => {
+  vi.spyOn(process, 'constrainedMemory').mockReturnValue(0);
+  vi.spyOn(process, 'availableMemory').mockReturnValue(100);
+  vi.mocked(readFileSync).mockReturnValue(
+    'MemAvailable: 1 kB\n0::/\ninactive_file 500',
+  );
+  expect(sampleHostMemory().available).toBe(100);
+});
