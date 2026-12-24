@@ -20,6 +20,7 @@ const zhTW: ApprovalFlowsResource = {
     pending: '從未啟用',
     unpublished: 'V{{no}} 未發布',
   },
+  fileUsage: '簽核附件',
   nav: {
     center: '簽核',
     groupApprovals: '簽核',

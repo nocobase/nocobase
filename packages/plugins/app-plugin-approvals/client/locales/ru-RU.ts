@@ -20,6 +20,7 @@ const ruRU: ApprovalFlowsResource = {
     pending: 'Ещё не включался',
     unpublished: 'V{{no}} не опубликована',
   },
+  fileUsage: 'Вложения согласований',
   nav: {
     center: 'Согласование',
     groupApprovals: 'Согласование',

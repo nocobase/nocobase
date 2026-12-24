@@ -51,24 +51,24 @@ function: File upload and storage
   {
     "key": "files.check-disk",
     "title": "An administrator tests a configured storage disk",
-    "expected": "The storage page shows the check result for the selected disk.",
+    "expected": "Check storage in the disk's row menu, or Check disk in the header of its details, updates the disk's status; the details list the result of writing, reading and deleting a temporary file, with the reason of a failed step.",
     "permission": true
   },
   {
     "key": "files.check-all-disks",
     "title": "An administrator checks every storage disk at once",
-    "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results. Without File storage · Check, neither Check all disks nor the row Check buttons are offered.",
+    "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results. Without File storage · Check, neither Check all disks in the page header nor Check storage in the row menus is offered.",
     "permission": true
   },
   {
     "key": "files.storage-refresh-failed",
     "title": "An administrator refreshes File storage while the server cannot answer",
-    "expected": "Refresh is the last icon button in the page header, with a \"Refresh\" tooltip on hover and keyboard focus, while Check all disks keeps its label; while the refresh runs its icon spins and further presses do nothing. When it fails, the storages and features loaded before stay on the page with a message saying the refresh failed and the last loaded data is shown, and Refresh can be pressed again."
+    "expected": "Refresh is the last icon button in the page header, with a \"Refresh\" tooltip on hover and keyboard focus, to the right of Check all disks, which is offered only on the Storage tab; while the refresh runs its icon spins and further presses do nothing. When it fails, the storages and features loaded before stay on the page with a message saying the refresh failed and the last loaded data is shown, and Refresh can be pressed again."
   },
   {
     "key": "files.storage-copy-config",
     "title": "An administrator copies the configuration example of a storage",
-    "expected": "The storage's details show a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
+    "expected": "How to change in the storage's details opens a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
   },
   {
     "key": "file-storage.view-vs-check",

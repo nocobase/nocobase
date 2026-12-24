@@ -63,9 +63,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       disk: '保存先',
       download: 'ダウンロード',
       files: 'ファイル',
-      setting: '設定項目',
-      value: '現在の値',
-      source: '設定元',
       actions: '操作',
     },
     default: '既定',
@@ -127,7 +124,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       '新しくアップロードしたファイルは、特に指定がなければここに保存されます。',
     notDefaultSubtitle: 'このディスクを指定した機能だけが使います。',
     notFound: 'ディスク「{{disk}}」は設定されていません。',
+    configuration: '基本設定',
+    rowActions: '「{{disk}}」の操作',
+    viewDetails: '設定と診断を表示',
     howToChange: '変更方法',
+    howToChangeIntro:
+      '`config.yml` の `drive.disks.{{disk}}` を設定し、アプリケーションを再デプロイしてください。',
     howToChangeNote:
       'Alibaba Cloud OSS（`oss`）やカスタムドライバーも使えます。変更したら再デプロイし、リバースプロキシのリクエスト本文の上限も、ファイルサイズの上限以上に設定してください。',
     snippet: {
@@ -147,12 +149,9 @@ const jaJP: LocaleResource<typeof enUS> = {
         'キーの代わりに provider: aliyun-ecs-ram-role も指定可（併用は不可）',
     },
     check: {
-      title: '確認',
-      run: '確認',
-      rerun: 'もう一度確認',
+      title: '読み書きの確認',
+      run: 'ディスクを確認',
       all: 'すべてのディスクを確認',
-      allRunning: 'ディスクを確認中…',
-      runDisk: 'ディスク「{{disk}}」を確認',
       announce: '{{disk}}：{{result}}',
       announceAll:
         'すべてのディスクを確認しました。正常：{{ok}}件、失敗または未実行：{{failed}}件。',

@@ -58,9 +58,6 @@ const zhCN: LocaleResource<typeof enUS> = {
       disk: '存到',
       download: '下载',
       files: '文件',
-      setting: '设置',
-      value: '当前值',
-      source: '来源',
       actions: '操作',
     },
     default: '默认',
@@ -121,7 +118,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     defaultSubtitle: '新上传的文件默认存到这里。',
     notDefaultSubtitle: '只被指定它的功能使用。',
     notFound: '未配置磁盘 {{disk}}。',
-    howToChange: '如何修改',
+    configuration: '基本配置',
+    rowActions: '{{disk}} 的操作',
+    viewDetails: '查看配置与诊断',
+    howToChange: '如何修改配置',
+    howToChangeIntro:
+      '在 `config.yml` 中设置 `drive.disks.{{disk}}`，然后重新部署应用。',
     howToChangeNote:
       '也支持阿里云 OSS（`oss`）和自定义驱动。修改后需要重新部署，并把反向代理的请求体上限调到不低于单文件上限。',
     snippet: {
@@ -140,12 +142,9 @@ const zhCN: LocaleResource<typeof enUS> = {
         '也可改用 provider: aliyun-ecs-ram-role，二者不能同时使用',
     },
     check: {
-      title: '检查',
-      run: '检查',
-      rerun: '重新检查',
+      title: '读写检查',
+      run: '检查磁盘',
       all: '检查全部磁盘',
-      allRunning: '正在检查磁盘…',
-      runDisk: '检查 {{disk}}',
       announce: '{{disk}}：{{result}}',
       announceAll: '全部磁盘已检查。正常：{{ok}}；失败或未能执行：{{failed}}。',
       leftBehind: '临时文件 {{key}} 仍留在磁盘上，请手动删除。',
@@ -184,7 +183,7 @@ const zhCN: LocaleResource<typeof enUS> = {
         unknown: '失败',
       },
     },
-    usedBy: '使用这个磁盘的功能',
+    usedBy: '使用此磁盘的功能',
     noUsagesOnDisk: '没有功能在这个磁盘上存文件。',
     download: {
       authenticated: '需登录与权限',

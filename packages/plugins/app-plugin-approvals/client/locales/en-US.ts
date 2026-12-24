@@ -25,6 +25,8 @@ const enUS: typeof accessEnUS &
   typeof notificationsEnUS &
   TaskCenterUiLocale & {
     readonly delivery: typeof delivery;
+    /** What stores files on the File storage page (`server/providers/runtime.ts`). */
+    readonly fileUsage: string;
     readonly nav: typeof nav;
     readonly center: typeof center;
     readonly admin: typeof admin;
@@ -43,6 +45,7 @@ const enUS: typeof accessEnUS &
   ...accessEnUS,
   ...notificationsEnUS,
   delivery,
+  fileUsage: 'Approval attachments',
   nav,
   center,
   admin,
