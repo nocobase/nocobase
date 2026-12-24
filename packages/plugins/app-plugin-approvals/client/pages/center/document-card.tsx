@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { approvalIcon } from '#lib/approval-icons';
 import type { Translate } from '#lib/i18n';
 import { OPEN_DOCUMENT_STATES } from '../../../shared/document-status.js';
@@ -11,6 +13,7 @@ export function documentCard(
   document: ApprovalDocumentSummary,
   /** When it came to wait for its applicant; "Started by me" shows none, as its summary has the submission time. */
   time = '',
+  badges?: ReactNode,
 ): ListCard {
   const open = (OPEN_DOCUMENT_STATES as readonly string[]).includes(
     document.status,
@@ -27,7 +30,13 @@ export function documentCard(
       subject: document.approvalKey,
       subjectLabel: document.name,
       icon: approvalIcon(document.icon),
-      summary: <DocumentSummary document={document} applicant={false} />,
+      summary: (
+        <DocumentSummary
+          document={document}
+          badges={badges}
+          applicant={false}
+        />
+      ),
     },
   };
 }

@@ -262,6 +262,34 @@ describe('admin UX fixes', () => {
     });
   });
 
+  it('lets an extension replace the dialog that deletes an approval', async () => {
+    function WithDeleteDialog(): ReactElement {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            deleteDialog: ({ flowKey }) => <p>{flowKey} is used by Trip</p>,
+          }}
+        >
+          <ApprovalFlowsListPage />
+        </ApprovalSlotContext.Provider>
+      );
+    }
+    setupApp(<WithDeleteDialog />, '/settings/approvals/flows', (call) => {
+      if (call.path.includes('permissions'))
+        return grants(['view', 'manage', 'delete'], ['view']);
+      if (call.path === 'approvalFlows')
+        return { meta: { editable: true }, data: [pendingFlow] };
+      return { data: {} };
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Leave request/ }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Delete/ }));
+    expect(await screen.findByText('leave is used by Trip')).toBeVisible();
+  });
+
   it('shows AdminSections when documents permission is absent but extension tab is visible', async () => {
     setupApp(
       <WithAdminSection visible>

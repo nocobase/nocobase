@@ -3,7 +3,11 @@ import type { JsonObject } from '@nocobase/lifecycle';
 import { compatibleDraft, draftFieldLabel } from '../relations.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
-import type { DocumentRow, DocumentState } from '../lifecycle.js';
+import {
+  isPluginDraft,
+  type DocumentRow,
+  type DocumentState,
+} from '../lifecycle.js';
 import type {
   CompiledApproveNode,
   CompiledHandleNode,
@@ -235,6 +239,7 @@ export async function documentDetail(
           ),
         }
       : {}),
+    ...(isPluginDraft(document) ? { pluginDraft: true } : {}),
     approvalKey: document.approvalKey,
     name: model ? modelText(model, model.approval.name, viewer.locale) : '',
     icon: model?.approval.icon ?? 'file-check',

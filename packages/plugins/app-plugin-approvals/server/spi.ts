@@ -490,6 +490,7 @@ export { chunked } from './batches.js';
 
 export type { LockRunner } from './lock.js';
 export { userRefs } from './documents/users.js';
+export { modelDisplay } from './documents/display.js';
 export { activePersonFilter, activeUserIds } from './engine/people.js';
 export { OPEN_TASK_STATUSES, sameId } from './engine/rows.js';
 export type { ApprovalLifecycleTypes } from './documents/lifecycle.js';

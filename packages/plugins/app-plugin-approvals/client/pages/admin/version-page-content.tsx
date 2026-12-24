@@ -153,6 +153,7 @@ function CommunityVersionViewer({
   const [activating, setActivating] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
 
   const version = versionQuery.data;
@@ -450,7 +451,7 @@ function CommunityVersionViewer({
         onActivate={handleActivate}
       />
       {access.remove ? (
-        <DeleteApprovalDialog
+        <DeleteDialog
           flowKey={flowKey}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}

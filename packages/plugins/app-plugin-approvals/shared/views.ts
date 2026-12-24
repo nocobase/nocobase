@@ -220,6 +220,8 @@ export interface ApprovalDocumentActions extends ApprovalActionFields {
 
 export interface ApprovalDocument {
   readonly reviewRequired?: boolean | undefined;
+  /** A draft an extension started for its applicant, who submits or discards it. */
+  readonly pluginDraft?: boolean;
   /** The document's id: its page and every operation on it use it. */
   readonly id: string;
   readonly writeBackResults?: readonly import('./hooks.js').WriteBackResult[];

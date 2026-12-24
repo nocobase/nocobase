@@ -7,15 +7,17 @@ export type FormErrors = Readonly<Record<string, string>>;
 export const isEditable = (field: ApprovalFieldView): boolean =>
   field.permission === 'edit' || field.permission === 'req';
 
-/** The values of the fields this form may write: what a submit sends. */
+/** The values of the fields this form may write: what a save or a submit sends. An emptied field is sent as null. */
 export function writableValues(
   fields: readonly ApprovalFieldView[],
   values: FormValues,
 ): FormValues {
   const result: FormValues = {};
-  for (const field of fields)
-    if (isEditable(field) && values[field.name] !== undefined)
-      result[field.name] = values[field.name];
+  for (const field of fields) {
+    const value = values[field.name];
+    if (!isEditable(field) || value === undefined) continue;
+    result[field.name] = value;
+  }
   return result;
 }
 

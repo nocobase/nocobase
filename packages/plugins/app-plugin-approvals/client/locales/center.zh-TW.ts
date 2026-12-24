@@ -45,6 +45,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     draft: '草稿',
   },
   list: {
+    toSubmit: '待發起',
     toRevise: '待修改',
     view: '檢視',
     unread: '未讀',
@@ -100,6 +101,10 @@ const centerZhTW: LocaleResource<typeof center> = {
     submitted: '已提交',
     draftSaved: '已儲存草稿',
     draftDeleted: '已刪除草稿',
+    discard: '撤銷',
+    discardTitle: '撤銷這份待發起的簽核？',
+    discardConfirm: '這份簽核及已填寫的內容將被刪除，且無法復原。',
+    discarded: '已撤銷',
     required: '此欄位為必填',
     invalid: '此內容不符合要求',
     noFields: '這裡沒有需要填寫的內容。',

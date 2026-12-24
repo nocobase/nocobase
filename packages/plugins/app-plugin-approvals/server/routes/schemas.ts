@@ -1106,6 +1106,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
         description:
           'Review the current document when a legacy resubmission has no content digest.',
       }),
+      pluginDraft: z.boolean().optional().meta({
+        description:
+          'A draft an extension started for its applicant to submit or discard.',
+      }),
       writeBackResults: z
         .array(
           z.object({
