@@ -997,15 +997,18 @@ describe('the todo center', () => {
   });
 
   it('keeps the list as it was behind a document on a narrow screen', async () => {
+    const searches: unknown[] = [];
     await open('/approvals/mine', (call) => {
       if (call.path === 'approvalFlows/tasks/counts')
         return { data: { pending: 0, ccUnread: 0 } };
       if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
-      if (call.path === 'approvalFlows/documents')
+      if (call.path === 'approvalFlows/documents') {
+        searches.push(call.query['q']);
         return {
           data: [summary()],
           meta: { total: 41, page: Number(call.query['page']), pageSize: 20 },
         };
+      }
       if (call.path === 'approvalFlows/documents/7')
         return { data: document() };
       return { data: [], meta: {} };
@@ -1013,6 +1016,8 @@ describe('the todo center', () => {
     fireEvent.change(await screen.findByRole('searchbox'), {
       target: { value: 'Berlin' },
     });
+    // The search applies after a pause and starts at the first page again.
+    await waitFor(() => expect(searches).toContain('Berlin'));
     fireEvent.click(await screen.findByRole('button', { name: /Next/ }));
     await screen.findByText('Page 2 of 3, 41 approvals');
     expect(
