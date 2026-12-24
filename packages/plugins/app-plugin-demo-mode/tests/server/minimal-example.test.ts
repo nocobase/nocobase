@@ -298,6 +298,10 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
         await app.request('/demoMode/configuration', { headers: quick })
       ).json();
       expect(config.data.canManage).toBe(false);
+      const localized = Object.values(status.data.accountsByLanguage).flat();
+      expect(localized.length).toBeGreaterThan(0);
+      for (const account of localized)
+        expect(account).toMatchObject({ password: '' });
       for (const action of [
         'data/clear',
         'data/reset',
@@ -313,7 +317,14 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
         });
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({
-          error: { reason: 'DEMO_PASSWORD_REQUIRED' },
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            reason: 'DEMO_PASSWORD_REQUIRED',
+            domain: 'demoMode',
+            message:
+              'Sign in with a password to manage demo data or configuration.',
+          },
         });
       }
       expect(await demo.status()).toEqual(before);
