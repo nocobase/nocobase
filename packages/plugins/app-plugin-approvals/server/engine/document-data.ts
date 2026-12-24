@@ -197,7 +197,7 @@ export class DocumentData {
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
     if (!trusted && column !== 'start') checkWritable(model, column, values);
-    let patch = await bindAttachments(
+    const patch = await bindAttachments(
       db,
       model,
       String(document.id),
@@ -205,16 +205,15 @@ export class DocumentData {
       values,
       trusted,
     );
-    // An applicant empties a field its model requires: the draft holds no value for it, and a submission misses it.
+    // A draft keeps null for a required field the applicant emptied; for the checks that field is missing.
+    const merged = { ...current, ...patch };
     const cleared = draft
       ? (model.documentModel.required ?? []).filter(
-          (name) => patch[name] === null,
+          (name) => merged[name] === null,
         )
       : [];
-    const kept = omit(current, cleared);
-    patch = omit(patch, cleared);
-    checkValues(model, column, patch, {
-      current: kept,
+    checkValues(model, column, omit(patch, cleared), {
+      current: omit(current, cleared),
       required,
       partial: !!draft && (stored || isPluginDraft(document)),
     });
@@ -226,7 +225,7 @@ export class DocumentData {
         ...(trusted ? values : draft?.snapshots),
       },
       previous: current,
-      edited: { ...kept, ...normalized },
+      edited: { ...current, ...normalized },
     };
   }
 

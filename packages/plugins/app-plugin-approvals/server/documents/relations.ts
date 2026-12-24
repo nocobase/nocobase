@@ -849,6 +849,14 @@ export function compatibleDraft(
           field.source.nullable === false &&
           access === 'read'));
     if (
+      value === null &&
+      field?.source?.nullable === false &&
+      !field.readOnly &&
+      (access === 'edit' || access === 'req')
+    ) {
+      // The applicant emptied this field. Keeping it present stops its default from coming back.
+      values[name] = null;
+    } else if (
       field &&
       (protectedField ||
         (!field.readOnly &&
