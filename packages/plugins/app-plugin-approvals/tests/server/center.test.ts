@@ -2447,6 +2447,40 @@ test('notice.delivery: preparation failures identify affected recipients without
     path: '/approvals/' + created.id,
   });
   expect(await inbox(app, outsider.id, 0)).toEqual([]);
+  // A plugin words why its step ended the document for each recipient.
+  await notifier.send([
+    {
+      ...notice,
+      type: 'terminated',
+      status: 'withdrawn',
+      key: requestId(),
+      describe: async ({ userId, locale }) =>
+        `Canceled for ${userId} ${locale}`,
+    },
+  ]);
+  expect(send).toHaveBeenLastCalledWith(
+    'approvalFlows.terminated',
+    expect.objectContaining({
+      data: {
+        'in-app': expect.objectContaining({
+          body: expect.stringContaining(`Canceled for ${lead.id} en-US`),
+        }),
+      },
+    }),
+  );
+  // A reader the plugin has no words for does not get the recorded reason instead.
+  await notifier.send([
+    {
+      ...notice,
+      type: 'terminated',
+      status: 'withdrawn',
+      key: requestId(),
+      action: { type: 'terminate', comment: 'Restricted', actorId: null },
+      describe: async () => undefined,
+    },
+  ]);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(send.mock.lastCall)).not.toContain('Restricted');
 });
 
 test('engine.cc: only the recipient may mark one copy, including previous rounds', async ({

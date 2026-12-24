@@ -80,6 +80,10 @@ export interface ApprovalKernel {
     documentId: string;
     source: string;
     reason: string;
+    /** The words of `reason` in the applicant's notice, in their language. */
+    describe?: (
+      reader: import('../node-types.js').NodeReader,
+    ) => Promise<string | undefined>;
     requestId: string;
   }): Promise<EngineResult>;
   readonly options: Pick<

@@ -120,6 +120,46 @@ function: Community approval plugin steps
     "key": "approvals.plugin-returned-by",
     "title": "An applicant opens a request a plugin step returned after an approver had returned it to an earlier step",
     "expected": "The banner names the plugin step and its reason, not the approver or the approver's comment."
+  },
+  {
+    "key": "approvals.plugin-people",
+    "title": "An administrator assigns people to a plugin step",
+    "expected": "The node list includes the plugin step and still shows it when filtered to Missing people. After people are chosen and saved, the step names them, also after reopening the version. Someone who may view the flow but not configure it sees the same people and cannot change them.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-people-missing",
+    "title": "An administrator enables an imported version whose plugin step has nobody assigned",
+    "expected": "The version stays inactive and names the plugin step that needs people. It can be enabled once people are assigned to that step."
+  },
+  {
+    "key": "approvals.plugin-reason",
+    "title": "A participant reads why a plugin step ended a request",
+    "expected": "The plugin step in Activity and the applicant's notification give the reason in the reader's own language. A reader who may not know the reason sees that the request ended and no reason from the plugin.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-return-reason",
+    "title": "An applicant opens a request a plugin step sent back with a comment only some people may read",
+    "expected": "The banner above the form gives the comment to an applicant who may read it. For an applicant who may not, the banner says that the request was returned and shows no comment.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-terminate-notice",
+    "title": "An applicant is notified that a plugin terminated their request, with a notification text that includes the reason",
+    "expected": "The notification gives the reason in the applicant's language. When the plugin withholds the reason from the applicant, the text leaves it empty and never shows the recorded one.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-earlier-rounds",
+    "title": "An applicant looks back at a plugin step after resubmitting a returned request",
+    "expected": "Activity keeps an entry for the plugin step in every round, each with the details of its own run."
+  },
+  {
+    "key": "approvals.plugin-queue",
+    "title": "An administrator works through a queue a plugin adds to Approval administration",
+    "expected": "Items offers the plugin's queue with a badge for the number of requests waiting in it. Choosing it lists those requests and opens the selected one. People who may not manage approvals see neither the queue nor its number.",
+    "permission": true
   }
 ]
 ```

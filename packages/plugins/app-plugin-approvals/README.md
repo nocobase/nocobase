@@ -196,6 +196,10 @@ To simulate a particular path, pass a map keyed by node key as the last argument
 
 A complete result may also include `save: { title: 'Verified order' }`. The engine validates and saves these document fields, updates the title and records changes in the same transaction as the step result. The original submission stays intact. **Every `save` is trusted.** It bypasses field write permissions and attachment ownership checks. Authorize the source and construct the patch on the server. Never forward user input directly.
 
+A step that takes people by name declares `envUsers: { requiredWhen: { 'config.team[].type': 'env' } }`, with paths from the node. Their list then lives in `env.json` `nodes.<key>.users`, as an approve step's does: it is changed with `flows/configure`, missing people are reported as `ENV_MISSING`, and `compile(config, { key, users })` receives their ids. Keep user ids out of `config`.
+
+Words shown to people belong to their reader. Instead of a `comment`, a result can carry `cause`, facts of your own such as `{ why: 'expired', orderId }`, stored in `run.ext.cause` and never sent to a page as they are. Return what the viewer may know of it from `view`, and word it for one recipient of the notice in `describe(run, { userId, locale })`, or answer `undefined` when they may not know. A `comment` beside a `cause` reaches hooks only.
+
 Return `{ kind: 'cancel', comment }` to end the document as `withdrawn`. This calls `leave` with `completed` and uses termination notification settings. In a package test, supply a waiting step's result with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Tests simulate the step without running live callbacks.
 
 Implement `hasProcessed(db, nodeRun)` to count work performed outside the approval as a first action. Use `await kernel.hasProcessed(db, documentId)` with the supplied connection to check another document across all rounds. Approval (even automatic), processing actions, registered processing events and plugin predicates count. Drafting and submitting alone do not. Withdrawal checks the current round under its own rule. Avoid circular lookups.
@@ -221,7 +225,7 @@ await kernel.terminateDocument({
 });
 ```
 
-Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
+Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source. Pass `describe({ userId, locale })` to word the reason of the applicant's notice in their language, or answer `undefined` to leave it out. The recorded `reason` still appears in Activity, so keep restricted details out of it.
 
 If the plugin prepared its input against a particular definition, include its `versionId` and `revision` in `kernel.startDocument`. A stale definition fails with `DOCUMENT_CHANGED`. Pass the same arguments when replaying a request.
 
@@ -262,4 +266,8 @@ const verification: ApprovalClientNodeType = {
 };
 ```
 
-Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `view` is what `view` answers for the visit the row is about, so a step passed twice and an earlier round keep what each visit showed. `last` marks the last event of its visit. `node` is the step's current state, given for the waiting row and the last event of the current round. When a step returned the document, the page says `returnReason(node)`, such as a reviewer's comment, or `step(node)` without it. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.
+
+A step with `envUsers` also implements `people(config)`, the conditions of whom it is for, so the node list shows them and finds a step whose people are missing. `summary(config, { people })` and `Settings` receive the people named in this environment.
+
+`adminQueues` adds a tab to the approvals list for administrators. With `render`, the page reads the tasks of the server's `box`. With `list`, the component reads and shows its own items, such as documents without tasks, and its badge comes from `registry.counts.add(async (db, viewer) => ({ <box>: number }))`, declared in `registry.viewSchemas.counts`.

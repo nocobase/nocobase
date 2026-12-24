@@ -186,8 +186,15 @@ async function recipientContent(
     notice.actor?.id === notice.applicant?.id
       ? applicant
       : await person(notice.actor);
+  // No words for this reader means they may not know the reason, so the recorded comment must not stand in for them.
+  const action = notice.describe
+    ? {
+        ...notice.action,
+        comment: (await notice.describe({ userId, locale })) ?? null,
+      }
+    : notice.action;
   return renderRecipientMessages(
-    notice,
+    { ...notice, action },
     userId,
     locale,
     fallback,

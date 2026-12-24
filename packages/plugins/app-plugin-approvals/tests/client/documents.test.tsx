@@ -20,6 +20,10 @@ import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+  ApprovalSlotContext,
+  useApprovalSlots,
+} from '../../client/extensions/slots.js';
 import ApprovalDocumentsPage from '../../client/pages/admin/documents.js';
 import ApprovalAdminHomePage from '../../client/pages/admin/home.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
@@ -71,8 +75,12 @@ const grants = (documents: string[], flows: string[] = ['view']) => ({
   },
 });
 
-async function open(route: string, handler: (call: ApiCall) => unknown) {
-  return renderWithApp(<Pages />, {
+async function open(
+  route: string,
+  handler: (call: ApiCall) => unknown,
+  element: ReactElement = <Pages />,
+) {
+  return renderWithApp(element, {
     route,
     namespace: PACKAGE_NAME,
     plugins: [approvalFlows()],
@@ -216,6 +224,65 @@ describe('documents management', () => {
       await screen.findByRole('columnheader', { name: 'Ended' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Waiting' })).toBeNull();
+  });
+
+  it('shows a queue whose list an extension reads itself, without asking for tasks', async () => {
+    const calls: ApiCall[] = [];
+    const Queue = (): ReactElement => {
+      const base = useApprovalSlots();
+      return (
+        <ApprovalSlotContext.Provider
+          value={{
+            ...base,
+            adminQueues: [
+              {
+                box: 'orders',
+                label: 'Order issues',
+                badge: (count) => `${count} order issues`,
+                list: ({ approvalKey, open: openDocument }) => (
+                  <button type='button' onClick={() => openDocument('7')}>
+                    Order issues of {approvalKey || 'all'}
+                  </button>
+                ),
+              },
+            ],
+          }}
+        >
+          <Pages />
+        </ApprovalSlotContext.Provider>
+      );
+    };
+    await open(
+      DOCUMENTS_PATH,
+      (call) => {
+        calls.push(call);
+        if (call.path === 'authorization/permissions')
+          return grants(['view', 'manage']);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 0, ccUnread: 0, orders: 2 } };
+        if (call.path === 'approvalFlows') return flowList;
+        if (call.path === 'approvalFlows/documents')
+          return {
+            data: [],
+            meta: { total: 0, page: 1, pageSize: 20, counts: COUNTS },
+          };
+        if (call.path === 'approvalFlows/documents/7')
+          return { data: document() };
+        return Response.json({}, { status: 404 });
+      },
+      <Queue />,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Order issues/ }));
+    const entry = await screen.findByRole('button', {
+      name: 'Order issues of all',
+    });
+    expect(calls.map((call) => call.path)).not.toContain('approvalFlows/tasks');
+    fireEvent.click(entry);
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain(
+        'approvalFlows/documents/7',
+      ),
+    );
   });
 
   it('names the version on each card on a phone', async () => {

@@ -42,7 +42,7 @@ export const USERS = {
   gone: 'u-gone',
 } as const;
 
-const USERNAMES: Record<string, string> = {
+export const USERNAMES: Record<string, string> = {
   [USERS.lin]: 'lin.xiao',
   [USERS.mgr]: 'mgr.wang',
   [USERS.gm]: 'gm.chen',

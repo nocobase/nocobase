@@ -10,6 +10,7 @@ export {
   useApprovalSlots,
   type TimelineRow,
   type AdminQueue,
+  type AdminQueueListProps,
   type AdminQueueProps,
   type AdminSectionExtension,
   type AdminDocumentsActionProps,
@@ -95,6 +96,7 @@ export { ApprovalForm } from './components/approval-form.js';
 export { StatusBadge } from './components/status-badge.js';
 export { FieldHistoryValue } from './components/field-history-value.js';
 export { DOCUMENT_QUERY_KEY } from './pages/center/shared.js';
+export { ADMIN_DOCUMENTS_QUERY_KEY } from './pages/admin/documents-tabs.js';
 export { ApprovalMark } from './components/approval-mark.js';
 export { PathPreview } from './components/path-preview.js';
 export { ApprovalInboxOutlet } from './extensions/inbox.js';

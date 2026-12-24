@@ -319,6 +319,7 @@ export const CONDITION_OPERATORS = [
   'not in',
   'hasAny',
   'hasAll',
+  'not hasAny',
 ] as const;
 export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
 
@@ -347,6 +348,10 @@ function literalText(node: ExpressionNode): string | undefined {
 }
 
 function rowOf(node: ExpressionNode): ConditionRow | undefined {
+  if (node.kind === 'unary') {
+    const row = node.op === 'not' ? rowOf(node.operand) : undefined;
+    return row?.op === 'hasAny' ? { ...row, op: 'not hasAny' } : undefined;
+  }
   if (node.kind !== 'binary') return undefined;
   if (!(CONDITION_OPERATORS as readonly string[]).includes(node.op))
     return undefined;
@@ -404,7 +409,7 @@ function literalSource(text: string): string {
 }
 
 function valueSource(row: ConditionRow): string {
-  if (['in', 'not in', 'hasAny', 'hasAll'].includes(row.op))
+  if (['in', 'not in', 'hasAny', 'hasAll', 'not hasAny'].includes(row.op))
     return `[${row.value
       .split(',')
       .map((item) => item.trim())
@@ -418,10 +423,14 @@ export function conditionSource(condition: SimpleCondition): string {
   const rows = condition.rows.filter((row) => row.field);
   if (rows.length === 0) return 'true';
   return rows
-    .map(
-      (row) =>
-        `${row.field.startsWith('steps.') ? row.field : 'values.' + row.field} ${row.op} ${valueSource(row)}`,
-    )
+    .map((row) => {
+      const field = row.field.startsWith('steps.')
+        ? row.field
+        : 'values.' + row.field;
+      return row.op === 'not hasAny'
+        ? `not (${field} hasAny ${valueSource(row)})`
+        : `${field} ${row.op} ${valueSource(row)}`;
+    })
     .join(` ${condition.logic} `);
 }
 

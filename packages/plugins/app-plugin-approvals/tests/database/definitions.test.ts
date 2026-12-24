@@ -187,6 +187,85 @@ describe('definitions', () => {
     ).rejects.toMatchObject({ code: 'ENV_MISSING' });
   });
 
+  it('keeps the people a plugin step names in the environment, as a built-in step does', async () => {
+    const extensions = new ApprovalExtensionRegistry();
+    const compiled: unknown[] = [];
+    extensions.nodeTypes.set('courier', {
+      type: 'courier',
+      schema: { type: 'object' },
+      outcomes: ['sent'],
+      envUsers: { requiredWhen: { 'config.to[].type': 'env' } },
+      compile: (config, context) => {
+        compiled.push(context);
+        return config;
+      },
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const service = definitions({
+      extensions,
+      context: { ...checkContext, extensions: extensions.checks() },
+    });
+    const flow = (to: string, extra: object = {}) =>
+      changedFlow((f) => {
+        f.nodes.unshift({
+          key: 'send',
+          type: 'courier',
+          name: 'Send',
+          config: { to: [{ type: to }] },
+          ...extra,
+        });
+      });
+    const people = {
+      fin: { users: ['li.min'] },
+      cc: { users: ['lin.xiao'] },
+    };
+    const missing = await service.importPackage(
+      approvalPackage({
+        'flow.json': flow('env'),
+        'env.json': { nodes: people },
+      }),
+      startup,
+    );
+    expect(missing.missingEnv).toContainEqual({ node: 'send', field: 'users' });
+    await expect(
+      service.activate('purchase', missing.versionId!),
+    ).rejects.toMatchObject({ code: 'ENV_MISSING' });
+    const env = { nodes: { ...people, send: { users: ['zhao.lei'] } } };
+    const complete = await service.importPackage(
+      approvalPackage({ 'flow.json': flow('env'), 'env.json': env }),
+      startup,
+    );
+    expect(complete.missingEnv).not.toContainEqual({
+      node: 'send',
+      field: 'users',
+    });
+    await service.model(complete.versionId!);
+    expect(compiled).toContainEqual({ key: 'send', users: ['u-zhao'] });
+    const refused = await service.importPackage(
+      approvalPackage({
+        'flow.json': flow('env', { users: ['zhao.lei'] }),
+        'env.json': env,
+      }),
+      startup,
+    );
+    expect(refused.problems).toContainEqual(
+      expect.objectContaining({ code: 'ENV_IN_FLOW', path: '/nodes/0/users' }),
+    );
+    // People the step no longer refers to are reported like a built-in step's.
+    const unused = await service.importPackage(
+      approvalPackage({ 'flow.json': flow('applicant'), 'env.json': env }),
+      startup,
+    );
+    expect(unused.problems).toContainEqual(
+      expect.objectContaining({
+        code: 'ENV_UNUSED',
+        path: '/nodes/send/users',
+      }),
+    );
+  });
+
   it('restores checked scripts and keeps execution-only legacy scripts ineligible for activation', async () => {
     const { compileHooks, hookDataAccess, versionMap } =
       await import('../../server/code/hooks.js');

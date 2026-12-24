@@ -210,12 +210,33 @@ export interface FlowDescriber {
 /** The kinds of value an extension can name (`center.event.<action>`, `center.taskStatus.<status>`, `center.auto.<reason>`). */
 export type ValueKind = 'event' | 'taskStatus' | 'auto';
 
-/** An unassigned-task queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
-export interface AdminQueue {
-  readonly box: import('../../shared/views.js').TaskBox;
+/** A queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
+export type AdminQueue = {
   readonly label: string;
   readonly badge: (count: number) => string;
-  readonly render: ComponentType<AdminQueueProps>;
+} & (
+  | {
+      readonly box: import('../../shared/views.js').TaskBox;
+      /** Shows the tasks of the box, which the page reads. */
+      readonly render: ComponentType<AdminQueueProps>;
+      readonly list?: undefined;
+    }
+  | {
+      /** The queue's name in the URL and of its count (`ApprovalExtensionRegistry.counts`). */
+      readonly box: string;
+      /** Reads and shows what the queue holds, for a queue of documents without tasks. */
+      readonly list: ComponentType<AdminQueueListProps>;
+      readonly render?: undefined;
+    }
+);
+export interface AdminQueueListProps {
+  /** The approval the page is filtered by, or an empty string. */
+  readonly approvalKey: string;
+  /** Whether the page shows this approval only, so its name need not be repeated. */
+  readonly fixed: boolean;
+  readonly mobile: boolean;
+  readonly open: (documentId: string) => void;
+  readonly formatWaited: (since: string) => string;
 }
 
 /** What a task card shows besides its title, from one extension. */
@@ -239,15 +260,28 @@ export interface ApprovalClientNodeType {
   readonly name: string;
   readonly description: string;
   defaultConfig(): unknown;
-  summary(config: unknown): ReactNode;
+  /** `people` are those named for the step in this environment (`envUsers` on the server). */
+  summary(
+    config: unknown,
+    context?: { readonly people: readonly Person[] },
+  ): ReactNode;
   tags?(config: unknown): readonly string[];
+  /** Whom the step is for, so that the step list shows it and people missing here are found and replaced. */
+  people?(
+    config: unknown,
+  ): readonly import('../../shared/user-scope.js').UserScopeCondition[];
   readonly Settings: ComponentType<{
     config: unknown;
     readOnly: boolean;
     onChange?: (config: unknown) => void;
+    people?: readonly Person[];
   }>;
   activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
   step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+  /** Why the step sent the document back, on the page of whoever is to revise it; `step` without it. */
+  returnReason?(
+    node: import('../../shared/views.js').ApprovalNodeView,
+  ): string | undefined;
   /**
    * How the step reads in the activity, instead of `step` while it waits and of `activity` for its events. The parts
    * it names replace the plugin's own; `null` hides an event another row already covers.
@@ -261,8 +295,13 @@ export interface NodeTimelineEntry {
   readonly document: ApprovalDocument;
   /** What the step recorded; left out on the row of a step that is waiting now. */
   readonly event?: ApprovalEventView;
-  /** Whether `event` is the last one the step recorded in its round. */
+  /** Whether `event` is the last one of its visit of the step. */
   readonly last: boolean;
+  /**
+   * What the plugin's `view` answers for the visit the row is about, in any round: a step passed again, or a document
+   * returned and resubmitted, keeps what each visit showed.
+   */
+  readonly view?: unknown;
   /** The step as it is now, on its waiting row and on the last event of the current round. */
   readonly node?: import('../../shared/views.js').ApprovalNodeView | undefined;
 }

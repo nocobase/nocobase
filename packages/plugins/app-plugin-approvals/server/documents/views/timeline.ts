@@ -12,6 +12,7 @@ import {
 import {
   PARTICIPANT_EVENTS,
   type EventRow,
+  type NodeRunRow,
   type TaskRow,
 } from '../../engine/rows.js';
 import { visibleValues, type VisibleAccess } from '../fields.js';
@@ -177,6 +178,7 @@ export async function events(
     if (page.length)
       await spec.present(db, documentId, !!viewer.canManage, page);
   }
+  const visits = await visitViews(ctx, db, runs, shown, payloads, viewer);
   const people = (ids: readonly string[]) =>
     ids.map((id) => ({ id, name: refs.get(id)?.nickname ?? id }));
   const runById = new Map(runs.map((run) => [String(run.id), run]));
@@ -277,6 +279,9 @@ export async function events(
       viaAgent: row.automated === true,
       action: row.action,
       data: eventData,
+      ...(row.action === 'extension' && visits.has(eventData['nodeRunId'])
+        ? { pluginView: visits.get(eventData['nodeRunId']) }
+        : {}),
       at: iso(row.at)!,
     });
   }
@@ -285,6 +290,43 @@ export async function events(
     data,
     meta: more && last ? { nextPageToken: encodeToken(String(last.id)) } : {},
   };
+}
+
+/** The plugin's view of each visit the page's events belong to, so an earlier visit or round keeps its own. */
+async function visitViews(
+  ctx: ViewContext,
+  db: DatabaseConnection,
+  runs: readonly ListRun[],
+  shown: readonly EventRow[],
+  payloads: readonly Row[],
+  viewer: Viewer,
+): Promise<ReadonlyMap<unknown, unknown>> {
+  const views = new Map<unknown, unknown>();
+  const ids = new Set(
+    payloads.flatMap(({ nodeRunId }, index) =>
+      shown[index].action === 'extension' && typeof nodeRunId === 'string'
+        ? [nodeRunId]
+        : [],
+    ),
+  );
+  if (!ids.size) return views;
+  const nodeRuns = await db
+    .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+    .findMany({
+      filter: (f) =>
+        f.and([
+          f.or([...ids].map((id) => f.number('id').eq(id))),
+          f.or(runs.map((run) => f.number('runId').eq(run.id))),
+        ]),
+    });
+  for (const nodeRun of nodeRuns) {
+    const plugin = nodeRun.ext?.missingAtEntry
+      ? undefined
+      : ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
+    if (plugin?.view)
+      views.set(String(nodeRun.id), await plugin.view(nodeRun, viewer));
+  }
+  return views;
 }
 
 async function referencedDocuments(
