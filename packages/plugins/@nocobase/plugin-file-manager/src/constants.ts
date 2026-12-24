@@ -17,3 +17,10 @@ export const STORAGE_TYPE_LOCAL = 'local';
 export const STORAGE_TYPE_ALI_OSS = 'ali-oss';
 export const STORAGE_TYPE_S3 = 's3';
 export const STORAGE_TYPE_TX_COS = 'tx-cos';
+
+export const BUILT_IN_STORAGE_TYPES: readonly string[] = [
+  STORAGE_TYPE_LOCAL,
+  STORAGE_TYPE_ALI_OSS,
+  STORAGE_TYPE_S3,
+  STORAGE_TYPE_TX_COS,
+];
