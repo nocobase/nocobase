@@ -61,13 +61,17 @@ A new approval starts with V1 current and submissions closed. Review the changes
 
 See the [community contract](docs/edition-split.md) and [kernel specification](docs/spec/kernel.md).
 
-Community supports import, read-only version history, deletion of unused noncurrent versions and deletion of flows without requests. If the flow directory remains in Git, the next startup imports it again. Remove it from the deployed source to keep the flow deleted. Administrators with `approvalFlows.documents/manage` can terminate requests and run registered administrator actions.
+Community supports import, read-only version history, deletion of unused noncurrent versions and deletion of flows with no submitted requests. Deleting a flow also removes its drafts and their attachment records. After commit, Approvals deletes the files it owns and leaves files linked from other collections in place. If the flow directory remains in Git, the next startup imports it again. Remove it from the deployed source to keep the flow deleted. Administrators with `approvalFlows.documents/manage` can terminate requests and run registered administrator actions.
 
 The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills.
 
 An agent can be given the approval permissions like any other business action. Each supported remote operation — reading flows and documents, looking people up, assigning people, deleting flows and versions, terminating requests — then works for it, online and as an `approvals` command of the application's command line, when both the agent was given the permission (with the `view` it requires) and the person it works for holds it. These are System settings permissions, so an agent that follows its person's business permissions takes none of them; select them by name. Starting, approving and the other things a person does in their own name need no permission, so they stay closed to agents, as do registered actions (`executeAction`). An extension's own rules (`routeMetadata`, `requestScope`) take precedence.
 
 Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment, or conditions other plugins register, such as Department's `department.leaders` with `{ from: 'subject', up: 0 }` for the applicant's own leaders. Conditions relative to the applicant resolve when the step is reached; the activity then shows how the people were found, to the applicant and to people who manage approvals. Both editions reject unregistered selection types.
+
+## Clean up extension data when a flow is deleted
+
+In the server provider, resolve `approvalExtensionsToken` and assign one async callback to `registry.removeFlow`. It receives the transaction connection `tx` and the flow key `key` after draft cleanup and before the flow and its versions are deleted. Use `tx` for all extension cleanup, including trial runs. Throwing rolls back the entire deletion. The registry accepts only one callback, so combine all cleanup in that callback.
 
 ## Custom actions
 
@@ -236,7 +240,7 @@ Register `registry.beforeDeleteFlow.add(async (db, key) => { ... })` and throw t
 
 ### Client
 
-Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. Translate the strings in the contributing plugin.
+Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. `documentBadges` marks the viewer's own documents in Started by me. Drafts a plugin started are listed under its Returned tab, labeled To submit, and carry `pluginDraft` on the document page, where the applicant discards them. `confirmations` receives the operation and the document, with the operation `discardDraft` for such a draft. `deleteDialog` replaces the dialog the approval list opens to delete an approval. It receives `DeleteApprovalDialogProps` and can render the exported `DeleteApprovalDialog` once nothing blocks the deletion. Translate the strings in the contributing plugin.
 
 ```tsx
 const verification: ApprovalClientNodeType = {
@@ -260,3 +264,5 @@ const verification: ApprovalClientNodeType = {
     String(node.pluginView ?? node.description ?? 'Vendor verification'),
 };
 ```
+
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.

@@ -89,6 +89,7 @@ const centerKoKR: LocaleResource<typeof center> = {
     needsDocument: '입력이나 다른 선택이 필요합니다. 문서를 열어 처리하세요.',
   },
   list: {
+    toSubmit: '제출 대기',
     view: '보기',
     unread: '읽지 않음',
     loadMore: '더 보기',
@@ -160,6 +161,11 @@ const centerKoKR: LocaleResource<typeof center> = {
     submitted: '제출했습니다',
     draftSaved: '임시 저장했습니다',
     draftDeleted: '임시 저장 문서를 삭제했습니다',
+    discard: '폐기',
+    discardTitle: '이 요청을 폐기할까요?',
+    discardConfirm:
+      '요청과 입력한 내용이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.',
+    discarded: '요청을 폐기했습니다',
     required: '필수 입력 항목입니다',
     invalid: '입력한 값이 올바르지 않습니다',
     noFields: '입력할 내용이 없습니다.',
@@ -391,6 +397,10 @@ const centerKoKR: LocaleResource<typeof center> = {
       hint: '댓글은 결재 진행에 영향을 주지 않습니다. 이 문서를 볼 수 있는 모든 사용자에게 표시됩니다.',
     },
     terminate: {
+      skip: '훅을 건너뛰고 종료',
+      warning:
+        '건너뛰면 훅의 업무 로직이 실행되지 않습니다. 대기 중인 작업은 종료되고 신청자에게 알림이 전송됩니다.',
+      skipped: '종료됨(훅 건너뜀)',
       title: '강제 종료',
       description: '',
       hint: '결재가 즉시 종료됩니다. 기안자에게 알림이 전송되며 기안자가 사유를 확인할 수 있습니다.',

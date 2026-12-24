@@ -25,6 +25,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { Link } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,7 @@ import {
   ApprovalTaskBoxView,
   registerApprovalActionButton,
   useApprovalSlots,
+  type ApprovalClientSlots,
   type ApprovalTaskBoxViewProps,
   type DocumentDetailActionProps,
 } from '../../client/index.js';
@@ -45,10 +47,15 @@ import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
 import { COUNTS_QUERY_KEY } from '../../client/hooks/use-task-counts.js';
 import { CENTER_BOXES, CENTER_ROUTE_ID } from '../../client/paths.js';
-import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
-import { document, summary, task } from './center-fixtures.js';
+import { BOB, document, summary, task } from './center-fixtures.js';
+
+const CAROL = { id: '13', nickname: 'Carol' };
 
 /** Where the router is, and the browser's back button. */
 function History(): ReactElement {
@@ -160,13 +167,35 @@ function renderSignedIn(
   );
 }
 
+/** The pages with what an extension contributes. */
+function WithSlots({
+  slots,
+  children,
+}: {
+  slots: Partial<ApprovalClientSlots>;
+  children: ReactElement;
+}): ReactElement {
+  return (
+    <ApprovalSlotContext.Provider value={{ ...useApprovalSlots(), ...slots }}>
+      {children}
+    </ApprovalSlotContext.Provider>
+  );
+}
+
 async function open(
   route: string,
   handler: (call: ApiCall) => unknown,
   onQueryClient?: (client: QueryClient) => void,
   start?: { readonly to: string; readonly state: unknown },
+  slots?: Partial<ApprovalClientSlots>,
 ) {
-  const pages = <Pages onQueryClient={onQueryClient} start={start} />;
+  const pages = slots ? (
+    <WithSlots slots={slots}>
+      <Pages onQueryClient={onQueryClient} start={start} />
+    </WithSlots>
+  ) : (
+    <Pages onQueryClient={onQueryClient} start={start} />
+  );
   return renderSignedIn(
     start ? (
       <PageBreadcrumbProvider>
@@ -612,6 +641,44 @@ describe('the todo center', () => {
     );
     expect(await screen.findByText('My withdrawn trip')).toBeVisible();
     expect(screen.getByText('Withdrawn')).toBeVisible();
+  });
+
+  it('labels drafts a plugin started apart from returned documents, with the badges of extensions', async () => {
+    await open(
+      '/approvals/mine?status=returned',
+      (call) => {
+        if (call.path === 'approvalFlows/documents')
+          return {
+            data: [
+              summary({ id: '8', title: 'Returned trip', status: 'returned' }),
+              summary({
+                id: '9',
+                title: 'Requested seal',
+                status: 'draft',
+                pluginDraft: true,
+              }),
+            ],
+            meta: { page: 1, pageSize: 20, total: 2 },
+          };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      },
+      undefined,
+      undefined,
+      {
+        documentBadges: [
+          (item) =>
+            item.status === 'draft' ? <span>From an order</span> : null,
+        ],
+      },
+    );
+    const draft = (await screen.findByText('Requested seal')).closest('li')!;
+    expect(within(draft).getByText('To submit')).toBeInTheDocument();
+    expect(within(draft).getByText('From an order')).toBeInTheDocument();
+    const returned = screen.getByText('Returned trip').closest('li')!;
+    expect(within(returned).queryByText('To submit')).toBeNull();
+    expect(within(returned).queryByText('From an order')).toBeNull();
   });
 
   it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
@@ -1369,6 +1436,56 @@ describe('starting an approval', () => {
     );
   });
 
+  it('sends a cleared field as null when saving a draft and when submitting it', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/7', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            fields: ['days', 'nights'].map((name) => ({
+              name,
+              title: name,
+              interface: 'integer',
+              widget: 'number',
+              permission: 'edit',
+            })),
+          },
+        };
+      if (call.method === 'PATCH') return error(400, 'FIELD_REQUIRED');
+      if (call.path.endsWith('/documents/7'))
+        return {
+          data: document({
+            status: 'draft',
+            run: null,
+            actions: { ...document().actions, edit: true, submit: true },
+            values: { days: 3, nights: 2 },
+          }),
+        };
+      if (call.path.endsWith('/submit')) return error(400, 'FIELD_REQUIRED');
+      return { data: [] };
+    });
+    for (const name of ['days', 'nights'])
+      fireEvent.change(await screen.findByLabelText(new RegExp(name)), {
+        target: { value: '' },
+      });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path.endsWith('/submit'))?.json,
+      ).toMatchObject({ values: { days: null, nights: null } }),
+    );
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+        values: { days: null, nights: null },
+      }),
+    );
+  });
+
   it('ui.fields: refreshes translated field text without discarding typed values', async () => {
     const { app } = await open('/approvals/new/trip', (call) => {
       if (call.path === 'approvalFlows/trip/startForm')
@@ -1854,6 +1971,45 @@ describe('starting an approval', () => {
 });
 
 describe("a document's page", () => {
+  it('names the approver who returned a document last, without any plugin', async () => {
+    const base = document();
+    const returned = (id: string, person: typeof BOB, comment: string) => ({
+      ...base.run!.nodes[0],
+      status: 'stopped',
+      tasks: [
+        task({
+          id,
+          status: 'returned',
+          assignee: person,
+          comment,
+          actedAt: `2026-12-01T00:00:0${id}Z`,
+        }),
+      ],
+    });
+    await open('/approvals/7', (call) =>
+      call.path.endsWith('/documents/7')
+        ? {
+            data: {
+              ...base,
+              status: 'returned',
+              myTasks: [],
+              run: {
+                ...base.run!,
+                nodes: [
+                  returned('1', BOB, 'Check again'),
+                  { ...base.run!.nodes[0], status: 'done', tasks: [] },
+                  returned('2', CAROL, 'Attach the quote'),
+                ],
+              },
+            },
+          }
+        : { data: [], meta: {} },
+    );
+    expect(
+      await screen.findByText(/Carol returned it: Attach the quote/),
+    ).toBeInTheDocument();
+  });
+
   it('says who withdrew a document and warns that canceling it cannot be undone', async () => {
     const withdrawn = document({
       status: 'returned',
@@ -1925,6 +2081,7 @@ describe("a document's page", () => {
   it('updates the extension picker when another task is selected', async () => {
     await renderWithApp(
       <ActionDialog
+        document={document()}
         operation={{
           kind: 'approve',
           people: 'one',
@@ -2601,4 +2758,436 @@ it('restarts polling for each new batch of pending hooks on the same document', 
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('plugin steps and drafts', () => {
+  const linked: ApprovalClientSlots['nodeTypes'][number] = {
+    type: 'linked',
+    icon: Link,
+    name: 'Linked approval',
+    description: '',
+    defaultConfig: () => ({}),
+    summary: () => null,
+    Settings: () => null,
+  };
+  const requestedForm = {
+    key: 'trip',
+    versionId: '1',
+    revision: 1,
+    viewerId: '3',
+    name: 'Business trip',
+    fields: [
+      {
+        name: 'reason',
+        title: 'Reason',
+        interface: 'string',
+        widget: 'text',
+        permission: 'edit',
+      },
+    ],
+    icon: 'plane',
+    draftAllowed: true,
+    ui: null,
+  };
+  const requestedDraft = () =>
+    document({
+      status: 'draft',
+      run: null,
+      pluginDraft: true,
+      actions: { ...document().actions, edit: true, submit: true },
+    });
+  const pages = (
+    slots: Partial<ApprovalClientSlots>,
+    answer: (call: ApiCall) => unknown,
+    onQueryClient?: (client: QueryClient) => void,
+  ) => open('/approvals/7', answer, onQueryClient, undefined, slots);
+
+  it('lets a plugin write the rows of its step and hide an event another row covers', async () => {
+    const base = document();
+    const event = (id: string, runSeq: number, outcome?: string) => ({
+      id,
+      runId: runSeq === base.run!.seq ? base.run!.id : 'earlier',
+      runSeq,
+      action: 'extension',
+      nodeKey: 'seal',
+      nodeName: 'Seal',
+      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      at: '2026-12-01T00:00:00Z',
+    });
+    const entries: string[] = [];
+    await pages(
+      {
+        nodeTypes: [
+          {
+            ...linked,
+            timelineRow: ({ event: shown, last, node }) => {
+              entries.push(
+                [shown?.id ?? 'waiting', last, node?.key ?? '-'].join(' '),
+              );
+              return shown && !last ? null : { sub: <i>Row {shown?.id}</i> };
+            },
+          },
+        ],
+      },
+      (call) => {
+        if (call.path.endsWith('/events'))
+          return {
+            data: [
+              event('1', base.run!.seq),
+              event('2', base.run!.seq, 'approved'),
+            ],
+            meta: {},
+          };
+        if (call.path.endsWith('/documents/7'))
+          return {
+            data: {
+              ...base,
+              run: {
+                ...base.run!,
+                nodes: [
+                  {
+                    key: 'seal',
+                    name: 'Seal',
+                    type: 'linked',
+                    status: 'done',
+                    tasks: [],
+                  },
+                  {
+                    key: 'pay',
+                    name: 'Pay',
+                    type: 'linked',
+                    status: 'active',
+                    tasks: [],
+                  },
+                ],
+              },
+            },
+          };
+        return error(404, 'NOT_FOUND');
+      },
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+    expect(await screen.findByText('Row 2')).toBeInTheDocument();
+    expect(screen.queryByText('Row 1')).toBeNull();
+    expect(new Set(entries)).toEqual(
+      new Set(['1 false -', '2 true seal', 'waiting true pay']),
+    );
+  });
+
+  it.each([
+    ['nothing of its own', {}, false],
+    ['a badge only', { badge: 'Working' }, false],
+    ['no row', null, true],
+  ])(
+    'keeps the plugin’s default caption off a waiting row it writes: %s',
+    async (_, row, captioned) => {
+      const base = document();
+      await pages(
+        {
+          nodeTypes: [
+            {
+              ...linked,
+              description: 'Starts another approval',
+              timelineRow: () => row,
+            },
+          ],
+        },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? {
+                data: document({
+                  run: {
+                    ...base.run!,
+                    nodes: [
+                      {
+                        key: 'seal',
+                        name: 'Seal',
+                        type: 'linked',
+                        status: 'active',
+                        tasks: [],
+                      },
+                    ],
+                  },
+                }),
+              }
+            : { data: [], meta: {} },
+      );
+      fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+      const waiting = await waitFor(() => {
+        const found = globalThis.document.querySelector(
+          '[data-node="seal"][data-node-status="active"]',
+        );
+        expect(found).toHaveTextContent('Seal');
+        return found;
+      });
+      if (captioned)
+        expect(waiting).toHaveTextContent('Starts another approval');
+      else expect(waiting).not.toHaveTextContent('Starts another approval');
+    },
+  );
+
+  it('names the plugin step that returned a document and what it came to', async () => {
+    const base = document();
+    await pages(
+      {
+        nodeTypes: [
+          {
+            ...linked,
+            step: () => 'Order rejected',
+          },
+        ],
+      },
+      (call) =>
+        call.path.endsWith('/documents/7')
+          ? {
+              data: document({
+                status: 'returned',
+                myTasks: [],
+                run: {
+                  ...base.run!,
+                  nodes: [
+                    {
+                      key: 'seal',
+                      name: 'Seal',
+                      type: 'linked',
+                      status: 'done',
+                      tasks: [],
+                    },
+                  ],
+                },
+              }),
+            }
+          : { data: [], meta: {} },
+    );
+    expect(
+      await screen.findByText(/Seal returned it: Order rejected/),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the latest visit of a plugin step the round went through twice', async () => {
+    const base = document();
+    const seal = (status: string, child?: string) => ({
+      key: 'seal',
+      name: 'Seal',
+      type: 'linked',
+      status,
+      tasks: [],
+      ...(child ? { pluginView: child } : {}),
+    });
+    const lead = {
+      ...base.run!.nodes[0],
+      status: 'done',
+      tasks: [{ ...task(), status: 'returned', comment: 'Seal again' }],
+    };
+    const event = (id: string, outcome?: string) => ({
+      id,
+      runId: base.run!.id,
+      runSeq: base.run!.seq,
+      action: 'extension',
+      nodeKey: 'seal',
+      nodeName: 'Seal',
+      data: { nodeType: 'linked', ...(outcome ? { outcome } : {}) },
+      at: `2026-12-01T00:00:0${id}Z`,
+    });
+    const firstVisit = [event('1'), event('2', 'approved')];
+    let shown = {
+      nodes: [seal('done', 'Child 1'), lead, seal('active', 'Child 2')],
+      events: [...firstVisit, event('3')],
+    };
+    let client: QueryClient | undefined;
+    await open(
+      '/approvals/7',
+      (call) => {
+        if (call.path.endsWith('/events'))
+          return { data: shown.events, meta: {} };
+        if (call.path.endsWith('/documents/7'))
+          return {
+            data: { ...base, run: { ...base.run!, nodes: shown.nodes } },
+          };
+        return { data: [], meta: {} };
+      },
+      (value) => {
+        client = value;
+      },
+      undefined,
+      {
+        nodeTypes: [
+          {
+            ...linked,
+            timelineRow: ({ event: recorded, node }) =>
+              recorded && node?.status === 'active'
+                ? null
+                : {
+                    sub: (
+                      <i>
+                        Row {recorded?.id ?? 'waiting'}:{' '}
+                        {String(node?.pluginView ?? 'none')}
+                      </i>
+                    ),
+                  },
+          },
+        ],
+      },
+    );
+    const rows = () =>
+      screen.queryAllByText(/^Row /).map((row) => row.textContent);
+    const reload = async (next: typeof shown) => {
+      shown = next;
+      await act(() =>
+        client!.invalidateQueries({ queryKey: DOCUMENT_QUERY_KEY }),
+      );
+    };
+    fireEvent.click(await screen.findByRole('tab', { name: 'Activity' }));
+    // Waiting again: the arrival is left to the waiting row, and neither shows the first visit.
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        'Row 1: none',
+        'Row 2: none',
+        'Row waiting: Child 2',
+      ]),
+    );
+    await reload({
+      nodes: [seal('done', 'Child 1'), lead, seal('done', 'Child 2')],
+      events: [...firstVisit, event('3'), event('4', 'approved')],
+    });
+    await waitFor(() => expect(rows().at(-1)).toBe('Row 4: Child 2'));
+    // Back at an earlier step, with the plugin step ahead again: its last result stays its own.
+    await reload({
+      nodes: [
+        seal('done', 'Child 1'),
+        { ...lead, status: 'active', tasks: [] },
+        seal('todo'),
+      ],
+      events: firstVisit,
+    });
+    await waitFor(() =>
+      expect(rows()).toEqual(['Row 1: none', 'Row 2: Child 1']),
+    );
+  });
+
+  it.each([
+    ['its own name', 'Seal', 'Seal'],
+    ['its type without one', '', 'Linked approval'],
+  ])(
+    'names the plugin step that returned a document by %s, not somebody who returned it to a step before',
+    async (_, name, shown) => {
+      const base = document();
+      const lead = base.run!.nodes[0];
+      const returned = document({
+        status: 'returned',
+        myTasks: [],
+        run: {
+          ...base.run!,
+          nodes: [
+            {
+              ...lead,
+              status: 'stopped',
+              tasks: [
+                {
+                  ...task(),
+                  status: 'returned',
+                  comment: 'Check again',
+                  actedAt: '2026-12-01T00:00:00Z',
+                },
+              ],
+            },
+            { ...lead, status: 'done', tasks: [] },
+            { key: 'seal', name, type: 'linked', status: 'done', tasks: [] },
+          ],
+        },
+      });
+      await pages(
+        { nodeTypes: [{ ...linked, step: () => 'Order rejected' }] },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? { data: returned }
+            : { data: [], meta: {} },
+      );
+      const banner = (await screen.findByText(/returned it:/)).textContent;
+      expect(banner).toContain(`${shown} returned it: Order rejected`);
+      expect(banner).not.toContain('Check again');
+    },
+  );
+
+  it("asks before discarding a plugin's draft, with what extensions say it causes", async () => {
+    const calls: ApiCall[] = [];
+    let client: QueryClient | undefined;
+    const rendered = await pages(
+      {
+        confirmations: [
+          (operation, shown) => (
+            <p>
+              {operation.kind} stops the order of #{shown?.id}
+            </p>
+          ),
+        ],
+      },
+      (call) => {
+        calls.push(call);
+        if (call.path.endsWith('/startForm')) return { data: requestedForm };
+        if (call.method === 'DELETE')
+          return new Response(null, { status: 204 });
+        if (call.path.endsWith('/documents/7'))
+          return { data: requestedDraft() };
+        return { data: [] };
+      },
+      (value) => {
+        client = value;
+      },
+    );
+    expect(await screen.findByText('To submit')).toBeInTheDocument();
+    // A list of tasks read before, which showed this draft.
+    const list = [...TASKS_QUERY_KEY, 'read before'];
+    client!.setQueryData(list, {});
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('discardDraft stops the order of #7');
+    expect(dialog).toHaveTextContent(
+      'The request and what you entered will be deleted.',
+    );
+    expect(dialog).not.toHaveTextContent(/draft and what it holds/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
+    );
+    await waitFor(() =>
+      expect(client!.getQueryState(list)?.isInvalidated).toBe(true),
+    );
+    // Back on the list that showed it.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Location')).toHaveTextContent(
+        '/approvals/mine?status=returned',
+      ),
+    );
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Request discarded',
+    );
+  });
+
+  it.each([
+    [true, '/approvals/mine?status=returned&item=7'],
+    [false, '/approvals/mine?status=draft&item=7'],
+  ])(
+    'opens the list that shows the draft after saving it (started by a plugin: %s)',
+    async (pluginDraft, path) => {
+      const saved = { ...requestedDraft(), pluginDraft };
+      const rendered = await pages({}, (call) =>
+        call.path.endsWith('/startForm')
+          ? { data: requestedForm }
+          : call.path.endsWith('/documents/7')
+            ? { data: saved }
+            : { data: [], meta: { total: 0, page: 1, pageSize: 20 } },
+      );
+      fireEvent.change(await screen.findByLabelText(/Reason/), {
+        target: { value: 'Visit' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Location')).toHaveTextContent(path),
+      );
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        'Draft saved',
+      );
+    },
+  );
 });

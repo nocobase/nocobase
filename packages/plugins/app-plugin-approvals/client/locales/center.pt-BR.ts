@@ -91,6 +91,7 @@ const centerPtBR: LocaleResource<typeof center> = {
       'Abra esta aprovação para tratá-la: a etapa pede dados ou oferece outras opções.',
   },
   list: {
+    toSubmit: 'Para enviar',
     view: 'Ver',
     unread: 'Não lida',
     loadMore: 'Carregar mais',
@@ -162,6 +163,11 @@ const centerPtBR: LocaleResource<typeof center> = {
     submitted: 'Solicitação enviada',
     draftSaved: 'Rascunho salvo',
     draftDeleted: 'Rascunho excluído',
+    discard: 'Descartar',
+    discardTitle: 'Descartar esta solicitação?',
+    discardConfirm:
+      'A solicitação e os dados preenchidos serão excluídos. Esta ação não pode ser desfeita.',
+    discarded: 'Solicitação descartada',
     required: 'Este campo é obrigatório',
     invalid: 'Este valor não é válido',
     noFields: 'Não há nada para preencher aqui.',
@@ -402,6 +408,10 @@ const centerPtBR: LocaleResource<typeof center> = {
       hint: 'Um comentário não altera o fluxo. Todos que podem ver esta solicitação podem lê-lo.',
     },
     terminate: {
+      skip: 'Ignorar hooks e encerrar',
+      warning:
+        'Se você ignorar os hooks, a lógica de negócios deles não será executada. As tarefas pendentes serão fechadas e o solicitante será notificado.',
+      skipped: 'encerrou (hooks ignorados)',
       title: 'Encerrar',
       description: '',
       hint: 'A aprovação termina agora. O solicitante é avisado e pode ler o motivo.',

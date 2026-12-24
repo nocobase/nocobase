@@ -93,6 +93,7 @@ const centerDeDE: LocaleResource<typeof center> = {
       'Öffnen Sie diesen Vorgang: Sein Schritt erfordert Eingaben oder bietet andere Optionen.',
   },
   list: {
+    toSubmit: 'Einzureichen',
     view: 'Ansehen',
     unread: 'Ungelesen',
     loadMore: 'Mehr laden',
@@ -165,6 +166,11 @@ const centerDeDE: LocaleResource<typeof center> = {
     submitted: 'Eingereicht',
     draftSaved: 'Entwurf gespeichert',
     draftDeleted: 'Entwurf gelöscht',
+    discard: 'Verwerfen',
+    discardTitle: 'Diesen Antrag verwerfen?',
+    discardConfirm:
+      'Der Antrag und die eingegebenen Angaben werden gelöscht. Dies kann nicht rückgängig gemacht werden.',
+    discarded: 'Antrag verworfen',
     required: 'Dieses Feld ist erforderlich',
     invalid: 'Dieser Wert ist ungültig',
     noFields: 'Hier ist nichts auszufüllen.',
@@ -405,6 +411,10 @@ const centerDeDE: LocaleResource<typeof center> = {
       hint: 'Ein Kommentar ändert den Ablauf nicht. Alle, die diesen Antrag sehen können, können ihn lesen.',
     },
     terminate: {
+      skip: 'Hooks überspringen und beenden',
+      warning:
+        'Beim Überspringen entfällt die Geschäftslogik der Hooks. Offene Aufgaben werden geschlossen und der Antragsteller wird benachrichtigt.',
+      skipped: 'beendet (Hooks übersprungen)',
       title: 'Beenden',
       description: '',
       hint: 'Der Antrag endet sofort. Der Antragsteller wird benachrichtigt und kann den Grund lesen.',

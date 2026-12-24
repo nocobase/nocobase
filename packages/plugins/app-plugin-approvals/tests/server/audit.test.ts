@@ -164,4 +164,31 @@ test('audit.executeAction: executing a document extension action is written to t
         e.action === 'approvalFlows.executeAction' && e.outcome === 'success',
     ),
   ).toHaveLength(1);
+  expect(
+    (
+      await admin.fetch(
+        path + '/terminate',
+        request({
+          requestId: randomUUID(),
+          reason: 'Duplicate',
+          skipHooks: true,
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  const log = await auditEvents(
+    app.paths.storage('audit'),
+    'approvalFlows.terminate',
+  );
+  expect(log.find((e) => e.action === 'approvalFlows.terminate')).toMatchObject(
+    {
+      outcome: 'success',
+      targets: [
+        {
+          collection: 'approvalFlowDocuments',
+          key: { id: data.id, reason: 'Duplicate', hooksSkipped: true },
+        },
+      ],
+    },
+  );
 });

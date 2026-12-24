@@ -413,7 +413,7 @@ const adminZhTW: LocaleResource<typeof admin> = {
       go: '前往',
     },
     deleteConfirm:
-      '如果簽核目錄仍在 Git 中，下次啟動時會再次匯入。該簽核流程的所有版本與設定都會刪除。請輸入 {{key}} 以確認。',
+      '所有草稿及其附件也會被刪除。 如果簽核目錄仍在 Git 中，下次啟動時會再次匯入。該簽核流程的所有版本與設定都會刪除。請輸入 {{key}} 以確認。',
     deleteTyped: '簽核識別碼',
     deleted: '簽核已刪除',
     collectionRefresh: '重新整理欄位',

@@ -90,6 +90,7 @@ const centerIdID: LocaleResource<typeof center> = {
       'Buka persetujuan ini untuk memprosesnya: langkahnya memerlukan isian atau pilihan lain.',
   },
   list: {
+    toSubmit: 'Perlu diajukan',
     view: 'Lihat',
     unread: 'Belum dibaca',
     loadMore: 'Muat lebih banyak',
@@ -162,6 +163,11 @@ const centerIdID: LocaleResource<typeof center> = {
     submitted: 'Terkirim',
     draftSaved: 'Draf disimpan',
     draftDeleted: 'Draf dihapus',
+    discard: 'Batalkan',
+    discardTitle: 'Batalkan pengajuan ini?',
+    discardConfirm:
+      'Pengajuan beserta isian Anda akan dihapus. Tindakan ini tidak dapat dibatalkan.',
+    discarded: 'Pengajuan dibatalkan',
     required: 'Bidang ini wajib diisi',
     invalid: 'Nilai ini tidak valid',
     noFields: 'Tidak ada yang perlu diisi di sini.',
@@ -398,6 +404,10 @@ const centerIdID: LocaleResource<typeof center> = {
       hint: 'Komentar tidak mengubah alur. Semua orang yang dapat melihat pengajuan ini dapat membacanya.',
     },
     terminate: {
+      skip: 'Lewati hook dan akhiri',
+      warning:
+        'Jika hook dilewati, logika bisnisnya tidak akan dijalankan. Tugas tertunda tetap ditutup dan pemohon akan diberi tahu.',
+      skipped: 'diakhiri (hook dilewati)',
       title: 'Hentikan',
       description: '',
       hint: 'Persetujuan langsung berakhir. Pemohon diberi tahu dan dapat membaca alasannya.',

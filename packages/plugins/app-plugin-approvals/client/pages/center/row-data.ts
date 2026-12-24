@@ -54,6 +54,7 @@ export function taskRow(
 
 export const documentRow = (
   document: ApprovalDocumentSummary,
+  documentBadges: ApprovalClientSlots['documentBadges'],
 ): CenterRowData => ({
   key: document.id,
   document,
@@ -62,5 +63,5 @@ export const documentRow = (
   unread: false,
   overdue: false,
   mine: true,
-  badges: [],
+  badges: documentBadges.map((badge) => badge(document)).filter(Boolean),
 });

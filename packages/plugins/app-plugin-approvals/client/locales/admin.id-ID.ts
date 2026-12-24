@@ -443,7 +443,7 @@ const adminIdID: LocaleResource<typeof admin> = {
       go: 'Buka',
     },
     deleteConfirm:
-      'Jika direktori persetujuan masih ada di Git, persetujuan akan diimpor kembali saat aplikasi berikutnya dimulai. Semua versi dan pengaturannya akan dihapus. Ketik {{key}} untuk mengonfirmasi.',
+      'Semua draf dan lampirannya juga akan dihapus. Jika direktori persetujuan masih ada di Git, persetujuan akan diimpor kembali saat aplikasi berikutnya dimulai. Semua versi dan pengaturannya akan dihapus. Ketik {{key}} untuk mengonfirmasi.',
     deleteTyped: 'Kunci persetujuan',
     deleted: 'Persetujuan telah dihapus',
     collectionRefresh: 'Muat ulang bidang',

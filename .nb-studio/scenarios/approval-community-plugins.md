@@ -90,6 +90,36 @@ function: Community approval plugin steps
     "title": "A plugin submits a disabled approval for an applicant outside the starter list",
     "expected": "The applicant sees the request in Started by me and cannot start another one from the approval center.",
     "permission": true
+  },
+  {
+    "key": "approvals.plugin-to-submit",
+    "title": "An applicant finds a draft a plugin started beside a returned request",
+    "expected": "Both appear under Returned in Started by me and count in the Approval center's badge; the draft reads To submit and the returned request Returned."
+  },
+  {
+    "key": "approvals.plugin-discard",
+    "title": "An applicant discards a draft a plugin started",
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Returned in Started by me and the draft is no longer there."
+  },
+  {
+    "key": "approvals.draft-cleared-value",
+    "title": "An applicant opens a saved draft, clears a number that cannot be empty and saves the draft again",
+    "expected": "The draft is saved without an error and the number is still empty when the draft is opened again. Submitting it points out the missing value."
+  },
+  {
+    "key": "approvals.plugin-activity",
+    "title": "An applicant follows a waiting plugin step in Activity",
+    "expected": "The step shows the live details the plugin provides in one row, not once for its start and again for its waiting state."
+  },
+  {
+    "key": "approvals.plugin-repeat",
+    "title": "An applicant follows a plugin step that runs again after an approver returned the request to an earlier step",
+    "expected": "Activity keeps the first result, and the current row or second result shows only the details of the second run."
+  },
+  {
+    "key": "approvals.plugin-returned-by",
+    "title": "An applicant opens a request a plugin step returned after an approver had returned it to an earlier step",
+    "expected": "The banner names the plugin step and its reason, not the approver or the approver's comment."
   }
 ]
 ```

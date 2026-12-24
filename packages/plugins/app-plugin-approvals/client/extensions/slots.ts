@@ -1,5 +1,6 @@
 import type {
   ApprovalDocument,
+  ApprovalDocumentSummary,
   ApprovalTaskView,
   ApprovalEventView,
   ApprovalTaskListItem,
@@ -253,6 +254,8 @@ export interface TaskSummary {
 export interface ApprovalClientNodeType {
   readonly type: string;
   readonly icon: import('lucide-react').LucideIcon;
+  /** The classes of the icon's chip, as the built-in steps have their own; the accent colors by default. */
+  readonly tone?: string;
   readonly name: string;
   readonly description: string;
   defaultConfig(): unknown;
@@ -265,6 +268,23 @@ export interface ApprovalClientNodeType {
   }>;
   activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
   step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+  /**
+   * How the step reads in the activity, instead of `step` while it waits and of `activity` for its events. The parts
+   * it names replace the plugin's own; `null` hides an event another row already covers.
+   */
+  timelineRow?(
+    entry: NodeTimelineEntry,
+  ): Partial<Omit<TimelineRow, 'key' | 'data' | 'time' | 'fields'>> | null;
+}
+/** A row of a plugin's step in the activity. */
+export interface NodeTimelineEntry {
+  readonly document: ApprovalDocument;
+  /** What the step recorded; left out on the row of a step that is waiting now. */
+  readonly event?: ApprovalEventView;
+  /** Whether `event` is the last one the step recorded in its round. */
+  readonly last: boolean;
+  /** The step as it is now, on its waiting row and on the last event of the current round. */
+  readonly node?: import('../../shared/views.js').ApprovalNodeView | undefined;
 }
 export interface DocumentBanner {
   key: string;
@@ -288,8 +308,18 @@ export interface ApprovalClientSlots {
     item: ApprovalTaskListItem,
     box: string,
   ) => TaskSummary | undefined)[];
-  /** Shown above an operation's fields; every extension's confirmation shows. */
-  readonly confirmations: readonly ((operation: Operation) => ReactNode)[];
+  /** The badges of the viewer's own documents, in "Started by me". */
+  readonly documentBadges: readonly ((
+    document: ApprovalDocumentSummary,
+  ) => ReactNode)[];
+  /**
+   * Shown above an operation's fields; every extension's confirmation shows. `discardDraft` is the operation of a
+   * plugin's draft.
+   */
+  readonly confirmations: readonly ((
+    operation: Operation,
+    document?: ApprovalDocument,
+  ) => ReactNode)[];
   /** How the action dialog names a task to choose when it has no assignee. */
   readonly choiceLabels: readonly ((
     task: ApprovalTaskView,
@@ -338,6 +368,13 @@ export interface ApprovalClientSlots {
   readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];
   readonly adminFlowsRowActions: readonly ComponentType<AdminFlowsRowActionProps>[];
   readonly adminDocumentsActions: readonly ComponentType<AdminDocumentsActionProps>[];
+  /**
+   * The dialog for deleting an approval, on the list and the version page; one dialog shows, so the last extension's
+   * applies. It falls back to `DeleteApprovalDialog` when nothing of its own stands in the way.
+   */
+  readonly deleteDialog?: ComponentType<
+    import('../designer/delete-dialog.js').DeleteApprovalDialogProps
+  >;
   /** The enable switch of a flow in the list; one row shows one, so the last extension's applies. */
   readonly adminFlowState?: ComponentType<AdminFlowStateProps>;
 }
@@ -362,6 +399,7 @@ const defaults: ApprovalClientSlots = {
   documentOperations: [],
   taskLabels: [],
   taskSummaries: [],
+  documentBadges: [],
   confirmations: [],
   choiceLabels: [],
   valueLabels: [],

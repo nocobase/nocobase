@@ -91,6 +91,7 @@ const centerFrFR: LocaleResource<typeof center> = {
       'Ouvrez cette demande pour la traiter : son étape exige une saisie ou propose d’autres choix.',
   },
   list: {
+    toSubmit: 'À soumettre',
     view: 'Voir',
     unread: 'Non lu',
     loadMore: 'Afficher plus',
@@ -163,6 +164,11 @@ const centerFrFR: LocaleResource<typeof center> = {
     submitted: 'Demande soumise',
     draftSaved: 'Brouillon enregistré',
     draftDeleted: 'Brouillon supprimé',
+    discard: 'Abandonner',
+    discardTitle: 'Abandonner cette demande ?',
+    discardConfirm:
+      'La demande et les informations saisies seront supprimées. Cette action est irréversible.',
+    discarded: 'Demande abandonnée',
     required: 'Ce champ est obligatoire',
     invalid: 'Cette valeur n’est pas valide',
     noFields: 'Il n’y a rien à remplir ici.',
@@ -405,6 +411,10 @@ const centerFrFR: LocaleResource<typeof center> = {
       hint: 'Un commentaire ne modifie pas le circuit. Toutes les personnes ayant accès à cette demande peuvent le lire.',
     },
     terminate: {
+      skip: 'Ignorer les hooks et terminer',
+      warning:
+        'Si vous ignorez les hooks, leur logique métier ne sera pas exécutée. Les tâches en attente seront fermées et le demandeur sera averti.',
+      skipped: 'a terminé (hooks ignorés)',
       title: 'Interrompre',
       description: '',
       hint: 'L’approbation prend fin immédiatement. Le demandeur est prévenu et peut lire le motif.',

@@ -126,14 +126,13 @@ export function checkValues(
   options: {
     readonly current?: Readonly<Record<string, unknown>>;
     readonly required: boolean;
-    readonly pluginDraft?: boolean;
+    /** An incomplete draft: a required field may be missing, but not hold an invalid value. */
+    readonly partial?: boolean;
   },
 ): void {
   const validators = modelValidators(model.documentModel);
   const validate =
-    options.pluginDraft && !options.required
-      ? validators.partial
-      : validators.full;
+    options.partial && !options.required ? validators.partial : validators.full;
   if (!validate({ ...options.current, ...values }))
     throw new ApprovalFlowsError(
       'INVALID_ARGUMENT',

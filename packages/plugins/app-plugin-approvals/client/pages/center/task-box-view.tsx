@@ -106,7 +106,7 @@ function useRows(
 ): Rows {
   const { i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
-  const { taskSummaries } = useApprovalSlots();
+  const { taskSummaries, documentBadges } = useApprovalSlots();
   // Another search starts at its first page.
   const [paging, setPaging] = useState({ q, page: 1 });
   const page = paging.q === q ? paging.page : 1;
@@ -162,7 +162,7 @@ function useRows(
         });
         return {
           rows: result.data.map((document: ApprovalDocumentSummary) =>
-            documentRow(document),
+            documentRow(document, documentBadges),
           ),
           total: result.meta.total,
         };

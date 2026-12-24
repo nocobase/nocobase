@@ -454,7 +454,7 @@ const adminDeDE: LocaleResource<typeof admin> = {
       go: 'Öffnen',
     },
     deleteConfirm:
-      'Wenn das Verzeichnis der Genehmigung noch in Git liegt, wird sie beim nächsten Start erneut importiert. Ihre Versionen und Einstellungen werden gelöscht. Geben Sie zur Bestätigung {{key}} ein.',
+      'Alle Entwürfe und ihre Anhänge werden ebenfalls gelöscht. Wenn das Verzeichnis der Genehmigung noch in Git liegt, wird sie beim nächsten Start erneut importiert. Ihre Versionen und Einstellungen werden gelöscht. Geben Sie zur Bestätigung {{key}} ein.',
     deleteTyped: 'Schlüssel der Genehmigung',
     deleted: 'Die Genehmigung wurde gelöscht',
     collectionRefresh: 'Felder aktualisieren',

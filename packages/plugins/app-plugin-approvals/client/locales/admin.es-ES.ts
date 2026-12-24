@@ -467,7 +467,7 @@ const adminEsES: LocaleResource<typeof admin> = {
       go: 'Ir',
     },
     deleteConfirm:
-      'Si el directorio de la aprobación sigue en Git, se volverá a importar en el próximo inicio. Se eliminan sus versiones y su configuración. Escribe {{key}} para confirmar.',
+      'También se eliminarán todos los borradores y sus archivos adjuntos. Si el directorio de la aprobación sigue en Git, se volverá a importar en el próximo inicio. Se eliminan sus versiones y su configuración. Escribe {{key}} para confirmar.',
     deleteTyped: 'La clave de la aprobación',
     deleted: 'Se eliminó la aprobación',
     collectionRefresh: 'Actualizar campos',

@@ -415,11 +415,15 @@ export const CommentBody: z.ZodType<{
     })
     .optional(),
 });
-export const TerminateBody: z.ZodType<{ requestId: string; reason: string }> =
-  z.strictObject({
-    requestId,
-    reason: comment.min(1),
-  });
+export const TerminateBody: z.ZodType<{
+  requestId: string;
+  reason: string;
+  skipHooks?: boolean | undefined;
+}> = z.strictObject({
+  requestId,
+  reason: comment.min(1),
+  skipHooks: z.boolean().optional(),
+});
 
 export const openedRevision: z.ZodNumber = z.number().int().min(0).meta({
   description: 'The run revision returned when the caller opened the document.',
@@ -683,6 +687,9 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
           'How each summary field is shown: its input type and display widget, decimals and currency.',
       }),
     status: z.string(),
+    pluginDraft: z.boolean().optional().meta({
+      description: 'A draft an extension started for its applicant to submit.',
+    }),
     revisionCause,
     initiator: UserRefSchema.nullable(),
     versionNo: z.number().int().nullable(),
@@ -1140,6 +1147,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       reviewRequired: z.boolean().optional().meta({
         description:
           'Review the current document when a legacy resubmission has no content digest.',
+      }),
+      pluginDraft: z.boolean().optional().meta({
+        description:
+          'A draft an extension started for its applicant to submit or discard.',
       }),
       writeBackResults: z
         .array(

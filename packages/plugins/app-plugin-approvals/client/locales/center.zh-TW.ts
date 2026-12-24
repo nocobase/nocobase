@@ -88,6 +88,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     needsDocument: '此審批需要填寫內容或另作選擇，請開啟單據辦理。',
   },
   list: {
+    toSubmit: '待發起',
     view: '檢視',
     unread: '未讀',
     loadMore: '載入更多',
@@ -154,6 +155,10 @@ const centerZhTW: LocaleResource<typeof center> = {
     submitted: '已提交',
     draftSaved: '已儲存草稿',
     draftDeleted: '已刪除草稿',
+    discard: '撤銷',
+    discardTitle: '撤銷這份待發起的簽核？',
+    discardConfirm: '這份簽核及已填寫的內容將被刪除，且無法復原。',
+    discarded: '已撤銷',
     required: '此欄位為必填',
     invalid: '此內容不符合要求',
     noFields: '這裡沒有需要填寫的內容。',
@@ -380,6 +385,10 @@ const centerZhTW: LocaleResource<typeof center> = {
       hint: '留言不會影響流程，所有能檢視此簽核的人都看得到。',
     },
     terminate: {
+      skip: '略過鉤子並終止',
+      warning:
+        '略過後，鉤子中的業務處理不會執行。待辦事項仍會關閉，申請人會收到通知。',
+      skipped: '已終止（已略過鉤子）',
       title: '終止',
       description: '',
       hint: '簽核將立即結束，申請人會收到通知並可檢視原因。',

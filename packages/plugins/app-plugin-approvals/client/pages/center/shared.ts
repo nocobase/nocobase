@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
+import { COUNTS_QUERY_KEY } from '../../hooks/use-task-counts.js';
 /**
  * Where a document page returns to: the list it was opened from, with its filters (ui.md 4.4). An extension's list
  * (`ApprovalTaskBoxView`) names its own box, the menu entry to keep selected and the box's name for the breadcrumb.

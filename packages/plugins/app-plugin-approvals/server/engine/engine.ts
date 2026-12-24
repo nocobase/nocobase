@@ -168,6 +168,7 @@ export class ApprovalEngine {
     readonly documentId: string;
     readonly actor: EngineActor;
     readonly requestId: string;
+    readonly skipHooks?: boolean;
     readonly reason: string;
   }): Promise<EngineResult> {
     return this.ctx.documents.terminate(input);

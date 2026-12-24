@@ -51,7 +51,7 @@ The model is an object with an ordered `fields` array. Each field declares `name
 
 ### Defaults and validation
 
-Set `nullable: false` when the value must exist even on a saved draft. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
+Set `nullable: false` when a submitted document must have the value. A new draft needs it as well, but the applicant can clear it in a saved draft and submitting then reports it as missing. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
 
 | Requested value            | Field definition                                                                   | Value on the document                                                                      |
 | -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |

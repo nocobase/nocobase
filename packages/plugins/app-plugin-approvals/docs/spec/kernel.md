@@ -33,9 +33,11 @@ The default connection owns all 14 collections. The migration is `202612170001_a
 | Resubmit            | `returned`              | `running`    | Begin a new round at the first step with the original version and assignments.                                                      |
 | Withdraw            | `running`               | `returned`   | Apply the version's withdrawal policy. The default allows withdrawal before the first action. Close the current round for revision. |
 | Cancel              | `returned`              | `withdrawn`  | The applicant closes a request they withdrew or got back. It ends for good.                                                         |
-| Terminate           | `running` or `returned` | `terminated` | A document manager must give a reason.                                                                                              |
+| Terminate           | `running` or `returned` | `terminated` | A document manager must give a reason. Hooks run by default.                                                                        |
 
-The run's `revisionCause` tells a withdrawn request (`withdraw`) from a returned one (`return`) while the document is `returned`. End hooks run when a document reaches a final state, so a withdrawal runs none and a cancellation runs them once with the outcome `withdrawn`. Documents withdrawn before withdrawal led to revision keep the final `withdrawn` state.
+If a leave or end hook fails with `HOOK_FAILED`, a manager with `approvalFlows.documents/manage` can confirm termination with `skipHooks: true`. Only termination supports this option. It skips the business logic in `afterLeave` and end hooks. Waiting plugin steps still receive `leave('cancelled')`, pending tasks close, and the applicant is notified. The timeline and audit log record the manager, reason, and skipped hooks.
+
+The run's `revisionCause` tells a withdrawn request (`withdraw`) from a returned one (`return`) while the document is `returned`. By default, end hooks run when a document reaches a final state, so a withdrawal runs none and a cancellation runs them once with the outcome `withdrawn`. Documents withdrawn before withdrawal led to revision keep the final `withdrawn` state.
 
 A version switch affects future submissions. In-flight documents retain their version, including on resubmission. An applicant who needs a new version starts a separate request.
 

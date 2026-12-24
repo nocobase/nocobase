@@ -1,6 +1,7 @@
 import { QUERY_BATCH_SIZE } from '../../batches.js';
 import type { JsonObject } from '@nocobase/lifecycle';
 import { compatibleDraft } from '../relations.js';
+import { isPluginDraft } from '../lifecycle.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
@@ -576,6 +577,7 @@ async function buildDocumentSummaries(
         ),
         ...fields,
         status: 'draft',
+        ...(isPluginDraft(document) ? { pluginDraft: true } : {}),
         initiator: refs.get(document.applicantId) ?? null,
         versionNo: null,
         currentNodeKey: null,

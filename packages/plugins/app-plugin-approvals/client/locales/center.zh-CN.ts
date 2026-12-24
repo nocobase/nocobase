@@ -86,6 +86,7 @@ const centerZhCN: typeof center = {
     needsDocument: '此审批需要填写内容或另作选择，请打开单据办理。',
   },
   list: {
+    toSubmit: '待发起',
     view: '查看',
     unread: '未读',
     loadMore: '加载更多',
@@ -148,6 +149,10 @@ const centerZhCN: typeof center = {
     submitted: '已提交',
     draftSaved: '已存草稿',
     draftDeleted: '已删除草稿',
+    discard: '撤销',
+    discardTitle: '撤销这份待发起的审批？',
+    discardConfirm: '这份审批及已填写的内容将被删除，且无法恢复。',
+    discarded: '已撤销',
     required: '必填',
     invalid: '内容不符合要求',
     noFields: '当前无需填写任何内容。',
@@ -376,6 +381,10 @@ const centerZhCN: typeof center = {
       hint: '评论不影响流程流转，所有有权查看此审批的人员均可见。',
     },
     terminate: {
+      skip: '跳过钩子并终止',
+      warning:
+        '跳过后，钩子中的业务处理不会执行。待办仍会关闭，申请人会收到通知。',
+      skipped: '已终止（已跳过钩子）',
       title: '终止',
       description: '',
       hint: '审批将立即结束，申请人会收到通知并可查看终止原因。',

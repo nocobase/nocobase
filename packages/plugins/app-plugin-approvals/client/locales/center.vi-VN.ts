@@ -89,6 +89,7 @@ const centerViVN: LocaleResource<typeof center> = {
       'Mở phê duyệt này để xử lý: bước cần nhập liệu hoặc có lựa chọn khác.',
   },
   list: {
+    toSubmit: 'Cần gửi',
     view: 'Xem',
     unread: 'Chưa đọc',
     loadMore: 'Tải thêm',
@@ -159,6 +160,11 @@ const centerViVN: LocaleResource<typeof center> = {
     submitted: 'Đã gửi',
     draftSaved: 'Đã lưu bản nháp',
     draftDeleted: 'Đã xóa bản nháp',
+    discard: 'Hủy bỏ',
+    discardTitle: 'Hủy bỏ yêu cầu này?',
+    discardConfirm:
+      'Yêu cầu và nội dung đã nhập sẽ bị xóa. Không thể hoàn tác thao tác này.',
+    discarded: 'Đã hủy bỏ yêu cầu',
     required: 'Trường này là bắt buộc',
     invalid: 'Giá trị này không hợp lệ',
     noFields: 'Không có gì cần điền ở đây.',
@@ -393,6 +399,10 @@ const centerViVN: LocaleResource<typeof center> = {
       hint: 'Bình luận không làm thay đổi quy trình. Mọi người xem được yêu cầu này đều đọc được.',
     },
     terminate: {
+      skip: 'Bỏ qua hook và kết thúc',
+      warning:
+        'Nếu bỏ qua hook, logic nghiệp vụ của hook sẽ không chạy. Các tác vụ đang chờ vẫn sẽ đóng và người yêu cầu sẽ nhận được thông báo.',
+      skipped: 'đã kết thúc (bỏ qua hook)',
       title: 'Chấm dứt',
       description: '',
       hint: 'Phê duyệt kết thúc ngay. Người đề nghị được thông báo và có thể đọc lý do.',

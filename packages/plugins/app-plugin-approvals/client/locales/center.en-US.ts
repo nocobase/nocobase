@@ -87,6 +87,7 @@ const messages = {
       'Open this approval to handle it: its step asks for input or offers other choices.',
   },
   list: {
+    toSubmit: 'To submit',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -153,6 +154,11 @@ const messages = {
     submitted: 'Submitted',
     draftSaved: 'Draft saved',
     draftDeleted: 'Draft deleted',
+    discard: 'Discard',
+    discardTitle: 'Discard this request?',
+    discardConfirm:
+      'The request and what you entered will be deleted. This cannot be undone.',
+    discarded: 'Request discarded',
     required: 'This field is required',
     invalid: 'This value is not valid',
     noFields: 'There is nothing to fill in here.',
@@ -389,6 +395,10 @@ const messages = {
       hint: 'A comment does not change the flow. Everyone who can see this approval can read it.',
     },
     terminate: {
+      skip: 'Skip hooks and terminate',
+      warning:
+        'If you skip hooks, their business logic will not run. Pending tasks will still close and the applicant will be notified.',
+      skipped: 'terminated (hooks skipped)',
       title: 'Terminate',
       description: '',
       hint: 'The approval ends now. The applicant is notified and can read the reason.',

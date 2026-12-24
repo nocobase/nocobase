@@ -3,7 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { type JsonObject } from '@nocobase/lifecycle';
 import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
 import type { FlowModel } from '../compiler/index.js';
-import { type AttachmentRow } from '../documents/attachments.js';
+import { deleteDraftAttachments } from '../documents/attachments.js';
 import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
 import {
   sameId,
@@ -388,28 +388,7 @@ export class Documents {
         status: 'deleted',
         actorId: input.actor.id,
       });
-      const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
-      const filter = { documentId: before.id };
-      const files = await attachments.findMany({ filter });
-      if (files.length) {
-        await attachments.deleteMany({ filter });
-        tx.afterCommit(async () => {
-          for (const file of files) {
-            if (file.sourceCollection) continue;
-            try {
-              await this.ctx.options.deleteAttachment?.(file);
-            } catch (error) {
-              this.ctx.options.logger?.error(
-                'Could not delete a draft attachment.',
-                {
-                  fileId: file.id,
-                  error,
-                },
-              );
-            }
-          }
-        });
-      }
+      await deleteDraftAttachments(db, [String(before.id)], this.ctx.options);
     });
     return undefined;
   }
@@ -694,6 +673,7 @@ export class Documents {
       readonly documentId: string;
       readonly actor: EngineActor;
       readonly requestId: string;
+      readonly skipHooks?: boolean;
       readonly reason: string;
     },
     source?: string,
@@ -720,6 +700,7 @@ export class Documents {
           actorId: op.actor.id,
         };
         await this.ctx.store.event(op, 'terminate', {
+          ...(input.skipHooks ? { hooksSkipped: true } : {}),
           reason: input.reason,
           ...(source ? { source } : {}),
         });
@@ -731,6 +712,7 @@ export class Documents {
       },
       {
         status: 'terminated',
+        skipHooks: input.skipHooks === true,
         reason: input.reason,
         notify: (op) =>
           this.ctx.transitions.notice(

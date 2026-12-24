@@ -19,6 +19,10 @@ export const tasksPath = (box: CenterBox): string => `${CENTER_PATH}/${box}`;
 export const flowPath = (path: string, approvalKey: string): string =>
   `${path}?approval=${encodeURIComponent(approvalKey)}`;
 
+/** One tab of a source. */
+export const boxTabPath = (box: CenterBox, status: string): string =>
+  `${tasksPath(box)}?${new URLSearchParams({ status }).toString()}`;
+
 /** A source with one document selected, beside its list on a wide screen. */
 export const selectedPath = (
   box: CenterBox,

@@ -1,7 +1,7 @@
 /** One line of an approval center list: a task, a copy or a document of one's own, all drawn alike. */
 import { cn } from 'cn';
 import { FileCheck } from 'lucide-react';
-import { createElement, type ReactElement } from 'react';
+import { Children, createElement, type ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
@@ -112,6 +112,13 @@ export function CenterRow({
             >
               {t('center.statusTabs.overdue')}
             </Badge>
+          ) : document.pluginDraft ? (
+            <Badge
+              variant='secondary'
+              className='rounded-md px-1.5 text-[11px]'
+            >
+              {t('center.list.toSubmit')}
+            </Badge>
           ) : (
             <StatusBadge
               status={documentStatusKey(document)}
@@ -147,7 +154,7 @@ export function CenterRow({
                 · {t('center.list.actingFor', { name: row.actingFor })}
               </span>
             ) : null}
-            {row.badges}
+            {Children.toArray(row.badges)}
           </span>
           {when ? (
             <time dateTime={row.time ?? undefined} title={when.absolute}>

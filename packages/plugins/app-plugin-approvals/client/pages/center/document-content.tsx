@@ -378,12 +378,17 @@ function Back({
   );
 }
 
-/** Who sent the document back, and why (the main card of a returned document). */
+/** The step the round got to last: where a returned document came back from. */
+const lastReached = (document: ApprovalDocument) =>
+  document.run?.nodes.filter((node) => node.status !== 'todo').at(-1);
+
+/**
+ * Who sent the document back, and why (the main card of a returned document). Somebody at an earlier step may have
+ * returned it to another step of the same round, so only the last step's tasks count; a plugin's step has none.
+ */
 function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
-  const returned = (document.run?.nodes ?? [])
-    .flatMap((node) => node.tasks)
-    .filter((task) => task.status === 'returned');
-  return returned
+  return (lastReached(document)?.tasks ?? [])
+    .filter((task) => task.status === 'returned')
     .sort((a, b) => (a.actedAt ?? '').localeCompare(b.actedAt ?? ''))
     .at(-1);
 }
@@ -760,6 +765,7 @@ function DocumentView({
             await api.documentAction(document.id, 'terminate', {
               requestId: input.requestId,
               reason: comment ?? '',
+              ...(input.skipHooks ? { skipHooks: true } : {}),
             }),
           );
           toaster.show({
@@ -1485,6 +1491,7 @@ function DocumentView({
       ) : null}
       <ActionDialog
         operation={operation}
+        document={document}
         contexts={liveContexts}
         onClose={() => setOperation(null)}
         onConfirm={async (input) => {
@@ -1512,6 +1519,7 @@ function Outcome({
   returned: ApprovalTaskView | undefined;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   if (document.revisionCause === 'withdraw')
     return (
       <Alert data-slot='approval-outcome'>
@@ -1524,21 +1532,30 @@ function Outcome({
         </AlertDescription>
       </Alert>
     );
-  if (document.status === 'returned')
+  if (document.status === 'returned') {
+    // An extension's step sends a document back without anybody's task; what it came to is the reason.
+    const node = returned ? undefined : lastReached(document);
+    const plugin = node && nodeTypes.find((item) => item.type === node.type);
+    const caption = node && plugin?.step?.(node);
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
         <CornerUpLeft aria-hidden />
         <AlertDescription>
           {t('center.detail.returnedBy', {
-            name: returned?.assignee?.nickname ?? t('center.flow.system'),
-            comment: returned?.comment ?? '',
+            name:
+              returned?.assignee?.nickname ??
+              (plugin && (node.name || plugin.name)) ??
+              t('center.flow.system'),
+            comment: returned?.comment ?? caption ?? '',
           })}
-          {returned?.actedAt
-            ? t('center.flow.separator') + formatTime(returned.actedAt).text
+          {returned?.actedAt || plugin
+            ? t('center.flow.separator') +
+              formatTime(returned?.actedAt ?? document.run?.endedAt).text
             : ''}
         </AlertDescription>
       </Alert>
     );
+  }
   if (['draft', 'running'].includes(document.status)) return null;
   const approved = document.status === 'approved';
   return (

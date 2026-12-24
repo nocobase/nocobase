@@ -91,6 +91,7 @@ const centerJaJP: LocaleResource<typeof center> = {
       '入力または別の選択が必要です。案件を開いて処理してください。',
   },
   list: {
+    toSubmit: '提出待ち',
     view: '表示',
     unread: '未読',
     loadMore: 'さらに読み込む',
@@ -162,6 +163,10 @@ const centerJaJP: LocaleResource<typeof center> = {
     submitted: '提出しました',
     draftSaved: '下書きを保存しました',
     draftDeleted: '下書きを削除しました',
+    discard: '破棄',
+    discardTitle: 'この申請を破棄しますか？',
+    discardConfirm: '申請と入力内容を削除します。この操作は元に戻せません。',
+    discarded: '申請を破棄しました',
     required: '必須項目です',
     invalid: '入力内容が正しくありません',
     noFields: '入力が必要な項目はありません。',
@@ -394,6 +399,10 @@ const centerJaJP: LocaleResource<typeof center> = {
       hint: 'コメントしても承認の進行には影響しません。この申請を閲覧できる全員に表示されます。',
     },
     terminate: {
+      skip: 'フックをスキップして終了',
+      warning:
+        'スキップするとフック内の業務処理は実行されません。保留中のタスクは閉じられ、申請者に通知されます。',
+      skipped: '終了しました（フックをスキップ）',
       title: '強制終了',
       description: '',
       hint: 'この申請はただちに終了します。申請者に通知が届き、理由を確認できます。',
