@@ -6,6 +6,7 @@ import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { actionAccess } from '@nocobase/authorization/core/access';
 import type { Context } from 'hono';
 import { ApiError } from '@nocobase/app-server/router';
+import { DEMO_VISITOR_SESSION } from '../shared/accounts.js';
 import { DEMO_MODE_ERROR_DOMAIN } from './errors.js';
 
 export type ManagementContext = {
@@ -17,6 +18,9 @@ export type ManagementContext = {
 // (including device authorization) cannot inherit management access.
 const PASSWORD_SESSION = 'demo-password_';
 
+// Quick sign-in creates its sessions through Auth.signInUser() with the visitor's own request.
+const QUICK_SIGN_IN_PATH = /\/demoMode\/accounts\//u;
+
 export function demoSessionHooks(
   hooks: AuthConfig['databaseHooks'],
 ): AuthConfig['databaseHooks'] {
@@ -27,16 +31,20 @@ export function demoSessionHooks(
         before: async (session, context) => {
           const result = await before?.(session, context);
           if (result === false) return false;
-          if (
+          const prefix =
             context?.path === '/sign-in/email' ||
             context?.path === '/sign-in/username'
-          ) {
+              ? PASSWORD_SESSION
+              : context?.request && QUICK_SIGN_IN_PATH.test(context.request.url)
+                ? DEMO_VISITOR_SESSION
+                : undefined;
+          if (prefix) {
             const candidate = {
               ...session,
               ...(result && typeof result === 'object' ? result.data : {}),
             };
             return {
-              data: { ...candidate, token: PASSWORD_SESSION + candidate.token },
+              data: { ...candidate, token: prefix + candidate.token },
             };
           }
           return result;
