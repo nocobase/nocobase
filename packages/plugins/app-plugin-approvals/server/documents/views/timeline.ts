@@ -178,7 +178,7 @@ export async function events(
     if (page.length)
       await spec.present(db, documentId, !!viewer.canManage, page);
   }
-  const visits = await visitViews(ctx, db, shown, payloads, viewer);
+  const visits = await visitViews(ctx, db, runs, shown, payloads, viewer);
   const people = (ids: readonly string[]) =>
     ids.map((id) => ({ id, name: refs.get(id)?.nickname ?? id }));
   const runById = new Map(runs.map((run) => [String(run.id), run]));
@@ -279,7 +279,7 @@ export async function events(
       viaAgent: row.automated === true,
       action: row.action,
       data: eventData,
-      ...(visits.has(eventData['nodeRunId'])
+      ...(row.action === 'extension' && visits.has(eventData['nodeRunId'])
         ? { pluginView: visits.get(eventData['nodeRunId']) }
         : {}),
       at: iso(row.at)!,
@@ -296,6 +296,7 @@ export async function events(
 async function visitViews(
   ctx: ViewContext,
   db: DatabaseConnection,
+  runs: readonly ListRun[],
   shown: readonly EventRow[],
   payloads: readonly Row[],
   viewer: Viewer,
@@ -312,7 +313,11 @@ async function visitViews(
   const nodeRuns = await db
     .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
     .findMany({
-      filter: (f) => f.or([...ids].map((id) => f.number('id').eq(id))),
+      filter: (f) =>
+        f.and([
+          f.or([...ids].map((id) => f.number('id').eq(id))),
+          f.or(runs.map((run) => f.number('runId').eq(run.id))),
+        ]),
     });
   for (const nodeRun of nodeRuns) {
     const plugin = nodeRun.ext?.missingAtEntry

@@ -1120,6 +1120,33 @@ describe('engine', () => {
     );
     const others = await recorded({ id: USERS.gm, canView: true });
     expect(JSON.stringify(others)).not.toMatch(/No contract|Only for hooks/);
+    // An event only shows a step of its own document, and only a plugin step's own events carry its view.
+    const other = await h.draft();
+    await h.submit(other);
+    const visit = String((await h.nodeRuns(other)).at(-1)!.id);
+    const events = h.testDatabase.connection.repository<{
+      id: string;
+      action: string;
+      data: string;
+    }>(COLLECTIONS.events);
+    const [entered, ended] = (
+      await h.views.events(id, { id: USERS.lin }, { pageSize: 50 })
+    ).data.filter((event) => event.action === 'extension');
+    await events.updateOne({
+      filter: { id: entered.id },
+      values: { data: JSON.stringify({ nodeRunId: visit }) },
+    });
+    await events.updateOne({
+      filter: { id: ended.id },
+      values: { action: 'cancel' },
+    });
+    const views = (
+      await h.views.events(id, { id: USERS.lin }, { pageSize: 50 })
+    ).data;
+    for (const changed of [entered, ended])
+      expect(views.find((event) => event.id === changed.id)).not.toHaveProperty(
+        'pluginView',
+      );
   });
   it('stops at a missing plugin after an earlier reviewer approves', async () => {
     const leave = vi.fn(async () => {});

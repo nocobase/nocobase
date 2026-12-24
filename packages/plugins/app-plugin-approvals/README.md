@@ -225,7 +225,7 @@ await kernel.terminateDocument({
 });
 ```
 
-Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source. Pass `describe({ userId, locale })` to word the reason of the applicant's notice in their language.
+Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source. Pass `describe({ userId, locale })` to word the reason of the applicant's notice in their language, or answer `undefined` to leave it out. The recorded `reason` still appears in Activity, so keep restricted details out of it.
 
 If the plugin prepared its input against a particular definition, include its `versionId` and `revision` in `kernel.startDocument`. A stale definition fails with `DOCUMENT_CHANGED`. Pass the same arguments when replaying a request.
 

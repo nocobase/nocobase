@@ -2468,6 +2468,19 @@ test('notice.delivery: preparation failures identify affected recipients without
       },
     }),
   );
+  // A reader the plugin has no words for does not get the recorded reason instead.
+  await notifier.send([
+    {
+      ...notice,
+      type: 'terminated',
+      status: 'withdrawn',
+      key: requestId(),
+      action: { type: 'terminate', comment: 'Restricted', actorId: null },
+      describe: async () => undefined,
+    },
+  ]);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(send.mock.lastCall)).not.toContain('Restricted');
 });
 
 test('engine.cc: only the recipient may mark one copy, including previous rounds', async ({
