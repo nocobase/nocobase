@@ -158,6 +158,50 @@ for (const kind of ['dialog', 'alert']) {
   });
 }
 
+for (const kind of ['dialog', 'dialog-close', 'alert', 'route', 'drawer']) {
+  for (const preset of ['compact', 'default']) {
+    test(`${kind}, ${preset}: actions grouped beside a hint size like direct ones`, async ({
+      page,
+    }) => {
+      const spacing = preset === 'compact' ? 3.6 : 4;
+      for (const width of [1440, 375]) {
+        for (const language of ['', '&chinese']) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(
+            `${fixture}?kind=${kind}&preset=${preset}&grouped${language}`,
+          );
+          const { cancel, submit } = await checkGeometry(page);
+          for (const action of [cancel, submit]) {
+            expect(action.minHeight).toBe(spacing * 10);
+            expect(parseFloat(action.paddingLeft)).toBeCloseTo(spacing * 4, 1);
+          }
+          // A long hint wraps before the actions do, but never to a column of single characters.
+          const hint = await page.getByTestId('hint').boundingBox();
+          expect(hint!.width).toBeGreaterThanOrEqual(spacing * 24 - 1);
+          if (!language) {
+            expect(cancel.height).toBeCloseTo(spacing * 10, 0);
+            expect(submit.height).toBeCloseTo(spacing * 10, 0);
+          }
+          // Explicit small and icon sizes, and buttons in the body, keep their own height.
+          for (const [id, units] of [
+            ['size-sm', 7],
+            ['size-xs', 6],
+            ['size-icon', 8],
+            ['body-action', 8],
+          ] as const) {
+            const box = await page.getByTestId(id).boundingBox();
+            expect(box!.height, id).toBeCloseTo(spacing * units, 0);
+          }
+          await screenshot(
+            page,
+            `${kind}-${preset}-${width}-grouped${language ? '-chinese' : ''}`,
+          );
+        }
+      }
+    });
+  }
+}
+
 async function expectKeyboardFocus(action: Locator) {
   await action.focus();
   await expect(action).toBeFocused();

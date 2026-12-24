@@ -200,7 +200,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.route-sidebar-back",
     "title": "A user leaves a module sidebar with Back",
-    "expected": "Back returns to the last main-menu page the user left, with its query, even after moving between the module's pages and System settings; on a module page opened directly in a new tab, Back leads to the home page."
+    "expected": "Back leaves one sidebar at a time, however many pages the user opened in it: from System settings opened from the module it returns to the module page the user left, and from the module to the last main-menu page, with its query. After going from System settings to the module through a link instead, Back in the module still leads to that main-menu page, not to System settings. Reloading the page keeps where Back leads; on a module page opened directly from the address bar, Back leads to the home page."
   },
   {
     "key": "application.sidebar-header-home",

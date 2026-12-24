@@ -1,5 +1,25 @@
 # @nocobase/app-plugin-file
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 059d42e: Bring the File storage pages in line with the other settings pages: check actions sit in the page header and the row menus, both lists use the standard table, and a disk's details show its status beside its name, its settings in a grid and the check result step by step. The name of approval attachments in the list of features is now translated.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

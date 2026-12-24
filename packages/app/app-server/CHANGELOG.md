@@ -1,5 +1,25 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.28
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- 4e47726: Share repository action options between request validation and OpenAPI generation.
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/db-postgres@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.3
+  - @nocobase/db-oracle@3.0.0-beta.3
+  - @nocobase/db-mssql@3.0.0-beta.3
+  - @nocobase/db-sqlite@3.0.0-beta.2
+
 ## 5.0.0-beta.27
 
 ### Minor Changes
