@@ -18,6 +18,7 @@
  *   so a runner without a recent enough `claude` reports Claude Code
  *   unavailable and is offered no Claude runs.
  */
+import { parseVersion, compareVersions } from './tool-version.ts';
 import { boundedOutputText, StreamOutput } from './stream-output.ts';
 import { programFingerprint } from './program-fingerprint.ts';
 import { randomUUID } from 'node:crypto';
@@ -120,19 +121,7 @@ export interface ResolvedExecutable {
 // Detection
 // ---------------------------------------------------------------------------
 
-function parseVersion(text: string): string | undefined {
-  return /(\d+\.\d+\.\d+)/.exec(text)?.[1];
-}
-
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
+export { compareVersions };
 
 async function findOnPath(
   name: string,
