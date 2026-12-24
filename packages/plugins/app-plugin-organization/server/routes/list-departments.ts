@@ -16,7 +16,7 @@ import {
   listDepartments,
   type OrganizationRouteKit,
   type OrganizationRouteEnv,
-} from '@nocobase/app-plugin-organization/server/route-kit';
+} from '@nocobase/app-plugin-organization/server/route-kit/core';
 
 export function listDepartmentsRoute(
   kit: OrganizationRouteKit,
