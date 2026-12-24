@@ -517,7 +517,7 @@ describe('route sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
   });
 
-  it('returns to the page the viewer left, across settings, without looping', async () => {
+  it('returns one sidebar area at a time across settings without looping', async () => {
     await renderShell('/orders?tab=open');
     await go('/demo/a');
     await go('/demo/b');
@@ -529,13 +529,25 @@ describe('route sidebar', () => {
     expect(
       await screen.findByRole('navigation', { name: 'Settings navigation' }),
     ).toBeVisible();
+    // Leaving system settings returns to the workspace page left behind, not straight past it.
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/demo/b',
+    );
+    // Returning to the workspace area truncates the stack so Back still leads to the app page without looping.
+    await go('/demo/a');
+    expect(await workspaceNav()).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders?tab=open',
     );
+  });
+
+  it('strips the personal settings overlay param when remembering the page behind an alternate sidebar', async () => {
+    await renderShell('/orders?tab=open');
+    await go('/orders?tab=open&personalSettings=profile');
     await go('/demo/a');
-    expect(await workspaceNav()).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders?tab=open',
     );
@@ -825,7 +837,11 @@ describe('route sidebar', () => {
       await screen.findByRole('heading', { name: 'Profile page' }),
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
-    // Personal settings keep the business page the viewer left before the route sidebar.
+    // Personal settings step back to the workspace left behind, which in turn steps back to the business page.
+    const personalBack = screen.getByRole('link', { name: 'Back' });
+    expect(personalBack).toHaveAttribute('href', '/demo/a');
+    fireEvent.click(personalBack);
+    expect(await workspaceNav()).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders',
