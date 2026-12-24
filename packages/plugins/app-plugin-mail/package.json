@@ -153,6 +153,7 @@
         "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
         "mailListMessages": "server/routes/messages/list-messages.ts",
         "mailListConversations": "server/routes/messages/list-conversations.ts",
+        "mailCountMessages": "server/routes/messages/count-messages.ts",
         "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
         "mailSendMessage": "server/routes/messages/send-message.ts",
         "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",

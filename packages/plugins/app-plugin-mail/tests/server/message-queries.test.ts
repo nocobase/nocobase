@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import backfillConversations from '../../database/migrations/202609200001_backfill_mail_conversations.js';
 import { createDatabaseMailStore } from '../../server/store.js';
+import { groupMailMessageListRows } from '../../shared/message-rows.js';
 import type { MailStore, NormalizedMailMessage } from '../../server/types.js';
 
 describe('mail queries', () => {
@@ -439,6 +440,121 @@ describe('mail queries', () => {
     ]);
   });
 
+  it('pages rows across accounts, scan batches and equal times as grouping every matching message does', async () => {
+    const secondId = randomUUID();
+    await store.saveAccount({
+      id: secondId,
+      userId: 'owner',
+      address: 'second@example.com',
+      status: 'active',
+      provider: { type: 'test', name: 'test' },
+      credentialReference: 'unused',
+      scopes: [],
+    });
+    // Both accounts use the same conversation IDs, a long conversation fills whole scan batches, and every time is
+    // shared by several messages.
+    for (const id of [accountId, secondId]) {
+      const messages = Array.from({ length: 40 }, (_, index) => ({
+        ...message(`m-${index}`),
+        providerFolderIds: index % 5 === 0 ? ['second'] : ['inbox', 'second'],
+        providerConversationId:
+          index < 25 ? 'long' : index % 4 === 0 ? undefined : `t-${index % 6}`,
+        receivedAt: new Date(
+          Date.UTC(2026, 8, 1, 0, 40 - Math.floor(index / 3)),
+        ).toISOString(),
+        read: index % 3 === 0,
+      }));
+      await store.commitSyncBatch({
+        accountId: id,
+        folders: ['inbox', 'second'].map((folder) => ({
+          providerFolderId: folder,
+          name: folder,
+          type: 'inbox' as const,
+          kind: 'folder' as const,
+        })),
+        messages,
+        deletedProviderMessageIds: [],
+        nextCursor: { value: 'batch' },
+      });
+    }
+    for (const filter of [
+      {},
+      { folderIds: ['__nocobase_default_inbox__'], unread: true },
+      { folderIds: ['inbox'] },
+    ]) {
+      const all = await store.listMessages('owner', { ...filter, limit: 200 });
+      const expected = groupMailMessageListRows(all.items);
+      expect(await store.countMessages('owner', filter)).toBe(all.items.length);
+      const rows: unknown[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await store.listConversations('owner', {
+          ...filter,
+          limit: 2,
+          cursor,
+          withTotal: true,
+        });
+        expect(page.total).toBe(expected.length);
+        rows.push(...page.items);
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(rows).toEqual(expected);
+      expect(
+        (
+          await store.listConversations('owner', {
+            ...filter,
+            limit: 3,
+            offset: 2,
+          })
+        ).items,
+      ).toEqual(expected.slice(2, 5));
+    }
+  });
+
+  it('lists Team mail the same when it spans too many accounts to name', async () => {
+    await store.saveMessage(accountId, message('received'));
+    await store.saveMessage(accountId, {
+      ...message('elsewhere'),
+      providerFolderIds: ['unregistered'],
+    });
+    const list = async (folderIds?: readonly string[]) => {
+      const page = await store.listAllMessages({ folderIds, withTotal: true });
+      return [page.total, page.items.map((item) => item.providerMessageId)];
+    };
+    const folders = [
+      undefined,
+      ['__nocobase_default_inbox__'],
+      ['__nocobase_default_sent__'],
+      ['inbox'],
+      ['unregistered'],
+    ];
+    const few = [];
+    for (const folderIds of folders) few.push(await list(folderIds));
+    expect(few.map(([total]) => total)).toEqual([2, 1, 0, 1, 1]);
+    const now = new Date().toISOString();
+    await database
+      .query()
+      .insertInto('mailAccounts')
+      .values(
+        Array.from({ length: 200 }, (_, index) => ({
+          id: randomUUID(),
+          userId: `member-${index}`,
+          providerType: 'test',
+          providerName: 'test',
+          address: `member-${index}@example.com`,
+          credentialReference: 'unused',
+          scopes: [],
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .execute();
+    const many = [];
+    for (const folderIds of folders) many.push(await list(folderIds));
+    expect(many).toEqual(few);
+  });
+
   it('keeps local drafts visible in the provider draft folder and removes synced duplicates before pagination', async () => {
     await store.saveFolder(accountId, {
       providerFolderId: 'drafts',
@@ -473,6 +589,7 @@ describe('mail queries', () => {
         limit: 1,
       });
       expect(page.total).toBe(1);
+      expect(await store.countMessages('owner', { folderIds })).toBe(1);
       expect(page.items[0]?.id).toBe(editable.id);
       expect(page.nextCursor).toBeUndefined();
     }

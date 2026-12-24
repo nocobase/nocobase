@@ -28,6 +28,7 @@ import {
   type MailLabel,
   type MailListConversationMessagesInput,
   type MailListMessagesInput,
+  type MailMessageFilter,
   type MailManagedAccountView,
   type MailManagementMessageActionInput,
   type MailManagementMessageActionResult,
@@ -497,6 +498,13 @@ export class DefaultMailService implements MailService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.messages.listMessages(context, input);
+  }
+
+  public countMessages(
+    context: MailOperationContext,
+    input: MailMessageFilter,
+  ): Promise<number> {
+    return this.messages.countMessages(context, input);
   }
 
   public listConversations(

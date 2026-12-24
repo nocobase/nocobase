@@ -213,6 +213,29 @@ export function logPage<T>(
   };
 }
 
+/** The filter of a caller's message list, from its query. */
+export function messageFilter(query: {
+  readonly accountId?: string;
+  readonly folderId?: string;
+  readonly labelId?: string;
+  readonly conversationId?: string;
+  readonly q?: string;
+  readonly participant?: string;
+  readonly unread?: boolean;
+  readonly starred?: boolean;
+}): import('../shared/mail.js').MailMessageFilter {
+  return {
+    accountIds: query.accountId ? [query.accountId] : undefined,
+    folderIds: query.folderId ? [query.folderId] : undefined,
+    labelIds: query.labelId ? [query.labelId] : undefined,
+    conversationId: query.conversationId,
+    query: query.q,
+    participant: query.participant,
+    unread: query.unread,
+    starred: query.starred,
+  };
+}
+
 /** The filter of a settings log list, from its query. */
 export function managedLogFilter(query: {
   readonly userId?: string;

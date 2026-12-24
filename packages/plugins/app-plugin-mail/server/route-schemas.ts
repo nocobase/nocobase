@@ -398,23 +398,33 @@ const messageFilters = {
   starred: queryBoolean,
 };
 
-export const MessagesQuery: z.ZodObject<
-  {
-    pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
-    pageToken: z.ZodOptional<z.ZodString>;
-    accountId: z.ZodOptional<z.ZodString>;
-    folderId: z.ZodOptional<z.ZodString>;
-    labelId: z.ZodOptional<z.ZodString>;
-    conversationId: z.ZodOptional<z.ZodString>;
-  } & MessageFilters,
-  z.core.$strip
-> = CursorQuery.extend({
+type MailboxMessageFilters = {
+  accountId: z.ZodOptional<z.ZodString>;
+  folderId: z.ZodOptional<z.ZodString>;
+  labelId: z.ZodOptional<z.ZodString>;
+  conversationId: z.ZodOptional<z.ZodString>;
+} & MessageFilters;
+
+const mailboxMessageFilters = {
   accountId: id.optional(),
   folderId: id.optional(),
   labelId: id.optional(),
   conversationId: id.optional(),
   ...messageFilters,
-});
+};
+
+export const MessagesQuery: z.ZodObject<
+  {
+    pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    pageToken: z.ZodOptional<z.ZodString>;
+  } & MailboxMessageFilters,
+  z.core.$strip
+> = CursorQuery.extend(mailboxMessageFilters);
+
+export const CountMessagesQuery: z.ZodObject<
+  MailboxMessageFilters,
+  z.core.$strip
+> = z.object(mailboxMessageFilters);
 
 export const ManagementMessagesQuery: z.ZodObject<
   {
@@ -1839,6 +1849,11 @@ export const MailUnreadCountSchema: z.ZodType<number> = z
   .int()
   .meta({ description: "Unread messages across the caller's accounts." });
 
+export const MailMessageCountSchema: z.ZodType<number> = z
+  .number()
+  .int()
+  .meta({ description: 'Messages matching the filters.' });
+
 /** `meta` of a list answered whole. */
 export const MailBoundedListMeta: z.ZodType<{ total: number }> = z
   .object({ total: z.number().int() })
@@ -1878,11 +1893,10 @@ export const MailCursorListMeta: z.ZodType<{
       description:
         'Pass as `pageToken` for the next page; absent on the last page.',
     }),
-    total: z
-      .number()
-      .int()
-      .optional()
-      .meta({ description: 'The number of matching messages.' }),
+    total: z.number().int().optional().meta({
+      description:
+        'The number of matching messages, answered with the first page only.',
+    }),
   })
   .meta({ ref: 'MailCursorListMeta' });
 
@@ -1898,7 +1912,7 @@ export const MailConversationListMeta: z.ZodType<{
     }),
     total: z.number().int().optional().meta({
       description:
-        'The number of matching conversations, each draft and message outside a conversation counting as one.',
+        'The number of matching conversations, each draft and message outside a conversation counting as one; answered with the first page only.',
     }),
   })
   .meta({ ref: 'MailConversationListMeta' });

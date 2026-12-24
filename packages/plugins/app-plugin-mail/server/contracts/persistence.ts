@@ -10,6 +10,7 @@ import type {
   MailLabelColor,
   MailListConversationMessagesInput,
   MailListMessagesInput,
+  MailMessageFilter,
   MailMessage,
   MailMessageSummary,
   MailManagedLogFilter,
@@ -356,6 +357,8 @@ export interface MailStore {
     userId: string,
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** How many messages `listMessages` lists over all pages. */
+  countMessages(userId: string, input: MailMessageFilter): Promise<number>;
   listAllMessages(
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
