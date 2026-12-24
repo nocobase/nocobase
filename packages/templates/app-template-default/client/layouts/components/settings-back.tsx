@@ -20,7 +20,9 @@ import {
 import {
   isAnySettingsPath,
   isOpeningLocation,
+  isReloadNavigation,
   readSettingsReturn,
+  useSidebarReturnTarget,
 } from '../../routing/settings-shell.js';
 
 /**
@@ -50,13 +52,17 @@ export function SettingsBack({
   const location = useLocation();
   const { isMobile, setOpenMobile, state } = useSidebar();
   const label = labelOverride ?? t('settings.back', { defaultValue: 'Back' });
-  // Read on every location of such a sidebar, after the layout stored the page the viewer left
-  // (`useRememberSettingsReturn`); the page the document opened on leads home.
+  // Read on every location of such a sidebar, after the layout tracks the previous sidebar area
+  // (`useSidebarReturn`); a page the document opened directly on (not reloaded) leads home.
   const inAlternateSidebar = active ?? isAnySettingsPath(location.pathname);
-  const to =
-    inAlternateSidebar && !isOpeningLocation(location)
-      ? readSettingsReturn()
-      : '/';
+  const contextReturnTo = useSidebarReturnTarget();
+  const to = !inAlternateSidebar
+    ? '/'
+    : contextReturnTo !== undefined
+      ? contextReturnTo
+      : isOpeningLocation(location) && !isReloadNavigation()
+        ? '/'
+        : readSettingsReturn();
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -87,7 +93,7 @@ export function SettingsBack({
         aria-label={label}
         data-slot='sidebar-back-header'
         className={cn(
-          'group/back inline-flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          'group/back inline-flex min-w-0 items-center gap-1.5 rounded-md py-1.5 pl-1 pr-0.5 text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
           isMobile && 'min-h-[44px]',
         )}
       >
@@ -95,7 +101,14 @@ export function SettingsBack({
           aria-hidden
           className='size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/back:-translate-x-0.5 group-hover/back:text-sidebar-foreground motion-reduce:transition-none motion-reduce:group-hover/back:translate-x-0'
         />
-        <span className='truncate text-base font-semibold tracking-tight'>
+        <span
+          className='truncate text-sm font-semibold tracking-tight'
+          onMouseEnter={(event) => {
+            const el = event.currentTarget;
+            if (el.scrollWidth > el.clientWidth) el.title = title;
+            else el.removeAttribute('title');
+          }}
+        >
           {title}
         </span>
       </Link>
