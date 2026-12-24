@@ -11,6 +11,7 @@ import type { Application } from '@nocobase/client-v2';
 import { Plugin } from '@nocobase/client-v2';
 import type React from 'react';
 import {
+  BUILT_IN_STORAGE_TYPES,
   FILE_SIZE_LIMIT_DEFAULT,
   STORAGE_TYPE_ALI_OSS,
   STORAGE_TYPE_LOCAL,
@@ -98,7 +99,7 @@ export interface StorageType {
 
 export class PluginFileManagerClientV2 extends Plugin<Record<string, never>, Application> {
   // refer by plugin-field-attachment-url
-  static buildInStorage = [STORAGE_TYPE_LOCAL, STORAGE_TYPE_ALI_OSS, STORAGE_TYPE_S3, STORAGE_TYPE_TX_COS];
+  static buildInStorage = [...BUILT_IN_STORAGE_TYPES];
 
   storageTypes = new Map<string, StorageType>();
 
