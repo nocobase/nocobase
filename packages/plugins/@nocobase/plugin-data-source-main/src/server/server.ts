@@ -35,6 +35,7 @@ import { beforeCreateForViewCollection } from './hooks/beforeCreateForViewCollec
 import { beforeDestoryField } from './hooks/beforeDestoryField';
 import { CollectionModel, FieldModel } from './models';
 import collectionActions from './resourcers/collections';
+import { assertValidCollectionOptions, InvalidCollectionOptionError } from './collection-options';
 import viewResourcer from './resourcers/views';
 import mainDataSourceResource from './resourcers/main-data-source';
 import { registerDataSourceMainMcpPostProcessors } from './mcp-post-processors';
@@ -409,6 +410,23 @@ export class PluginDataSourceMainServer extends Plugin {
 
     this.app.on('beforeStart', loadCollections);
 
+    this.app.resourceManager.use(async function validateCollectionOptions(ctx, next) {
+      const { resourceName, actionName, params } = ctx.action;
+      if (
+        resourceName === 'collections' &&
+        ['create', 'update', 'apply', 'firstOrCreate', 'updateOrCreate'].includes(actionName)
+      ) {
+        try {
+          assertValidCollectionOptions(params.values ?? ctx.request.body, { actionName });
+        } catch (error) {
+          if (error instanceof InvalidCollectionOptionError) {
+            return ctx.throw(400, error.message);
+          }
+          throw error;
+        }
+      }
+      await next();
+    });
     this.app.resourceManager.use(async function pushUISchemaWhenUpdateCollectionField(ctx, next) {
       const { resourceName, actionName } = ctx.action;
       if (resourceName === 'collections.fields' && actionName === 'update') {
