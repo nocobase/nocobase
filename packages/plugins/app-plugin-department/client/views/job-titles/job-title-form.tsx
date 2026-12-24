@@ -115,7 +115,7 @@ function JobTitleEditor({
   const [pending, setPending] = useState(false);
   const dirty =
     name !== (jobTitle?.name ?? '') || enabled !== (jobTitle?.enabled ?? true);
-  const guard = useDiscardGuard(dirty && !pending);
+  const guard = useDiscardGuard(dirty, pending);
   const leave = () =>
     void navigate(
       { pathname: '..', search: location.search },
@@ -179,7 +179,6 @@ function JobTitleEditor({
           : t('jobTitle.add')
       }
       className={PHONE_SHEET}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           readOnly={readOnly}
@@ -259,7 +258,9 @@ function JobTitleEditor({
                   className='w-full'
                   onClick={() =>
                     void actions.remove(jobTitle).then((removed) => {
-                      if (removed) leave();
+                      if (!removed) return;
+                      guard.allowLeave();
+                      leave();
                     })
                   }
                 >

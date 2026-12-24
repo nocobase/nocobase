@@ -70,7 +70,7 @@ export function AddMembers(): ReactElement {
   const conflicts = members.filter((member) => alreadyIn[member.userId]);
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const guard = useDiscardGuard(members.length > 0 && !pending);
+  const guard = useDiscardGuard(members.length > 0, pending);
   const update = (userId: string, change: Partial<NewMember>) =>
     setMembers((current) =>
       current.map((member) =>
@@ -121,7 +121,6 @@ export function AddMembers(): ReactElement {
   return (
     <RouteDrawer
       title={t('addMembers.title')}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           pending={pending}

@@ -40,6 +40,11 @@ function: Department job titles
     "key": "department-job-titles.tab-switch",
     "title": "A department manager moves between Departments & members and Job titles with the keyboard",
     "expected": "Pressing the arrow keys and Enter on the tab bar opens the other page with a fresh address, its tab reads as selected and keeps the keyboard focus, so the arrow keys lead straight back. The tab bar looks like the one on Roles & permissions in the default and the compact theme, and on a phone it scrolls sideways instead of widening the page."
+  },
+  {
+    "key": "department-job-titles.leave-unsaved",
+    "title": "A department manager presses browser Back with an unsaved job title",
+    "expected": "With changes in Add job title or Edit job title, Back asks \"Discard unsaved changes?\" once. Cancel keeps the dialog, its values and its address; Discard returns to the list. Without changes, or right after a save, Back does not ask."
   }
 ]
 ```

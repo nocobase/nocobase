@@ -110,7 +110,7 @@ function DepartmentEditor({
     name !== initial.name ||
     parentId !== initial.parentId ||
     leaderIds.join() !== initial.leaderIds.join();
-  const guard = useDiscardGuard(dirty && !pending);
+  const guard = useDiscardGuard(dirty, pending);
   // The department and everything below it cannot become its parent (a loop).
   const blocked = useMemo(() => {
     if (!detail) return {};
@@ -188,7 +188,6 @@ function DepartmentEditor({
   return (
     <RouteDrawer
       title={detail ? t('department.info') : t('department.add')}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           readOnly={readOnly}
