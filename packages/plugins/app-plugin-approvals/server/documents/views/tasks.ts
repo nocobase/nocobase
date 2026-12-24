@@ -299,7 +299,6 @@ async function taskItems(
 }
 
 function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
-  // Only drafts created by the kernel carry a document extension.
   return (
     db.query
       .selectFrom(COLLECTIONS.documents + ' as d')
@@ -312,7 +311,7 @@ function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
           eb('d.status', '=', 'returned'),
           eb.and([
             eb('d.status', '=', 'draft'),
-            eb('d.ext', 'is not', null),
+            eb('d.pluginSource', 'is not', null),
             eb('v.state', '=', 'ready'),
           ]),
         ]),

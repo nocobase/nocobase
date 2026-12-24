@@ -23,7 +23,11 @@ import {
   checkWritable,
   storedDocumentValues,
 } from '../documents/fields.js';
-import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
+import {
+  isPluginDraft,
+  type DocumentFields,
+  type DocumentRow,
+} from '../documents/lifecycle.js';
 import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
@@ -193,7 +197,7 @@ export class DocumentData {
     checkValues(model, column, patch, {
       current,
       required,
-      pluginDraft: document.status === 'draft' && !!document.ext?.pluginStart,
+      pluginDraft: isPluginDraft(document),
     });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
@@ -231,23 +235,26 @@ export class DocumentData {
     db: DatabaseConnection,
     document: DocumentRow,
     values: JsonObject,
-    model?: FlowModel,
+    model: FlowModel,
     snapshots?: JsonObject,
   ): Promise<DocumentRow> {
     const data = JSON.stringify(values);
-    const trustedPeople = model
-      ? Object.keys(snapshots ?? {}).filter(
-          (key) =>
-            model.documentModel.properties[key]?.source?.target === 'users' &&
-            values[key] != null &&
-            isDeepStrictEqual(values[key], snapshots?.[key]),
-        )
-      : [];
-    const extra =
-      trustedPeople.length || document.ext?.trustedPeople?.length
-        ? { ext: { ...document.ext, trustedPeople } }
-        : {};
-    if (data === document.data && !extra.ext) return document;
+    const trustedPeople = Object.keys(snapshots ?? {})
+      .filter(
+        (key) =>
+          model.documentModel.properties[key]?.source?.target === 'users' &&
+          values[key] != null &&
+          isDeepStrictEqual(values[key], snapshots?.[key]),
+      )
+      .sort();
+    const trustChanged = !isDeepStrictEqual(
+      trustedPeople,
+      [...(document.ext?.trustedPeople ?? [])].sort(),
+    );
+    if (data === document.data && !trustChanged) return document;
+    const extra = trustChanged
+      ? { ext: { ...document.ext, trustedPeople } }
+      : {};
     const documentId = String(document.id);
     const { updatedCount } = await db
       .repository<DocumentFields>(COLLECTIONS.documents)

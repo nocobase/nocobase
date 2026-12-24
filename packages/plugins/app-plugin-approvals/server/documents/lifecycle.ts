@@ -49,6 +49,8 @@ export interface DocumentFields {
     trustedPeople?: string[];
     pluginStart?: import('../node-types.js').PluginStart;
   } | null;
+  /** The source of a document a plugin started, stored apart from `ext` so queries can filter on it. */
+  readonly pluginSource?: string | null;
   readonly id: string | number;
   readonly approvalKey: string;
   readonly refKey: string | null;
@@ -70,6 +72,13 @@ export interface DocumentFields {
 
 /** A document as its lifecycle sees it. */
 export type DocumentRow = DocumentFields & LifecycleRecord;
+
+/** Whether a plugin left this draft for its applicant to complete. Lists and counts apply the same condition. */
+export function isPluginDraft(
+  document: Pick<DocumentFields, 'status' | 'pluginSource'>,
+): boolean {
+  return document.status === 'draft' && document.pluginSource != null;
+}
 
 export interface ApprovalLifecycleTypes {
   record: DocumentRow;
