@@ -194,6 +194,8 @@ When Demo Mode is enabled and `app.publicOrigin` is an HTTPS URL, the Server plu
 
 Quick sign-in expires matching legacy unpartitioned authentication cookies before issuing their partitioned replacements. Automatic entry verifies the next request has a usable session before reloading, so browsers that reject cookies fall back to normal entry instead of repeatedly reloading.
 
+The account menu leaves out **Sign out** for visitors, whether they entered automatically or chose an account, because signing out would only sign the default account in again; they change accounts with `DemoModeMenu`. Someone who signed in on the sign-in page keeps **Sign out** and ends their own sign-in with it, after which the browser enters the demo as a visitor again. With quick sign-in enabled, even a private window enters the demo automatically at `/login`. For a fresh password session, disable quick sign-in before opening the login page. Existing password sessions retain their API permissions. Outside Demo Mode the menu is unchanged. The plugin hides the entry through `HideUserMenuItems` from `@nocobase/app-client`; an application whose own account menu does not read `useHiddenUserMenuItems()` keeps showing it. Visitor sessions created before upgrading the plugin show **Sign out** until they end.
+
 Place `DemoModeMenu` in the application's top header actions, before the assistant, appearance and avatar controls. It is a standalone “Demo mode · Switch account” button, with the environment explanation and account list in one dropdown; below 640px it shows only “Demo”. Hovering or clicking opens it; selecting an account reloads the current location, and a check marks the current account. Use the same component in the guest header when the application has one:
 
 ```tsx

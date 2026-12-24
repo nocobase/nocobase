@@ -130,6 +130,10 @@ export {
   type AppClientUserMenuItems,
 } from './user-menu-items.js';
 export {
+  HideUserMenuItems,
+  useHiddenUserMenuItems,
+} from './hidden-user-menu-items.js';
+export {
   AppAsideOutlet,
   AppLayoutProviders,
   defineLayoutExtensions,

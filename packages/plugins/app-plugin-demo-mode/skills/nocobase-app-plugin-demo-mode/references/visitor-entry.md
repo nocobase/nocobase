@@ -27,6 +27,10 @@ Use one instance of this standalone component in each application header. The ap
 
 The button reads “Demo mode · Switch account”. Below 640px it shows only the short text “Demo”, leaving room for the rest of a phone's header, while its accessible name stays complete; both texts follow the interface language. Its single dropdown explains the demo environment and daily resets, then lists account names and roles with a check beside the current account. Hover, click and keyboard interaction open it. Account lists preload on page entry and refresh after navigation or dataset changes. Language switches translate the cached titles without another request, including responses that arrive after a switch. No application prefetch code is needed. Selecting another account reloads the current location. Pending switches disable repeated actions, and failed switches report an error and can be retried. The component renders nothing outside Demo Mode, and keeps the notice available with an empty-state message when quick sign-in offers no accounts.
 
+## Sign out in the account menu
+
+The Client plugin hides the account menu's `signOut` entry for visitors, since signing out would only sign the default account in again; they switch accounts from the header entry. Password and other sign-ins from the sign-in page keep it. Quick sign-in also applies to `/login` in a private window. To use the password form, disable quick sign-in before opening the page in a fresh session. No application code is needed when the account menu is the template's `client/layouts/components/user-menu.tsx`; a customized or older one filters its items by `useHiddenUserMenuItems()` from `@nocobase/app-client`.
+
 ## Quick sign-in configuration
 
 - Set `demoMode.quickSignIn: false` in application configuration to disable quick sign-in and automatic entry sign-in.
