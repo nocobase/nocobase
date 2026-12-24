@@ -277,6 +277,9 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
               }))
             : [],
         engine: () => container.resolve(approvalEngineToken),
+        deleteAttachment: (file) =>
+          container.resolve(driveManagerToken).use(file.disk).delete(file.key),
+        logger: this.logger(),
         config: {
           mode: config.mode,
           agent: config.agent,

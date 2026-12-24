@@ -332,6 +332,10 @@ const centerKoKR: LocaleResource<typeof center> = {
       hint: '댓글은 결재 진행에 영향을 주지 않습니다. 이 문서를 볼 수 있는 모든 사용자에게 표시됩니다.',
     },
     terminate: {
+      skip: '훅을 건너뛰고 종료',
+      warning:
+        '건너뛰면 훅의 업무 로직이 실행되지 않습니다. 대기 중인 작업은 종료되고 신청자에게 알림이 전송됩니다.',
+      skipped: '종료됨(훅 건너뜀)',
       title: '강제 종료',
       description: '',
       hint: '결재가 즉시 종료됩니다. 기안자에게 알림이 전송되며 기안자가 사유를 확인할 수 있습니다.',

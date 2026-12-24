@@ -320,6 +320,10 @@ const centerZhTW: LocaleResource<typeof center> = {
       hint: '留言不會影響流程，所有能檢視此簽核的人都看得到。',
     },
     terminate: {
+      skip: '略過鉤子並終止',
+      warning:
+        '略過後，鉤子中的業務處理不會執行。待辦事項仍會關閉，申請人會收到通知。',
+      skipped: '已終止（已略過鉤子）',
       title: '終止',
       description: '',
       hint: '簽核將立即結束，申請人會收到通知並可檢視原因。',

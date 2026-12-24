@@ -10,6 +10,7 @@ import type { AvailableAction } from '../../shared/actions.js';
 import type { ApprovalDocument, ApprovalUserRef } from '../../shared/views.js';
 import { actionLabel, type ApprovalActionButton } from '../action-buttons.js';
 import { useApprovalApi } from '#hooks/use-approval-api';
+import { Checkbox } from '#components/ui/checkbox';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -164,6 +165,8 @@ function OperationBody({
   const opT = useContributionTranslation(operation.namespace);
   const Picker = operation.picker ?? slots.picker ?? PersonPicker;
   const people = operation.people;
+  const [canSkip, setCanSkip] = useState(false);
+  const [skipHooks, setSkipHooks] = useState(false);
   const [comment, setComment] = useState(operation.comment ?? '');
   const [target, setTarget] = useState<string | null>(
     targets[0] && targets.length === 1 ? targets[0].target : null,
@@ -195,6 +198,7 @@ function OperationBody({
     try {
       await onConfirm({
         requestId: requestId.take(),
+        ...(canSkip && skipHooks ? { skipHooks: true } : {}),
         ...(comment.trim() ? { comment: comment.trim() } : {}),
         ...(target ? { target } : {}),
         ...(chosen.length ? { people: chosen } : {}),
@@ -203,6 +207,11 @@ function OperationBody({
       requestId.settle();
     } catch (error) {
       if (!isNetworkError(error)) requestId.settle();
+      if (
+        operation.kind === 'terminate' &&
+        errorReason(error) === 'HOOK_FAILED'
+      )
+        setCanSkip(true);
       if (errorReason(error) === 'COMMENT_REQUIRED')
         setProblems({ comment: t('center.dialog.commentRequired') });
       setFailure(errorMessage(opT, error));
@@ -336,6 +345,21 @@ function OperationBody({
           {failure}
         </p>
       ) : null}
+      {canSkip ? (
+        <div className='space-y-2 rounded-md border p-3 text-sm'>
+          <label className='flex items-center gap-2 font-medium'>
+            <Checkbox
+              disabled={busy}
+              checked={skipHooks}
+              onCheckedChange={(value) => setSkipHooks(!!value)}
+            />
+            {t('center.op.terminate.skip')}
+          </label>
+          <p className='text-muted-foreground'>
+            {t('center.op.terminate.warning')}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
   return (
@@ -357,9 +381,11 @@ function OperationBody({
           disabled={busy}
         >
           {busy ? <Spinner /> : null}
-          {t('center.dialog.confirm', {
-            action: opT(`center.op.${operation.kind}.title`),
-          })}
+          {skipHooks
+            ? t('center.op.terminate.skip')
+            : t('center.dialog.confirm', {
+                action: opT(`center.op.${operation.kind}.title`),
+              })}
         </Button>
       </Footer>
     </>

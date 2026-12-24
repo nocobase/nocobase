@@ -343,6 +343,10 @@ const centerDeDE: LocaleResource<typeof center> = {
       hint: 'Ein Kommentar ändert den Ablauf nicht. Alle, die diesen Antrag sehen können, können ihn lesen.',
     },
     terminate: {
+      skip: 'Hooks überspringen und beenden',
+      warning:
+        'Beim Überspringen entfällt die Geschäftslogik der Hooks. Offene Aufgaben werden geschlossen und der Antragsteller wird benachrichtigt.',
+      skipped: 'beendet (Hooks übersprungen)',
       title: 'Beenden',
       description: '',
       hint: 'Der Antrag endet sofort. Der Antragsteller wird benachrichtigt und kann den Grund lesen.',

@@ -412,11 +412,15 @@ export const CommentBody: z.ZodType<{
     })
     .optional(),
 });
-export const TerminateBody: z.ZodType<{ requestId: string; reason: string }> =
-  z.strictObject({
-    requestId,
-    reason: comment.min(1),
-  });
+export const TerminateBody: z.ZodType<{
+  requestId: string;
+  reason: string;
+  skipHooks?: boolean | undefined;
+}> = z.strictObject({
+  requestId,
+  reason: comment.min(1),
+  skipHooks: z.boolean().optional(),
+});
 
 export const openedRevision: z.ZodNumber = z.number().int().min(0).meta({
   description: 'The run revision returned when the caller opened the document.',

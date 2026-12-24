@@ -341,6 +341,10 @@ const centerPtBR: LocaleResource<typeof center> = {
       hint: 'Um comentário não altera o fluxo. Todos que podem ver esta solicitação podem lê-lo.',
     },
     terminate: {
+      skip: 'Ignorar hooks e encerrar',
+      warning:
+        'Se você ignorar os hooks, a lógica de negócios deles não será executada. As tarefas pendentes serão fechadas e o solicitante será notificado.',
+      skipped: 'encerrou (hooks ignorados)',
       title: 'Encerrar',
       description: '',
       hint: 'A aprovação termina agora. O solicitante é avisado e pode ler o motivo.',

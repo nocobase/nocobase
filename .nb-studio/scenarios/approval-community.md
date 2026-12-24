@@ -5,6 +5,32 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.terminate-skip-hooks",
+    "title": "An approval manager terminates a request after a hook fails",
+    "expected": "After termination fails, only a manager can choose to skip hooks and sees a warning that their business logic will not run. The request ends, pending tasks close, the applicant receives a notification, and the timeline and audit log show the manager, reason, and skipped hooks.",
+    "permission": true
+  },
+  {
+    "key": "approvals.retry-decision",
+    "title": "An approver submits the same decision twice at once",
+    "expected": "Both submissions with the same request ID show the same successful result, with one decision in the timeline and one notification. A competing decision with a different request ID asks the approver to refresh."
+  },
+  {
+    "key": "approvals.delete-drafts",
+    "title": "An administrator deletes a flow with unsubmitted drafts",
+    "expected": "The confirmation explains that drafts and attachments will be deleted. After confirmation, the flow and its drafts disappear and the attached files are no longer available."
+  },
+  {
+    "key": "approvals.delete-submitted",
+    "title": "An administrator tries to delete a flow with submitted requests",
+    "expected": "Deletion is blocked and the submitted requests remain available."
+  },
+  {
+    "key": "approvals.unknown-feature",
+    "title": "A developer checks a flow with a misspelled option or value",
+    "expected": "The validation message names the option or value and explains that it is unknown or unavailable from the installed plugins."
+  },
+  {
     "key": "approvals.preflight",
     "title": "A developer checks a package before deployment",
     "expected": "The check reports validation results without adding a candidate, even with automatic imports enabled. Only check is available under approvals in the deployment CLI."

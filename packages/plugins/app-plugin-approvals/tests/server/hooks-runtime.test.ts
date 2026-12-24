@@ -20,6 +20,7 @@ import {
   approvalDefinitionsServiceToken,
   approvalEngineToken,
 } from '../../server/tokens.js';
+import { Transitions } from '../../server/engine/transitions.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
@@ -452,6 +453,69 @@ test('hooks.node.single and hooks.node.handle: decision changes and next entry',
   ]);
 });
 
+for (const event of ['node.lead.afterLeave', 'afterEnd']) {
+  test(
+    'termination can bypass a failing ' + event,
+    async ({ app, testApp }) => {
+      const f = await setup(app, testApp);
+      await f.publish(
+        hooks({ [event]: "run() { throw new Error('failed'); }" }),
+      );
+      const { runId, documentId } = await f.start();
+      const input = {
+        documentId,
+        actor: { id: f.lead.id, admin: true },
+        reason: 'Stopped',
+        requestId: randomUUID(),
+      };
+      await expect(f.engine.terminate(input)).rejects.toMatchObject({
+        code: 'HOOK_FAILED',
+      });
+      expect((await f.tasks(runId!))[0]?.status).toBe('pending');
+      expect(
+        await f.engine.terminate({ ...input, skipHooks: true }),
+      ).toMatchObject({ status: 'terminated' });
+      expect((await f.tasks(runId!))[0]?.status).toBe('cancelled');
+    },
+  );
+}
+test('concurrent retries share the decision and run its effects once', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  await f.publish(
+    hooks({ afterEnd: `async run(ctx){ ${trace('ctx.outcome')} }` }),
+  );
+  const { runId } = await f.start();
+  const send = vi.spyOn(
+    app.container.resolve(notificationServiceToken),
+    'notify',
+  );
+  const input = { requestId: randomUUID(), revision: 0 };
+  const [task] = await f.tasks(runId!);
+  const decide = () => f.engine.act(String(task!.id), 'approve', f.lead, input);
+  // SQLite serializes writes. Give both transactions the same initial receipt
+  // miss so the loser must resolve a real revision conflict after rollback.
+  const receipt = vi
+    .spyOn(Transitions.prototype, 'request')
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined);
+  try {
+    const results = await Promise.all([decide(), decide()]);
+    expect(results.map((r) => r.replayed).sort()).toEqual([false, true]);
+    expect(results[0]).toEqual({
+      ...results[1],
+      replayed: results[0].replayed,
+    });
+  } finally {
+    receipt.mockRestore();
+  }
+  expect(await f.trail()).toEqual(['approved']);
+  expect(
+    send.mock.calls.filter(([key]) => key === 'approvalFlows.approved'),
+  ).toHaveLength(1);
+});
 test('hooks.node.countersign: rejected stale revision runs no hooks, retry leaves once', async ({
   app,
   testApp,

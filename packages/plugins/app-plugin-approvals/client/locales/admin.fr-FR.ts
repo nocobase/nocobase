@@ -470,7 +470,7 @@ const adminFrFR: LocaleResource<typeof admin> = {
       go: 'Ouvrir',
     },
     deleteConfirm:
-      'Si le répertoire de l’approbation est toujours dans Git, elle sera réimportée au prochain démarrage. Ses versions et ses paramètres sont supprimés. Saisissez {{key}} pour confirmer.',
+      'Tous les brouillons et leurs pièces jointes seront également supprimés. Si le répertoire de l’approbation est toujours dans Git, elle sera réimportée au prochain démarrage. Ses versions et ses paramètres sont supprimés. Saisissez {{key}} pour confirmer.',
     deleteTyped: 'La clé de l’approbation',
     deleted: 'L’approbation a été supprimée',
     collectionRefresh: 'Actualiser les champs',

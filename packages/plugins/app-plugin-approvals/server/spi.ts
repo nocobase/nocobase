@@ -295,6 +295,9 @@ export interface ApprovalDocumentEvent {
   status: 'approved' | 'rejected' | 'withdrawn' | 'terminated' | 'deleted';
 }
 export class ApprovalExtensionRegistry {
+  /** Delete extension-owned data inside the flow deletion transaction. */
+  public removeFlow:
+    ((tx: DatabaseConnection, key: string) => Promise<void>) | undefined;
   public readonly onDocumentEnd: Set<
     (event: ApprovalDocumentEvent) => Promise<void>
   > = new Set();
@@ -307,6 +310,7 @@ export class ApprovalExtensionRegistry {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
       'management',
+      'removeFlow',
       'viewSchemas',
       'defaultEmpty',
       'simulation',

@@ -344,6 +344,10 @@ const centerEsES: LocaleResource<typeof center> = {
       hint: 'Un comentario no cambia el flujo. Lo pueden leer todos los que ven esta solicitud.',
     },
     terminate: {
+      skip: 'Omitir hooks y finalizar',
+      warning:
+        'Si omites los hooks, no se ejecutará su lógica de negocio. Se cerrarán las tareas pendientes y se avisará al solicitante.',
+      skipped: 'finalizó (hooks omitidos)',
       title: 'Finalizar',
       description: '',
       hint: 'La solicitud termina ahora. Se avisará al solicitante, que podrá leer el motivo.',

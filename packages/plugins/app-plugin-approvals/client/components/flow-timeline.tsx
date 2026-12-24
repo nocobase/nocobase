@@ -295,13 +295,16 @@ function eventRow(
     ) : (
       t('center.flow.system')
     ),
-    action: key
-      ? button
-        ? actionLabel(button, language)
+    action:
+      event.action === 'terminate' && event.data['hooksSkipped'] === true
+        ? t('center.op.terminate.skipped')
         : key
-      : event.action === 'branch' && event.data['branch'] === null
-        ? t('center.event.emptyBranch')
-        : label('event', event.action),
+          ? button
+            ? actionLabel(button, language)
+            : key
+          : event.action === 'branch' && event.data['branch'] === null
+            ? t('center.event.emptyBranch')
+            : label('event', event.action),
     time: event.at,
     sub: Activity ? (
       <Activity event={event} document={document} />

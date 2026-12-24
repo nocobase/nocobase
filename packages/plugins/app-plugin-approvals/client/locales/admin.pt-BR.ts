@@ -464,7 +464,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
       go: 'Abrir',
     },
     deleteConfirm:
-      'Se o diretório da aprovação ainda estiver no Git, ela será importada novamente na próxima inicialização. Suas versões e configurações serão excluídas. Digite {{key}} para confirmar.',
+      'Todos os rascunhos e seus anexos também serão excluídos. Se o diretório da aprovação ainda estiver no Git, ela será importada novamente na próxima inicialização. Suas versões e configurações serão excluídas. Digite {{key}} para confirmar.',
     deleteTyped: 'A chave da aprovação',
     deleted: 'A aprovação foi excluída',
     collectionRefresh: 'Atualizar campos',

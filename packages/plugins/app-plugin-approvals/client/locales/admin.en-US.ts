@@ -630,7 +630,7 @@ const admin = {
       go: 'Go',
     },
     deleteConfirm:
-      'If the approval directory is still in Git, the next startup will import it again. Its versions and settings are deleted. Type {{key}} to confirm.',
+      'All drafts and their attachments will also be deleted. If the approval directory is still in Git, the next startup will import it again. Its versions and settings are deleted. Type {{key}} to confirm.',
     deleteTyped: 'The approval’s key',
     deleted: 'The approval was deleted',
     collectionRefresh: 'Refresh fields',

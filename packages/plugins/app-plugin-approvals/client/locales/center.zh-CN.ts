@@ -316,6 +316,10 @@ const centerZhCN: typeof center = {
       hint: '评论不影响流程流转，所有有权查看此审批的人员均可见。',
     },
     terminate: {
+      skip: '跳过钩子并终止',
+      warning:
+        '跳过后，钩子中的业务处理不会执行。待办仍会关闭，申请人会收到通知。',
+      skipped: '已终止（已跳过钩子）',
       title: '终止',
       description: '',
       hint: '审批将立即结束，申请人会收到通知并可查看终止原因。',
