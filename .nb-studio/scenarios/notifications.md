@@ -158,7 +158,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.kinds-columns",
     "title": "An administrator compares the channel policies of notification kinds",
-    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel as No channel set up, and a disabled channel adds no column of its own."
+    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel with a warning icon beside its one-line column name whose tooltip, on hover and keyboard focus, says that no channel is set up and points to the Channels tab, and a disabled channel adds no column of its own."
   },
   {
     "key": "notifications.preview",

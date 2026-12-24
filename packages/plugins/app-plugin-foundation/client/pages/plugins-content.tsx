@@ -268,7 +268,7 @@ function FilterButtons<Value extends string>({
   );
 }
 
-/** The filtered plugin groups and each plugin's command action. */
+/** The filtered plugins in one list, enabled ones first, and each plugin's command action. */
 export function PluginList({
   t,
   groups,
@@ -277,7 +277,7 @@ export function PluginList({
   empty,
 }: Pick<PluginCatalogState, 'groups' | 'rows' | 'setOpen'> & {
   t: Translate;
-  /** Shown instead of the groups when no plugin matches, such as a way to clear the filters. */
+  /** Shown instead of the list when no plugin matches, such as a way to clear the filters. */
   empty?: ReactNode;
 }): ReactElement {
   return (
@@ -296,34 +296,26 @@ export function PluginList({
         <span>{t('columns.status')}</span>
         <span className='sr-only'>{t('columns.actions')}</span>
       </div>
-      {groups.length === 0
-        ? (empty ?? (
-            <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
-          ))
-        : groups.map((group) => (
-            <section
-              key={group.key}
-              aria-label={t(`groups.${group.key}`, {
-                count: group.rows.length,
-              })}
-            >
-              <h2 className='border-b bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground'>
-                {t(`groups.${group.key}`, { count: group.rows.length })}
-              </h2>
-              <ul className='divide-y'>
-                {group.rows.map((row) => (
-                  <PluginListItem
-                    key={row.plugin.packageName}
-                    row={row}
-                    rows={rows}
-                    onOpen={(kind) =>
-                      setOpen({ kind, packageName: row.plugin.packageName })
-                    }
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+      {groups.length === 0 ? (
+        (empty ?? (
+          <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
+        ))
+      ) : (
+        <ul className='divide-y'>
+          {groups
+            .flatMap((group) => group.rows)
+            .map((row) => (
+              <PluginListItem
+                key={row.plugin.packageName}
+                row={row}
+                rows={rows}
+                onOpen={(kind) =>
+                  setOpen({ kind, packageName: row.plugin.packageName })
+                }
+              />
+            ))}
+        </ul>
+      )}
     </div>
   );
 }

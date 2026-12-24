@@ -1,7 +1,7 @@
 import { useToaster } from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
-import { LockIcon, SearchIcon, XIcon } from 'lucide-react';
+import { LockIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import type {
@@ -74,6 +74,7 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 /** Cell spacing of the settings page's tables, as in `DataTable`. */
 const CELL = 'px-3 py-2.5 whitespace-normal';
@@ -99,6 +100,30 @@ function configuredFamilies(
           .map((channel) => channel.channelType),
       )
     : undefined;
+}
+
+/** A warning icon beside a column heading, saying on hover and keyboard focus that the family has no enabled channel. */
+function NoChannelHint({ label }: { readonly label: string }): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label={label}
+          />
+        }
+      >
+        <TriangleAlertIcon
+          aria-hidden='true'
+          className='size-3.5 text-(--status-warning)'
+        />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 /**
@@ -378,15 +403,13 @@ export function NotificationKinds({
                     )}
                     {families.map((value) => (
                       <TableHead key={value} className='text-center'>
-                        <span className='inline-flex items-center gap-1'>
+                        <span className='flex items-center justify-center gap-1'>
                           <FamilyIcon family={value} className='size-3.5' />
                           {display.familyName(value)}
+                          {configured && !configured.has(value) ? (
+                            <NoChannelHint label={t('templates.noChannel')} />
+                          ) : null}
                         </span>
-                        {configured && !configured.has(value) ? (
-                          <span className='block text-xs font-normal text-(--status-warning)'>
-                            {t('templates.noChannel')}
-                          </span>
-                        ) : null}
                       </TableHead>
                     ))}
                     <TableHead className='w-px text-right'>
@@ -400,14 +423,13 @@ export function NotificationKinds({
                     aria-labelledby={`notification-kind-group-${index}`}
                   >
                     <TableRow className='bg-muted/20 hover:bg-muted/20'>
-                      <TableHead
+                      <TableCell
                         id={`notification-kind-group-${index}`}
-                        scope='rowgroup'
                         colSpan={channelColumns + 2}
-                        className='h-auto px-3 py-1.5 text-xs font-medium text-muted-foreground'
+                        className='px-3 py-2 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
-                      </TableHead>
+                      </TableCell>
                     </TableRow>
                     {group.items.map((item) => {
                       const policies = declaredPolicies(item);

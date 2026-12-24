@@ -73,7 +73,8 @@ const frFR: LocaleResource<typeof enUS> = {
     insertVariable: 'Insérer une variable',
     keepEditing: 'Continuer la modification',
     kind: 'Modèle de notification',
-    noChannel: 'Aucun canal configuré',
+    noChannel:
+      'Aucun canal configuré. Ajoutez-en ou activez-en un dans l’onglet Canaux.',
     notEditable:
       'Le texte de ce modèle provient du code de son plugin et ne peut pas être modifié ici.',
     reload: 'Recharger',

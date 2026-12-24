@@ -48,10 +48,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     status: '状態',
     actions: '操作',
   },
-  groups: {
-    enabled: '有効（{{count}}件）',
-    disabled: '未有効化（{{count}}件）',
-  },
   status: {
     enabled: '有効',
     skillsOnly: '有効 · スキルのみ',

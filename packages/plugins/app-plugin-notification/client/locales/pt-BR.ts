@@ -72,7 +72,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     insertVariable: 'Inserir variável',
     keepEditing: 'Continuar editando',
     kind: 'Modelo de notificação',
-    noChannel: 'Sem canal',
+    noChannel: 'Nenhum canal configurado. Adicione ou ative um na aba Canais.',
     notEditable:
       'O texto deste modelo vem do código do plugin e não pode ser alterado aqui.',
     reload: 'Recarregar',

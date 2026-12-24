@@ -70,7 +70,8 @@ const esES: LocaleResource<typeof enUS> = {
     insertVariable: 'Insertar variable',
     keepEditing: 'Seguir editando',
     kind: 'Plantilla de notificación',
-    noChannel: 'Sin canal',
+    noChannel:
+      'Sin canal configurado. Añada o active uno en la pestaña Canales.',
     notEditable:
       'El texto de esta plantilla procede del código de su plugin y no se puede cambiar aquí.',
     reload: 'Recargar',
