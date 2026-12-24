@@ -16,3 +16,25 @@ For existing Organization applications, keep the original configuration until cu
 3. [Set the field on writes](references/create-records.md) and [backfill existing records](references/backfill.md).
 4. [Grant record scopes](references/authorize-by-department.md) and [filter lists](references/filter-lists.md).
 5. [Resolve people and reporting lines](references/approval-queries.md).
+
+## Combine directory edits
+
+Import `readDirectory`, `departmentOperations` and `checkDirectory` from
+`@nocobase/app-plugin-department/server/directory-operations`. Read the full
+directory with `await readDirectory(container, connection)`, then work on a
+`structuredClone` of it. Operations edit that copy in memory. Supply IDs for
+new departments and titles. Pass a usage lookup to `deleteJobTitle`, including
+historical assignments. Compare the original and the copy with
+`checkDirectory(before, after)` to get all problems (reason, affected IDs and
+metadata). Reporting chains contain user IDs.
+
+For a write, resolve `departmentExtensionsToken` and apply edits to the fresh
+draft in `extensions.mutate`. Check permissions and validate inputs first.
+Remove children before their parent with `extensions.removeDepartment(draft,
+id, { members, records })`. Map each current user ID to `'leave'` or
+`{ departmentId }`. Archive records with `{ mode: 'archive' }` or use
+`{ mode: 'transfer', departmentId }` with a destination that remains in the
+directory. Never delete department keys directly. The operation records
+removals and carries transferred titles. Only trusted server code may add
+independently verified user, department and title triples to
+`carriedAssignments` to retain disabled titles.

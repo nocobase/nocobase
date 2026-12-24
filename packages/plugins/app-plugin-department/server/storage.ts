@@ -90,13 +90,18 @@ export async function readTree(
   return new Map(list.map((r) => [r.id, r]));
 }
 export function ancestors(tree: Map<string, NodeRow>, id: string): string[] {
+  return ancestorPath(tree, id) ?? fail('DEPARTMENT_PARENT_INVALID');
+}
+export function ancestorPath(
+  tree: Map<string, NodeRow>,
+  id: string,
+): string[] | undefined {
   const path: string[] = [],
     seen = new Set([id]);
   let parent = tree.get(id)?.parentId;
   while (parent) {
     const row = tree.get(parent);
-    if (!row || row.deletedAt || seen.has(parent))
-      fail('DEPARTMENT_PARENT_INVALID');
+    if (!row || row.deletedAt || seen.has(parent)) return undefined;
     seen.add(parent);
     path.push(parent);
     parent = row.parentId;

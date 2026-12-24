@@ -72,6 +72,12 @@ export function findCycle(
   before: Map<string, Edges>,
   after: Map<string, Edges>,
 ): string[] | undefined {
+  return findCycles(before, after).next().value;
+}
+export function* findCycles(
+  before: Map<string, Edges>,
+  after: Map<string, Edges>,
+): Generator<string[], undefined> {
   const graph = new Map<string, string[]>(),
     reverse = new Map<string, string[]>();
   function add(map: Map<string, string[]>, a: string, b: string) {
@@ -116,20 +122,23 @@ export function findCycle(
       for (const to of reverse.get(id) ?? []) stack.push(to);
     }
   }
-  const edge = added.find(([a, b]) => component.get(a) === component.get(b));
-  if (!edge) return;
-  const [a, b] = edge,
-    queue = [b],
-    prev = new Map([[b, b]]);
-  for (const id of queue) {
-    if (id === a) break;
-    for (const to of graph.get(id) ?? [])
-      if (!prev.has(to)) {
-        prev.set(to, id);
-        queue.push(to);
-      }
+  const reported = new Set<string>();
+  for (const [a, b] of added) {
+    const root = component.get(a)!;
+    if (root !== component.get(b) || reported.has(root)) continue;
+    reported.add(root);
+    const queue = [b],
+      prev = new Map([[b, b]]);
+    for (const id of queue) {
+      if (id === a) break;
+      for (const to of graph.get(id) ?? [])
+        if (!prev.has(to)) {
+          prev.set(to, id);
+          queue.push(to);
+        }
+    }
+    const chain = [a];
+    while (chain.at(-1) !== b) chain.push(prev.get(chain.at(-1)!)!);
+    yield [...chain, a].reverse();
   }
-  const chain = [a];
-  while (chain.at(-1) !== b) chain.push(prev.get(chain.at(-1)!)!);
-  return [...chain, a].reverse();
 }

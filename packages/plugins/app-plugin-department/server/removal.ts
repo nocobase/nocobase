@@ -1,8 +1,13 @@
 import { fail, version, group } from './storage.js';
-import type { Plan } from './directory.js';
+import type { Directory } from './directory-operations/read.js';
+import type {
+  DirectoryDraft,
+  DepartmentRemoval,
+  RemovedDepartment,
+} from './tokens.js';
 import type { Input } from './routes/schemas.js';
 export function remove(
-  plan: Plan,
+  plan: Directory,
   id: string,
   { members, records }: Input<'RemoveDepartment'>,
 ): void {
@@ -36,66 +41,90 @@ export function remove(
       overrides.set(key, to);
     }
   }
-  const history = group(plan.rows);
-  const removal = {
-    records:
-      records.mode === 'transfer'
-        ? { mode: 'transfer' as const, departmentId: records.departmentId }
-        : { mode: 'archive' as const },
-    members: [] as {
-      userId: string;
-      assignmentId: string;
-      to: string;
-      wasPrimary: boolean;
-    }[],
-  };
-  for (const r of rows) {
-    const to = overrides.get(r.id) ?? members.default;
-    if (!to)
-      fail('MEMBER_DISPOSITION_REQUIRED', {
-        count: rows.length - overrides.size,
+
+  const destinations = new Map<string, { departmentId: string } | 'leave'>();
+  for (const row of rows) {
+    const to = overrides.get(row.id) ?? members.default;
+    if (to) destinations.set(row.userId, to);
+  }
+  applyRemoval(plan, id, { members: destinations, records });
+}
+export function applyRemoval(
+  directory: DirectoryDraft,
+  id: string,
+  { members, records }: DepartmentRemoval,
+): void {
+  if (!directory.departments.has(id)) fail('NOT_FOUND');
+  for (const d of directory.departments.values())
+    if (d.ancestorIds.at(-1) === id) fail('DEPARTMENT_HAS_CHILDREN');
+  function validateTarget(target: string) {
+    if (target === id || !directory.departments.has(target))
+      fail('REFERENCED_RESOURCE_NOT_FOUND');
+  }
+  if (records.mode === 'transfer') validateTarget(records.departmentId);
+  const affected = [];
+  let missing = 0;
+  for (const [userId, rows] of directory.assignments) {
+    const assignment = rows.find((r) => r.departmentId === id);
+    if (!assignment) continue;
+    const to = members.get(userId);
+    if (!to) {
+      missing++;
+      continue;
+    }
+    if (to !== 'leave') validateTarget(to.departmentId);
+    affected.push({ userId, rows, assignment, to });
+  }
+  if (missing) fail('MEMBER_DISPOSITION_REQUIRED', { count: missing });
+  const history = group((directory as Partial<Directory>).rows ?? []);
+  const changes: RemovedDepartment['members'][number][] = [];
+  for (const { userId, rows, assignment, to } of affected) {
+    const previous = history.get(userId) ?? [];
+    const source = previous.find((r) => r.departmentId === id);
+    // An assignment created and removed in this write has no stored row to close.
+    if (source)
+      changes.push({
+        userId,
+        assignmentId: source.id,
+        to: to === 'leave' ? 'leave' : to.departmentId,
+        wasPrimary: source.isPrimary,
       });
-    removal.members.push({
-      userId: r.userId,
-      assignmentId: r.id,
-      to: to === 'leave' ? 'leave' : to.departmentId,
-      wasPrimary: r.isPrimary,
-    });
-    const rest = plan.assignments
-      .get(r.userId)!
-      .filter((a) => a.departmentId !== id);
+    const rest = rows.filter((r) => r.departmentId !== id);
     if (to === 'leave') {
-      if (r.isPrimary && rest.length) {
-        const oldest = history
-          .get(r.userId)!
-          .filter((a) => a.departmentId !== id)
+      if (assignment.isPrimary && rest.length) {
+        const remaining = new Map(rest.map((r) => [r.departmentId, r]));
+        const oldest = previous
+          .filter((r) => remaining.has(r.departmentId))
           .sort(
             (a, b) =>
               +new Date(a.startedAt) - +new Date(b.startedAt) ||
               a.id.localeCompare(b.id),
           )[0];
-        rest.find((a) => a.departmentId === oldest.departmentId)!.isPrimary =
-          true;
+        const next = oldest ? remaining.get(oldest.departmentId)! : rest[0];
+        next.isPrimary = true;
       }
     } else {
-      const existing = rest.find((a) => a.departmentId === to.departmentId);
-      if (existing) {
-        existing.isPrimary ||= r.isPrimary;
-        existing.jobTitleId ??= r.jobTitleId;
-      } else
-        rest.push({
-          departmentId: to.departmentId,
-          jobTitleId: r.jobTitleId,
-          isPrimary: r.isPrimary,
-          isLeader: false,
+      const { departmentId } = to;
+      const existing = rest.find((r) => r.departmentId === departmentId);
+      const { jobTitleId, isPrimary } = assignment;
+      if (jobTitleId && !existing?.jobTitleId) {
+        (directory.carriedAssignments ??= []).push({
+          userId,
+          departmentId,
+          jobTitleId,
         });
-      plan.transferred.add(r.userId);
+      }
+      if (existing) {
+        existing.isPrimary ||= isPrimary;
+        existing.jobTitleId ??= jobTitleId;
+      } else
+        rest.push({ departmentId, jobTitleId, isPrimary, isLeader: false });
     }
-    plan.assignments.set(r.userId, rest);
+    directory.assignments.set(userId, rest);
   }
-  row.recordsDisposition = records.mode;
-  row.recordsTransferredToId =
-    records.mode === 'transfer' ? records.departmentId : null;
-  plan.departments.delete(id);
-  plan.removals.set(id, removal);
+  directory.departments.delete(id);
+  directory.removals = new Map(directory.removals).set(id, {
+    members: changes,
+    records,
+  });
 }

@@ -1,3 +1,8 @@
+import {
+  checkDirectory,
+  departmentOperations as ops,
+  readDirectory,
+} from '../../server/directory-operations/index.js';
 import { randomUUID } from 'node:crypto';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -185,7 +190,7 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     members: { expected, default: { departmentId: b }, groups: [] },
     records: { mode: 'transfer', departmentId: b },
   };
-  await call(
+  const stale = await call(
     '/' + c + '/remove',
     'POST',
     {
@@ -197,6 +202,7 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     },
     409,
   );
+  expect(JSON.stringify(stale)).toContain('MEMBERS_CHANGED');
   await call('/' + c + '/remove', 'POST', transfer, 204);
   expect(await getPrimary()).toBe(b);
   const removal = changes.at(-1)!;
@@ -451,4 +457,86 @@ test('keeps each assignment start day through a directory draft', async ({
     .where('userId', '=', other.user.id)
     .executeTakeFirstOrThrow<{ startedAt: Date | string }>();
   expect(startDay(newcomer.startedAt)).toBe(startDay(new Date()));
+});
+
+test('commits child and parent removals with new assignments, record recipients and reusable title names', async ({
+  testApp,
+}) => {
+  const container = testApp.application.container;
+  const ext = container.resolve(departmentExtensionsToken);
+  const {
+    user: { id: userId },
+  } = await account(testApp, 'Directory member');
+  const [parent, child, first, second, a, b, c, replacement] = Array.from(
+    { length: 8 },
+    () => randomUUID(),
+  ) as string[];
+  const read = () => readDirectory(container, testApp.connection);
+  const archive = { mode: 'archive' } as const;
+  await ext.mutate(userId, async (d) => {
+    ops.createDepartment(d, parent, { name: 'Parent', parentId: null });
+    ops.createDepartment(d, child, { name: 'Child', parentId: parent });
+    for (const [id, name] of [
+      [a, 'Alpha'],
+      [b, 'Beta'],
+      [c, 'Gamma'],
+    ] as const)
+      ops.createJobTitle(d, id, { name });
+    ops.addMembers(d, child, {
+      members: [{ userId, jobTitleId: a, isLeader: false }],
+    });
+  });
+  const before = await read();
+  await ext.mutate(userId, async (d) => {
+    for (const id of [first, second]) {
+      ops.createDepartment(d, id, { name: id, parentId: null });
+      ops.addMembers(d, id, {
+        members: [{ userId, jobTitleId: null, isLeader: false }],
+      });
+    }
+    const remove = {
+      members: new Map([[userId, 'leave' as const]]),
+      records: { mode: 'transfer' as const, departmentId: first },
+    };
+    expect(() => ext.removeDepartment(d, parent, remove)).toThrow(
+      'department has children',
+    );
+    expect(() =>
+      ext.removeDepartment(d, child, { members: new Map(), records: archive }),
+    ).toThrow('member disposition required');
+    ext.removeDepartment(d, child, remove);
+    ext.removeDepartment(d, parent, { members: new Map(), records: archive });
+    ops.updateJobTitle(d, a, { name: 'Beta' });
+    ops.updateJobTitle(d, b, { name: 'Alpha' });
+    await ops.deleteJobTitle(d, c, () => false);
+    ops.createJobTitle(d, replacement, { name: 'Gamma' });
+    expect(checkDirectory(before, d)).toEqual([]);
+  });
+  const after = await read();
+  expect(after.departments.has(child)).toBe(false);
+  expect(after.departments.has(parent)).toBe(false);
+  expect(
+    after.assignments.get(userId)?.find((r) => r.isPrimary)?.departmentId,
+  ).toBe(first);
+  expect(
+    [a, b, c, replacement].map((id) => after.jobTitles.get(id)?.name),
+  ).toEqual(['Beta', 'Alpha', undefined, 'Gamma']);
+  await expect(
+    ext.mutate(userId, async (d) => {
+      ops.removeDepartment(d, first, {
+        members: new Map([[userId, 'leave']]),
+        records: { mode: 'transfer', departmentId: second },
+      });
+      ops.removeDepartment(d, second, {
+        members: new Map([[userId, 'leave']]),
+        records: archive,
+      });
+      ops.updateJobTitle(d, a, { name: 'Alpha' });
+      expect(checkDirectory(after, d).map((p) => p.reason)).toEqual([
+        'REFERENCED_RESOURCE_NOT_FOUND',
+        'JOB_TITLE_NAME_TAKEN',
+      ]);
+    }),
+  ).rejects.toThrow('referenced resource not found');
+  expect((await read()).departments.has(first)).toBe(true);
 });
