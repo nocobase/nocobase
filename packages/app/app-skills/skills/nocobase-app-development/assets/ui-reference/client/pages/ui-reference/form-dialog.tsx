@@ -255,11 +255,8 @@ function ProjectForm({
               }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${formId}-name`}>
+                  <FieldLabel htmlFor={`${formId}-name`} required>
                     {t('uiReference.name')}
-                    <span aria-hidden='true' className='text-destructive'>
-                      *
-                    </span>
                   </FieldLabel>
                   <Input
                     {...field}

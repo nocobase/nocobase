@@ -99,13 +99,8 @@ export function RoleSelection({
     : t('management.selectRoles');
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={triggerId}>
+      <Label htmlFor={triggerId} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
       </Label>
       <Combobox
         items={items}
@@ -262,13 +257,8 @@ export function UserFormTextField<
   };
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={field.id}>
+      <Label htmlFor={field.id} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
       </Label>
       {type === 'password' ? (
         <PasswordInput {...props} />

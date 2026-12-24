@@ -386,11 +386,8 @@ function AgentDetailBody({
                 <Field
                   data-invalid={submitted && nameMissing ? true : undefined}
                 >
-                  <FieldLabel htmlFor='agent-name'>
+                  <FieldLabel htmlFor='agent-name' required>
                     {t('agents.settings.name')}
-                    <span aria-hidden='true' className='text-destructive'>
-                      *
-                    </span>
                   </FieldLabel>
                   <Input
                     id='agent-name'

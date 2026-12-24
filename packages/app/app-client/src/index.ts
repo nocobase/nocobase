@@ -8,6 +8,7 @@ export {
   type ReadinessOptions,
 } from './realtime-readiness.js';
 export { refreshRealtimeQueries } from './realtime-query.js';
+export { RequiredMark, type RequiredMarkProps } from './required-mark.js';
 export { createUuid } from './create-uuid.js';
 export { copyText, type CopyTextOptions } from './copy-text.js';
 export {
