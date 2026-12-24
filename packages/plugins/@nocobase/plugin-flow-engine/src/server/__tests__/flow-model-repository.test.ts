@@ -292,6 +292,11 @@ describe('ui_schema repository', () => {
     expect(model2.subModels.sub2[1].use).toBe('TestSubModel3');
     expect(model2.subModels.sub2[0].uid).toBeDefined();
     expect(model2.subModels.sub2[1].uid).toBeDefined();
+    expect(model2.subModels.sub1).not.toHaveProperty('async');
+
+    const copySource = await repository.findModelById('uid1', { includeAsyncNode: true, preserveChildAsync: true });
+    expect(copySource.subModels.sub1.async).toBe(true);
+    expect(copySource.subModels.sub2).toMatchObject([{ async: true }, { async: false }]);
   });
 
   it('should load only the requested flow model node snapshot', async () => {
