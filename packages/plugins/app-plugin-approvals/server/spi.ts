@@ -175,6 +175,18 @@ export interface TaskBoxProvider {
     ctx: TaskQueryContext,
     viewer: { id: string; canManage?: boolean },
   ): Promise<Record<string, number>>;
+  /**
+   * The box's approvals in the center's sidebar, by approval key: `count` its active items and `alert` those needing the
+   * viewer first. Without it the sidebar lists no approvals under the box.
+   */
+  groups?(
+    ctx: TaskQueryContext,
+    viewer: { id: string; canManage?: boolean },
+  ): Promise<
+    Readonly<
+      Record<string, { readonly count: number; readonly alert?: number }>
+    >
+  >;
 }
 /**
  * Hook for commercial external database connections and async HookOutbox delivery.

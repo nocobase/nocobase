@@ -14,7 +14,7 @@ import {
   centerSchemas,
   tags,
   viewerOf,
-  CursorMeta,
+  TaskPageMeta,
   approvalRouteMiddleware,
   noStore,
   PARTICIPANTS,
@@ -38,7 +38,7 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
         summary: 'List my tasks',
         description: `${PARTICIPANTS} \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
         responses: {
-          200: listResponse(TaskListItemSchema, CursorMeta),
+          200: listResponse(TaskListItemSchema, TaskPageMeta),
           ...apiErrorResponses,
         },
       }),
@@ -52,6 +52,9 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
           ...(query.approvalKey ? { approvalKey: query.approvalKey } : {}),
           ...(query.q ? { q: query.q } : {}),
           ...(query.read !== undefined ? { read: query.read } : {}),
+          ...(query.overdue ? { overdue: true } : {}),
+          ...(query.result ? { result: query.result } : {}),
+          ...(query.page ? { page: query.page } : {}),
         });
         return c.json(page);
       },

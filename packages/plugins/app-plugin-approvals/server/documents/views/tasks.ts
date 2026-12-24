@@ -1,9 +1,10 @@
 import { chunked } from '../../batches.js';
 import type {
   DatabaseConnection,
-  FilterBuilder,
-  FilterNode,
+  ExpressionBuilder,
+  SelectQuery,
 } from '@nocobase/db';
+import { DEFAULT_OVERDUE_AFTER_HOURS } from '../../settings/config.js';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
 import { modelText } from '../../engine/engine.js';
@@ -16,12 +17,13 @@ import type {
   ApprovalTaskGroup,
   ApprovalTaskGroups,
   TaskListQuery,
-  CursorPage,
+  TaskPage,
+  TaskResult,
 } from '../../../shared/views.js';
 import {
-  type Id,
   type Viewer,
   containsPattern,
+  parseDocumentIdSearch,
   bigIntParam,
   fail,
   encodeToken,
@@ -39,7 +41,7 @@ export async function tasks(
   ctx: ViewContext,
   viewer: Viewer,
   query: TaskListQuery,
-): Promise<CursorPage<ApprovalTaskListItem>> {
+): Promise<TaskPage> {
   const db = ctx.db();
   const box = ctx.options.extensions?.boxes.get(query.box);
   if (box) {
@@ -78,21 +80,34 @@ export async function tasks(
   }
   if (!['pending', 'done', 'cc'].includes(query.box))
     fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
+  const matching = await boxTasks(ctx, db, viewer, query);
+  if (query.page !== undefined) {
+    const [count] = await matching
+      .select((eb) => [eb.fn.countAll<number | string>().as('total')])
+      .execute<{ total: number | string }>();
+    const rows = await matching
+      .selectAll('t')
+      .orderBy('t.id', 'desc')
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize)
+      .execute<TaskRow>();
+    return {
+      data: await taskItems(ctx, db, rows, viewer.locale, false),
+      meta: {
+        total: Number(count?.total ?? 0),
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+    };
+  }
   const before = decodeToken(query.pageToken);
-  const rows = query.q
-    ? await searchTasks(ctx, db, viewer, query, before)
-    : await db.repository<TaskRow>(COLLECTIONS.tasks).findMany({
-        filter: (f) =>
-          f.and([
-            ...boxFilter(ctx, f, viewer, query),
-            ...(query.approvalKey
-              ? [f.string('approvalKey').eq(query.approvalKey)]
-              : []),
-            ...(before ? [f.number('id').lt(before)] : []),
-          ]),
-        sort: (s) => s.field('id').desc(),
-        limit: query.pageSize + 1,
-      });
+  const rows = await (
+    before ? matching.where('t.id', '<', bigIntParam(before)) : matching
+  )
+    .selectAll('t')
+    .orderBy('t.id', 'desc')
+    .limit(query.pageSize + 1)
+    .execute<TaskRow>();
   const more = rows.length > query.pageSize;
   const shown = rows.slice(0, query.pageSize);
   const data = await taskItems(ctx, db, shown, viewer.locale, false);
@@ -127,92 +142,122 @@ async function tasksInOrder(
   );
 }
 
-async function searchTasks(
+/** The statuses each result of `box=done` covers; an extension's own statuses list under no result. */
+const RESULT_STATUSES: Readonly<Record<TaskResult, readonly string[]>> = {
+  approved: ['approved', 'done'],
+  rejected: ['rejected'],
+  returned: ['returned'],
+};
+
+/** A pending task is overdue once its assignee could work on it for `overdueAfterHours`. */
+function overdueSince(ctx: ViewContext): Date {
+  const hours = ctx.options.overdueAfterHours ?? DEFAULT_OVERDUE_AFTER_HOURS;
+  return new Date(Date.now() - hours * 3_600_000);
+}
+
+/** `createdAt` narrows the scan through the assignee index; a task that waited its turn counts from its turn. */
+const overdueTasks = (cutoff: Date) => (eb: ExpressionBuilder) =>
+  eb.and([
+    eb('t.createdAt', '<', cutoff),
+    eb.or([
+      eb('t.workStartedAt', 'is', null),
+      eb('t.workStartedAt', '<', cutoff),
+    ]),
+  ]);
+
+function isOverdue(task: TaskRow, cutoff: Date): boolean {
+  return (
+    task.status === 'pending' &&
+    new Date(task.workStartedAt ?? task.createdAt) < cutoff
+  );
+}
+
+/** The viewer's tasks in one of the center's own boxes under the query's filters. */
+async function boxTasks(
   ctx: ViewContext,
   db: DatabaseConnection,
   viewer: Viewer,
   query: TaskListQuery,
-  before: string | undefined,
-): Promise<TaskRow[]> {
-  const hidden = await ctx.options.definitions.hiddenTitleVersions(
-    query.approvalKey,
-  );
-  const pattern = containsPattern(db, query.q ?? '');
+): Promise<SelectQuery> {
   let qb = db.query
     .selectFrom(`${COLLECTIONS.tasks} as t`)
-    .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
-    .select('t.id as id')
-    .where((eb) =>
-      eb.fn.escapedLike(eb.fn.lower('r.title'), eb.fn.lower(eb.val(pattern))),
-    );
-
-  for (const ids of chunked(hidden))
-    qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
+    .where('t.assigneeId', '=', viewer.id);
   switch (query.box) {
     case 'pending':
-      qb = qb
-        .where('t.assigneeId', '=', viewer.id)
-        .where('t.status', '=', 'pending');
+      qb = qb.where('t.status', '=', 'pending');
+      if (query.overdue) qb = qb.where(overdueTasks(overdueSince(ctx)));
       break;
     case 'done':
       qb = qb
-        .where('t.assigneeId', '=', viewer.id)
-        .where('t.status', 'in', ctx.acted())
+        .where(
+          't.status',
+          'in',
+          query.result ? RESULT_STATUSES[query.result] : ctx.acted(),
+        )
         .where('t.kind', '!=', 'cc');
       break;
     case 'cc':
-      qb = qb.where('t.assigneeId', '=', viewer.id).where('t.kind', '=', 'cc');
-      if (query.read === false) qb = qb.where('t.status', '=', 'unread');
-      else if (query.read === true) qb = qb.where('t.status', '=', 'read');
+      qb = qb.where('t.kind', '=', 'cc');
+      if (query.read !== undefined)
+        qb = qb.where('t.status', '=', query.read ? 'read' : 'unread');
       break;
     default:
       fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
   }
   if (query.approvalKey) qb = qb.where('t.approvalKey', '=', query.approvalKey);
-  if (before) {
-    qb = qb.where('t.id', '<', bigIntParam(before));
+  if (query.q) {
+    const pattern = containsPattern(db, query.q);
+    const documentId = parseDocumentIdSearch(query.q);
+    qb = qb
+      .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
+      .where((eb) => {
+        const title = eb.fn.escapedLike(
+          eb.fn.lower('r.title'),
+          eb.fn.lower(eb.val(pattern)),
+        );
+        return documentId === undefined
+          ? title
+          : eb.or([title, eb('r.documentId', '=', bigIntParam(documentId))]);
+      });
+    const hidden = await ctx.options.definitions.hiddenTitleVersions(
+      query.approvalKey,
+    );
+    for (const ids of chunked(hidden))
+      qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
   }
-
-  const candidates = await qb
-    .orderBy('t.id', 'desc')
-    .limit(query.pageSize + 1)
-    .execute<{ id: Id }>();
-  return tasksInOrder(
-    ctx,
-    db,
-    candidates.map((row) => String(row.id)),
-  );
+  return qb;
 }
 
-function boxFilter(
+/**
+ * What the viewer may decide on a pending task without opening its document. A step that asks for a value, and a task an
+ * extension handles in its own way, need the document page.
+ */
+function batchView(
   ctx: ViewContext,
-  f: FilterBuilder<TaskRow>,
-  viewer: Viewer,
-  query: TaskListQuery,
-): FilterNode[] {
-  const mine = f.string('assigneeId').eq(viewer.id);
-  switch (query.box) {
-    case 'pending':
-      return [mine, f.string('status').eq('pending')];
-    case 'done':
-      return [
-        mine,
-        f.or(ctx.acted().map((status) => f.string('status').eq(status))),
-        f.string('kind').ne('cc'),
-      ];
-    case 'cc':
-      return [
-        mine,
-        f.string('kind').eq('cc'),
-        ...(query.read === false
-          ? [f.string('status').eq('unread')]
-          : query.read === true
-            ? [f.string('status').eq('read')]
-            : []),
-      ];
-    default:
-      return [f.number('id').eq(-1)];
-  }
+  model: FlowModel,
+  task: TaskRow,
+  run: RunRow,
+): ApprovalTaskListItem['batch'] {
+  const node = model.places.get(task.nodeKey)?.node;
+  if (
+    task.status !== 'pending' ||
+    run.status !== 'running' ||
+    node?.type !== 'approve' ||
+    [...model.columnFields(task.nodeKey).values()].includes('req') ||
+    ctx.options.extensions?.actionViews.task?.(task, node, false)?.exclusive
+  )
+    return undefined;
+  return {
+    revision: run.revision,
+    actions: [
+      'approve',
+      ...(node.actions.reject ? (['reject'] as const) : []),
+      ...(node.actions.return.includes('applicant')
+        ? (['return'] as const)
+        : []),
+    ],
+    ...(node.actions.approveNeedsComment ? { approveNeedsComment: true } : {}),
+  };
 }
 
 async function taskItems(
@@ -262,6 +307,7 @@ async function taskItems(
   const models = new Map<string, FlowModel>();
   const versionNos = new Map<string, number>();
   const items: ApprovalTaskListItem[] = [];
+  const cutoff = overdueSince(ctx);
   for (const task of tasks) {
     const run = runById.get(String(task.runId));
     if (!run) continue;
@@ -273,11 +319,14 @@ async function taskItems(
       versionNos.set(versionId, await versionNo(ctx, run.versionId));
     }
     const copy = copyView(model, task, run.seq, locale);
+    const batch = managing ? undefined : batchView(ctx, model, task, run);
     const recipient = recipients.get(String(task.id));
     const transferredTo = recipient && refs.get(recipient);
     items.push({
       ...(transferredTo ? { transferredTo } : {}),
       ...(copy ? { copy } : {}),
+      ...(batch ? { batch } : {}),
+      ...(isOverdue(task, cutoff) ? { overdue: true } : {}),
       task: taskView(ctx, model, task, refs, locale),
       document: summaryOf(
         ctx,
@@ -298,6 +347,7 @@ async function taskItems(
   return items;
 }
 
+/** My documents waiting for my changes, and the drafts a plugin sent me to submit; a draft of my own waits for nobody. */
 function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
   return (
     db.query
@@ -359,117 +409,168 @@ export async function counts(
   return { pending, toRevise, ccUnread, ...badges };
 }
 
+type GroupCounts = Omit<ApprovalTaskGroup, 'approvalKey' | 'name' | 'icon'>;
+
 /**
- * The todo center's navigation: for each source, the approvals it holds, with what still needs the viewer. One
- * grouped count per source, read when the center opens.
+ * The todo center's navigation: for each source, the approvals it holds, with what is active and what needs the viewer
+ * first. One grouped query per source, read when the center opens and again when the header counts change.
  */
 export async function taskGroups(
   ctx: ViewContext,
   viewer: Viewer,
 ): Promise<ApprovalTaskGroups> {
   const db = ctx.db();
-  const tasks = db.repository<TaskRow>(COLLECTIONS.tasks);
-  const byKey = async (
-    filter: (f: FilterBuilder<TaskRow>) => FilterNode,
-    counted?: (status: string) => boolean,
-  ): Promise<Map<string, number>> => {
-    const rows = await tasks.groupBy({
-      by: ['approvalKey', 'status'],
-      filter,
-      aggregate: (a) => ({ total: a.count() }),
-    });
-    const counts = new Map<string, number>();
-    for (const row of rows)
-      counts.set(
-        row.approvalKey,
-        (counts.get(row.approvalKey) ?? 0) +
-          (counted?.(row.status) ? Number(row.total) : 0),
-      );
-    return counts;
-  };
-  const mine = (f: FilterBuilder<TaskRow>) =>
-    f.string('assigneeId').eq(viewer.id);
-  const pending = await byKey(
-    (f) => f.and([mine(f), f.string('status').eq('pending')]),
-    () => true,
-  );
-  // My documents waiting for my changes are listed with my tasks, but are none.
-  for (const row of await awaitingApplicant(db, viewer)
-    .select('d.approvalKey as approvalKey')
-    .groupBy('d.approvalKey')
-    .execute<{ approvalKey: string; total: string | number }>())
-    pending.set(
-      row.approvalKey,
-      (pending.get(row.approvalKey) ?? 0) + Number(row.total),
+  const mine = () =>
+    db.query
+      .selectFrom(COLLECTIONS.tasks + ' as t')
+      .where('t.assigneeId', '=', viewer.id);
+  const byKey = async (tasks: SelectQuery): Promise<Map<string, number>> =>
+    new Map(
+      (
+        await tasks
+          .select((eb) => [
+            't.approvalKey as approvalKey',
+            eb.fn.countAll<number | string>().as('total'),
+          ])
+          .groupBy('t.approvalKey')
+          .execute<{ approvalKey: string; total: number | string }>()
+      ).map((row) => [row.approvalKey, Number(row.total)]),
     );
-  const done = await byKey((f) =>
-    f.and([
-      mine(f),
-      f.or(ctx.acted().map((status) => f.string('status').eq(status))),
-      f.string('kind').ne('cc'),
+
+  const pending = await byKey(mine().where('t.status', '=', 'pending'));
+  const overdue = pending.size
+    ? await byKey(
+        mine()
+          .where('t.status', '=', 'pending')
+          .where(overdueTasks(overdueSince(ctx))),
+      )
+    : new Map<string, number>();
+  // Handled tasks and read copies name their approvals only: archived items are never counted.
+  const handled = await mine()
+    .where('t.status', 'in', ctx.acted())
+    .where('t.kind', '!=', 'cc')
+    .select('t.approvalKey as approvalKey')
+    .distinct()
+    .execute<{ approvalKey: string }>();
+  const copied = await mine()
+    .where('t.kind', '=', 'cc')
+    .select('t.approvalKey as approvalKey')
+    .distinct()
+    .execute<{ approvalKey: string }>();
+  const unread = copied.length
+    ? await byKey(
+        mine().where('t.status', '=', 'unread').where('t.kind', '=', 'cc'),
+      )
+    : new Map<string, number>();
+  const started = await db.query
+    .selectFrom(COLLECTIONS.documents + ' as d')
+    .where('d.applicantId', '=', viewer.id)
+    .select('d.approvalKey as approvalKey')
+    .distinct()
+    .execute<{ approvalKey: string }>();
+  const open = started.length
+    ? await db.query
+        .selectFrom(COLLECTIONS.documents + ' as d')
+        .where('d.applicantId', '=', viewer.id)
+        .where('d.status', 'in', ['running', 'returned', 'draft'])
+        .select((eb) => [
+          'd.approvalKey as approvalKey',
+          'd.status as status',
+          'd.pluginSource as pluginSource',
+          eb.fn.countAll<number | string>().as('total'),
+        ])
+        .groupBy(['d.approvalKey', 'd.status', 'd.pluginSource'])
+        .execute<{
+          approvalKey: string;
+          status: string;
+          pluginSource: string | null;
+          total: number | string;
+        }>()
+    : [];
+  const boxes: Record<string, ReadonlyMap<string, GroupCounts>> = {
+    pending: new Map(
+      [...pending].map(([key, count]) => [
+        key,
+        { count, alert: overdue.get(key) ?? 0 },
+      ]),
+    ),
+    done: new Map(handled.map((row) => [row.approvalKey, { count: 0 }])),
+    cc: new Map(
+      copied.map((row) => [
+        row.approvalKey,
+        { count: unread.get(row.approvalKey) ?? 0 },
+      ]),
+    ),
+  };
+  for (const provider of ctx.options.extensions?.boxes.values() ?? []) {
+    if (provider.groups)
+      boxes[provider.box] = new Map(
+        Object.entries(
+          await provider.groups(
+            { tasks: db.query.selectFrom(COLLECTIONS.tasks + ' as t') },
+            viewer,
+          ),
+        ),
+      );
+    else if (provider.box === 'unassigned' && viewer.canManage)
+      boxes[provider.box] = new Map(
+        [
+          ...(await byKey(
+            db.query
+              .selectFrom(COLLECTIONS.tasks + ' as t')
+              .where('t.status', '=', 'unassigned'),
+          )),
+        ].map(([key, count]) => [key, { count }]),
+      );
+  }
+
+  const models = await ctx.currentModels(
+    new Set([
+      ...started.map((row) => row.approvalKey),
+      ...Object.values(boxes).flatMap((counts) => [...counts.keys()]),
     ]),
   );
-  const cc = await byKey(
-    (f) => f.and([mine(f), f.string('kind').eq('cc')]),
-    (status) => status === 'unread',
-  );
-  const unassigned =
-    viewer.canManage && ctx.options.extensions?.boxes.has('unassigned')
-      ? await byKey(
-          (f) => f.string('status').eq('unassigned'),
-          () => true,
-        )
-      : undefined;
-  const started = new Map<string, number>();
-  for (const row of await db.repository<RunRow>(COLLECTIONS.runs).groupBy({
-    by: ['approvalKey'],
-    filter: { initiatorId: viewer.id, latest: true },
-    aggregate: (a) => ({ total: a.count() }),
-  }))
-    started.set(row.approvalKey, 0);
-  for (const row of await db
-    .repository<{ approvalKey: string; applicantId: string; status: string }>(
-      COLLECTIONS.documents,
-    )
-    .groupBy({
-      by: ['approvalKey'],
-      filter: { applicantId: viewer.id, status: 'draft' },
-      aggregate: (a) => ({ total: a.count() }),
-    }))
-    started.set(row.approvalKey, 0);
-
-  const keys = new Set(
-    [pending, done, cc, started, unassigned].flatMap((counts) =>
-      counts ? [...counts.keys()] : [],
-    ),
-  );
-  const models = await ctx.currentModels(keys);
-  const names = new Map<string, { name: string; icon: string }>();
-  const groups = (counts: ReadonlyMap<string, number>): ApprovalTaskGroup[] => {
-    const result: ApprovalTaskGroup[] = [];
-    for (const [approvalKey, count] of counts) {
-      let named = names.get(approvalKey);
-      if (!named) {
-        const model = models.get(approvalKey);
-        named = model
-          ? {
-              name: modelText(model, model.approval.name, viewer.locale),
-              icon: model.approval.icon ?? 'file-check',
-            }
-          : { name: approvalKey, icon: 'file-check' };
-        names.set(approvalKey, named);
+  boxes['mine'] = new Map(
+    started.map(({ approvalKey }) => {
+      let running = 0;
+      let waiting = 0;
+      let drafts = 0;
+      for (const row of open) {
+        if (row.approvalKey !== approvalKey) continue;
+        const total = Number(row.total);
+        if (row.status === 'running') running += total;
+        else if (row.status === 'returned') waiting += total;
+        // A draft whose approval has no usable version opens nowhere, so the lists leave it out as well.
+        else if (models.has(approvalKey)) {
+          drafts += total;
+          if (row.pluginSource !== null) waiting += total;
+        }
       }
-      result.push({ approvalKey, ...named, count });
-    }
-    return result.sort((a, b) => a.name.localeCompare(b.name, viewer.locale));
-  };
-  return {
-    pending: groups(pending),
-    done: groups(done),
-    cc: groups(cc),
-    mine: groups(started),
-    ...(unassigned ? { unassigned: groups(unassigned) } : {}),
-  };
+      return [
+        approvalKey,
+        { count: running + waiting, alert: waiting, drafts },
+      ];
+    }),
+  );
+  const groups = (
+    counts: ReadonlyMap<string, GroupCounts>,
+  ): ApprovalTaskGroup[] =>
+    [...counts]
+      .map(([approvalKey, numbers]) => {
+        const model = models.get(approvalKey);
+        return {
+          approvalKey,
+          name: model
+            ? modelText(model, model.approval.name, viewer.locale)
+            : approvalKey,
+          icon: model?.approval.icon ?? 'file-check',
+          ...numbers,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, viewer.locale));
+  return Object.fromEntries(
+    Object.entries(boxes).map(([box, counts]) => [box, groups(counts)]),
+  ) as unknown as ApprovalTaskGroups;
 }
 
 /** Whether the viewer has a task to act on, which is what lets them pick someone to transfer or add it to. */

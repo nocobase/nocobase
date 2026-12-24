@@ -24,9 +24,12 @@ import type {
 } from '../documents/views.js';
 import {
   DOCUMENT_SORTS,
+  TASK_RESULTS,
   type ApprovalTaskGroups,
   type DocumentPage,
   type DocumentSort,
+  type TaskPage,
+  type TaskResult,
 } from '../../shared/views.js';
 import type { ApprovalActionResult } from '../documents/service.js';
 import type { ApprovalPrecheckInput } from '../engine/engine.js';
@@ -731,13 +734,26 @@ export const TaskGroupSchema: z.ZodType<
     icon: z.string(),
     count: z.number().int().meta({
       description:
-        'What still needs me: pending tasks with my documents to revise, unread copies or unassigned tasks; 0 under `done` and `mine`.',
+        'What is active: my pending tasks, my running and returned documents, unread copies or unassigned tasks; 0 under `done`.',
+    }),
+    alert: z.number().int().optional().meta({
+      description:
+        'Those of `count` that need me first: overdue tasks under `pending`, returned documents and drafts a plugin sent me under `mine`.',
+    }),
+    drafts: z.number().int().optional().meta({
+      description: 'Under `mine`: my drafts, which `count` leaves out.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsTaskGroup' });
 
 export const CursorMeta: z.ZodType<{ nextPageToken?: string | undefined }> =
   z.object({ nextPageToken: z.string().optional() });
+export const TaskPageMeta: z.ZodType<TaskPage['meta']> = z.object({
+  nextPageToken: z.string().optional(),
+  total: z.number().int().optional().meta({ description: 'With `page` only.' }),
+  page: z.number().int().optional(),
+  pageSize: z.number().int().optional(),
+});
 export const PageMeta: z.ZodType<{
   total: number;
   page: number;
@@ -967,6 +983,9 @@ interface CenterSchemas {
     pageToken?: string | undefined;
     box: string;
     read?: boolean | undefined;
+    overdue?: boolean | undefined;
+    result?: TaskResult | undefined;
+    page?: number | undefined;
     approvalKey?: string | undefined;
     q?: string | undefined;
   }>;
@@ -1008,6 +1027,17 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     read: booleanQuery
       .optional()
       .meta({ description: '`box=cc` only: `false` lists the unread copies.' }),
+    overdue: booleanQuery.optional().meta({
+      description: '`box=pending` only: `true` lists the overdue tasks.',
+    }),
+    result: z.enum(TASK_RESULTS).optional().meta({
+      description:
+        '`box=done` only: the tasks I approved or completed, rejected or returned.',
+    }),
+    page: z.coerce.number().int().min(1).max(100_000).optional().meta({
+      description:
+        '`box=pending`, `done` and `cc`: reads this page with the total instead of following `pageToken`.',
+    }),
     approvalKey: z.string().regex(APPROVAL_KEY_PATTERN).optional(),
     q: z.string().trim().min(1).max(100).optional().meta({
       description:
@@ -1210,6 +1240,21 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       ),
       task: TaskViewSchema,
       copy: CopySchema.optional(),
+      overdue: z.boolean().optional().meta({
+        description:
+          'Pending longer than the application allows (`approvals.overdueAfterHours`).',
+      }),
+      batch: z
+        .object({
+          revision: openedRevision,
+          actions: z.array(z.enum(['approve', 'reject', 'return'])),
+          approveNeedsComment: z.boolean().optional(),
+        })
+        .optional()
+        .meta({
+          description:
+            'What the caller may decide without opening the document, with the `revision` to send. Absent where the step asks for a value.',
+        }),
       document: DocumentSummarySchema,
       ui: assetsSchema.nullable(),
     })

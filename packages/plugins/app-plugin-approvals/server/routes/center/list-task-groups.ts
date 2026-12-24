@@ -36,7 +36,7 @@ const approvalFlowsListTaskGroups: AppApiRouteContribution<AppPluginApplication>
         tags,
         ...operation('approvalFlowsListTaskGroups'),
         summary: 'List the approvals of my task boxes',
-        description: `${PARTICIPANTS} The todo center's navigation: for \`pending\`, \`done\`, \`cc\` and \`mine\` (documents I started, drafts included), the approvals they hold, with my pending tasks or unread copies per approval.`,
+        description: `${PARTICIPANTS} The todo center's navigation: for \`pending\`, \`done\`, \`cc\` and \`mine\` (documents I started, drafts included), the approvals they hold, with their active items and those that need me first. Finished items are not counted.`,
         responses: {
           200: dataResponse(TaskGroupsSchema),
           ...apiErrorResponses,

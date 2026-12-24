@@ -428,7 +428,9 @@ describe('engine', () => {
       values: { ext: { trustedPeople: ['owner'] }, pluginSource: null },
     });
     expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
-    expect((await h.views.taskGroups(applicant)).pending).toHaveLength(0);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 0, alert: 0, drafts: 1 },
+    ]);
     expect(
       (
         await h.views.documents(applicant, {
@@ -460,9 +462,13 @@ describe('engine', () => {
       values: { title: 'Draft', total: 1, supplier: 'Acme' },
       requestId: requestId(),
     });
-    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(1);
+    expect((await h.views.taskGroups(viewer)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 1 },
+    ]);
     await management().remove('purchase');
-    expect((await h.views.taskGroups(viewer)).pending).toHaveLength(0);
+    expect((await h.views.taskGroups(viewer)).mine).toMatchObject([
+      { count: 0, alert: 0, drafts: 0 },
+    ]);
     expect((await h.views.counts(viewer)).toRevise).toBe(0);
   });
   it('commits a plugin link with its document and skips the callback on replay', async () => {

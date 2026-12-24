@@ -58,6 +58,7 @@ export interface ApprovalsConfigInput {
   /** Removed with `draft: fs`. Still read, to say so. */
   readonly activateOnSave?: unknown;
   readonly dir?: unknown;
+  readonly overdueAfterHours?: unknown;
 }
 
 /** The resolved configuration. */
@@ -76,6 +77,8 @@ export interface ApprovalsConfig {
   readonly agentMaxSteps: number;
   /** The approvals directory, absolute. */
   readonly dir: string;
+  /** How many hours a task may wait for its assignee before the approval center marks it overdue. */
+  readonly overdueAfterHours: number;
   readonly env: {
     /** `prod` reads `env.prod.json`; unset reads `env.json`. */
     readonly file: string | undefined;
@@ -145,6 +148,7 @@ const ENV = {
   editable: 'APPROVALS_EDITABLE',
   importOnly: 'APPROVALS_IMPORT_ONLY',
   dir: 'APPROVALS_DIR',
+  overdueAfterHours: 'APPROVALS_OVERDUE_AFTER_HOURS',
   activateOnSave: 'APPROVALS_ACTIVATE_ON_SAVE',
 } as const;
 
@@ -214,6 +218,11 @@ export function defineApprovalsConfig(
         description:
           'The approvals directory, relative to the application root.',
       },
+      overdueAfterHours: {
+        type: 'number',
+        description:
+          'Hours a task may wait before the approval center marks it overdue. Defaults to 72.',
+      },
     },
     env: {
       ...Object.fromEntries(
@@ -237,9 +246,19 @@ export function defineApprovalsConfig(
         'string',
         'The approvals directory, relative to the application root.',
       ),
+      [ENV.overdueAfterHours]: env(
+        ENV.overdueAfterHours,
+        'overdueAfterHours',
+        'integer',
+        'Hours a task may wait before it counts as overdue.',
+        (value) => (/^\d+$/.test(value.trim()) ? Number(value) : value),
+      ),
     },
   });
 }
+
+/** Three days: a task that has waited longer is marked overdue unless the application says otherwise. */
+export const DEFAULT_OVERDUE_AFTER_HOURS = 72;
 
 /** The packages every page may import without configuration: compiled into the pages that use them. */
 export const DEFAULT_UI_PACKAGES: readonly string[] = ['lucide-react'];
@@ -332,6 +351,7 @@ export function resolveApprovalsConfig(
       'import.enabled',
       'import.only',
       'dir',
+      'overdueAfterHours',
       ...mappings.map(([, mapping]) => mapping.path),
     ],
     emptyVariable,
@@ -353,6 +373,7 @@ export function resolveApprovalsConfig(
     [ENV.importEnabled, 'import.enabled'],
     [ENV.importOnly, 'import.only'],
     [ENV.dir, 'dir'],
+    [ENV.overdueAfterHours, 'overdueAfterHours'],
     ...mappings.map(([name, mapping]) => [name, mapping.path] as const),
   ] as const)
     if (blank(envName)) emptyVariable(envName, field);
@@ -421,6 +442,7 @@ export function resolveApprovalsConfig(
     'editable',
     'import',
     'dir',
+    'overdueAfterHours',
     ...extensions.flatMap((ext) =>
       Object.keys(ext.fields).map((key) => key.split('.')[0]),
     ),
@@ -496,6 +518,19 @@ export function resolveApprovalsConfig(
     else invalid('dir', 'a path');
   }
 
+  let overdueAfterHours = DEFAULT_OVERDUE_AFTER_HOURS;
+  const overduePicked = pick(ENV.overdueAfterHours, input.overdueAfterHours);
+  if (overduePicked.set) {
+    const hours =
+      typeof overduePicked.value === 'string'
+        ? Number(overduePicked.value)
+        : overduePicked.value;
+    // Ten years, so the cutoff stays a date every database stores.
+    if (Number.isInteger(hours) && Number(hours) > 0 && Number(hours) <= 87_600)
+      overdueAfterHours = Number(hours);
+    else invalid('overdueAfterHours', 'a whole number from 1 to 87600');
+  }
+
   const ineffective = (field: string, reason: string): void => {
     problems.push({
       level: 'notice',
@@ -520,6 +555,7 @@ export function resolveApprovalsConfig(
       agent: false,
       agentMaxSteps: 48,
       dir,
+      overdueAfterHours,
       env: { file: undefined },
       ...extra,
       ui: {

@@ -661,6 +661,99 @@ describe('ApprovalViews query pushdown', () => {
     ).toBe(4);
   });
 
+  it('ui.todo.list: filters overdue and handled tasks, pages by number and says what a list may decide', async () => {
+    const { harness: h, views } = await setupViews();
+    const pkg = flowPackage({
+      nodes: [
+        approve('mgr'),
+        approve('fin', { type: 'role', params: { roles: ['gm'] } }),
+      ],
+    });
+    const files = new Map(pkg.files);
+    files.set(
+      'permissions.json',
+      JSON.stringify({
+        fields: {
+          title: { start: 'edit', resubmit: 'edit', mgr: 'read', fin: 'read' },
+          note: { fin: 'req' },
+        },
+      }),
+    );
+    await h.install({ ...pkg, files });
+    const start = async (title: string) =>
+      (
+        await h.engine.start({
+          key: 'purchase',
+          actor: { id: USERS.lin },
+          requestId: requestId(),
+          values: { title },
+          submit: true,
+        })
+      ).documentId;
+    const [late, turn, fresh] = [
+      await start('Late'),
+      await start('Turn'),
+      await start('Fresh'),
+    ];
+    const manager = { id: USERS.mgr };
+    const list = async (query: object) =>
+      (
+        await views.tasks(manager, { box: 'pending', pageSize: 10, ...query })
+      ).data.map((item) => item.document.id);
+    const tasks = h.testDatabase.connection.repository<{ id: string }>(
+      COLLECTIONS.tasks,
+    );
+    const age = async (documentId: string, values: object) => {
+      const { data } = await views.tasks(manager, {
+        box: 'pending',
+        pageSize: 10,
+      });
+      const { task } = data.find((item) => item.document.id === documentId)!;
+      await tasks.updateMany({ filter: { id: task.id }, values });
+    };
+    const longAgo = new Date(Date.now() - 73 * 3_600_000);
+    await age(late, { createdAt: longAgo, workStartedAt: null });
+    // It waited its turn: the assignee could only start now.
+    await age(turn, { createdAt: longAgo, workStartedAt: new Date() });
+    expect(await list({ overdue: true })).toEqual([late]);
+    expect(await list({ q: fresh })).toEqual([fresh]);
+    expect((await views.taskGroups(manager)).pending).toMatchObject([
+      { approvalKey: 'purchase', count: 3, alert: 1 },
+    ]);
+    expect((await views.taskGroups({ id: USERS.lin })).mine).toMatchObject([
+      { count: 3, alert: 0, drafts: 0 },
+    ]);
+
+    const [item] = (
+      await views.tasks(manager, {
+        box: 'pending',
+        pageSize: 10,
+        overdue: true,
+      })
+    ).data;
+    expect(item).toMatchObject({
+      overdue: true,
+      batch: { actions: ['approve', 'reject', 'return'] },
+    });
+    await h.act(late, USERS.mgr, 'approve');
+    await h.act(turn, USERS.mgr, 'reject', { comment: 'No' });
+    expect(await list({ box: 'done', result: 'approved' })).toEqual([late]);
+    expect(await list({ box: 'done', result: 'rejected' })).toEqual([turn]);
+    expect(await list({ box: 'done', result: 'returned' })).toEqual([]);
+    const second = await views.tasks(manager, {
+      box: 'done',
+      pageSize: 1,
+      page: 2,
+    });
+    expect(second.meta).toEqual({ total: 2, page: 2, pageSize: 1 });
+    expect(second.data.map((row) => row.document.id)).toEqual([late]);
+    // The next step asks for a value, so its task cannot be decided from the list.
+    const [asks] = (
+      await views.tasks({ id: USERS.gm }, { box: 'pending', pageSize: 10 })
+    ).data;
+    expect(asks).not.toHaveProperty('batch');
+  });
+
   it('tasks?q= finds matches across more than 1000 matching runs without truncation and escapes LIKE wildcards', async () => {
     const { harness, views, captureQueries } = await setupViews();
     await harness.install(
