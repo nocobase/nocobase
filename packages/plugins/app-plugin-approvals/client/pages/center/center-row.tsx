@@ -105,31 +105,17 @@ export function CenterRow({
             {document.title}
           </button>
           {row.status ? (
-            <Badge
-              variant={row.status.alert ? 'destructive' : 'secondary'}
-              className='rounded-md px-1.5 text-[11px]'
-            >
+            <Badge variant={row.status.alert ? 'destructive' : 'secondary'}>
               {row.status.label}
             </Badge>
           ) : row.overdue ? (
-            <Badge
-              variant='destructive'
-              className='rounded-md px-1.5 text-[11px]'
-            >
+            <Badge variant='destructive'>
               {t('center.statusTabs.overdue')}
             </Badge>
           ) : document.pluginDraft ? (
-            <Badge
-              variant='secondary'
-              className='rounded-md px-1.5 text-[11px]'
-            >
-              {t('center.list.toSubmit')}
-            </Badge>
+            <Badge variant='secondary'>{t('center.list.toSubmit')}</Badge>
           ) : (
-            <StatusBadge
-              status={documentStatusKey(document)}
-              className='rounded-md px-1.5 text-[11px]'
-            />
+            <StatusBadge status={documentStatusKey(document)} />
           )}
         </div>
         {summary ? (
@@ -140,8 +126,8 @@ export function CenterRow({
             {summary}
           </p>
         ) : null}
-        {/* One line: every part is as high as the approval's tag and centered in it. */}
-        <div className='grid h-5 grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-2 text-[11px] leading-5 text-muted-foreground'>
+        {/* Set apart from the title and summary above. One line: every part is as high as the approval's tag. */}
+        <div className='mt-1 grid min-h-5 grid-cols-[8.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs leading-5 text-muted-foreground'>
           <span className='flex min-w-0'>
             <span className='inline-flex h-5 max-w-full items-center gap-1 rounded bg-muted px-1.5'>
               {createElement(approvalIcon(document.icon) ?? FileCheck, {
