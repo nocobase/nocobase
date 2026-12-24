@@ -762,12 +762,18 @@ describe('the todo center', () => {
       fetch: answerApi(answer),
     });
     const location = await screen.findByRole('status', { name: 'Location' });
+    const search = () => screen.getByRole('searchbox');
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'Berlin' },
+    });
     fireEvent.click(await screen.findByRole('tab', { name: /Unread/ }));
     await waitFor(() =>
       expect(location).toHaveTextContent(
         /^\/host\?tab=tasks&approval=trip&status=unread$/,
       ),
     );
+    // Text typed right before the change of tab stays.
+    expect(search()).toHaveValue('Berlin');
     fireEvent.click(screen.getByRole('tab', { name: 'All' }));
     await waitFor(() =>
       expect(location).toHaveTextContent(/^\/host\?tab=tasks&approval=trip$/),

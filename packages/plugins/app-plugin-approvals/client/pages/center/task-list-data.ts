@@ -52,25 +52,28 @@ export function useRefreshOnCounts(
   }, [revision, queryClient]);
 }
 
-/** A list's search by title or number. */
+/** A list's search by title or number: what the box holds, and what the list asks for once typing pauses. */
 export interface ListSearchState {
+  readonly text: string;
   readonly q: string;
-  readonly setQ: (value: string) => void;
-  /** Changes when the search is cleared from outside its box, which then starts empty. */
-  readonly resetKey: number;
+  readonly setText: (value: string) => void;
   readonly clear: () => void;
 }
 
 export function useListSearch(): ListSearchState {
+  const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  const [resetKey, setResetKey] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
   return {
+    text,
     q,
-    setQ,
-    resetKey,
+    setText,
     clear: () => {
+      setText('');
       setQ('');
-      setResetKey((key) => key + 1);
     },
   };
 }

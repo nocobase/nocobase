@@ -485,9 +485,8 @@ function BoxWorkspace({
         ) : null}
         <div className='flex shrink-0 items-center gap-2 border-b px-3 py-2.5'>
           <ListSearch
-            key={listSearch.resetKey}
-            initial={listSearch.q}
-            onChange={listSearch.setQ}
+            text={listSearch.text}
+            onChange={listSearch.setText}
             placeholder={
               flowName
                 ? t('center.filters.searchIn', { name: flowName })
@@ -679,23 +678,14 @@ function ListSkeleton(): ReactElement {
 
 /** The list's own search, by title or number: sent once typing settles for 300 ms. */
 function ListSearch({
-  initial,
+  text,
   placeholder,
   onChange,
 }: {
-  initial: string;
+  text: string;
   placeholder: string;
   onChange: (value: string) => void;
 }): ReactElement {
-  const [text, setText] = useState(initial);
-  const changeRef = useRef(onChange);
-  useLayoutEffect(() => {
-    changeRef.current = onChange;
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => changeRef.current(text.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
   return (
     <div className='relative min-w-0 flex-1'>
       <Search
@@ -708,7 +698,7 @@ function ListSearch({
         value={text}
         placeholder={placeholder}
         aria-label={placeholder}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
       />
     </div>
   );
