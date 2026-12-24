@@ -364,7 +364,7 @@ function PriceForm({
             />
           </Field>
         </FieldGroup>
-        <DialogFooter className='gap-2 sm:justify-between'>
+        <DialogFooter>
           {onRemove ? (
             <Button
               type='button'
@@ -375,22 +375,18 @@ function PriceForm({
             >
               {t('prices.price.unprice')}
             </Button>
-          ) : (
-            <span className='hidden sm:block' />
-          )}
-          <div className='flex flex-col-reverse gap-2 sm:flex-row'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
-            >
-              {t('actions.cancel')}
-            </Button>
-            <Button type='submit' disabled={saving || stale}>
-              {t('actions.save')}
-            </Button>
-          </div>
+          ) : null}
+          <Button
+            type='button'
+            variant='outline'
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button type='submit' disabled={saving || stale}>
+            {t('actions.save')}
+          </Button>
         </DialogFooter>
       </form>
       <AlertDialog
