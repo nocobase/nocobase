@@ -11,7 +11,7 @@ Check the installed exports, migrations and authenticated OpenAPI document befor
 
 For existing Organization applications, keep the original configuration until cutover. Back up and rehearse in a separate database. Stop writes and disable both legacy registrations on both sides before enabling Department. Neither uninstall nor data conversion is automatic. Recreate the directory and map old identifiers explicitly. Preserve the original data and restore the matching database and registrations together on rollback.
 
-1. [Mount pages and grant access](references/pages-and-menu.md). Create departments and assign members before adapting records.
+1. [Mount pages and grant access](references/pages-and-menu.md). Create departments and assign members before adapting records. The same reference covers showing the pages over another source or read-only, taking over saving, adding a tab and keeping drawers to one region.
 2. [Reconcile primary departments](references/primary-department.md) and [add the fixed field](references/business-department-field.md).
 3. [Set the field on writes](references/create-records.md) and [backfill existing records](references/backfill.md).
 4. [Grant record scopes](references/authorize-by-department.md) and [filter lists](references/filter-lists.md).
