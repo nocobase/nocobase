@@ -5,6 +5,7 @@ export {
   settlementMode,
   type ApprovalMode,
 } from './definition/approval-mode.js';
+export { canonical } from './definition/canonical.js';
 export { problemNeedsCode, isCodeFile } from './definition/code-files.js';
 export {
   compileField,
@@ -71,6 +72,7 @@ export {
   widgetsFor,
 } from './field-display.js';
 export {
+  appliesToNode,
   START_HOOK_PHASES,
   type HookManifestItem,
   END_HOOK_PHASES,
@@ -97,6 +99,7 @@ export {
   type ApprovalVersionDetail,
 } from './management-views.js';
 export {
+  APPROVAL_KEY_PATTERN,
   APPROVAL_PAGE_ATTRIBUTE,
   PACKAGE_NAME,
   VERSION_TOPIC,
@@ -170,7 +173,7 @@ export {
   type ApprovalDelivery,
   type ApprovalSettingsView,
 } from './management-views.js';
-export { type TestRunView } from './test-report.js';
+export { type TestRunStatus, type TestRunView } from './test-report.js';
 export { documentStatusKey } from './document-status.js';
 export {
   type ApprovalTaskView,
