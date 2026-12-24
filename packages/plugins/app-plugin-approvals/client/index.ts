@@ -10,6 +10,7 @@ export {
   useApprovalSlots,
   type TimelineRow,
   type AdminQueue,
+  type AdminQueueListProps,
   type AdminQueueProps,
   type AdminSectionExtension,
   type AdminDocumentsActionProps,

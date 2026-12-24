@@ -579,7 +579,11 @@ export function ReadOnlyNodePanel({
       ) : node.type === 'branch' ? (
         <BranchSettings node={node} text={text} />
       ) : plugin ? (
-        <plugin.Settings config={Reflect.get(node, 'config')} readOnly />
+        <plugin.Settings
+          config={Reflect.get(node, 'config')}
+          people={env?.nodes[nodeKey]?.['users'] ?? []}
+          readOnly
+        />
       ) : (
         <p>{t('center.unavailableNode', { type })}</p>
       )}

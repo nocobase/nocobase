@@ -9,6 +9,7 @@ import {
  * from flow.json (roles, the way, several people) and env.json (the specific people), and how they are written back.
  */
 import { columnNodes, placedNodes, type Flow } from './flow-model.js';
+import type { PluginNode } from '../../shared/definition/types.js';
 import {
   isSequential,
   settlementMode,
@@ -24,7 +25,7 @@ import {
   startUsers,
   userConditions,
 } from '../lib/flow-describe.js';
-import type { StepType } from '../components/flow-diagram/node-visuals.js';
+import type { ApprovalClientNodeType } from '../extensions/slots.js';
 import type { PackageText } from '../lib/package-text.js';
 import type { FlowRoleMembers as RoleMembers } from '../components/flow-diagram/flow-diagram.js';
 
@@ -33,7 +34,8 @@ export type Mode = ApprovalMode;
 
 export interface PeopleStep {
   readonly key: string;
-  readonly type: Exclude<StepType, 'branch'>;
+  /** A built-in step's type or a plugin's. */
+  readonly type: string;
   readonly name: string;
   readonly branch?: string;
   /** Start and CC take roles and people together, any of which qualifies; a handling node takes one of them. */
@@ -65,12 +67,16 @@ function branchesOf(flow: Flow, text: PackageText): Map<string, string> {
   return map;
 }
 
-/** Every step with people, the start first, in flow order. */
+/**
+ * Every step with people, the start first, in flow order. `nodeTypes` adds the plugin steps that take people, for the
+ * lists of whom a step is for.
+ */
 export function peopleSteps(
   t: Translate,
   flow: Flow,
   env: ApprovalEnvView | undefined,
   text: PackageText,
+  nodeTypes: readonly ApprovalClientNodeType[] = [],
 ): PeopleStep[] {
   const branches = branchesOf(flow, text);
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
@@ -115,8 +121,11 @@ export function peopleSteps(
       ? scopeStep('start', initiators)
       : {}),
   };
-  const nodes = columnNodes(flow).flatMap((node): PeopleStep[] => {
+  const placed = [...placedNodes(flow.nodes)].map((item) => item.node);
+  const nodes = placed.flatMap((node): PeopleStep[] => {
     if (node.type === 'branch') return [];
+    const custom = node as unknown as PluginNode;
+    const plugin = nodeTypes.find((type) => type.type === custom.type);
     const branch = branches.get(node.key);
     const common = {
       key: node.key,
@@ -125,6 +134,30 @@ export function peopleSteps(
       ...(branch ? { branch } : {}),
       people: nodeUsers(env, node.key),
     };
+    if (!['approve', 'handle', 'cc'].includes(node.type)) {
+      const entries = plugin?.people?.(custom.config);
+      if (!entries) return [];
+      const single = entries.length === 1 ? entries[0].type : 'mixed';
+      return [
+        {
+          ...common,
+          name: text(custom.name) || plugin!.name,
+          anyOf: false,
+          roles: scopeValues(entries, 'role'),
+          users: single === 'env',
+          applicant: single === 'applicant',
+          assignee:
+            single === 'env'
+              ? 'users'
+              : single === 'role' || single === 'applicant'
+                ? single
+                : 'scope',
+          ...(['env', 'role', 'applicant'].includes(single)
+            ? {}
+            : scopeStep(node.key, entries)),
+        },
+      ];
+    }
     if (node.type === 'cc')
       return [
         {

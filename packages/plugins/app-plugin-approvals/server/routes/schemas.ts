@@ -722,6 +722,10 @@ export const EventSchema: z.ZodType<ApprovalEventView> = z
       description:
         'Submission data may include the visible initialValues for that round. Decision data may include changes keyed by visible field, each with from, to and optional computed.',
     }),
+    pluginView: z.unknown().optional().meta({
+      description:
+        'What the caller may see of the visit of an extension step that the event belongs to, in any round.',
+    }),
     at: z.string(),
   })
   .meta({ ref: 'ApprovalFlowsEvent' });

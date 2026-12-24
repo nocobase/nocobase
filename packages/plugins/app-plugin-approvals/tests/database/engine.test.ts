@@ -1037,6 +1037,90 @@ describe('engine', () => {
       expect.objectContaining({ file: 'flow.json', level: 'error' }),
     );
   });
+  it('keeps why a plugin step ended for each reader and what every visit of it showed', async () => {
+    extensions.nodeTypes.set('vendor', {
+      type: 'vendor',
+      schema: { type: 'object' },
+      outcomes: ['ok'],
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+      async view(run, viewer) {
+        return {
+          visit: String(run.id),
+          ...(viewer.id === USERS.lin && run.ext?.cause
+            ? { why: run.ext.cause['why'] }
+            : {}),
+        };
+      },
+      async describe(run, { userId, locale }) {
+        return userId === USERS.lin
+          ? `${locale}: ${String(run.ext?.cause?.['why'])}`
+          : undefined;
+      },
+    });
+    await h.install(
+      flowPackage({
+        nodes: [
+          { type: 'vendor', key: 'verify', name: 'Verify', config: {} },
+          approve('fin'),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    const settle = async () => {
+      const row = (await h.nodeRuns(id)).at(-1)!;
+      await h.engine.kernel.resumeNode({
+        nodeRunId: String(row.id),
+        requestId: requestId(),
+        result: {
+          kind: 'return',
+          comment: 'Only for hooks',
+          cause: { why: 'No contract' },
+        },
+      });
+      return String(row.id);
+    };
+    const first = await settle();
+    const notice = notices.at(-1)!;
+    expect(notice.action).toMatchObject({ type: 'return', comment: null });
+    await expect(
+      notice.describe!({ userId: USERS.lin, locale: 'zh-CN' }),
+    ).resolves.toBe('zh-CN: No contract');
+    await expect(
+      notice.describe!({ userId: USERS.gm, locale: 'zh-CN' }),
+    ).resolves.toBeUndefined();
+    await h.engine.resubmit({
+      documentId: id,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+    });
+    const second = await settle();
+    const recorded = async (viewer: { id: string; canView?: boolean }) =>
+      (await h.views.events(id, viewer, { pageSize: 50 })).data.filter(
+        (event) => event.action === 'extension',
+      );
+    const mine = await recorded({ id: USERS.lin });
+    expect(mine.map((event) => event.pluginView)).toEqual([
+      { visit: first, why: 'No contract' },
+      { visit: first, why: 'No contract' },
+      { visit: second, why: 'No contract' },
+      { visit: second, why: 'No contract' },
+    ]);
+    extensions.counts.add(async (_, viewer) =>
+      viewer.canManage ? { vendorIssues: 2 } : {},
+    );
+    await expect(
+      h.views.counts({ id: USERS.gm, canManage: true }),
+    ).resolves.toMatchObject({ vendorIssues: 2 });
+    await expect(h.views.counts({ id: USERS.lin })).resolves.not.toHaveProperty(
+      'vendorIssues',
+    );
+    const others = await recorded({ id: USERS.gm, canView: true });
+    expect(JSON.stringify(others)).not.toMatch(/No contract|Only for hooks/);
+  });
   it('stops at a missing plugin after an earlier reviewer approves', async () => {
     const leave = vi.fn(async () => {});
     extensions.nodeTypes.set('external', {

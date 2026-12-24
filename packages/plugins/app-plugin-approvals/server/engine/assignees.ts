@@ -47,6 +47,9 @@ export function scopeLookup(
       throw new Error('Invalid approval environment list: ' + key);
     seen.add(key);
   }
+  for (const { runtime } of extensions ?? [])
+    for (const { type, envUsers } of runtime.nodeTypes.values())
+      if (envUsers) envLists.push({ owner: type, name: 'users', ...envUsers });
   return Object.assign(
     (type: string) =>
       extensions?.some(

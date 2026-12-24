@@ -270,8 +270,6 @@ export function missingEnv(
       !env.scopes?.[node.key]?.length
     )
       missing.push({ node: node.key, field: 'scope' });
-    const type = nodeType(node.type);
-    if (!type) continue;
     for (const field of listFields(usesScope, node.type))
       if (
         envRequired(field.env, node) &&

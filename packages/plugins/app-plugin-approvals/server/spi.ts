@@ -423,6 +423,13 @@ export class ApprovalExtensionRegistry {
   );
   public seatResolver: SeatInterceptor | undefined;
   public readonly boxes: Map<string, TaskBoxProvider> = new Map();
+  /** Badges of lists that hold no tasks, such as an administrator's queue of documents. Declare them in `viewSchemas.counts`. */
+  public readonly counts: Set<
+    (
+      db: DatabaseConnection,
+      viewer: { id: string; canManage?: boolean },
+    ) => Promise<Record<string, number>>
+  > = new Set();
   public readonly access: DocumentAccessProvider[] = [];
   public hookAdapter:
     (() => import('./code/hook-runtime.js').HookConnectionAdapter) | undefined;

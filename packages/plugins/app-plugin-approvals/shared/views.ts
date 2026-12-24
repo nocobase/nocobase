@@ -341,6 +341,8 @@ export interface ApprovalEventView {
   readonly viaAgent: boolean;
   readonly action: string;
   readonly data: Readonly<Record<string, unknown>>;
+  /** What the viewer may see of the visit of a plugin's step the event belongs to (`data.nodeRunId`). */
+  readonly pluginView?: unknown;
   readonly at: string;
 }
 

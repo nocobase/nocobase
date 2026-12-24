@@ -186,8 +186,9 @@ async function recipientContent(
     notice.actor?.id === notice.applicant?.id
       ? applicant
       : await person(notice.actor);
+  const comment = await notice.describe?.({ userId, locale });
   return renderRecipientMessages(
-    notice,
+    comment ? { ...notice, action: { ...notice.action, comment } } : notice,
     userId,
     locale,
     fallback,

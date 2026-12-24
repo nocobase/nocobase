@@ -116,6 +116,10 @@ export interface ApprovalNotice {
   readonly direct?: boolean;
   readonly extension?: NoticeExtension;
   readonly bodySuffix?: (locale: string) => string;
+  /** The words of `action.comment` for one recipient, when a plugin's step ended the document for a `cause`. */
+  readonly describe?: (
+    reader: import('../node-types.js').NodeReader,
+  ) => Promise<string | undefined>;
   readonly rule?: ReturnType<typeof defaultNoticeRule>;
   readonly variables?: Readonly<Record<string, string>>;
   readonly applicant?: NoticePerson | undefined;
@@ -225,6 +229,7 @@ export interface Operation {
   changes?: JsonObject | undefined;
   conclusion?: Conclusion;
   conclusionComment?: string | null;
+  describeConclusion?: ApprovalNotice['describe'];
   leaving?: { node: WorkNode; run: NodeRunRow };
   /** Where the run stops when the operation ends without a conclusion. */
   position?: string;

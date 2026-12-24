@@ -413,7 +413,7 @@ export function checkApprovalPackage(
       takeEnvValuesOutOfFlow(
         value,
         problems,
-        context.extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [],
+        scopeLookup(context.extensions).envLists ?? [],
       ),
   })?.value as Flow | undefined;
   const permissions = readJson(

@@ -260,14 +260,36 @@ function subline(
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------
 
+interface QueueListProps {
+  readonly approvalKey: string;
+  readonly fixed: boolean;
+}
+
 function QueueList({
+  queue,
+  ...props
+}: QueueListProps & { queue: AdminQueue }): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const open = useOpenDocument();
+  return queue.list ? (
+    <queue.list
+      {...props}
+      mobile={mobile}
+      open={(documentId) => open(documentId)}
+      formatWaited={(since) => formatWaited(t, since)}
+    />
+  ) : (
+    <TaskQueue {...props} queue={queue} />
+  );
+}
+
+function TaskQueue({
   queue,
   approvalKey,
   fixed,
-}: {
-  approvalKey: string;
-  fixed: boolean;
-  queue: AdminQueue;
+}: QueueListProps & {
+  queue: Extract<AdminQueue, { list?: undefined }>;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
