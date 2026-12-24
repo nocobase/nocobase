@@ -981,6 +981,29 @@ describe('admin API', () => {
       ).status,
     ).toBe(404);
 
+    const reader = { user: 'bob', can: ['agents.agents/read'] };
+    const personal = await h.request(
+      'GET',
+      '/me/agents/runs?subjectKind=sample',
+      reader,
+    );
+    expect(personal.body.data.map((run: { id: string }) => run.id)).toEqual([
+      mine,
+    ]);
+    expect(
+      (await h.request('GET', '/settings/agents/runs', { user: 'bob' })).status,
+    ).toBe(403);
+    expect(
+      (await h.request('POST', `/settings/agents/runs/${theirs}/retry`, reader))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await h.request('POST', `/me/agents/runs/${theirs}/retry`, {
+          user: 'bob',
+        })
+      ).status,
+    ).toBe(404);
     const all = await h.request(
       'GET',
       '/settings/agents/runs?subjectKind=sample',

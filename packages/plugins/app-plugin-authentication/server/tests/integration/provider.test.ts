@@ -115,6 +115,9 @@ describe('authentication provider', () => {
     authClose.reject(authFailure);
     const error = await observed;
     expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).message).toBe(
+      'Authentication provider shutdown failed.',
+    );
     expect((error as AggregateError).errors).toEqual([
       authFailure,
       senderFailure,

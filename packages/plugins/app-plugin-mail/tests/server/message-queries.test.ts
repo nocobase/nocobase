@@ -301,9 +301,15 @@ describe('mail queries', () => {
       const page = await store.listMessages('owner', {
         folderIds: ['__nocobase_local_drafts__'],
       });
-      expect(
-        page.items.find((item) => item.id === saved.id)?.hasAttachments,
-      ).toBe(withFile);
+      const summary = page.items.find((item) => item.id === saved.id);
+      expect(summary).toMatchObject({
+        from: { address: 'sender@example.com', name: 'Sender Name' },
+        to: [{ address: 'recipient@example.com', name: 'Recipient Name' }],
+        hasAttachments: withFile,
+        draft: true,
+      });
+      expect(summary).not.toHaveProperty('attachments');
+      expect(saved).toMatchObject(summary!);
     },
   );
 

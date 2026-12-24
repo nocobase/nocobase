@@ -368,6 +368,36 @@ export const SubmissionsQuery: z.ZodObject<
   groupByBatch: queryBoolean,
 });
 
+type MessageFilters = {
+  q: z.ZodOptional<z.ZodString>;
+  participant: z.ZodOptional<z.ZodString>;
+  unread: z.ZodOptional<
+    z.ZodPipe<
+      z.ZodEnum<{
+        true: 'true';
+        false: 'false';
+      }>,
+      z.ZodTransform<boolean, 'true' | 'false'>
+    >
+  >;
+  starred: z.ZodOptional<
+    z.ZodPipe<
+      z.ZodEnum<{
+        true: 'true';
+        false: 'false';
+      }>,
+      z.ZodTransform<boolean, 'true' | 'false'>
+    >
+  >;
+};
+
+const messageFilters = {
+  q: z.string().max(MAX_MAIL_STRING_LENGTH).optional(),
+  participant,
+  unread: queryBoolean,
+  starred: queryBoolean,
+};
+
 export const MessagesQuery: z.ZodObject<
   {
     pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
@@ -376,37 +406,14 @@ export const MessagesQuery: z.ZodObject<
     folderId: z.ZodOptional<z.ZodString>;
     labelId: z.ZodOptional<z.ZodString>;
     conversationId: z.ZodOptional<z.ZodString>;
-    q: z.ZodOptional<z.ZodString>;
-    participant: z.ZodOptional<z.ZodString>;
-    unread: z.ZodOptional<
-      z.ZodPipe<
-        z.ZodEnum<{
-          true: 'true';
-          false: 'false';
-        }>,
-        z.ZodTransform<boolean, 'true' | 'false'>
-      >
-    >;
-    starred: z.ZodOptional<
-      z.ZodPipe<
-        z.ZodEnum<{
-          true: 'true';
-          false: 'false';
-        }>,
-        z.ZodTransform<boolean, 'true' | 'false'>
-      >
-    >;
-  },
+  } & MessageFilters,
   z.core.$strip
 > = CursorQuery.extend({
   accountId: id.optional(),
   folderId: id.optional(),
   labelId: id.optional(),
   conversationId: id.optional(),
-  q: z.string().max(MAX_MAIL_STRING_LENGTH).optional(),
-  participant,
-  unread: queryBoolean,
-  starred: queryBoolean,
+  ...messageFilters,
 });
 
 export const ManagementMessagesQuery: z.ZodObject<
@@ -416,36 +423,13 @@ export const ManagementMessagesQuery: z.ZodObject<
     userId: z.ZodOptional<z.ZodString>;
     accountId: z.ZodOptional<z.ZodString>;
     folderId: z.ZodOptional<z.ZodString>;
-    q: z.ZodOptional<z.ZodString>;
-    participant: z.ZodOptional<z.ZodString>;
-    unread: z.ZodOptional<
-      z.ZodPipe<
-        z.ZodEnum<{
-          true: 'true';
-          false: 'false';
-        }>,
-        z.ZodTransform<boolean, 'true' | 'false'>
-      >
-    >;
-    starred: z.ZodOptional<
-      z.ZodPipe<
-        z.ZodEnum<{
-          true: 'true';
-          false: 'false';
-        }>,
-        z.ZodTransform<boolean, 'true' | 'false'>
-      >
-    >;
-  },
+  } & MessageFilters,
   z.core.$strip
 > = PageQuery.extend({
   userId: id.optional().meta({ description: "Only this member's accounts." }),
   accountId: id.optional(),
   folderId: id.optional(),
-  q: z.string().max(MAX_MAIL_STRING_LENGTH).optional(),
-  participant,
-  unread: queryBoolean,
-  starred: queryBoolean,
+  ...messageFilters,
 });
 
 export const ConversationMessagesQuery: z.ZodObject<
@@ -733,57 +717,45 @@ const bodyRequired = {
   path: ['text'],
 };
 
+type AddressListSchema = z.ZodArray<
+  z.ZodObject<
+    {
+      address: z.ZodString;
+      name: z.ZodOptional<z.ZodString>;
+    },
+    z.core.$strict
+  >
+>;
+
+type ComposeFields = {
+  accountId: z.ZodString;
+  identityId: z.ZodString;
+  signatureId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  subject: z.ZodOptional<z.ZodString>;
+  text: z.ZodOptional<z.ZodString>;
+  html: z.ZodOptional<z.ZodString>;
+  attachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  retainedAttachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  inReplyToMessageId: z.ZodOptional<z.ZodString>;
+  forwardOfMessageId: z.ZodOptional<z.ZodString>;
+  forwardBodyIncluded: z.ZodOptional<z.ZodBoolean>;
+  idempotencyKey: z.ZodString;
+};
+
+type SingleComposeFields = ComposeFields & {
+  cc: z.ZodOptional<AddressListSchema>;
+  bcc: z.ZodOptional<AddressListSchema>;
+  replyBodyIncluded: z.ZodOptional<z.ZodBoolean>;
+  draftMessageId: z.ZodOptional<z.ZodString>;
+  draftKey: z.ZodOptional<z.ZodString>;
+  draftRevision: z.ZodOptional<z.ZodNumber>;
+};
+
 export const SendMessageInput: z.ZodObject<
   {
-    to: z.ZodArray<
-      z.ZodObject<
-        {
-          address: z.ZodString;
-          name: z.ZodOptional<z.ZodString>;
-        },
-        z.core.$strict
-      >
-    >;
+    to: AddressListSchema;
     scheduledAt: z.ZodOptional<z.ZodISODateTime>;
-    cc: z.ZodOptional<
-      z.ZodArray<
-        z.ZodObject<
-          {
-            address: z.ZodString;
-            name: z.ZodOptional<z.ZodString>;
-          },
-          z.core.$strict
-        >
-      >
-    >;
-    bcc: z.ZodOptional<
-      z.ZodArray<
-        z.ZodObject<
-          {
-            address: z.ZodString;
-            name: z.ZodOptional<z.ZodString>;
-          },
-          z.core.$strict
-        >
-      >
-    >;
-    replyBodyIncluded: z.ZodOptional<z.ZodBoolean>;
-    draftMessageId: z.ZodOptional<z.ZodString>;
-    draftKey: z.ZodOptional<z.ZodString>;
-    draftRevision: z.ZodOptional<z.ZodNumber>;
-    accountId: z.ZodString;
-    identityId: z.ZodString;
-    signatureId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    subject: z.ZodOptional<z.ZodString>;
-    text: z.ZodOptional<z.ZodString>;
-    html: z.ZodOptional<z.ZodString>;
-    attachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    retainedAttachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    inReplyToMessageId: z.ZodOptional<z.ZodString>;
-    forwardOfMessageId: z.ZodOptional<z.ZodString>;
-    forwardBodyIncluded: z.ZodOptional<z.ZodBoolean>;
-    idempotencyKey: z.ZodString;
-  },
+  } & SingleComposeFields,
   z.core.$strict
 > = z
   .strictObject({
@@ -798,56 +770,8 @@ export type SendMessageInput = z.infer<typeof SendMessageInput>;
 
 export const SaveDraftInput: z.ZodObject<
   {
-    to: z.ZodOptional<
-      z.ZodArray<
-        z.ZodObject<
-          {
-            address: z.ZodString;
-            name: z.ZodOptional<z.ZodString>;
-          },
-          z.core.$strict
-        >
-      >
-    >;
-    cc: z.ZodOptional<
-      z.ZodArray<
-        z.ZodObject<
-          {
-            address: z.ZodString;
-            name: z.ZodOptional<z.ZodString>;
-          },
-          z.core.$strict
-        >
-      >
-    >;
-    bcc: z.ZodOptional<
-      z.ZodArray<
-        z.ZodObject<
-          {
-            address: z.ZodString;
-            name: z.ZodOptional<z.ZodString>;
-          },
-          z.core.$strict
-        >
-      >
-    >;
-    replyBodyIncluded: z.ZodOptional<z.ZodBoolean>;
-    draftMessageId: z.ZodOptional<z.ZodString>;
-    draftKey: z.ZodOptional<z.ZodString>;
-    draftRevision: z.ZodOptional<z.ZodNumber>;
-    accountId: z.ZodString;
-    identityId: z.ZodString;
-    signatureId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    subject: z.ZodOptional<z.ZodString>;
-    text: z.ZodOptional<z.ZodString>;
-    html: z.ZodOptional<z.ZodString>;
-    attachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    retainedAttachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    inReplyToMessageId: z.ZodOptional<z.ZodString>;
-    forwardOfMessageId: z.ZodOptional<z.ZodString>;
-    forwardBodyIncluded: z.ZodOptional<z.ZodBoolean>;
-    idempotencyKey: z.ZodString;
-  },
+    to: z.ZodOptional<AddressListSchema>;
+  } & SingleComposeFields,
   z.core.$strict
 > = z.strictObject({
   ...singleComposeFields,
@@ -857,31 +781,11 @@ export type SaveDraftInput = z.infer<typeof SaveDraftInput>;
 
 export const SendBulkInput: z.ZodObject<
   {
-    recipients: z.ZodArray<
-      z.ZodObject<
-        {
-          address: z.ZodString;
-          name: z.ZodOptional<z.ZodString>;
-        },
-        z.core.$strict
-      >
-    >;
+    recipients: AddressListSchema;
     draftKey: z.ZodOptional<z.ZodString>;
     sourceDraftMessageId: z.ZodOptional<z.ZodString>;
     scheduledAt: z.ZodOptional<z.ZodISODateTime>;
-    accountId: z.ZodString;
-    identityId: z.ZodString;
-    signatureId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    subject: z.ZodOptional<z.ZodString>;
-    text: z.ZodOptional<z.ZodString>;
-    html: z.ZodOptional<z.ZodString>;
-    attachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    retainedAttachmentIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    inReplyToMessageId: z.ZodOptional<z.ZodString>;
-    forwardOfMessageId: z.ZodOptional<z.ZodString>;
-    forwardBodyIncluded: z.ZodOptional<z.ZodBoolean>;
-    idempotencyKey: z.ZodString;
-  },
+  } & ComposeFields,
   z.core.$strict
 > = z
   .strictObject({

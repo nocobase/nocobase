@@ -243,6 +243,14 @@ export function toMailMessageSummary(
   folderIds: readonly string[],
   labelIds: readonly string[],
 ): MailMessageSummary {
+  const { recipients, attachments } = messageParts(row);
+  return {
+    id: row.id,
+    ...summaryFields(row, folderIds, labelIds, recipients, attachments),
+  };
+}
+
+function messageParts(row: MessageRow) {
   const recipients = parseJson<{
     readonly to: MailMessageSummary['to'];
     readonly cc: MailMessageSummary['cc'];
@@ -252,8 +260,17 @@ export function toMailMessageSummary(
     row.attachments,
     'message attachments',
   );
+  return { recipients, attachments };
+}
+
+function summaryFields(
+  row: MessageRow,
+  folderIds: readonly string[],
+  labelIds: readonly string[],
+  recipients: Pick<MailMessageSummary, 'to' | 'cc' | 'bcc'>,
+  attachments: readonly NormalizedMailAttachment[],
+) {
   return {
-    id: row.id,
     accountId: row.accountId,
     contentStatus: row.contentStatus ?? 'complete',
     contentError: row.contentError ?? undefined,
@@ -293,15 +310,8 @@ export function toMailMessage(
   folderIds: readonly string[],
   labelIds: readonly string[],
 ): MailMessage {
-  const recipients = parseJson<{
-    readonly to: MailMessage['to'];
-    readonly cc: MailMessage['cc'];
-    readonly bcc: MailMessage['bcc'];
-  }>(row.recipients, 'message recipients');
-  const attachments = parseJson<readonly NormalizedMailAttachment[]>(
-    row.attachments,
-    'message attachments',
-  ).map((attachment): MailAttachment => ({
+  const { recipients, attachments: parts } = messageParts(row);
+  const attachments = parts.map((attachment): MailAttachment => ({
     ...attachment,
     id: `${row.id}:${attachment.providerAttachmentId}`,
     messageId: row.id,
@@ -316,37 +326,7 @@ export function toMailMessage(
         )
       : undefined,
     remoteDraftFingerprint: row.remoteDraftFingerprint ?? undefined,
-    accountId: row.accountId,
-    contentStatus: row.contentStatus ?? 'complete',
-    contentError: row.contentError ?? undefined,
-    size: row.size ?? undefined,
-    providerMessageId: row.providerMessageId,
-    providerDraftId: row.providerDraftId ?? undefined,
-    providerDraftMessageId: row.providerDraftMessageId ?? undefined,
-    internetMessageId: row.internetMessageId ?? undefined,
-    conversationId: row.providerConversationId ?? undefined,
-    folderIds,
-    labelIds,
-    from: row.sender
-      ? parseJson<NonNullable<MailMessage['from']>>(
-          row.sender,
-          'message sender',
-        )
-      : undefined,
-    ...recipients,
-    subject: row.subject,
-    preview: row.preview ?? undefined,
-    receivedAt: row.receivedAt ?? undefined,
-    sentAt: row.sentAt ?? undefined,
-    read: Boolean(row.read),
-    starred: Boolean(row.starred),
-    draft: Boolean(row.draft),
-    hasAttachments: attachments.some(isVisibleMailAttachment),
-    note: row.note ?? undefined,
-    todo: Boolean(row.todo),
-    draftConflict: row.draftConflict
-      ? parseJson<MailDraftConflict>(row.draftConflict, 'draft conflict')
-      : undefined,
+    ...summaryFields(row, folderIds, labelIds, recipients, attachments),
     replyTo: parseJson<MailMessage['replyTo']>(row.replyTo, 'message reply-to'),
     inReplyTo: row.inReplyTo ?? undefined,
     references: parseJson<readonly string[]>(

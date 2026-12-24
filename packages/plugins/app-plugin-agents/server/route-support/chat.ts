@@ -143,44 +143,8 @@ export const CreateSchema: z.ZodObject<
     title: z.ZodOptional<z.ZodString>;
     source: z.ZodOptional<z.ZodString>;
     showInChatList: z.ZodOptional<z.ZodBoolean>;
-    config: z.ZodOptional<
-      z.ZodObject<
-        {
-          agentId: z.ZodOptional<z.ZodString>;
-          scope: z.ZodOptional<z.ZodArray<z.ZodString>>;
-          thinking: z.ZodOptional<
-            z.ZodEnum<{
-              high: 'high';
-              low: 'low';
-              medium: 'medium';
-              minimal: 'minimal';
-              none: 'none';
-              'provider-default': 'provider-default';
-              xhigh: 'xhigh';
-            }>
-          >;
-          webSearch: z.ZodOptional<z.ZodBoolean>;
-          context: z.ZodOptional<
-            z.ZodObject<
-              {
-                variable: z.ZodOptional<z.ZodJSONSchema>;
-              },
-              z.core.$strict
-            >
-          >;
-        },
-        z.core.$strict
-      >
-    >;
-    selectedModel: z.ZodOptional<
-      z.ZodObject<
-        {
-          modelService: z.ZodString;
-          model: z.ZodString;
-        },
-        z.core.$strict
-      >
-    >;
+    config: z.ZodOptional<typeof ConfigInput>;
+    selectedModel: z.ZodOptional<typeof SelectedModel>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -453,6 +417,12 @@ export function chatRequestHelpers(services: Agents): {
   conversations: Agents['conversations'];
   chat: Agents['chat'];
   me: (context: Context<AdminEnv>) => string;
+  messageContext: (
+    context: Context<AdminEnv>,
+    request: z.infer<typeof NativeSendSchema>,
+  ) => Promise<
+    import('../../shared/conversations.js').ResolvedPageContext | undefined
+  >;
   trusted: (context: Context<AdminEnv>) => OnlineAgentContext;
   mayChatWith: (
     context: Context<AdminEnv>,
@@ -498,6 +468,23 @@ export function chatRequestHelpers(services: Agents): {
 } {
   const { conversations, chat } = services;
   const me = (context: Context<AdminEnv>) => context.get('caller').userId;
+  const messageContext = async (
+    context: Context<AdminEnv>,
+    request: z.infer<typeof NativeSendSchema>,
+  ) => {
+    const text = request.message.parts.map((part) => part.text).join('\n');
+    if ([...text].length > MESSAGE_CONTENT_MAX)
+      throw invalid('The message is too long.');
+    if (!text.trim() && !request.attachmentIds?.length)
+      throw invalid('A message or attachment is required.');
+    return request.context
+      ? conversations.contextKinds.resolve(
+          services.tx.read(),
+          me(context),
+          request.context,
+        )
+      : undefined;
+  };
   const trusted = (context: Context<AdminEnv>) => {
     const value = context.get('caller').onlineContext;
     if (!value) throw forbidden('Trusted entry credentials are required.');
@@ -636,6 +623,7 @@ export function chatRequestHelpers(services: Agents): {
     chat,
     me,
     trusted,
+    messageContext,
     mayChatWith,
     chatAgentFor,
     requireConversationChatAgent,

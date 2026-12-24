@@ -256,6 +256,28 @@ function normalizeThroughFields(
   });
 }
 
+function normalizeWriteRelations(
+  value: Record<string, unknown>,
+  path: PolicyPath,
+  ancestors: Set<object>,
+  createOnly: boolean,
+): Record<string, NormalizedRelationWriteNode> {
+  const relations: Record<string, NormalizedRelationWriteNode> = {};
+  if (value.relations !== undefined && value.relations !== false) {
+    assertObject(value.relations, [...path, 'relations']);
+    for (const [name, child] of Object.entries(value.relations)) {
+      assertName(name, [...path, 'relations', name]);
+      relations[name] = normalizeRelationWrite(
+        child,
+        [...path, 'relations', name],
+        ancestors,
+        createOnly,
+      );
+    }
+  }
+  return relations;
+}
+
 function normalizeRelationShape(
   value: unknown,
   path: PolicyPath,
@@ -274,19 +296,12 @@ function normalizeRelationShape(
         : ['fields', 'relations'],
       path,
     );
-    const relations: Record<string, NormalizedRelationWriteNode> = {};
-    if (value.relations !== undefined && value.relations !== false) {
-      assertObject(value.relations, [...path, 'relations']);
-      for (const [name, child] of Object.entries(value.relations)) {
-        assertName(name, [...path, 'relations', name]);
-        relations[name] = normalizeRelationWrite(
-          child,
-          [...path, 'relations', name],
-          ancestors,
-          createOnly,
-        );
-      }
-    }
+    const relations = normalizeWriteRelations(
+      value,
+      path,
+      ancestors,
+      createOnly,
+    );
     return Object.freeze({
       fields: normalizeFields(value.fields, [...path, 'fields']),
       relations: Object.freeze(relations),
@@ -423,19 +438,7 @@ function normalizeWriteNode(
       : ['scope', 'fields', 'relations'],
     path,
   );
-  const relations: Record<string, NormalizedRelationWriteNode> = {};
-  if (value.relations !== undefined && value.relations !== false) {
-    assertObject(value.relations, [...path, 'relations']);
-    for (const [name, child] of Object.entries(value.relations)) {
-      assertName(name, [...path, 'relations', name]);
-      relations[name] = normalizeRelationWrite(
-        child,
-        [...path, 'relations', name],
-        ancestors,
-        createOnly,
-      );
-    }
-  }
+  const relations = normalizeWriteRelations(value, path, ancestors, createOnly);
   return Object.freeze({
     scope: normalizeScope(value.scope, [...path, 'scope']),
     fields: normalizeFields(value.fields, [...path, 'fields']),

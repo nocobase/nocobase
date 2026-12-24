@@ -250,16 +250,29 @@ describe('Scheduler routes', () => {
       expect(write).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['enable', true],
+    ['disable', false],
+  ] as const)(
+    'passes the requested state to the scheduler for %s',
+    async (action, enabled) => {
+      const { router, service } = await createRouter({ allowed: ['manage'] });
+      const response = await router.request(
+        `/scheduler/schedules/schedule-1/${action}`,
+        request('POST'),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ data: { ...schedule, enabled } });
+      expect(service.setEnabled).toHaveBeenCalledExactlyOnceWith(
+        'schedule-1',
+        enabled,
+        expect.any(Function),
+      );
+    },
+  );
+
   it('lets a manager change Schedules, recording who ran one', async () => {
     const { router, service } = await createRouter({ allowed: true });
-    expect((await router.request(WRITES[1][1], request('POST'))).status).toBe(
-      200,
-    );
-    expect(service.setEnabled).toHaveBeenCalledWith(
-      'schedule-1',
-      false,
-      expect.any(Function),
-    );
     const run = await router.request(WRITES[2][1], request('POST'));
     expect(run.status).toBe(200);
     expect(await run.json()).toEqual({
@@ -305,6 +318,7 @@ describe('Scheduler routes', () => {
       ['GET', '/scheduler/schedules/missing'],
       ['GET', '/scheduler/schedules/missing/occurrences'],
       ['POST', '/scheduler/schedules/missing/enable'],
+      ['POST', '/scheduler/schedules/missing/disable'],
       ['POST', '/scheduler/schedules/missing/run'],
     ] as const) {
       const response = await router.request(path, { method });

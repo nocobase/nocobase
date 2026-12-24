@@ -1,8 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import {
-  authorizationToken,
-  type AuthorizationEnv,
-} from '@nocobase/app-plugin-authorization';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { describeAudit } from '@nocobase/audit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -34,11 +31,10 @@ import {
 /** `POST /api/scheduler/schedules/:scheduleId/enable`. */
 const route: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes<AppPluginApplication>(({ container }) => {
-    const router = new Hono<AuthorizationEnv>();
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
     const scheduler = container.resolve(schedulerAdministrationToken);
-    router
+    return new Hono()
       .onError(async (error, context) =>
         apiErrorHandler(schedulerError(error), context),
       )
@@ -73,18 +69,15 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           },
         }),
         apiValidator('param', ScheduleParams),
-        async (context) => {
-          const { scheduleId } = context.req.valid('param');
-          return context.json({
+        async (context) =>
+          context.json({
             data: await scheduler.setEnabled(
-              scheduleId,
+              context.req.valid('param').scheduleId,
               true,
               labelTranslator(context, container),
             ),
-          });
-        },
+          }),
       );
-    return new Hono().route('/', router);
   });
 
 export default route;
