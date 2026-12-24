@@ -141,10 +141,6 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'clipboard');
 });
 
-function group(name: RegExp): HTMLElement {
-  return screen.getByRole('region', { name });
-}
-
 function rowOf(title: string): HTMLElement {
   return screen.getByText(title, { selector: 'div' }).closest('li')!;
 }
@@ -157,12 +153,21 @@ describe('plugins page', () => {
       path: 'foundation/plugins',
       query: { client: '@nocobase/app-plugin-foundation' },
     });
-    const enabled = within(group(/^Enabled 3$/)).getAllByRole('listitem');
-    expect(enabled.map((item) => item.dataset.package)).toEqual([
+    const items = [
+      ...document.querySelectorAll<HTMLElement>('li[data-package]'),
+    ];
+    // One list without group headings: enabled plugins, then the others.
+    expect(items.map((item) => item.dataset.package)).toEqual([
       '@nocobase/app-plugin-database-explorer',
       '@nocobase/app-plugin-mail',
       '@nocobase/app-plugin-authentication',
+      '@nocobase/app-plugin-agents',
+      '@nocobase/app-plugin-knowledge',
+      '@nocobase/app-plugin-template-print',
     ]);
+    expect(new Set(items.map((item) => item.parentElement)).size).toBe(1);
+    const enabled = items.slice(0, 3);
+    const disabled = items.slice(3);
     expect(enabled[0]).toHaveTextContent('Enabled · Needs attention');
     expect(enabled[0]).toHaveTextContent(
       'Only partly enabled: its data and API are not registered, so nothing it serves loads.',
@@ -170,12 +175,6 @@ describe('plugins page', () => {
     expect(enabled[0].textContent).not.toMatch(/server|client/i);
     expect(enabled[1]).toHaveTextContent('Team mail');
     expect(enabled[1]).toHaveTextContent('1.0.0');
-    const disabled = within(group(/^Not enabled 3$/)).getAllByRole('listitem');
-    expect(disabled.map((item) => item.dataset.package)).toEqual([
-      '@nocobase/app-plugin-agents',
-      '@nocobase/app-plugin-knowledge',
-      '@nocobase/app-plugin-template-print',
-    ]);
     // Without a title, the short name.
     expect(disabled[2]).toHaveTextContent('template-print');
     // A development dependency is told apart from a plugin that is only declared.
@@ -637,7 +636,7 @@ describe('plugins page', () => {
       }).list([]);
       await renderPage({ plugins: data });
 
-      expect(within(group(/^Not enabled/)).getByText('Tools')).toBeTruthy();
+      expect(rowOf('Tools')).toHaveTextContent('Not enabled');
       fireEvent.click(
         within(rowOf('Tools')).getByRole('button', {
           name: 'How to enable Tools',
@@ -713,7 +712,7 @@ describe('plugins page', () => {
           screen.queryByText(/plugin register .*app-plugin-tools/),
         ).toBeNull();
         if (enabled) {
-          expect(within(group(/^Enabled/)).getByText('Reports')).toBeTruthy();
+          expect(within(row).getByText('Enabled')).toBeVisible();
         } else {
           fireEvent.click(
             within(row).getByRole('button', { name: 'How to enable Reports' }),
@@ -824,7 +823,7 @@ describe('plugins page', () => {
       expect(item.textContent).not.toMatch(/server|client/i);
   });
 
-  it('shows development plugins in the not-enabled group of a deployment', async () => {
+  it('shows development plugins as not enabled in a deployment', async () => {
     await renderPage({ deployed: true });
 
     expect(

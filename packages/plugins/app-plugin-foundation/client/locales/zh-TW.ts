@@ -45,10 +45,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     status: '狀態',
     actions: '操作',
   },
-  groups: {
-    enabled: '已啟用 {{count}}',
-    disabled: '未啟用 {{count}}',
-  },
   status: {
     enabled: '已啟用',
     skillsOnly: '已啟用 · 只含 Skill',

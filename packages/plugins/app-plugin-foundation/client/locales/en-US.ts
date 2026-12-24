@@ -42,10 +42,6 @@ const enUS = {
     status: 'Status',
     actions: 'Actions',
   },
-  groups: {
-    enabled: 'Enabled {{count}}',
-    disabled: 'Not enabled {{count}}',
-  },
   status: {
     enabled: 'Enabled',
     skillsOnly: 'Enabled · Skills only',

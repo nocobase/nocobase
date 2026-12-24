@@ -66,7 +66,7 @@ const zhCN: NotificationResource = {
     insertVariable: '插入变量',
     keepEditing: '继续编辑',
     kind: '通知模板',
-    noChannel: '未配置渠道',
+    noChannel: '未配置渠道，请前往「渠道」页签添加或启用。',
     notEditable: '该通知模板的文案由插件代码提供，不能在这里修改。',
     reload: '重新加载',
     restore: '恢复内置文案',
