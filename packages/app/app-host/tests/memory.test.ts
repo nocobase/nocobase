@@ -54,6 +54,22 @@ it.runIf(process.platform === 'linux').each([
     350,
   ],
   ['v1 local', '5:memory:/', '/memory', 'inactive_file 200', 300],
+  [
+    'v1 container mount',
+    '5:memory:/docker/abc',
+    '/memory',
+    'total_inactive_file 250',
+    350,
+  ],
+  [
+    'v1 outside namespace',
+    '5:memory:/../docker/abc',
+    '/memory',
+    'inactive_file 200',
+    300,
+  ],
+  ['v1 both paths unavailable', '5:memory:/docker/abc', '/memory', null, 100],
+  ['v2 never borrows root cache', '0::/missing', '', 'inactive_file 400', 100],
   ['active and shared only', '0::/', '', 'active_file 500\nshmem 400', 100],
   ['invalid statistic', '0::/', '', 'inactive_file -200', 100],
   ['read error', '0::/', '', null, 100],
@@ -83,3 +99,27 @@ it('keeps native availability without a cgroup limit', () => {
   );
   expect(sampleHostMemory().available).toBe(100);
 });
+
+it.runIf(process.platform === 'linux').each([
+  ['600', 300],
+  ['800', 100],
+  ['950', 0],
+  ['invalid', 0],
+  [null, 0],
+] as const)(
+  'discounts usage above memory.high when memory.current is %s',
+  (current, expected) => {
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(600);
+    vi.spyOn(process, 'availableMemory').mockReturnValue(0);
+    vi.mocked(readFileSync).mockImplementation((path) => {
+      if (path === '/proc/meminfo') return 'MemAvailable: 1 kB\n';
+      if (path === '/proc/self/cgroup') return '0::/tenant';
+      if (path === '/sys/fs/cgroup/tenant/memory.stat')
+        return 'inactive_file 300';
+      if (path === '/sys/fs/cgroup/tenant/memory.current' && current !== null)
+        return current;
+      throw new Error('unavailable');
+    });
+    expect(sampleHostMemory().available).toBe(expected);
+  },
+);

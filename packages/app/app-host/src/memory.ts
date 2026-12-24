@@ -18,22 +18,37 @@ export interface HostStartCapacity {
 }
 
 // Match the process's own controller, including nested groups outside a private cgroup namespace.
-function inactiveFileBytes(): number {
+function reclaimableHeadroom(limit: number, native: number): number {
   const groups = readFileSync('/proc/self/cgroup', 'utf8');
   const v1 = /^\d+:(?:[^,:\n]+,)*memory(?:,[^:\n]+)*:(\/.*)$/m.exec(groups);
   const group = v1?.[1] ?? /^0::(\/.*)$/m.exec(groups)?.[1];
-  if (!group || group.split('/').includes('..')) return 0;
+  if (!group) return 0;
   const root = v1 ? '/sys/fs/cgroup/memory' : '/sys/fs/cgroup';
-  const stats = readFileSync(
-    `${root}${group === '/' ? '' : group}/memory.stat`,
-    'utf8',
-  );
+  const outside = group.split('/').includes('..');
+  if (outside && !v1) return 0;
+  const directory = group === '/' || outside ? root : root + group;
+  let stats: string;
+  try {
+    stats = readFileSync(`${directory}/memory.stat`, 'utf8');
+  } catch {
+    // Like libuv, try the v1 mount root when the host path isn't visible inside the container.
+    if (!v1 || directory === root) return 0;
+    stats = readFileSync(`${root}/memory.stat`, 'utf8');
+  }
   // v1 usage includes descendants. Never add active_file, shmem or the entire file counter.
   const inactive =
     (v1 && /^total_inactive_file[ \t]+(\d+)$/m.exec(stats)) ??
     /^inactive_file[ \t]+(\d+)$/m.exec(stats);
   const bytes = Number(inactive?.[1]);
-  return Number.isSafeInteger(bytes) ? bytes : 0;
+  if (!Number.isSafeInteger(bytes) || !bytes) return 0;
+  // libuv clips negative headroom to zero. Above memory.high, reclaim must first cover the excess.
+  if (!v1 && native === 0) {
+    const current = readFileSync(`${directory}/memory.current`, 'utf8').trim();
+    const used = Number(current);
+    if (!/^\d+$/.test(current) || !Number.isSafeInteger(used)) return 0;
+    return Math.max(0, bytes - Math.max(0, used - limit));
+  }
+  return bytes;
 }
 
 /** Shared by admission and node monitoring, before any per-Host reserves. */
@@ -58,7 +73,7 @@ export function sampleNodeMemory(): {
   // With no effective limit libuv already returns system availability, including reclaimable pages.
   if (process.platform === 'linux' && limit > 0 && limit <= physical) {
     try {
-      available += inactiveFileBytes();
+      available += reclaimableHeadroom(limit, native);
     } catch {
       // A missing or inaccessible controller leaves the native estimate intact.
     }
