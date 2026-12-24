@@ -870,7 +870,7 @@ function DiskConfiguration({
         <CardTitle>
           <h2>{t('storage.configuration')}</h2>
         </CardTitle>
-        <CardAction className='self-center'>
+        <CardAction className='row-span-1 self-center'>
           <CollapsibleTrigger
             render={
               <Button variant='ghost' size='sm' className='group/how-to' />
@@ -1051,7 +1051,7 @@ function CheckPanel({
             <CardTitle>
               <h2>{t('storage.check.title')}</h2>
             </CardTitle>
-            <CardAction className='self-center text-xs text-muted-foreground'>
+            <CardAction className='row-span-1 self-center text-xs text-muted-foreground'>
               {checkedAgo(result, t, locale)}
               {timed?.checkedAt === result.checkedAt &&
                 ` · ${formatDuration(timed.ms, locale)}`}
