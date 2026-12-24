@@ -1,5 +1,11 @@
 # @nocobase/create-app
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 1ec4af4: Create Enterprise tenant applications with `--template tenant` or include portal support with `--template tenant+multi-portal`.
+
 ## 3.0.0-beta.2
 
 ### Patch Changes

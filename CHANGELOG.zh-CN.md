@@ -2,6 +2,18 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 新特性
+
+- **[创建应用]** 使用 `--template tenant` 创建企业版租户应用，或使用 `--template tenant+multi-portal` 同时启用多门户。 ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 修复
+
+- **[界面]**
+  - 优化独立侧栏顶部返回标题的字号与边距，避免 Personal settings 等标题截断，并支持跨审批、系统设置与个人设置等独立侧栏逐层返回，页面刷新后仍保留返回来源。 ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - 修复编辑模型价格、添加运行时等部分弹框底部操作按钮比其他弹框偏矮的问题。 ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
 ## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
 
 ### 🎉 新特性

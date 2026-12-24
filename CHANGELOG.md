@@ -2,6 +2,18 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 New Features
+
+- **[Create app]** Create an Enterprise tenant app with `--template tenant` or include multiple portals with `--template tenant+multi-portal`. ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 Bug Fixes
+
+- **[Interface]**
+  - Refine the sidebar back header spacing so titles such as Personal settings fit without truncation, and step back across alternate sidebars in order while keeping the return target across page reloads. ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - Fixed the action buttons at the bottom of some dialogs, such as editing a model price and adding a runtime, being shorter than in other dialogs. ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
 ## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
 
 ### 🎉 New Features

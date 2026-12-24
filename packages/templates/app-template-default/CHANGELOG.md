@@ -1,5 +1,19 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.15
+
+### Patch Changes
+
+- ae210cd: Size dialog footer actions the same when they are grouped in a layout element
+
+  The shared footer rule matched only direct children, so buttons grouped in a `div` beside a hint kept the ordinary button height. Actions of the default and large sizes inside such a group now get the footer height too, while small and icon buttons keep theirs, and a long hint wraps before the action labels do. The model price dialog and the steps for adding a runner now use the standard footer. An existing application owns its copy of `client/styles.css` and receives the rule when it upgrades its template.
+
+- 4030cd7: Refine the sidebar back header spacing and font size so titles such as Personal settings fit without truncation, and track an area-level return stack across alternate sidebars while preserving the return target across page reloads. The application development Skill describes the new Back behavior.
+- Updated dependencies [ae210cd]
+  - @nocobase/app-plugin-agents@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/app-plugin-department@3.0.0-beta.3
+
 ## 3.0.0-beta.14
 
 ### Patch Changes
