@@ -9,6 +9,8 @@ const centerViVN: LocaleResource<typeof center> = {
     markRead: 'Đánh dấu đã đọc',
     markUnread: 'Đánh dấu chưa đọc',
     round: 'Lần gửi {{seq}}',
+    unreadHint:
+      'Bản sao này chưa đọc. Mở ra không đánh dấu đã đọc; hãy dùng nút phía trên khi xem xong.',
   },
   tabs: {
     pending: 'Chờ tôi xử lý',
@@ -29,6 +31,8 @@ const centerViVN: LocaleResource<typeof center> = {
     searchApprovals: 'Lọc phê duyệt',
     selectedApproval: 'Phê duyệt đã chọn',
     clear: 'Xóa bộ lọc',
+    searchIn: 'Tìm trong {{name}}',
+    clearSearch: 'Xóa tìm kiếm',
   },
   emptyHint: {
     pending: 'Yêu cầu phê duyệt sẽ xuất hiện ở đây khi cần bạn xử lý.',
@@ -43,9 +47,48 @@ const centerViVN: LocaleResource<typeof center> = {
     inProgress: 'Đang xử lý',
     finished: 'Đã kết thúc',
     draft: 'Bản nháp',
+    all: 'Tất cả',
+    overdue: 'Quá hạn',
+    returned: 'Bị trả lại',
+  },
+  count: {
+    withAlert: '{{alert}} cần chú ý, {{count}} đang hoạt động',
+    active: '{{count}} đang hoạt động',
+  },
+  resultTabs: {
+    approved: 'Đã duyệt',
+    rejected: 'Đã từ chối',
+    returned: 'Đã trả lại',
+  },
+  batch: {
+    enter: 'Hàng loạt',
+    exit: 'Thoát hàng loạt',
+    selectAll: 'Chọn tất cả mục hợp lệ ({{count}})',
+    selected: 'Đã chọn {{count}}',
+    clear: 'Xóa chọn',
+    approve: 'Duyệt ({{count}})',
+    return: 'Trả lại ({{count}})',
+    reject: 'Từ chối ({{count}})',
+    confirm: {
+      approve: 'Duyệt các phê duyệt đã chọn ({{count}})?',
+      return: 'Trả lại các phê duyệt đã chọn ({{count}})?',
+      reject: 'Từ chối các phê duyệt đã chọn ({{count}})?',
+    },
+    hint: {
+      approve: 'Mỗi phê duyệt chuyển sang bước tiếp theo.',
+      return: 'Mỗi phê duyệt quay lại người nộp để sửa.',
+      reject: 'Từ chối sẽ kết thúc phê duyệt. Để yêu cầu sửa, hãy trả lại.',
+    },
+    skipped: 'Bỏ qua vì bước không cho phép: {{count}}.',
+    opinion: 'Ý kiến chung',
+    opinionRequired: 'Bắt buộc; được thêm vào từng phê duyệt',
+    opinionOptional: 'Không bắt buộc; được thêm vào từng phê duyệt',
+    progress: '{{done}} / {{count}}',
+    done: '{{action}}: đã xong {{count}}',
+    needsDocument:
+      'Mở phê duyệt này để xử lý: bước cần nhập liệu hoặc có lựa chọn khác.',
   },
   list: {
-    toRevise: 'Cần chỉnh sửa',
     view: 'Xem',
     unread: 'Chưa đọc',
     loadMore: 'Tải thêm',
@@ -61,6 +104,15 @@ const centerViVN: LocaleResource<typeof center> = {
     applicant: 'Người đề nghị',
     number: 'Số',
     submitted: 'Đã gửi',
+    field: '{{label}}: {{value}}',
+    actingFor: 'thay {{name}}',
+    label: 'Danh sách phê duyệt',
+    total: 'Tổng: {{count}}',
+    loadMoreCount: 'Tải thêm (còn {{count}})',
+    switch: 'Chuyển phê duyệt',
+    shownOf: 'Hiển thị {{shown}} / {{total}}',
+    shown: 'Hiển thị {{shown}}',
+    showAll: 'Hiển thị tất cả',
   },
   start: {
     action: 'Khởi tạo phê duyệt',
@@ -70,6 +122,9 @@ const centerViVN: LocaleResource<typeof center> = {
     emptyAdmin: 'Hãy tạo trong phần quản lý phê duyệt.',
     toAdmin: 'Đến phần quản lý phê duyệt',
     uncategorized: 'Khác',
+    hint: 'Phê duyệt bạn có thể tạo: {{count}}. Chọn một mục để điền biểu mẫu.',
+    categories: 'Danh mục',
+    back: 'Quay lại chọn phê duyệt',
   },
   form: {
     reviewCurrent:
@@ -109,6 +164,8 @@ const centerViVN: LocaleResource<typeof center> = {
     noFields: 'Không có gì cần điền ở đây.',
     dropped:
       'Quy trình phê duyệt đã thay đổi. Các trường sau sẽ không được gửi: {{fields}}',
+    title: 'Điền biểu mẫu',
+    hint: 'Sau khi gửi, phê duyệt xuất hiện trong mục bạn đã tạo và chuyển đến bước đầu tiên.',
   },
   leave: {
     title: 'Rời khỏi trang này?',
@@ -265,6 +322,14 @@ const centerViVN: LocaleResource<typeof center> = {
     send: 'Gửi',
     more: 'Thêm',
     nextItem: 'Mục tiếp theo',
+    none: 'Chọn một phê duyệt để xem tại đây',
+    backToList: 'Quay lại danh sách',
+    print: 'In',
+    sides: {
+      progress: 'Tiến độ',
+      activity: 'Hoạt động',
+      info: 'Chi tiết',
+    },
   },
   withdraw: {
     never: 'Không thể rút lại yêu cầu phê duyệt này',
@@ -280,6 +345,7 @@ const centerViVN: LocaleResource<typeof center> = {
     record: 'Bản ghi nghiệp vụ',
     submitted: 'Đã gửi',
     ended: 'Đã kết thúc',
+    status: 'Trạng thái',
   },
   done: 'Đã thực hiện: {{action}}',
   op: {

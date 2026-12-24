@@ -23,6 +23,7 @@ import {
   useApprovalTodoBadge,
   useCcUnreadBadge,
   usePendingBadge,
+  useReturnedBadge,
 } from './hooks/use-task-counts.js';
 
 const view = (business: 'approvalFlows.flows' | 'approvalFlows.documents') =>
@@ -45,9 +46,10 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
       order: 100,
       badge: useApprovalTodoBadge,
     },
-    // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
-    // which shows only to people its `authz` admits.
+    // The center's own sidebar: Back, "Start an approval", the lists with the approvals each holds, and approval
+    // management in the footer, which shows only to people its `authz` admits.
     sidebar: {
+      contentLoader: () => import('./components/center-sidebar.js'),
       primaryAction: { routeId: 'approvals-new' },
       footerItems: [
         { routeId: 'approvals-admin', title: 'nav.administration' },
@@ -77,7 +79,12 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
           {
             name: 'approvals-mine',
             path: 'mine',
-            navigation: { title: 'center.tabs.mine', icon: Send, order: 20 },
+            navigation: {
+              title: 'center.tabs.mine',
+              icon: Send,
+              order: 20,
+              badge: useReturnedBadge,
+            },
             componentLoader: tasks,
           },
           {

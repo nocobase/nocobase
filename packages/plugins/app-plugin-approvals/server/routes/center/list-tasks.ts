@@ -54,6 +54,7 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
           ...(query.read !== undefined ? { read: query.read } : {}),
           ...(query.overdue ? { overdue: true } : {}),
           ...(query.result ? { result: query.result } : {}),
+          ...(query.status ? { status: query.status } : {}),
           ...(query.page ? { page: query.page } : {}),
         });
         return c.json(page);

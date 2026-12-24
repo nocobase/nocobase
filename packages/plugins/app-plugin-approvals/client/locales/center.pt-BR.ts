@@ -10,6 +10,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     markRead: 'Marcar como lida',
     markUnread: 'Marcar como não lida',
     round: 'Envio {{seq}}',
+    unreadHint:
+      'Esta cópia não foi lida. Abri-la não a marca como lida; use o botão acima ao terminar.',
   },
   tabs: {
     pending: 'Pendentes comigo',
@@ -30,6 +32,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     searchApprovals: 'Filtrar aprovações',
     selectedApproval: 'Aprovação selecionada',
     clear: 'Limpar filtros',
+    searchIn: 'Pesquisar em {{name}}',
+    clearSearch: 'Limpar pesquisa',
   },
   emptyHint: {
     pending: 'As solicitações aparecem aqui quando chegam até você.',
@@ -44,9 +48,49 @@ const centerPtBR: LocaleResource<typeof center> = {
     inProgress: 'Em andamento',
     finished: 'Finalizadas',
     draft: 'Rascunhos',
+    all: 'Todas',
+    overdue: 'Atrasadas',
+    returned: 'Devolvidas',
+  },
+  count: {
+    withAlert: '{{alert}} requerem atenção, {{count}} ativas',
+    active: '{{count}} ativas',
+  },
+  resultTabs: {
+    approved: 'Aprovadas',
+    rejected: 'Rejeitadas',
+    returned: 'Devolvidas',
+  },
+  batch: {
+    enter: 'Em lote',
+    exit: 'Sair do lote',
+    selectAll: 'Selecionar as elegíveis ({{count}})',
+    selected: '{{count}} selecionadas',
+    clear: 'Limpar',
+    approve: 'Aprovar ({{count}})',
+    return: 'Devolver ({{count}})',
+    reject: 'Rejeitar ({{count}})',
+    confirm: {
+      approve: 'Aprovar as aprovações selecionadas ({{count}})?',
+      return: 'Devolver as aprovações selecionadas ({{count}})?',
+      reject: 'Rejeitar as aprovações selecionadas ({{count}})?',
+    },
+    hint: {
+      approve: 'Cada aprovação segue para a próxima etapa.',
+      return: 'Cada aprovação volta ao solicitante para correção.',
+      reject:
+        'Rejeitar encerra cada aprovação. Para pedir alterações, devolva-a.',
+    },
+    skipped: 'Ignoradas porque a etapa não permite: {{count}}.',
+    opinion: 'Comentário para todas',
+    opinionRequired: 'Obrigatório; adicionado a cada aprovação',
+    opinionOptional: 'Opcional; adicionado a cada aprovação',
+    progress: '{{done}} de {{count}}',
+    done: '{{action}}: {{count}} concluídas',
+    needsDocument:
+      'Abra esta aprovação para tratá-la: a etapa pede dados ou oferece outras opções.',
   },
   list: {
-    toRevise: 'Para ajustar',
     view: 'Ver',
     unread: 'Não lida',
     loadMore: 'Carregar mais',
@@ -62,6 +106,15 @@ const centerPtBR: LocaleResource<typeof center> = {
     applicant: 'Solicitante',
     number: 'Número',
     submitted: 'Enviada em',
+    field: '{{label}}: {{value}}',
+    actingFor: 'por {{name}}',
+    label: 'Lista de aprovações',
+    total: 'Total: {{count}}',
+    loadMoreCount: 'Carregar mais (restam {{count}})',
+    switch: 'Alternar aprovação',
+    shownOf: 'Exibindo {{shown}} de {{total}}',
+    shown: 'Exibindo {{shown}}',
+    showAll: 'Mostrar todas',
   },
   start: {
     action: 'Iniciar uma aprovação',
@@ -71,6 +124,9 @@ const centerPtBR: LocaleResource<typeof center> = {
     emptyAdmin: 'Crie uma na administração de aprovações.',
     toAdmin: 'Ir para a administração de aprovações',
     uncategorized: 'Outros',
+    hint: 'Aprovações que você pode iniciar: {{count}}. Escolha uma para preencher o formulário.',
+    categories: 'Categorias',
+    back: 'Voltar à escolha da aprovação',
   },
   form: {
     reviewCurrent:
@@ -110,6 +166,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     invalid: 'Este valor não é válido',
     noFields: 'Não há nada para preencher aqui.',
     dropped: 'A aprovação mudou. Estes campos não serão enviados: {{fields}}',
+    title: 'Preencher o formulário',
+    hint: 'Após o envio, ela aparece entre as que você iniciou e segue para a primeira etapa.',
   },
   leave: {
     title: 'Sair desta página?',
@@ -271,6 +329,14 @@ const centerPtBR: LocaleResource<typeof center> = {
     send: 'Enviar',
     more: 'Mais',
     nextItem: 'Próximo item',
+    none: 'Selecione uma aprovação para vê-la aqui',
+    backToList: 'Voltar à lista',
+    print: 'Imprimir',
+    sides: {
+      progress: 'Progresso',
+      activity: 'Atividade',
+      info: 'Detalhes',
+    },
   },
   withdraw: {
     never: 'Esta solicitação não pode ser retirada',
@@ -288,6 +354,7 @@ const centerPtBR: LocaleResource<typeof center> = {
     record: 'Registro de negócio',
     submitted: 'Enviada em',
     ended: 'Finalizada em',
+    status: 'Status',
   },
   done: 'Ação concluída: {{action}}',
   op: {

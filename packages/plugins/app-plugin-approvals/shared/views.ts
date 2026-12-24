@@ -105,6 +105,7 @@ export interface ApprovalStartForm {
   readonly versionNo: number;
   readonly name: string;
   readonly icon: string;
+  readonly category: string;
   readonly description?: string | undefined;
   readonly fields: readonly ApprovalFieldView[];
   readonly draftAllowed: boolean;
@@ -387,6 +388,8 @@ export interface TaskListQuery {
   readonly overdue?: boolean;
   /** `box=done` only: the tasks decided one way. */
   readonly result?: TaskResult;
+  /** An extension's box only: the tab it declared. */
+  readonly status?: string;
   readonly pageSize: number;
   readonly pageToken?: string;
   /** Pages the center's own boxes by number instead of `pageToken`, with the total. */

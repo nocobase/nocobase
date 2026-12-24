@@ -10,9 +10,22 @@ import { createContext, useContext } from 'react';
 import type { ComponentType, ReactElement } from 'react';
 import type { ApprovalFlowListItem } from '../../shared/management-views.js';
 
-/** @deprecated See `ApprovalClientSlots.centerNavItems`. */
+/** A tab over the list of an extension's source. */
+export interface CenterBoxTab {
+  /** Sent to the source's `TaskBoxProvider.page` as `status`, except `all`. */
+  readonly value: string;
+  /** In the source's `namespace`. */
+  readonly labelKey: string;
+  /** Draws the number in red. */
+  readonly alert?: boolean;
+  /** Which of the source's totals (`TaskBoxProvider.groups`) the tab carries; `rest` is what needs nobody first. */
+  readonly count?: 'count' | 'alert' | 'rest';
+}
+
+/** An entry an extension adds to the approval center's sidebar. */
 export interface CenterNavItemExtension {
-  readonly key: import('../paths.js').CenterBox;
+  /** A source's key is its `TaskBoxProvider.box`, whose `groups` give its approvals and numbers. */
+  readonly key: string;
   readonly path: string;
   readonly labelKey: string;
   /**
@@ -22,9 +35,14 @@ export interface CenterNavItemExtension {
   readonly namespace?: string;
   readonly order?: number;
   readonly icon?: import('lucide-react').LucideIcon;
+  /** The entry's number while its source reports no `groups`. */
   readonly badge?: (
     counts: Readonly<Record<string, number | undefined>>,
   ) => number | undefined;
+  /** `footer` puts a plain link, such as delegation rules, at the bottom; a source stands with the lists. */
+  readonly placement?: 'box' | 'footer';
+  /** The tabs over the source's list, "All" (`all`) first. */
+  readonly tabs?: readonly CenterBoxTab[];
 }
 
 export interface AdminSectionExtension {
@@ -217,9 +235,11 @@ export interface AdminQueue {
   readonly render: ComponentType<AdminQueueProps>;
 }
 
-/** What a task card shows besides its title, from one extension. */
+/** What a task's row shows besides its title, from one extension. */
 export interface TaskSummary {
   badges: ReactNode[];
+  /** Whom the viewer handles the task for, beside its number. */
+  actingFor?: string;
   closed?: boolean;
   open?: { op: string; taskId: string };
 }
@@ -300,9 +320,8 @@ export interface ApprovalClientSlots {
     assets: import('../../shared/views.js').ApprovalPageAssets,
   ) => void)[];
   /**
-   * @deprecated The approval center's boxes are routes in its own sidebar (`route.sidebar` on `/approvals`): add a page
-   * under `@nocobase/app-plugin-approvals:approvals` and embed `ApprovalTaskBoxView` instead. Still read by the lists'
-   * links in a shell without that sidebar and by the document page's breadcrumb until extensions have moved.
+   * Entries of the approval center's sidebar. A source also needs its page: a route under
+   * `@nocobase/app-plugin-approvals:approvals` that renders `ApprovalTaskBoxView`.
    */
   readonly centerNavItems: readonly CenterNavItemExtension[];
   readonly adminSections: readonly AdminSectionExtension[];
@@ -312,6 +331,8 @@ export interface ApprovalClientSlots {
   readonly documentDetailActions: readonly ComponentType<DocumentDetailActionProps>[];
   /** Controls in the document page's header, before the more-actions menu, shown once the document is submitted. */
   readonly documentHeaderActions: readonly ComponentType<DocumentDetailActionProps>[];
+  /** Replaces the document page's Print button and what it prints; the last extension's applies. */
+  readonly documentPrint?: ComponentType<DocumentDetailActionProps>;
   /** A step's form; one step shows one, so the last extension's applies. */
   readonly stepRenderer?: ComponentType<StepRendererProps>;
   readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];

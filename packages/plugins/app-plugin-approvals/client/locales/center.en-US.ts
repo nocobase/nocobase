@@ -6,6 +6,8 @@ const messages = {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
     round: 'Submission {{seq}}',
+    unreadHint:
+      'This copy is unread. Opening it does not mark it as read; use “Mark as read” when you are done.',
   },
   tabs: {
     pending: 'Waiting for me',
@@ -26,6 +28,8 @@ const messages = {
     searchApprovals: 'Filter approvals',
     selectedApproval: 'Selected approval',
     clear: 'Clear filters',
+    searchIn: 'Search in {{name}}',
+    clearSearch: 'Clear search',
   },
   emptyHint: {
     pending: 'Approvals appear here when they reach you.',
@@ -40,9 +44,49 @@ const messages = {
     inProgress: 'In progress',
     finished: 'Finished',
     draft: 'Drafts',
+    all: 'All',
+    overdue: 'Overdue',
+    returned: 'Returned',
+  },
+  count: {
+    withAlert: '{{alert}} need attention, {{count}} active',
+    active: '{{count}} active',
+  },
+  resultTabs: {
+    approved: 'Approved',
+    rejected: 'Rejected',
+    returned: 'Returned',
+  },
+  batch: {
+    enter: 'Batch',
+    exit: 'Exit batch',
+    selectAll: 'Select all eligible ({{count}})',
+    selected: '{{count}} selected',
+    clear: 'Clear',
+    approve: 'Approve ({{count}})',
+    return: 'Return ({{count}})',
+    reject: 'Reject ({{count}})',
+    confirm: {
+      approve: 'Approve the selected approvals ({{count}})?',
+      return: 'Return the selected approvals ({{count}})?',
+      reject: 'Reject the selected approvals ({{count}})?',
+    },
+    hint: {
+      approve: 'Each approval moves to its next step.',
+      return: 'Each approval goes back to its applicant to be revised.',
+      reject:
+        'Rejecting ends each approval. To request changes, return them instead.',
+    },
+    skipped: 'Skipped because their step does not allow this: {{count}}.',
+    opinion: 'Comment for all',
+    opinionRequired: 'Required; added to every selected approval',
+    opinionOptional: 'Optional; added to every selected approval',
+    progress: '{{done}} of {{count}}',
+    done: '{{action}}: {{count}} done',
+    needsDocument:
+      'Open this approval to handle it: its step asks for input or offers other choices.',
   },
   list: {
-    toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -58,6 +102,15 @@ const messages = {
     applicant: 'Applicant',
     number: 'Number',
     submitted: 'Submitted',
+    field: '{{label}}: {{value}}',
+    actingFor: 'for {{name}}',
+    label: 'Approval list',
+    total: 'Total: {{count}}',
+    loadMoreCount: 'Load more ({{count}} left)',
+    switch: 'Switch approval',
+    shownOf: 'Showing {{shown}} of {{total}}',
+    shown: 'Showing {{shown}}',
+    showAll: 'Show all',
   },
   start: {
     action: 'Start an approval',
@@ -67,6 +120,9 @@ const messages = {
     emptyAdmin: 'Create one in approval management.',
     toAdmin: 'Go to approval management',
     uncategorized: 'Other',
+    hint: 'Approvals you can start: {{count}}. Choose one to fill in its form.',
+    categories: 'Categories',
+    back: 'Back to approvals you can start',
   },
   form: {
     reviewCurrent:
@@ -102,6 +158,8 @@ const messages = {
     noFields: 'There is nothing to fill in here.',
     dropped:
       'The approval has changed, so these will not be submitted: {{fields}}',
+    title: 'Fill in the form',
+    hint: 'Once submitted, it appears in “Started by me” and goes to the first step.',
   },
   leave: {
     title: 'Leave this page?',
@@ -259,6 +317,14 @@ const messages = {
     send: 'Send',
     more: 'More',
     nextItem: 'Next item',
+    none: 'Select an approval to see it here',
+    backToList: 'Back to list',
+    print: 'Print',
+    sides: {
+      progress: 'Progress',
+      activity: 'Activity',
+      info: 'Details',
+    },
   },
   withdraw: {
     never: 'This approval cannot be withdrawn',
@@ -275,6 +341,7 @@ const messages = {
     record: 'Business record',
     submitted: 'Submitted',
     ended: 'Ended',
+    status: 'Status',
   },
   done: '{{action}}: done',
   op: {

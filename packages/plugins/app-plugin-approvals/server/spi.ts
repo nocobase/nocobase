@@ -169,7 +169,13 @@ export interface TaskBoxProvider {
   page(
     ctx: TaskQueryContext,
     viewer: { id: string; canManage?: boolean },
-    query: { cursor?: string; pageSize: number; approvalKey?: string },
+    query: {
+      cursor?: string;
+      pageSize: number;
+      approvalKey?: string;
+      /** The tab the viewer chose (`CenterBoxTab.value`); absent on "All". */
+      status?: string;
+    },
   ): Promise<{ taskIds: string[]; nextCursor?: string }>;
   badges?(
     ctx: TaskQueryContext,

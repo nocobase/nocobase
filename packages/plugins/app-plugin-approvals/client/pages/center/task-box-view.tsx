@@ -1,134 +1,287 @@
 /**
- * One box of tasks (waiting, handled, copied, or an extension's box such as delegated tasks) with its toolbar: the
- * read tabs of copies, the approval filter and the search by title or number, over a list loaded by cursor as it
- * scrolls. It renders no page title or breadcrumb, so the approval center's lists and an extension's page embed it
- * alike. It changes only its own query parameters (`approval`, and `status` on copies) and keeps the host page's.
- * "Clear filters" clears the approval and the search at once; coming back from a document restores the search, the
- * loaded pages and the scroll position.
+ * One source of the approval center (waiting, started, handled, copied, or an extension's, such as delegated tasks):
+ * its list on the left and the selected document on the right. Below 1024px one of the two shows at a time. The
+ * approval (`approval`), the tab (`status`) and the selected document (`item`, with `task` where one document can stand
+ * in the list twice) live in the address; the search and the page do not. It draws no page title or breadcrumb, and it
+ * changes only those parameters, so an extension's page embeds it as the center does.
  */
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useTranslation } from '@nocobase/i18n/client';
 import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { FileText, ListChecks, Search } from 'lucide-react';
+import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
-  type ReactNode,
 } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
-import { CopyStatus } from './copy-status.js';
-import type { ApprovalClientSlots } from '../../extensions/slots.js';
-import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
 import { Input } from '#components/ui/input';
+import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useApprovalSlots } from '#extensions/slots';
-import { FunnelX, Search } from 'lucide-react';
 import {
-  TaskList,
-  TaskListEmpty,
-  TaskListSkeleton,
-  TaskStatusTabs,
-  type TaskCenterStatusTab,
+  TaskPagination,
+  useTaskTime,
 } from '#extensions/nocobase-task-center-ui/index';
 import { useApprovalApi } from '#hooks/use-approval-api';
+import { useIsWide } from '#hooks/use-mobile';
 import { useTaskCounts } from '#hooks/use-task-counts';
-import { approvalIcon } from '#lib/approval-icons';
 import { errorMessage } from '#lib/errors';
-import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
+import { useApprovalFlowsTranslation } from '#lib/i18n';
 import type {
-  ApprovalTaskGroups,
+  ApprovalDocumentSummary,
   ApprovalTaskListItem,
 } from '../../../shared/views.js';
-import { CENTER_BOXES, type CenterBox } from '../../paths.js';
-import { documentCard } from './document-card.js';
-import { DocumentSummary } from './document-summary.js';
-import { ApprovalFlowFilter, type ApprovalFlowOption } from './flow-filter.js';
-import {
-  TASKS_QUERY_KEY,
-  useCopyFocus,
-  type DocumentLinkState,
-} from './shared.js';
+import { BatchBar, BatchToolbar } from './batch.js';
+import { boxTabOf, boxTabs, groupsOf, totalsOf, type BoxTab } from './boxes.js';
+import { CenterRow } from './center-row.js';
+import { documentRow, taskRow, type CenterRowData } from './row-data.js';
+import { DocumentDetail } from './document-content.js';
+import { MINE_QUERY_KEY, TASKS_QUERY_KEY, useCopyFocus } from './shared.js';
 import {
   PAGE_SIZE,
-  documentStatus,
-  saveListReturn,
-  useCardLinks,
-  useListReturn,
-  useListReturnKey,
-  useRefreshOnCounts,
   useListSearch,
-  useRestoreScroll,
+  useRefreshOnCounts,
   useTaskGroups,
-  type ListCard,
   type ListSearchState,
 } from './task-list-data.js';
 
 export interface ApprovalTaskBoxViewProps {
-  readonly box: Exclude<CenterBox, 'mine'>;
-  /** Where a document opened from a card returns to (`location.state.from`); the current URL by default. */
-  readonly from?: string;
-  /** The menu entry a document opened from a card keeps selected (the document page's `useNavigationSelection`). */
-  readonly selectionRouteId?: string;
-  /** The box's name in the breadcrumb of a document opened from a card; the center names its own boxes. */
-  readonly breadcrumbLabel?: string;
-  /** Shows the approval filter; by default where the approvals under each box (`tasks/groups`) list this box. */
-  readonly showFlowFilter?: boolean;
+  /** One of the center's sources, or an extension's (`TaskBoxProvider.box`). */
+  readonly box: string;
   /** Replaces the empty list's wording, such as an extension's box in its own namespace. */
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
+  /** @deprecated Ignored: a document opens beside the list instead of on a page of its own. */
+  readonly from?: string;
+  /** @deprecated Ignored, as `from`. */
+  readonly selectionRouteId?: string;
+  /** @deprecated Ignored, as `from`. */
+  readonly breadcrumbLabel?: string;
+  /** @deprecated Ignored: the approvals under each source are in the sidebar. */
+  readonly showFlowFilter?: boolean;
 }
 
-/** A box's task list with its filters; see the file's description. */
-export function ApprovalTaskBoxView({
+interface Rows {
+  readonly rows: readonly CenterRowData[];
+  readonly pending: boolean;
+  readonly error: unknown;
+  readonly retry: () => void;
+  readonly refreshing: boolean;
+  /** Lists read by cursor. */
+  readonly more?: { readonly loading: boolean; readonly load: () => void };
+  /** Lists read by page number. */
+  readonly pages?: {
+    readonly page: number;
+    readonly count: number;
+    readonly total: number;
+    readonly go: (page: number) => void;
+  };
+}
+
+/** The rows of a source: "Started by me" and "Handled by me" by page number, the others by cursor. */
+function useRows(
+  box: string,
+  tab: BoxTab,
+  approvalKey: string,
+  q: string,
+): Rows {
+  const { i18n } = useApprovalFlowsTranslation();
+  const api = useApprovalApi();
+  const { taskSummaries } = useApprovalSlots();
+  // Another search starts at its first page.
+  const [paging, setPaging] = useState({ q, page: 1 });
+  const page = paging.q === q ? paging.page : 1;
+  const setPage = (next: number): void => setPaging({ q, page: next });
+  const language = i18n.language;
+  const numbered = box === 'mine' || box === 'done';
+  const common = {
+    locale: language,
+    pageSize: PAGE_SIZE,
+    ...(q ? { q } : {}),
+    ...(approvalKey ? { approvalKey } : {}),
+  };
+  const { documents, ...filter } = tab.filter ?? {};
+  const taskQuery = {
+    ...common,
+    box,
+    ...filter,
+    ...(!tab.filter && tab.value !== 'all' ? { status: tab.value } : {}),
+  };
+  const key = [language, box, q, approvalKey, tab.value];
+  const cursor = useInfiniteQuery({
+    queryKey: [...TASKS_QUERY_KEY, ...key],
+    enabled: !numbered,
+    refetchOnWindowFocus: box === 'cc',
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.tasks({
+        ...taskQuery,
+        ...(pageParam ? { pageToken: pageParam } : {}),
+      }),
+    getNextPageParam: (last) => last.meta.nextPageToken,
+  });
+  const pages = useQuery({
+    queryKey: [
+      ...(box === 'mine' ? MINE_QUERY_KEY : TASKS_QUERY_KEY),
+      ...key,
+      page,
+    ],
+    enabled: numbered,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{
+      rows: readonly CenterRowData[];
+      total: number;
+    }> => {
+      if (box === 'mine') {
+        const result = await api.documents({
+          ...common,
+          mine: true,
+          page,
+          ...(documents ? { status: documents } : {}),
+          // A draft a plugin sent for submission waits for the viewer like a returned document.
+          ...(documents === 'returned' ? { includePluginDrafts: true } : {}),
+        });
+        return {
+          rows: result.data.map((document: ApprovalDocumentSummary) =>
+            documentRow(document),
+          ),
+          total: result.meta.total,
+        };
+      }
+      const result = await api.tasks({ ...taskQuery, page });
+      return {
+        rows: result.data.map((item: ApprovalTaskListItem) =>
+          taskRow(item, box, taskSummaries),
+        ),
+        total: result.meta.total ?? result.data.length,
+      };
+    },
+  });
+  if (numbered) {
+    const total = pages.data?.total ?? 0;
+    const count = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    // Handling the last item of the last page leaves that page behind.
+    if (pages.isSuccess && !pages.isPlaceholderData && page > count)
+      setPage(count);
+    return {
+      rows: pages.data?.rows ?? [],
+      pending: pages.isPending,
+      error: pages.data ? null : pages.error,
+      retry: () => void pages.refetch(),
+      refreshing: pages.isPlaceholderData,
+      pages: { page, count, total, go: setPage },
+    };
+  }
+  return {
+    rows: (cursor.data?.pages ?? []).flatMap((part) =>
+      part.data.map((item) => taskRow(item, box, taskSummaries)),
+    ),
+    pending: cursor.isPending,
+    error: cursor.data ? null : cursor.error,
+    retry: () => void cursor.refetch(),
+    refreshing: false,
+    ...(cursor.hasNextPage
+      ? {
+          more: {
+            loading: cursor.isFetchingNextPage,
+            load: () => void cursor.fetchNextPage(),
+          },
+        }
+      : {}),
+  };
+}
+
+const DAY = 86_400_000;
+type DayGroup = 'today' | 'yesterday' | 'earlier';
+
+function dayOf(time: string | null, now: Date): DayGroup {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const at = time ? new Date(time).getTime() : 0;
+  if (at >= start.getTime()) return 'today';
+  return at >= start.getTime() - DAY ? 'yesterday' : 'earlier';
+}
+
+/** Rows under the day headings, or in one run without them (`all`). */
+function byDay(
+  rows: readonly CenterRowData[],
+  grouped: boolean,
+): ReadonlyMap<DayGroup | 'all', readonly CenterRowData[]> {
+  const days = new Map<DayGroup | 'all', CenterRowData[]>();
+  const now = new Date();
+  for (const row of rows) {
+    const day = grouped ? dayOf(row.time, now) : 'all';
+    days.set(day, [...(days.get(day) ?? []), row]);
+  }
+  return days;
+}
+
+/** A source's list and the document selected in it; see the file's description. */
+export function ApprovalTaskBoxView(
+  props: ApprovalTaskBoxViewProps,
+): ReactElement {
+  const [search] = useSearchParams();
+  // Another source, approval or tab is another list: its search, page, selection and batch mode start over.
+  return (
+    <BoxWorkspace
+      key={[props.box, search.get('approval'), search.get('status')].join('|')}
+      {...props}
+    />
+  );
+}
+
+function BoxWorkspace({
   box,
-  from,
-  selectionRouteId,
-  breadcrumbLabel,
-  showFlowFilter,
   emptyTitle,
   emptyDescription,
 }: ApprovalTaskBoxViewProps): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const location = useLocation();
+  const { t: tGlobal } = useTranslation();
+  const { centerNavItems, preload } = useApprovalSlots();
   const [search, setSearch] = useSearchParams();
+  const wide = useIsWide();
   const counts = useTaskCounts();
   const groups = useTaskGroups();
   useRefreshOnCounts(counts);
   useCopyFocus(box === 'cc');
-  const returnTo = from ?? `${location.pathname}${location.search}`;
-  const left = useListReturn(useListReturnKey(returnTo));
-  // Only the list first shown goes back to where it was left.
-  const [restoreTop, setRestoreTop] = useState(left?.top);
-  // The list's search, sent to the server; typed searches never reach the URL or the history.
-  const listSearch = useListSearch(left?.q);
-  const { q } = listSearch;
-  const boxGroups = (groups as Readonly<Record<string, unknown>> | undefined)?.[
-    box
-  ] as ApprovalTaskGroups['pending'] | undefined;
-  const filterShown =
-    showFlowFilter ??
-    ((CENTER_BOXES as readonly string[]).includes(box) ||
-      boxGroups !== undefined);
-  // Without the filter the box neither reads nor writes `approval`, which the host page may use itself.
-  const approvalKey = filterShown ? (search.get('approval') ?? '') : '';
-  const tabbed = box === 'cc';
-  const status = tabbed ? statusTabOf(search.get('status')) : 'all';
+  const time = useTaskTime();
 
-  // Changes only the named parameters, on the URL as it is now, so the host page's parameters stay.
+  const approvalKey = search.get('approval') ?? '';
+  const extension = centerNavItems.find((item) => item.key === box);
+  const tabs = boxTabs(box, extension?.tabs);
+  const tab = boxTabOf(tabs, box, search.get('status'));
+  const tabLabel = (item: BoxTab): string =>
+    extension?.namespace
+      ? tGlobal(item.labelKey, { ns: extension.namespace })
+      : t(item.labelKey);
+  const totals = totalsOf(groups, box, approvalKey);
+  const listSearch = useListSearch();
+  const list = useRows(box, tab, approvalKey, listSearch.q);
+  const { rows } = list;
+
   const update = (
     next: Readonly<Record<string, string>>,
     replace: boolean,
-  ): void => {
+  ): void =>
     setSearch(
       (current) => {
         const params = new URLSearchParams(current);
@@ -139,134 +292,377 @@ export function ApprovalTaskBoxView({
       },
       { replace },
     );
+
+  // On a wide screen the first document shows without being chosen. It is held here rather than read from the list each
+  // time, so a list that refreshes does not replace the document someone is reading or typing in.
+  const [held, setHeld] = useState<CenterRowData>();
+  const chosenId = search.get('item');
+  const chosenTask = search.get('task');
+  const chosen = chosenId
+    ? rows.find(
+        (row) =>
+          row.document.id === chosenId &&
+          (!chosenTask || row.taskId === chosenTask),
+      )
+    : undefined;
+  if (wide && !chosenId && !held && rows[0]) setHeld(rows[0]);
+  const automatic = wide && !chosenId ? held : undefined;
+  const selectedKey =
+    chosen?.key ??
+    rows.find((row) => row.key === automatic?.key)?.key ??
+    undefined;
+  const documentId = chosenId ?? automatic?.document.id;
+  const taskId = chosenTask ?? automatic?.taskId;
+  const showsDetail = Boolean(chosenId);
+  const [operation, setOperation] = useState<CenterRowData['open']>();
+
+  const select = (row: CenterRowData, open?: CenterRowData['open']): void => {
+    setOperation(open);
+    // Moving along the list is not a step back through it; on a phone the document is a page of its own.
+    update({ item: row.document.id, task: row.taskId ?? '' }, wide);
+  };
+  const close = (): void => {
+    setHeld(undefined);
+    setOperation(undefined);
+    update({ item: '', task: '' }, true);
+  };
+  const index = rows.findIndex((row) => row.key === selectedKey);
+  /** After a decision: the next document on a wide screen, the list on a narrow one. */
+  const handled = (): void => {
+    const next = rows[index + 1] ?? rows[index - 1];
+    if (wide && index >= 0 && next && next.document.id !== documentId)
+      select(next);
+    else close();
   };
 
-  // The approval and the search together, in one step; the status tab of copies stays.
-  const clearFilters = (): void => {
-    listSearch.clear();
-    if (approvalKey) update({ approval: '' }, false);
+  const [batching, setBatching] = useState(false);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const eligible = rows.filter((row) => row.batch);
+  const checkedRows = eligible.filter((row) => checked.has(row.key));
+  const toggle = (key: string): void =>
+    setChecked((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const batchDone = (keys: readonly string[]): void => {
+    setChecked((previous) => {
+      const next = new Set(previous);
+      for (const key of keys) next.delete(key);
+      return next;
+    });
+    if (selectedKey && keys.includes(selectedKey)) close();
   };
 
-  const options: ApprovalFlowOption[] = (boxGroups ?? []).map((group) => ({
-    key: group.approvalKey,
-    label: group.name,
-    count: group.count,
-  }));
-  const unreadCount = approvalKey
-    ? groups?.cc.find((group) => group.approvalKey === approvalKey)?.count
-    : counts?.ccUnread;
-  const link: DocumentLinkState = {
-    from: returnTo,
-    box,
-    ...(selectionRouteId ? { routeId: selectionRouteId } : {}),
-    ...(breadcrumbLabel ? { boxLabel: breadcrumbLabel } : {}),
-  };
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // J and K move along the list while nothing is being typed and no dialog or menu is open.
+  const move = useRef<(step: number) => void>(() => undefined);
+  useLayoutEffect(() => {
+    move.current = (step) => {
+      const row = rows[index < 0 ? 0 : index + step];
+      if (!row) return;
+      select(row);
+      listRef.current
+        ?.querySelector(`[data-row="${CSS.escape(row.key)}"]`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+    };
+  });
+  useEffect(() => {
+    if (!wide) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      const step = { j: 1, k: -1 }[event.key.toLowerCase()];
+      if (
+        !step ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.isComposing
+      )
+        return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest?.(
+          'input,textarea,select,[contenteditable=""],[contenteditable="true"],[role=dialog],[role=menu],[role=listbox]',
+        ) ||
+        document.querySelector('[role=dialog],[role=alertdialog]')
+      )
+        return;
+      event.preventDefault();
+      move.current(step);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [wide]);
+
+  const flowName = groupsOf(groups, box).find(
+    (group) => group.approvalKey === approvalKey,
+  )?.name;
+  // The totals describe the whole tab, so they say how much is left only while nothing is searched for.
+  const total = listSearch.q
+    ? undefined
+    : (list.pages?.total ??
+      (tab.value === 'all'
+        ? box === 'pending'
+          ? totals.count
+          : undefined
+        : tab.count?.(totals)));
+  const days = byDay(rows, box !== 'mine' && box !== 'done');
 
   return (
-    <div className='flex flex-col gap-4'>
-      {tabbed ? (
-        <TaskStatusTabs
-          value={status}
-          onValueChange={(value) =>
-            update({ status: value === 'all' ? '' : value }, true)
-          }
-          labels={{
-            pending: t('center.statusTabs.unread'),
-            closed: t('center.statusTabs.read'),
-          }}
-          {...(unreadCount ? { counts: { pending: unreadCount } } : {})}
-        />
-      ) : null}
-      <ListToolbar
-        search={listSearch}
-        onClear={q && approvalKey ? clearFilters : undefined}
+    <div className='flex h-full min-h-0 w-full flex-1'>
+      <section
+        aria-label={t('center.list.label')}
+        className={cn(
+          'flex min-h-0 w-full flex-col border-r bg-card lg:w-[24rem] lg:shrink-0 xl:w-[26rem]',
+          showsDetail && 'max-lg:hidden',
+        )}
       >
-        {filterShown ? (
-          <ApprovalFlowFilter
-            options={options}
-            loading={groups === undefined}
-            value={approvalKey}
-            attention={box !== 'cc'}
-            // Another approval is a new entry in the history and clears the status tab where the box owns one; in
-            // other boxes `status` belongs to the host page and stays.
+        {tabs.length > 1 ? (
+          <Tabs
+            className='shrink-0 overflow-x-auto border-b px-4'
+            value={tab.value}
             onValueChange={(value) =>
               update(
-                tabbed ? { approval: value, status: '' } : { approval: value },
-                false,
+                {
+                  status: value === 'all' ? '' : String(value),
+                  item: '',
+                  task: '',
+                },
+                true,
               )
             }
+          >
+            <TabsList variant='line' className='h-10 gap-4 p-0'>
+              {tabs.map((item) => {
+                const number = item.count?.(totals) ?? 0;
+                return (
+                  <TabsTrigger
+                    key={item.value}
+                    value={item.value}
+                    className='h-10 flex-none px-0 group-data-horizontal/tabs:after:bottom-0'
+                  >
+                    {tabLabel(item)}
+                    {number > 0 ? (
+                      <span
+                        className={cn(
+                          'text-xs tabular-nums',
+                          item.alert
+                            ? 'text-destructive'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        {number > 99 ? '99+' : number}
+                      </span>
+                    ) : null}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
+        ) : null}
+        <div className='flex shrink-0 items-center gap-2 border-b px-3 py-2.5'>
+          <ListSearch
+            key={listSearch.resetKey}
+            onChange={listSearch.setQ}
+            placeholder={
+              flowName
+                ? t('center.filters.searchIn', { name: flowName })
+                : t('center.filters.search')
+            }
+          />
+          {box === 'pending' ? (
+            <Button
+              variant={batching ? 'secondary' : 'outline'}
+              size='sm'
+              aria-pressed={batching}
+              onClick={() => {
+                setBatching(!batching);
+                setChecked(new Set());
+              }}
+            >
+              <ListChecks aria-hidden />
+              {t(batching ? 'center.batch.exit' : 'center.batch.enter')}
+            </Button>
+          ) : total !== undefined ? (
+            <span className='shrink-0 text-xs text-muted-foreground'>
+              {t('center.list.total', { count: total })}
+            </span>
+          ) : null}
+        </div>
+        {batching ? (
+          <BatchToolbar
+            eligible={eligible.length}
+            selected={checkedRows.length}
+            onSelectAll={() =>
+              setChecked(new Set(eligible.map((row) => row.key)))
+            }
+            onClear={() => setChecked(new Set())}
           />
         ) : null}
-      </ListToolbar>
-      <BoxList
-        key={`${box}|${q}|${approvalKey}|${status}`}
-        box={box}
-        q={q}
-        approvalKey={approvalKey}
-        status={status}
-        link={link}
-        restoreTop={restoreTop}
-        onRestored={() => setRestoreTop(undefined)}
-        onShowAll={() => update({ status: '' }, true)}
-        onClearFilters={clearFilters}
-        emptyTitle={emptyTitle}
-        emptyDescription={emptyDescription}
-      />
+        <div
+          ref={listRef}
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto',
+            list.refreshing && 'opacity-70',
+          )}
+          data-slot='approval-list'
+        >
+          {list.pending ? (
+            <ListSkeleton />
+          ) : list.error ? (
+            <ListError error={list.error} retry={list.retry} />
+          ) : !rows.length ? (
+            <ListEmpty
+              box={box}
+              filtered={Boolean(listSearch.q)}
+              narrowed={tab.value !== 'all' || Boolean(approvalKey)}
+              search={listSearch}
+              title={emptyTitle}
+              description={emptyDescription}
+              onShowAll={() =>
+                update({ status: '', approval: '', item: '', task: '' }, false)
+              }
+            />
+          ) : (
+            [...days].map(([day, items]) => (
+              <Fragment key={day}>
+                {day === 'all' ? null : (
+                  <h2 className='sticky top-0 z-20 flex gap-2 border-b bg-muted px-3.5 py-1.5 text-xs text-muted-foreground'>
+                    {tGlobal(`taskCenterUi.groups.${day}`)}
+                    <span className='tabular-nums'>{items.length}</span>
+                  </h2>
+                )}
+                <ul className='divide-y border-b'>
+                  {items.map((row) => (
+                    <CenterRow
+                      key={row.key}
+                      row={row}
+                      selected={row.key === selectedKey}
+                      time={time}
+                      {...(batching
+                        ? {
+                            batch: {
+                              checked: checked.has(row.key),
+                              onToggle: () => toggle(row.key),
+                            },
+                          }
+                        : {})}
+                      onOpen={() => select(row, row.open)}
+                      onPreload={() => {
+                        if (row.ui) for (const load of preload) load(row.ui);
+                      }}
+                    />
+                  ))}
+                </ul>
+              </Fragment>
+            ))
+          )}
+          {list.more ? (
+            <div className='flex justify-center p-3'>
+              <Button
+                variant='ghost'
+                size='sm'
+                className='text-muted-foreground'
+                disabled={list.more.loading}
+                onClick={list.more.load}
+              >
+                {list.more.loading ? <Spinner /> : null}
+                {total !== undefined && total > rows.length
+                  ? t('center.list.loadMoreCount', {
+                      count: total - rows.length,
+                    })
+                  : t('center.list.loadMore')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        {list.pages && list.pages.count > 1 ? (
+          <div className='shrink-0 border-t px-3 py-2'>
+            <TaskPagination
+              page={list.pages.page}
+              pageCount={list.pages.count}
+              total={list.pages.total}
+              onPageChange={(page) => {
+                list.pages?.go(page);
+                listRef.current?.scrollTo?.({ top: 0 });
+              }}
+            />
+          </div>
+        ) : null}
+        {batching ? (
+          <BatchBar rows={checkedRows} onDone={batchDone} />
+        ) : rows.length ? (
+          <div className='hidden shrink-0 items-center justify-between border-t px-3.5 py-2 text-xs text-muted-foreground lg:flex'>
+            <span className='flex items-center gap-1'>
+              <kbd className='rounded bg-muted px-1.5 font-sans'>J</kbd>
+              <kbd className='rounded bg-muted px-1.5 font-sans'>K</kbd>
+              {t('center.list.switch')}
+            </span>
+            <span>
+              {total !== undefined && !list.pages
+                ? t('center.list.shownOf', {
+                    shown: rows.length,
+                    total: Math.max(total, rows.length),
+                  })
+                : t('center.list.shown', { shown: rows.length })}
+            </span>
+          </div>
+        ) : null}
+      </section>
+      <section
+        aria-label={t('center.detail.title')}
+        className={cn(
+          'min-h-0 min-w-0 flex-1 overflow-y-auto bg-background',
+          !showsDetail && 'max-lg:hidden',
+        )}
+      >
+        {documentId ? (
+          <DocumentDetail
+            key={`${documentId}|${taskId ?? ''}`}
+            id={documentId}
+            source={{ box, ...(taskId ? { taskId } : {}), ...operation }}
+            onBack={close}
+            onHandled={handled}
+          />
+        ) : wide && !list.pending ? (
+          <Empty className='h-full'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <FileText aria-hidden />
+              </EmptyMedia>
+              <EmptyTitle>{t('center.detail.none')}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : null}
+      </section>
     </div>
   );
 }
 
-const statusTabOf = (value: string | null): TaskCenterStatusTab =>
-  value === 'pending' || value === 'closed' ? value : 'all';
-
-/**
- * The toolbar's single row: the filter given as children, then the search by title or number, and "Clear filters"
- * where `onClear` is given (both an approval and a search apply).
- */
-export function ListToolbar({
-  search,
-  onClear,
-  children,
-}: {
-  search: ListSearchState;
-  onClear?: (() => void) | undefined;
-  children?: ReactNode;
-}): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+function ListSkeleton(): ReactElement {
   return (
-    <div className='flex items-center gap-2'>
-      {children}
-      <ListSearch
-        key={search.resetKey}
-        initial={search.q}
-        onChange={search.setQ}
-      />
-      {onClear ? (
-        // A phone keeps the icon, named for screen readers, so the search stays wide enough to read.
-        <Button
-          variant='ghost'
-          className='shrink-0 px-2.5 sm:px-3'
-          aria-label={t('center.filters.clear')}
-          onClick={onClear}
-        >
-          <FunnelX aria-hidden />
-          <span className='hidden sm:inline'>{t('center.filters.clear')}</span>
-        </Button>
-      ) : null}
+    <div aria-busy className='divide-y'>
+      {[0, 1, 2, 3, 4].map((index) => (
+        <div key={index} className='flex flex-col gap-2 px-3.5 py-3'>
+          <Skeleton className='h-4 w-2/3' />
+          <Skeleton className='h-3 w-full' />
+          <Skeleton className='h-3 w-1/2' />
+        </div>
+      ))}
     </div>
   );
 }
 
 /** The list's own search, by title or number: sent once typing settles for 300 ms. */
-export function ListSearch({
-  initial = '',
+function ListSearch({
+  placeholder,
   onChange,
 }: {
-  initial?: string;
+  placeholder: string;
   onChange: (value: string) => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
-  const [text, setText] = useState(initial);
+  const [text, setText] = useState('');
   const changeRef = useRef(onChange);
   useLayoutEffect(() => {
     changeRef.current = onChange;
@@ -283,17 +679,17 @@ export function ListSearch({
       />
       <Input
         type='search'
-        className='pl-8'
+        className='h-8 pl-8'
         value={text}
-        placeholder={t('center.filters.search')}
-        aria-label={t('center.filters.search')}
+        placeholder={placeholder}
+        aria-label={placeholder}
         onChange={(event) => setText(event.target.value)}
       />
     </div>
   );
 }
 
-export function ListError({
+function ListError({
   error,
   retry,
 }: {
@@ -302,7 +698,7 @@ export function ListError({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   return (
-    <Empty className='border'>
+    <Empty>
       <EmptyHeader>
         <EmptyTitle>{t('center.list.failed')}</EmptyTitle>
         <EmptyDescription>{errorMessage(t, error)}</EmptyDescription>
@@ -316,24 +712,24 @@ export function ListError({
   );
 }
 
-export function ListEmpty({
+function ListEmpty({
   box,
-  status,
   filtered,
-  onShowAll,
-  onClearFilters,
+  narrowed,
+  search,
   title,
   description,
+  onShowAll,
 }: {
   box: string;
-  status: TaskCenterStatusTab;
+  /** A search found nothing. */
   filtered: boolean;
+  /** A tab or one approval holds nothing. */
+  narrowed: boolean;
+  search: ListSearchState;
+  title: string | undefined;
+  description: string | undefined;
   onShowAll: () => void;
-  /** Clears the approval and the search at once; offered when a filter left the list empty. */
-  onClearFilters: () => void;
-  /** Replaces the unfiltered list's wording, such as an extension's box in its own namespace. */
-  title?: string | undefined;
-  description?: string | undefined;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const { t: tGlobal } = useTranslation();
@@ -343,265 +739,32 @@ export function ListEmpty({
   )?.namespace;
   const text = (key: string): string => (ns ? tGlobal(key, { ns }) : t(key));
   return (
-    <TaskListEmpty
-      status={status === 'all' && box === 'pending' ? 'pending' : status}
-      title={
-        filtered
-          ? t('center.list.noMatches')
-          : (title ?? text(`center.empty.${box}`))
-      }
-      description={
-        filtered
-          ? t('center.emptyHint.filtered')
-          : (description ?? text(`center.emptyHint.${box}`))
-      }
-      {...(status === 'all' ? {} : { onShowAll })}
-      action={
-        filtered ? (
-          <Button variant='outline' size='sm' onClick={onClearFilters}>
-            {t('center.filters.clear')}
-          </Button>
-        ) : undefined
-      }
-    />
-  );
-}
-
-/** Loads the next page when the end of the list scrolls into view. */
-function useLoadMore(onVisible: () => void, enabled: boolean) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const callbackRef = useRef(onVisible);
-  useLayoutEffect(() => {
-    callbackRef.current = onVisible;
-  });
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || !enabled || typeof IntersectionObserver === 'undefined')
-      return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) callbackRef.current();
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [enabled]);
-  return ref;
-}
-
-function taskCard(
-  t: Translate,
-  box: Exclude<CenterBox, 'mine'>,
-  item: ApprovalTaskListItem,
-  summaries: ApprovalClientSlots['taskSummaries'],
-): ListCard {
-  const { task, document } = item;
-  const unread = box === 'cc' && task.status === 'unread';
-  // Every extension's badges show; any extension may close the card or name the operation it opens with.
-  const extras = summaries.flatMap((summarize) => summarize(item, box) ?? []);
-  const closed = box === 'done' || extras.some((extra) => extra.closed);
-  const badges = [
-    unread && !item.copy ? <StatusBadge key='unread' status='unread' /> : null,
-    ...extras.flatMap((extra) => extra.badges),
-  ].filter(Boolean);
-  const open = extras.find((extra) => extra.open)?.open;
-  return {
-    documentId: document.id,
-    ui: item.ui,
-    card: {
-      id: task.id,
-      title: document.title,
-      // What was handled is closed; everything else in these lists still asks for the reader, and copies keep their
-      // arrival time after they are read.
-      status: closed ? 'completed' : 'pending',
-      ...documentStatus(t, document),
-      time: closed ? (task.actedAt ?? task.createdAt) : task.createdAt,
-      subject: document.approvalKey,
-      subjectLabel: document.name,
-      icon: approvalIcon(document.icon),
-      summary: (
-        <>
-          {box === 'cc' && item.copy ? (
-            <CopyStatus
-              key={item.copy.taskId + item.copy.status}
-              copy={item.copy}
-              documentId={document.id}
-            />
-          ) : null}
-          <DocumentSummary
-            document={document}
-            badges={badges.length ? badges : undefined}
-          />
-        </>
-      ),
-    },
-    ...(open ? { open } : {}),
-  };
-}
-
-function BoxList({
-  box,
-  q,
-  approvalKey,
-  status,
-  link,
-  restoreTop,
-  onRestored,
-  onShowAll,
-  onClearFilters,
-  emptyTitle,
-  emptyDescription,
-}: {
-  box: Exclude<CenterBox, 'mine'>;
-  q: string;
-  approvalKey: string;
-  status: TaskCenterStatusTab;
-  link: DocumentLinkState;
-  restoreTop: number | undefined;
-  onRestored: () => void;
-  onShowAll: () => void;
-  onClearFilters: () => void;
-  emptyTitle: string | undefined;
-  emptyDescription: string | undefined;
-}): ReactElement {
-  const { t, i18n } = useApprovalFlowsTranslation();
-  const api = useApprovalApi();
-  const { taskSummaries } = useApprovalSlots();
-  const read =
-    box === 'cc' && status !== 'all' ? status === 'closed' : undefined;
-  const query = useInfiniteQuery({
-    queryKey: [...TASKS_QUERY_KEY, i18n.language, box, q, approvalKey, read],
-    refetchOnWindowFocus: box === 'cc',
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      api.tasks({
-        locale: i18n.language,
-        box,
-        pageSize: PAGE_SIZE,
-        ...(pageParam ? { pageToken: pageParam } : {}),
-        ...(q ? { q } : {}),
-        ...(approvalKey ? { approvalKey } : {}),
-        ...(read !== undefined ? { read } : {}),
-      }),
-    getNextPageParam: (page) => page.meta.nextPageToken,
-  });
-  // The viewer's own documents waiting for their changes: listed above their tasks, but not tasks themselves.
-  const revisions = useInfiniteQuery({
-    queryKey: [...TASKS_QUERY_KEY, i18n.language, 'toRevise', q, approvalKey],
-    enabled: box === 'pending',
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      api.documents({
-        locale: i18n.language,
-        mine: true,
-        status: 'returned',
-        includePluginDrafts: true,
-        page: pageParam,
-        pageSize: PAGE_SIZE,
-        ...(q ? { q } : {}),
-        ...(approvalKey ? { approvalKey } : {}),
-      }),
-    getNextPageParam: ({ meta }) =>
-      meta.page * meta.pageSize < meta.total ? meta.page + 1 : undefined,
-  });
-  const revisionCards = (revisions.data?.pages ?? []).flatMap((page) =>
-    page.data.map((document) =>
-      documentCard(t, document, document.endedAt ?? undefined),
-    ),
-  );
-  const cards = (query.data?.pages ?? []).flatMap((page) =>
-    page.data.map((item) => taskCard(t, box, item, taskSummaries)),
-  );
-  const listRef = useRef<HTMLDivElement | null>(null);
-  // The loaded pages stay in the query's cache, so the list comes back as long as it was and scrolls to where it was.
-  const returnKey = useListReturnKey(link.from);
-  const links = useCardLinks([...revisionCards, ...cards], link, () =>
-    saveListReturn(returnKey, listRef.current, { q }),
-  );
-  // The revisions stand above the tasks, so the position is right only once both have loaded.
-  const loaded = query.isSuccess && (box !== 'pending' || revisions.isSuccess);
-  useRestoreScroll(listRef, restoreTop, loaded, onRestored);
-  const more = useLoadMore(() => {
-    if (query.hasNextPage && !query.isFetchingNextPage)
-      void query.fetchNextPage();
-  }, Boolean(query.hasNextPage));
-  if (query.isPending || (box === 'pending' && revisions.isPending))
-    return <TaskListSkeleton />;
-  if (query.isError)
-    return <ListError error={query.error} retry={() => void query.refetch()} />;
-  if (revisions.isError)
-    return (
-      <ListError
-        error={revisions.error}
-        retry={() => void revisions.refetch()}
-      />
-    );
-  if (!cards.length && !revisionCards.length)
-    return (
-      <ListEmpty
-        box={box}
-        status={status}
-        filtered={Boolean(q || approvalKey)}
-        onShowAll={onShowAll}
-        onClearFilters={onClearFilters}
-        title={emptyTitle}
-        description={emptyDescription}
-      />
-    );
-  return (
-    <div ref={listRef} className='flex flex-col gap-3' {...links.handlers}>
-      {revisionCards.length ? (
-        <section
-          aria-label={t('center.list.toRevise')}
-          className='mb-3 flex flex-col gap-3'
-          data-slot='approval-to-revise'
-        >
-          <h3 className='text-xs font-medium text-muted-foreground'>
-            {t('center.list.toRevise')}
-          </h3>
-          <TaskList
-            tasks={revisionCards.map((item) => item.card)}
-            onOpen={links.open}
-            showSubject={!approvalKey}
-            groupByDay={false}
-          />
-          {revisions.hasNextPage ? (
-            <Button
-              variant='ghost'
-              size='sm'
-              className='self-center'
-              disabled={revisions.isFetchingNextPage}
-              onClick={() => void revisions.fetchNextPage()}
-            >
-              {revisions.isFetchingNextPage ? <Spinner /> : null}
-              {t('center.list.loadMore')}
-            </Button>
-          ) : null}
-        </section>
-      ) : null}
-      <TaskList
-        tasks={cards.map((item) => item.card)}
-        onOpen={links.open}
-        showSubject={!approvalKey}
-        // Handled tasks list in the order they arrived, not the order they closed, so days would not line up.
-        groupByDay={box !== 'done'}
-      />
-      <div
-        ref={more}
-        className='flex justify-center py-2 text-sm text-muted-foreground'
-      >
-        {query.isFetchingNextPage ? (
-          <Spinner />
-        ) : query.hasNextPage ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => void query.fetchNextPage()}
-          >
-            {t('center.list.loadMore')}
-          </Button>
-        ) : (
-          t('center.list.end')
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>
+          {filtered || narrowed
+            ? t('center.list.noMatches')
+            : (title ?? text(`center.empty.${box}`))}
+        </EmptyTitle>
+        {narrowed && !filtered ? null : (
+          <EmptyDescription>
+            {filtered
+              ? t('center.emptyHint.filtered')
+              : (description ?? text(`center.emptyHint.${box}`))}
+          </EmptyDescription>
         )}
-      </div>
-    </div>
+      </EmptyHeader>
+      {filtered || narrowed ? (
+        <EmptyContent>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={filtered ? search.clear : onShowAll}
+          >
+            {t(filtered ? 'center.filters.clearSearch' : 'center.list.showAll')}
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
   );
 }

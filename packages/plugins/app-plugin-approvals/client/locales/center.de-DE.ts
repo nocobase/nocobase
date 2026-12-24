@@ -10,6 +10,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     markRead: 'Als gelesen markieren',
     markUnread: 'Als ungelesen markieren',
     round: 'Einreichung {{seq}}',
+    unreadHint:
+      'Diese Kopie ist ungelesen. Das Öffnen markiert sie nicht als gelesen; verwenden Sie dafür die Schaltfläche oben.',
   },
   tabs: {
     pending: 'Wartet auf mich',
@@ -30,6 +32,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     searchApprovals: 'Genehmigungen filtern',
     selectedApproval: 'Ausgewählte Genehmigung',
     clear: 'Filter löschen',
+    searchIn: 'In {{name}} suchen',
+    clearSearch: 'Suche löschen',
   },
   emptyHint: {
     pending: 'Anträge erscheinen hier, sobald sie auf Sie warten.',
@@ -45,9 +49,50 @@ const centerDeDE: LocaleResource<typeof center> = {
     inProgress: 'In Bearbeitung',
     finished: 'Abgeschlossen',
     draft: 'Entwürfe',
+    all: 'Alle',
+    overdue: 'Überfällig',
+    returned: 'Zurückgegeben',
+  },
+  count: {
+    withAlert: '{{alert}} dringend, {{count}} aktiv',
+    active: '{{count}} aktiv',
+  },
+  resultTabs: {
+    approved: 'Genehmigt',
+    rejected: 'Abgelehnt',
+    returned: 'Zurückgegeben',
+  },
+  batch: {
+    enter: 'Mehrere bearbeiten',
+    exit: 'Beenden',
+    selectAll: 'Alle geeigneten wählen ({{count}})',
+    selected: '{{count}} ausgewählt',
+    clear: 'Leeren',
+    approve: 'Genehmigen ({{count}})',
+    return: 'Zurückgeben ({{count}})',
+    reject: 'Ablehnen ({{count}})',
+    confirm: {
+      approve: 'Ausgewählte Vorgänge genehmigen ({{count}})?',
+      return: 'Ausgewählte Vorgänge zurückgeben ({{count}})?',
+      reject: 'Ausgewählte Vorgänge ablehnen ({{count}})?',
+    },
+    hint: {
+      approve: 'Jeder Vorgang geht zum nächsten Schritt.',
+      return:
+        'Jeder Vorgang geht zur Überarbeitung an die antragstellende Person zurück.',
+      reject:
+        'Eine Ablehnung beendet jeden Vorgang. Für Änderungen geben Sie ihn stattdessen zurück.',
+    },
+    skipped: 'Übersprungen, da der Schritt dies nicht zulässt: {{count}}.',
+    opinion: 'Gemeinsamer Kommentar',
+    opinionRequired: 'Erforderlich; wird jedem Vorgang hinzugefügt',
+    opinionOptional: 'Optional; wird jedem Vorgang hinzugefügt',
+    progress: '{{done}} von {{count}}',
+    done: '{{action}}: {{count}} erledigt',
+    needsDocument:
+      'Öffnen Sie diesen Vorgang: Sein Schritt erfordert Eingaben oder bietet andere Optionen.',
   },
   list: {
-    toRevise: 'Zu überarbeiten',
     view: 'Ansehen',
     unread: 'Ungelesen',
     loadMore: 'Mehr laden',
@@ -63,6 +108,15 @@ const centerDeDE: LocaleResource<typeof center> = {
     applicant: 'Antragsteller',
     number: 'Nummer',
     submitted: 'Eingereicht',
+    field: '{{label}}: {{value}}',
+    actingFor: 'für {{name}}',
+    label: 'Genehmigungsliste',
+    total: 'Gesamt: {{count}}',
+    loadMoreCount: 'Mehr laden (noch {{count}})',
+    switch: 'Vorgang wechseln',
+    shownOf: '{{shown}} von {{total}} angezeigt',
+    shown: '{{shown}} angezeigt',
+    showAll: 'Alle anzeigen',
   },
   start: {
     action: 'Genehmigung starten',
@@ -72,6 +126,9 @@ const centerDeDE: LocaleResource<typeof center> = {
     emptyAdmin: 'Erstellen Sie eine in der Genehmigungsverwaltung.',
     toAdmin: 'Zur Genehmigungsverwaltung',
     uncategorized: 'Sonstige',
+    hint: 'Startbare Genehmigungen: {{count}}. Wählen Sie eine, um das Formular auszufüllen.',
+    categories: 'Kategorien',
+    back: 'Zurück zur Auswahl',
   },
   form: {
     reviewCurrent:
@@ -113,6 +170,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     noFields: 'Hier ist nichts auszufüllen.',
     dropped:
       'Die Genehmigung wurde geändert. Diese Felder werden nicht eingereicht: {{fields}}',
+    title: 'Formular ausfüllen',
+    hint: 'Nach dem Absenden erscheint der Vorgang unter Ihren gestarteten und geht zum ersten Schritt.',
   },
   leave: {
     title: 'Diese Seite verlassen?',
@@ -274,6 +333,14 @@ const centerDeDE: LocaleResource<typeof center> = {
     send: 'Senden',
     more: 'Mehr',
     nextItem: 'Nächster Antrag',
+    none: 'Wählen Sie einen Vorgang aus',
+    backToList: 'Zurück zur Liste',
+    print: 'Drucken',
+    sides: {
+      progress: 'Fortschritt',
+      activity: 'Aktivität',
+      info: 'Angaben',
+    },
   },
   withdraw: {
     never: 'Dieser Antrag kann nicht zurückgezogen werden',
@@ -290,6 +357,7 @@ const centerDeDE: LocaleResource<typeof center> = {
     record: 'Geschäftsdatensatz',
     submitted: 'Eingereicht',
     ended: 'Abgeschlossen',
+    status: 'Status',
   },
   done: 'Ausgeführt: {{action}}',
   op: {

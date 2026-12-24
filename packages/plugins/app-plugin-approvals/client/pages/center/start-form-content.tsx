@@ -15,18 +15,26 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
+import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
 import { useLeaveGuard } from '#components/leave-guard';
 import { PathPreview } from '#components/path-preview';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -69,7 +77,7 @@ import type {
 } from '../../../shared/views.js';
 import {
   CENTER_PATH,
-  documentPagePath,
+  selectedPath,
   startPath,
   tasksPath,
 } from '../../paths.js';
@@ -157,10 +165,13 @@ function usePathPreview(
 export function StartForm({
   approvalKey,
   draft,
+  onBack,
 }: {
   approvalKey: string;
   /** A saved draft: opened by the current version, with what it holds. */
   draft?: ApprovalDocument;
+  /** Beside a list, which names the page: shows the list again on a narrow screen. */
+  onBack?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -180,11 +191,17 @@ export function StartForm({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  usePageBreadcrumb([
-    { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
-    ...(draft ? [] : [{ label: t('center.start.title'), to: startPath() }]),
-    { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
-  ]);
+  usePageBreadcrumb(
+    onBack
+      ? undefined
+      : [
+          { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
+          ...(draft
+            ? []
+            : [{ label: t('center.start.title'), to: startPath() }]),
+          { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
+        ],
+  );
   if (form.isPending || (form.data && form.data.key !== approvalKey))
     return (
       <div className='mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6'>
@@ -222,6 +239,7 @@ export function StartForm({
       key={JSON.stringify([form.data.viewerId, approvalKey, draft?.id])}
       form={form.data}
       {...(draft ? { draft } : {})}
+      {...(onBack ? { onBack } : {})}
     />
   );
 }
@@ -260,9 +278,11 @@ function sameValues(a: FormValues, b: FormValues) {
 function StartFormBody({
   form: openedForm,
   draft,
+  onBack,
 }: {
   form: ApprovalStartForm;
   draft?: ApprovalDocument;
+  onBack?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -461,7 +481,8 @@ function StartFormBody({
         [...DOCUMENT_QUERY_KEY, result.id, i18n.language],
         result,
       );
-    void navigate(documentPagePath(result.id), { replace });
+    // It opens beside "Started by me", which now holds it.
+    void navigate(selectedPath('mine', result.id), { replace });
   };
   const accept = (result: ApprovalDocument, sent?: StartIntent) => {
     remember();
@@ -484,7 +505,9 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(tasksPath('mine'));
+      void navigate(selectedPath('mine', result.id, 'draft'), {
+        replace: Boolean(onBack),
+      });
     } else {
       toaster.show({
         type: 'success',
@@ -667,6 +690,15 @@ function StartFormBody({
           {t('center.form.deleteDraft')}
         </Button>
       ) : null}
+      {draft ? null : (
+        <Button
+          variant='ghost'
+          disabled={busy !== null}
+          onClick={() => void navigate(startPath())}
+        >
+          {t('center.dialog.cancel')}
+        </Button>
+      )}
       {form.draftAllowed ? (
         <Button
           variant='outline'
@@ -681,13 +713,39 @@ function StartFormBody({
         disabled={busy !== null || formStale || submission.pending || closed}
         onClick={() => void save(true)}
       >
-        {busy === 'submit' ? <Spinner /> : null}
+        {busy === 'submit' ? <Spinner /> : <Send aria-hidden />}
         {t('center.form.submit')}
       </Button>
     </>
   );
   return (
-    <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+    <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+      <div className='flex items-center justify-between gap-3'>
+        {onBack ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='-ml-2 lg:hidden'
+            onClick={onBack}
+          >
+            <ArrowLeft aria-hidden />
+            {t('center.detail.backToList')}
+          </Button>
+        ) : (
+          <ButtonLink
+            variant='ghost'
+            size='sm'
+            className='-ml-2'
+            to={draft ? tasksPath('mine') : startPath()}
+          >
+            <ArrowLeft aria-hidden />
+            {t(draft ? 'center.detail.backToList' : 'center.start.back')}
+          </ButtonLink>
+        )}
+        <Badge variant='outline' className='ml-auto'>
+          {form.category ? `${form.category} ` : ''}V{form.versionNo}
+        </Badge>
+      </div>
       {draft &&
         banners.map(({ component: Banner, key }) => (
           <Banner key={key} document={draft} />
@@ -774,7 +832,7 @@ function StartFormBody({
             })}
             <Button
               variant='link'
-              onClick={() => void navigate(documentPagePath(confirmed.id))}
+              onClick={() => void navigate(selectedPath('mine', confirmed.id))}
             >
               {t('center.list.view')}
             </Button>
@@ -806,9 +864,13 @@ function StartFormBody({
           {pathOpen ? <div className='mt-2'>{pathCard}</div> : null}
         </div>
       ) : null}
-      <div className='grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]'>
+      <div className='grid items-start gap-4 @[52rem]/start:grid-cols-[minmax(0,1fr)_20rem]'>
         <Card>
-          <CardContent>
+          <CardHeader className='border-b'>
+            <CardTitle>{t('center.form.title')}</CardTitle>
+            <CardDescription>{t('center.form.hint')}</CardDescription>
+          </CardHeader>
+          <CardContent className='@container/content'>
             <div ref={formRef}>
               <ApprovalForm
                 ui={form.ui}
@@ -845,9 +907,9 @@ function StartFormBody({
               />
             </div>
           </CardContent>
-          <div className='hidden justify-end gap-2 border-t px-6 pt-4 md:flex'>
+          <CardFooter className='hidden justify-end gap-2 md:flex'>
             {buttons}
-          </div>
+          </CardFooter>
         </Card>
         {mobile ? null : pathCard}
       </div>

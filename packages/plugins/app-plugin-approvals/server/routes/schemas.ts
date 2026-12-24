@@ -574,6 +574,7 @@ export const StartFormSchema: z.ZodType<ApprovalStartForm> = z
     versionNo: z.number().int(),
     name: z.string(),
     icon: z.string(),
+    category: z.string(),
     description: z.string().optional(),
     fields: z.array(FieldViewSchema),
     viewerId: z.string().meta({ description: 'The signed-in applicant.' }),
@@ -985,6 +986,7 @@ interface CenterSchemas {
     read?: boolean | undefined;
     overdue?: boolean | undefined;
     result?: TaskResult | undefined;
+    status?: string | undefined;
     page?: number | undefined;
     approvalKey?: string | undefined;
     q?: string | undefined;
@@ -1033,6 +1035,9 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     result: z.enum(TASK_RESULTS).optional().meta({
       description:
         '`box=done` only: the tasks I approved or completed, rejected or returned.',
+    }),
+    status: z.string().trim().min(1).max(50).optional().meta({
+      description: 'A tab of a box an extension adds; ignored elsewhere.',
     }),
     page: z.coerce.number().int().min(1).max(100_000).optional().meta({
       description:

@@ -9,6 +9,8 @@ const centerIdID: LocaleResource<typeof center> = {
     markRead: 'Tandai sudah dibaca',
     markUnread: 'Tandai belum dibaca',
     round: 'Pengajuan {{seq}}',
+    unreadHint:
+      'Salinan ini belum dibaca. Membukanya tidak menandainya sudah dibaca; gunakan tombol di atas setelah selesai.',
   },
   tabs: {
     pending: 'Menunggu saya',
@@ -29,6 +31,8 @@ const centerIdID: LocaleResource<typeof center> = {
     searchApprovals: 'Saring persetujuan',
     selectedApproval: 'Persetujuan terpilih',
     clear: 'Hapus filter',
+    searchIn: 'Cari di {{name}}',
+    clearSearch: 'Hapus pencarian',
   },
   emptyHint: {
     pending: 'Pengajuan akan muncul di sini saat menunggu tindakan Anda.',
@@ -43,9 +47,49 @@ const centerIdID: LocaleResource<typeof center> = {
     inProgress: 'Sedang berjalan',
     finished: 'Selesai',
     draft: 'Draf',
+    all: 'Semua',
+    overdue: 'Terlambat',
+    returned: 'Dikembalikan',
+  },
+  count: {
+    withAlert: '{{alert}} perlu perhatian, {{count}} aktif',
+    active: '{{count}} aktif',
+  },
+  resultTabs: {
+    approved: 'Disetujui',
+    rejected: 'Ditolak',
+    returned: 'Dikembalikan',
+  },
+  batch: {
+    enter: 'Massal',
+    exit: 'Keluar massal',
+    selectAll: 'Pilih semua yang bisa ({{count}})',
+    selected: '{{count}} dipilih',
+    clear: 'Hapus',
+    approve: 'Setujui ({{count}})',
+    return: 'Kembalikan ({{count}})',
+    reject: 'Tolak ({{count}})',
+    confirm: {
+      approve: 'Setujui persetujuan yang dipilih ({{count}})?',
+      return: 'Kembalikan persetujuan yang dipilih ({{count}})?',
+      reject: 'Tolak persetujuan yang dipilih ({{count}})?',
+    },
+    hint: {
+      approve: 'Setiap persetujuan lanjut ke langkah berikutnya.',
+      return: 'Setiap persetujuan dikembalikan ke pemohon untuk diperbaiki.',
+      reject:
+        'Penolakan mengakhiri setiap persetujuan. Untuk meminta perubahan, kembalikan.',
+    },
+    skipped: 'Dilewati karena langkahnya tidak mengizinkan: {{count}}.',
+    opinion: 'Komentar untuk semua',
+    opinionRequired: 'Wajib; ditambahkan ke setiap persetujuan',
+    opinionOptional: 'Opsional; ditambahkan ke setiap persetujuan',
+    progress: '{{done}} dari {{count}}',
+    done: '{{action}}: {{count}} selesai',
+    needsDocument:
+      'Buka persetujuan ini untuk memprosesnya: langkahnya memerlukan isian atau pilihan lain.',
   },
   list: {
-    toRevise: 'Perlu direvisi',
     view: 'Lihat',
     unread: 'Belum dibaca',
     loadMore: 'Muat lebih banyak',
@@ -61,6 +105,15 @@ const centerIdID: LocaleResource<typeof center> = {
     applicant: 'Pemohon',
     number: 'Nomor',
     submitted: 'Dikirim',
+    field: '{{label}}: {{value}}',
+    actingFor: 'untuk {{name}}',
+    label: 'Daftar persetujuan',
+    total: 'Total: {{count}}',
+    loadMoreCount: 'Muat lagi (sisa {{count}})',
+    switch: 'Ganti persetujuan',
+    shownOf: 'Menampilkan {{shown}} dari {{total}}',
+    shown: 'Menampilkan {{shown}}',
+    showAll: 'Tampilkan semua',
   },
   start: {
     action: 'Mulai persetujuan',
@@ -70,6 +123,9 @@ const centerIdID: LocaleResource<typeof center> = {
     emptyAdmin: 'Buat di pengelolaan persetujuan.',
     toAdmin: 'Buka pengelolaan persetujuan',
     uncategorized: 'Lainnya',
+    hint: 'Persetujuan yang dapat dimulai: {{count}}. Pilih salah satu untuk mengisi formulirnya.',
+    categories: 'Kategori',
+    back: 'Kembali memilih persetujuan',
   },
   form: {
     reviewCurrent:
@@ -111,6 +167,8 @@ const centerIdID: LocaleResource<typeof center> = {
     noFields: 'Tidak ada yang perlu diisi di sini.',
     dropped:
       'Persetujuan telah berubah. Bidang berikut tidak akan dikirim: {{fields}}',
+    title: 'Isi formulir',
+    hint: 'Setelah dikirim, persetujuan muncul di daftar yang Anda mulai dan masuk ke langkah pertama.',
   },
   leave: {
     title: 'Tinggalkan halaman ini?',
@@ -268,6 +326,14 @@ const centerIdID: LocaleResource<typeof center> = {
     send: 'Kirim',
     more: 'Lainnya',
     nextItem: 'Item berikutnya',
+    none: 'Pilih persetujuan untuk melihatnya di sini',
+    backToList: 'Kembali ke daftar',
+    print: 'Cetak',
+    sides: {
+      progress: 'Progres',
+      activity: 'Aktivitas',
+      info: 'Rincian',
+    },
   },
   withdraw: {
     never: 'Pengajuan ini tidak dapat ditarik kembali',
@@ -284,6 +350,7 @@ const centerIdID: LocaleResource<typeof center> = {
     record: 'Catatan bisnis',
     submitted: 'Dikirim',
     ended: 'Selesai',
+    status: 'Status',
   },
   done: 'Berhasil: {{action}}',
   op: {

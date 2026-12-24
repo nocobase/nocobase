@@ -15,6 +15,18 @@ export const CENTER_PATH = '/approvals';
 
 export const tasksPath = (box: CenterBox): string => `${CENTER_PATH}/${box}`;
 
+/** One approval of a source, whose own path `path` is. */
+export const flowPath = (path: string, approvalKey: string): string =>
+  `${path}?approval=${encodeURIComponent(approvalKey)}`;
+
+/** A source with one document selected, beside its list on a wide screen. */
+export const selectedPath = (
+  box: CenterBox,
+  documentId: string,
+  status?: string,
+): string =>
+  `${tasksPath(box)}?${new URLSearchParams({ ...(status ? { status } : {}), item: documentId }).toString()}`;
+
 export const startPath = (key?: string): string =>
   key ? `${CENTER_PATH}/new/${encodeURIComponent(key)}` : `${CENTER_PATH}/new`;
 
