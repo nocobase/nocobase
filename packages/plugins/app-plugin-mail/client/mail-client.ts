@@ -738,13 +738,16 @@ export class MailClient {
       .then(toCursorPage);
   }
 
-  /** How many messages match, read from a one-row page; undefined when the server does not say. */
+  /** How many messages match the filters. */
   public countMessages(
     input: Omit<MailMessagesQuery, 'pageSize' | 'pageToken'> = {},
-  ): Promise<number | undefined> {
-    return this.listMessages({ ...input, pageSize: 1 }).then(
-      (page) => page.total,
-    );
+  ): Promise<number> {
+    return this.client
+      .request<DataResponse<number>>({
+        path: 'mail/messages/count',
+        query: { ...input },
+      })
+      .then((response) => response.data);
   }
 
   public listManagedMessages(

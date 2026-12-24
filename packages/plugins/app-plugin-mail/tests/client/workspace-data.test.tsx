@@ -137,6 +137,25 @@ describe('workspace data invalidation', () => {
     expect(listConversations).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the first page total on later pages, which leave it out, and renews it on refresh', async () => {
+    const { result, listConversations } = setup();
+    let total = 3;
+    listConversations.mockImplementation(async (query) =>
+      query?.pageToken
+        ? { items: [row('second')] }
+        : { items: [row('first')], nextCursor: 'page2', total },
+    );
+    await waitFor(() => expect(result.current.total).toBe(3));
+    act(() => result.current.changeMessagePage(1));
+    await waitFor(() => expect(result.current.pageIndex).toBe(1));
+    expect(result.current.total).toBe(3);
+    total = 2;
+    invalidate();
+    await waitFor(() => expect(result.current.total).toBe(2));
+    expect(result.current.pageIndex).toBe(1);
+    expect(result.current.rows[0]?.message.id).toBe('second');
+  });
+
   it('keeps explicitly unread messages unread through refresh and marks new replies only', async () => {
     const { result, getMessage, updateMessage } = setup();
     await waitFor(() => expect(result.current.rows).toHaveLength(1));

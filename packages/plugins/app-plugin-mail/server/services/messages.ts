@@ -6,6 +6,7 @@ import {
   type MailFolderChoices,
   type MailListConversationMessagesInput,
   type MailListMessagesInput,
+  type MailMessageFilter,
   type MailMessage,
   type MailMessageSummary,
   type MailOperationContext,
@@ -25,6 +26,7 @@ export class MailMessagesService {
   public constructor(
     private readonly dependencies: MailServiceDependencies<
       | 'countUnreadMessages'
+      | 'countMessages'
       | 'deleteMessage'
       | 'getFolderCatalog'
       | 'getAccount'
@@ -137,6 +139,13 @@ export class MailMessagesService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.dependencies.store.listMessages(context.actorId, input);
+  }
+
+  public countMessages(
+    context: MailOperationContext,
+    input: MailMessageFilter,
+  ): Promise<number> {
+    return this.dependencies.store.countMessages(context.actorId, input);
   }
 
   public listConversations(

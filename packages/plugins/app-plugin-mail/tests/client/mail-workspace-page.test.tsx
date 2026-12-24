@@ -4598,9 +4598,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         screen.queryByRole('button', { name: /other-mail/ }),
       ).not.toBeInTheDocument(),
     );
-    expect(mail.listConversations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: 'page-2' }),
-    );
+    // The page itself is read again, beside a one-row first page for the new total.
+    expect(mail.listConversations.mock.calls.slice(-2)).toEqual([
+      [expect.objectContaining({ pageToken: 'page-2' })],
+      [expect.not.objectContaining({ pageToken: expect.anything() })],
+    ]);
     expect(screen.getByText('Page 2')).toBeVisible();
     expect(screen.getByText('Body open-mail')).toBeInTheDocument();
   });
@@ -4655,9 +4657,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await act(async () => finishSecond());
     expect(await screen.findByText('Body second-open')).toBeInTheDocument();
     expect(screen.getByText('Page 2')).toBeVisible();
-    expect(mail.listConversations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: 'page-2' }),
-    );
+    // The page itself is read again, beside a one-row first page for the new total.
+    expect(mail.listConversations.mock.calls.slice(-2)).toEqual([
+      [expect.objectContaining({ pageToken: 'page-2' })],
+      [expect.not.objectContaining({ pageToken: expect.anything() })],
+    ]);
   });
 
   it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {

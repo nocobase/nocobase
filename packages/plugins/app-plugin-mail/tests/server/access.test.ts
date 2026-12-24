@@ -306,6 +306,7 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
       expect({ path, status: response.status }).toEqual({ path, status: 403 });
     }
     expect((await router.request('/api/mail/messages')).status).toBe(403);
+    expect((await router.request('/api/mail/messages/count')).status).toBe(403);
     expect((await router.request('/api/me/mail/accounts')).status).toBe(403);
   });
 
