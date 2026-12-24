@@ -129,10 +129,24 @@ describe('actions', () => {
       await app.destroy();
     });
 
-    it('should check parameters when signing in', async () => {
-      const res = await agent.post('/auth:signIn').set({ 'X-Authenticator': 'basic' }).send({});
-      expect(res.statusCode).toEqual(400);
-      expect(res.error.text).toBe('Please enter your username or email');
+    it.each([
+      {},
+      { account: {} },
+      { email: {} },
+      { account: [] },
+      { email: 123 },
+      { account: null, email: 'test@nocobase.com' },
+      { account: 'test', email: false },
+    ])('should reject invalid sign-in identifiers %j before looking up a user', async (values) => {
+      const findUser = vi.spyOn(db.getRepository('users'), 'findOne');
+      try {
+        const res = await agent.post('/auth:signIn').set({ 'X-Authenticator': 'basic' }).send(values);
+        expect(res.statusCode).toEqual(400);
+        expect(res.error.text).toBe('Please enter your username or email');
+        expect(findUser).not.toHaveBeenCalled();
+      } finally {
+        findUser.mockRestore();
+      }
     });
 
     it('should check user when signing in', async () => {

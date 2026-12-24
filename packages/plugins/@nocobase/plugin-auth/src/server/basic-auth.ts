@@ -29,12 +29,12 @@ export class BasicAuth extends BaseAuth {
   async validate() {
     const ctx = this.ctx;
     const {
-      account, // Username or email
-      email, // Old parameter, compatible with old api
+      account = '', // Username or email
+      email = '', // Old parameter, compatible with old api
       password,
     } = ctx.action.params.values || {};
 
-    if (!account && !email) {
+    if (typeof account !== 'string' || typeof email !== 'string' || (!account && !email)) {
       ctx.throw(400, ctx.t('Please enter your username or email', { ns: namespace }));
     }
     const filter = email
