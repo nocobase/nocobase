@@ -118,6 +118,12 @@ const folderIcons: Readonly<Record<KnownMailFolderType, LucideIcon>> = {
   custom: Folder,
 };
 
+/**
+ * Starts a button's content where the rows of the application's sidebar menu start theirs, 3.5 units in, less the
+ * button's border.
+ */
+const ROUTE_ROW_INSET = 'ps-[calc(--spacing(3.5)-1px)]';
+
 export function MailboxSidebar({
   accounts,
   accountId,
@@ -143,6 +149,11 @@ export function MailboxSidebar({
   const route = variant === 'route';
   // Icons only, in the desktop icon mode of the route sidebar.
   const iconOnly = route && collapsed;
+  const headingClassName = cn(
+    'mt-6 text-xs font-medium text-muted-foreground',
+    route ? 'px-3.5' : 'px-2.5',
+    iconOnly && 'sr-only',
+  );
   const accountLabelId = useId();
   const [collapsedAccountIds, setCollapsedAccountIds] = useState<
     ReadonlySet<string>
@@ -202,6 +213,8 @@ export function MailboxSidebar({
         count={count}
         countTone={folder.type === 'inbox' ? 'danger' : 'muted'}
         iconOnly={iconOnly}
+        // Under All accounts, an account's own folders sit indented below its row.
+        nested={!accountId && Boolean(ownerAccountId)}
         route={route}
         icon={Icon}
         key={`${ownerAccountId ?? accountId}:${folder.id}`}
@@ -330,14 +343,7 @@ export function MailboxSidebar({
       {accountId ? (
         accounts.length > 0 ? (
           <>
-            <p
-              className={cn(
-                'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
-                iconOnly && 'sr-only',
-              )}
-            >
-              {labels.folders}
-            </p>
+            <p className={headingClassName}>{labels.folders}</p>
             <nav aria-label={labels.folders} className='mt-2 space-y-1'>
               {otherFolderItems.map(({ folder, name }) =>
                 renderFolderButton(
@@ -394,14 +400,7 @@ export function MailboxSidebar({
           ) : null}
           {accounts.length > 0 && !iconOnly ? (
             <>
-              <p
-                className={cn(
-                  'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
-                  iconOnly && 'sr-only',
-                )}
-              >
-                {labels.accounts}
-              </p>
+              <p className={headingClassName}>{labels.accounts}</p>
               <nav aria-label={labels.accounts} className='mt-2 space-y-1'>
                 {visibleAccountFolderGroups.map((group) => {
                   const expanded = !collapsedAccountIds.has(group.accountId);
@@ -411,7 +410,10 @@ export function MailboxSidebar({
                     <div key={group.accountId}>
                       <Button
                         aria-expanded={expanded}
-                        className='w-full justify-between gap-2 text-left aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50'
+                        className={cn(
+                          'w-full justify-between gap-2 text-left aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50',
+                          route && ROUTE_ROW_INSET,
+                        )}
                         onClick={() =>
                           setCollapsedAccountIds((current) => {
                             const next = new Set(current);
@@ -468,14 +470,7 @@ export function MailboxSidebar({
       )}
       {customLabels.length > 0 ? (
         <>
-          <p
-            className={cn(
-              'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
-              iconOnly && 'sr-only',
-            )}
-          >
-            {labels.labels}
-          </p>
+          <p className={headingClassName}>{labels.labels}</p>
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
             {customLabels.map((label) => (
               <SidebarButton
@@ -506,8 +501,10 @@ interface SidebarButtonProps {
   readonly icon?: LucideIcon;
   readonly label: string;
   readonly onClick: () => void;
-  /** Drawn on the route sidebar's colors. */
+  /** Drawn on the route sidebar's colors, in line with the application's menu. */
   readonly route?: boolean;
+  /** Inside an indented group, which sets where its rows start. */
+  readonly nested?: boolean;
   /** Only the icon, with the name as a tooltip; a count becomes a dot. */
   readonly iconOnly?: boolean;
   /** `danger` draws the count in red, for unread mail waiting in the inbox; otherwise it is muted. */
@@ -523,6 +520,7 @@ function SidebarButton({
   label,
   onClick,
   route = false,
+  nested = false,
   iconOnly = false,
   countTone = 'muted',
 }: SidebarButtonProps): ReactElement {
@@ -535,6 +533,7 @@ function SidebarButton({
         'w-full justify-start gap-2 text-left [&_svg]:text-muted-foreground',
         route &&
           'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:text-sidebar-foreground/70',
+        route && !nested && !iconOnly && ROUTE_ROW_INSET,
         iconOnly && 'relative justify-center px-0',
         active
           ? route

@@ -138,9 +138,9 @@ export function AppSidebar({
     <SidebarHeader
       className={cn(
         'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
-        // On a desktop the header's own padding plus Back's (px-1) puts the arrow on the menu icons' left edge: the
-        // group's 2 units and the row's 3.5 (`.app-navigation` in client/styles.css).
-        headerSlot ? cn('gap-2', isMobile ? 'px-3' : 'px-4.5') : 'px-5',
+        // The header's own start padding plus Back's (px-1) puts the arrow on the menu icons' left edge: the group's 2
+        // units and the row's 3.5 (`.app-navigation` in client/styles.css).
+        headerSlot ? cn('gap-2 ps-4.5', isMobile ? 'pe-3' : 'pe-4.5') : 'px-5',
         'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
       )}
     >

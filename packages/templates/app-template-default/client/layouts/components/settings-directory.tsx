@@ -41,9 +41,11 @@ export function SettingsDirectory({
   return (
     <PageContainer>
       <div className='flex items-center' data-slot='settings-directory-header'>
+        {/* The arrow, centred in its 44px target, and the title start where a menu row's icon and text do. The target
+            reaches under the title, so it stays on top to be tapped there. */}
         <SettingsBack
           iconOnly
-          className='-ms-3 -me-1 -my-1.5'
+          className='relative -my-1.5 ms-[calc(--spacing(6)-22px)] me-[calc(--spacing(3.5)-22px)]'
           iconClassName='size-5'
         />
         <div className='min-w-0 flex-1'>
