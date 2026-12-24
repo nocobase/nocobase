@@ -114,7 +114,7 @@ export function NotificationLogsView({
                 defaultValue: 'Delivery operations',
               })}
             </div>
-            <h1 className='text-2xl font-semibold tracking-tight'>
+            <h1 className='text-2xl font-semibold tracking-tight max-md:py-0.5 max-md:text-xl'>
               {t('notificationLogs.logs.title', {
                 defaultValue: 'Notification logs',
               })}
