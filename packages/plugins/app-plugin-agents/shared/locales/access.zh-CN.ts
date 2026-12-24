@@ -27,7 +27,7 @@ const accessZhCN: AccessLocale = {
           use: {
             title: '在外部 Agent 中使用',
             description: '下载当前应用 CLI 并在外部 Coding Agent 中登录使用。',
-            all: '使用应用 CLI',
+            all: '在外部 Agent 中使用',
           },
         },
       },
@@ -52,9 +52,11 @@ const accessZhCN: AccessLocale = {
         skills: '技能',
         prices: '用量',
         mcp: 'MCP 访问',
+        cliAccess: 'CLI 访问',
       },
     },
     mcpSettings: { read: '查看配置', manage: '管理配置' },
+    cliSettings: { read: '查看配置', manage: '管理配置' },
     actions: { read: '查看', manage: '管理' },
     keyScopes: {
       agents: {

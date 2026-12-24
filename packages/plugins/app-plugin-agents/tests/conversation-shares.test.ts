@@ -632,6 +632,11 @@ describe('conversation snapshots', () => {
     expect(JSON.stringify(nativePage)).toContain('Answer 1');
     expect(JSON.stringify(nativePage)).toContain('Visible tool result');
     expect(JSON.stringify(nativePage)).not.toContain('Private model result');
+    const token = (await read('/messages?pageSize=1')).body.meta.nextPageToken;
+    expect(
+      (await read(`/messages?pageToken=${encodeURIComponent(token)}`)).body
+        .data,
+    ).toMatchObject([{ id: 'native-input-1' }]);
     expect((await read('/messages?ids=native-input-2')).body.data).toEqual([]);
     expect((await read('/messages?after=2')).body.meta.lastSeq).toBe(2);
     expect((await read('/messages?pageSize=1')).body.data).toHaveLength(1);

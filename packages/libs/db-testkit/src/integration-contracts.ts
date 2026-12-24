@@ -3,7 +3,7 @@ import type {
   DatabaseIntegrationAdapter,
   DatabaseIntegrationContext,
 } from './index.js';
-import { defineDatabaseIntegrationSuite } from './index.js';
+import { defineDatabaseIntegrationSuite } from './integration.js';
 
 export function definePortableIntegrationContracts(
   adapter: DatabaseIntegrationAdapter,

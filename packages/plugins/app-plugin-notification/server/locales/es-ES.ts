@@ -36,6 +36,8 @@ const esES: NotificationServerResource = {
     channelNameTaken: 'Ya existe un canal llamado «{{name}}».',
     channelNotDeletable:
       'El canal «{{name}}» procede de config.yml o del código de la aplicación, así que solo se puede desactivar.',
+    smtpConfigLoadFailed:
+      'No se pudo cargar la configuración actual. Por ahora no se puede cambiar el servidor de correo. Revise los registros del servidor, corrija la configuración y vuelva a intentarlo.',
     settingsChanged:
       'La configuración ha cambiado desde que la abriste. Se cargaron los valores más recientes; revísalos y vuelve a guardar.',
     settingsStoreDisabled:

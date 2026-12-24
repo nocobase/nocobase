@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/db",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,6 +12,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./driver-options": {
+      "types": "./src/driver-options.ts",
+      "import": "./src/driver-options.ts"
     },
     "./testing": {
       "types": "./src/testing.ts",
@@ -27,6 +31,10 @@
       ".": {
         "types": "./dist/src/index.d.ts",
         "import": "./dist/src/index.js"
+      },
+      "./driver-options": {
+        "types": "./dist/src/driver-options.d.ts",
+        "import": "./dist/src/driver-options.js"
       },
       "./testing": {
         "types": "./dist/src/testing.d.ts",

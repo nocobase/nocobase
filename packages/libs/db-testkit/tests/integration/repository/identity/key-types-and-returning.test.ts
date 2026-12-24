@@ -28,12 +28,14 @@ describeIntegrationDatabases(
       });
       expect(created.record).toEqual({ label: 'Root' });
       const identity = getRepositoryMutationIdentity(created);
-      expect(identity?.sequence).toBeDefined();
+      const sequence = identity?.sequence;
+      if (typeof sequence !== 'number')
+        throw new Error('Expected a numeric sequence identity.');
       expect(JSON.stringify(created)).not.toContain('sequence');
       expect(
         await context.database
           .repository('privateIdentities')
-          .findOne({ filter: identity! }),
+          .findOne({ filter: { sequence } }),
       ).toMatchObject({ label: 'Root' });
       const updated = await context.database
         .repository('privateIdentities')

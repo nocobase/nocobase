@@ -327,9 +327,9 @@ const koKR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '모델 서비스를 직접 호출해 답변합니다. 질의응답, 데이터 조회, 사용자 권한 범위 내의 업무 처리에 적합합니다. 실행 환경이 필요하지 않습니다.',
+        '질의응답, 데이터 조회, 사용자 권한 범위 내의 업무 처리에 적합합니다. 실행 환경이 필요하지 않습니다.',
       codingHint:
-        '실행 환경에서 Codex, Claude Code 같은 코딩 도구로 작업합니다. 프로젝트 파일을 읽고 쓰고, 명령과 테스트를 실행합니다. 먼저 실행 환경을 연결해야 합니다.',
+        '코딩 도구로 프로젝트 파일을 읽고 쓰고, 명령과 테스트를 실행합니다. 먼저 실행 환경을 연결해야 합니다.',
     },
     search: '에이전트 검색',
     pageDescription:
@@ -2580,7 +2580,7 @@ const koKR: LocaleResource<typeof enUS> = {
             title: '외부 에이전트에서 사용',
             description:
               '애플리케이션 CLI를 다운로드하고 외부 코딩 에이전트에서 로그인할 수 있습니다.',
-            all: '애플리케이션 CLI 사용',
+            all: '외부 에이전트에서 사용',
           },
         },
       },
@@ -2605,9 +2605,11 @@ const koKR: LocaleResource<typeof enUS> = {
         services: '모델 서비스',
         skills: '스킬',
         mcp: 'MCP 액세스',
+        cliAccess: 'CLI 액세스',
       },
     },
     mcpSettings: { read: '설정 보기', manage: '설정 관리' },
+    cliSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: { read: '보기', manage: '관리' },
     keyScopes: {
       agents: {
@@ -2714,6 +2716,15 @@ const koKR: LocaleResource<typeof enUS> = {
     dialogTitle: '에이전트에서 {{appName}} 사용',
     dialogDescription:
       '{{bin}} CLI를 설치하면 로컬 코딩 에이전트(Claude Code, Codex, T3 Code 등)가 내 권한 범위에서 {{appName}}에 접근할 수 있습니다.',
+    readOnlyBadge: '읽기 전용 작업만 허용',
+    disabledTitle: 'CLI 액세스가 켜져 있지 않습니다',
+    disabledDescription:
+      '이 애플리케이션에서는 아직 외부 CLI 액세스가 켜져 있지 않습니다. 켜면 구성원이 외부 코딩 에이전트에서 CLI를 설치하고 로그인할 수 있습니다.',
+    later: '나중에',
+    enableNow: '지금 CLI 액세스 켜기',
+    enabledToast: 'CLI 액세스를 켰습니다',
+    usePermissionHint:
+      '내 역할에 “외부 에이전트에서 사용” 권한이 없어 여기서는 임시 다운로드 토큰을 생성하지 않습니다. 브라우저 로그인을 사용하려면 권한을 요청하거나 아래 API 키 방식으로 연결하세요.',
     unavailableDescription:
       '이 인스턴스에는 아직 배포할 수 있는 {{bin}} CLI 패키지가 없습니다.',
     unavailableTitle: '애플리케이션 CLI 패키지가 아직 빌드되지 않았습니다',
@@ -2726,9 +2737,16 @@ const koKR: LocaleResource<typeof enUS> = {
     regenerateToken: '토큰 다시 생성',
     mintingToken: '임시 다운로드 토큰을 생성하는 중…',
     tokenError: 'CLI 다운로드 토큰을 생성하지 못했습니다.',
-    tabs: { agent: '에이전트용 프롬프트', manual: '직접 설치' },
+    tabs: {
+      agent: '에이전트용 프롬프트',
+      manual: '직접 설치',
+      apiKey: 'API 키 방식',
+    },
     agentTabHint:
       '아래 프롬프트를 Claude Code, Codex 또는 T3 Code에 붙여 넣으면 설치, 스킬 추가, 로그인까지 진행합니다:',
+    apiKeyTabHint:
+      '헤드리스 서버, CI 파이프라인 또는 범위가 제한된 자동화에서는 {{prefix}}_SERVER와 {{prefix}}_API_KEY 환경 변수를 사용해 API 키로 인증합니다.',
+    manageKeys: 'API 키 관리',
     promptIntro:
       '이 컴퓨터에 {{appName}} CLI(`{{bin}}`)를 설정해서 {{serverUrl}}의 {{appName}}에서 작업할 수 있게 해 줘.',
     promptSteps: {
@@ -2748,8 +2766,6 @@ const koKR: LocaleResource<typeof enUS> = {
     steps: {
       install: 'CLI 설치',
       login: '브라우저에서 로그인',
-      apiKeyHint:
-        '브라우저가 없는 서버(헤드리스 환경)나 CI 환경에서는 API 키({{prefix}}_API_KEY)로 인증할 수도 있습니다:',
       skills: '함께 제공되는 에이전트 스킬 설치',
       verify: '로그인 상태 확인 및 명령 목록 보기',
     },
@@ -2861,6 +2877,88 @@ const koKR: LocaleResource<typeof enUS> = {
         prompt:
           '이 NocoBase 애플리케이션을 사용자 수준(개인) 설정에 MCP 서버로 추가해서 제공되는 도구를 사용할 수 있게 해 줘.\n\n- 이름: {{name}}\n- 전송 방식: Streamable HTTP(원격, 상태 비저장, OAuth 사용 안 함)\n- URL: {{url}}\n- 인증: 모든 요청에 "Authorization: Bearer {{key}}" 헤더를 보냄\n\n단계:\n1. 사용 중인 클라이언트의 공식 문서에 따라 원격 MCP 서버를 추가하고, 위 설정을 사용자 수준 설정 파일에 작성해. 공유 프로젝트나 저장소의 파일에는 작성하지 마. {{key}} 값은 적힌 그대로 둬.\n2. 변경한 파일의 전체 경로와 헤더가 들어 있는 필드를 보여 주고, 그 안의 {{key}} 값을 내 API 키로 바꾸라고 안내해 줘.\n3. 채팅에서 API 키를 묻지 말고, 출력하거나 다시 적지도 마.\n4. 내가 입력을 마쳤다고 말할 때까지 기다려. 그런 다음 필요하면 클라이언트 설정을 다시 불러오고, 연결한 후 서버의 도구 목록을 조회해 제대로 작동하는지 확인해. list_modules, list_actions, invoke_action이 보여야 해.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'CLI 액세스',
+    menu: 'CLI',
+    description:
+      '구성원이 외부 코딩 에이전트와 터미널에서 애플리케이션 CLI를 설치하고 사용할 수 있게 합니다. 계정 인증, 역할 권한, 행 단위 규칙이 적용됩니다.',
+    status: { enabled: '활성', disabled: '비활성', readOnly: '읽기 전용' },
+    readOnlyAccess:
+      'CLI 액세스 설정을 볼 수 있습니다. 변경하려면 “설정 관리” 권한을 요청하세요.',
+    storeDisabled:
+      '설정 저장소가 꺼져 있어 이 설정은 배포 구성에서 가져옵니다. 여기에서 변경할 수 없습니다.',
+    loadFailed: 'CLI 액세스 설정을 불러오지 못했습니다',
+    enable: {
+      title: '외부 CLI 액세스 사용',
+      description:
+        '꺼져 있는 동안 외부 CLI 설치, 명령 목록 조회 및 직접 호출이 차단됩니다. 호스팅된 실행 환경과 온라인 에이전트는 영향을 받지 않습니다. 켜기 전에 아래에서 명령 이름과 모듈을 설정할 수 있습니다.',
+    },
+    readOnly: {
+      title: '읽기 전용 작업만 허용',
+      description:
+        '켜면 외부 CLI 클라이언트가 읽기 명령만 실행할 수 있으며, 쓰기 명령은 숨겨지고 거부됩니다.',
+    },
+    brand: {
+      binLabel: 'CLI 명령 이름',
+      binFormatError:
+        '소문자 영문자로 시작하는 2~32자의 소문자 영숫자 또는 하이픈을 입력하세요.',
+      binReservedError:
+        '“{{bin}}”은(는) 일반 시스템 명령과의 충돌을 막기 위해 예약된 이름입니다. 다른 이름을 선택하세요.',
+      binNotEditable:
+        '이 애플리케이션은 외부 npm 패키지로 CLI를 배포하므로 명령 이름이 패키지에 고정되어 있습니다.',
+      envPrefixHint:
+        '환경 변수는 {{prefix}}_SERVER와 {{prefix}}_API_KEY를 사용합니다.',
+      displayNameLabel: 'CLI 표시 이름',
+      displayNameHint:
+        '설치 창, 도움말 및 에이전트 스킬에 표시됩니다. 비워 두면 “{{fallback}}”을(를) 사용합니다.',
+      renameWarning:
+        '명령 이름을 {{from}}에서 {{to}}(으)로 변경하면 새로 설치하거나 업데이트할 때 적용됩니다. 기존 사용자는 “{{from}} update”를 실행해 “{{to}}”(으)로 전환할 수 있습니다.',
+    },
+    install: {
+      title: '설치 스크립트',
+      description:
+        '임시 다운로드 토큰을 발급하고 로그인하려면 “업무 기능”의 “외부 에이전트에서 사용” 권한이 필요합니다.',
+      notBuilt: '빌드되지 않음',
+      copy: '명령 복사',
+      copied: '명령을 복사했습니다',
+      guide: '설치 안내',
+    },
+    builtInCommands: '기본 제공 명령:',
+    excludedNote:
+      'CLI 매니페스트에서 제외된 경로는 공개되지 않으며, 고위험 작업은 명시적인 권한 부여가 필요합니다.',
+    modules: {
+      title: '모듈 공개 범위',
+      description:
+        '외부 CLI 클라이언트가 조회하고 호출할 수 있는 모듈을 설정합니다. 호출하는 사용자에게도 권한이 있는 명령만 실행됩니다.',
+      open: '전체 {{total}}개 모듈 중 {{open}}개 공개',
+      readOnlyBanner:
+        '“읽기 전용 작업만 허용”이 켜져 있습니다. 아래 모듈별 명령 수에는 쓰기 명령이 포함되지 않습니다.',
+      search: '모듈 또는 명령 검색…',
+      clearSearch: '검색어 지우기',
+      business: '업무 모듈',
+      system: '시스템 및 관리 모듈',
+      groupOpen: '전체 {{total}}개 중 {{open}}개 공개',
+      blocked: '차단됨',
+      commandCount: '명령 {{count}}개',
+      viewCommands: '명령 보기',
+      hideCommands: '명령 숨기기',
+      noMatch: '일치하는 모듈이나 명령이 없습니다.',
+      empty: 'CLI 명령을 제공하는 모듈이 아직 없습니다.',
+      read: '읽기',
+      write: '쓰기',
+    },
+    securityHint:
+      '보안 팁: 특정 외부 스크립트나 에이전트를 더 제한하려면(예: 레코드는 읽을 수 있지만 수정할 수는 없게) “API 키”에서 최소 권한만 부여한 키를 발급하세요.',
+    unsaved: {
+      badge: '저장되지 않음',
+      message: 'CLI 액세스 설정에 저장하지 않은 변경 사항이 있습니다',
+      reset: '되돌리기',
+      save: '저장',
+      saved: '저장되었으며 변경 사항이 바로 적용됩니다.',
+      conflict:
+        '다른 사용자가 설정을 변경했습니다. 최신 설정이 표시되었으니 다시 변경해 주세요.',
     },
   },
 };

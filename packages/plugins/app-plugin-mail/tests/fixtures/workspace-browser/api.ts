@@ -198,6 +198,7 @@ export async function installMailApi(page: Page): Promise<{
       });
     if (endpoint === 'me/mail/templates')
       return json({ data: [], meta: { total: 0 } });
+    if (endpoint === 'mail/messages/count') return json({ data: 0 });
     if (endpoint === 'mail/messages' || endpoint === 'mail/conversations') {
       const start = url.searchParams.get('pageToken') === 'page-2' ? 50 : 0;
       const accountId = url.searchParams.get('accountId') ?? 'alpha';

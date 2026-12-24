@@ -68,7 +68,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     insertVariable: '插入變數',
     keepEditing: '繼續編輯',
     kind: '通知範本',
-    noChannel: '未設定管道',
+    noChannel: '未設定管道，請前往「管道」分頁新增或啟用。',
     notEditable: '此通知範本的文案由外掛程式碼提供，不能在這裡修改。',
     reload: '重新載入',
     restore: '還原內建文案',

@@ -1,7 +1,7 @@
 import { useToaster } from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
-import { LockIcon, SearchIcon, XIcon } from 'lucide-react';
+import { LockIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import type {
@@ -74,9 +74,9 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
-/** Header and cell spacing of the settings page's tables, as in `DataTable`. */
-const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+/** Cell spacing of the settings page's tables, as in `DataTable`. */
 const CELL = 'px-3 py-2.5 whitespace-normal';
 
 const textKey = (value: NotificationTemplateText): string =>
@@ -100,6 +100,30 @@ function configuredFamilies(
           .map((channel) => channel.channelType),
       )
     : undefined;
+}
+
+/** A warning icon beside a column heading, saying on hover and keyboard focus that the family has no enabled channel. */
+function NoChannelHint({ label }: { readonly label: string }): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label={label}
+          />
+        }
+      >
+        <TriangleAlertIcon
+          aria-hidden='true'
+          className='size-3.5 text-(--status-warning)'
+        />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 /**
@@ -373,31 +397,22 @@ export function NotificationKinds({
               <Table>
                 <TableHeader className='bg-muted/40'>
                   <TableRow className='hover:bg-transparent'>
-                    <TableHead className={HEAD}>
-                      {t('templates.kind')}
-                    </TableHead>
+                    <TableHead>{t('templates.kind')}</TableHead>
                     {families.length ? null : (
-                      <TableHead className={HEAD}>
-                        {t('templates.channel')}
-                      </TableHead>
+                      <TableHead>{t('templates.channel')}</TableHead>
                     )}
                     {families.map((value) => (
-                      <TableHead
-                        key={value}
-                        className={cn(HEAD, 'h-auto py-2 text-center')}
-                      >
-                        <span className='inline-flex items-center gap-1'>
+                      <TableHead key={value} className='text-center'>
+                        <span className='flex items-center justify-center gap-1'>
                           <FamilyIcon family={value} className='size-3.5' />
                           {display.familyName(value)}
+                          {configured && !configured.has(value) ? (
+                            <NoChannelHint label={t('templates.noChannel')} />
+                          ) : null}
                         </span>
-                        {configured && !configured.has(value) ? (
-                          <span className='block font-normal text-(--status-warning)'>
-                            {t('templates.noChannel')}
-                          </span>
-                        ) : null}
                       </TableHead>
                     ))}
-                    <TableHead className={cn(HEAD, 'w-px text-right')}>
+                    <TableHead className='w-px text-right'>
                       {t('deliveries.ranges.7d')}
                     </TableHead>
                   </TableRow>
@@ -408,14 +423,13 @@ export function NotificationKinds({
                     aria-labelledby={`notification-kind-group-${index}`}
                   >
                     <TableRow className='bg-muted/20 hover:bg-muted/20'>
-                      <TableHead
+                      <TableCell
                         id={`notification-kind-group-${index}`}
-                        scope='rowgroup'
                         colSpan={channelColumns + 2}
-                        className={cn(HEAD, 'h-auto py-1.5')}
+                        className='px-3 py-2 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
-                      </TableHead>
+                      </TableCell>
                     </TableRow>
                     {group.items.map((item) => {
                       const policies = declaredPolicies(item);
@@ -779,7 +793,7 @@ function KindDetail({
   return (
     <>
       <SheetHeader className='border-b pr-12'>
-        <SheetTitle className='text-lg'>
+        <SheetTitle>
           {detail ? text(detail.name) : t('templates.details')}
         </SheetTitle>
         <SheetDescription

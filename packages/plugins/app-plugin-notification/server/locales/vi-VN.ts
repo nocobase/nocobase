@@ -32,6 +32,8 @@ const viVN: NotificationServerResource = {
     channelNameTaken: 'Đã có kênh tên “{{name}}”.',
     channelNotDeletable:
       'Kênh “{{name}}” đến từ config.yml hoặc mã ứng dụng nên chỉ có thể tắt.',
+    smtpConfigLoadFailed:
+      'Không thể tải cấu hình hiện tại nên tạm thời không thể thay đổi máy chủ thư. Hãy kiểm tra nhật ký máy chủ, sửa cấu hình rồi thử lại.',
     settingsChanged:
       'Cấu hình đã thay đổi kể từ khi bạn mở. Đã tải giá trị mới nhất; hãy xem lại và lưu lần nữa.',
     settingsStoreDisabled: 'Ứng dụng này đã tắt việc lưu cấu hình tại đây.',

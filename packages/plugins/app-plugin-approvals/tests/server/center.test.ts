@@ -1830,6 +1830,18 @@ test('every approval center route is declared in the API document', async ({
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
   const document = await app.container.resolve(apiDocsToken).getDocument();
   expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+  expect(document.components?.schemas?.ApprovalFlowsVersion).toMatchObject({
+    properties: {
+      inFlight: {
+        description: 'Running and returned documents locked to this version.',
+      },
+    },
+  });
+  expect(
+    document.components?.schemas?.ApprovalFlowsVersionDetail,
+  ).toMatchObject({
+    properties: { inFlight: { type: 'integer' }, files: { type: 'object' } },
+  });
   const paths = Object.entries(document.paths ?? {}).filter(([path]) =>
     path.startsWith('/api/approvalFlows'),
   );
@@ -1897,7 +1909,7 @@ test('every approval center route is declared in the API document', async ({
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
-  expect(commands).toHaveLength(15);
+  expect(commands).toHaveLength(13);
   expect(
     commands
       .filter(({ confirm }) => confirm)
@@ -1907,7 +1919,6 @@ test('every approval center route is declared in the API document', async ({
     'approvals:delete',
     'approvals:documents:terminate',
     'approvals:versions:delete',
-    'approvals:versions:enable',
   ]);
   expect(
     commands.find(({ id }) => id === 'approvals:versions:env:set'),
@@ -1925,9 +1936,7 @@ test('every approval center route is declared in the API document', async ({
       "approvals:get": "approvalFlows.flows/view",
       "approvals:list": "approvalFlows.flows/view",
       "approvals:people:list": undefined,
-      "approvals:settings:update": "approvalFlows.flows/manage",
       "approvals:versions:delete": "approvalFlows.flows/delete",
-      "approvals:versions:enable": "approvalFlows.flows/manage",
       "approvals:versions:env:set": "approvalFlows.flows/configure",
       "approvals:versions:get": "approvalFlows.flows/view",
       "approvals:versions:list": "approvalFlows.flows/view",

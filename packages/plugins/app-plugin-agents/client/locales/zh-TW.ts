@@ -310,10 +310,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       filterLabel: '依類型篩選',
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
-      chatHint:
-        '使用應用程式已設定的模型服務，可回答問題、查詢資料，並依權限執行業務操作，例如設定簽核草稿。',
+      chatHint: '適合問答、查詢資料及在您的權限內處理業務，無需執行環境。',
       codingHint:
-        '使用已連線執行環境中的 Codex、Claude Code 等工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
+        '使用編碼工具讀寫專案檔案、執行指令和執行測試，需先連線執行環境。',
     },
     search: '搜尋 Agent',
     pageDescription:
@@ -2415,7 +2414,7 @@ const zhTW: LocaleResource<typeof enUS> = {
             title: '在外部 Agent 中使用',
             description:
               '下載目前應用程式 CLI 並在外部 Coding Agent 中登入使用。',
-            all: '使用應用程式 CLI',
+            all: '在外部 Agent 中使用',
           },
         },
       },
@@ -2440,9 +2439,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         services: '模型服務',
         skills: '技能',
         mcp: 'MCP 存取',
+        cliAccess: 'CLI 存取',
       },
     },
     mcpSettings: { read: '檢視設定', manage: '管理設定' },
+    cliSettings: { read: '檢視設定', manage: '管理設定' },
     actions: { read: '檢視', manage: '管理' },
     keyScopes: {
       agents: {
@@ -2548,6 +2549,15 @@ const zhTW: LocaleResource<typeof enUS> = {
     dialogTitle: '在 Agent 中使用 {{appName}}',
     dialogDescription:
       '安裝 {{bin}} CLI，讓本機的程式開發 Agent（Claude Code、Codex、T3 Code 等）在您的權限範圍內操作 {{appName}}。',
+    readOnlyBadge: '僅允許唯讀呼叫',
+    disabledTitle: 'CLI 存取尚未啟用',
+    disabledDescription:
+      '目前應用程式尚未開啟外部 CLI 存取。開啟後，成員即可在外部程式開發 Agent 中安裝並登入應用程式 CLI。',
+    later: '稍後再說',
+    enableNow: '立即啟用 CLI 存取',
+    enabledToast: '已啟用 CLI 存取',
+    usePermissionHint:
+      '您的角色沒有「在外部 Agent 中使用」權限，因此不會在此產生臨時下載權杖。若要使用瀏覽器登入，請申請該權限，或改用下方的 API 金鑰方式連線。',
     unavailableDescription: '目前的執行個體還沒有可發佈的 {{bin}} CLI 套件。',
     unavailableTitle: '尚未產生應用程式 CLI 套件',
     unavailableHint:
@@ -2559,9 +2569,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     regenerateToken: '重新產生權杖',
     mintingToken: '正在產生臨時下載權杖…',
     tokenError: '無法產生 CLI 下載權杖。',
-    tabs: { agent: '傳給 Agent', manual: '手動安裝' },
+    tabs: { agent: '傳給 Agent', manual: '手動安裝', apiKey: 'API 金鑰方式' },
     agentTabHint:
       '將以下提示詞貼到 Claude Code、Codex 或 T3 Code，即可自動完成安裝、匯入技能與登入：',
+    apiKeyTabHint:
+      '在無圖形介面伺服器、CI 流程或受限自動化中，請透過環境變數 {{prefix}}_SERVER 與 {{prefix}}_API_KEY 使用 API 金鑰驗證。',
+    manageKeys: '管理 API 金鑰',
     promptIntro:
       '請在這台電腦上安裝並設定 {{appName}} 的 CLI（`{{bin}}`），以便操作 {{serverUrl}} 上的 {{appName}}。',
     promptSteps: {
@@ -2579,8 +2592,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     steps: {
       install: '安裝 CLI',
       login: '透過瀏覽器登入',
-      apiKeyHint:
-        '在無圖形介面或 CI 環境中，也可以改用 API 金鑰驗證（{{prefix}}_API_KEY）：',
       skills: '安裝內建的 Agent 技能',
       verify: '驗證登入並檢視可用指令',
     },
@@ -2687,6 +2698,85 @@ const zhTW: LocaleResource<typeof enUS> = {
         prompt:
           '請把這個 NocoBase 應用程式作為 MCP 伺服器加入你的使用者層級（個人）設定，以便使用它的工具：\n\n- 名稱：{{name}}\n- 傳輸方式：Streamable HTTP（遠端、無狀態，不使用 OAuth）\n- URL：{{url}}\n- 驗證：每個請求都帶上標頭 "Authorization: Bearer {{key}}"\n\n步驟：\n1. 依照你自己的文件加入遠端 MCP 伺服器，把上面的設定寫入你的使用者層級設定檔，不要寫進共用專案或程式碼儲存庫裡的檔案。{{key}} 原樣保留。\n2. 告訴我你修改的設定檔的完整路徑、放標頭的欄位，以及需要我在那裡把 {{key}} 換成自己的 API 金鑰。\n3. 不要在聊天中向我索取 API 金鑰，也不要顯示或複述它。\n4. 等我告訴你已經填好後，如果用戶端需要，就重新載入設定，再連線並列出它的工具，確認可以使用：應能看到 list_modules、list_actions 和 invoke_action。',
       },
+    },
+  },
+  cliSettings: {
+    title: 'CLI 存取',
+    menu: 'CLI',
+    description:
+      '允許成員在外部程式開發 Agent 與終端機中安裝並使用應用程式 CLI，統一受帳號驗證、角色權限與資料列規則約束。',
+    status: { enabled: '已啟用', disabled: '未啟用', readOnly: '唯讀' },
+    readOnlyAccess:
+      '您有「檢視設定」權限。若要修改 CLI 存取設定，請申請「管理設定」權限。',
+    storeDisabled: '設定儲存未開啟，這些設定來自部署設定，無法在此修改。',
+    loadFailed: '無法載入 CLI 存取設定',
+    enable: {
+      title: '啟用外部 CLI 存取',
+      description:
+        '關閉時會拒絕外部 CLI 安裝、指令清單探索與直接呼叫，不影響託管執行環境與線上 Agent。您可以先在下方設定指令名稱與開放模組再開啟。',
+    },
+    readOnly: {
+      title: '僅允許唯讀操作',
+      description:
+        '開啟後，外部 CLI 用戶端只能執行讀取指令，寫入與狀態變更指令將隱藏並遭到拒絕。',
+    },
+    brand: {
+      binLabel: 'CLI 指令名稱',
+      binFormatError:
+        '請使用 2 到 32 個小寫字母、數字或連字號，並以小寫字母開頭。',
+      binReservedError:
+        '「{{bin}}」為保留名稱，為避免與常見系統指令衝突，請改用其他名稱。',
+      binNotEditable:
+        '此應用程式透過外部 npm 套件發佈 CLI，指令名稱由套件固定，無法在此修改。',
+      envPrefixHint: '環境變數將使用 {{prefix}}_SERVER 與 {{prefix}}_API_KEY。',
+      displayNameLabel: 'CLI 顯示名稱',
+      displayNameHint:
+        '顯示於安裝對話框、說明文字與 Agent 技能中；留空時使用「{{fallback}}」。',
+      renameWarning:
+        '將指令名稱從 {{from}} 改為 {{to}} 會套用於新安裝與更新。已安裝的使用者執行「{{from}} update」即可切換為「{{to}}」。',
+    },
+    install: {
+      title: '安裝腳本',
+      description:
+        '成員需要業務權限中的「在外部 Agent 中使用」，才能簽發臨時下載權杖並登入。',
+      notBuilt: '尚未建置',
+      copy: '複製指令',
+      copied: '已複製指令',
+      guide: '安裝說明',
+    },
+    builtInCommands: '內建指令：',
+    excludedNote:
+      '未包含在 CLI 清單中的路由不會對外開放；高風險操作須經明確授權才可使用。',
+    modules: {
+      title: '模組開放範圍',
+      description:
+        '設定外部 CLI 用戶端可探索及呼叫的模組。只有呼叫者本身也有權限的指令才能執行。',
+      open: '已開放 {{open}} / {{total}} 個模組',
+      readOnlyBanner:
+        '目前已開啟「僅允許唯讀操作」，下方各模組的指令數已排除寫入指令。',
+      search: '搜尋模組或指令…',
+      clearSearch: '清除搜尋',
+      business: '業務模組',
+      system: '系統與管理模組',
+      groupOpen: '已開放 {{open}} / {{total}}',
+      blocked: '已封鎖',
+      commandCount: '{{count}} 個指令',
+      viewCommands: '檢視指令',
+      hideCommands: '收合指令',
+      noMatch: '找不到符合的模組或指令。',
+      empty: '尚無提供 CLI 指令的模組。',
+      read: '讀取',
+      write: '寫入',
+    },
+    securityHint:
+      '安全提示：若要進一步限制某個外部腳本或 Agent（例如只能讀取資料、不能修改），請在「API 金鑰」中簽發最小權限的受限金鑰。',
+    unsaved: {
+      badge: '未儲存',
+      message: 'CLI 存取設定有未儲存的變更',
+      reset: '重設',
+      save: '儲存',
+      saved: '已儲存，立即生效。',
+      conflict: '其他人剛修改了設定，已顯示最新設定，請重新修改。',
     },
   },
 };

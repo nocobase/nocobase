@@ -1,5 +1,28 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.27
+
+### Minor Changes
+
+- f04a12b: Add, edit, test, enable and delete authenticators through `/api/authentication/settings/authenticators`, and turn username sign-in, command line sign-in and API keys on or off, change or restore them from their rows on the Authentication settings page. The page shows which configuration turns each sign-in method on, and tells a method that is off or could not be used from one that is not configured. A change that could cut people off from their accounts asks first, and an authenticator something else uses is not deleted. The sign-in page shows enabled authenticators without code changes through `useAuthenticatorSignInButtons()` and `useAuthenticatorSignInMethods()`, and authenticator types can add panels to the account security page. An authenticator can also manage which accounts it links to people. To adopt the hooks in an existing application, follow the authenticators section of the `nocobase-app-upgrade` Skill.
+
+### Patch Changes
+
+- f04a12b: A named configuration entry whose name ends in a word such as `key`, `token`, `secret` or `password`, for example the authenticator `api-key` or `corp-token`, is no longer treated as a secret as a whole. Its settings are listed, changed and deleted like those of any other entry, and only its secret fields are masked and sealed.
+- Updated dependencies [062ab88]
+- Updated dependencies [f5a6c74]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/jobs@3.0.0-beta.4
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/db-mssql@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.2
+  - @nocobase/db-oracle@3.0.0-beta.2
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+
 ## 5.0.0-beta.26
 
 ### Minor Changes

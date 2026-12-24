@@ -74,9 +74,11 @@ const viVN: LocaleResource<typeof enUS> = {
         services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
         mcp: 'Truy cập MCP',
+        cliAccess: 'Truy cập CLI',
       },
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
+    cliSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
     actions: { read: 'Xem', manage: 'Quản lý' },
     keyScopes: {
       agents: {

@@ -70,7 +70,7 @@ const koKR: LocaleResource<typeof enUS> = {
     insertVariable: '변수 삽입',
     keepEditing: '계속 편집',
     kind: '알림 템플릿',
-    noChannel: '채널 없음',
+    noChannel: "설정된 채널이 없습니다. '채널' 탭에서 추가하거나 활성화하세요.",
     notEditable:
       '이 템플릿의 문구는 플러그인 코드에 정의되어 있어 여기에서 변경할 수 없습니다.',
     reload: '다시 불러오기',

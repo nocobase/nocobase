@@ -68,7 +68,7 @@ const enUS = {
     insertVariable: 'Insert variable',
     keepEditing: 'Keep editing',
     kind: 'Notification template',
-    noChannel: 'No channel set up',
+    noChannel: 'No channel set up. Add or enable one on the Channels tab.',
     notEditable:
       "This template's text comes from its plugin's code and cannot be changed here.",
     reload: 'Reload',

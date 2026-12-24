@@ -75,9 +75,14 @@ const esES: LocaleResource<typeof enUS> = {
         services: 'Servicios de modelos',
         skills: 'Habilidades',
         mcp: 'Acceso MCP',
+        cliAccess: 'Acceso CLI',
       },
     },
     mcpSettings: {
+      read: 'Ver configuración',
+      manage: 'Administrar configuración',
+    },
+    cliSettings: {
       read: 'Ver configuración',
       manage: 'Administrar configuración',
     },

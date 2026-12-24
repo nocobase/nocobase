@@ -45,10 +45,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     status: '状态',
     actions: '操作',
   },
-  groups: {
-    enabled: '已启用 {{count}}',
-    disabled: '未启用 {{count}}',
-  },
   status: {
     enabled: '已启用',
     skillsOnly: '已启用 · 只含 Skill',

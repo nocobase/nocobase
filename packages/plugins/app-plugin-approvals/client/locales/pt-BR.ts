@@ -20,6 +20,7 @@ const ptBR: ApprovalFlowsResource = {
     pending: 'Aguardando primeira ativação',
     unpublished: 'V{{no}} não publicada',
   },
+  fileUsage: 'Anexos de aprovações',
   nav: {
     center: 'Aprovações',
     groupApprovals: 'Aprovações',

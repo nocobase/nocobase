@@ -519,6 +519,131 @@ it('accepts exact decimal strings within their configured precision and scale', 
 });
 
 describe('business collection field mapping', () => {
+  it('distinguishes physical keys, inverse relations and file-shaped collections', async () => {
+    const schema = await mapImportCollection(
+      {
+        name: 'orders',
+        fields: [
+          { name: 'buyer_id', type: 'integer' },
+          {
+            name: 'lines',
+            type: 'hasMany',
+            target: 'items',
+            foreignKey: 'orderId',
+          },
+          { name: 'receipt', type: 'belongsTo', target: 'receipts' },
+          { name: 'hidden', type: 'belongsTo', target: 'missing' },
+        ],
+        constraints: [
+          {
+            type: 'foreignKey',
+            fields: ['buyer_id'],
+            references: { collection: 'items', fields: ['id'] },
+          },
+        ],
+      },
+      'en-US',
+      async (name) =>
+        name === 'items'
+          ? {
+              fields: [
+                { name: 'id', type: 'integer', primaryKey: true },
+                { name: 'orderId', type: 'integer', nullable: false },
+              ],
+            }
+          : undefined,
+      async (name) =>
+        name === 'receipts'
+          ? {
+              fields: [
+                'id',
+                'disk',
+                'key',
+                'filename',
+                'ext',
+                'mimeType',
+                'size',
+                'createdAt',
+                'updatedAt',
+              ].map((name) => ({ name, type: 'string' as const })),
+            }
+          : undefined,
+    );
+    expect(schema.model.fields).toEqual([
+      {
+        name: 'buyerId',
+        type: 'belongsTo',
+        interface: 'record',
+        target: 'items',
+        targetKey: 'id',
+        source: { collection: 'orders', column: 'buyer_id', target: 'items' },
+      },
+      {
+        name: 'lines',
+        type: 'hasMany',
+        interface: 'subtable',
+        target: 'items',
+        targetKey: 'id',
+        snapshot: [{ name: 'orderId', type: 'integer', nullable: false }],
+        source: { collection: 'orders', column: 'lines', target: 'items' },
+      },
+      {
+        name: 'receipt',
+        type: 'belongsTo',
+        interface: 'file',
+        target: 'files',
+        source: { collection: 'orders', column: 'receipt', target: 'receipts' },
+      },
+    ]);
+    expect(schema.targets.map(({ collection }) => collection)).toEqual([
+      'items',
+    ]);
+    expect(schema.sourceFields).toEqual({
+      buyerId: { name: 'buyer_id', type: 'integer', basis: 'foreignKey' },
+      lines: { name: 'lines', type: 'hasMany', basis: 'schema' },
+      receipt: { name: 'receipt', type: 'belongsTo', basis: 'schema' },
+    });
+    expect(schema.notices.map(({ code }) => code)).toEqual([
+      'confirmSnapshot',
+      'renamed',
+      'confirmSnapshot',
+      'unavailableTarget',
+    ]);
+  });
+
+  it('reserves normalized names only for imported columns', async () => {
+    const schema = await mapImportCollection(
+      {
+        fields: [
+          { name: 'item_code', type: 'blob' },
+          { name: 'itemCode', type: 'string', length: 10, nullable: false },
+          { name: 'item-code', type: 'boolean', defaultValue: false },
+        ],
+      },
+      'en-US',
+      async () => undefined,
+    );
+    expect(schema.model.fields).toEqual([
+      {
+        name: 'itemCode',
+        type: 'string',
+        interface: 'text',
+        length: 10,
+        nullable: false,
+      },
+      {
+        name: 'itemCode2',
+        type: 'boolean',
+        interface: 'boolean',
+        defaultValue: false,
+      },
+    ]);
+    expect(schema.notices.map(({ code }) => code)).toEqual([
+      'useFile',
+      'renamed',
+    ]);
+  });
+
   it('lists and reads permitted and conditionally permitted business tables', async () => {
     const names = [
       'permitted',

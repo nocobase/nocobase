@@ -568,7 +568,7 @@ describe('The default System settings menu', () => {
     );
   const ai = [
     'systemSettings.ai',
-    ['agents', 'models', 'runtimes', 'skills', 'mcp', 'usage'],
+    ['agents', 'models', 'runtimes', 'skills', 'mcp', 'cli', 'usage'],
   ];
   // Applications composed from this template, such as the commercial editions, register more plugins whose pages join
   // the menu by their navigation.order. There the Default pages keep this order; in the template itself the menu has
@@ -622,11 +622,17 @@ describe('The default System settings menu', () => {
     expect(
       outline(menu(routes, new Set(departmentPages.map(routeKey)))),
     ).not.toContain('members');
-    // MCP access keeps its address and page grant inside AI.
+    // MCP and CLI access keep their addresses and page grants inside AI.
     const mcp = find(routes, 'mcp');
     expect(mcp.path).toBe('/settings/mcp');
     expect(mcp.authz).toEqual({
       resource: { type: 'page', id: 'settings.mcp' },
+      action: 'access',
+    });
+    const cli = find(routes, 'cli');
+    expect(cli.path).toBe('/settings/cli');
+    expect(cli.authz).toEqual({
+      resource: { type: 'page', id: 'settings.cli' },
       action: 'access',
     });
   });
@@ -652,6 +658,9 @@ describe('The default System settings menu', () => {
         .find(({ route }) => route.name === name)
         ?.parents?.map(({ title }) => title);
     expect(titled('mcp')).toEqual([
+      find(routes, 'systemSettings.ai').navigation?.title,
+    ]);
+    expect(titled('cli')).toEqual([
       find(routes, 'systemSettings.ai').navigation?.title,
     ]);
     expect(titled('settingsUsers')).toBeUndefined();

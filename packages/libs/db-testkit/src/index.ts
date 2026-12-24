@@ -240,35 +240,6 @@ export function defineDatabaseContractSuite<
 }
 
 /**
- * Register an integration contract against a dialect-owned adapter.
- *
- * The adapter owns all connection details and physical cleanup. A shared
- * contract only receives a ready context and never selects a dialect.
- */
-export function defineDatabaseIntegrationSuite<
-  TContext extends DatabaseIntegrationContext,
->(
-  adapter: DatabaseIntegrationAdapter<TContext>,
-  define: (context: TContext) => void,
-  title = 'database integration contract',
-): void {
-  describe(`${title} [${adapter.name}]`, () => {
-    const context = adapter.createContext();
-
-    beforeEach(async () => {
-      await adapter.setupContext?.(context);
-    });
-
-    afterEach(async () => {
-      if (adapter.cleanupContext) await adapter.cleanupContext(context);
-      else await context.cleanup();
-    });
-
-    defineContextSuite(define, () => context);
-  });
-}
-
-/**
  * Creates the small lifecycle wrapper used by the dialect packages' adapter
  * implementations. The returned factory keeps the shared context shape
  * independent from any particular native driver.
@@ -321,13 +292,6 @@ export function truncateIdentifier(identifier: string, maxLength = 63): string {
   return `${identifier.slice(0, maxLength - suffix.length - 1)}_${suffix}`;
 }
 
-function defineContextSuite<TContext>(
-  define: (context: TContext) => void,
-  getContext: () => TContext,
-): void {
-  define(getContext());
-}
-
 export { definePortableIntegrationContracts } from './integration-contracts.js';
 export {
   parseDatabaseIntegrationArguments,
@@ -336,6 +300,7 @@ export {
 export { loadDatabaseIntegrationTests } from './integration-loader.js';
 export { describeTestDatabaseProvisioner } from './test-provisioner-contract.js';
 export {
+  defineDatabaseIntegrationSuite,
   describeIntegrationDatabases,
   expectForeignKeyViolation,
   expectUniqueViolation,

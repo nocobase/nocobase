@@ -183,58 +183,40 @@ export const ModelRefSchema: z.ZodType<ModelRef> = z.strictObject({
     .describe('The provider’s model identifier.'),
 });
 
+const connectionFields = {
+  service: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe('The configured model service name.'),
+  provider: ProviderSchema.optional().describe(
+    'The provider implementation to use.',
+  ),
+  baseUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .describe('The provider’s API base URL.'),
+  apiKey: z
+    .string()
+    .max(4000)
+    .nullable()
+    .optional()
+    .describe('The provider API key.'),
+};
+
 export const ConnectionSchema: z.ZodType<ModelConnectionRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
   });
 
 export const ConnectionCheckSchema: z.ZodType<ModelConnectionCheckRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
     model: z
       .string()
       .trim()

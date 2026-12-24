@@ -77,9 +77,14 @@ const frFR: LocaleResource<typeof enUS> = {
         services: 'Services de modèles',
         skills: 'Compétences',
         mcp: 'Accès MCP',
+        cliAccess: 'Accès CLI',
       },
     },
     mcpSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
+    },
+    cliSettings: {
       read: 'Voir les paramètres',
       manage: 'Gérer les paramètres',
     },

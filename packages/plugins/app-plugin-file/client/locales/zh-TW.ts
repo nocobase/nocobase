@@ -59,9 +59,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       disk: '存到',
       download: '下載',
       files: '檔案',
-      setting: '設定',
-      value: '目前值',
-      source: '來源',
       actions: '操作',
     },
     default: '預設',
@@ -122,7 +119,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     defaultSubtitle: '新上傳的檔案預設存到這裡。',
     notDefaultSubtitle: '只被指定它的功能使用。',
     notFound: '未設定磁碟 {{disk}}。',
-    howToChange: '如何修改',
+    configuration: '基本設定',
+    rowActions: '{{disk}} 的操作',
+    viewDetails: '檢視設定與診斷',
+    howToChange: '如何修改設定',
+    howToChangeIntro:
+      '在 `config.yml` 中設定 `drive.disks.{{disk}}`，然後重新部署應用程式。',
     howToChangeNote:
       '也支援阿里雲 OSS（`oss`）和自訂驅動。修改後需要重新部署，並把反向代理的請求本文上限調到不低於單檔上限。',
     snippet: {
@@ -141,12 +143,9 @@ const zhTW: LocaleResource<typeof enUS> = {
         '也可改用 provider: aliyun-ecs-ram-role，兩者不可同時使用',
     },
     check: {
-      title: '檢查',
-      run: '檢查',
-      rerun: '重新檢查',
+      title: '讀寫檢查',
+      run: '檢查磁碟',
       all: '檢查全部磁碟',
-      allRunning: '正在檢查磁碟…',
-      runDisk: '檢查 {{disk}}',
       announce: '{{disk}}：{{result}}',
       announceAll: '全部磁碟已檢查。正常：{{ok}}；失敗或未能執行：{{failed}}。',
       leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
@@ -185,7 +184,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         unknown: '失敗',
       },
     },
-    usedBy: '使用這個磁碟的功能',
+    usedBy: '使用此磁碟的功能',
     noUsagesOnDisk: '沒有功能在這個磁碟上存檔案。',
     download: {
       authenticated: '需登入與權限',

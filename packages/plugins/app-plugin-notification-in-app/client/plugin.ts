@@ -7,11 +7,8 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Bell } from 'lucide-react';
 
-import {
-  createInboxBadge,
-  createInboxButton,
-  useInboxBadge,
-} from './components/inbox-badge.js';
+import { createInboxBadge, useInboxBadge } from './components/inbox-badge.js';
+import { createInboxButton } from './components/inbox-header.js';
 import locales from './locales/index.js';
 import serviceProviders from './service-provider.js';
 

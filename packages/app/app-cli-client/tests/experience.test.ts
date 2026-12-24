@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { configureAppCli } from '../src/config.ts';
 import { setOriginalArgv, unknownCommandError } from '../src/dynamic/index.ts';
 import { commandDocs } from '../src/docs.ts';
-import { CliCommandSchema } from '../src/dynamic/manifest.ts';
+import {
+  CliCommandSchema,
+  CliManifestSchema,
+} from '../src/dynamic/manifest.ts';
 import { send } from '../src/dynamic/execute.ts';
 import { renderAnswer } from '../src/dynamic/output.ts';
 import { errorJsonOf } from '../src/lib/envelope.ts';
@@ -37,6 +40,73 @@ const manifest: CliManifest = {
 };
 
 describe('CLI experience', () => {
+  it('ignores future manifest fields but rejects malformed upload limits', () => {
+    const parameter = {
+      name: 'file',
+      field: 'file',
+      in: 'file',
+      type: 'string',
+      required: false,
+      env: ['FILE', { file: 'CONFIG', path: 'input.file' }],
+      upload: {
+        method: 'POST',
+        path: '/files',
+        part: 'file',
+        field: 'id',
+        multiple: false,
+        maxBytes: 1024,
+      },
+    };
+    const input = {
+      ...manifest,
+      future: true,
+      commands: [
+        {
+          ...command,
+          future: true,
+          parameters: [{ ...parameter, future: true }],
+        },
+      ],
+    };
+    expect(CliManifestSchema.parse(input)).toEqual({
+      ...manifest,
+      commands: [{ ...command, parameters: [parameter] }],
+    });
+    const invalid = {
+      ...parameter,
+      upload: { ...parameter.upload, maxBytes: 1.5 },
+    };
+    const result = CliCommandSchema.safeParse({
+      ...command,
+      parameters: [invalid],
+    });
+    expect(result.error?.issues[0]?.path).toEqual([
+      'parameters',
+      0,
+      'upload',
+      'maxBytes',
+    ]);
+  });
+
+  it('ranks distinct command suggestions by distance then name before the help fallback', () => {
+    configureAppCli(TEST_CLI);
+    const commands = [
+      'issues',
+      'issue',
+      'issue',
+      'issue:show',
+      'issud',
+      'issue:list',
+    ].map((id) => ({ ...command, id }));
+    const error = errorJsonOf(unknownCommandError({ commands }, ['issu']));
+    expect(error.suggestions.map((item) => item.message)).toEqual([
+      'Did you mean issud?',
+      'Did you mean issue?',
+      'Did you mean issues?',
+      'List available commands.',
+    ]);
+  });
+
   it('documents required and alternative actions from the manifest', () => {
     configureAppCli(TEST_CLI);
     const parsed = CliCommandSchema.parse({

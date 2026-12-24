@@ -36,6 +36,8 @@ const jaJP: NotificationServerResource = {
     channelNameTaken: '「{{name}}」という名前のチャネルはすでにあります。',
     channelNotDeletable:
       'チャネル「{{name}}」は config.yml またはアプリケーションのコードで定義されているため、削除できません。無効にすることはできます。',
+    smtpConfigLoadFailed:
+      '現在の設定を読み込めなかったため、メールサーバーを変更できません。サーバーログを確認し、設定を修正してからもう一度お試しください。',
     settingsChanged:
       '画面を開いた後に設定が変更されました。最新の値を読み込んだので、確認してからもう一度保存してください。',
     settingsStoreDisabled:

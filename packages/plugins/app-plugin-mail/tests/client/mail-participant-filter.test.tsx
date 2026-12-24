@@ -59,8 +59,7 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
     namespace: MAIL_PLUGIN_NS,
     locale,
     fetch: answerApi(({ path, query }) => {
-      // The sidebar's counts read pages of messages; they are not the list.
-      if (path === 'mail/messages') return { data: [], meta: { total: 0 } };
+      if (path === 'mail/messages/count') return { data: 0 };
       if (path === 'mail/conversations')
         return list(
           new URLSearchParams(

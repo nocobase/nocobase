@@ -50,10 +50,6 @@ const frFR: LocaleResource<typeof enUS> = {
     status: 'État',
     actions: 'Actions',
   },
-  groups: {
-    enabled: 'Activés {{count}}',
-    disabled: 'Non activés {{count}}',
-  },
   status: {
     enabled: 'Activé',
     skillsOnly: 'Activé · Skills uniquement',

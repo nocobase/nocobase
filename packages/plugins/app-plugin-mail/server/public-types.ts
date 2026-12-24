@@ -29,6 +29,7 @@ export type {
   MailLabelColor,
   MailListConversationMessagesInput,
   MailListMessagesInput,
+  MailMessageFilter,
   MailManagedAccountView,
   MailManagementMessageAction,
   MailManagementMessageActionInput,

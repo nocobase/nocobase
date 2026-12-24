@@ -1,5 +1,11 @@
 # @nocobase/jobs
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- f5a6c74: Remove obsolete Scheduler 1.x rules before consumption so missed schedules no longer log missing-handler errors after an upgrade.
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

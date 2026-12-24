@@ -46,10 +46,6 @@ const koKR: LocaleResource<typeof enUS> = {
     status: '상태',
     actions: '관리',
   },
-  groups: {
-    enabled: '활성 {{count}}개',
-    disabled: '비활성 {{count}}개',
-  },
   status: {
     enabled: '활성',
     skillsOnly: '활성 · 스킬 전용',

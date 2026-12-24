@@ -49,10 +49,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     status: 'Status',
     actions: 'Ações',
   },
-  groups: {
-    enabled: 'Ativados {{count}}',
-    disabled: 'Não ativados {{count}}',
-  },
   status: {
     enabled: 'Ativado',
     skillsOnly: 'Ativado · Apenas Skills',

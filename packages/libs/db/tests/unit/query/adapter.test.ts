@@ -39,3 +39,35 @@ it.each(['oracledb', 'mssql', 'mysql2', 'pg', 'better-sqlite3'])(
     }
   },
 );
+
+it('orders by aggregates inside and outside a subquery and clears outer pagination', async () => {
+  const client = knex({ client: 'pg' });
+  try {
+    const adapter = new KnexQueryAdapter(
+      () => client,
+      new DefaultNamingStrategy({ tablePrefix: 'app_' }),
+    );
+    const query = adapter
+      .selectFrom('orders')
+      .select((eb) => [eb.fn.sum<number>('orderAmount').as('total')])
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('payments')
+            .select((sub) => [sub.fn.countAll<number>().as('paid')])
+            .orderBy('paid', 'desc')
+            .limit(2),
+        ),
+      )
+      .orderBy('total', 'asc')
+      .limit(5)
+      .offset(1);
+    const { sql, parameters } = query.clearLimit().clearOffset().compile();
+    expect(sql).toBe(
+      'select cast(sum("order_amount") as text) as "total" from "app_orders" where exists (select count(*) as "paid" from "app_payments" order by count(*) desc limit ?) order by sum("order_amount") asc',
+    );
+    expect(parameters).toEqual([2]);
+  } finally {
+    await client.destroy();
+  }
+});

@@ -34,6 +34,8 @@ const idID: NotificationServerResource = {
     channelNameTaken: 'Saluran bernama “{{name}}” sudah ada.',
     channelNotDeletable:
       'Saluran “{{name}}” berasal dari config.yml atau kode aplikasi, jadi hanya bisa dinonaktifkan.',
+    smtpConfigLoadFailed:
+      'Konfigurasi saat ini gagal dimuat. Server email belum dapat diubah. Periksa log server, perbaiki konfigurasi, lalu coba lagi.',
     settingsChanged:
       'Pengaturan berubah sejak Anda membukanya. Nilai terbaru sudah dimuat; tinjau lalu simpan lagi.',
     settingsStoreDisabled:

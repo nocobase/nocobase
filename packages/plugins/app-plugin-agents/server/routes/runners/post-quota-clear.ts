@@ -11,7 +11,6 @@ import {
   emptyResponse,
 } from '@nocobase/app-server/router';
 
-import { z } from 'zod';
 import {
   personOrRunSecurity,
   errorHandler,
@@ -19,13 +18,13 @@ import {
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { AgentToolSchema, tags } = runnerAdminRoutes;
+const { tags } = runnerAdminRoutes;
 
 /** POST /api/settings/agents/runners/:runnerId/quota/clear. */
 const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runnerParam, notVisible, revocableRunner } =
+    const { quotaInput, runnerParam, notVisible, revocableRunner } =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).post(
@@ -59,26 +58,7 @@ const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       runnerParam,
-      apiValidator(
-        'json',
-        z.strictObject({
-          tool: AgentToolSchema.describe(
-            'The coding tool whose quota mark is selected.',
-          ),
-          scope: z
-            .enum(['tool', 'provider', 'model'])
-            .describe('The scope of the selected quota mark.'),
-          target: z
-            .string()
-            .max(200)
-            .describe('The provider or model id; empty for a whole-tool mark.'),
-          window: z
-            .string()
-            .min(1)
-            .max(100)
-            .describe('The selected usage window.'),
-        }),
-      ),
+      apiValidator('json', quotaInput()),
       async (context) => {
         const runner = await revocableRunner(context);
         await services.runners.clearQuota(runner.id, context.req.valid('json'));

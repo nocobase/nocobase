@@ -33,6 +33,8 @@ const koKR: NotificationServerResource = {
     channelNameTaken: '이름이 “{{name}}”인 채널이 이미 있습니다.',
     channelNotDeletable:
       '“{{name}}” 채널은 config.yml 또는 애플리케이션 코드에 정의되어 있어 비활성화만 할 수 있습니다.',
+    smtpConfigLoadFailed:
+      '현재 구성을 불러오지 못해 메일 서버를 변경할 수 없습니다. 서버 로그를 확인하고 구성을 수정한 후 다시 시도하세요.',
     settingsChanged:
       '페이지를 연 뒤에 설정이 변경되었습니다. 최신 값을 불러왔으니 확인한 후 다시 저장해 주세요.',
     settingsStoreDisabled:

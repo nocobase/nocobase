@@ -22,6 +22,10 @@ vi.mock('../src/acp-service.ts', async (original) => ({
   ...(await original<typeof import('../src/acp-service.ts')>()),
   restartAcpServices: mocks.restart,
 }));
+vi.mock('../src/rename.ts', async (original) => ({
+  ...(await original<typeof import('../src/rename.ts')>()),
+  changedBrand: async () => undefined,
+}));
 vi.mock('../src/install.ts', async (original) => ({
   ...(await original<typeof import('../src/install.ts')>()),
   detectInstallation: (root: string) => ({ mode: 'cli', prefix: root }),

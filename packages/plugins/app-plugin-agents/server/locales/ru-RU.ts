@@ -73,9 +73,14 @@ const ruRU: LocaleResource<typeof enUS> = {
         services: 'Сервисы моделей',
         skills: 'Навыки',
         mcp: 'Доступ по MCP',
+        cliAccess: 'Доступ по CLI',
       },
     },
     mcpSettings: {
+      read: 'Просмотр настроек',
+      manage: 'Управление настройками',
+    },
+    cliSettings: {
       read: 'Просмотр настроек',
       manage: 'Управление настройками',
     },
