@@ -35,7 +35,7 @@ import { beforeCreateForViewCollection } from './hooks/beforeCreateForViewCollec
 import { beforeDestoryField } from './hooks/beforeDestoryField';
 import { CollectionModel, FieldModel } from './models';
 import collectionActions from './resourcers/collections';
-import { assertValidCollectionOptions, InvalidCollectionOptionError } from './collection-options';
+import { createCollectionOptionValidator } from './collection-options';
 import viewResourcer from './resourcers/views';
 import mainDataSourceResource from './resourcers/main-data-source';
 import { registerDataSourceMainMcpPostProcessors } from './mcp-post-processors';
@@ -410,23 +410,16 @@ export class PluginDataSourceMainServer extends Plugin {
 
     this.app.on('beforeStart', loadCollections);
 
+    const validateOptions = createCollectionOptionValidator(this.db.sequelize.getDialect());
     this.app.resourceManager.use(async function validateCollectionOptions(ctx, next) {
       const { resourceName, actionName, params } = ctx.action;
-      if (
-        resourceName === 'collections' &&
-        ['create', 'update', 'apply', 'firstOrCreate', 'updateOrCreate'].includes(actionName)
-      ) {
-        try {
-          assertValidCollectionOptions(params.values ?? ctx.request.body, { actionName });
-        } catch (error) {
-          if (error instanceof InvalidCollectionOptionError) {
-            return ctx.throw(400, error.message);
-          }
-          throw error;
-        }
+      const path = validateOptions(resourceName, actionName, params.values ?? ctx.request.body, params.filterByTk);
+      if (path) {
+        return ctx.throw(400, ctx.i18n.t('Invalid collection option at {{path}}', { ns: 'data-source-main', path }));
       }
       await next();
     });
+
     this.app.resourceManager.use(async function pushUISchemaWhenUpdateCollectionField(ctx, next) {
       const { resourceName, actionName } = ctx.action;
       if (resourceName === 'collections.fields' && actionName === 'update') {

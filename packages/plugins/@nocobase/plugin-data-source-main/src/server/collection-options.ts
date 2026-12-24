@@ -7,141 +7,187 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import lodash from 'lodash';
+import { isPlainObject } from 'lodash';
 
-/**
- * Collection options that can be provided through the collections HTTP API.
- * Internal-only options (tableName, from, origin, model, repository, etc.) must
- * not be accepted from a request body: MagicAttributeModel would persist them
- * into the collection's options JSON and they are later used to build SQL.
- */
-const COLLECTION_OPTION_KEYS = new Set([
-  'name',
-  'key',
-  'title',
-  'description',
-  'template',
-  'fields',
-  'inherits',
-  'category',
-  'autoGenId',
-  'createdAt',
-  'createdBy',
-  'updatedAt',
-  'updatedBy',
-  'timestamps',
-  'sortable',
-  'logging',
-  'view',
-  'viewName',
-  'writableView',
-  'databaseView',
-  'schema',
-  'sql',
-  'sources',
-  'storage',
-  'simplePaginate',
-  'filterTargetKey',
-  'tree',
-  'titleField',
-  'hidden',
-  'sort',
-  'isThrough',
-  'dataCategory',
-  'namespace',
-]);
+type Rule = (value: unknown, path: string) => string | undefined;
+const writes = new Set(['create', 'update', 'apply', 'firstOrCreate', 'updateOrCreate']);
+const identifierPattern = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$]*)*$/u;
+const componentPattern = /^@?[\p{L}\p{N}_$-]+(?:[./:][\p{L}\p{N}_$-]+)*$/u;
 
-const APPLY_ONLY_KEYS = new Set(['replaceFields', 'verify']);
-const SAFE_SCHEMA_REGEXP = /^[A-Za-z_][A-Za-z0-9_$]*$/;
-const RESERVED_SCHEMAS = new Set(['information_schema', 'pg_catalog']);
-const MAX_IDENTIFIER_BYTES = 63;
-
-export class InvalidCollectionOptionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidCollectionOptionError';
-  }
+function text(valid: (value: string) => boolean): Rule {
+  return (value, path) => (typeof value === 'string' && valid(value) ? undefined : path);
 }
 
-function assertValidSchema(schema: unknown) {
-  if (schema === undefined || schema === null || schema === '') {
-    return;
-  }
-
-  if (
-    typeof schema !== 'string' ||
-    Buffer.byteLength(schema, 'utf8') > MAX_IDENTIFIER_BYTES ||
-    !SAFE_SCHEMA_REGEXP.test(schema) ||
-    schema.startsWith('pg_') ||
-    RESERVED_SCHEMAS.has(schema)
-  ) {
-    throw new InvalidCollectionOptionError('Invalid collection option "schema"');
-  }
+function list(check: Rule): Rule {
+  return (value, path) => {
+    if (!Array.isArray(value)) return path;
+    for (const [i, item] of value.entries()) {
+      const error = check(item, `${path}[${i}]`);
+      if (error) return error;
+    }
+  };
 }
 
-function assertAllowedKeys(
-  values: Record<string, unknown>,
-  options: { actionName: string; nested?: boolean; allowApplyKeys?: boolean },
-) {
-  const { actionName, nested = false, allowApplyKeys = false } = options;
-
-  for (const key of Object.keys(values)) {
-    if (key === 'options') {
-      if (nested) {
-        throw new InvalidCollectionOptionError('Unsupported collection option "options"');
-      }
-      const nestedOptions = values[key];
-      if (!lodash.isPlainObject(nestedOptions)) {
-        throw new InvalidCollectionOptionError('Collection option "options" must be an object');
-      }
-      assertAllowedKeys(nestedOptions as Record<string, unknown>, {
-        actionName,
-        nested: true,
-      });
-      continue;
-    }
-
-    if (key === 'settings') {
-      if (nested || actionName !== 'apply') {
-        throw new InvalidCollectionOptionError('Unsupported collection option "settings"');
-      }
-      const settings = values[key];
-      if (!lodash.isPlainObject(settings)) {
-        throw new InvalidCollectionOptionError('Collection option "settings" must be an object');
-      }
-      assertAllowedKeys(settings as Record<string, unknown>, {
-        actionName,
-        nested: true,
-        allowApplyKeys: true,
-      });
-      continue;
-    }
-
-    if (!COLLECTION_OPTION_KEYS.has(key) && !(allowApplyKeys && APPLY_ONLY_KEYS.has(key))) {
-      throw new InvalidCollectionOptionError(`Unsupported collection option "${key}"`);
-    }
-  }
-
-  assertValidSchema(values.schema);
+function oneOrMany(check: Rule): Rule {
+  const many = list(check);
+  return (value, path) => (Array.isArray(value) ? many : check)(value, path);
 }
 
-export function assertValidCollectionOptions(values: unknown, options: { actionName: string }) {
-  if (Array.isArray(values)) {
-    for (const value of values) {
-      if (lodash.isPlainObject(value)) {
-        assertAllowedKeys(value, {
-          actionName: options.actionName,
-          allowApplyKeys: options.actionName === 'apply',
-        });
-      }
+function object(rules: Record<string, Rule>): Rule {
+  return (value, path) => {
+    // Limit recursion through nested field definitions and legacy option wrappers.
+    if (!isPlainObject(value) || path.split('.').length > 24) return path;
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (item == null) continue;
+      const wrapper = /^(options|settings)\.(.+)$/.exec(key);
+      const name = wrapper ? wrapper[1] : key;
+      // Only inspect known metadata paths. Leave plugin options, UI schemas, defaults and SQL untouched.
+      if (!Object.prototype.hasOwnProperty.call(rules, name)) continue;
+      const error = rules[name](wrapper ? { [wrapper[2]]: item } : item, path + '.' + name);
+      if (error) return error;
     }
-    return;
-  }
+  };
+}
 
-  if (lodash.isPlainObject(values)) {
-    assertAllowedKeys(values, {
-      actionName: options.actionName,
-      allowApplyKeys: options.actionName === 'apply',
+function stringOr(check: Rule, other: Rule): Rule {
+  return (value, path) => (typeof value === 'string' ? check : other)(value, path);
+}
+
+function booleanOr(check: Rule): Rule {
+  return (value, path) => (typeof value === 'boolean' ? undefined : check(value, path));
+}
+
+// Validate values without filtering or flattening the request passed to the collection and field plugins.
+export function createCollectionOptionValidator(dialect: string) {
+  const isIdentifier = (value: string) => {
+    if (!identifierPattern.test(value)) return false;
+    if (dialect === 'postgres') return Buffer.byteLength(value, 'utf8') <= 63;
+    if (dialect === 'mysql' || dialect === 'mariadb') return Array.from(value).length <= 64;
+    return true;
+  };
+  const isSchema = (name: string) =>
+    isIdentifier(name) && !(dialect === 'postgres' && /^(pg_|information_schema$)/i.test(name));
+  const identifier = text(isIdentifier);
+  const schema = text((name) => name === '' || isSchema(name));
+  const component = text((name) => componentPattern.test(name));
+  const qualified = text((name) => name.split('.').every(isIdentifier));
+  const tableName = (separator: string) =>
+    text((name) => {
+      const parts = name.split(separator);
+      return parts.length === 1
+        ? isIdentifier(name)
+        : parts.length === 2 && isSchema(parts[0]) && isIdentifier(parts[1]);
     });
-  }
+  const delimiter = text((value) => value === '.');
+  const table = object({ schema, tableName: identifier, name: identifier, delimiter, schemaDelimiter: delimiter });
+  const tableRef = stringOr(tableName('.'), table);
+  const references = object({ model: tableRef, table: tableRef, key: identifier });
+  const column = stringOr(
+    identifier,
+    object({ name: identifier, field: identifier, fieldName: identifier, references }),
+  );
+  const sortBy = oneOrMany(text((name) => name.replace(/^[+-]/, '').split('.').every(isIdentifier)));
+  const onChange = text((value) => /^(CASCADE|RESTRICT|NO ACTION|SET NULL|SET DEFAULT)$/i.test(value));
+  const indexColumn = object({
+    name: identifier,
+    attribute: identifier,
+    field: identifier,
+    order: text((value) => /^(ASC|DESC)$/i.test(value)),
+    collate: qualified,
+    operator: qualified,
+  });
+  const index = object({
+    name: identifier,
+    fields: list(stringOr(identifier, indexColumn)),
+    using: identifier,
+    type: identifier,
+    operator: qualified,
+  });
+
+  const nestedField: Rule = (value, path) => field(value, path);
+  const field = object({
+    name: qualified,
+    field: qualified,
+    fieldName: identifier,
+    columnName: identifier,
+    collectionName: identifier,
+    type: component,
+    interface: component,
+    alias: identifier,
+    scopeKey: identifier,
+    uniqueKey: identifier,
+    constraintName: identifier,
+    schema,
+    tableName: identifier,
+    source: qualified,
+    target: identifier,
+    through: stringOr(identifier, object({ model: tableRef, name: identifier, tableName: identifier, schema })),
+    as: stringOr(identifier, object({ singular: identifier, plural: identifier })),
+    sourceKey: identifier,
+    targetKey: identifier,
+    otherKey: column,
+    foreignKey: column,
+    targetTitleField: qualified,
+    references,
+    sortBy,
+    index: booleanOr(index),
+    unique: booleanOr(column),
+    onDelete: onChange,
+    onUpdate: onChange,
+    collate: qualified,
+    reverseField: nestedField,
+    children: list(nestedField),
+    options: nestedField,
+    settings: nestedField,
+  });
+  const nestedCollection: Rule = (value, path) => collection(value, path);
+  const collection = object({
+    name: identifier,
+    tableName: identifier,
+    schema,
+    schemaDelimiter: delimiter,
+    viewName: identifier,
+    databaseView: tableName('@'),
+    model: component,
+    repository: component,
+    template: component,
+    origin: component,
+    from: component,
+    modelName: identifier,
+    tableAlias: identifier,
+    inherits: oneOrMany(identifier),
+    sources: list(qualified),
+    filterTargetKey: oneOrMany(qualified),
+    titleField: qualified,
+    fieldSort: list(qualified),
+    sortable: booleanOr(stringOr(identifier, field)),
+    sortBy,
+    remoteServerName: identifier,
+    remoteTableName: tableName('.'),
+    remoteTableInfo: table,
+    createdAt: booleanOr(identifier),
+    updatedAt: booleanOr(identifier),
+    deletedAt: booleanOr(identifier),
+    charset: identifier,
+    collate: qualified,
+    engine: identifier,
+    indexes: list(index),
+    fields: list(field),
+    options: nestedCollection,
+    settings: nestedCollection,
+  });
+  const collections = oneOrMany(collection);
+  const fields = oneOrMany(field);
+  return (resource: string, action: string, values: unknown, filterByTk?: unknown) => {
+    if (resource === 'collections' && (writes.has(action) || action === 'setFields')) {
+      if (action === 'apply' && filterByTk != null && identifier(filterByTk, 'filterByTk')) return 'filterByTk';
+      return collections(values, 'values');
+    }
+    if ((resource === 'collections.fields' || resource === 'fields') && writes.has(action)) {
+      return fields(values, 'values');
+    }
+    if (resource === 'sqlCollection' && (action === 'update' || action === 'setFields')) {
+      return collections(values, 'values');
+    }
+  };
 }
