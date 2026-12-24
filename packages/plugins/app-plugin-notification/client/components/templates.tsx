@@ -377,7 +377,7 @@ export function NotificationKinds({
                       <TableHead>{t('templates.channel')}</TableHead>
                     )}
                     {families.map((value) => (
-                      <TableHead key={value} className='py-2 text-center'>
+                      <TableHead key={value} className='text-center'>
                         <span className='inline-flex items-center gap-1'>
                           <FamilyIcon family={value} className='size-3.5' />
                           {display.familyName(value)}
