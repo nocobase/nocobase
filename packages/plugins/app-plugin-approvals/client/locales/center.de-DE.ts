@@ -187,9 +187,12 @@ const centerDeDE: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'Wird beim Erreichen des Schritts festgelegt',
-    title: 'Genehmigungsablauf',
-    titleCount_one: 'Genehmigungsablauf ({{count}} Schritt)',
-    titleCount_other: 'Genehmigungsablauf ({{count}} Schritte)',
+    title: 'Voraussichtlicher Genehmigungsablauf',
+    hint: 'Schritte in dieser Reihenfolge: {{count}}',
+    filling: 'Wird ausgefüllt',
+    titleCount_one: 'Voraussichtlicher Genehmigungsablauf ({{count}} Schritt)',
+    titleCount_other:
+      'Voraussichtlicher Genehmigungsablauf ({{count}} Schritte)',
     failed:
       'Der voraussichtliche Genehmigungsablauf konnte nicht ermittelt werden.',
     empty: 'Füllen Sie das Formular aus, um die Bearbeiter vorab zu sehen.',

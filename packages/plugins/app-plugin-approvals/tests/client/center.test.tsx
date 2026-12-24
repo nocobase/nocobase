@@ -1557,6 +1557,12 @@ describe('starting an approval', () => {
       target: { value: 'Customer visit' },
     });
     expect(await screen.findAllByText('Bob')).not.toHaveLength(0);
+    // The applicant's own step comes first and counts.
+    const flow = screen.getByRole('list', { name: 'Expected approval flow' });
+    expect(within(flow).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Filling in',
+    );
+    expect(screen.getByText('Steps in this order: 2')).toBeInTheDocument();
     fireEvent.click(submit);
     await waitFor(() =>
       expect(rendered.toasts().map((toast) => toast.title)).toContain(

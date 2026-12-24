@@ -216,14 +216,14 @@ export function StartForm({
   );
   if (form.isPending || (form.data && form.data.key !== approvalKey))
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6'>
+      <div className='mx-auto w-full max-w-6xl space-y-4 p-5 md:p-6'>
         <Skeleton className='h-8 w-64' />
         <Skeleton className='h-64 w-full' />
       </div>
     );
   if (form.isError && !form.data)
     return (
-      <div className='mx-auto w-full max-w-5xl p-4 md:p-6'>
+      <div className='mx-auto w-full max-w-6xl p-5 md:p-6'>
         <Empty className='border'>
           <EmptyHeader>
             <EmptyTitle>{errorMessage(t, form.error)}</EmptyTitle>
@@ -686,18 +686,27 @@ function StartFormBody({
     }
   };
 
-  const skipped =
-    preview.steps?.filter((step) => step.empty === 'autoApprove').length ?? 0;
+  // Filling in the form is the first step.
+  const stepCount = (preview.steps?.length ?? 0) + 1;
   const pathCard = (
     <Card>
-      <CardHeader>
-        <CardTitle>{t('center.path.title')}</CardTitle>
-      </CardHeader>
+      {/* On a phone the button that unfolds the card already says this. */}
+      {mobile ? null : (
+        <CardHeader className='border-b'>
+          <CardTitle>{t('center.path.title')}</CardTitle>
+          {preview.steps ? (
+            <CardDescription>
+              {t('center.path.hint', { count: stepCount })}
+            </CardDescription>
+          ) : null}
+        </CardHeader>
+      )}
       <CardContent>
         <PathPreview
           steps={preview.steps}
           loading={preview.loading}
           failed={preview.failed}
+          filling
         />
       </CardContent>
     </Card>
@@ -743,7 +752,7 @@ function StartFormBody({
     </>
   );
   return (
-    <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+    <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-5 pb-24 md:p-6'>
       {onBack ? (
         <Button
           variant='ghost'
@@ -880,9 +889,9 @@ function StartFormBody({
             aria-expanded={pathOpen}
             onClick={() => setPathOpen(!pathOpen)}
           >
-            {t('center.path.titleCount', {
-              count: preview.steps ? preview.steps.length - skipped : 0,
-            })}
+            {preview.steps
+              ? t('center.path.titleCount', { count: stepCount })
+              : t('center.path.title')}
             <ChevronDown
               aria-hidden
               className={pathOpen ? 'size-4 rotate-180' : 'size-4'}

@@ -66,7 +66,7 @@ export default function ApprovalStartPage(): ReactElement {
     </Button>
   );
   return (
-    <div className='flex w-full flex-col gap-5 p-4 md:px-8 md:py-6'>
+    <div className='mx-auto flex w-full max-w-6xl flex-col gap-5 p-5 md:p-6'>
       <div className='flex flex-wrap items-end justify-between gap-3'>
         <div className='min-w-0'>
           <h1 className='text-xl font-semibold'>{t('center.start.title')}</h1>

@@ -22,13 +22,17 @@ import type {
   ApprovalTaskView,
 } from '../../shared/views.js';
 
-type Tone = 'done' | 'active' | 'todo' | 'failed' | 'returned' | 'skipped';
+/** `planned` is a step of a flow that has not been submitted: numbered like one to come, but read in full. */
+type Tone =
+  'done' | 'active' | 'todo' | 'planned' | 'failed' | 'returned' | 'skipped';
 
-interface Step {
+export interface Step {
   readonly key: string;
   readonly name: string;
+  /** After the name, such as the step's type. */
+  readonly kind?: string;
   readonly tone: Tone;
-  readonly caption: string;
+  readonly caption: ReactNode;
   readonly time?: string | null;
 }
 
@@ -189,12 +193,19 @@ export function FlowSteps({
     caption: final ? t(`center.status.${document.status}`) : '',
     time: final ? run.endedAt : null,
   });
+  return <StepRail steps={steps} label={t('center.steps.label')} />;
+}
+
+/** Steps one below the other, joined by a line. */
+export function StepRail({
+  steps,
+  label,
+}: {
+  steps: readonly Step[];
+  label: string;
+}): ReactElement {
   return (
-    <ol
-      className='flex flex-col'
-      aria-label={t('center.steps.label')}
-      data-slot='approval-steps'
-    >
+    <ol className='flex flex-col' aria-label={label} data-slot='approval-steps'>
       {steps.map((step, index) => (
         <li
           key={step.key}
@@ -209,7 +220,7 @@ export function FlowSteps({
                 aria-hidden
                 className={cn(
                   'my-1 min-h-4 w-px flex-1 bg-border',
-                  (step.tone === 'todo' || step.tone === 'active') &&
+                  ['todo', 'active', 'planned'].includes(step.tone) &&
                     'border-l border-dashed border-border bg-transparent',
                 )}
               />
@@ -230,6 +241,11 @@ export function FlowSteps({
                 )}
               >
                 {step.name}
+                {step.kind ? (
+                  <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                    {step.kind}
+                  </span>
+                ) : null}
               </span>
               {step.time ? (
                 <span className='shrink-0 text-xs text-muted-foreground'>
@@ -238,9 +254,9 @@ export function FlowSteps({
               ) : null}
             </div>
             {step.caption ? (
-              <p className='mt-0.5 text-xs break-words text-muted-foreground'>
+              <div className='mt-0.5 text-xs break-words text-muted-foreground'>
                 {step.caption}
-              </p>
+              </div>
             ) : null}
           </div>
         </li>
@@ -266,7 +282,7 @@ function StepDot({ tone, index }: { tone: Tone; index: number }): ReactElement {
           'border-(--status-warning) text-(--status-warning) ring-4 ring-(--status-warning-background)',
         (tone === 'failed' || tone === 'returned') &&
           'border-destructive bg-destructive text-white',
-        (tone === 'todo' || tone === 'skipped') &&
+        ['todo', 'planned', 'skipped'].includes(tone) &&
           'border-border text-muted-foreground',
       )}
     >

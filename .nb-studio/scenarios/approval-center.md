@@ -79,7 +79,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
-    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts."
+    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts."
   },
   {
     "key": "approvals.hook-history",

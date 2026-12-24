@@ -185,10 +185,12 @@ const centerFrFR: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'Déterminé à l’arrivée à cette étape',
-    title: 'Circuit d’approbation',
-    titleCount_one: 'Circuit d’approbation ({{count}} étape)',
-    titleCount_many: 'Circuit d’approbation ({{count}} étapes)',
-    titleCount_other: 'Circuit d’approbation ({{count}} étapes)',
+    title: 'Circuit d’approbation prévu',
+    hint: 'Étapes dans cet ordre : {{count}}',
+    filling: 'En cours de saisie',
+    titleCount_one: 'Circuit d’approbation prévu ({{count}} étape)',
+    titleCount_many: 'Circuit d’approbation prévu ({{count}} étapes)',
+    titleCount_other: 'Circuit d’approbation prévu ({{count}} étapes)',
     failed: 'Impossible de calculer le circuit d’approbation prévu.',
     empty: 'Remplissez le formulaire pour voir les personnes chargées.',
     stale:
