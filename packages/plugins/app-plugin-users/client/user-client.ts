@@ -1,6 +1,17 @@
 import type { ApiClient } from '@nocobase/app-client';
 
+import type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
 import type { UserScopeText } from '../shared/user-scope.js';
+
+export type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
 
 export type UserRoleValue = string | readonly string[];
 
@@ -103,43 +114,6 @@ export interface InviteUsersInput {
   readonly emails: readonly string[];
   readonly roleScopes?: Readonly<Record<string, UserRoleValue>>;
   /** The email's language; the caller's interface language when omitted. */
-  readonly locale?: string;
-}
-
-export type UserInvitationResult =
-  | {
-      readonly email: string;
-      readonly outcome: 'invited';
-      readonly invitationId: string;
-      readonly emailSent: boolean;
-      readonly inviteUrl?: string;
-    }
-  | {
-      readonly email: string;
-      readonly outcome: 'existingUser';
-      readonly userId: string;
-    };
-
-export interface PublicUserInvitation {
-  readonly email: string;
-  readonly inviterName: string;
-  readonly summary: readonly string[];
-  readonly expiresAt: string;
-  /** The invitation's language, which the page opens in; null for older invitations. */
-  readonly locale: string | null;
-  /** The password lengths a new account accepts, when the server reports them. */
-  readonly passwordPolicy?: {
-    readonly minLength: number;
-    readonly maxLength: number;
-  };
-}
-
-export interface AcceptUserInvitationInput {
-  readonly token: string;
-  readonly name: string;
-  readonly username?: string;
-  readonly password: string;
-  /** The language the page shows, kept as a new account's language. */
   readonly locale?: string;
 }
 

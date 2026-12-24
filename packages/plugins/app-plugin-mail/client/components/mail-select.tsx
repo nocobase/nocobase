@@ -177,8 +177,8 @@ function MailSearchableSelect({
         showClear={Boolean(reset && value !== reset.value)}
         title={title}
       />
-      {/* As wide as the field, and wider for long options such as addresses, which neither wrap nor lose their end. */}
-      <ComboboxContent className='w-max min-w-(--anchor-width) max-w-[min(var(--available-width),24rem)]'>
+      {/* At least as wide as the whole field: the standard minimum adds the buttons beside the input it is anchored to. Wider for long options such as addresses, which neither wrap nor lose their end. */}
+      <ComboboxContent className='w-max max-w-[min(var(--available-width),24rem)]'>
         <ComboboxEmpty className='px-3 py-2 text-left text-sm text-muted-foreground'>
           {emptyText}
         </ComboboxEmpty>

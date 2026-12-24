@@ -1,3 +1,5 @@
+import { fieldChanges } from '../documents/changes.js';
+import { checkPersonFields } from '../documents/relations.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import {
   corePolicies,
@@ -41,13 +43,16 @@ import type { EngineContext } from './context.js';
 import type { ApprovalKernel } from './kernel.js';
 import type { ApprovalNodeContext, NodeResult } from '../node-types.js';
 export class Progression {
-  private pluginContext(
+  private async pluginContext(
     op: Operation,
     nodeRun: NodeRunRow,
     compiled: unknown,
-  ): ApprovalNodeContext<unknown> {
+  ): Promise<ApprovalNodeContext<unknown>> {
     return {
       db: op.db,
+      values: JSON.parse(
+        (await this.ctx.transitions.documentOf(op)).data,
+      ) as JsonObject,
       documentId: String(op.run.documentId),
       initiatorId: op.run.initiatorId,
       nodeRun,
@@ -79,6 +84,28 @@ export class Progression {
         actorId: null,
       };
     }
+    let changes: JsonObject | undefined;
+    if (result.kind === 'complete' && result.save) {
+      // Submission and preceding edits can already have advanced updatedAt in this transaction.
+      const document = await this.ctx.data.documentRow(
+        op.db,
+        context.documentId,
+      );
+      const { previous, edited, snapshots } = await this.ctx.data.edits(
+        op.db,
+        op.model,
+        document,
+        nodeRun.nodeKey,
+        op.run.initiatorId,
+        result.save,
+        false,
+        true,
+      );
+      await checkPersonFields(op.db, op.model, edited, snapshots);
+      changes = fieldChanges(previous, edited);
+      await this.ctx.data.storeEdits(op, document, edited, snapshots);
+      context.values = edited;
+    }
     const outcome = result.kind === 'complete' ? result.outcome : result.kind;
     const ext =
       result.kind === 'complete' && result.values
@@ -97,29 +124,30 @@ export class Progression {
       'extension',
       {
         nodeType: nodeRun.nodeType,
+        ...(changes ? { changes } : {}),
         outcome,
-        ...(result.kind !== 'complete' && result.comment
-          ? { comment: result.comment }
-          : {}),
+        ...(plugin.publishResults && ext ? { values: ext.values } : {}),
+        ...(result.comment ? { comment: result.comment } : {}),
       },
       undefined,
       nodeRun.nodeKey,
       nodeRun,
       null,
     );
-    await plugin.leave?.(
-      {
-        ...context,
-        nodeRun: {
-          ...nodeRun,
-          status: 'completed',
-          outcome,
-          endedAt: op.now,
-          ...(ext ? { ext } : {}),
+    if (!this.ctx.options.simulateNodes)
+      await plugin.leave?.(
+        {
+          ...context,
+          nodeRun: {
+            ...nodeRun,
+            status: 'completed',
+            outcome,
+            endedAt: op.now,
+            ...(ext ? { ext } : {}),
+          },
         },
-      },
-      'completed',
-    );
+        'completed',
+      );
   }
   public async resume({
     nodeRunId,
@@ -177,7 +205,7 @@ export class Progression {
       );
       await this.settlePlugin(
         op,
-        this.pluginContext(op, active, node.compiled),
+        await this.pluginContext(op, active, node.compiled),
         result,
       );
       if (!op.conclusion) await this.walk(op, nodeAfter(model, node.key));
@@ -243,8 +271,8 @@ export class Progression {
           row,
           null,
         );
-        if (!plugin) return 'wait';
-        const context = this.pluginContext(op, row, node.compiled);
+        if (!plugin || this.ctx.options.simulateNodes) return 'wait';
+        const context = await this.pluginContext(op, row, node.compiled);
         const result = await plugin.enter(context);
         if (result.kind === 'wait') return 'wait';
         await this.settlePlugin(op, context, result);
@@ -263,7 +291,7 @@ export class Progression {
                   f.string('status').eq('completed'),
                   f.or(node.stepKeys.map((key) => f.string('nodeKey').eq(key))),
                 ]),
-              select: (s) => s.fields('nodeKey', 'outcome'),
+              select: (s) => s.fields('nodeKey', 'outcome', 'ext'),
               sort: (s) => s.field('id').asc(),
             })
           : [];
@@ -272,7 +300,10 @@ export class Progression {
           relationKey: (field) =>
             op.model.documentModel.properties[field]?.source?.targetKey,
           steps: new Map(
-            results.map(({ nodeKey, outcome }) => [nodeKey, { outcome }]),
+            results.map(({ nodeKey, outcome, ext }) => [
+              nodeKey,
+              { outcome, values: ext?.values },
+            ]),
           ),
           ...(applicant ? { applicant } : {}),
         });

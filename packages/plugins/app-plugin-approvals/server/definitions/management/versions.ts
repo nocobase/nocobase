@@ -41,6 +41,8 @@ export async function remove(
     await ctx.db().transaction(async (tx) => {
       await lockFlow(tx, key);
       await ctx.flowRow(tx, key);
+      for (const guard of ctx.options.extensions?.beforeDeleteFlow ?? [])
+        await guard(tx, key);
       const runs = await tx
         .repository(COLLECTIONS.runs)
         .count({ filter: { approvalKey: key } });

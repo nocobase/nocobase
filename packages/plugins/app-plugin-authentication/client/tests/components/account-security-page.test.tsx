@@ -206,7 +206,7 @@ describe('the profile section', () => {
     );
     return {
       onChanged,
-      input: screen.getByRole('textbox', { name: 'Display name' }),
+      input: screen.getByLabelText('Display name*'),
       save: screen.getByRole('button', { name: 'Save' }),
     };
   }
@@ -287,14 +287,14 @@ describe('the password section', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    fireEvent.change(screen.getByLabelText('Current password'), {
+    fireEvent.change(screen.getByLabelText('Current password*'), {
       target: { value: 'old-secret' },
     });
-    for (const label of ['New password', 'Confirm new password'])
+    for (const label of ['New password*', 'Confirm new password*'])
       fireEvent.change(screen.getByLabelText(label), {
         target: { value: 'new-secret-123' },
       });
-    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
     expect(changePassword).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await act(async () => {
@@ -307,7 +307,7 @@ describe('the password section', () => {
       title: enUS.errors.INVALID_PASSWORD,
     });
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByLabelText('Current password*')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
   });
@@ -329,14 +329,14 @@ describe('the password section', () => {
       'max-h-[calc(100dvh-2rem)]',
       'overflow-y-auto',
     );
-    fireEvent.change(screen.getByLabelText('Current password'), {
+    fireEvent.change(screen.getByLabelText('Current password*'), {
       target: { value: 'old-secret' },
     });
-    for (const label of ['New password', 'Confirm new password'])
+    for (const label of ['New password*', 'Confirm new password*'])
       fireEvent.change(screen.getByLabelText(label), {
         target: { value: 'new-secret-123' },
       });
-    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
     await act(() => Promise.resolve());
     expect(changePassword).toHaveBeenCalledWith(
       expect.objectContaining({ revokeOtherSessions: false }),
@@ -371,21 +371,21 @@ describe('the password section', () => {
       />,
     );
     const fillAndSave = (): void => {
-      fireEvent.change(screen.getByLabelText('Current password'), {
+      fireEvent.change(screen.getByLabelText('Current password*'), {
         target: { value: 'old-secret' },
       });
-      for (const label of ['New password', 'Confirm new password'])
+      for (const label of ['New password*', 'Confirm new password*'])
         fireEvent.change(screen.getByLabelText(label), {
           target: { value: 'new-secret-123' },
         });
-      fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+      fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
     };
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     fillAndSave();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     // The form starts empty, but Save waits for the first change.
-    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByLabelText('Current password*')).toHaveValue('');
     expect(screen.getByRole('button', { name: /Save/u })).toBeDisabled();
     fillAndSave();
     expect(changePassword).toHaveBeenCalledTimes(1);
@@ -396,7 +396,7 @@ describe('the password section', () => {
     // The first change still reports its new session, and Save works again.
     expect(onChanged).toHaveBeenCalledWith('renewed');
     expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
-    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
     expect(changePassword).toHaveBeenCalledTimes(2);
   });
 
@@ -405,23 +405,23 @@ describe('the password section', () => {
       <PasswordPanel client={client} hasPassword onChanged={() => undefined} />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    fireEvent.change(screen.getByLabelText('Current password'), {
+    fireEvent.change(screen.getByLabelText('Current password*'), {
       target: { value: 'old-secret' },
     });
-    fireEvent.change(screen.getByLabelText('New password'), {
+    fireEvent.change(screen.getByLabelText('New password*'), {
       target: { value: 'one' },
     });
-    fireEvent.change(screen.getByLabelText('Confirm new password'), {
+    fireEvent.change(screen.getByLabelText('Confirm new password*'), {
       target: { value: 'two' },
     });
-    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The new passwords do not match.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(screen.getByLabelText('Current password')).toHaveValue('');
-    expect(screen.getByLabelText('New password')).toHaveValue('');
+    expect(screen.getByLabelText('Current password*')).toHaveValue('');
+    expect(screen.getByLabelText('New password*')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -627,14 +627,14 @@ describe('the devices section', () => {
   async function changePassword(): Promise<void> {
     await screen.findByText('2 devices');
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    fireEvent.change(screen.getByLabelText('Current password'), {
+    fireEvent.change(screen.getByLabelText('Current password*'), {
       target: { value: 'old-secret' },
     });
-    for (const label of ['New password', 'Confirm new password'])
+    for (const label of ['New password*', 'Confirm new password*'])
       fireEvent.change(screen.getByLabelText(label), {
         target: { value: 'new-secret-123' },
       });
-    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('New password*').closest('form')!);
   }
 
   /** The listed devices, in the order the page shows them. */

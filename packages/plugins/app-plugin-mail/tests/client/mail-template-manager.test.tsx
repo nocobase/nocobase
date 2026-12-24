@@ -37,11 +37,11 @@ describe('template management interactions', () => {
     render(<MailTemplateManager />);
     await screen.findByRole('region', { name: 'Templates' });
     const submit = screen.getByRole('button', { name: 'Add template' });
-    fireEvent.change(screen.getByLabelText('Template name'), {
+    fireEvent.change(screen.getByLabelText('Template name*'), {
       target: { value: '   ' },
     });
     expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Template name'), {
+    fireEvent.change(screen.getByLabelText('Template name*'), {
       target: { value: 'Body only' },
     });
     expect(submit).toBeEnabled();
@@ -55,7 +55,7 @@ describe('template management interactions', () => {
     expect(
       await screen.findByRole('button', { name: 'Save template' }),
     ).toBeVisible();
-    expect(screen.getByLabelText('Template name')).toHaveValue('Body only');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Body only');
     expect(screen.getByRole('button', { name: /^Body only/ })).toHaveAttribute(
       'aria-current',
       'true',
@@ -77,7 +77,7 @@ describe('template management interactions', () => {
       'aria-current',
       'true',
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('Alpha');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Alpha');
     expect(
       screen.getByRole('textbox', { name: 'Message body' }),
     ).toHaveTextContent('Plain body');
@@ -114,7 +114,7 @@ describe('template management interactions', () => {
     render(<MailTemplateManager />);
     await screen.findByRole('region', { name: 'Templates' });
     expect(screen.getByRole('button', { name: 'Add template' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Template name'), {
+    fireEvent.change(screen.getByLabelText('Template name*'), {
       target: { value: 'New' },
     });
     fireEvent.change(screen.getByLabelText('Subject'), {
@@ -127,7 +127,7 @@ describe('template management interactions', () => {
     expect(mail.saveTemplate).toHaveBeenCalledTimes(1);
     rejectSave?.(new Error('Save unavailable'));
     expect(await screen.findByText('Save unavailable')).toBeVisible();
-    expect(screen.getByLabelText('Template name')).toHaveValue('New');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('New');
     expect(screen.getByLabelText('Subject')).toHaveValue('New subject');
     fireEvent.click(screen.getByRole('button', { name: 'Add template' }));
     await waitFor(() => expect(mail.saveTemplate).toHaveBeenCalledTimes(2));
@@ -154,11 +154,11 @@ describe('template management interactions', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent(
       'Delete unavailable',
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('Zebra');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Zebra');
     mail.listTemplates.mockResolvedValue([templates[1]]);
     fireEvent.click(dialog.getByRole('button', { name: 'Delete template' }));
     await waitFor(() =>
-      expect(screen.getByLabelText('Template name')).toHaveValue(''),
+      expect(screen.getByLabelText('Template name*')).toHaveValue(''),
     );
     expect(mail.deleteTemplate).toHaveBeenCalledWith('z');
     expect(
@@ -186,7 +186,7 @@ describe('template management interactions', () => {
       ).not.toBeInTheDocument(),
     );
     expect(mail.deleteTemplate).toHaveBeenCalledWith('z');
-    expect(screen.getByLabelText('Template name')).toHaveValue('Alpha');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Alpha');
     expect(screen.getByLabelText('Subject')).toHaveValue('Unsaved subject');
   });
 
@@ -227,7 +227,7 @@ describe('template management interactions', () => {
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('');
   });
 
   it('cancels editing without persisting changes', async () => {
@@ -237,7 +237,7 @@ describe('template management interactions', () => {
     expect(screen.getByRole('button', { name: /^Alpha/ })).not.toHaveAttribute(
       'aria-current',
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('');
     expect(mail.saveTemplate).not.toHaveBeenCalled();
     expect(mail.deleteTemplate).not.toHaveBeenCalled();
   });
@@ -248,7 +248,7 @@ describe('template management interactions', () => {
     await screen.findByRole('region', { name: 'Templates' });
     // A new template has nothing to cancel back to.
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Template name'), {
+    fireEvent.change(screen.getByLabelText('Template name*'), {
       target: { value: 'Unsaved template' },
     });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
@@ -260,7 +260,7 @@ describe('template management interactions', () => {
     fireEvent.click(
       within(question).getByRole('button', { name: 'Keep editing' }),
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue(
+    expect(screen.getByLabelText('Template name*')).toHaveValue(
       'Unsaved template',
     );
 
@@ -272,7 +272,7 @@ describe('template management interactions', () => {
         }),
       ).getByRole('button', { name: 'Discard changes' }),
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('');
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     expect(mail.saveTemplate).not.toHaveBeenCalled();
   });

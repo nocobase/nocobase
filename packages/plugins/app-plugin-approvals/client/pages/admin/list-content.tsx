@@ -433,6 +433,7 @@ function RowMenu({
   onExportError: (error: unknown) => void;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
+  const DeleteDialog = approvalClientSlots.deleteDialog ?? DeleteApprovalDialog;
   const { t } = useApprovalFlowsTranslation();
   const navigate = useNavigate();
   const access = useFlowAccess();
@@ -509,7 +510,7 @@ function RowMenu({
                 disabled={hasDocuments(flow)}
                 onClick={() =>
                   openDialog((close) => (
-                    <DeleteApprovalDialog
+                    <DeleteDialog
                       flowKey={flow.key}
                       open
                       onOpenChange={(next) => {

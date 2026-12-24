@@ -28,6 +28,8 @@ const zhTW: NotificationServerResource = {
     channelNameTaken: '已有名為「{{name}}」的管道。',
     channelNotDeletable:
       '「{{name}}」管道來自 config.yml 或應用程式的程式碼，只能停用，不能刪除。',
+    smtpConfigLoadFailed:
+      '目前的設定載入失敗，暫時無法修改郵件伺服器。請檢查伺服器記錄，修正設定後再試。',
     settingsChanged: '開啟後設定已被修改。已載入最新的值，請確認後重新儲存。',
     settingsStoreDisabled: '此應用程式已關閉在頁面上儲存設定。',
     settingsSecretsUnavailable:

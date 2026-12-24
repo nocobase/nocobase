@@ -37,7 +37,11 @@ export function registerSettings(authz: AppAuthorization): void {
           name,
           {
             title: accessText(
-              id === 'agents.mcp' ? 'mcpSettings.' + name : 'actions.' + name,
+              id === 'agents.mcp'
+                ? 'mcpSettings.' + name
+                : id === 'agents.cliAccess'
+                  ? 'cliSettings.' + name
+                  : 'actions.' + name,
             ),
             ...riskOf(`${id}/${name}`),
           },

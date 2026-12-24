@@ -9,6 +9,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  Children,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -464,7 +465,7 @@ function BoxList({
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
-  const { taskSummaries } = useApprovalSlots();
+  const { taskSummaries, documentBadges } = useApprovalSlots();
   const read =
     box === 'cc' && status !== 'all' ? status === 'closed' : undefined;
   const query = useInfiniteQuery({
@@ -493,6 +494,7 @@ function BoxList({
         locale: i18n.language,
         mine: true,
         status: 'returned',
+        includePluginDrafts: true,
         page: pageParam,
         pageSize: PAGE_SIZE,
         ...(q ? { q } : {}),
@@ -501,11 +503,36 @@ function BoxList({
     getNextPageParam: ({ meta }) =>
       meta.page * meta.pageSize < meta.total ? meta.page + 1 : undefined,
   });
-  const revisionCards = (revisions.data?.pages ?? []).flatMap((page) =>
-    page.data.map((document) =>
-      documentCard(t, document, document.endedAt ?? undefined),
-    ),
-  );
+  const own = (revisions.data?.pages ?? [])
+    .flatMap((page) => page.data)
+    .map((document) => {
+      const badges = Children.toArray(
+        documentBadges.map((badge) => badge(document)),
+      );
+      const item = documentCard(
+        t,
+        document,
+        document.endedAt ?? undefined,
+        badges.length ? badges : undefined,
+      );
+      return document.status === 'draft'
+        ? {
+            ...item,
+            toSubmit: true,
+            card: {
+              ...item.card,
+              statusLabel: t('center.list.toSubmit'),
+              statusVariant: 'secondary' as const,
+            },
+          }
+        : { ...item, toSubmit: false };
+    });
+  // What someone was asked to submit stands apart from what came back to be changed.
+  const ownGroups = [
+    { key: 'toSubmit', items: own.filter((item) => item.toSubmit) },
+    { key: 'toRevise', items: own.filter((item) => !item.toSubmit) },
+  ].filter((group) => group.items.length);
+  const revisionCards = ownGroups.flatMap((group) => group.items);
   const cards = (query.data?.pages ?? []).flatMap((page) =>
     page.data.map((item) => taskCard(t, box, item, taskSummaries)),
   );
@@ -547,22 +574,25 @@ function BoxList({
     );
   return (
     <div ref={listRef} className='flex flex-col gap-3' {...links.handlers}>
-      {revisionCards.length ? (
+      {ownGroups.map(({ key, items }, index) => (
         <section
-          aria-label={t('center.list.toRevise')}
+          key={key}
+          aria-label={t(`center.list.${key}`)}
           className='mb-3 flex flex-col gap-3'
-          data-slot='approval-to-revise'
+          data-slot={
+            key === 'toSubmit' ? 'approval-to-submit' : 'approval-to-revise'
+          }
         >
           <h3 className='text-xs font-medium text-muted-foreground'>
-            {t('center.list.toRevise')}
+            {t(`center.list.${key}`)}
           </h3>
           <TaskList
-            tasks={revisionCards.map((item) => item.card)}
+            tasks={items.map((item) => item.card)}
             onOpen={links.open}
             showSubject={!approvalKey}
             groupByDay={false}
           />
-          {revisions.hasNextPage ? (
+          {revisions.hasNextPage && index === ownGroups.length - 1 ? (
             <Button
               variant='ghost'
               size='sm'
@@ -575,7 +605,7 @@ function BoxList({
             </Button>
           ) : null}
         </section>
-      ) : null}
+      ))}
       <TaskList
         tasks={cards.map((item) => item.card)}
         onOpen={links.open}

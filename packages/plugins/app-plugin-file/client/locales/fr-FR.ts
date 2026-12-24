@@ -66,9 +66,6 @@ const frFR: LocaleResource<typeof enUS> = {
       disk: 'Stocké sur',
       download: 'Téléchargement',
       files: 'Fichiers',
-      setting: 'Paramètre',
-      value: 'Valeur actuelle',
-      source: 'Source',
       actions: 'Actions',
     },
     default: 'Par défaut',
@@ -136,7 +133,12 @@ const frFR: LocaleResource<typeof enUS> = {
     notDefaultSubtitle:
       'Utilisé uniquement par les fonctionnalités qui le désignent.',
     notFound: 'Le disque {{disk}} n’est pas configuré.',
+    configuration: 'Configuration de base',
+    rowActions: 'Actions pour {{disk}}',
+    viewDetails: 'Voir la configuration et le diagnostic',
     howToChange: 'Comment modifier',
+    howToChangeIntro:
+      'Définissez `drive.disks.{{disk}}` dans `config.yml`, puis redéployez l’application.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) et les pilotes personnalisés sont également pris en charge. Redéployez après la modification et relevez la limite de taille du corps des requêtes du proxy inverse au moins à la taille max. de fichier.',
     snippet: {
@@ -157,12 +159,9 @@ const frFR: LocaleResource<typeof enUS> = {
         'ou provider: aliyun-ecs-ram-role à la place des clés, jamais les deux',
     },
     check: {
-      title: 'Vérification',
-      run: 'Vérifier',
-      rerun: 'Vérifier à nouveau',
+      title: 'Vérification de lecture et d’écriture',
+      run: 'Vérifier le disque',
       all: 'Vérifier tous les disques',
-      allRunning: 'Vérification des disques…',
-      runDisk: 'Vérifier {{disk}}',
       announce: '{{disk}} : {{result}}',
       announceAll:
         'Tous les disques ont été vérifiés. OK : {{ok}}. En échec ou non exécutés : {{failed}}.',

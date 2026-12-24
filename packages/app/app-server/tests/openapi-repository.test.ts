@@ -220,6 +220,19 @@ describe('data endpoints in the API document', () => {
       'cursor',
       'direction',
     ]);
+    for (const [action, keys] of Object.entries({
+      findOne: 'filter select sort',
+      count: 'filter',
+      aggregate: 'filter aggregate',
+      groupBy: 'by filter aggregate having sort',
+      exists: 'filter',
+      createOne: 'values select',
+      updateOne: 'filter values select ifVersion',
+      deleteOne: 'filter select ifVersion',
+    })) {
+      const schema = requestSchema(document, `/api/salesOrders/${action}`);
+      expect(Object.keys(schema.properties)).toEqual(keys.split(' '));
+    }
     expect(findMany.additionalProperties).toBe(false);
     expect(findMany.properties.limit).toMatchObject({
       maximum: 50,

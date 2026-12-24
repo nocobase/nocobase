@@ -1,10 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { flushSync } from 'react-dom';
 import { useHref, useNavigate } from 'react-router';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -24,7 +26,6 @@ import {
   SidebarHeader,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from '#components/ui/sidebar';
 import { TooltipProvider } from '#components/ui/tooltip';
@@ -99,15 +100,18 @@ function useSuppressSidebarShortcut(): void {
  */
 export function AppSidebar({
   children,
+  header: headerSlot,
   top,
   footer,
   label,
   workspace,
 }: {
   readonly children: ReactNode;
+  /** Replaces the full brand logo in the top header bar, paired with a compact brand mark on expanded desktop. */
+  readonly header?: ReactNode;
   /** The id of the route whose independent sidebar this shows, marked as `data-workspace-sidebar`. */
   readonly workspace?: string;
-  /** Rows kept in view above the scrolling navigation, such as the settings' way back and search, set off by a line. */
+  /** Rows kept in view above the scrolling navigation, such as the settings' search or a route's primary action. */
   readonly top?: ReactNode;
   readonly footer?: ReactNode;
   /** The accessible name of the sidebar, and the title of the phone's sheet. */
@@ -117,22 +121,39 @@ export function AppSidebar({
   const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
   const navigate = useNavigate();
   const drawerActions = useRef<{ close(): void; unmount(): void } | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [contentScrolled, setContentScrolled] = useState(false);
   const base = useHref('/').replace(/\/$/, '');
   const { sidebarVariant } = useShellConfig();
   // A sheet left open on a phone must not reappear when the window narrows again after widening.
   useEffect(() => {
     if (!isMobile && openMobile) setOpenMobile(false);
   }, [isMobile, openMobile, setOpenMobile]);
+  useEffect(() => {
+    setContentScrolled((contentRef.current?.scrollTop ?? 0) > 0);
+  }, [workspace, label, isMobile, openMobile, state]);
 
+  const collapsedDesktop = state === 'collapsed' && !isMobile;
   const header = (
-    <SidebarHeader className='h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'>
-      <AppBrand compact={state === 'collapsed' && !isMobile} />
+    <SidebarHeader
+      className={cn(
+        'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
+        // Align the back arrow's left edge (px-3 + pl-1) and the compact brand mark's right edge (px-3 + 1-unit inner inset)
+        // with the sidebar's 4-unit inset shared by PersonalSettingsIdentity and AppSidebarFooter.
+        headerSlot ? 'gap-1.5 px-3' : 'px-5',
+        'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
+      )}
+    >
+      {headerSlot ?? <AppBrand compact={collapsedDesktop} />}
+      {headerSlot && !isMobile && !collapsedDesktop ? (
+        <AppBrand compact size='sm' />
+      ) : null}
       {isMobile ? (
         <Button
           aria-label={t('navigation.close', {
             defaultValue: 'Close navigation',
           })}
-          className='max-sm:size-[44px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
+          className='max-sm:size-[44px] shrink-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
           onClick={() => setOpenMobile(false)}
           size='icon'
           variant='ghost'
@@ -146,14 +167,25 @@ export function AppSidebar({
     <>
       {header}
       {top ? (
-        <>
-          <SidebarHeader className='shrink-0'>{top}</SidebarHeader>
-          {/* The primitive's full width plus its side margins would overflow the sidebar; keep equal margins instead. */}
-          <SidebarSeparator className='data-horizontal:w-auto' />
-        </>
+        <SidebarHeader
+          data-slot='sidebar-top-section'
+          className={cn(
+            'shrink-0 border-b transition-colors empty:hidden',
+            contentScrolled ? 'border-sidebar-border' : 'border-transparent',
+          )}
+        >
+          {top}
+        </SidebarHeader>
       ) : null}
       {/* The primitive hides the icon mode's overflow; a long menu still scrolls there. */}
-      <SidebarContent className='app-navigation group-data-[collapsible=icon]:overflow-y-auto'>
+      <SidebarContent
+        ref={contentRef}
+        onScroll={(event) => {
+          const next = event.currentTarget.scrollTop > 0;
+          setContentScrolled((prev) => (prev === next ? prev : next));
+        }}
+        className='app-navigation group-data-[collapsible=icon]:overflow-y-auto'
+      >
         {children}
       </SidebarContent>
       {footer}

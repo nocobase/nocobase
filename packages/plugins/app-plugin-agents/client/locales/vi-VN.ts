@@ -327,9 +327,9 @@ const viVN: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Dùng dịch vụ mô hình đã cấu hình trong ứng dụng. Trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền, ví dụ cấu hình bản nháp phê duyệt.',
+        'Trả lời câu hỏi, tra cứu dữ liệu và xử lý nghiệp vụ trong phạm vi quyền của bạn. Không cần môi trường chạy.',
       codingHint:
-        'Dùng Codex, Claude Code hoặc công cụ khác trên môi trường chạy đã kết nối. Đọc, ghi tệp, chạy lệnh và chạy kiểm thử trong thư mục dự án.',
+        'Dùng công cụ lập trình để đọc, ghi tệp dự án, chạy lệnh và chạy kiểm thử. Cần kết nối môi trường chạy trước.',
     },
     search: 'Tìm Agent',
     pageDescription:
@@ -2594,7 +2594,7 @@ const viVN: LocaleResource<typeof enUS> = {
             title: 'Sử dụng trong agent bên ngoài',
             description:
               'Tải CLI của ứng dụng và đăng nhập từ các agent lập trình bên ngoài.',
-            all: 'Sử dụng CLI ứng dụng',
+            all: 'Sử dụng trong agent bên ngoài',
           },
         },
       },
@@ -2619,9 +2619,11 @@ const viVN: LocaleResource<typeof enUS> = {
         services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
         mcp: 'Truy cập MCP',
+        cliAccess: 'Truy cập CLI',
       },
     },
     mcpSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
+    cliSettings: { read: 'Xem cấu hình', manage: 'Quản lý cấu hình' },
     actions: { read: 'Xem', manage: 'Quản lý' },
     keyScopes: {
       agents: {
@@ -2731,6 +2733,15 @@ const viVN: LocaleResource<typeof enUS> = {
     dialogTitle: 'Dùng {{appName}} trong tác nhân',
     dialogDescription:
       'Cài đặt CLI {{bin}} để tác nhân lập trình trên máy của bạn (Claude Code, Codex, T3 Code, v.v.) truy cập {{appName}} trong phạm vi quyền của bạn.',
+    readOnlyBadge: 'Chỉ cho phép thao tác đọc',
+    disabledTitle: 'Chưa bật truy cập CLI',
+    disabledDescription:
+      'Ứng dụng này chưa bật truy cập CLI bên ngoài. Sau khi bật, thành viên có thể cài đặt và đăng nhập CLI từ các tác nhân lập trình bên ngoài.',
+    later: 'Để sau',
+    enableNow: 'Bật truy cập CLI ngay',
+    enabledToast: 'Đã bật truy cập CLI',
+    usePermissionHint:
+      'Vai trò của bạn chưa có quyền “Dùng trong tác nhân bên ngoài” nên không tạo token tải xuống tạm thời tại đây. Hãy yêu cầu cấp quyền để đăng nhập qua trình duyệt hoặc kết nối bằng khóa API bên dưới.',
     unavailableDescription:
       'Phiên bản cài đặt này chưa có gói CLI {{bin}} để phân phối.',
     unavailableTitle: 'Chưa tạo gói CLI của ứng dụng',
@@ -2743,9 +2754,16 @@ const viVN: LocaleResource<typeof enUS> = {
     regenerateToken: 'Tạo lại token',
     mintingToken: 'Đang tạo token tải xuống tạm thời…',
     tokenError: 'Không thể tạo token tải xuống CLI.',
-    tabs: { agent: 'Prompt cho tác nhân', manual: 'Thiết lập thủ công' },
+    tabs: {
+      agent: 'Prompt cho tác nhân',
+      manual: 'Thiết lập thủ công',
+      apiKey: 'Chế độ khóa API',
+    },
     agentTabHint:
       'Dán prompt này vào Claude Code, Codex hoặc T3 Code để cài đặt, liên kết kỹ năng và đăng nhập:',
+    apiKeyTabHint:
+      'Đối với máy chủ không giao diện, quy trình CI hoặc tự động hóa giới hạn quyền, hãy xác thực bằng khóa API qua biến môi trường {{prefix}}_SERVER và {{prefix}}_API_KEY.',
+    manageKeys: 'Quản lý khóa API',
     promptIntro:
       'Hãy thiết lập CLI của {{appName}} (`{{bin}}`) trên máy này để làm việc với {{appName}} tại {{serverUrl}}.',
     promptSteps: {
@@ -2764,8 +2782,6 @@ const viVN: LocaleResource<typeof enUS> = {
     steps: {
       install: 'Cài đặt CLI',
       login: 'Đăng nhập qua trình duyệt',
-      apiKeyHint:
-        'Trong môi trường headless hoặc CI, bạn cũng có thể xác thực bằng khóa API ({{prefix}}_API_KEY):',
       skills: 'Cài đặt kỹ năng tác nhân đi kèm',
       verify: 'Kiểm tra phiên đăng nhập và xem danh sách lệnh',
     },
@@ -2877,6 +2893,88 @@ const viVN: LocaleResource<typeof enUS> = {
         prompt:
           'Hãy thêm ứng dụng NocoBase này làm máy chủ MCP vào cấu hình cá nhân ở cấp người dùng của bạn để có thể dùng các công cụ của ứng dụng:\n\n- Tên: {{name}}\n- Phương thức truyền: Streamable HTTP (từ xa, không lưu trạng thái, không dùng OAuth)\n- URL: {{url}}\n- Xác thực: mọi yêu cầu đều gửi header "Authorization: Bearer {{key}}"\n\nCác bước:\n1. Làm theo tài liệu của chính bạn để thêm máy chủ MCP từ xa và ghi cấu hình ở trên vào tệp cấu hình cấp người dùng, tuyệt đối không ghi vào tệp trong dự án hoặc kho mã dùng chung. Giữ nguyên {{key}}.\n2. Cho tôi biết đường dẫn đầy đủ của tệp bạn đã sửa và trường chứa header, đồng thời nhắc tôi thay {{key}} ở đó bằng khóa API của mình.\n3. Không bao giờ hỏi tôi khóa API trong cuộc trò chuyện, cũng không hiển thị hay nhắc lại khóa đó.\n4. Đợi đến khi tôi báo đã điền xong. Sau đó tải lại cấu hình nếu ứng dụng khách của bạn cần, kết nối và liệt kê các công cụ của máy chủ để xác nhận hoạt động: bạn sẽ thấy list_modules, list_actions và invoke_action.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'Truy cập CLI',
+    menu: 'CLI',
+    description:
+      'Cho phép thành viên cài đặt và sử dụng CLI của ứng dụng từ tác nhân lập trình bên ngoài và thiết bị đầu cuối, tuân thủ xác thực tài khoản, quyền vai trò và quy tắc theo dòng.',
+    status: { enabled: 'Đã bật', disabled: 'Đã tắt', readOnly: 'Chỉ đọc' },
+    readOnlyAccess:
+      'Bạn có quyền “Xem cấu hình”. Để thay đổi cấu hình truy cập CLI, bạn cần quyền “Quản lý cấu hình”.',
+    storeDisabled:
+      'Kho cấu hình đang tắt nên các thiết lập này lấy từ cấu hình triển khai và không thể thay đổi tại đây.',
+    loadFailed: 'Không thể tải cấu hình truy cập CLI',
+    enable: {
+      title: 'Bật truy cập CLI bên ngoài',
+      description:
+        'Khi tắt, việc cài đặt CLI bên ngoài, khám phá danh sách lệnh và các lời gọi CLI trực tiếp sẽ bị từ chối; môi trường chạy lưu trữ và tác nhân trực tuyến không bị ảnh hưởng. Bạn có thể cấu hình tên lệnh và mô-đun bên dưới trước khi bật.',
+    },
+    readOnly: {
+      title: 'Chỉ cho phép thao tác đọc',
+      description:
+        'Khi bật, ứng dụng CLI bên ngoài chỉ có thể chạy các lệnh đọc; các lệnh ghi sẽ bị ẩn và từ chối.',
+    },
+    brand: {
+      binLabel: 'Tên lệnh CLI',
+      binFormatError:
+        'Hãy dùng từ 2 đến 32 chữ cái thường, chữ số hoặc dấu gạch nối, bắt đầu bằng chữ cái.',
+      binReservedError:
+        '“{{bin}}” là tên dành riêng để tránh xung đột với các lệnh hệ thống thông dụng. Hãy chọn tên khác.',
+      binNotEditable:
+        'Ứng dụng này phân phối CLI thông qua gói npm bên ngoài nên tên lệnh được cố định bởi gói đó.',
+      envPrefixHint:
+        'Biến môi trường sử dụng {{prefix}}_SERVER và {{prefix}}_API_KEY.',
+      displayNameLabel: 'Tên hiển thị CLI',
+      displayNameHint:
+        'Hiển thị trong hộp thoại cài đặt, nội dung trợ giúp và kỹ năng tác nhân. Để trống để dùng “{{fallback}}”.',
+      renameWarning:
+        'Đổi tên lệnh từ {{from}} sang {{to}} sẽ áp dụng cho các lượt cài đặt mới và cập nhật. Người dùng hiện có thể chạy “{{from}} update” để chuyển sang “{{to}}”.',
+    },
+    install: {
+      title: 'Tập lệnh cài đặt',
+      description:
+        'Thành viên cần quyền “Dùng trong tác nhân bên ngoài” trong nhóm nghiệp vụ để tạo token tải xuống tạm thời và đăng nhập.',
+      notBuilt: 'Chưa dựng',
+      copy: 'Sao chép lệnh',
+      copied: 'Đã sao chép lệnh',
+      guide: 'Hướng dẫn thiết lập',
+    },
+    builtInCommands: 'Lệnh tích hợp:',
+    excludedNote:
+      'Các đường dẫn bị loại khỏi danh sách CLI sẽ không bao giờ được mở; thao tác rủi ro cao yêu cầu cấp quyền rõ ràng.',
+    modules: {
+      title: 'Phạm vi mở mô-đun',
+      description:
+        'Chọn các mô-đun mà ứng dụng CLI bên ngoài có thể khám phá và gọi. Lệnh chỉ chạy được khi người gọi cũng có quyền tương ứng.',
+      open: 'Đã mở {{open}}/{{total}} mô-đun',
+      readOnlyBanner:
+        'Đang bật “Chỉ cho phép thao tác đọc”: số lệnh của từng mô-đun bên dưới không gồm lệnh ghi.',
+      search: 'Tìm mô-đun hoặc lệnh…',
+      clearSearch: 'Xóa tìm kiếm',
+      business: 'Mô-đun nghiệp vụ',
+      system: 'Mô-đun hệ thống và quản trị',
+      groupOpen: 'Đã mở {{open}}/{{total}}',
+      blocked: 'Đã chặn',
+      commandCount: '{{count}} lệnh',
+      viewCommands: 'Xem lệnh',
+      hideCommands: 'Ẩn lệnh',
+      noMatch: 'Không có mô-đun hoặc lệnh phù hợp.',
+      empty: 'Chưa có mô-đun nào cung cấp lệnh CLI.',
+      read: 'ĐỌC',
+      write: 'GHI',
+    },
+    securityHint:
+      'Mẹo bảo mật: để giới hạn thêm một kịch bản hoặc tác nhân bên ngoài (ví dụ chỉ đọc bản ghi mà không được sửa), hãy cấp khóa API giới hạn với quyền tối thiểu trong mục “Khóa API”.',
+    unsaved: {
+      badge: 'Chưa lưu',
+      message: 'Cấu hình truy cập CLI có thay đổi chưa lưu',
+      reset: 'Đặt lại',
+      save: 'Lưu',
+      saved: 'Đã lưu; thay đổi có hiệu lực ngay.',
+      conflict:
+        'Người khác vừa thay đổi cấu hình. Cấu hình mới nhất đang được hiển thị; hãy thực hiện lại thay đổi của bạn.',
     },
   },
 };

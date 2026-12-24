@@ -52,19 +52,12 @@ const authorizationListPermissionSetSubjects: AppApiRouteContribution<AppPluginA
       apiValidator('param', SubjectTypeParams),
       apiValidator('query', SubjectListQuery),
       async (context) => {
-        const selection = subjectDirectory(
+        const directory = subjectDirectory(
           host,
           context.req.valid('param').type,
-        );
-        const { q, page, pageSize } = context.req.valid('query');
-        const result = await selection.list(
-          { ...(q === undefined ? {} : { search: q }), page, pageSize },
           { authz: context.var.authz },
         );
-        return context.json({
-          data: result.items,
-          meta: { page, pageSize, total: result.total },
-        });
+        return context.json(await directory.list(context.req.valid('query')));
       },
     );
   });

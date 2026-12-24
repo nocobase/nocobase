@@ -2,6 +2,84 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 New Features
+
+- **[Create app]** Create an Enterprise tenant app with `--template tenant` or include multiple portals with `--template tenant+multi-portal`. ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 Bug Fixes
+
+- **[Interface]**
+  - Refine the sidebar back header spacing so titles such as Personal settings fit without truncation, and step back across alternate sidebars in order while keeping the return target across page reloads. ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - Fixed the action buttons at the bottom of some dialogs, such as editing a model price and adding a runtime, being shorter than in other dialogs. ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
+## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
+
+### 🎉 New Features
+
+- **[Agents]** Add CLI access settings under System settings › AI › CLI so administrators can enable external CLI access (off by default), enforce read-only mode, customize the command and display names at runtime, and control open modules. ([#12537](https://github.com/nocobase/nocobase/pull/12537))
+
+### 🚀 Improvements
+
+- **[Interface]**
+  - Column headings now look the same across the settings lists, notification templates show a missing channel as a warning icon with a tooltip, and the plugins list no longer repeats its enabled counts inside the table. ([#12543](https://github.com/nocobase/nocobase/pull/12543))
+  - Show a required asterisk after the label of required fields in the department, model price, password, display name, mail template and mail label forms. ([#12544](https://github.com/nocobase/nocobase/pull/12544))
+  - Open the right-side drawers for adding agents, editing members and viewing scheduled runs at one consistent width and title size, and align the run timeline with the rest of the drawer. ([#12550](https://github.com/nocobase/nocobase/pull/12550))
+- **[Mailboxes]** Open large mailboxes and turn their pages faster, with quicker Inbox, Drafts and Unread counts. ([#12545](https://github.com/nocobase/nocobase/pull/12545))
+- **[Files]** File storage settings use the standard tables, with check actions in the page header and row menus and a clearer disk details page. ([#12548](https://github.com/nocobase/nocobase/pull/12548))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Require the password again when changing the SMTP host, port, or TLS setting of a notification channel. ([#12514](https://github.com/nocobase/nocobase/pull/12514))
+- **[Approvals]** Approval publishers can activate versions and change submissions in Approval management, while agents, scoped keys and the remote CLI can no longer do so. ([#12536](https://github.com/nocobase/nocobase/pull/12536))
+- **[Mailboxes]** Make the dropdowns of the Mailboxes filters and the user role field as wide as the field they open from. ([#12546](https://github.com/nocobase/nocobase/pull/12546))
+
+## [nocobase-v3-beta/2026-12-23.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.2)
+
+### 🎉 New Features
+
+- **[Authentication]** Turn username sign-in, command line sign-in and API keys on or off on the Authentication settings page, show configured sign-in methods on the sign-in page without code changes, and send notifications to WeCom groups. ([#12440](https://github.com/nocobase/nocobase/pull/12440))
+- **[Approvals]**
+  - Approvers can be the leaders or members of the applicant's own department or of one several levels above it, and a preview explains how each person was found. ([#12461](https://github.com/nocobase/nocobase/pull/12461))
+  - Plugins can add approval steps that wait for a result and show their progress in the approval center. ([#12466](https://github.com/nocobase/nocobase/pull/12466))
+- **[App templates]** Applications created from the default template can be used in Japanese: navigation, System settings, sign-in pages, the homepage and the Database page are translated. ([#12468](https://github.com/nocobase/nocobase/pull/12468))
+- **[Mailboxes]** Add common mail services such as Gmail, iCloud Mail and QQ Mail from a preset, see their names in your language, and learn which password to enter when connecting a mailbox. ([#12471](https://github.com/nocobase/nocobase/pull/12471))
+- **[Agents]** Applications can ship skills that update with each upgrade, while skills you changed are left alone and offer the new version to compare and take. ([#12473](https://github.com/nocobase/nocobase/pull/12473))
+
+### 🚀 Improvements
+
+- **[Languages]** The settings and pages of all built-in plugins, the plugin list, and account emails are available in twelve languages, with more natural Japanese, Korean and Russian, and API key reminders arrive in each person's own language. ([#12418](https://github.com/nocobase/nocobase/pull/12418))
+- **[Authentication]** The guides for social sign-in and single sign-on write prompts for the current authenticator configuration, with working code for Feishu, DingTalk and WeCom. ([#12472](https://github.com/nocobase/nocobase/pull/12472))
+- **[Approvals]**
+  - Check approvals without importing them and use approvals versions enable to select a reviewed version. ([#12478](https://github.com/nocobase/nocobase/pull/12478))
+  - Withdraw an approval to change and resubmit it on the same document, or cancel it for good, and find withdrawn and returned approvals under "To revise" in "Waiting for me". ([#12490](https://github.com/nocobase/nocobase/pull/12490))
+  - Approval extensions can now check and filter people for each task and keep separate lists for each environment. ([#12495](https://github.com/nocobase/nocobase/pull/12495))
+  - Shorten the status of approvals waiting for their applicant to "Withdrawn" and "Returned". ([#12508](https://github.com/nocobase/nocobase/pull/12508))
+- **[App templates]**
+  - Give the phone header more room: borderless inbox and More buttons, a smaller avatar and a short Demo Mode label. ([#12481](https://github.com/nocobase/nocobase/pull/12481))
+  - Move back navigation into the sidebar header and beside mobile settings directory titles, give workspace action buttons and a softer borderless settings search full width, and show the sidebar top divider only while scrolling. ([#12500](https://github.com/nocobase/nocobase/pull/12500))
+- **[Client]** Show pages sooner by downloading plugin editors and the chat runtime only when they are used, and only your own language. ([#12485](https://github.com/nocobase/nocobase/pull/12485))
+- **[Knowledge base]** Applications using Agents or Knowledge now ship smaller deployment archives while retaining PPTX text extraction. ([#12487](https://github.com/nocobase/nocobase/pull/12487))
+
+### 🐛 Bug Fixes
+
+- **[Approvals]**
+  - Approval center lists can clear the approval filter and search in one step, show amounts as the approval page does, name a linked approval instead of its key, and return from an approval to where the list was left; approval titles include the applicant's name. ([#12380](https://github.com/nocobase/nocobase/pull/12380))
+  - Use consistent Traditional Chinese terms for sequential approvals and requests, and make the French status clear when a request is returned for changes. ([#12458](https://github.com/nocobase/nocobase/pull/12458))
+  - List approvals of every version by default on an approval's Items tab, show each approval's version on phones, and center the title when there is no category. ([#12465](https://github.com/nocobase/nocobase/pull/12465))
+  - Approval permissions now appear only under System settings in the role editor, and the review before saving counts each permission and high-risk permission once. ([#12477](https://github.com/nocobase/nocobase/pull/12477))
+  - Simplified Chinese approval notifications and inbox actions now use the same wording as the approval page. ([#12496](https://github.com/nocobase/nocobase/pull/12496))
+  - Large approval lists load more efficiently, task searches match % and _ literally, and detail pages stop refreshing when hooks stall. ([#12502](https://github.com/nocobase/nocobase/pull/12502))
+  - Approval filters and the list of approvals you can start load faster when many flows are configured. ([#12532](https://github.com/nocobase/nocobase/pull/12532))
+- **[Languages]** Show full language names such as 简体中文, 繁體中文 and Bahasa Indonesia in the language menu instead of names with a region or country. ([#12483](https://github.com/nocobase/nocobase/pull/12483))
+- **[Interface]** Fix unclear dialogs, duplicate create buttons and error messages across settings pages, ask before typed input is discarded, and make it clear whom a data rule applies to. ([#12484](https://github.com/nocobase/nocobase/pull/12484))
+- **[Scheduler]** Fixed recurring missing-handler errors from obsolete schedules after upgrading Scheduler from 1.x. ([#12486](https://github.com/nocobase/nocobase/pull/12486))
+- **[Permissions]** Changing the View scope of a role or API key no longer widens the scope of other actions, and the confirmation of a role lists every scope that changes. ([#12491](https://github.com/nocobase/nocobase/pull/12491))
+- **[Authentication]** Show linked accounts above the signed-in devices on the Account and security page, with each provider's translated name and own icon. ([#12492](https://github.com/nocobase/nocobase/pull/12492))
+- **[Demo mode]** Fixed a bug that let quick sign-in visitors import, clear or reset demo data and change demo settings. ([#12493](https://github.com/nocobase/nocobase/pull/12493))
+- **[Agents]** Keep a chat message that could not be sent while the agent was replying, with its files, after the page is reloaded, so it can be sent again or discarded. ([#12494](https://github.com/nocobase/nocobase/pull/12494))
+
 ## [nocobase-v3-beta/2026-12-23.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.1)
 
 ### 🎉 New Features

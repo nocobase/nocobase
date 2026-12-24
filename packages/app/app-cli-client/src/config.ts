@@ -66,6 +66,10 @@ export interface AppCliSelfUpdate {
   readonly packageRoot: string;
   /** The product the application serves the CLI as (`DIST_ROUTES.resolve`); `bin` by default. */
   readonly product?: string;
+  /** The packaged CLI's original `bin` before a runtime `brand.json` override, used to rewrite bundled CLI skills. */
+  readonly sourceBin?: string;
+  /** The packaged CLI's original `envPrefix` before a runtime `brand.json` override. */
+  readonly sourceEnvPrefix?: string;
 }
 
 /** Where the signed-in person's requests go, and the headers that authenticate them. */

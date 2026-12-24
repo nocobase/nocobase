@@ -56,7 +56,11 @@ export interface ApprovalKernel {
   }): Promise<void>;
   startDocument(
     input: import('../node-types.js').PluginStart & {
+      /** Link a newly created document before commit. Not repeated on receipt replay. */
+      onCreated?: (db: DatabaseConnection, documentId: string) => Promise<void>;
       applicantId: string;
+      versionId?: string;
+      revision?: number;
       key: string;
       submit: boolean;
       requestId: string;
@@ -64,6 +68,14 @@ export interface ApprovalKernel {
       refKey?: string;
     },
   ): Promise<EngineResult>;
+  /** Across all rounds, including approval without a manual action. Use the caller's connection. */
+  hasProcessed(db: DatabaseConnection, documentId: string): Promise<boolean>;
+  deleteDraft(input: {
+    documentId: string;
+    source: string;
+    /** Runs after the conditional delete, before commit. Throw to roll back both writes. */
+    onDelete?: (db: DatabaseConnection) => Promise<void>;
+  }): Promise<void>;
   terminateDocument(input: {
     documentId: string;
     source: string;

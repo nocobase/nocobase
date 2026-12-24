@@ -48,11 +48,13 @@ import { PersonPicker } from './person-picker.js';
 
 export function ActionDialog({
   operation,
+  document,
   contexts,
   onClose,
   onConfirm,
 }: {
   operation: Operation | null;
+  document: ApprovalDocument;
   /** Each choice's explanation, recomputed by the page from what it has loaded since the dialog opened. */
   contexts?: Readonly<Record<string, Operation['context']>> | undefined;
   onClose: () => void;
@@ -91,6 +93,7 @@ export function ActionDialog({
     <OperationBody
       key={`${operation.kind}-${operation.task?.id ?? ''}`}
       operation={operation}
+      document={document}
       context={context}
       choice={choice}
       onChoice={(id) => setChoiceFor({ operation, id })}
@@ -135,6 +138,7 @@ export function ActionDialog({
 
 function OperationBody({
   operation,
+  document,
   context,
   choice,
   onChoice,
@@ -144,6 +148,7 @@ function OperationBody({
   mobile,
 }: {
   operation: Operation;
+  document: ApprovalDocument;
   context: Operation['context'];
   choice: string | undefined;
   onChoice: (id: string) => void;
@@ -229,7 +234,9 @@ function OperationBody({
     >
       {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
       {Children.toArray(
-        slots.confirmations.map((confirmation) => confirmation(operation)),
+        slots.confirmations.map((confirmation) =>
+          confirmation(operation, document),
+        ),
       )}
       {choices.length > 1 ? (
         <Field>

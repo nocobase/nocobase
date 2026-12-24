@@ -65,9 +65,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       disk: 'Где хранится',
       download: 'Скачивание',
       files: 'Файлы',
-      setting: 'Параметр',
-      value: 'Текущее значение',
-      source: 'Источник',
       actions: 'Действия',
     },
     default: 'По умолчанию',
@@ -136,7 +133,12 @@ const ruRU: LocaleResource<typeof enUS> = {
     notDefaultSubtitle:
       'Используется только функциями, в настройках которых указан этот диск.',
     notFound: 'Диск «{{disk}}» не настроен.',
+    configuration: 'Основные настройки',
+    rowActions: 'Действия с диском «{{disk}}»',
+    viewDetails: 'Посмотреть настройки и диагностику',
     howToChange: 'Как изменить',
+    howToChangeIntro:
+      'Задайте `drive.disks.{{disk}}` в `config.yml` и заново разверните приложение.',
     howToChangeNote:
       'Поддерживаются также Alibaba Cloud OSS (`oss`) и пользовательские драйверы. После изменения заново разверните приложение и установите в обратном прокси лимит тела запроса не ниже максимального размера файла.',
     snippet: {
@@ -157,12 +159,9 @@ const ruRU: LocaleResource<typeof enUS> = {
         'вместо ключей можно указать provider: aliyun-ecs-ram-role, но не то и другое сразу',
     },
     check: {
-      title: 'Проверка',
-      run: 'Проверить',
-      rerun: 'Проверить ещё раз',
+      title: 'Проверка чтения и записи',
+      run: 'Проверить диск',
       all: 'Проверить все диски',
-      allRunning: 'Проверка дисков…',
-      runDisk: 'Проверить диск «{{disk}}»',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Все диски проверены. Успешно: {{ok}}. С ошибкой или не выполнено: {{failed}}.',

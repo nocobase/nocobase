@@ -46,6 +46,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     draft: '下書き',
   },
   list: {
+    toSubmit: '提出待ち',
     toRevise: '修正待ち',
     view: '表示',
     unread: '未読',
@@ -106,6 +107,10 @@ const centerJaJP: LocaleResource<typeof center> = {
     submitted: '提出しました',
     draftSaved: '下書きを保存しました',
     draftDeleted: '下書きを削除しました',
+    discard: '破棄',
+    discardTitle: 'この申請を破棄しますか？',
+    discardConfirm: '申請と入力内容を削除します。この操作は元に戻せません。',
+    discarded: '申請を破棄しました',
     required: '必須項目です',
     invalid: '入力内容が正しくありません',
     noFields: '入力が必要な項目はありません。',

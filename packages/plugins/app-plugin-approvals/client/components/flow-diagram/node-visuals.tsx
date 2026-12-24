@@ -51,7 +51,7 @@ export function TypeChip({
     ? TYPES[type as StepType]
     : {
         icon: plugin?.icon ?? ClipboardCheck,
-        tone: 'bg-accent text-accent-foreground',
+        tone: plugin?.tone ?? 'bg-accent text-accent-foreground',
       };
   if (label)
     return (

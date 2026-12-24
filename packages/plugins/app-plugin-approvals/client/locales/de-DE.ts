@@ -20,6 +20,7 @@ const deDE: ApprovalFlowsResource = {
     pending: 'Erste Aktivierung ausstehend',
     unpublished: 'V{{no}} unveröffentlicht',
   },
+  fileUsage: 'Genehmigungsanhänge',
   nav: {
     center: 'Genehmigungen',
     groupApprovals: 'Genehmigungen',

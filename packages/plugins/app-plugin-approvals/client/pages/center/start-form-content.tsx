@@ -16,7 +16,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  Children,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
@@ -73,7 +80,11 @@ import {
   startPath,
   tasksPath,
 } from '../../paths.js';
-import { DOCUMENT_QUERY_KEY, MINE_QUERY_KEY } from './shared.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from './shared.js';
 
 const FINAL_START_ERRORS = new Set([
   'APPROVAL_DISABLED',
@@ -181,7 +192,10 @@ export function StartForm({
     refetchOnReconnect: false,
   });
   usePageBreadcrumb([
-    { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
+    {
+      label: t('nav.center'),
+      to: tasksPath(draft && !draft.pluginDraft ? 'mine' : 'pending'),
+    },
     ...(draft ? [] : [{ label: t('center.start.title'), to: startPath() }]),
     { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
   ]);
@@ -329,7 +343,11 @@ function StartFormBody({
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
   const guard = useLeaveGuard(dirty || Boolean(confirmed));
-  const banners = useApprovalSlots().documentBanners;
+  const { documentBanners: banners, confirmations } = useApprovalSlots();
+  // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
+  const requested = draft?.pluginDraft === true;
+  // The list that shows this draft.
+  const draftsPath = tasksPath(requested ? 'pending' : 'mine');
   const preview = usePathPreview(
     form.key,
     values,
@@ -388,6 +406,8 @@ function StartFormBody({
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY }),
+      // A draft a plugin asked for is listed under «Waiting for me».
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
     ]);
   };
@@ -484,7 +504,7 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(tasksPath('mine'));
+      void navigate(draftsPath);
     } else {
       toaster.show({
         type: 'success',
@@ -629,8 +649,13 @@ function StartFormBody({
       guard.release();
       setConfirmDelete(false);
       await refresh();
-      toaster.show({ type: 'success', title: t('center.form.draftDeleted') });
-      void navigate(tasksPath('mine'), { replace: true });
+      toaster.show({
+        type: 'success',
+        title: t(
+          requested ? 'center.form.discarded' : 'center.form.draftDeleted',
+        ),
+      });
+      void navigate(draftsPath, { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);
@@ -664,7 +689,7 @@ function StartFormBody({
           disabled={busy !== null || submission.pending || closed}
           onClick={() => setConfirmDelete(true)}
         >
-          {t('center.form.deleteDraft')}
+          {t(requested ? 'center.form.discard' : 'center.form.deleteDraft')}
         </Button>
       ) : null}
       {form.draftAllowed ? (
@@ -698,7 +723,9 @@ function StartFormBody({
           <div className='flex flex-wrap items-center gap-2'>
             <h1 className='text-xl font-semibold'>{form.name}</h1>
             {draft ? (
-              <Badge variant='secondary'>{t('center.status.draft')}</Badge>
+              <Badge variant='secondary'>
+                {t(requested ? 'center.list.toSubmit' : 'center.status.draft')}
+              </Badge>
             ) : null}
           </div>
           {form.description ? (
@@ -859,11 +886,28 @@ function StartFormBody({
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('center.form.deleteDraft')}</DialogTitle>
+            <DialogTitle>
+              {t(
+                requested
+                  ? 'center.form.discardTitle'
+                  : 'center.form.deleteDraft',
+              )}
+            </DialogTitle>
             <DialogDescription>
-              {t('center.form.deleteDraftConfirm')}
+              {t(
+                requested
+                  ? 'center.form.discardConfirm'
+                  : 'center.form.deleteDraftConfirm',
+              )}
             </DialogDescription>
           </DialogHeader>
+          {requested
+            ? Children.toArray(
+                confirmations.map((confirmation) =>
+                  confirmation({ kind: 'discardDraft' }, draft),
+                ),
+              )
+            : null}
           <DialogFooter>
             <Button variant='outline' onClick={() => setConfirmDelete(false)}>
               {t('center.dialog.cancel')}
@@ -874,7 +918,7 @@ function StartFormBody({
               onClick={() => void remove()}
             >
               {busy === 'delete' ? <Spinner /> : null}
-              {t('center.form.deleteDraft')}
+              {t(requested ? 'center.form.discard' : 'center.form.deleteDraft')}
             </Button>
           </DialogFooter>
         </DialogContent>

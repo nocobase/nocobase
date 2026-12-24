@@ -46,6 +46,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     draft: 'Brouillons',
   },
   list: {
+    toSubmit: 'À soumettre',
     toRevise: 'À modifier',
     view: 'Voir',
     unread: 'Non lu',
@@ -107,6 +108,11 @@ const centerFrFR: LocaleResource<typeof center> = {
     submitted: 'Demande soumise',
     draftSaved: 'Brouillon enregistré',
     draftDeleted: 'Brouillon supprimé',
+    discard: 'Abandonner',
+    discardTitle: 'Abandonner cette demande ?',
+    discardConfirm:
+      'La demande et les informations saisies seront supprimées. Cette action est irréversible.',
+    discarded: 'Demande abandonnée',
     required: 'Ce champ est obligatoire',
     invalid: 'Cette valeur n’est pas valide',
     noFields: 'Il n’y a rien à remplir ici.',

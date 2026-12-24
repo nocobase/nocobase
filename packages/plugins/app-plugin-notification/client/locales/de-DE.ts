@@ -74,7 +74,8 @@ const deDE: LocaleResource<typeof enUS> = {
     insertVariable: 'Variable einfügen',
     keepEditing: 'Weiter bearbeiten',
     kind: 'Benachrichtigungsvorlage',
-    noChannel: 'Kein Kanal eingerichtet',
+    noChannel:
+      'Kein Kanal eingerichtet. Fügen Sie im Tab „Kanäle“ einen hinzu oder aktivieren Sie einen.',
     notEditable:
       'Der Text dieser Vorlage stammt aus dem Code ihres Plugins und kann hier nicht geändert werden.',
     reload: 'Neu laden',

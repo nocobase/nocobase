@@ -18,7 +18,7 @@ import {
 export function PersonalSettingsIdentity({
   detail = 'title',
 }: {
-  /** The second line: the area's title beside the page's menu, or the account's email in the dialog under that title. */
+  /** The second line: the area's title, or the account's email when the surrounding header already carries that title. */
   readonly detail?: 'title' | 'email';
 }): ReactElement | null {
   const { session } = useAuthentication();

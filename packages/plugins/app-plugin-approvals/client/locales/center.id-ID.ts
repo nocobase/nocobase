@@ -45,6 +45,7 @@ const centerIdID: LocaleResource<typeof center> = {
     draft: 'Draf',
   },
   list: {
+    toSubmit: 'Perlu diajukan',
     toRevise: 'Perlu direvisi',
     view: 'Lihat',
     unread: 'Belum dibaca',
@@ -106,6 +107,11 @@ const centerIdID: LocaleResource<typeof center> = {
     submitted: 'Terkirim',
     draftSaved: 'Draf disimpan',
     draftDeleted: 'Draf dihapus',
+    discard: 'Batalkan',
+    discardTitle: 'Batalkan pengajuan ini?',
+    discardConfirm:
+      'Pengajuan beserta isian Anda akan dihapus. Tindakan ini tidak dapat dibatalkan.',
+    discarded: 'Pengajuan dibatalkan',
     required: 'Bidang ini wajib diisi',
     invalid: 'Nilai ini tidak valid',
     noFields: 'Tidak ada yang perlu diisi di sini.',

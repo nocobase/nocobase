@@ -23,7 +23,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 const JSON_LIMIT = 256 * 1024;
 
 /**
- * The business action each operation needs, which is what opens it to an agent given that action. The others — starting,
+ * The business action each operation needs, except that publishing decisions also require a person. The others — starting,
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
@@ -68,10 +68,6 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
     columns: ['key', 'name', 'category'],
   },
   approvalFlowsGetFlow: { command: 'approvals get' },
-  approvalFlowsPatchSettings: {
-    command: 'approvals settings update',
-    bodyFile: 'file',
-  },
   approvalFlowsDeleteFlow: {
     command: 'approvals delete',
     confirm: 'Delete this approval?',
@@ -81,11 +77,6 @@ const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
     columns: ['no', 'source', 'state', 'current', 'createdAt'],
   },
   approvalFlowsGetVersion: { command: 'approvals versions get' },
-  approvalFlowsEnableVersion: {
-    command: 'approvals versions enable',
-    confirm:
-      'Enable this approval version? Submissions open by default. Use --no-enable-flow to preserve the current submission setting.',
-  },
   approvalFlowsEditVersionEnv: {
     command: 'approvals versions env set',
     bodyFile: 'file',
@@ -135,10 +126,17 @@ export function communityRouteMetadata(operationId: string): {
       },
     };
   const action = OPERATION_ACTIONS[operationId];
-  if (!action)
+  const personOnly =
+    operationId === 'approvalFlowsEnableVersion' ||
+    operationId === 'approvalFlowsPatchSettings';
+  if (!action || personOnly)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-      'x-cli': { hidden: true, identities: ['person'] },
+      'x-cli': {
+        hidden: true,
+        identities: ['person'],
+        ...(action ? { action, requiresAll: IMPLIED_KEYS[action] } : {}),
+      },
     };
   const requiresAll = IMPLIED_KEYS[action];
   return {
@@ -180,8 +178,11 @@ async function credentialActions(
   return given;
 }
 
-/** Applies scoped sign-in, the approval agent gate, and authorization to each endpoint. */
-export function approvalRouteMiddleware(app: AppPluginApplication): {
+/** Applies sign-in, the approval agent gate, and authorization to each endpoint. */
+export function approvalRouteMiddleware(
+  app: AppPluginApplication,
+  { personOnly = false }: { personOnly?: boolean } = {},
+): {
   operation: (operationId: string) => {
     operationId: string;
     security: Record<string, string[]>[];
@@ -191,11 +192,12 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
   authz: MiddlewareHandler<ApprovalFlowsEnv>;
 } {
   const { container } = app;
-  // Scoped credentials are accepted because every route checks its business action through the authorization
-  // plugin; an agent's credential is then held to what the agent was given as well.
-  const authenticate = container.resolve(authenticationToken).required({
-    scopedKeys: true,
-  }) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
+  const authentication = container.resolve(authenticationToken);
+  const authenticate = (personOnly
+    ? authentication.required()
+    : authentication.required({
+        scopedKeys: true,
+      })) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
   const extensions = container.has(approvalExtensionsToken)
     ? container.resolve(approvalExtensionsToken)
     : undefined;

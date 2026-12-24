@@ -48,10 +48,6 @@ const idID: LocaleResource<typeof enUS> = {
     status: 'Status',
     actions: 'Tindakan',
   },
-  groups: {
-    enabled: 'Aktif {{count}}',
-    disabled: 'Belum aktif {{count}}',
-  },
   status: {
     enabled: 'Aktif',
     skillsOnly: 'Aktif · Hanya Skill',

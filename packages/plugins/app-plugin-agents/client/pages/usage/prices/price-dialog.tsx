@@ -146,6 +146,8 @@ function PriceForm({
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const full = pricedByOutput(kind);
+  // A new rule's dialog carries no required marks: marking only its amounts would make the model look optional.
+  const marked = model !== null;
   const amounts: readonly Amount[] = full ? AMOUNTS : ['inputPerM'];
   const name = model ?? pattern.trim();
   const problems = Object.fromEntries(
@@ -300,7 +302,14 @@ function PriceForm({
                   key={amount}
                   data-invalid={Boolean(problem) || undefined}
                 >
-                  <FieldLabel htmlFor={id}>{t(LABELS[amount])}</FieldLabel>
+                  <FieldLabel htmlFor={id}>
+                    {t(LABELS[amount])}
+                    {marked ? (
+                      <span aria-hidden='true' className='text-destructive'>
+                        *
+                      </span>
+                    ) : null}
+                  </FieldLabel>
                   <InputGroup>
                     <InputGroupAddon>
                       <InputGroupText>{symbol}</InputGroupText>
@@ -310,6 +319,7 @@ function PriceForm({
                       inputMode='decimal'
                       className='text-right tabular-nums'
                       value={draft[amount]}
+                      aria-required={marked || undefined}
                       aria-invalid={Boolean(problem) || undefined}
                       onChange={(event) => {
                         if (
@@ -354,7 +364,7 @@ function PriceForm({
             />
           </Field>
         </FieldGroup>
-        <DialogFooter className='gap-2 sm:justify-between'>
+        <DialogFooter>
           {onRemove ? (
             <Button
               type='button'
@@ -365,22 +375,18 @@ function PriceForm({
             >
               {t('prices.price.unprice')}
             </Button>
-          ) : (
-            <span className='hidden sm:block' />
-          )}
-          <div className='flex flex-col-reverse gap-2 sm:flex-row'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
-            >
-              {t('actions.cancel')}
-            </Button>
-            <Button type='submit' disabled={saving || stale}>
-              {t('actions.save')}
-            </Button>
-          </div>
+          ) : null}
+          <Button
+            type='button'
+            variant='outline'
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button type='submit' disabled={saving || stale}>
+            {t('actions.save')}
+          </Button>
         </DialogFooter>
       </form>
       <AlertDialog

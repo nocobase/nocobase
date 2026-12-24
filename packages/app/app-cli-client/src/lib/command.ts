@@ -4,7 +4,7 @@
 import { Command, Errors } from '@oclif/core';
 import { ZodError } from 'zod';
 
-import { EXIT_CODES, type ExitCode } from '@nocobase/agent-protocol';
+import { EXIT_CODES } from '@nocobase/agent-protocol';
 
 import { fieldViolationLines } from '../parse/exit.ts';
 import { appCliConfig, appCliPaths, type AppCliPaths } from '../config.ts';
@@ -13,19 +13,12 @@ import {
   CliCommandError,
   failureEnvelope,
   successEnvelope,
+  UsageError,
 } from './envelope.ts';
 import { globalFlags } from './globals.ts';
 import { AppApiError } from './http.ts';
 
-export class UsageError extends Error {
-  readonly exit: ExitCode;
-
-  constructor(message: string, exit: ExitCode = EXIT_CODES.validation) {
-    super(message);
-    this.name = 'UsageError';
-    this.exit = exit;
-  }
-}
+export { UsageError };
 
 /** A failure as oclif reports it, with the CLI's exit code. */
 export function asCliError(error: unknown): Error {

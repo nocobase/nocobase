@@ -51,6 +51,9 @@ function defaultManifestPath(server: string, config: AppCliConfig): string {
   return serverPath(server, manifestPathOf(config));
 }
 
+/** Says the request comes from the command line, which the server's CLI access settings apply to. */
+const CLIENT_TAG = { 'x-nocobase-client': 'cli' } as const;
+
 /** The session for `cwd`, or undefined when the CLI is neither in a run nor signed in. */
 export async function currentSession(
   cwd: string = process.cwd(),
@@ -86,7 +89,11 @@ export async function currentSession(
       kind: 'user',
       profile,
       server: user.server,
-      headers: { ...credentialHeaders(user), 'x-nb-agent-session': sessionId },
+      headers: {
+        ...CLIENT_TAG,
+        ...credentialHeaders(user),
+        'x-nb-agent-session': sessionId,
+      },
       manifestPath: defaultManifestPath(user.server, config),
       cacheKey: `user:${profile}`,
     };
@@ -97,7 +104,7 @@ export async function currentSession(
     return {
       kind: 'run',
       server: run.server,
-      headers: { [HEADERS.runToken]: run.token },
+      headers: { ...CLIENT_TAG, [HEADERS.runToken]: run.token },
       manifestPath: run.manifestUrl || defaultManifestPath(run.server, config),
       cacheKey: `run-${run.runId}`,
     };
@@ -112,7 +119,7 @@ export async function currentSession(
     kind: 'user',
     profile: user.profile,
     server: user.server,
-    headers: credentialHeaders(user),
+    headers: { ...CLIENT_TAG, ...credentialHeaders(user) },
     manifestPath: defaultManifestPath(user.server, config),
     cacheKey: `user:${user.profile ?? 'env'}`,
   };

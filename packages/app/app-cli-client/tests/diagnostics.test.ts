@@ -37,8 +37,8 @@ const row = (
   requestId = 'request-fixture',
 ) => JSON.stringify({ time, msg, level, requestId }) + '\n';
 
-describe('本地诊断时间线', () => {
-  it('无服务端连接地跨文件和外部排序分片合并日志，标出来源并再次脱敏', async () => {
+describe('Local diagnostics timeline', () => {
+  it('merges files and sorted chunks offline, labels sources and redacts again', async () => {
     const source =
       row('2026-11-01T03:00:00Z', 'api_key=fixture-sensitive-value') +
       row('2026-11-01T01:00:00Z', 'early') +
@@ -81,7 +81,7 @@ describe('本地诊断时间线', () => {
       (await readdir(root)).some((file) => file.startsWith('.logs-timeline-')),
     ).toBe(false);
   });
-  it('批量写盘失败时删除部分输出并清理排序分片', async () => {
+  it('removes partial output and sorted chunks after a batch write failure', async () => {
     const bundle = await archive({
       'runner.log': row('2026-11-01T00:00:00Z', 'record').repeat(2000),
     });
@@ -113,7 +113,7 @@ describe('本地诊断时间线', () => {
       await probe.close();
     }
   });
-  it('按最低级别及请求 ID 筛选，并拒绝覆盖已有文件', async () => {
+  it('filters by minimum severity and request ID and refuses to overwrite files', async () => {
     const bundle = await archive({
       'request.log':
         row('2026-11-01T00:00:00Z', 'info') +
@@ -139,7 +139,7 @@ describe('本地诊断时间线', () => {
     expect(await readFile(out, 'utf8')).toBe(before);
   });
   it.each(['../outside.log', '/absolute.log', 'safe.log'])(
-    '拒绝不安全路径或过大的解压声明：%s',
+    'rejects unsafe paths or excessive declared uncompressed sizes: %s',
     async (name) => {
       const bundle = path.join(root, `unsafe-${serial++}.tar.gz`);
       const header = new Header({
@@ -157,7 +157,7 @@ describe('本地诊断时间线', () => {
       expect(await stat(out).catch(() => null)).toBeNull();
     },
   );
-  it('原生 fd 文件转换后的 JSON 记录也可合并时间线', async () => {
+  it('merges JSON records converted from native file descriptor logs', async () => {
     const bundle = await archive({
       'worker.stderr': row('2026-11-01T00:00:00Z', 'native crash'),
     });
@@ -167,7 +167,7 @@ describe('本地诊断时间线', () => {
       'worker.stderr',
     );
   });
-  it('注册静态命令，不加载登录状态或调用 fetch', async () => {
+  it('registers static commands without loading login state or calling fetch', async () => {
     const bundle = await archive({
       'request.log': row('2026-11-01T00:00:00Z', 'local'),
     });
@@ -201,8 +201,8 @@ describe('本地诊断时间线', () => {
   });
 });
 
-describe('日志导出命令', () => {
-  it('通过真实 HTTP 流下载同一包并按清单输出英文来源结果', async () => {
+describe('Log export command', () => {
+  it('streams the same bundle over HTTP and reports manifest sources in English', async () => {
     const bundle = await archive({
       'app.log': row('2026-11-01T00:00:00Z', 'streamed'),
       'manifest.json': JSON.stringify({
@@ -312,7 +312,7 @@ describe('日志导出命令', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
-  it('本地时间线排除数据库运行记录，日期参数按本地整日校验', async () => {
+  it('excludes database runs from the local timeline and validates whole local dates', async () => {
     const { logsExportInput } = await import('../src/logs.ts');
     const now = new Date(2026, 10, 16, 12);
     expect(logsExportInput({ days: 3, out: 'unused' }, now)).toMatchObject({

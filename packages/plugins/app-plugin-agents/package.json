@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-agents",
   "displayName": "Agents",
   "description": "Agents for NocoBase applications: agents, the model services online agents call, their runs and conversations, and the runners people connect to run them (registration, the long-poll claim, slots, the sweeper, build jobs, and the runner and CLI tarballs the application serves).",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.6",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -223,6 +223,8 @@
         "agentsUpdateAgent": "server/routes/agents/patch-by-id.ts",
         "agentsDeleteAgent": "server/routes/agents/delete-by-id.ts",
         "agentsPreviewAgentBrief": "server/routes/previewBrief/get.ts",
+        "agentsGetCliSettings": "server/routes/cli/settings-get.ts",
+        "agentsUpdateCliSettings": "server/routes/cli/settings-patch.ts",
         "agentsGetMcpInfo": "server/routes/mcp/info-get.ts",
         "agentsGetMcpSettings": "server/routes/mcp/settings-get.ts",
         "agentsUpdateMcpSettings": "server/routes/mcp/settings-patch.ts"
@@ -237,6 +239,7 @@
         "skillsDetail": "client/pages/skills/detail/index.tsx",
         "usage": "client/pages/usage/index.tsx",
         "mcp": "client/pages/mcp/index.tsx",
+        "cli": "client/pages/cli/index.tsx",
         "models": "client/pages/models/index.tsx",
         "agentChat": "client/pages/chat/index.tsx",
         "agentConversations": "client/pages/chat/sessions.tsx",
@@ -414,6 +417,10 @@
     "./client/page-kit/mcp": {
       "types": "./client/pages/mcp-kit.ts",
       "import": "./client/pages/mcp-kit.ts"
+    },
+    "./client/page-kit/cli": {
+      "types": "./client/pages/cli-kit.ts",
+      "import": "./client/pages/cli-kit.ts"
     },
     "./client/page-kit/agentChat": {
       "types": "./client/pages/agentChat-kit.ts",
@@ -612,6 +619,10 @@
       "./client/page-kit/mcp": {
         "types": "./dist/client/pages/mcp-kit.d.ts",
         "import": "./client/pages/mcp-kit.ts"
+      },
+      "./client/page-kit/cli": {
+        "types": "./dist/client/pages/cli-kit.d.ts",
+        "import": "./client/pages/cli-kit.ts"
       },
       "./client/page-kit/agentChat": {
         "types": "./dist/client/pages/agentChat-kit.d.ts",

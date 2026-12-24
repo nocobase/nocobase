@@ -48,6 +48,10 @@ export async function checkApprovalPackageFully(
               plugin.check(Reflect.get(node, 'config'), {
                 ...context,
                 path: pointer + '/config',
+                approvalKey: pkg.key,
+                nodeKey: node.key,
+                flow,
+                documentModel: document,
               }),
             );
         }

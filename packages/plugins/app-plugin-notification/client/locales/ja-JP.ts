@@ -72,7 +72,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     insertVariable: '変数を挿入',
     keepEditing: '編集を続ける',
     kind: '通知テンプレート',
-    noChannel: 'チャネル未設定',
+    noChannel:
+      'チャネルが未設定です。「チャネル」タブで追加または有効化してください。',
     notEditable:
       'このテンプレートの文面はプラグインのコードで定義されており、ここでは変更できません。',
     reload: '再読み込み',

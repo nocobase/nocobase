@@ -1,4 +1,9 @@
-import { flowCondition, userConditions } from '../../shared/user-scope.js';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  flowCondition,
+  userConditions,
+  scopeValues,
+} from '../../shared/user-scope.js';
 import {
   checkPersonFields,
   compatibleDraft,
@@ -18,11 +23,20 @@ import {
   checkWritable,
   storedDocumentValues,
 } from '../documents/fields.js';
-import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
+import {
+  isPluginDraft,
+  type DocumentFields,
+  type DocumentRow,
+} from '../documents/lifecycle.js';
 import { activePeople, peopleOnConnection } from './people.js';
 import { fail } from './errors.js';
 import { titleSnapshots } from './titles.js';
-import { type WorkNode, type PeopleSnapshot, type PlanItem } from './types.js';
+import {
+  type Operation,
+  type WorkNode,
+  type PeopleSnapshot,
+  type PlanItem,
+} from './types.js';
 import type { EngineContext } from './context.js';
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
@@ -55,6 +69,11 @@ function unprovidedSetting(
       !provided.has(key),
   )?.[0];
 }
+
+const omit = (values: JsonObject, names: readonly string[]): JsonObject =>
+  Object.fromEntries(
+    Object.entries(values).filter(([name]) => !names.includes(name)),
+  );
 
 export class DocumentData {
   public constructor(private readonly ctx: EngineContext) {}
@@ -106,7 +125,10 @@ export class DocumentData {
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
   }
 
-  /** All document values are stored in the approval transaction (D21). */
+  /**
+   * All document values are stored in the approval transaction (D21). `document` is given for one just created: an
+   * ordinary draft starts with every value its model requires, and can lose them only in later saves.
+   */
   public async saveValues(
     db: DatabaseConnection,
     model: FlowModel,
@@ -116,9 +138,11 @@ export class DocumentData {
     values: JsonObject,
     required: boolean,
     document?: DocumentRow,
+    trusted = false,
   ): Promise<DocumentRow> {
+    const stored = document === undefined;
     document ??= await this.documentRow(db, documentId);
-    const { edited } = await this.edits(
+    const { edited, snapshots } = await this.edits(
       db,
       model,
       document,
@@ -126,12 +150,28 @@ export class DocumentData {
       actorId,
       values,
       required,
+      trusted,
+      stored,
     );
-    await checkPersonFields(db, model, edited);
+    await checkPersonFields(db, model, edited, snapshots);
     return this.storeValues(
       db,
       document,
-      document.status === 'draft' ? stampDraftRelations(model, edited) : edited,
+      document.status === 'draft'
+        ? stampDraftRelations(model, edited, snapshots)
+        : edited,
+      model,
+      snapshots,
+    );
+  }
+
+  /** Retain only the server-supplied person snapshots that have not been replaced. */
+  public trustedPeople(
+    document: DocumentRow,
+    previous: JsonObject,
+  ): JsonObject {
+    return Object.fromEntries(
+      (document.ext?.trustedPeople ?? []).map((key) => [key, previous[key]]),
     );
   }
 
@@ -143,35 +183,96 @@ export class DocumentData {
     actorId: string,
     values: JsonObject,
     required: boolean,
-  ): Promise<{ previous: JsonObject; edited: JsonObject }> {
-    const stored = JSON.parse(document.data) as JsonObject;
-    const current =
-      document.status === 'draft'
-        ? compatibleDraft(model, stored).values
-        : stored;
+    trusted = false,
+    stored = false,
+  ): Promise<{
+    previous: JsonObject;
+    edited: JsonObject;
+    snapshots: JsonObject | undefined;
+  }> {
+    const data = JSON.parse(document.data) as JsonObject;
+    const draft =
+      document.status === 'draft' ? compatibleDraft(model, data) : undefined;
+    const current = draft?.values ?? data;
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
-    if (column !== 'start') checkWritable(model, column, values);
+    if (!trusted && column !== 'start') checkWritable(model, column, values);
     const patch = await bindAttachments(
       db,
       model,
       String(document.id),
       actorId,
       values,
+      trusted,
     );
-    checkValues(model, column, patch, { current, required });
+    // A draft keeps null for a required field the applicant emptied; for the checks that field is missing.
+    const merged = { ...current, ...patch };
+    const cleared = draft
+      ? (model.documentModel.required ?? []).filter(
+          (name) => merged[name] === null,
+        )
+      : [];
+    checkValues(model, column, omit(patch, cleared), {
+      current: omit(current, cleared),
+      required,
+      partial: !!draft && (stored || isPluginDraft(document)),
+    });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
-    return { previous: current, edited: { ...current, ...normalized } };
+    return {
+      snapshots: {
+        ...this.trustedPeople(document, current),
+        ...(trusted ? values : draft?.snapshots),
+      },
+      previous: current,
+      edited: { ...current, ...normalized },
+    };
+  }
+
+  public async storeEdits(
+    op: Operation,
+    document: DocumentRow,
+    after: JsonObject,
+    snapshots?: JsonObject,
+  ): Promise<void> {
+    op.document = await this.storeValues(
+      op.db,
+      document,
+      after,
+      op.model,
+      snapshots,
+    );
+    if (op.document.data !== document.data) {
+      const titles = await this.updateTitle(op.db, op.model, op.document);
+      await this.ctx.store.setRun(op, titles);
+      op.document = { ...op.document, ...titles };
+    }
   }
 
   public async storeValues(
     db: DatabaseConnection,
     document: DocumentRow,
     values: JsonObject,
+    model: FlowModel,
+    snapshots?: JsonObject,
   ): Promise<DocumentRow> {
     const data = JSON.stringify(values);
-    if (data === document.data) return document;
+    const trustedPeople = Object.keys(snapshots ?? {})
+      .filter(
+        (key) =>
+          model.documentModel.properties[key]?.source?.target === 'users' &&
+          values[key] != null &&
+          isDeepStrictEqual(values[key], snapshots?.[key]),
+      )
+      .sort();
+    const trustChanged = !isDeepStrictEqual(
+      trustedPeople,
+      [...(document.ext?.trustedPeople ?? [])].sort(),
+    );
+    if (data === document.data && !trustChanged) return document;
+    const extra = trustChanged
+      ? { ext: { ...document.ext, trustedPeople } }
+      : {};
     const documentId = String(document.id);
     const { updatedCount } = await db
       .repository<DocumentFields>(COLLECTIONS.documents)
@@ -183,11 +284,11 @@ export class DocumentData {
             f.date('updatedAt').notBefore(document.updatedAt),
             f.date('updatedAt').notAfter(document.updatedAt),
           ]),
-        values: { data, updatedAt: this.ctx.clock() },
+        values: { data, ...extra, updatedAt: this.ctx.clock() },
       });
     if (updatedCount !== 1)
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-    return { ...document, data };
+    return { ...document, ...extra, data };
   }
 
   public async updateTitle(
@@ -383,15 +484,61 @@ export class DocumentData {
     return model;
   }
 
-  public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
-    if (!(await this.ctx.options.people.isActive(userId))) return false;
-    if (model.start.allUsers) return true;
-    const conditions = userConditions(
+  /** The active account and its direct role assignments belong to one start-page request. */
+  public async initiatorCheck(
+    userId: string,
+  ): Promise<(model: FlowModel) => Promise<boolean>> {
+    const { people, roleScopes, database } = this.ctx.options;
+    if (!(await people.isActive(userId))) return async () => false;
+    const roles = new Map<string, Set<string>>();
+    return async (model) => {
+      if (model.start.allUsers) return true;
+      const conditions = this.initiatorConditions(model);
+      if (
+        !people.scopes ||
+        !roleScopes ||
+        conditions.some((c) => c.type !== 'role' && c.type !== 'users')
+      ) {
+        return (
+          await resolveApprovalScope(people, conditions, userId, 'start')
+        ).includes(userId);
+      }
+      people.scopes.validate(conditions, { subject: true });
+      let allowed = scopeValues(conditions, 'users').includes(userId);
+      for (const condition of conditions) {
+        if (condition.type !== 'role') continue;
+        const { scope } = condition.params as { scope: string };
+        const source = roleScopes.get(scope);
+        if (!source)
+          return (
+            await resolveApprovalScope(people, conditions, userId, 'start')
+          ).includes(userId);
+        let held = roles.get(scope);
+        if (!held) {
+          const value = await source.get(userId, database.connection());
+          held = new Set(typeof value === 'string' ? [value] : value);
+          roles.set(scope, held);
+        }
+        if (scopeValues([condition], 'role').some((role) => held.has(role)))
+          allowed = true;
+      }
+      return allowed;
+    };
+  }
+
+  private initiatorConditions(model: FlowModel) {
+    return userConditions(
       model.start.initiators,
       model.start.users,
       model.start.scope,
       this.ctx.usesScope,
     );
+  }
+
+  public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
+    if (!(await this.ctx.options.people.isActive(userId))) return false;
+    if (model.start.allUsers) return true;
+    const conditions = this.initiatorConditions(model);
     return (
       await resolveApprovalScope(
         this.ctx.options.people,

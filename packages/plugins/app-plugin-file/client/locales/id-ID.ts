@@ -63,9 +63,6 @@ const idID: LocaleResource<typeof enUS> = {
       disk: 'Disimpan di',
       download: 'Unduhan',
       files: 'File',
-      setting: 'Pengaturan',
-      value: 'Nilai saat ini',
-      source: 'Sumber',
       actions: 'Tindakan',
     },
     default: 'Bawaan',
@@ -126,7 +123,12 @@ const idID: LocaleResource<typeof enUS> = {
     defaultSubtitle: 'Unggahan baru disimpan di sini secara default.',
     notDefaultSubtitle: 'Hanya digunakan oleh fitur yang menyebutkannya.',
     notFound: 'Disk {{disk}} belum dikonfigurasi.',
+    configuration: 'Konfigurasi dasar',
+    rowActions: 'Tindakan untuk {{disk}}',
+    viewDetails: 'Lihat konfigurasi dan diagnostik',
     howToChange: 'Cara mengubah',
+    howToChangeIntro:
+      'Atur `drive.disks.{{disk}}` di `config.yml`, lalu deploy ulang aplikasi.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) dan driver kustom juga didukung. Deploy ulang setelah perubahan, dan naikkan batas ukuran body permintaan reverse proxy setidaknya sebesar ukuran file maks.',
     snippet: {
@@ -147,12 +149,9 @@ const idID: LocaleResource<typeof enUS> = {
         'atau provider: aliyun-ecs-ram-role sebagai ganti kunci, jangan keduanya',
     },
     check: {
-      title: 'Pemeriksaan',
-      run: 'Periksa',
-      rerun: 'Periksa lagi',
+      title: 'Pemeriksaan baca dan tulis',
+      run: 'Periksa disk',
       all: 'Periksa semua disk',
-      allRunning: 'Memeriksa disk…',
-      runDisk: 'Periksa {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Semua disk telah diperiksa. OK: {{ok}}. Gagal atau tidak berjalan: {{failed}}.',

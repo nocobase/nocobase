@@ -10,30 +10,21 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 
-import { z } from 'zod';
 import {
   errorHandler,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const {
-  decodePageToken,
-  encodePageToken,
-  tags,
-  RunEventItemSchema,
-  SeqPageMetaSchema,
-  RunEventsQuery,
-} = adminRoutes;
+const { tags, RunEventItemSchema, SeqPageMetaSchema, RunEventsQuery } =
+  adminRoutes;
 
 /** GET /api/me/agents/runs/:runId/events. */
 const agentsPersonalListRunEvents: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runParam, noRun, runAccess } = adminRoutes.adminRequestHelpers(
-      services,
-      container,
-    );
+    const { eventPage, runParam, noRun, runAccess } =
+      adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
       '/me/agents/runs/:runId/events',
@@ -54,26 +45,12 @@ const agentsPersonalListRunEvents: AppApiRouteContribution<AppPluginApplication>
       runParam,
       apiValidator('query', RunEventsQuery.clone()),
       async (context) => {
-        const { after, pageSize, pageToken, type } = context.req.valid('query');
-        const from =
-          pageToken === undefined
-            ? (after ?? 0)
-            : decodePageToken(pageToken, z.number().int().min(0));
-        const page = await services.runs.events(
-          context.req.valid('param').runId,
-          from,
-          pageSize,
-          type,
+        return context.json(
+          await eventPage(
+            context.req.valid('param').runId,
+            context.req.valid('query'),
+          ),
         );
-        return context.json({
-          data: page.events,
-          meta: {
-            lastSeq: page.lastSeq,
-            ...(page.events.length === pageSize
-              ? { nextPageToken: encodePageToken(page.lastSeq) }
-              : {}),
-          },
-        });
       },
     );
   });

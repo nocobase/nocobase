@@ -52,6 +52,7 @@ const MIGRATIONS = [
   '202612130002_mail_grants',
   '202612180001_mail_authorization_browser_binding',
   '202612180002_mail_storage_limits',
+  '202612240001_mail_message_list_indexes',
 ] as const;
 const GRANTS_MIGRATION = '202612130002_mail_grants';
 const sources = [
@@ -159,6 +160,8 @@ describe('mail database migration', () => {
       ],
       ['mailMessages', ['accountId', 'read', 'sortAt', 'id'], false],
       ['mailMessages', ['accountId', 'starred', 'sortAt', 'id'], false],
+      ['mailMessages', ['accountId', 'draft', 'read', 'sortAt', 'id'], false],
+      ['mailMessages', ['accountId', 'draft', 'providerDraftMessageId'], false],
       ['mailMessages', ['scheduledSubmissionId'], false],
       ['mailCredentials', ['expiresAt'], false],
       ['mailSignatures', ['accountId', 'name'], true],
@@ -512,6 +515,39 @@ describeMigration('202612180002_mail_storage_limits', {
     ]);
   },
 });
+
+describeMigration('202612240001_mail_message_list_indexes', {
+  sources: sourcesWithAuthorization,
+  up: async ({ expectCollection }) => {
+    await expectCollection('mailMessages').toHaveIndex([
+      'accountId',
+      'draft',
+      'read',
+      'sortAt',
+      'id',
+    ]);
+    await expectCollection('mailMessages').toHaveIndex([
+      'accountId',
+      'draft',
+      'providerDraftMessageId',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('mailMessages').not.toHaveIndex([
+      'accountId',
+      'draft',
+      'read',
+      'sortAt',
+      'id',
+    ]);
+    await expectCollection('mailMessages').toHaveIndex([
+      'accountId',
+      'sortAt',
+      'id',
+    ]);
+  },
+});
+
 describeMigration(GRANTS_MIGRATION, {
   sources: sourcesWithAuthorization,
   before: async ({ connection }) => {

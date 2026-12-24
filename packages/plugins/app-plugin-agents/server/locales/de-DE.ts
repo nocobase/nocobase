@@ -77,9 +77,14 @@ const deDE: LocaleResource<typeof enUS> = {
         services: 'Modelldienste',
         skills: 'Fähigkeiten',
         mcp: 'MCP-Zugriff',
+        cliAccess: 'CLI-Zugriff',
       },
     },
     mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
+    },
+    cliSettings: {
       read: 'Einstellungen anzeigen',
       manage: 'Einstellungen verwalten',
     },

@@ -582,18 +582,10 @@ export class TaskActions {
       : {};
     if (precheck) return this.ctx.hooks.visibleSet(op.model, node.key, set);
     const after = { ...edited, ...set };
-    await checkPersonFields(op.db, op.model, after);
+    const snapshots = this.ctx.data.trustedPeople(document, previous);
+    await checkPersonFields(op.db, op.model, after, snapshots);
     op.changes = fieldChanges(previous, edited, after);
-    op.document = await this.ctx.data.storeValues(op.db, document, after);
-    if (op.document.data !== document.data) {
-      const titles = await this.ctx.data.updateTitle(
-        op.db,
-        op.model,
-        op.document,
-      );
-      await this.ctx.store.setRun(op, titles);
-      op.document = { ...op.document, ...titles };
-    }
+    await this.ctx.data.storeEdits(op, document, after, snapshots);
     return set;
   }
 

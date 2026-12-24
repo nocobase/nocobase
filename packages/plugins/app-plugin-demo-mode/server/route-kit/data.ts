@@ -1,7 +1,7 @@
 import {
   type ManagementContext,
-  managementSession,
-  requireManagementSession,
+  canManageDemo,
+  requireDemoRead,
 } from '../management.js';
 import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
@@ -88,10 +88,7 @@ export const requireDataAccess =
   ): MiddlewareHandler<AuthorizationEnv> =>
   async (context: Context<AuthorizationEnv>, next: () => Promise<void>) => {
     container.resolve(demoConfigurationToken).requireEnabled();
-    if (action === 'manage') requireManagementSession(context);
-    await context
-      .get('authz')
-      .require(actionAccess(DEMO_DATA_SETTINGS, 'read'));
+    await requireDemoRead(context, DEMO_DATA_SETTINGS, action);
     const allowed = await context
       .get('authz')
       .can(actionAccess(DEMO_DATA_SETTINGS, action));
@@ -121,9 +118,7 @@ export async function dataView(
   context: ManagementContext,
   status: DemoDataStatus,
 ): Promise<DemoDataStatus> {
-  const canManage =
-    managementSession(context) &&
-    (await context.var.authz.can(actionAccess(DEMO_DATA_SETTINGS, 'manage')));
+  const canManage = await canManageDemo(context, DEMO_DATA_SETTINGS);
   if (canManage) return { ...status, canManage };
   const redact = (accounts: DemoDataStatus['accounts']) =>
     accounts.map((account) => ({ ...account, password: '' }));

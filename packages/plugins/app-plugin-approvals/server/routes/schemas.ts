@@ -224,6 +224,7 @@ const displayLocale = z
 
 export const DocumentListQuery: z.ZodType<{
   locale?: string | undefined;
+  includePluginDrafts?: boolean | undefined;
   mine?: boolean | undefined;
   refKey?: string | undefined;
   status?: string | undefined;
@@ -235,6 +236,10 @@ export const DocumentListQuery: z.ZodType<{
   pageSize: number;
 }> = z.object({
   locale: displayLocale,
+  includePluginDrafts: booleanQuery.optional().meta({
+    description:
+      'Include my plugin-created drafts with returned documents when mine=true and status=returned.',
+  }),
   mine: booleanQuery.optional().meta({
     description: '`true`: the documents the caller started, drafts included.',
   }),
@@ -1104,6 +1109,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       reviewRequired: z.boolean().optional().meta({
         description:
           'Review the current document when a legacy resubmission has no content digest.',
+      }),
+      pluginDraft: z.boolean().optional().meta({
+        description:
+          'A draft an extension started for its applicant to submit or discard.',
       }),
       writeBackResults: z
         .array(

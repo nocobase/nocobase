@@ -21,9 +21,9 @@ Register the commercial extension alongside this plugin on both sides for the de
 - **Definition files** (`shared/schemas/`, `shared/definition/`): the schemas of `approval.json`, `flow.json`, `permissions.json`, optional `notifications.json` and `env.json`, the node types' `configSchema` with their `x-env` environment values, and the condition language of a branch's `when` (`shared/expressions.ts`).
 - **`nocobase approvals check [dir]`**: checks structure and semantics in one approval directory, or on each approval in the approvals directory. With the application it also checks roles and applicant fields. `--offline` checks form fields against `model.json`, `--env prod` checks `env.prod.json` for missing people without importing, `--json` prints the problems. Errors exit with code 1, warnings alone with 0.
 - **Local review** follows the [repository workflow](skills/nocobase-app-plugin-approvals/references/repository.md). Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
-- **Remote management**. In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people. A publisher can confirm `approvals versions enable <key> <no> --revision <revision>` after review. It calls `POST /api/approvalFlows/:key/versions/:versionNo/enable` and opens submissions by default. To keep a closed flow closed, pass `--no-enable-flow`. This preserves the current submission setting even if it is already open.
+- **Remote management**. In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-To change submissions after enabling a version, run `approvals get <key> --json` again. Use `result.data.settingsRevision` as `revision` and `result.data.currentVersion.id` as `currentVersionId` in `settings.json`, for example `{"revision":1,"currentVersionId":"4","enabled":false}`. Run `approvals settings update <key> --file settings.json`. The version's own `revision` is for version changes. On `SETTINGS_CHANGED`, reload the overview and review the changes before retrying.
+A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows.
 
 - **Pro** `nocobase approvals pull / status / push <key>`**: select a version with `pull --version <no>` or `pull --current`. Use `--bind` to keep files already in the directory. Subsequent commands use the same bound version. In development, `push --as version` imports approval directories as candidates that an administrator puts into use with **Use this version**.
 - **`nocobase approvals test [dir]`**: runs the JSON test cases under each approval's `tests/`, each on a throwaway SQLite database with the test people of `tests/fixtures/people.json`, without the application. A failed case or an error in the test files exits with code 1; `--only <id>` and `--tag <tag>` select cases. Online in Pro, `approvals test run / get / cancel` run the same cases on the selected version or the current version.
@@ -63,7 +63,7 @@ Community supports import, read-only version history, deletion of unused noncurr
 
 The engine and definition format retain hook support for existing imports and execution. Community provides no event editor or hook authoring guidance. Community ships local Agent instructions in `skills/`. It does not install library skills.
 
-An agent can be given the approval permissions like any other business action. Each operation that needs one — reading flows and documents, looking people up, enabling versions, opening and closing submissions, assigning people, deleting flows and versions, terminating requests — then works for it, online and as an `approvals` command of the application's command line, when both the agent was given the permission (with the `view` it requires) and the person it works for holds it. These are System settings permissions, so an agent that follows its person's business permissions takes none of them; select them by name. Starting, approving and the other things a person does in their own name need no permission, so they stay closed to agents, as do registered actions (`executeAction`). An extension's own rules (`routeMetadata`, `requestScope`) take precedence.
+An agent can be given the approval permissions like any other business action. Each supported remote operation — reading flows and documents, looking people up, assigning people, deleting flows and versions, terminating requests — then works for it, online and as an `approvals` command of the application's command line, when both the agent was given the permission (with the `view` it requires) and the person it works for holds it. These are System settings permissions, so an agent that follows its person's business permissions takes none of them; select them by name. Starting, approving and the other things a person does in their own name need no permission, so they stay closed to agents, as do registered actions (`executeAction`). An extension's own rules (`routeMetadata`, `requestScope`) take precedence.
 
 Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment, or conditions other plugins register, such as Department's `department.leaders` with `{ from: 'subject', up: 0 }` for the applicant's own leaders. Conditions relative to the applicant resolve when the step is reached; the activity then shows how the people were found, to the applicant and to people who manage approvals. Both editions reject unregistered selection types.
 
@@ -154,9 +154,14 @@ registry.nodeTypes.set('verification', {
   type: 'verification',
   schema: { type: 'string', minLength: 1 },
   outcomes: ['verified', 'unconfirmed'],
+  resultFields: () => ({ score: 'number' }),
   compile: (team) => String(team).trim(),
   async preview(team) {
-    return { description: String(team), outcome: 'verified' };
+    return {
+      description: String(team),
+      outcome: 'verified',
+      values: { score: 90 },
+    };
   },
   async enter({ db, nodeRun, compiled, afterCommit }) {
     await saveVerification(db, String(nodeRun.id), compiled);
@@ -175,13 +180,25 @@ const { kernel } = app.container.resolve(approvalEngineToken);
 await kernel.resumeNode({
   nodeRunId,
   requestId,
-  result: { kind: 'complete', outcome: 'verified' },
+  result: { kind: 'complete', outcome: 'verified', values: { score: 90 } },
 });
 ```
 
 The example's persistence, notification and visibility functions belong to the plugin. Validate `config` with JSON Schema and optionally return definition problems from `check(config, context)` using `context.path`. Compilation is synchronous and cached. Keep preview read-only. Its outcome defaults to the first declared outcome. A following branch can use `steps.vendor.outcome == "verified"`. Optional completion `values` are stored in `run.ext.values`. Return only data authorized for the viewer from `view`. The client receives it as `node.pluginView`.
 
+During `check(config, context)`, use `context.approvalKey`, `context.nodeKey`, `context.flow` and `context.documentModel` to validate mappings against the incoming package, even on first import. The model is undefined if it could not be parsed. Treat the shared definitions as read-only. Keep plugin options inside the node's `config`.
+
 Use the supplied transaction connection for all writes in `enter` and `leave`. Schedule external work with `afterCommit` or persist an outbox entry. Return a final result directly from `enter` for synchronous work. A waiting step accepts a final result in a separate transaction through `resumeNode`. Reuse the request ID on retries. Completion continues the flow, `{ kind: 'reject', comment }` rejects the document and `{ kind: 'return', comment }` returns it to the applicant. These results call `leave` with `completed`. Withdrawal and termination call it with `cancelled`. A withdrawn document goes back to its applicant, who changes and resubmits it as a new round or cancels it, so end hooks run only when it is canceled, not when it is withdrawn. Later callbacks for closed nodes have no effect. A missing type prevents activation. A running document stops when it reaches the missing type and displays the reason. If the plugin was absent at entry, reinstalling it preserves the pause. The engine never called `enter`, so it skips `leave` and ignores `resumeNode` for that attempt. After restoring the plugin, withdraw the paused request and resubmit it, or terminate it. A step that already entered and was waiting before removal can still receive its normal callback after reinstallation.
+
+The `values` in the `enter` and `leave` context contain the current document fields. Declare result types with `resultFields(config)` so later conditions can use `steps.<key>.values.<field>`, for example `steps.vendor.values.score >= 80`. Return representative values from `preview` for path simulation.
+
+To simulate a particular path, pass a map keyed by node key as the last argument of `engine.previewPath(model, record, applicantId, undefined, [], simulatePeople, pluginResults)`. Each value has the same shape as `resumeNode`'s final result. A completion uses its declared outcome and values and overlays `save` on the preview record for later conditions. Rejection, return or cancellation stops the path at that step. Unspecified nodes use their normal preview. This is a read-only projection. Use package tests to exercise validation and actual transitions in isolation.
+
+A complete result may also include `save: { title: 'Verified order' }`. The engine validates and saves these document fields, updates the title and records changes in the same transaction as the step result. The original submission stays intact. **Every `save` is trusted.** It bypasses field write permissions and attachment ownership checks. Authorize the source and construct the patch on the server. Never forward user input directly.
+
+Return `{ kind: 'cancel', comment }` to end the document as `withdrawn`. This calls `leave` with `completed` and uses termination notification settings. In a package test, supply a waiting step's result with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Tests simulate the step without running live callbacks.
+
+Implement `hasProcessed(db, nodeRun)` to count work performed outside the approval as a first action. Use `await kernel.hasProcessed(db, documentId)` with the supplied connection to check another document across all rounds. Approval (even automatic), processing actions, registered processing events and plugin predicates count. Drafting and submitting alone do not. Withdrawal checks the current round under its own rule. Avoid circular lookups.
 
 ### Start or terminate a document
 
@@ -206,9 +223,21 @@ await kernel.terminateDocument({
 
 Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
 
+If the plugin prepared its input against a particular definition, include its `versionId` and `revision` in `kernel.startDocument`. A stale definition fails with `DOCUMENT_CHANGED`. Pass the same arguments when replaying a request.
+
+Set `skipDraft: true` to create a draft even when personal drafts are disabled. Plugin drafts with a ready current version appear in the applicant's Waiting for me list. Call `await kernel.deleteDraft({ documentId, source })` with the creating source to discard its draft.
+
+Pass `onDelete: async (db) => { ... }` to `kernel.deleteDraft` to update plugin records atomically. Use only the supplied connection and throw if the expected link has changed. The callback runs after the conditional draft deletion and before commit. Throwing restores both the draft and the plugin records and suppresses the deletion notification. If submission wins, deletion fails with `INVALID_DOCUMENT_STATE` or `DOCUMENT_CHANGED` and the callback does not run. After deletion commits, the old draft can no longer be submitted. Start any replacement only after the transaction commits.
+
+`trustedValues: true` accepts server-authorized fields, relation snapshots and attachment references, with the same trust requirements as `save`. Missing fields receive normal defaults. The optional `onCreated(db, documentId)` runs once inside the creation transaction, after validation and before post-commit notifications. Use its connection to persist a link, throw to abort both writes and never lock another document. Replaying a receipt skips the callback. Only plugin-created drafts can omit required top-level fields when created or saved. Supplied values still undergo schema validation. Submission validates the complete document. For invalid values, inspect `details.fieldViolations[].field` (for example, `values.category` for an obsolete option). Compatible read-only values survive draft edits and submission. The applicant's own changes still require write access and validation.
+
+Person snapshots provided through `trustedValues` or `save` keep their stored identity during later review and resubmission. Replacements are validated normally. Set `publishResults: true` only when every viewer of the document may see all returned `values` in its event history. A completed result can include a `comment` for that history.
+
+Register `registry.beforeDeleteFlow.add(async (db, key) => { ... })` and throw to block deletion of a referenced flow. Use `registry.onDocumentEnd.add(async ({ documentId, actorId, status }) => { ... })` for final states and draft deletion (`deleted`) after commit. A listener may run before `startDocument` returns. Failures are logged, so make handlers idempotent and reconcile missed events.
+
 ### Client
 
-Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. Translate the strings in the contributing plugin.
+Import `ApprovalClientNodeType`, `PluginNode` and `DocumentBanner` from `@nocobase/app-plugin-approvals/client` or its `/client/designer` entry. Use `Flow<PluginNode<string>>` for a flow containing the example. Wrap the pages in an `ApprovalSlotContext.Provider` and extend the value from `useApprovalSlots()` with `nodeTypes: [...base.nodeTypes, verification]` and `documentBanners: [...base.documentBanners, { key: 'procurement', component: ProcurementBanner }]`. Banners receive the document, including saved drafts. Filter them by approval key. `documentBadges` marks the viewer's own drafts and returned documents in Waiting for me. Drafts a plugin started are listed there under To submit and carry `pluginDraft` on the document page, where the applicant discards them. `confirmations` receives the operation and the document, with the operation `discardDraft` for such a draft. `deleteDialog` replaces the dialog the approval list opens to delete an approval. It receives `DeleteApprovalDialogProps` and can render the exported `DeleteApprovalDialog` once nothing blocks the deletion. Translate the strings in the contributing plugin.
 
 ```tsx
 const verification: ApprovalClientNodeType = {
@@ -232,3 +261,5 @@ const verification: ApprovalClientNodeType = {
     String(node.pluginView ?? node.description ?? 'Vendor verification'),
 };
 ```
+
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.

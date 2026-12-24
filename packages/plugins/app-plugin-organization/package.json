@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-organization",
   "displayName": "Organization",
   "description": "Deprecated (not recommended for new applications; existing applications can continue using it; use @nocobase/app-plugin-department for new applications). Department and member management for NocoBase applications.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -26,6 +26,10 @@
     "./server/route-kit": {
       "types": "./server/route-kit.ts",
       "import": "./server/route-kit.ts"
+    },
+    "./server/route-kit/core": {
+      "types": "./server/route-kit/core.ts",
+      "import": "./server/route-kit/core.ts"
     },
     "./client": {
       "types": "./client/index.ts",
@@ -73,6 +77,10 @@
       "./server/route-kit": {
         "types": "./dist/server/route-kit.d.ts",
         "import": "./dist/server/route-kit.js"
+      },
+      "./server/route-kit/core": {
+        "types": "./dist/server/route-kit/core.d.ts",
+        "import": "./dist/server/route-kit/core.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",

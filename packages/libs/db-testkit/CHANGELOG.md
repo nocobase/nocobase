@@ -1,5 +1,16 @@
 # @nocobase/db-testkit
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- b21d68b: Remove the circular import between portable database contracts and the testkit entry point.
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/db@3.0.0-beta.4
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

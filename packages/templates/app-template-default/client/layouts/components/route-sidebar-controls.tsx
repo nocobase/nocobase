@@ -103,28 +103,38 @@ function LinkIcon({
 const NO_LINKS: readonly AppClientRouteSidebarLink[] = [];
 
 /**
- * What stays above a route sidebar's menu: the way back and the primary action (`sidebar.primaryAction`) on one row, as
- * `SettingsTop` does with the search. The collapsed desktop sidebar stacks them as icons, and without a primary action
- * to show the way back keeps its own row with its label.
+ * What stays above a route sidebar's menu: the primary action (`sidebar.primaryAction`), and optionally Back on the
+ * same row when `showBack` is true. When the sidebar header already carries Back (`showBack={false}`), renders only
+ * the primary action (full width in expanded mode, centered icon in icon mode) or `null` when there is none.
  */
 export function RouteSidebarTop({
   sidebarRoute,
   backLabel,
+  showBack = true,
 }: {
   readonly sidebarRoute: AppClientRegisteredRoute;
   /** Replaces the translated "Back" (`sidebar.backLabel`). */
-  readonly backLabel?: string;
-}): ReactElement {
+  readonly backLabel?: string | undefined;
+  /** Whether to include the back control on this row; false when the sidebar header already carries back navigation. */
+  readonly showBack?: boolean;
+}): ReactElement | null {
   const action = sidebarRoute.sidebar?.primaryAction;
-  if (!action) return <SettingsBack active label={backLabel} />;
+  if (!action)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
   return 'useAction' in action ? (
     <ActionTop
       action={action}
       sidebarRoute={sidebarRoute}
       backLabel={backLabel}
+      showBack={showBack}
     />
   ) : (
-    <LinkTop link={action} sidebarRoute={sidebarRoute} backLabel={backLabel} />
+    <LinkTop
+      link={action}
+      sidebarRoute={sidebarRoute}
+      backLabel={backLabel}
+      showBack={showBack}
+    />
   );
 }
 
@@ -133,23 +143,26 @@ function LinkTop({
   link,
   sidebarRoute,
   backLabel,
+  showBack,
 }: {
   readonly link: AppClientRouteSidebarLink;
   readonly sidebarRoute: AppClientRegisteredRoute;
-  readonly backLabel?: string;
-}): ReactElement {
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
+}): ReactElement | null {
   const links = useMemo(() => [link], [link]);
   const [resolved] = useAllowedLinks(links);
   const labelOf = useLinkLabel(sidebarRoute);
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  if (!resolved) return <SettingsBack active label={backLabel} />;
+  if (!resolved)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
   const { target } = resolved;
   const current = Boolean(
     matchPath({ path: target.path, end: false }, pathname),
   );
   return (
-    <TopRow backLabel={backLabel}>
+    <TopRow backLabel={backLabel} showBack={showBack}>
       <PrimaryButton
         label={labelOf(resolved)}
         icon={
@@ -176,18 +189,21 @@ function ActionTop({
   action,
   sidebarRoute,
   backLabel,
+  showBack,
 }: {
   readonly action: AppClientRouteSidebarAction;
   readonly sidebarRoute: AppClientRegisteredRoute;
-  readonly backLabel?: string;
-}): ReactElement {
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
+}): ReactElement | null {
   const { t, i18n } = useTranslation();
   const { isMobile, setOpenMobile } = useSidebar();
   // The declared hook stays the same while this is mounted: the layout keys the row by its route.
   const state = action.useAction();
-  if (!state) return <SettingsBack active label={backLabel} />;
+  if (!state)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
   return (
-    <TopRow backLabel={backLabel}>
+    <TopRow backLabel={backLabel} showBack={showBack}>
       <PrimaryButton
         label={resolveMenuTitle(
           action.title,
@@ -208,19 +224,29 @@ function ActionTop({
 
 function TopRow({
   backLabel,
+  showBack,
   children,
 }: {
-  readonly backLabel?: string;
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
   /** The primary button. */
   readonly children: ReactNode;
 }): ReactElement {
   const { isMobile, state } = useSidebar();
   if (state === 'collapsed' && !isMobile)
-    return (
+    return showBack ? (
       <>
         <SettingsBack active label={backLabel} />
         {children}
       </>
+    ) : (
+      <>{children}</>
+    );
+  if (!showBack)
+    return (
+      <div className='min-w-0' data-slot='route-sidebar-top'>
+        {children}
+      </div>
     );
   return (
     <div className='flex items-center gap-1' data-slot='route-sidebar-top'>

@@ -8,9 +8,9 @@ import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 
-import { readErrorBody, type DownloadResult } from '@nocobase/agent-protocol';
+import type { DownloadResult } from '@nocobase/agent-protocol';
 
-import { AppApiError } from '../lib/http.ts';
+import { AppApiError, readJsonResponse, throwApiError } from '../lib/http.ts';
 import { fileRequest } from './upload.ts';
 
 /** A saved download: where it went, and a line saying so. */
@@ -51,35 +51,9 @@ export async function send(
       `Could not reach ${url.origin}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const text = await response.text().catch(() => {
-    if (!options.strictResponse) return '';
-    throw new AppApiError(
-      response.status,
-      'RESPONSE_READ_FAILED',
-      'Could not read the server response; the request outcome is unknown.',
-    );
-  });
-  let parsed: unknown;
-  try {
-    parsed = text === '' ? undefined : JSON.parse(text);
-  } catch {
-    if (response.ok && options.strictResponse)
-      throw new AppApiError(
-        response.status,
-        'UNEXPECTED_RESPONSE',
-        'The server returned invalid JSON; the request outcome is unknown.',
-      );
-    parsed = undefined;
-  }
-  if (!response.ok) {
-    const error = readErrorBody(parsed);
-    if (error) throw AppApiError.fromResponse(response.status, error);
-    throw new AppApiError(
-      response.status,
-      `HTTP_${response.status}`,
-      `${init.method ?? 'GET'} ${url.pathname} answered ${response.status}`,
-    );
-  }
+  const parsed = await readJsonResponse(response, options.strictResponse);
+  if (!response.ok)
+    throwApiError(response.status, parsed, init.method ?? 'GET', url);
   if (
     options.strictResponse &&
     response.ok &&
@@ -174,19 +148,11 @@ export async function download(
     );
   }
   if (!response.ok || !response.body) {
-    const text = await response.text().catch(() => '');
-    let parsed: unknown;
-    try {
-      parsed = text === '' ? undefined : JSON.parse(text);
-    } catch {
-      parsed = undefined;
-    }
-    const error = readErrorBody(parsed);
-    if (error) throw AppApiError.fromResponse(response.status, error);
-    throw new AppApiError(
+    throwApiError(
       response.status,
-      `HTTP_${response.status}`,
-      `${init.method ?? 'GET'} ${url.pathname} answered ${response.status}`,
+      await readJsonResponse(response),
+      init.method ?? 'GET',
+      url,
     );
   }
   const filename = filenameOf(response.headers.get('content-disposition'));

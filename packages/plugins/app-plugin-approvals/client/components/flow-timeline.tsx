@@ -223,7 +223,8 @@ function eventRow(
   event: ApprovalEventView,
   document: ApprovalDocument,
   nodeTypes: readonly import('../extensions/slots.js').ApprovalClientNodeType[],
-): Row {
+  events: readonly ApprovalEventView[],
+): Row | null {
   const comment =
     typeof event.data['comment'] === 'string'
       ? event.data['comment']
@@ -233,15 +234,45 @@ function eventRow(
   const plugin =
     event.action === 'extension' &&
     nodeTypes.find((item) => item.type === event.data['nodeType']);
-  if (plugin)
-    return {
-      key: 'event-' + event.id,
-      title: event.nodeName || plugin.name,
-      tone: 'note',
-      time: event.at,
-      comment,
-      sub: plugin.activity?.(event, document) ?? plugin.name,
-    };
+  if (plugin) {
+    const last =
+      events
+        .filter(
+          (item) =>
+            item.action === 'extension' &&
+            item.runId === event.runId &&
+            item.nodeKey === event.nodeKey,
+        )
+        .at(-1)?.id === event.id;
+    const row = plugin.timelineRow?.({
+      document,
+      event,
+      last,
+      ...(last && event.runId === document.run?.id
+        ? {
+            // A step returned to earlier and reached again has a node per visit; the last event is of the latest.
+            node: document.run.nodes
+              .filter(
+                (node) => node.key === event.nodeKey && node.status !== 'todo',
+              )
+              .at(-1),
+          }
+        : {}),
+    });
+    return row === null
+      ? null
+      : {
+          title: event.nodeName || plugin.name,
+          tone: 'note',
+          comment,
+          sub: row
+            ? undefined
+            : (plugin.activity?.(event, document) ?? plugin.name),
+          ...row,
+          key: 'event-' + event.id,
+          time: event.at,
+        };
+  }
   const extra = history?.eventRow(event, document);
   if (extra) return extra;
   const key =
@@ -596,37 +627,46 @@ export function FlowTimeline({
       if (task.actedAt > previous) previous = task.actedAt;
     }
   }
-  for (const event of events)
-    if (event.runSeq === run.seq && tracesOf(event).length)
-      happened.push({
-        at: event.at,
-        first: false,
-        row: resolvedRow(label, event, document),
-      });
-    else if (
-      event.runSeq === run.seq &&
-      !(history?.moves.has(event.action) && shownDecisions.has(event.id)) &&
-      (history?.events[event.action] ||
-        LOOSE_EVENTS.has(event.action) ||
-        (!shownDecisions.has(event.id) &&
-          Object.keys(eventChanges(event)).length > 0))
+  const historyRow = (event: ApprovalEventView): Row | null => {
+    if (tracesOf(event).length) return resolvedRow(label, event, document);
+    const row = eventRow(
+      history,
+      t,
+      label,
+      i18n.language,
+      event,
+      document,
+      nodeTypes,
+      events,
+    );
+    return (
+      row && {
+        ...row,
+        fields: <EventFields document={document} event={event} />,
+      }
+    );
+  };
+  for (const event of events) {
+    if (event.runSeq !== run.seq) continue;
+    if (
+      !tracesOf(event).length &&
+      ((history?.moves.has(event.action) && shownDecisions.has(event.id)) ||
+        !(
+          history?.events[event.action] ||
+          LOOSE_EVENTS.has(event.action) ||
+          (!shownDecisions.has(event.id) &&
+            Object.keys(eventChanges(event)).length > 0)
+        ))
     )
+      continue;
+    const row = historyRow(event);
+    if (row)
       happened.push({
         at: event.at,
         first: event.action === 'submit' || event.action === 'resubmit',
-        row: {
-          ...eventRow(
-            history,
-            t,
-            label,
-            i18n.language,
-            event,
-            document,
-            nodeTypes,
-          ),
-          fields: <EventFields document={document} event={event} />,
-        },
+        row,
       });
+  }
   happened.sort(
     (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
   );
@@ -638,14 +678,21 @@ export function FlowTimeline({
       .filter((node) => node.status === 'active' && !isCc(node))
       .map((node): Row => {
         const plugin = nodeTypes.find((item) => item.type === node.type);
+        const row = node.unavailable
+          ? undefined
+          : plugin?.timelineRow?.({ document, node, last: true });
         return plugin || node.unavailable
           ? {
-              key: 'active-' + node.key,
               title: node.name || plugin?.name,
               tone: 'active',
               sub: node.unavailable
                 ? t('center.unavailableNode', { type: node.type })
-                : (plugin?.step?.(node) ?? plugin?.description),
+                : row
+                  ? undefined
+                  : (plugin?.step?.(node) ?? plugin?.description),
+              ...row,
+              key: 'active-' + node.key,
+              data: { 'data-node': node.key, 'data-node-status': node.status },
             }
           : activeRow(history, t, node);
       }),
@@ -724,26 +771,7 @@ export function FlowTimeline({
             </button>
             {openRuns.has(seq) ? (
               <div className='px-3 pb-3'>
-                <Rows
-                  rows={list.map((event) =>
-                    tracesOf(event).length
-                      ? resolvedRow(label, event, document)
-                      : {
-                          ...eventRow(
-                            history,
-                            t,
-                            label,
-                            i18n.language,
-                            event,
-                            document,
-                            nodeTypes,
-                          ),
-                          fields: (
-                            <EventFields document={document} event={event} />
-                          ),
-                        },
-                  )}
-                />
+                <Rows rows={list.flatMap((event) => historyRow(event) ?? [])} />
               </div>
             ) : null}
           </div>

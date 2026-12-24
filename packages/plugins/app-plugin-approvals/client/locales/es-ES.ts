@@ -20,6 +20,7 @@ const esES: ApprovalFlowsResource = {
     pending: 'Nunca activado',
     unpublished: 'V{{no}} sin publicar',
   },
+  fileUsage: 'Adjuntos de aprobaciones',
   nav: {
     center: 'Aprobaciones',
     groupApprovals: 'Aprobaciones',

@@ -1,5 +1,15 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 4e47726: Share tool version checks and event preview limits across runner adapters.
+- Updated dependencies [2632174]
+- Updated dependencies [e0db229]
+- Updated dependencies [71dbb67]
+  - @nocobase/app-cli-client@3.0.0-beta.3
+
 ## 3.0.0-beta.2
 
 ### Minor Changes

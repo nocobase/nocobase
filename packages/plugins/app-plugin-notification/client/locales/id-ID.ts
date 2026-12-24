@@ -71,7 +71,7 @@ const idID: LocaleResource<typeof enUS> = {
     insertVariable: 'Sisipkan variabel',
     keepEditing: 'Lanjutkan mengedit',
     kind: 'Templat notifikasi',
-    noChannel: 'Tanpa saluran',
+    noChannel: 'Belum ada saluran. Tambahkan atau aktifkan di tab Saluran.',
     notEditable:
       'Teks templat ini berasal dari kode plugin dan tidak bisa diubah di sini.',
     reload: 'Muat ulang',

@@ -280,6 +280,10 @@ describe('Agent management › Usage › Prices', () => {
     );
     const field = (name: string) =>
       within(dialog).getByRole('textbox', { name });
+    for (const amount of ['input', 'output', 'cacheRead', 'cacheWrite'])
+      expect(
+        within(dialog).getByLabelText(`prices.price.${amount}*`),
+      ).toBeRequired();
     await userEvent.type(field('prices.price.input'), '2');
     expect(field('prices.price.cacheRead')).toHaveValue('2');
     expect(field('prices.price.cacheWrite')).toHaveValue('2');

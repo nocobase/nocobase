@@ -238,7 +238,7 @@ describe('Departments & members', () => {
       `${MEMBERS}/departments/new?department=d-rd`,
     );
     const drawer = await drawerWith('Research & Development');
-    const name = within(drawer).getByLabelText(/Name/);
+    const name = within(drawer).getByLabelText('Name*');
     await userEvent.type(name, 'Ops/Support');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
     expect(
@@ -421,6 +421,8 @@ describe('Departments & members', () => {
         'Pre-selected from the current department. You can change it anytime.',
       ),
     ).toBeTruthy();
+    for (const label of ['Department*', 'People*'])
+      expect(within(drawer).getByLabelText(label)).toBeVisible();
     const picker = await openPeople(drawer, /People/);
     await userEvent.click(
       within(picker).getByRole('button', { name: /^Unassigned/ }),

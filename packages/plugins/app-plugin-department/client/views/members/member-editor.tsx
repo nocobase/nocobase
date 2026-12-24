@@ -22,7 +22,6 @@ import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
-import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import { useDepartmentApi, useLoad, type MemberDetail } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
@@ -78,7 +77,6 @@ function Editor({
   const toaster = useToaster();
   const context = useMembersContext();
   const back = useBackToList();
-  const mobile = useIsMobile();
   const readOnly = !manage;
   const sections = useService(
     departmentClientExtensionsToken,
@@ -210,6 +208,9 @@ function Editor({
   const jobTitleCell = (row: Row) =>
     readOnly ? (
       <span>
+        <span className='me-2 text-muted-foreground'>
+          {t('members.columns.jobTitle')}
+        </span>
         {row.jobTitle?.name ?? '—'}
         {row.jobTitle && !row.jobTitle.enabled ? (
           <span className='ms-1 text-xs text-muted-foreground'>
@@ -230,7 +231,6 @@ function Editor({
     <Checkbox
       checked={row.isLeader}
       disabled={readOnly}
-      aria-label={t('member.leaderOf', { name: name(row.departmentId) })}
       onCheckedChange={(checked) =>
         change(row.key, { isLeader: checked === true })
       }
@@ -254,7 +254,6 @@ function Editor({
         name: member.user.name,
       })}
       beforeClose={guard.beforeClose}
-      className='sm:max-w-3xl'
       footer={
         <OverlayFooter
           readOnly={readOnly}
@@ -303,74 +302,46 @@ function Editor({
               className='block'
             >
               <ul className='divide-y rounded-lg border'>
-                {!mobile ? (
-                  <li className='grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_4.5rem_2rem] items-center gap-3 bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
-                    <span>{t('members.columns.department')}</span>
-                    <span>{t('members.columns.jobTitle')}</span>
-                    <span>{t('member.primary')}</span>
-                    <span>{t('member.leader')}</span>
-                    <span className='sr-only'>{t('common.actions')}</span>
-                  </li>
-                ) : null}
-                {rows.map((row) =>
-                  mobile ? (
-                    // ui-component-exception: editable assignment rows of a form, not a record list
-                    <li
-                      key={row.key}
-                      className={cn(
-                        'space-y-2 p-3',
-                        !!failedJobTitle &&
-                          row.jobTitle?.name === failedJobTitle &&
-                          'bg-destructive/5',
-                      )}
-                    >
-                      {departmentCell(row)}
-                      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                        <div className='min-w-28 flex-1'>
-                          {jobTitleCell(row)}
-                        </div>
-                        <div className='flex items-center gap-3'>
-                          <label className='flex min-h-8 items-center gap-1 text-sm'>
-                            <RadioGroupItem
-                              value={row.key}
-                              aria-label={t('member.primaryOf', {
-                                name: name(row.departmentId),
-                              })}
-                            />
-                            {t('member.primary')}
-                          </label>
-                          <label className='flex min-h-8 items-center gap-1 text-sm'>
-                            {leaderCell(row)}
-                            {t('member.leader')}
-                          </label>
-                          {removeCell(row)}
-                        </div>
+                {rows.map((row) => (
+                  // ui-component-exception: editable assignment rows of a form, not a record list
+                  <li
+                    key={row.key}
+                    className={cn(
+                      'space-y-2 p-3',
+                      !!failedJobTitle &&
+                        row.jobTitle?.name === failedJobTitle &&
+                        'bg-destructive/5',
+                    )}
+                  >
+                    <div className='flex items-center gap-2'>
+                      <div className='min-w-0 flex-1'>
+                        {departmentCell(row)}
                       </div>
-                    </li>
-                  ) : (
-                    // ui-component-exception: editable assignment rows of a form, not a record list
-                    <li
-                      key={row.key}
-                      className={cn(
-                        'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_4.5rem_2rem] items-center gap-3 px-3 py-2',
-                        !!failedJobTitle &&
-                          row.jobTitle?.name === failedJobTitle &&
-                          'bg-destructive/5',
-                      )}
-                    >
-                      {departmentCell(row)}
-                      {jobTitleCell(row)}
-                      <RadioGroupItem
-                        value={row.key}
-                        aria-label={t('member.primaryOf', {
-                          name: name(row.departmentId),
-                        })}
-                      />
-                      {leaderCell(row)}
                       {removeCell(row)}
-                    </li>
-                  ),
-                )}
+                    </div>
+                    <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+                      <div className='min-w-36 flex-1'>{jobTitleCell(row)}</div>
+                      <label className='relative flex min-h-8 items-center gap-1.5 text-sm'>
+                        <RadioGroupItem value={row.key} />
+                        <MarkLabel
+                          text={t('member.primary')}
+                          name={t('member.primaryOf', {
+                            name: name(row.departmentId),
+                          })}
+                        />
+                      </label>
+                      <label className='relative flex min-h-8 items-center gap-1.5 text-sm'>
+                        {leaderCell(row)}
+                        <MarkLabel
+                          text={t('member.leader')}
+                          name={t('member.leaderOf', {
+                            name: name(row.departmentId),
+                          })}
+                        />
+                      </label>
+                    </div>
+                  </li>
+                ))}
               </ul>
             </RadioGroup>
           )}
@@ -396,5 +367,24 @@ function Editor({
       </div>
       {guard.element}
     </RouteDrawer>
+  );
+}
+
+/**
+ * The text of a mark's label. Every row reads the same, so assistive technology hears the department too; the name is
+ * part of the label because the control takes its accessible name from the label around it, over an `aria-label`.
+ */
+function MarkLabel({
+  text,
+  name,
+}: {
+  readonly text: string;
+  readonly name: string;
+}): ReactElement {
+  return (
+    <>
+      <span aria-hidden>{text}</span>
+      <span className='sr-only'>{name}</span>
+    </>
   );
 }

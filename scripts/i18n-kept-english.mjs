@@ -87,6 +87,7 @@ export const keptEnglish = [
   {
     reason: 'Names of standards, protocols and file formats.',
     texts: [
+      'CLI',
       'CSV',
       'IMAP / SMTP',
       'JSON',

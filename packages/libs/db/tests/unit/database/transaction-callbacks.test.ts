@@ -1,3 +1,5 @@
+import type { KnexDatabaseConnection } from '../../../src/database/internal/knex/connection.js';
+import { RepositoryListenerConnection } from '../../../src/database/internal/knex/listener-connection.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   runAfterCommitNow,
@@ -142,4 +144,30 @@ describe('runAfterCommitNow', () => {
 
     expect(reported).toEqual([{ error: failure, phase: 'afterCommit' }]);
   });
+});
+
+it('forwards callbacks through policy and listener wrappers without losing the wrapper on reconnect', async () => {
+  const inner = {
+    afterCommit: vi.fn(),
+    afterRollback: vi.fn(),
+    connect: vi.fn(),
+    reconnect: vi.fn(),
+    collections: {},
+  };
+  const listener = new RepositoryListenerConnection(
+    inner as unknown as KnexDatabaseConnection,
+    { operationId: 'root', depth: 1 },
+  );
+  const scoped = listener.withPolicies({}, undefined);
+  const commit = vi.fn();
+  const rollback = vi.fn();
+  scoped.afterCommit(commit);
+  scoped.afterRollback(rollback);
+  expect(inner.afterCommit).toHaveBeenCalledExactlyOnceWith(commit);
+  expect(inner.afterRollback).toHaveBeenCalledExactlyOnceWith(rollback);
+  expect(scoped.collections).toBe(inner.collections);
+  expect(await scoped.connect()).toBe(scoped);
+  expect(await scoped.reconnect()).toBe(scoped);
+  expect(inner.connect).toHaveBeenCalledOnce();
+  expect(inner.reconnect).toHaveBeenCalledOnce();
 });

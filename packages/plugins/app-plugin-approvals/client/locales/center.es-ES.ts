@@ -47,6 +47,7 @@ const centerEsES: LocaleResource<typeof center> = {
     draft: 'Borradores',
   },
   list: {
+    toSubmit: 'Por enviar',
     toRevise: 'Por corregir',
     view: 'Ver',
     unread: 'No leída',
@@ -108,6 +109,11 @@ const centerEsES: LocaleResource<typeof center> = {
     submitted: 'Enviada',
     draftSaved: 'Borrador guardado',
     draftDeleted: 'Borrador eliminado',
+    discard: 'Descartar',
+    discardTitle: '¿Descartar esta solicitud?',
+    discardConfirm:
+      'Se eliminarán la solicitud y los datos introducidos. Esta acción no se puede deshacer.',
+    discarded: 'Solicitud descartada',
     required: 'Este campo es obligatorio',
     invalid: 'Este valor no es válido',
     noFields: 'No hay nada que rellenar aquí.',

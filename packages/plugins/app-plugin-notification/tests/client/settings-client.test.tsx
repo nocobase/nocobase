@@ -1435,6 +1435,16 @@ describe('notification settings page', () => {
       'placeholder',
       'Unchanged',
     );
+    const host = within(edit).getByLabelText(/SMTP host/u);
+    fireEvent.change(host, { target: { value: 'smtp.new.test' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(await within(edit).findByText('Required.')).toBeVisible();
+    expect(within(edit).getByLabelText(/Password/u)).not.toHaveAttribute(
+      'placeholder',
+      'Unchanged',
+    );
+    expect(answers).toHaveLength(1);
+    fireEvent.change(host, { target: { value: 'smtp.example.com' } });
     fireEvent.change(within(edit).getByLabelText(/Sender/u), {
       target: { value: 'team@example.com' },
     });

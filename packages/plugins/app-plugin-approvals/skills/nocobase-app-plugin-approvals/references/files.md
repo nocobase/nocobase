@@ -51,7 +51,7 @@ The model is an object with an ordered `fields` array. Each field declares `name
 
 ### Defaults and validation
 
-Set `nullable: false` when the value must exist even on a saved draft. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
+Set `nullable: false` when a submitted document must have the value. A new draft needs it as well, but the applicant can clear it in a saved draft and submitting then reports it as missing. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
 
 | Requested value            | Field definition                                                                   | Value on the document                                                                      |
 | -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -150,6 +150,7 @@ The person filling out the form selects files from their device. The form upload
 - Keep `mode` on the node. Use only registered selection types.
 - **Branches**: each has a `key` unique in its branch node, a `name`, and `when` (an expression) or `else: true`; exactly one `else`, last. A node itself never has `when`.
 - **Expressions** (`when`): literals, form fields (`values.amount`), applicant fields (`applicant.<field>`), upstream results (`steps.<nodeKey>.outcome`: `approved`, `done`, or the selected branch key), `== != > >= < <=`, `and or not` (or `&& || !`), `in [..]`, arithmetic and parentheses. No function calls. An expression that fails (an empty field compared) counts as false.
+- **Plugin results** use `steps.<key>.values.<field>` for fields declared by the plugin's `resultFields(config)`. For example, use `steps.vendor.values.score >= 80` after a verification step named `vendor`. A result's `save` updates the document, so use `values.<field>` for the saved value. In a package test, simulate a waiting step with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Use `{"kind":"cancel","comment":"Order canceled"}` as the result to test cancellation.
 - **`start.allUsers`**: new approvals set this to `true` to allow every active person to start. Set it to `false` to apply `start.initiators`. Existing definitions that omit it keep their restrictions.
 - `start.initiators` takes one or more users conditions or environment placeholders. Anyone matching one may start it. `start.draft` defaults to true.
 - A CC node's `to` accepts users conditions, `env` and `applicant`.

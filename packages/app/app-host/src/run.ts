@@ -7,7 +7,7 @@ import {
   startAppHostFromEnv,
   type AppHost,
   type StartAppHostOptions,
-} from './index.ts';
+} from './host.ts';
 
 /**
  * Starts a Host from its environment and configuration and stops it on SIGINT or SIGTERM: the `app-host` executable,

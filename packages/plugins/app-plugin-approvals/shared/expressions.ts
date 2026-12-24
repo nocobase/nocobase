@@ -1,6 +1,6 @@
 /**
  * The condition language of a branch's `when` (`docs/approval/spec/architecture.md` section 3.3): literals, field
- * references (`values.amount`, `applicant.<field>`, `steps.<key>.outcome`), comparison, logic (`and or not`, also `&& || !`), `in [...]`, arithmetic
+ * references (`values.amount`, `applicant.<field>`, `steps.<key>.outcome`, `steps.<key>.values.<field>`), comparison, logic (`and or not`, also `&& || !`), `in [...]`, arithmetic
  * and parentheses. It calls no function and reaches nothing but the fields, so the server's evaluation and the
  * designer's expected path share this one implementation. A failed evaluation, such as comparing an empty field, is
  * an `ExpressionEvaluationError`; the engine treats the branch as not taken and records why.
@@ -345,11 +345,16 @@ export function parseExpression(source: string): ExpressionNode {
     if (isOp(token, '[')) return parseList();
     if (token.type === 'step') {
       next();
+      let name = fieldName();
+      if (name === 'values' && isOp(peek(), '.')) {
+        next();
+        name += '.' + fieldName();
+      }
       return {
         kind: 'field',
         scope: 'steps',
         step: token.value,
-        name: fieldName(),
+        name,
         at: token.at,
       };
     }
@@ -631,7 +636,11 @@ export function evaluateExpression(
       case 'field': {
         const source =
           n.scope === 'steps' ? scope.steps?.get(n.step) : scope[n.scope];
-        if (n.scope === 'steps' && (!source || !Object.hasOwn(source, n.name)))
+        if (
+          n.scope === 'steps' &&
+          !n.name.startsWith('values.') &&
+          (!source || !Object.hasOwn(source, n.name))
+        )
           throw new ExpressionEvaluationError(
             `Missing step output "steps.${n.step}.${n.name}"`,
           );

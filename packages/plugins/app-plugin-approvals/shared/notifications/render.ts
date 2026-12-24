@@ -137,6 +137,17 @@ export function createMessageRenderer(
         channel,
         builtins,
       );
+      // Node cancellations share the final notice channels, but do not imply an administrator intervened.
+      if (
+        event === 'terminated' &&
+        fact.document.status === 'withdrawn' &&
+        !extension
+      ) {
+        source =
+          part === 'title'
+            ? '{{approval.name}} {{document.title}} ({{document.status}})'
+            : '{{action.comment}} {{document.url}}';
+      }
       if (
         part === 'body' &&
         bodySuffix &&

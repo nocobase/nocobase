@@ -47,10 +47,6 @@ const esES: LocaleResource<typeof enUS> = {
     status: 'Estado',
     actions: 'Acciones',
   },
-  groups: {
-    enabled: 'Habilitados {{count}}',
-    disabled: 'No habilitados {{count}}',
-  },
   status: {
     enabled: 'Habilitado',
     skillsOnly: 'Habilitado · Solo Skills',

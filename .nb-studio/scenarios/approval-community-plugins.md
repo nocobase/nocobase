@@ -30,6 +30,31 @@ function: Community approval plugin steps
     "expected": "The applicant sees the reason in Activity and can revise and resubmit the returned request."
   },
   {
+    "key": "approvals.plugin-save",
+    "title": "An applicant checks a request updated by a plugin step",
+    "expected": "The current title and fields reflect the saved result, Activity shows the changes, and the original submission is intact."
+  },
+  {
+    "key": "approvals.plugin-condition",
+    "title": "A designer routes requests using a plugin result field",
+    "expected": "The preview and submitted request follow the matching branch for the same result."
+  },
+  {
+    "key": "approvals.plugin-cancel",
+    "title": "A plugin cancels a waiting request",
+    "expected": "The applicant sees one cancellation notice and a canceled document with the reason and no option to resume."
+  },
+  {
+    "key": "approvals.plugin-processed",
+    "title": "An applicant checks withdrawal after someone handled a plugin step",
+    "expected": "A request that allows withdrawal only before the first action can no longer be withdrawn."
+  },
+  {
+    "key": "approvals.plugin-reference",
+    "title": "An administrator tries to delete an approval referenced by a plugin",
+    "expected": "The administrator sees why deletion is blocked and the approval remains available."
+  },
+  {
     "key": "approvals.plugin-stop",
     "title": "An applicant withdraws a request while a plugin is waiting",
     "expected": "The request stays with the applicant for changes after the plugin reports completion, and resubmitting it starts the plugin step again."
@@ -52,14 +77,49 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-draft",
     "title": "An applicant submits a draft created on their behalf",
-    "expected": "The saved draft shows the plugin banner and can be submitted even when new requests are disabled. Other users cannot use this exception.",
+    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
     "permission": true
+  },
+  {
+    "key": "approvals.plugin-draft-removal",
+    "title": "An applicant checks pending work after an administrator deletes an approval with a plugin draft",
+    "expected": "The draft disappears from Waiting for me and no longer counts toward the badge."
   },
   {
     "key": "approvals.plugin-start",
     "title": "A plugin submits a disabled approval for an applicant outside the starter list",
     "expected": "The applicant sees the request in Started by me and cannot start another one from the approval center.",
     "permission": true
+  },
+  {
+    "key": "approvals.plugin-to-submit",
+    "title": "An applicant opens Waiting for me with a draft a plugin started and a returned request",
+    "expected": "The draft appears under To submit and the returned request under To revise, each with its own status."
+  },
+  {
+    "key": "approvals.plugin-discard",
+    "title": "An applicant discards a draft a plugin started",
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Waiting for me and the draft is no longer there."
+  },
+  {
+    "key": "approvals.draft-cleared-value",
+    "title": "An applicant opens a saved draft, clears a number that cannot be empty and saves the draft again",
+    "expected": "The draft is saved without an error and the number is still empty when the draft is opened again. Submitting it points out the missing value."
+  },
+  {
+    "key": "approvals.plugin-activity",
+    "title": "An applicant follows a waiting plugin step in Activity",
+    "expected": "The step shows the live details the plugin provides in one row, not once for its start and again for its waiting state."
+  },
+  {
+    "key": "approvals.plugin-repeat",
+    "title": "An applicant follows a plugin step that runs again after an approver returned the request to an earlier step",
+    "expected": "Activity keeps the first result, and the current row or second result shows only the details of the second run."
+  },
+  {
+    "key": "approvals.plugin-returned-by",
+    "title": "An applicant opens a request a plugin step returned after an approver had returned it to an earlier step",
+    "expected": "The banner names the plugin step and its reason, not the approver or the approver's comment."
   }
 ]
 ```

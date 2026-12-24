@@ -1,5 +1,8 @@
 import { cleanOrphanAttachments } from '../documents/attachments.js';
-import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import {
+  userScopeServiceToken,
+  userRoleScopeRegistryToken,
+} from '@nocobase/app-plugin-users/server/tokens';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { VERSION_TOPIC, type VersionChange } from '../../shared/names.js';
 import { driveManagerToken } from '@nocobase/app-server/drive';
@@ -192,6 +195,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         ? container.resolve(approvalExtensionsToken)
         : undefined;
       return new ApprovalEngine({
+        roleScopes: container.resolve(userRoleScopeRegistryToken),
         extensions,
         actions: container.resolve(approvalActionsToken),
         database,
