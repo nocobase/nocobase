@@ -18,7 +18,6 @@ import {
   ComposedNavigation,
   SettingsNavigation,
 } from '../../client/layouts/components/settings-navigation';
-import { SettingsBack } from '../../client/layouts/components/settings-back';
 import { SettingsTop } from '../../client/layouts/components/settings-top';
 import {
   createAppSidebarPreferenceStore,
@@ -27,8 +26,8 @@ import {
 import type { RouteNavigationItem } from '../../client/routing/route-navigation';
 import '../../client/styles.css';
 
-// Back and the settings search over the menu, long labels beside counts and expand buttons, a long settings category name beside its fold arrow, and a three-level
-// menu, in the real sidebar and application stylesheet. No backend or authentication is needed for this fixture.
+// The settings search over the menu, long labels beside counts and expand buttons, a long settings category name beside
+// its fold arrow, and a three-level menu, in the real sidebar and application stylesheet. No backend or authentication is needed for this fixture.
 const runtime = await createTestI18nRuntime({ strict: false });
 
 function page(
@@ -139,7 +138,6 @@ createRoot(document.getElementById('root')!).render(
         <AppSidebarProvider>
           <AppSidebar
             label='Navigation'
-            header={<SettingsBack active title='Settings' />}
             top={
               <SettingsTop query='' onQueryChange={() => {}} showBack={false} />
             }

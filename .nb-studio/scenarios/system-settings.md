@@ -24,7 +24,7 @@ function: System settings navigation
   {
     "key": "system-settings.desktop-leave",
     "title": "An administrator leaves System settings from the sidebar on a desktop",
-    "expected": "The sidebar header shows a back arrow with the title System settings, lined up with the menu icons; clicking it returns to the business page the administrator left, or to the home page when System settings were opened directly. Hovering over it shows no tooltip or background. With the sidebar folded to icons, only the back arrow stays in the header, with a Back tooltip on hover and keyboard focus, and the search box is hidden."
+    "expected": "The sidebar header shows a back arrow with the full title System settings, lined up with the icon in the sidebar footer; clicking it returns to the page the administrator left for System settings, whether a main-menu page or one in another sidebar such as Approvals, also after moving between settings pages or reloading, or to the home page when System settings were opened directly. Hovering over it shows no background, and a tooltip with the full title only when the title is cut off. With the sidebar folded to icons, only the back arrow stays in the header, with a Back tooltip on hover and keyboard focus, and the search box is hidden."
   },
   {
     "key": "system-settings.phone-home",
@@ -45,7 +45,7 @@ function: System settings navigation
   {
     "key": "system-settings.phone-leave",
     "title": "An administrator leaves System settings from its list on a phone",
-    "expected": "The back arrow to the left of the System settings title, above the full-width search box, returns to the business page the administrator left, or to the home page when System settings were opened directly."
+    "expected": "The back arrow to the left of the System settings title, above the full-width search box, returns to the page the administrator left for System settings, whether a main-menu page or one in another sidebar, also after a reload, or to the home page when System settings were opened directly."
   },
   {
     "key": "system-settings.empty",

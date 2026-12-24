@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 4e47726: Reuse directory search and ID resolution across inspector and permission set routes.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

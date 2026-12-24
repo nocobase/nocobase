@@ -256,14 +256,23 @@ label:has(> .sr-only:focus-visible),
 }
 /* Size semantic actions equally, including Button render={<Link />} and the
    AlertDialog wrappers, which replace Button's slot. Footer sizing takes
-   precedence over primitive size utilities; long labels may grow and wrap. */
+   precedence over primitive size utilities; long labels may grow and wrap.
+   Inside a layout element of the footer, only actions at Button's default
+   (h-8) and lg (h-9) sizes match, so its sm, xs and icon buttons keep theirs. */
 :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
   > :is(
     [data-slot='button'],
     [data-slot='dialog-close'],
     [data-slot='alert-dialog-action'],
     [data-slot='alert-dialog-cancel']
-  ) {
+  ),
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  :is(
+    [data-slot='button'],
+    [data-slot='dialog-close'],
+    [data-slot='alert-dialog-action'],
+    [data-slot='alert-dialog-cancel']
+  ):is(.h-8, .h-9) {
   height: auto;
   min-height: calc(var(--spacing) * 10);
   min-width: 0;
@@ -274,6 +283,20 @@ label:has(> .sr-only:focus-visible),
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
+}
+/* Beside a taller hint, the element grouping the actions keeps their height
+   instead of stretching to the hint's. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :has([data-slot]:is(.h-8, .h-9)) {
+  margin-block: auto;
+}
+/* A hint gives way first, so it wraps before the action labels do. The factor
+   is this large because a fraction of a pixel is enough to wrap a label. Its
+   minimum keeps text without spaces from narrowing to one character a line. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :is(p, span, div):not(:empty, [data-slot], :has([data-slot])) {
+  flex-shrink: 1000000;
+  min-width: calc(var(--spacing) * 24);
 }
 /* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: at the end of
    the first line, on the left in a right-to-left language, with the header keeping clear of it on the same side. */

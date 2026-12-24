@@ -2,6 +2,39 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 新特性
+
+- **[创建应用]** 使用 `--template tenant` 创建企业版租户应用，或使用 `--template tenant+multi-portal` 同时启用多门户。 ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 修复
+
+- **[界面]**
+  - 优化独立侧栏顶部返回标题的字号与边距，避免 Personal settings 等标题截断，并支持跨审批、系统设置与个人设置等独立侧栏逐层返回，页面刷新后仍保留返回来源。 ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - 修复编辑模型价格、添加运行时等部分弹框底部操作按钮比其他弹框偏矮的问题。 ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
+## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
+
+### 🎉 新特性
+
+- **[Agent]** 在「系统设置 › AI › CLI」中新增 CLI 访问配置页，支持管理员按需启用外部 CLI 访问（默认关闭）、开启只读模式、在线自定义命令名与显示名称，以及按模块管理开放范围。 ([#12537](https://github.com/nocobase/nocobase/pull/12537))
+
+### 🚀 优化
+
+- **[界面]**
+  - 统一各设置列表的表头样式；通知模板改用带提示的警示图标标出未配置的渠道；插件列表不再在表格内重复显示启用数量。 ([#12543](https://github.com/nocobase/nocobase/pull/12543))
+  - 部门、模型价格、密码、显示名称、邮件模板和邮件标签表单的必填字段，统一在标签文字右侧显示星号。 ([#12544](https://github.com/nocobase/nocobase/pull/12544))
+  - 统一添加 Agent、编辑成员和查看定时任务执行详情等右侧抽屉的宽度与标题字号，并让执行时间线与抽屉内容对齐。 ([#12550](https://github.com/nocobase/nocobase/pull/12550))
+- **[邮箱]** 邮件较多的邮箱打开和翻页更快，收件箱、草稿和未读数量也更快显示。 ([#12545](https://github.com/nocobase/nocobase/pull/12545))
+- **[文件]** 文件存储设置改用标准表格，检查操作统一放到页头和行菜单，磁盘详情页更清晰。 ([#12548](https://github.com/nocobase/nocobase/pull/12548))
+
+### 🐛 修复
+
+- **[通知]** 修改通知渠道的 SMTP 主机、端口或 TLS 设置时，需重新填写已保存的密码。 ([#12514](https://github.com/nocobase/nocobase/pull/12514))
+- **[审批]** 发布人员仍可在审批管理中启用版本和开关审批提交，Agent、受限密钥和远程 CLI 不再支持这两项操作。 ([#12536](https://github.com/nocobase/nocobase/pull/12536))
+- **[邮箱]** 邮箱筛选和用户角色的下拉面板与选择框等宽。 ([#12546](https://github.com/nocobase/nocobase/pull/12546))
+
 ## [nocobase-v3-beta/2026-12-23.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.2)
 
 ### 🎉 新特性

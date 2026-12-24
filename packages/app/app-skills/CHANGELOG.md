@@ -1,5 +1,23 @@
 # @nocobase/app-skills
 
+## 3.0.0-beta.6
+
+### Patch Changes
+
+- ae210cd: Size dialog footer actions the same when they are grouped in a layout element
+
+  The shared footer rule matched only direct children, so buttons grouped in a `div` beside a hint kept the ordinary button height. Actions of the default and large sizes inside such a group now get the footer height too, while small and icon buttons keep theirs, and a long hint wraps before the action labels do. The model price dialog and the steps for adding a runner now use the standard footer. An existing application owns its copy of `client/styles.css` and receives the rule when it upgrades its template.
+
+- 4030cd7: Refine the sidebar back header spacing and font size so titles such as Personal settings fit without truncation, and track an area-level return stack across alternate sidebars while preserving the return target across page reloads. The application development Skill describes the new Back behavior.
+
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+- ac0b4d7: Allow migrations to seed secret configuration values with the application keys in the migration transaction.
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

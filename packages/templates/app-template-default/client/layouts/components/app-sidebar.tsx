@@ -138,9 +138,9 @@ export function AppSidebar({
     <SidebarHeader
       className={cn(
         'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
-        // The header's own start padding plus Back's (px-1) puts the arrow on the menu icons' left edge: the group's 2
-        // units and the row's 3.5 (`.app-navigation` in client/styles.css).
-        headerSlot ? cn('gap-2 ps-4.5', isMobile ? 'pe-3' : 'pe-4.5') : 'px-5',
+        // Align the back arrow's left edge (px-3 + pl-1) and the compact brand mark's right edge (px-3 + 1-unit inner inset)
+        // with the sidebar's 4-unit inset shared by PersonalSettingsIdentity and AppSidebarFooter.
+        headerSlot ? 'gap-1.5 px-3' : 'px-5',
         'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
       )}
     >

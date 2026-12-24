@@ -1,5 +1,33 @@
 # @nocobase/app-plugin-mail
 
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- b269c4c: Open large mailboxes faster: the conversation list reads messages in order only until the page is full, and the Inbox, Drafts and Unread counts no longer load messages. `GET /api/mail/messages/count` and `mail.countMessages()` answer how many messages match the list filters. `GET /api/mail/messages` and `GET /api/mail/conversations` answer `meta.total` with the first page only, so keep it while following `pageToken`. A migration adds two indexes to the mail messages table.
+
+### Patch Changes
+
+- 331eecc: Match the dropdown width of the searchable Mail filters and the user role selection to their fields.
+- caecc45: Separate IMAP folder verification and copy reconciliation while preserving request order and cleanup rules.
+- 4e47726: Keep the fields shared by mail queries, composition inputs and message summaries consistent.
+- b6ff24d: Share OAuth and request error handling across Gmail and Microsoft while retaining provider-specific timeouts and messages. Reuse Graph draft payloads and the temporary draft submission path without deleting drafts after uncertain sends.
+- 299fe15: Show the required asterisk after the label of every required field when editing a model price, changing the password or display name, editing a mail template or label, and adding a department, members or a job title.
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.4
 
 ### Minor Changes

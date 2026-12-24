@@ -145,7 +145,7 @@ test('lines up the rows, counts and arrows of every menu level', async ({
 });
 
 for (const width of [1440, 390])
-  test(`lines up Back and the settings search with the menu at ${width}px`, async ({
+  test(`lines up the settings search with the menu at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -154,7 +154,6 @@ for (const width of [1440, 390])
       await page
         .getByRole('button', { name: 'Open navigation', exact: true })
         .click();
-    const back = page.locator('[data-slot="sidebar-back-header"]');
     const search = page.locator('[data-slot="settings-search"]');
     const row = page
       .getByRole('navigation', { name: 'Settings' })
@@ -168,8 +167,6 @@ for (const width of [1440, 390])
       const icon = await start(row.locator('svg').first());
       const text = await start(row.locator('span').first());
       expect(icon).toBeGreaterThan(0);
-      expect(await start(back.locator('svg'))).toBe(icon);
-      expect(await start(back.locator('span'))).toBe(text);
       expect(await start(search.locator('svg').first())).toBe(icon);
       const searchText = await search.locator('input').evaluate((input) => {
         const { borderInlineStartWidth, paddingInlineStart } =

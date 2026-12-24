@@ -1,5 +1,28 @@
 # @nocobase/app-plugin-config
 
+## 3.0.0-beta.5
+
+### Minor Changes
+
+- ac0b4d7: Allow migrations to seed secret configuration values with the application keys in the migration transaction.
+
+### Patch Changes
+
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+
 ## 3.0.0-beta.4
 
 ### Patch Changes
