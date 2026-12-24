@@ -1,3 +1,5 @@
+import { parseRetryAfter } from '../oauth.js';
+export { parseRetryAfter } from '../oauth.js';
 import type { MailFetch } from '../../diagnostic-fetch.js';
 import type {
   MailProviderError,
@@ -145,17 +147,6 @@ export async function responseError(
 }
 
 /** The delay a `Retry-After` header asks for, in milliseconds, given as seconds or as an HTTP date. */
-export function parseRetryAfter(value: string | null): number | undefined {
-  if (value === null || value.trim() === '') return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) {
-    return seconds > 0 ? seconds * 1000 : undefined;
-  }
-  const retryAt = Date.parse(value);
-  const delay = retryAt - Date.now();
-  return Number.isFinite(retryAt) && delay > 0 ? delay : undefined;
-}
-
 export async function submissionResponse(
   response: Response,
 ): Promise<MailProviderSendResult> {
