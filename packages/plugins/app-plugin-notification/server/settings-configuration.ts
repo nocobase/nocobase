@@ -959,9 +959,12 @@ function checkSmtpPassword(
   );
   if (!changed.length) return;
   // A failed reload reports the observed revision but retains the previous credentials.
-  const status = config.status();
-  if (status.errors.length)
-    throw new AppConfigRevisionConflictError(status.revision);
+  if (config.status().errors.length)
+    throw settingsError(context, {
+      status: 'FAILED_PRECONDITION',
+      reason: 'NOTIFICATION_SMTP_CONFIG_LOAD_FAILED',
+      key: 'errors.smtpConfigLoadFailed',
+    });
   const items = config.items();
   const passwordPath = `${prefix}.auth.pass`;
   const password = items.find((item) => item.path === passwordPath);

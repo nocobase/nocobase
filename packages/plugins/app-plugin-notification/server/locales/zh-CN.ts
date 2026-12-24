@@ -29,6 +29,8 @@ const zhCN: NotificationServerResource = {
     channelNameTaken: '已有名为“{{name}}”的渠道。',
     channelNotDeletable:
       '“{{name}}”渠道来自 config.yml 或应用代码，只能停用，不能删除。',
+    smtpConfigLoadFailed:
+      '当前配置加载失败，暂时不能修改邮件服务器。请检查服务器日志，修复配置后再试。',
     settingsChanged: '打开后配置已被修改。已加载最新的值，请确认后重新保存。',
     settingsStoreDisabled: '此应用已关闭在页面上保存配置。',
     settingsSecretsUnavailable:

@@ -474,20 +474,46 @@ describe('notification settings saved at runtime', () => {
     });
     expect(config.revisions!().store).toBe(snapshot.revision);
     expect(config.get('mailers.shared.auth.pass')).toBeUndefined();
-    await expect(
+    const edit = (values: Record<string, string | number | boolean>) =>
       updateNotificationChannel(
         context,
         config,
         [sender],
         'shared',
-        {
-          revision: snapshot.revision,
-          values: { port: 465, host: 'new.test' },
-        },
+        { revision: config.revisions!().store, values },
         'admin',
-      ),
-    ).rejects.toBeInstanceOf(AppConfigRevisionConflictError);
+      ).catch((error: unknown) =>
+        toNotificationSettingsError(config, error, context),
+      );
+    for (const change of [
+      { host: 'new.test' },
+      { port: 465 },
+      { secure: true },
+    ]) {
+      expect(
+        await edit({ ...change, 'auth.pass': 'replacement' }),
+      ).toMatchObject({
+        status: 'FAILED_PRECONDITION',
+        reason: 'NOTIFICATION_SMTP_CONFIG_LOAD_FAILED',
+        message: expect.stringContaining('Check the server logs'),
+      });
+    }
     expect(stored()).toEqual(snapshot.entries);
+
+    await memory.write(
+      [{ op: 'set', path: 'mailers.shared.port', value: 587 }],
+      { expectedRevision: snapshot.revision },
+    );
+    await config.reload();
+    expect(await edit({ host: 'new.test' })).toMatchObject({
+      reason: 'NOTIFICATION_SETTING_REQUIRED',
+    });
+    expect(stored()['mailers.shared.auth.pass']).toBe('first');
+    await edit({ host: 'new.test', 'auth.pass': 'replacement' });
+    expect(stored()).toMatchObject({
+      'mailers.shared.host': 'new.test',
+      'mailers.shared.auth.pass': 'replacement',
+    });
   });
 
   it('refuses a new server when the environment would override the replacement password', async () => {

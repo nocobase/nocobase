@@ -120,7 +120,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.channel-edit",
     "title": "An administrator changes a channel's settings",
-    "expected": "Editing a field and saving sends only that field; leaving a secret field empty keeps the stored secret unless the SMTP host, port, or TLS setting changes, in which case saving requires the password again. Closing the dialog with unsaved changes asks whether to discard them.",
+    "expected": "Saving sends only edited fields and preserves unchanged secrets. If the configuration fails to load, the mail server stays unchanged and the dialog directs the administrator to check the server logs and fix the configuration. After recovery, changing the SMTP host, port, or TLS setting requires reentering the password. Closing with unsaved changes prompts for confirmation.",
     "permission": true
   },
   {

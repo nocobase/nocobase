@@ -37,6 +37,8 @@ const deDE: NotificationServerResource = {
     channelNameTaken: 'Es gibt bereits einen Kanal namens „{{name}}“.',
     channelNotDeletable:
       'Der Kanal „{{name}}“ stammt aus config.yml oder dem Anwendungscode und kann nur deaktiviert werden.',
+    smtpConfigLoadFailed:
+      'Die aktuelle Konfiguration konnte nicht geladen werden. Der Mailserver kann derzeit nicht geändert werden. Prüfen Sie die Serverprotokolle, korrigieren Sie die Konfiguration und versuchen Sie es erneut.',
     settingsChanged:
       'Die Einstellungen wurden seit dem Öffnen geändert. Die aktuellen Werte sind geladen; prüfen Sie sie und speichern Sie erneut.',
     settingsStoreDisabled:
