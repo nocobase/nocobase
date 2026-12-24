@@ -21,7 +21,7 @@ import { useDepartmentMemberIds } from '../../lib/membership.js';
 import { usePersonNames } from '../../lib/person-names.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from './shared.js';
+import { ErrorBar, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 interface NewMember {
@@ -133,9 +133,8 @@ export function AddMembers(): ReactElement {
       <ErrorBar error={error} />
       <div className='space-y-5'>
         <div className='space-y-2'>
-          <Label id='add-members-department'>
+          <Label id='add-members-department' required>
             {t('addMembers.department')}
-            <Required />
           </Label>
           <DepartmentField
             labelledBy='add-members-department'
@@ -163,9 +162,8 @@ export function AddMembers(): ReactElement {
           ) : null}
         </div>
         <div className='space-y-2'>
-          <Label id='add-members-people'>
+          <Label id='add-members-people' required>
             {t('addMembers.people')}
-            <Required />
           </Label>
           <PeopleField
             labelledBy='add-members-people'

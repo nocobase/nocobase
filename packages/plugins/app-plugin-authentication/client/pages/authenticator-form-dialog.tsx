@@ -562,13 +562,8 @@ function FormField({
 }): ReactElement {
   return (
     <div className='grid gap-1.5'>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden className='-ml-1 text-destructive'>
-            *
-          </span>
-        ) : null}
       </Label>
       {children}
       {hint ? (

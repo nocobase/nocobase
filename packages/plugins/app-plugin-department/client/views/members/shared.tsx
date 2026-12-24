@@ -23,15 +23,6 @@ export function ErrorBar({
   );
 }
 
-/** The red asterisk of a required field, hidden from screen readers, which read the field's `required` state. */
-export function Required(): ReactElement {
-  return (
-    <span aria-hidden className='me-0.5 text-destructive'>
-      *
-    </span>
-  );
-}
-
 /** Cancel and the saving button of a drawer or dialog; rendered as the overlay's `footer`, so Cancel closes it. */
 export function OverlayFooter({
   onSubmit,

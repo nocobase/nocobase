@@ -139,15 +139,6 @@ export function ProfilePanel({
   );
 }
 
-/** The red mark after a required field's label; the field itself carries `required`. */
-function RequiredMark(): ReactElement {
-  return (
-    <span aria-hidden='true' className='text-destructive'>
-      *
-    </span>
-  );
-}
-
 function DisplayNameDialog({
   client,
   name,
@@ -206,9 +197,8 @@ function DisplayNameDialog({
             <DialogTitle>{t('account.profile.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={nameId}>
+            <Label htmlFor={nameId} required>
               {t('account.profile.name')}
-              <RequiredMark />
             </Label>
             <Input
               id={nameId}
@@ -401,9 +391,8 @@ function ChangePasswordDialog({
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={currentId}>
+            <Label htmlFor={currentId} required>
               {t('account.password.current')}
-              <RequiredMark />
             </Label>
             <Input
               id={currentId}
@@ -415,9 +404,8 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={nextId}>
+            <Label htmlFor={nextId} required>
               {t('account.password.new')}
-              <RequiredMark />
             </Label>
             <Input
               id={nextId}
@@ -429,9 +417,8 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={confirmId}>
+            <Label htmlFor={confirmId} required>
               {t('account.password.confirm')}
-              <RequiredMark />
             </Label>
             <Input
               id={confirmId}

@@ -20,7 +20,7 @@ import { indexDepartments } from '../../lib/tree.js';
 import { nameProblem } from '../../lib/validation.js';
 import { rememberPersonNames } from '../../lib/person-names.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from './shared.js';
+import { ErrorBar, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 /**
@@ -200,9 +200,8 @@ function DepartmentEditor({
       <ErrorBar error={error} />
       <div className='space-y-5'>
         <div className='space-y-2'>
-          <Label htmlFor='department-name'>
+          <Label htmlFor='department-name' required>
             {t('department.name')}
-            <Required />
           </Label>
           <Input
             id='department-name'

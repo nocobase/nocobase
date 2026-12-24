@@ -1,4 +1,4 @@
-import { createUuid } from '@nocobase/app-client';
+import { createUuid, RequiredMark } from '@nocobase/app-client';
 import {
   NEW_ROW_ID,
   REMOVED_ROW,
@@ -1175,15 +1175,17 @@ export function FormField({
         htmlFor={canEdit ? `approval-field-${field.name}` : undefined}
         className={canEdit ? undefined : 'font-normal text-muted-foreground'}
       >
-        {field.title}
+        {canEdit && required ? (
+          <span className='flex items-center gap-1'>
+            {field.title}
+            <RequiredMark />
+          </span>
+        ) : (
+          field.title
+        )}
         {changed ? (
           <span className='text-xs text-(--status-warning)'>
             {t('center.detail.changedByApprover')}
-          </span>
-        ) : null}
-        {canEdit && required ? (
-          <span className='text-destructive' aria-hidden>
-            *
           </span>
         ) : null}
       </FieldLabel>

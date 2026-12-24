@@ -146,8 +146,6 @@ function PriceForm({
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const full = pricedByOutput(kind);
-  // A new rule's dialog carries no required marks: marking only its amounts would make the model look optional.
-  const marked = model !== null;
   const amounts: readonly Amount[] = full ? AMOUNTS : ['inputPerM'];
   const name = model ?? pattern.trim();
   const problems = Object.fromEntries(
@@ -246,13 +244,14 @@ function PriceForm({
           ) : null}
           {model === null ? (
             <Field data-invalid={(shown && patternMissing) || undefined}>
-              <FieldLabel htmlFor='ag-price-pattern'>
+              <FieldLabel htmlFor='ag-price-pattern' required>
                 {t('prices.tool.ruleModel')}
               </FieldLabel>
               <Input
                 id='ag-price-pattern'
                 className='font-mono'
                 value={pattern}
+                aria-required='true'
                 aria-invalid={(shown && patternMissing) || undefined}
                 onChange={(event) => setPattern(event.target.value)}
                 autoFocus
@@ -302,13 +301,8 @@ function PriceForm({
                   key={amount}
                   data-invalid={Boolean(problem) || undefined}
                 >
-                  <FieldLabel htmlFor={id}>
+                  <FieldLabel htmlFor={id} required>
                     {t(LABELS[amount])}
-                    {marked ? (
-                      <span aria-hidden='true' className='text-destructive'>
-                        *
-                      </span>
-                    ) : null}
                   </FieldLabel>
                   <InputGroup>
                     <InputGroupAddon>
@@ -319,7 +313,7 @@ function PriceForm({
                       inputMode='decimal'
                       className='text-right tabular-nums'
                       value={draft[amount]}
-                      aria-required={marked || undefined}
+                      aria-required='true'
                       aria-invalid={Boolean(problem) || undefined}
                       onChange={(event) => {
                         if (

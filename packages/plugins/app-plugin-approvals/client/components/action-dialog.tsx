@@ -298,7 +298,7 @@ function OperationBody({
       ) : null}
       {rule !== 'none' ? (
         <Field data-invalid={problems['comment'] ? true : undefined}>
-          <FieldLabel htmlFor='approval-comment'>
+          <FieldLabel htmlFor='approval-comment' required={rule === 'required'}>
             {t(
               operation.reason ||
                 operation.kind === 'reject' ||
@@ -306,11 +306,6 @@ function OperationBody({
                 ? 'center.dialog.reason'
                 : 'center.dialog.comment',
             )}
-            {rule === 'required' ? (
-              <span className='text-destructive' aria-hidden>
-                *
-              </span>
-            ) : null}
           </FieldLabel>
           <Textarea
             id='approval-comment'

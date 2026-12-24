@@ -30,6 +30,7 @@ import { useReportDirty } from '../hooks/use-report-dirty.js';
 import { cn } from '../lib/utils.js';
 import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
+import { FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 const DEFAULT_LABEL_COLOR: MailLabelColor = 'blue';
@@ -262,15 +263,9 @@ export function MailLabelManager({
             <MailFormError message={error} />
 
             <div className='grid gap-2'>
-              <label
-                className='flex items-center gap-2 text-sm font-medium'
-                htmlFor='mail-label-name'
-              >
+              <FieldLabel htmlFor='mail-label-name' required>
                 {t('labels.name', { defaultValue: 'Label name' })}
-                <span aria-hidden='true' className='text-destructive'>
-                  *
-                </span>
-              </label>
+              </FieldLabel>
               <Input
                 aria-required='true'
                 disabled={busy}

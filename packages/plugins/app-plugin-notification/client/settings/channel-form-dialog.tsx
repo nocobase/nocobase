@@ -478,15 +478,15 @@ export function ChannelFormDialog({
           </>
         ) : (
           <>
-            <FieldLabel htmlFor={id}>
+            <FieldLabel
+              htmlFor={id}
+              required={
+                editable &&
+                (replacePassword ||
+                  (field.required && (creating || field.input !== 'secret')))
+              }
+            >
               {field.label}
-              {editable &&
-              (replacePassword ||
-                (field.required && (creating || field.input !== 'secret'))) ? (
-                <span aria-hidden='true' className='text-destructive'>
-                  *
-                </span>
-              ) : null}
             </FieldLabel>
             {control}
             {field.description ? (
@@ -659,13 +659,8 @@ export function ChannelFormDialog({
                 />
               </Field>
               <Field data-invalid={problemOf('name') ? true : undefined}>
-                <FieldLabel htmlFor={`${formId}-name`}>
+                <FieldLabel htmlFor={`${formId}-name`} required={creating}>
                   {t('channels.config.name')}
-                  {creating ? (
-                    <span aria-hidden='true' className='text-destructive'>
-                      *
-                    </span>
-                  ) : null}
                 </FieldLabel>
                 <Input
                   id={`${formId}-name`}

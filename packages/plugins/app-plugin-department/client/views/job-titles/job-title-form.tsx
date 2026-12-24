@@ -20,7 +20,7 @@ import {
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from '../members/shared.js';
+import { ErrorBar, OverlayFooter } from '../members/shared.js';
 import {
   holdersText,
   useJobTitleActions,
@@ -191,9 +191,8 @@ function JobTitleEditor({
       <ErrorBar error={error} />
       <div className='space-y-4'>
         <div className='space-y-2'>
-          <Label htmlFor='job-title-name'>
+          <Label htmlFor='job-title-name' required>
             {t('jobTitle.name')}
-            <Required />
           </Label>
           <Input
             id='job-title-name'
