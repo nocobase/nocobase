@@ -120,6 +120,9 @@ describe('public Mail components outside the plugin namespace', () => {
       expect(
         screen.getByRole('button', { name: messages.workspace.editor.image }),
       ).toBeVisible();
+      // The required mark follows the label; the control says it is required.
+      for (const label of [messages.labels.name, messages.templates.name])
+        expect(screen.getByLabelText(`${label}*`)).toBeRequired();
       for (const label of [
         messages.workspace.hasAttachments,
         messages.workspace.hasNote,

@@ -201,8 +201,8 @@ function DepartmentEditor({
       <div className='space-y-5'>
         <div className='space-y-2'>
           <Label htmlFor='department-name'>
-            <Required />
             {t('department.name')}
+            <Required />
           </Label>
           <Input
             id='department-name'
