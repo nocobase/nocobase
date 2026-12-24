@@ -35,6 +35,8 @@ const enUS = {
     channelNameTaken: 'A channel named "{{name}}" already exists.',
     channelNotDeletable:
       'The "{{name}}" channel comes from config.yml or the application code, so it can only be disabled.',
+    smtpConfigLoadFailed:
+      'The current configuration failed to load. You can’t change the mail server until this is fixed. Check the server logs, correct the configuration, and try again.',
     settingsChanged:
       'The settings changed since you opened them. The latest values are loaded; review them and save again.',
     settingsStoreDisabled:

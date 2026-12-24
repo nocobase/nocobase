@@ -1,4 +1,5 @@
 import {
+  AppConfigRevisionConflictError,
   commitNamedEntryChanges,
   matchesConfigPath,
   namedEntryConfig,
@@ -13,6 +14,7 @@ import type { Context, ErrorHandler } from 'hono';
 
 import {
   NOTIFICATION_CHANNEL_NAME_PATTERN,
+  SMTP_DESTINATION_FIELDS,
   type NotificationChannelConfigView,
   type NotificationCreateChannelInput,
   type NotificationRuntimeSettingView,
@@ -757,6 +759,16 @@ function invalidField(context: Context, field: string): ApiError {
   });
 }
 
+function requiredField(context: Context, field: string): ApiError {
+  return settingsError(context, {
+    status: 'INVALID_ARGUMENT',
+    reason: 'NOTIFICATION_SETTING_REQUIRED',
+    key: 'errors.settingRequired',
+    params: { field },
+    fieldViolations: [{ field, description: '' }],
+  });
+}
+
 /** The values of a channel's fields as the configuration saves them, each checked against its declaration. */
 function channelValues(
   context: Context,
@@ -785,13 +797,7 @@ function channelValues(
         applies(field, values) &&
         (saved[field.key] === undefined || saved[field.key] === null)
       )
-        throw settingsError(context, {
-          status: 'INVALID_ARGUMENT',
-          reason: 'NOTIFICATION_SETTING_REQUIRED',
-          key: 'errors.settingRequired',
-          params: { field: field.key },
-          fieldViolations: [{ field: field.key, description: '' }],
-        });
+        throw requiredField(context, field.key);
   return saved;
 }
 
@@ -941,6 +947,44 @@ function restorePlan(
   };
 }
 
+// Both inline SMTP channels and named mailers must replace the password in the same write as a new destination.
+function checkSmtpPassword(
+  context: Context,
+  config: WritableConfig,
+  prefix: string,
+  saved: Readonly<Record<string, NotificationSettingValue>>,
+): void {
+  const changed = SMTP_DESTINATION_FIELDS.filter((key) =>
+    Object.hasOwn(saved, key),
+  );
+  if (!changed.length) return;
+  // A failed reload reports the observed revision but retains the previous credentials.
+  if (config.status().errors.length)
+    throw settingsError(context, {
+      status: 'FAILED_PRECONDITION',
+      reason: 'NOTIFICATION_SMTP_CONFIG_LOAD_FAILED',
+      key: 'errors.smtpConfigLoadFailed',
+    });
+  const items = config.items();
+  const passwordPath = `${prefix}.auth.pass`;
+  const password = items.find((item) => item.path === passwordPath);
+  if (!(password ? pendingOrCurrent(password) : config.get(passwordPath)))
+    return;
+  if (
+    !changed.some((key) => {
+      const path = `${prefix}.${key}`;
+      const item = items.find((candidate) => candidate.path === path);
+      return saved[key] !== (item ? pendingOrCurrent(item) : config.get(path));
+    })
+  )
+    return;
+  // An environment override would still send the old password even if the request included a replacement.
+  if (password?.source === 'env') throw invalidField(context, 'auth.pass');
+  // Named entry patches skip the redaction marker and keep the stored secret.
+  if (!saved['auth.pass'] || saved['auth.pass'] === REDACTED)
+    throw requiredField(context, 'auth.pass');
+}
+
 /** Changes the given fields of a channel and leaves every other one as it is; a secret left out is kept. */
 export async function updateNotificationChannel(
   context: Context,
@@ -951,6 +995,11 @@ export async function updateNotificationChannel(
   actor: string,
 ): Promise<NotificationSettingsChange> {
   const writable = requireWritable(context, config);
+  // A request can reach an instance that has not loaded the revision the caller edited.
+  // The store still checks for concurrent writes at commit.
+  const local = writable.status();
+  if (revision !== local.revision)
+    throw new AppConfigRevisionConflictError(local.revision);
   const configured = configuredChannels(writable).find(
     (item) => item.name === name,
   );
@@ -1011,6 +1060,13 @@ export async function updateNotificationChannel(
     );
     const { [settingsEntry.defaultField ?? '']: makeDefault, ...settings } =
       saved;
+    if (settingsEntry.section === 'mailers')
+      checkSmtpPassword(
+        context,
+        writable,
+        `${settingsEntry.section}.${entryName}`,
+        settings,
+      );
     const plans = [
       planLeafPatch(
         writable,
@@ -1042,6 +1098,13 @@ export async function updateNotificationChannel(
     );
   }
   const saved = channelValues(context, fields, values, false);
+  if (entry.type === 'smtp')
+    checkSmtpPassword(
+      context,
+      writable,
+      `${NOTIFICATION_CHANNELS_PATH}.${name}`,
+      saved,
+    );
   const plan = entries.planPatch(name, {
     ...(enabled === undefined ? {} : { enabled }),
     ...nested(saved),
