@@ -2627,7 +2627,7 @@ const jaJP: LocaleResource<typeof enUS> = {
             title: '外部エージェントで使用',
             description:
               'アプリケーション CLI をダウンロードし、外部のコーディングエージェントからサインインできます。',
-            all: 'アプリケーション CLI を使用',
+            all: '外部エージェントで使用',
           },
         },
       },
@@ -2652,9 +2652,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         services: 'モデルサービス',
         skills: 'スキル',
         mcp: 'MCP アクセス',
+        cliAccess: 'CLI アクセス',
       },
     },
     mcpSettings: { read: '設定を表示', manage: '設定を管理' },
+    cliSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: { read: '表示', manage: '管理' },
     keyScopes: {
       agents: {
@@ -2761,6 +2763,15 @@ const jaJP: LocaleResource<typeof enUS> = {
     dialogTitle: 'エージェントで {{appName}} を使用',
     dialogDescription:
       '{{bin}} CLI をインストールすると、お使いのマシンのコーディングエージェント（Claude Code、Codex、T3 Code など）が、ご自身の権限の範囲で {{appName}} にアクセスできます。',
+    readOnlyBadge: '読み取り操作のみ許可',
+    disabledTitle: 'CLI アクセスが有効になっていません',
+    disabledDescription:
+      'このアプリケーションでは、外部 CLI アクセスがまだ有効になっていません。有効にすると、メンバーは外部のコーディングエージェントから CLI をインストールしてサインインできます。',
+    later: '後で',
+    enableNow: 'CLI アクセスを有効にする',
+    enabledToast: 'CLI アクセスを有効にしました',
+    usePermissionHint:
+      'お使いのロールには「外部エージェントで使用」権限がないため、一時ダウンロードトークンは生成されません。ブラウザーでサインインするには権限を付与してもらうか、下の API キー方式で接続してください。',
     unavailableDescription:
       'このインスタンスには、配布できる {{bin}} CLI のパッケージがまだありません。',
     unavailableTitle: 'アプリケーション CLI のパッケージが未作成です',
@@ -2773,9 +2784,16 @@ const jaJP: LocaleResource<typeof enUS> = {
     regenerateToken: 'トークンを再生成',
     mintingToken: '一時ダウンロードトークンを生成中…',
     tokenError: 'CLI のダウンロードトークンを生成できませんでした。',
-    tabs: { agent: 'エージェント用プロンプト', manual: '手動セットアップ' },
+    tabs: {
+      agent: 'エージェント用プロンプト',
+      manual: '手動セットアップ',
+      apiKey: 'API キー方式',
+    },
     agentTabHint:
       '次のプロンプトを Claude Code、Codex、T3 Code に貼り付けると、インストール、スキルの追加、サインインまで行えます：',
+    apiKeyTabHint:
+      'ヘッドレスサーバー、CI パイプライン、範囲を制限した自動化では、環境変数 {{prefix}}_SERVER と {{prefix}}_API_KEY を使って API キーで認証します。',
+    manageKeys: 'API キーを管理',
     promptIntro:
       'このマシンに {{appName}} の CLI（`{{bin}}`）をセットアップし、{{serverUrl}} の {{appName}} を操作できるようにしてください。',
     promptSteps: {
@@ -2795,8 +2813,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     steps: {
       install: 'CLI をインストール',
       login: 'ブラウザーでサインイン',
-      apiKeyHint:
-        'ヘッドレス環境や CI では、API キー（{{prefix}}_API_KEY）で認証することもできます：',
       skills: '同梱のエージェントスキルをインストール',
       verify: 'サインインを確認し、コマンドの一覧を表示',
     },
@@ -2908,6 +2924,88 @@ const jaJP: LocaleResource<typeof enUS> = {
         prompt:
           'この NocoBase アプリケーションを、ユーザーレベル（個人用）の設定に MCP サーバーとして追加し、そのツールを使えるようにしてください。\n\n- 名前：{{name}}\n- 通信方式：Streamable HTTP（リモート、ステートレス、OAuth は不使用）\n- URL：{{url}}\n- 認証：すべてのリクエストにヘッダー "Authorization: Bearer {{key}}" を付ける\n\n手順：\n1. リモート MCP サーバーの追加方法は、お使いのクライアントの公式ドキュメントに従ってください。上記の設定はユーザーレベルの設定ファイルに書き込み、共有のプロジェクトやリポジトリ内のファイルには書き込まないでください。{{key}} は書き換えずにそのまま残してください。\n2. 変更したファイルのフルパスと、ヘッダーを設定した項目を示し、該当箇所の {{key}} を私の API キーに置き換えるよう案内してください。\n3. チャットで API キーを尋ねないでください。表示したり再出力したりしないでください。\n4. 私が入力を終えたと伝えるまで待ってください。その後、クライアントで必要な場合は設定を再読み込みし、接続してサーバーのツール一覧を取得し、動作を確認してください。list_modules、list_actions、invoke_action が表示されるはずです。',
       },
+    },
+  },
+  cliSettings: {
+    title: 'CLI アクセス',
+    menu: 'CLI',
+    description:
+      'メンバーが外部のコーディングエージェントやターミナルからアプリケーション CLI をインストールして使用できるようにします。アカウント認証、ロールの権限、行レベルのルールが適用されます。',
+    status: { enabled: '有効', disabled: '無効', readOnly: '読み取り専用' },
+    readOnlyAccess:
+      'CLI アクセスの設定を表示できます。変更するには「設定を管理」権限を申請してください。',
+    storeDisabled:
+      '設定ストアがオフのため、この設定はデプロイ時の構成から読み込まれています。ここでは変更できません。',
+    loadFailed: 'CLI アクセスの設定を読み込めませんでした',
+    enable: {
+      title: '外部 CLI アクセスを有効にする',
+      description:
+        'オフの間、外部 CLI のインストール、コマンド一覧の取得、直接呼び出しは拒否されます。ホストされた実行環境やオンラインエージェントには影響しません。有効にする前に、コマンド名や公開モジュールを下で設定できます。',
+    },
+    readOnly: {
+      title: '読み取り操作のみ許可',
+      description:
+        'オンにすると、外部 CLI クライアントは読み取りコマンドだけを実行でき、書き込みコマンドは非表示になり拒否されます。',
+    },
+    brand: {
+      binLabel: 'CLI コマンド名',
+      binFormatError:
+        '小文字の英字で始まる、2〜32文字の小文字英数字またはハイフンを指定してください。',
+      binReservedError:
+        '「{{bin}}」は一般的なシステムコマンドとの競合を避けるため予約されています。別の名前を選んでください。',
+      binNotEditable:
+        'このアプリケーションは外部の npm パッケージで CLI を配布しているため、コマンド名はパッケージ側で固定されています。',
+      envPrefixHint:
+        '環境変数には {{prefix}}_SERVER と {{prefix}}_API_KEY が使われます。',
+      displayNameLabel: 'CLI 表示名',
+      displayNameHint:
+        'インストール画面、ヘルプ、エージェントスキルに表示されます。空のままにすると「{{fallback}}」が使われます。',
+      renameWarning:
+        'コマンド名を {{from}} から {{to}} に変更すると、新規インストールと更新に反映されます。すでにインストール済みのユーザーは「{{from}} update」を実行して「{{to}}」へ切り替えられます。',
+    },
+    install: {
+      title: 'インストールスクリプト',
+      description:
+        '一時ダウンロードトークンの発行とサインインには、「業務操作」の「外部エージェントで使用」権限が必要です。',
+      notBuilt: '未ビルド',
+      copy: 'コマンドをコピー',
+      copied: 'コマンドをコピーしました',
+      guide: 'セットアップ手順',
+    },
+    builtInCommands: '組み込みコマンド：',
+    excludedNote:
+      'CLI マニフェストから除外されたルートは公開されません。高リスクの操作には明示的な権限付与が必要です。',
+    modules: {
+      title: '公開するモジュール',
+      description:
+        '外部 CLI クライアントが一覧取得・実行できるモジュールを設定します。コマンドは呼び出し元にも権限がある場合のみ実行できます。',
+      open: '{{total}}件中{{open}}件のモジュールを公開中',
+      readOnlyBanner:
+        '「読み取り操作のみ許可」がオンです。下の各モジュールのコマンド数に、書き込みコマンドは含まれていません。',
+      search: 'モジュールまたはコマンドを検索…',
+      clearSearch: '検索をクリア',
+      business: '業務モジュール',
+      system: 'システム・管理モジュール',
+      groupOpen: '{{total}}件中{{open}}件を公開中',
+      blocked: 'ブロック中',
+      commandCount: '{{count}}件のコマンド',
+      viewCommands: 'コマンドを表示',
+      hideCommands: 'コマンドを隠す',
+      noMatch: '一致するモジュールまたはコマンドはありません。',
+      empty: 'CLI コマンドを提供しているモジュールはまだありません。',
+      read: '読み取り',
+      write: '書き込み',
+    },
+    securityHint:
+      'セキュリティのヒント：外部スクリプトやエージェントをさらに制限したい場合（レコードの閲覧は許可し、変更は許可しないなど）は、「API キー」で必要最小限の権限だけを持つキーを発行してください。',
+    unsaved: {
+      badge: '未保存',
+      message: 'CLI アクセスの設定に未保存の変更があります',
+      reset: '元に戻す',
+      save: '保存',
+      saved: '保存しました。変更はすぐに反映されます。',
+      conflict:
+        '他のユーザーが設定を変更しました。最新の設定を表示しているので、もう一度変更してください。',
     },
   },
 };

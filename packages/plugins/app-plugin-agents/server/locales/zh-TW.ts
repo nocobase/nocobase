@@ -69,9 +69,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         services: '模型服務',
         skills: '技能',
         mcp: 'MCP 存取',
+        cliAccess: 'CLI 存取',
       },
     },
     mcpSettings: { read: '檢視設定', manage: '管理設定' },
+    cliSettings: { read: '檢視設定', manage: '管理設定' },
     actions: { read: '檢視', manage: '管理' },
     keyScopes: {
       agents: {

@@ -9,6 +9,9 @@ import { knowledgeAgentFixture } from './helpers/online-agent.js';
 const test = createAppTest({
   scope: 'test',
   createServer: createStandaloneServer,
+  config: {
+    agents: { cli: { enabled: true } },
+  },
 });
 
 test('ticket redemption stays ahead of the production session guard and passes only its bearer credential', async ({
@@ -239,6 +242,20 @@ test('a genuinely claimed fgr Run authenticates but cannot discover or read Know
   ]) {
     expect((await request(path, { headers })).status).toBe(403);
   }
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({
+    key: 'knowledge-cli-user',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'agents.cli' },
+        actions: [{ action: 'use' }],
+      },
+    ],
+  });
+  await sets.assign({
+    permissionSet: 'knowledge-cli-user',
+    subject: { type: 'user', id: f.user.id },
+  });
   const person = await request('/cli/manifest', {
     headers: { cookie: f.cookie },
   });

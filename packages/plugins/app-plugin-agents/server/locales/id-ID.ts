@@ -74,9 +74,11 @@ const idID: LocaleResource<typeof enUS> = {
         services: 'Layanan model',
         skills: 'Keterampilan',
         mcp: 'Akses MCP',
+        cliAccess: 'Akses CLI',
       },
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
+    cliSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: { read: 'Lihat', manage: 'Kelola' },
     keyScopes: {
       agents: {

@@ -74,9 +74,14 @@ const ptBR: LocaleResource<typeof enUS> = {
         services: 'Serviços de modelos',
         skills: 'Habilidades',
         mcp: 'Acesso MCP',
+        cliAccess: 'Acesso CLI',
       },
     },
     mcpSettings: {
+      read: 'Ver configurações',
+      manage: 'Gerenciar configurações',
+    },
+    cliSettings: {
       read: 'Ver configurações',
       manage: 'Gerenciar configurações',
     },

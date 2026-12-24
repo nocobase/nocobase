@@ -230,7 +230,7 @@ export function createCliRouter(cli: CliService, docs: ApiDocsService): Hono {
         domain: appErrorDomain,
         message: 'Sign in, or present an API key or a run token.',
       });
-    return cli.manifestFor(await docs.getDocument(), caller);
+    return cli.manifestForRequest(context, await docs.getDocument(), caller);
   };
   router.get(
     '/cli/manifest',
