@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-config",
   "displayName": "Application configuration",
   "description": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

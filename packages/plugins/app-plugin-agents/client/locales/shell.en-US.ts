@@ -59,9 +59,9 @@ const shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Answers directly through a model service. Suited to questions, looking up data and handling business within your permissions. Needs no runtime.',
+        'Answers questions, looks up data and handles business within your permissions. Needs no runtime.',
       codingHint:
-        'Works with a coding tool such as Codex or Claude Code on a runtime: reads and writes project files, runs commands and runs tests. Needs a connected runtime first.',
+        'Uses a coding tool to read and write project files, run commands and run tests. Connect a runtime first.',
     },
     search: 'Search agents',
     pageDescription:
@@ -459,10 +459,19 @@ const shellEnUS = {
     },
   },
   cli: {
-    menuLabel: 'Use {{appName}} in agent',
-    dialogTitle: 'Use {{appName}} in agent',
+    menuLabel: 'Use {{appName}} in Agent',
+    dialogTitle: 'Use {{appName}} in Agent',
     dialogDescription:
       'Install the {{bin}} CLI to let your local coding agent (Claude Code, Codex, T3 Code, etc.) access {{appName}} with your permissions.',
+    readOnlyBadge: 'Read-only calls only',
+    disabledTitle: 'CLI access is not enabled',
+    disabledDescription:
+      'This application has not turned on external CLI access yet. Once it is on, members can install and sign in to the CLI from external coding agents.',
+    later: 'Later',
+    enableNow: 'Enable CLI access now',
+    enabledToast: 'CLI access enabled',
+    usePermissionHint:
+      'Your role does not include “Use in external agents”, so a temporary download token is not generated here. Grant it to use browser device login, or connect with an API key below.',
     unavailableDescription:
       'No distributable {{bin}} CLI package is available on this instance yet.',
     unavailableTitle: 'Application CLI package not built yet',
@@ -478,9 +487,13 @@ const shellEnUS = {
     tabs: {
       agent: 'Prompt for agent',
       manual: 'Manual setup',
+      apiKey: 'API key mode',
     },
     agentTabHint:
       'Paste this prompt into Claude Code, Codex, or T3 Code to install, link skills, and sign in:',
+    apiKeyTabHint:
+      'For headless servers, CI pipelines, or scoped automation, authenticate with an API key using {{prefix}}_SERVER and {{prefix}}_API_KEY.',
+    manageKeys: 'Manage API keys',
     promptIntro:
       'Set up the {{appName}} CLI (`{{bin}}`) on this machine so you can work with {{appName}} at {{serverUrl}}.',
     promptSteps: {
@@ -502,8 +515,6 @@ const shellEnUS = {
     steps: {
       install: 'Install the CLI',
       login: 'Sign in through your browser',
-      apiKeyHint:
-        'Or authenticate in headless / CI environments with an API key ({{prefix}}_API_KEY):',
       skills: 'Install bundled agent skills',
       verify: 'Verify your session and list commands',
     },

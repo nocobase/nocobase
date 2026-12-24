@@ -1,5 +1,18 @@
 # @nocobase/audit
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [f04a12b]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/i18n@3.0.0-beta.2
+
 ## 3.0.0-beta.3
 
 ### Patch Changes

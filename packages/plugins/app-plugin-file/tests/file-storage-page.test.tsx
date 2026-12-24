@@ -274,18 +274,21 @@ function listStatus(): Element {
   return document.querySelector('p.sr-only[role="status"]')!;
 }
 
+/** Opens a disk's row menu and presses one of its actions. */
+async function rowAction(disk: string, action: string): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: `Actions for ${disk}` }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 describe('file storage page', () => {
-  it('lists disks with a name link and a separate check button, and checks only that disk', async () => {
+  it('lists disks with a name link and a row menu, and checks only that disk', async () => {
     const api = server({ storage: () => json({ data: storageView() }) });
     await renderPage('/', api.fetch);
     const row = (await screen.findByRole('link', { name: 'archive' })).closest(
-      'li',
+      'tr',
     )!;
     expect(within(row).getByText(/domain files\.example\.com/)).toBeTruthy();
-    const button = within(row).getByRole('button', { name: 'Check archive' });
-    // The button sits beside the link, never inside it.
-    expect(button.closest('a')).toBeNull();
-    fireEvent.click(button);
+    await rowAction('archive', 'Check storage');
     await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(1));
     expect(api.checks).toHaveBeenCalledWith('archive');
     expect(await within(row).findByText('Read and write OK')).toBeTruthy();
@@ -305,10 +308,10 @@ describe('file storage page', () => {
       await screen.findByRole('button', { name: 'Check all disks' }),
     );
     await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(2));
-    const local = screen.getByRole('link', { name: 'local' }).closest('li')!;
+    const local = screen.getByRole('link', { name: 'local' }).closest('tr')!;
     const archive = screen
       .getByRole('link', { name: 'archive' })
-      .closest('li')!;
+      .closest('tr')!;
     expect(await within(local).findByRole('alert')).toHaveTextContent(
       'The check could not be run.',
     );
@@ -325,18 +328,17 @@ describe('file storage page', () => {
     });
     await renderPage('/', api.fetch);
     const row = (await screen.findByRole('link', { name: 'archive' })).closest(
-      'li',
+      'tr',
     )!;
-    const button = within(row).getByRole('button', { name: 'Check archive' });
-    fireEvent.click(button);
+    await rowAction('archive', 'Check storage');
+    expect(await within(row).findByText('Checking…')).toBeTruthy();
     await held.release();
     const region = listStatus();
     await waitFor(() =>
       expect(region.textContent).toBe('archive: Read and write OK'),
     );
     const seen = watchStatus(region);
-    await waitFor(() => expect(button).not.toBeDisabled());
-    fireEvent.click(button);
+    await rowAction('archive', 'Check storage');
     // While the second check runs, the previous result is gone.
     await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(region.textContent).toBe(''));
@@ -366,7 +368,9 @@ describe('file storage page', () => {
     const region = listStatus();
     await waitFor(() => expect(region.textContent).toBe(summary));
     const seen = watchStatus(region);
-    await waitFor(() => expect(button).not.toBeDisabled());
+    await waitFor(() =>
+      expect(button).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     fireEvent.click(button);
     await waitFor(() => expect(held.waiting).toHaveLength(2));
     expect(region.textContent).toBe('');
@@ -389,7 +393,7 @@ describe('file storage page', () => {
     });
     await renderPage('/', api.fetch);
     const row = (await screen.findByRole('link', { name: 'local' })).closest(
-      'li',
+      'tr',
     )!;
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(refresh).toBeDefined());
@@ -400,7 +404,7 @@ describe('file storage page', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(reads).toBe(2);
-    fireEvent.click(within(row).getByRole('button', { name: 'Check local' }));
+    await rowAction('local', 'Check storage');
     expect(await within(row).findByText('Read and write OK')).toBeTruthy();
     await act(async () => refresh!(json({ data: storageView() })));
     await waitFor(() =>
@@ -422,7 +426,38 @@ describe('file storage page', () => {
     expect(
       screen.queryByRole('button', { name: 'Check all disks' }),
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Check local' })).toBeNull();
+    // The row menu still leads to the disk's details.
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for local' }));
+    expect(
+      (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+    ).toEqual(['View configuration and diagnostics']);
+    fireEvent.click(screen.getByRole('menuitem'));
+    await screen.findByRole('heading', { level: 1, name: /local/ });
+    expect(screen.queryByRole('button', { name: 'Check disk' })).toBeNull();
+  });
+
+  it('offers "Check all disks" in the page header only on the disks tab', async () => {
+    const api = server({ storage: () => json({ data: storageView() }) });
+    await renderPage('/?tab=usages', api.fetch);
+    const refresh = await screen.findByRole('button', { name: 'Refresh' });
+    expect(
+      screen.queryByRole('button', { name: 'Check all disks' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Storage/ }));
+    const all = await screen.findByRole('button', { name: 'Check all disks' });
+    expect(all.closest('header')).not.toBeNull();
+    expect(all.nextElementSibling).toBe(refresh);
+  });
+
+  it('explains changing the default only when there is another disk to choose', async () => {
+    const note = 'Changing the default disk only affects new uploads.';
+    let view = storageView();
+    const api = server({ storage: () => json({ data: view }) });
+    await renderPage('/', api.fetch);
+    expect(await screen.findByText(note)).toBeTruthy();
+    view = storageView({ disks: [disk('local', { isDefault: true })] });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
   });
 
   it('explains how to add a disk when none is configured', async () => {
@@ -482,9 +517,7 @@ describe('file storage page', () => {
     // Download links read their own source, not the visibility's.
     const urls = screen.getByText('Download links').closest('div')!;
     expect(within(urls).getByText('Configuration')).toBeTruthy();
-    expect(
-      screen.getAllByText(/domain files\.example\.com/).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByText('files.example.com')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Back to file storage' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'File storage' }),
@@ -529,7 +562,12 @@ describe('file storage page', () => {
     try {
       const api = server({ storage: () => json({ data: storageView() }) });
       await renderPage('/?disk=archive', api.fetch);
-      fireEvent.click(await screen.findByText('How to change'));
+      const toggle = await screen.findByRole('button', {
+        name: 'How to change',
+      });
+      expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       expect(await screen.findByText('Copied')).toBeTruthy();
       expect(writeText).toHaveBeenCalledWith(
@@ -580,11 +618,12 @@ describe('disk check panel', () => {
       plugins: [file()],
       namespace: NAMESPACE,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check disk' }));
     await waitFor(() => expect(check).toHaveBeenCalledWith('local'));
     page.rerender(<Detail name='archive' />);
-    const button = screen.getByRole('button', { name: 'Check' });
-    expect(button).not.toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Check disk' });
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText('Checking…')).toBeNull();
     await act(async () => fail(new Error('timeout')));
     expect(screen.queryByText('The check could not be run.')).toBeNull();
   });
@@ -607,15 +646,21 @@ describe('disk check panel', () => {
       plugins: [file()],
       namespace: NAMESPACE,
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check disk' }));
     await announced('local: Check failed');
+    // The way to start a check is the header's button alone.
+    expect(screen.getAllByRole('button', { name: /check/i })).toHaveLength(1);
   });
 });
 
 describe('page kit', () => {
   it('still renders a page copied before the optional props existed', async () => {
     // The page an application ejected earlier: it passes none of the newer props.
-    function EjectedPage(): ReactElement {
+    function EjectedPage({
+      passCheck = false,
+    }: {
+      passCheck?: boolean;
+    }): ReactElement {
       const { t, i18n } = useTranslation(NAMESPACE);
       const storage = useFileStorage();
       const { disk: name, tab, selectTab } = useFileStorageNavigation(t);
@@ -638,13 +683,14 @@ describe('page kit', () => {
           selectTab={selectTab}
           t={t}
           locale={locale}
+          {...(passCheck ? { check: storage.check } : {})}
         />
       ) : (
         <FileStorageStatus storage={storage} t={t} />
       );
     }
     const api = server({ storage: () => json({ data: storageView() }) });
-    await renderWithApp(<EjectedPage />, {
+    const page = await renderWithApp(<EjectedPage />, {
       plugins: [file()],
       namespace: NAMESPACE,
       fetch: api.fetch,
@@ -654,6 +700,12 @@ describe('page kit', () => {
     expect(
       screen.queryByRole('button', { name: 'Check all disks' }),
     ).toBeNull();
+    // One that passes only `check` keeps the action it had above the list.
+    page.rerender(<EjectedPage passCheck />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check all disks' }),
+    );
+    await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(2));
   });
 
   it('offers a retry when the first read fails', async () => {

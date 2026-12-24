@@ -20,6 +20,7 @@ const zhCN: ApprovalFlowsResource = {
     pending: '待首次启用',
     unpublished: 'V{{no}} 未发布',
   },
+  fileUsage: '审批附件',
   nav: {
     center: '审批',
     groupApprovals: '审批',

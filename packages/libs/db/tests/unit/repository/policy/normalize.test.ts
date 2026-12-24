@@ -220,3 +220,32 @@ describe('normalizeRepositoryPolicy', () => {
     expect(withThrough({ fields: ['role'] })()).toBeDefined();
   });
 });
+
+it('inherits the root write permissions through nested creates', () => {
+  const relations = {
+    tasks: {
+      create: { fields: ['title'], relations: { tags: { delete: {} } } },
+    },
+  };
+  const policy = {
+    read: { scope: true },
+    create: { scope: true },
+    update: { scope: true, relations },
+    delete: { scope: true },
+  } as const;
+  const { update } = normalizeRepositoryPolicy(policy);
+  if (typeof update === 'boolean')
+    throw new Error('Expected write permissions');
+  const nested = update.relations.tasks.create!;
+  expect(nested).toMatchObject({
+    fields: ['title'],
+    relations: { tags: { delete: {} } },
+  });
+  expect(Object.isFrozen(nested.relations)).toBe(true);
+  expect(() =>
+    normalizeRepositoryPolicy({
+      ...policy,
+      create: { scope: true, relations },
+    }),
+  ).toThrowError('Unsupported Policy option: delete.');
+});

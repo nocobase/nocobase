@@ -50,8 +50,18 @@ describe('the businesses on the authorization plugin', () => {
       expect(settings.actions.manage.title).toMatchObject({
         key: 'access.mcpSettings.manage',
       });
+      const cliSettings = authz.resources.get('agents.cliAccess')!;
+      expect(cliSettings.usedOn).toEqual(['settings.cli']);
+      expect(Object.keys(cliSettings.actions)).toEqual(['read', 'manage']);
+      expect(cliSettings.actions.read.title).toMatchObject({
+        key: 'access.cliSettings.read',
+      });
+      expect(cliSettings.actions.manage.title).toMatchObject({
+        key: 'access.cliSettings.manage',
+      });
       for (const [item, risk] of [
         ['mcp', 'high'],
+        ['cliAccess', 'high'],
         ['agents', 'sensitive'],
         ['prices', 'sensitive'],
         ['runners', 'sensitive'],

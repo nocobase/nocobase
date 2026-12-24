@@ -243,6 +243,14 @@ label:has(> .sr-only:focus-visible),
   font-weight: 600;
   line-height: 1.4;
 }
+/* A drawer composes the same dialog title, but reads like a sheet: a side panel's title is smaller than a centered
+   dialog's. */
+[data-slot='route-overlay-content'][data-presentation='drawer']
+  > [data-slot='route-overlay-header']
+  [data-slot='dialog-title'] {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
 :is([data-slot='dialog-description'], [data-slot='alert-dialog-description']) {
   line-height: 1.65;
 }

@@ -30,6 +30,20 @@ describe('approval business actions', () => {
         'approvalFlows.documents/manage',
       ],
     });
+    for (const id of [
+      'approvalFlowsEnableVersion',
+      'approvalFlowsPatchSettings',
+    ]) {
+      expect(communityRouteMetadata(id)).toEqual({
+        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
+        'x-cli': {
+          hidden: true,
+          identities: ['person'],
+          action: 'approvalFlows.flows/manage',
+          requiresAll: ['approvalFlows.flows/view'],
+        },
+      });
+    }
     expect(communityRouteMetadata('approvalFlowsApproveTask')['x-cli']).toEqual(
       { hidden: true, identities: ['person'] },
     );

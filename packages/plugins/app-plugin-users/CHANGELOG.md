@@ -1,5 +1,42 @@
 # @nocobase/app-plugin-users
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- e075c27: Choose the leaders or members of the applicant's own department, or of one any number of levels above it, with a choice of what happens when nobody leads it. The people picker groups its menu, asks whom to preview for and shows how the people were found; flows spell out whom each step names, and an approval's activity shows how its people were found.
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- f04a12b: Stop sending invitations and email notifications to placeholder addresses ending in `.invalid`, which accounts created by an authenticator without an email address carry.
+- f7210cd: Show pages sooner by downloading editors, the mail composer and the chat runtime only when they are used, and only the visitor's own language. `I18nRuntime` takes `fallbackLoading: 'onDemand'` for browsers, and `ChatApi.transport()` is no longer part of the agents client.
+- 41becc5: Translate Agents, runtimes, model services, skills, usage, MCP access and the chat in full into all twelve languages, and rewrite the Japanese, Korean and Russian wording, which was partly literal or wrong. Known refusals, such as an agent that already exists or a model that is no longer available, are explained in the interface language instead of the server's English. The translation guide adds the terms for a coding tool, reasoning effort and quota. Filters, search hints and the usage selectors are as wide as their text needs, and the hint in Add agent says that the model service will be saved, not that it already was. When a model service cannot be reached or a model does not answer, the reason, such as a refused key, a timeout or a reply that could not be read, is given in the interface language too, and a refusal that has no translation yet shows a general message instead of English. Importing a skill tells an archive that unpacks to more than the size limit, or is itself over the upload limit, from one that cannot be read, and a damaged archive is refused instead of answering an internal error. The switch of a model service says enabled and disabled as the rest of the page does, and a column of per-tool limits has room for “no limit” in every language. The French hint of an empty required field in user and role forms now reads like the other hints.
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [0059b6b]
+- Updated dependencies [5c95324]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f04a12b]
+- Updated dependencies [4238cb0]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.4
+  - @nocobase/app-plugin-notification@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+
 ## 3.0.0-beta.3
 
 ### Minor Changes

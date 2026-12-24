@@ -7,7 +7,7 @@ function: Plugins settings page
   {
     "key": "plugins-page.browse",
     "title": "An administrator reviews which plugins the application uses",
-    "expected": "System settings › Plugins lists enabled and not-enabled plugins with their versions and states, plugins needing attention first with the reason in plain words; a preinstalled development dependency shows as \"Not enabled · Preinstalled\" and a commercial plugin shows the edition it needs; in a newly created Default application, Verification and Organization are not listed because neither is preinstalled. Page access controls the menu. Reading the list requires the separate Plugins read permission, which also works for a scoped API key.",
+    "expected": "System settings › Plugins shows one list without group headings, enabled plugins before not-enabled ones, with their versions and states; within each, plugins needing attention come first with the reason in plain words; a preinstalled development dependency shows as \"Not enabled · Preinstalled\" and a commercial plugin shows the edition it needs; in a newly created Default application, Verification and Organization are not listed because neither is preinstalled. Page access controls the menu. Reading the list requires the separate Plugins read permission, which also works for a scoped API key.",
     "permission": true
   },
   {

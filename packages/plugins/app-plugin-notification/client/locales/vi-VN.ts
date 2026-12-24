@@ -70,7 +70,7 @@ const viVN: LocaleResource<typeof enUS> = {
     insertVariable: 'Chèn biến',
     keepEditing: 'Tiếp tục chỉnh sửa',
     kind: 'Mẫu thông báo',
-    noChannel: 'Chưa có kênh',
+    noChannel: 'Chưa có kênh. Hãy thêm hoặc bật một kênh trong thẻ Kênh.',
     notEditable:
       'Nội dung mẫu này đến từ mã của plugin và không thể sửa tại đây.',
     reload: 'Tải lại',

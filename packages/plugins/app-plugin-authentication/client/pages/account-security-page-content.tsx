@@ -139,6 +139,15 @@ export function ProfilePanel({
   );
 }
 
+/** The red mark after a required field's label; the field itself carries `required`. */
+function RequiredMark(): ReactElement {
+  return (
+    <span aria-hidden='true' className='text-destructive'>
+      *
+    </span>
+  );
+}
+
 function DisplayNameDialog({
   client,
   name,
@@ -197,7 +206,10 @@ function DisplayNameDialog({
             <DialogTitle>{t('account.profile.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={nameId}>{t('account.profile.name')}</Label>
+            <Label htmlFor={nameId}>
+              {t('account.profile.name')}
+              <RequiredMark />
+            </Label>
             <Input
               id={nameId}
               autoComplete='name'
@@ -389,7 +401,10 @@ function ChangePasswordDialog({
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={currentId}>{t('account.password.current')}</Label>
+            <Label htmlFor={currentId}>
+              {t('account.password.current')}
+              <RequiredMark />
+            </Label>
             <Input
               id={currentId}
               type='password'
@@ -400,7 +415,10 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={nextId}>{t('account.password.new')}</Label>
+            <Label htmlFor={nextId}>
+              {t('account.password.new')}
+              <RequiredMark />
+            </Label>
             <Input
               id={nextId}
               type='password'
@@ -411,7 +429,10 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={confirmId}>{t('account.password.confirm')}</Label>
+            <Label htmlFor={confirmId}>
+              {t('account.password.confirm')}
+              <RequiredMark />
+            </Label>
             <Input
               id={confirmId}
               type='password'

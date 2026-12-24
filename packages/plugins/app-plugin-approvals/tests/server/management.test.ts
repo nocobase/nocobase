@@ -1,5 +1,7 @@
 // Community approval management in a running application: read-only flow listing/detail,
 // version listing, copy, activate, rollback, enable switch, initiators, and deliveries.
+import { cliToken, type CliManifest } from '@nocobase/app-server/router';
+import { BUSINESS_KEYS } from '../../shared/access.js';
 import { randomUUID } from 'node:crypto';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -674,7 +676,7 @@ test('an agent works with approvals by the actions it was given and its person h
       if (!userId) return undefined;
       const given = headers.get('x-test-agent-actions');
       return {
-        type: 'run',
+        type: headers.get('x-test-agent-type') ?? 'run',
         id: 'run-1',
         userId,
         scheme: 'runToken',
@@ -696,12 +698,14 @@ test('an agent works with approvals by the actions it was given and its person h
     path: string,
     method = 'GET',
     body?: unknown,
+    type = 'run',
   ) =>
     testApp.request(path, {
       ...request(body, { method }),
       headers: {
         ...request(body).headers,
         'x-test-agent-for': userId,
+        'x-test-agent-type': type,
         ...(given ? { 'x-test-agent-actions': given.join(',') } : {}),
       },
     });
@@ -758,18 +762,62 @@ test('an agent works with approvals by the actions it was given and its person h
         )
       ).status,
     ).toBe(204);
-    expect(
-      await data(
-        await agent(
-          publisher.id,
-          [view, manage],
-          '/approvalFlows/travel/versions/1/enable',
-          'POST',
-          { revision: 0 },
-        ),
-      ),
-    ).toMatchObject({ no: 1, current: true });
+    for (const [method, path] of [
+      ['POST', '/approvalFlows/travel/versions/1/enable'],
+      ['PATCH', '/approvalFlows/travel/settings'],
+    ] as const) {
+      for (const type of ['run', 'online-agent'])
+        await failure(
+          await agent(publisher.id, [view, manage], path, method, {}, type),
+          403,
+          'CREDENTIAL_NOT_ACCEPTED',
+        );
+      const removeCheck = app.container
+        .resolve(authenticationToken)
+        .addScopedCredentialCheck(() => true);
+      try {
+        await failure(
+          await publisher.session.fetch(path, request({}, { method })),
+          403,
+          'SCOPED_KEY_FORBIDDEN',
+        );
+      } finally {
+        removeCheck();
+      }
+    }
   } finally {
     release();
+  }
+});
+
+test('the remote manifest omits publishing commands even with every approval action', async ({
+  app,
+  testApp,
+}) => {
+  const cli = app.container.resolve(cliToken);
+  const releaseScheme = cli.addIdentityScheme('runToken', 'run');
+  const releaseCaller = cli.addCaller((c) => ({
+    kind: c.req.header('x-test-run') ? 'run' : 'person',
+    userId: '1',
+    displayName: 'Publisher',
+    actions: new Set(BUSINESS_KEYS.map(({ key }) => key)),
+  }));
+  try {
+    for (const run of [false, true]) {
+      const manifest = await data<CliManifest>(
+        await testApp.request('/cli/manifest', {
+          headers: run ? { 'x-test-run': '1' } : {},
+        }),
+      );
+      const ids = manifest.commands
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith('approvals:'));
+      expect(ids).toHaveLength(13);
+      expect(ids).not.toContain('approvals:versions:enable');
+      expect(ids).not.toContain('approvals:settings:update');
+    }
+  } finally {
+    releaseCaller();
+    releaseScheme();
   }
 });

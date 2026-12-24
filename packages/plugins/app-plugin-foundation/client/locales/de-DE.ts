@@ -48,10 +48,6 @@ const deDE: LocaleResource<typeof enUS> = {
     status: 'Status',
     actions: 'Aktionen',
   },
-  groups: {
-    enabled: 'Aktiviert {{count}}',
-    disabled: 'Nicht aktiviert {{count}}',
-  },
   status: {
     enabled: 'Aktiviert',
     skillsOnly: 'Aktiviert · Nur Skills',

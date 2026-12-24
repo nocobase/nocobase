@@ -637,11 +637,8 @@ export interface MailAuthorizationCallbackInput {
   readonly code: string;
 }
 
-export interface MailListMessagesInput {
-  /** Include the total matching message count for numbered pagination. */
-  readonly withTotal?: boolean;
-  /** Zero-based row offset for direct page selection; mutually exclusive with cursor. */
-  readonly offset?: number;
+/** Which messages a mail list shows or counts. */
+export interface MailMessageFilter {
   readonly accountIds?: readonly string[];
   readonly folderIds?: readonly string[];
   readonly labelIds?: readonly string[];
@@ -651,6 +648,13 @@ export interface MailListMessagesInput {
   readonly participant?: string;
   readonly unread?: boolean;
   readonly starred?: boolean;
+}
+
+export interface MailListMessagesInput extends MailMessageFilter {
+  /** Include the total matching message count for numbered pagination. */
+  readonly withTotal?: boolean;
+  /** Zero-based row offset for direct page selection; mutually exclusive with cursor. */
+  readonly offset?: number;
   readonly cursor?: string;
   readonly limit?: number;
 }

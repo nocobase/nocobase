@@ -39,6 +39,7 @@ import {
 } from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
+import { isMapping, valueAt } from './config-value.ts';
 import { inspectConfigStore } from './config-store.ts';
 import {
   ConfigInitError,
@@ -351,23 +352,7 @@ function snapshot(
   };
 }
 
-export function isMapping(value: unknown): value is ConfigMap {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    (Object.getPrototypeOf(value) === Object.prototype ||
-      Object.getPrototypeOf(value) === null)
-  );
-}
-
-export function valueAt(root: ConfigMap, key: string): ConfigValue {
-  let value: ConfigValue = root;
-  for (const part of key.split('.')) {
-    if (!isMapping(value) || !Object.hasOwn(value, part)) return undefined;
-    value = value[part];
-  }
-  return value;
-}
+export { isMapping, valueAt };
 
 const SENSITIVE =
   /(secret|password|passwd|pass|token|apikey|api_key|credential)$/iu;

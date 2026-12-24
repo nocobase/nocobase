@@ -416,6 +416,31 @@ describe('engine', () => {
         })
       ).data,
     ).toMatchObject([{ id: documentId, status: 'draft' }]);
+    // Other data in the extension column does not make a draft a plugin's.
+    const documents = h.testDatabase.connection.repository(
+      COLLECTIONS.documents,
+    );
+    const { ext, pluginSource } = (await documents.findOne({
+      filter: { id: documentId },
+    }))!;
+    await documents.updateMany({
+      filter: { id: documentId },
+      values: { ext: { trustedPeople: ['owner'] }, pluginSource: null },
+    });
+    expect(await h.views.counts(applicant)).toMatchObject({ toRevise: 0 });
+    expect((await h.views.taskGroups(applicant)).pending).toHaveLength(0);
+    expect(
+      (
+        await h.views.documents(applicant, {
+          ...query,
+          includePluginDrafts: true,
+        })
+      ).data,
+    ).toHaveLength(0);
+    await documents.updateMany({
+      filter: { id: documentId },
+      values: { ext, pluginSource },
+    });
     await expect(
       kernel.deleteDraft({ documentId, source: 'other' }),
     ).rejects.toMatchObject({ code: 'NOT_PARTICIPANT' });
@@ -593,6 +618,54 @@ describe('engine', () => {
     expect(JSON.parse((await h.runs(documentId))[0].initialData)).toEqual(
       await data(documentId),
     );
+  });
+  it('leaves the document untouched when an approver changes nothing beside a person the plugin supplied', async () => {
+    const pkg = flowPackage({ nodes: [approve('fin'), approve('gm')] });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    model.fields.push({ name: 'owner', type: 'belongsTo', target: 'users' });
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.owner = { start: 'read', fin: 'edit', gm: 'edit' };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const { documentId } = await h.engine.kernel.startDocument({
+      key: 'purchase',
+      source: 'example',
+      applicantId: USERS.lin,
+      submit: true,
+      trustedValues: true,
+      values: {
+        title: 'Order',
+        total: 1,
+        supplier: 'Acme',
+        owner: { id: 'former', nickname: 'Former employee' },
+      },
+      requestId: requestId(),
+    });
+    const documents = h.testDatabase.connection.repository(
+      COLLECTIONS.documents,
+    );
+    const updatedAt = new Date('2026-01-01T00:00:00Z');
+    await documents.updateMany({
+      filter: { id: documentId },
+      values: { updatedAt },
+    });
+    const before = await documents.findOne({ filter: { id: documentId } });
+    expect(before).toMatchObject({ ext: { trustedPeople: ['owner'] } });
+    await h.act(documentId, USERS.mgr, 'approve');
+    expect(await documents.findOne({ filter: { id: documentId } })).toEqual(
+      before,
+    );
+    // Clearing the person ends the trust.
+    await h.act(documentId, USERS.mgr, 'approve', {
+      values: { owner: null },
+    });
+    expect(
+      await documents.findOne({ filter: { id: documentId } }),
+    ).toMatchObject({
+      ext: { pluginStart: { source: 'example' }, trustedPeople: [] },
+    });
   });
   it('guards flow deletion and copies trusted attachments and relation snapshots into a new document', async () => {
     const pkg = flowPackage({ nodes: [approve('fin')] });

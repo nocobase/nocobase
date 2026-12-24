@@ -268,7 +268,7 @@ function FilterButtons<Value extends string>({
   );
 }
 
-/** The filtered plugin groups and each plugin's command action. */
+/** The filtered plugins in one list, enabled ones first, and each plugin's command action. */
 export function PluginList({
   t,
   groups,
@@ -277,16 +277,18 @@ export function PluginList({
   empty,
 }: Pick<PluginCatalogState, 'groups' | 'rows' | 'setOpen'> & {
   t: Translate;
-  /** Shown instead of the groups when no plugin matches, such as a way to clear the filters. */
+  /** Shown instead of the list when no plugin matches, such as a way to clear the filters. */
   empty?: ReactNode;
 }): ReactElement {
   return (
     <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+      {/* Marked as a table heading so that the application's table style applies to this grid too. */}
       <div
         aria-hidden='true'
+        data-slot='table-head'
         className={cn(
           GRID,
-          'hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground lg:grid',
+          'hidden h-12 border-b px-3 font-semibold text-foreground lg:grid',
         )}
       >
         <span>{t('columns.plugin')}</span>
@@ -294,34 +296,26 @@ export function PluginList({
         <span>{t('columns.status')}</span>
         <span className='sr-only'>{t('columns.actions')}</span>
       </div>
-      {groups.length === 0
-        ? (empty ?? (
-            <p className='px-4 py-6 text-muted-foreground'>{t('page.empty')}</p>
-          ))
-        : groups.map((group) => (
-            <section
-              key={group.key}
-              aria-label={t(`groups.${group.key}`, {
-                count: group.rows.length,
-              })}
-            >
-              <h2 className='border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground'>
-                {t(`groups.${group.key}`, { count: group.rows.length })}
-              </h2>
-              <ul className='divide-y'>
-                {group.rows.map((row) => (
-                  <PluginListItem
-                    key={row.plugin.packageName}
-                    row={row}
-                    rows={rows}
-                    onOpen={(kind) =>
-                      setOpen({ kind, packageName: row.plugin.packageName })
-                    }
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+      {groups.length === 0 ? (
+        (empty ?? (
+          <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
+        ))
+      ) : (
+        <ul className='divide-y'>
+          {groups
+            .flatMap((group) => group.rows)
+            .map((row) => (
+              <PluginListItem
+                key={row.plugin.packageName}
+                row={row}
+                rows={rows}
+                onOpen={(kind) =>
+                  setOpen({ kind, packageName: row.plugin.packageName })
+                }
+              />
+            ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -398,7 +392,7 @@ function PluginListItem({
   const missing = row.enabled || unknown ? [] : row.plugin.missingRequires;
   const { edition, pluginPolicy, source, version } = row.plugin;
   return (
-    <li className={cn(GRID, 'px-4 py-3')} data-package={row.plugin.packageName}>
+    <li className={cn(GRID, 'px-3 py-3')} data-package={row.plugin.packageName}>
       <div className='min-w-0'>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           <div className='font-medium break-words'>{row.title}</div>

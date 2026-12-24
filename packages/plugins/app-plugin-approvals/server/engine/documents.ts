@@ -233,7 +233,9 @@ export class Documents {
           );
           const { record: created } = await documents.createOne({
             values: {
-              ...(pluginStart ? { ext: { pluginStart } } : {}),
+              ...(pluginStart
+                ? { ext: { pluginStart }, pluginSource: pluginStart.source }
+                : {}),
               ...newDocument({
                 approvalKey: input.key,
                 data: '{}',

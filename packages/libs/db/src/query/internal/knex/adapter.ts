@@ -370,54 +370,14 @@ class KnexSelectQuery<
   }
 
   async execute<T = TResult>(): Promise<T[]> {
-    const lookup = memoizedCollectionLookup(this.lookup);
-    const numericLookup = hasNativeNumericResults(this.getClient())
-      ? undefined
-      : lookup;
-    const selections = await prepareDecimalSelections(
-      this.state.selections,
-      [this.tableName, ...this.state.joins.map((join) => join.table)],
-      numericLookup,
-    );
-    const numericCollections = lookup
-      ? await collectNumericCollections(this.state, this.tableName, lookup)
-      : undefined;
-    const { query, resultMap } = this.buildSelectQuery(
-      selections,
-      numericCollections,
-    );
-    const decode = await prepareAggregateDecoder(
-      selections,
-      [this.tableName, ...this.state.joins.map((join) => join.table)],
-      numericLookup,
-    );
+    const { query, resultMap, decode } = await this.prepareSelect();
     const rows = await query;
     const mapRow = prepareResultRowMapper(resultMap, this.naming);
     return normalizeRows(rows).map((row) => decode(mapRow(row))) as T[];
   }
 
   async executeTakeFirst<T = TResult>(): Promise<T | undefined> {
-    const lookup = memoizedCollectionLookup(this.lookup);
-    const numericLookup = hasNativeNumericResults(this.getClient())
-      ? undefined
-      : lookup;
-    const selections = await prepareDecimalSelections(
-      this.state.selections,
-      [this.tableName, ...this.state.joins.map((join) => join.table)],
-      numericLookup,
-    );
-    const numericCollections = lookup
-      ? await collectNumericCollections(this.state, this.tableName, lookup)
-      : undefined;
-    const { query, resultMap } = this.buildSelectQuery(
-      selections,
-      numericCollections,
-    );
-    const decode = await prepareAggregateDecoder(
-      selections,
-      [this.tableName, ...this.state.joins.map((join) => join.table)],
-      numericLookup,
-    );
+    const { query, resultMap, decode } = await this.prepareSelect();
     const row = await query.first();
     return row === undefined
       ? undefined
@@ -499,23 +459,34 @@ class KnexSelectQuery<
       this.getClient,
       this.naming,
       this.tableName,
-      {
-        selections: patch.selections ?? this.state.selections,
-        distinct: patch.distinct ?? this.state.distinct,
-        joins: patch.joins ?? this.state.joins,
-        where: patch.where ?? this.state.where,
-        groupBy: patch.groupBy ?? this.state.groupBy,
-        having: patch.having ?? this.state.having,
-        orderBy: patch.orderBy ?? this.state.orderBy,
-        limit: Object.prototype.hasOwnProperty.call(patch, 'limit')
-          ? patch.limit
-          : this.state.limit,
-        offset: Object.prototype.hasOwnProperty.call(patch, 'offset')
-          ? patch.offset
-          : this.state.offset,
-      },
+      patchSelectState(this.state, patch),
       this.lookup,
     );
+  }
+
+  private async prepareSelect() {
+    const lookup = memoizedCollectionLookup(this.lookup);
+    const numericLookup = hasNativeNumericResults(this.getClient())
+      ? undefined
+      : lookup;
+    const selections = await prepareDecimalSelections(
+      this.state.selections,
+      [this.tableName, ...this.state.joins.map((join) => join.table)],
+      numericLookup,
+    );
+    const numericCollections = lookup
+      ? await collectNumericCollections(this.state, this.tableName, lookup)
+      : undefined;
+    const { query, resultMap } = this.buildSelectQuery(
+      selections,
+      numericCollections,
+    );
+    const decode = await prepareAggregateDecoder(
+      selections,
+      [this.tableName, ...this.state.joins.map((join) => join.table)],
+      numericLookup,
+    );
+    return { query, resultMap, decode };
   }
 
   private buildSelectQuery(
@@ -576,48 +547,13 @@ class KnexSelectQuery<
       });
     }
     for (const item of this.state.orderBy) {
-      const aggregate = this.state.selections.find(
-        (entry) =>
-          entry.type === 'selection' &&
-          typeof entry.selection !== 'string' &&
-          'alias' in entry.selection &&
-          entry.selection.alias === item.column,
-      );
-      let ordering: string | Knex.Raw = mapReference(
-        item.column,
-        this.naming,
+      let ordering = resolveOrdering(this.state.selections, item.column, {
+        client,
+        naming: this.naming,
+        getClient: this.getClient,
+        clause: 'having',
         tableScope,
-      );
-      if (
-        aggregate?.type === 'selection' &&
-        typeof aggregate.selection !== 'string'
-      ) {
-        const node = getExpressionNode(aggregate.selection);
-        if (
-          node.type === 'aliasedExpression' &&
-          node.expression.type === 'aggregate'
-        ) {
-          ordering = aggregateNodeToRaw(
-            {
-              client,
-              naming: this.naming,
-              getClient: this.getClient,
-              clause: 'having',
-              tableScope,
-            },
-            node.expression,
-          );
-          const wrapAggregateOrdering =
-            getDatabaseDriverRuntime(client)?.query?.wrapAggregateOrdering;
-          if (wrapAggregateOrdering && typeof ordering !== 'string') {
-            ordering = wrapAggregateOrdering({
-              client,
-              ordering,
-              functionName: node.expression.fn,
-            });
-          }
-        }
-      }
+      });
       const decimalSelection = selections.find(
         (entry) =>
           entry.type === 'selection' &&
@@ -1190,14 +1126,14 @@ class KnexSubqueryBuilder<
     if (first?.type !== 'selection') return undefined;
     if (typeof first.selection === 'string') {
       const reference = parseAliasedIdentifier(first.selection).identifier;
-      return numericSource(reference, scope) ?? scalarSource(reference, scope);
+      return scalarSource(reference, scope);
     }
     if (typeof first.selection === 'string') return undefined;
     let node = getExpressionNode(first.selection);
     if (node.type === 'aliasedExpression') node = node.expression;
     if (node.type === 'subquery') return node.query.resultSource(scope);
     return node.type === 'aggregate' && node.operand?.type === 'ref'
-      ? numericSource(node.operand.reference, scope)
+      ? scalarSource(node.operand.reference, scope)
       : undefined;
   }
 
@@ -1259,48 +1195,13 @@ class KnexSubqueryBuilder<
       tableScope,
     });
     for (const item of this.state.orderBy) {
-      const aggregate = this.state.selections.find(
-        (entry) =>
-          entry.type === 'selection' &&
-          typeof entry.selection !== 'string' &&
-          'alias' in entry.selection &&
-          entry.selection.alias === item.column,
-      );
-      let ordering: string | Knex.Raw = mapReference(
-        item.column,
-        this.naming,
+      const ordering = resolveOrdering(this.state.selections, item.column, {
+        client,
+        naming: this.naming,
+        getClient: this.getClient,
+        clause: 'having',
         tableScope,
-      );
-      if (
-        aggregate?.type === 'selection' &&
-        typeof aggregate.selection !== 'string'
-      ) {
-        const node = getExpressionNode(aggregate.selection);
-        if (
-          node.type === 'aliasedExpression' &&
-          node.expression.type === 'aggregate'
-        ) {
-          ordering = aggregateNodeToRaw(
-            {
-              client,
-              naming: this.naming,
-              getClient: this.getClient,
-              clause: 'having',
-              tableScope,
-            },
-            node.expression,
-          );
-          const wrapAggregateOrdering =
-            getDatabaseDriverRuntime(client)?.query?.wrapAggregateOrdering;
-          if (wrapAggregateOrdering && typeof ordering !== 'string') {
-            ordering = wrapAggregateOrdering({
-              client,
-              ordering,
-              functionName: node.expression.fn,
-            });
-          }
-        }
-      }
+      });
       query.orderBy(ordering, item.direction);
     }
     if (this.state.limit !== undefined) {
@@ -1317,27 +1218,63 @@ class KnexSubqueryBuilder<
       this.getClient,
       this.naming,
       this.tableName,
-      {
-        selections: patch.selections ?? this.state.selections,
-        distinct: patch.distinct ?? this.state.distinct,
-        joins: patch.joins ?? this.state.joins,
-        where: patch.where ?? this.state.where,
-        groupBy: patch.groupBy ?? this.state.groupBy,
-        having: patch.having ?? this.state.having,
-        orderBy: patch.orderBy ?? this.state.orderBy,
-        limit: Object.prototype.hasOwnProperty.call(patch, 'limit')
-          ? patch.limit
-          : this.state.limit,
-        offset: Object.prototype.hasOwnProperty.call(patch, 'offset')
-          ? patch.offset
-          : this.state.offset,
-      },
+      patchSelectState(this.state, patch),
     );
   }
 
   private createExpressionBuilder(): ExpressionBuilder {
     return createExpressionBuilder(this.getClient, this.naming);
   }
+}
+
+function patchSelectState(
+  state: SelectState,
+  patch: Partial<SelectState>,
+): SelectState {
+  return {
+    selections: patch.selections ?? state.selections,
+    distinct: patch.distinct ?? state.distinct,
+    joins: patch.joins ?? state.joins,
+    where: patch.where ?? state.where,
+    groupBy: patch.groupBy ?? state.groupBy,
+    having: patch.having ?? state.having,
+    orderBy: patch.orderBy ?? state.orderBy,
+    limit: Object.prototype.hasOwnProperty.call(patch, 'limit')
+      ? patch.limit
+      : state.limit,
+    offset: Object.prototype.hasOwnProperty.call(patch, 'offset')
+      ? patch.offset
+      : state.offset,
+  };
+}
+
+function resolveOrdering(
+  selections: readonly SelectItem[],
+  column: string,
+  context: ExpressionCompileContext,
+): string | Knex.Raw {
+  const aggregate = selections.find(
+    (entry) =>
+      entry.type === 'selection' &&
+      typeof entry.selection !== 'string' &&
+      'alias' in entry.selection &&
+      entry.selection.alias === column,
+  );
+  const reference = mapReference(column, context.naming, context.tableScope);
+  if (
+    aggregate?.type !== 'selection' ||
+    typeof aggregate.selection === 'string'
+  )
+    return reference;
+  const node = getExpressionNode(aggregate.selection);
+  if (node.type !== 'aliasedExpression' || node.expression.type !== 'aggregate')
+    return reference;
+  const ordering = aggregateNodeToRaw(context, node.expression);
+  const { client } = context;
+  const wrap = getDatabaseDriverRuntime(client)?.query?.wrapAggregateOrdering;
+  return wrap && typeof ordering !== 'string'
+    ? wrap({ client, ordering, functionName: node.expression.fn })
+    : ordering;
 }
 
 class KnexJoinBuilder implements JoinBuilder {
@@ -2786,7 +2723,7 @@ function aggregateNodeToRaw(
       : '*';
   const source =
     operand?.type === 'ref'
-      ? numericSource(operand.reference, context.tableScope)
+      ? scalarSource(operand.reference, context.tableScope)
       : undefined;
   const native = aggregateSql(
     context.client,
@@ -3155,10 +3092,7 @@ function addScalarDecoder(
 ): void {
   const field =
     source ??
-    (reference
-      ? (numericSource(reference, context.tableScope) ??
-        scalarSource(reference, context.tableScope))
-      : undefined);
+    (reference ? scalarSource(reference, context.tableScope) : undefined);
   const decoder = getDatabaseDriverRuntime(context.client)?.query
     ?.decodeScalarResult;
   if (!field) return;
@@ -3685,27 +3619,6 @@ async function collectNumericCollections(
   ])
     await visit(expression);
   return collections;
-}
-
-function numericSource(
-  reference: string,
-  scope: TableScope,
-): FieldDefinition | undefined {
-  const parts = reference.split('.');
-  const name = parts.pop();
-  const qualifier = parts.join('.');
-  for (const table of scope.tables ?? []) {
-    const parsed = parseAliasedIdentifier(table);
-    if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
-      continue;
-    const collection = scope.numericCollections?.get(parsed.identifier);
-    const field = collection?.fields?.find(
-      (field) => field.name === name && !('target' in field),
-    );
-    if (field) return field as FieldDefinition;
-    if (qualifier) return undefined;
-  }
-  return scope.parent ? numericSource(reference, scope.parent) : undefined;
 }
 
 function memoizedCollectionLookup(

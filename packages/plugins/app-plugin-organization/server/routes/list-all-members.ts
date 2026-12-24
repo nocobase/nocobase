@@ -18,7 +18,7 @@ import {
   listAllMembers,
   type OrganizationRouteKit,
   type OrganizationRouteEnv,
-} from '@nocobase/app-plugin-organization/server/route-kit';
+} from '@nocobase/app-plugin-organization/server/route-kit/core';
 
 /** Every current person account with their departments, for the "All people" view and the people picker. */
 export function listAllMembersRoute(

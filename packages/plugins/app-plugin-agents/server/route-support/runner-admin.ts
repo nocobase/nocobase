@@ -1,7 +1,10 @@
-import type { ApiResponseObject } from '@nocobase/app-server/router';
 /** Shared schemas and request helpers for the Agents runnerAdmin API. */
+import { z } from 'zod';
+import type { QuotaMarkTarget } from '../../shared/quota.js';
+import type { ApiResponseObject } from '@nocobase/app-server/router';
 import { getRequestTranslator } from '@nocobase/i18n/server';
 import {
+  AgentToolSchema,
   MIN_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
 } from '@nocobase/agent-protocol';
@@ -13,6 +16,10 @@ import {
 import { type Context } from 'hono';
 import { type SettingsAction, type SettingsItem } from '../../shared/access.js';
 import {
+  workspaceCategory,
+  workspaceSummary,
+  type RunnerHeldItem,
+  type RunnerWorkspacePage,
   runnerListItem,
   type RunnerListItem,
   type Runner,
@@ -62,8 +69,111 @@ export function conversationLabel(
           title: title || t('runnerConversation.untitled'),
         });
 }
+
+interface WorkspaceQuery {
+  page: number;
+  pageSize: number;
+  status: 'all' | ReturnType<typeof workspaceCategory>;
+}
+
+function workspaceQuery(): z.ZodType<WorkspaceQuery> {
+  return z.object({
+    page: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(1)
+      .describe('One-based workspace page.'),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(50)
+      .describe('Workspace rows per page, from 1 to 100.'),
+    status: z
+      .enum(['all', 'active', 'retained', 'ended'])
+      .default('all')
+      .describe(
+        'All directories, active subjects, retained directories needing verification, or ended directories eligible for cleanup.',
+      ),
+  });
+}
+
+function quotaInput(): z.ZodType<QuotaMarkTarget> {
+  return z.strictObject({
+    tool: AgentToolSchema.describe(
+      'The coding tool whose quota mark is selected.',
+    ),
+    scope: z
+      .enum(['tool', 'provider', 'model'])
+      .describe('The scope of the selected quota mark.'),
+    target: z
+      .string()
+      .max(200)
+      .describe('The provider or model id; empty for a whole-tool mark.'),
+    window: z.string().min(1).max(100).describe('The selected usage window.'),
+  });
+}
+
+function workspacePage(
+  runner: Runner,
+  seesMachine: boolean,
+  query: WorkspaceQuery,
+): RunnerWorkspacePage {
+  const visible = runnerForViewer(
+    {
+      ...runner,
+      workspaceUsage: runner.workspaceUsage
+        ? workspaceSummary(runner.workspaceUsage)
+        : null,
+    },
+    seesMachine,
+  );
+
+  const usage = visible.workspaceUsage;
+  if (!usage)
+    return {
+      data: [],
+      meta: {
+        total: 0,
+        page: query.page,
+        pageSize: query.pageSize,
+        usage: null,
+      },
+    };
+  const { workspaces, ...totals } = usage;
+  const rows = workspaces.filter(
+    (workspace) =>
+      query.status === 'all' || workspaceCategory(workspace) === query.status,
+  );
+  return {
+    data: rows.slice(
+      (query.page - 1) * query.pageSize,
+      query.page * query.pageSize,
+    ),
+    meta: {
+      total: rows.length,
+      page: query.page,
+      pageSize: query.pageSize,
+      usage: totals,
+    },
+  };
+}
+
 /** Shared request helpers for runnerAdmin endpoints. */
 export function runnerAdminRequestHelpers(services: Agents): {
+  workspaceQuery: typeof workspaceQuery;
+  quotaInput: typeof quotaInput;
+  workspacePage: typeof workspacePage;
+  runnerDetail: (
+    context: Context<AdminEnv>,
+    runner: Runner,
+  ) => Promise<RunnerSummary>;
+  heldWork: (
+    runnerId: string,
+    runs: readonly RunnerHeldItem[],
+  ) => Promise<{ data: RunnerHeldItem[]; meta: { total: number } }>;
   runnerParam: ReturnType<typeof apiValidator<typeof RunnerParams, 'param'>>;
   notVisible: ApiResponseObject;
   revokeErrors: Readonly<Record<string, ApiResponseObject>>;
@@ -251,6 +361,44 @@ export function runnerAdminRequestHelpers(services: Agents): {
     return runner;
   };
   return {
+    workspaceQuery,
+    quotaInput,
+    workspacePage,
+    async runnerDetail(context, runner) {
+      return {
+        ...(await summarizeRunner(
+          context,
+          {
+            ...runner,
+            workspaceUsage: runner.workspaceUsage
+              ? {
+                  ...workspaceSummary(runner.workspaceUsage),
+                  workspaces: [],
+                }
+              : null,
+          },
+          await takesOf([runner]),
+        )),
+        recentRunsCount: await services.runnerView.recentCount(runner.id),
+      };
+    },
+    async heldWork(runnerId, runs) {
+      const jobs = (await services.jobs.list({ runnerId, limit: 200 })).filter(
+        (job) => job.status === 'dispatched' || job.status === 'running',
+      );
+      const data: RunnerHeldItem[] = [
+        ...runs,
+        ...jobs.map((job) => ({
+          id: job.id,
+          kind: 'job' as const,
+          title: job.title ?? job.kind,
+          status: job.status as RunnerHeldItem['status'],
+          startedAt: job.startedAt ?? job.dispatchedAt,
+          path: null,
+        })),
+      ];
+      return { data, meta: { total: data.length } };
+    },
     runnerParam,
     notVisible,
     revokeErrors,

@@ -151,7 +151,8 @@ export function RoleSelection({
             {summary}
           </span>
         </ComboboxTrigger>
-        <ComboboxContent>
+        {/* The anchor is the whole button, so the width the standard minimum adds for an input's buttons is not needed. */}
+        <ComboboxContent className='min-w-(--anchor-width)'>
           <ComboboxInput
             aria-label={t('management.searchRoles')}
             placeholder={t('management.searchRoles')}

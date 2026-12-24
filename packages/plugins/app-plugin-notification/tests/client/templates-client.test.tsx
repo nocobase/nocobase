@@ -1,5 +1,11 @@
-import { useState, type ReactElement } from 'react';
-import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -92,15 +98,24 @@ const edition = (overrides: { title?: string; body?: string }) => ({
   overrides,
 });
 
-function Page({ initial = null }: { initial?: string | null }): ReactElement {
+function Page({
+  initial = null,
+  channels,
+}: {
+  initial?: string | null;
+  channels?: ComponentProps<typeof NotificationKinds>['channels'];
+}): ReactElement {
   const [id, setId] = useState<string | null>(initial);
-  return <NotificationKinds selectedId={id} onSelect={setId} />;
+  return (
+    <NotificationKinds selectedId={id} onSelect={setId} channels={channels} />
+  );
 }
 
 async function renderPage({
   list = { data: templates } as unknown,
   locale,
   initial,
+  channels,
   saved = {},
   byChannel = false,
   previewReady,
@@ -108,13 +123,14 @@ async function renderPage({
   list?: unknown;
   locale?: string;
   initial?: string;
+  channels?: ComponentProps<typeof NotificationKinds>['channels'];
   saved?: { title?: string; body?: string };
   byChannel?: boolean;
   previewReady?: Promise<void>;
 } = {}) {
   const calls: string[] = [];
   const bodies: unknown[] = [];
-  await renderWithApp(<Page initial={initial ?? null} />, {
+  await renderWithApp(<Page initial={initial ?? null} channels={channels} />, {
     namespace: '@nocobase/app-plugin-notification',
     ...(locale ? { locale } : {}),
     namespaces: {
@@ -246,6 +262,17 @@ describe('notification template directory', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('says in a tooltip, not in the heading, that a family has no channel set up', async () => {
+    await renderPage({ channels: [] });
+    const hint = 'No channel set up. Add or enable one on the Channels tab.';
+    const header = await screen.findByRole('columnheader', { name: /Email/u });
+    expect(header).toHaveTextContent(/^Email$/u);
+    const icon = within(header).getByRole('button', { name: hint });
+    expect(screen.queryByText(hint)).toBeNull();
+    act(() => icon.focus());
+    expect(await screen.findByText(hint)).toBeVisible();
+  });
+
   it('aligns the channel cell under its header when no kind declares a message family', async () => {
     await renderPage({ list: { data: [invitation] } });
     const group = await screen.findByRole('rowgroup', { name: 'Accounts' });
@@ -256,9 +283,9 @@ describe('notification template directory', () => {
       'Last 7 days',
     ]);
     expect(
-      within(group).getByRole('rowheader', { name: 'Accounts' }),
+      within(group).getByRole('cell', { name: 'Accounts' }),
     ).toHaveAttribute('colspan', '3');
-    const cells = within(group).getAllByRole('cell');
+    const cells = within(group).getAllByRole('cell').slice(1);
     expect(cells).toHaveLength(headers.length);
     cells.forEach((cell, index) => {
       const align = (element: HTMLElement) =>

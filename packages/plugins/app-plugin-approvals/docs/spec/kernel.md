@@ -10,7 +10,7 @@ An import records a delivery. A change creates or reuses a candidate, leaving th
 
 ## Data model
 
-The default connection owns all 14 collections. The migration is `202612170001_approvals_create_collections`. A database that already applied this migration keeps its history and rows. No legacy approval or task-center record is imported.
+The default connection owns all 14 collections. The migration is `202612170001_approvals_create_collections`. A database that already applied this migration keeps its history and rows. `approvalFlowDocuments.pluginSource` names the plugin source that started a document. A draft with a source waits for its applicant, so the badge, the lists and the detail filter on this column, not on `ext`. No legacy approval or task-center record is imported.
 
 | Collections                                                       | Responsibility                                                                     |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

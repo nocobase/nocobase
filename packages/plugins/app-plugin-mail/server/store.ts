@@ -21,6 +21,7 @@ import {
   type MailLabelColor,
   type MailListConversationMessagesInput,
   type MailListMessagesInput,
+  type MailMessageFilter,
   type MailMessage,
   type MailMessageSummary,
   type MailOutboundAttachment,
@@ -482,6 +483,13 @@ export class DatabaseMailStore implements MailStore {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.messages.listMessages(userId, input);
+  }
+
+  public async countMessages(
+    userId: string,
+    input: MailMessageFilter,
+  ): Promise<number> {
+    return this.messages.countMessages(userId, input);
   }
 
   public async listAllMessages(

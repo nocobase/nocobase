@@ -173,11 +173,9 @@ export function useMailWorkspaceData({
     const conversationRequestId = refreshSelection
       ? ++conversationRequestIdRef.current
       : conversationRequestIdRef.current;
+    const pageToken = pageCursors[pageIndex];
     void Promise.allSettled([
-      mail.listConversations({
-        ...messageQuery,
-        pageToken: pageCursors[pageIndex],
-      }),
+      mail.listConversations({ ...messageQuery, pageToken }),
       refreshSelection
         ? !selected.draft && selected.conversationId
           ? reloadConversation(mail, selected, conversation.length)
@@ -186,8 +184,12 @@ export function useMailWorkspaceData({
               nextCursor: undefined,
             }))
         : undefined,
+      // Only a first page says how many rows there are, and what changed may have changed that.
+      pageToken
+        ? mail.listConversations({ ...messageQuery, pageSize: 1 })
+        : undefined,
     ])
-      .then(([listResult, detailResult]) => {
+      .then(([listResult, detailResult, firstResult]) => {
         if (
           refreshId !== backgroundRefreshIdRef.current ||
           requestId !== messageRequestIdRef.current
@@ -199,7 +201,10 @@ export function useMailWorkspaceData({
         }
         const page = listResult.value;
         setRows(withoutSubmittedDraftRows(page.items));
-        setTotal(page.total);
+        const first =
+          firstResult.status === 'fulfilled' ? firstResult.value : undefined;
+        const refreshedTotal = pageToken ? first?.total : page.total;
+        setTotal((current) => refreshedTotal ?? current);
         setNextCursor(page.nextCursor);
         if (detailResult.status === 'rejected') {
           if (
@@ -384,7 +389,8 @@ export function useMailWorkspaceData({
       .then((page) => {
         if (messageRequestIdRef.current !== requestId) return;
         setRows(withoutSubmittedDraftRows(page.items));
-        setTotal(page.total);
+        // Later pages leave the total out; it stays the first page's.
+        setTotal((current) => page.total ?? current);
         setNextCursor(page.nextCursor);
         setPageCursors((current) => [...current.slice(0, targetIndex), cursor]);
         setPageIndex(targetIndex);

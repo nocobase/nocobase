@@ -20,6 +20,7 @@ const viVN: ApprovalFlowsResource = {
     pending: 'Chưa từng bật',
     unpublished: 'V{{no}} chưa xuất bản',
   },
+  fileUsage: 'Tệp đính kèm phê duyệt',
   nav: {
     center: 'Phê duyệt',
     groupApprovals: 'Phê duyệt',

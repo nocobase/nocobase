@@ -23,6 +23,8 @@ const downloadErrors = {
   500: apiErrorResponse(500),
 };
 export interface CliInfo {
+  readonly enabled: boolean;
+  readonly readOnly: boolean;
   readonly allowed: boolean;
   readonly available: boolean;
   readonly source: 'tarball' | 'npm' | null;
@@ -32,9 +34,12 @@ export interface CliInfo {
   readonly version: string | null;
   readonly hasSkills: boolean;
   readonly canManage: boolean;
+  readonly canManageAccess: boolean;
 }
 
 const CliInfoSchema = z.object({
+  enabled: z.boolean(),
+  readOnly: z.boolean(),
   allowed: z.boolean(),
   available: z.boolean(),
   source: z.enum(['tarball', 'npm']).nullable(),
@@ -44,6 +49,7 @@ const CliInfoSchema = z.object({
   version: z.string().nullable(),
   hasSkills: z.boolean(),
   canManage: z.boolean(),
+  canManageAccess: z.boolean(),
 });
 
 export const distributionOpenapi: Record<

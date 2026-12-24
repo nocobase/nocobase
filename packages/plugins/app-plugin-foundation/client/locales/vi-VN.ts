@@ -46,10 +46,6 @@ const viVN: LocaleResource<typeof enUS> = {
     status: 'Trạng thái',
     actions: 'Thao tác',
   },
-  groups: {
-    enabled: 'Đã bật {{count}}',
-    disabled: 'Chưa bật {{count}}',
-  },
   status: {
     enabled: 'Đã bật',
     skillsOnly: 'Đã bật · Chỉ có Skill',

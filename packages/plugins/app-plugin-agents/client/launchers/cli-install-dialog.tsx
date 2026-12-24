@@ -1,10 +1,19 @@
 import { useApiClient, useClientApplication } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation } from '@tanstack/react-query';
-import { RefreshCwIcon, TerminalIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  InfoIcon,
+  RefreshCwIcon,
+  TerminalIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
+import { cliEnvPrefixOf } from '../../shared/cli-access.js';
+import { AgTag } from '../components/ag-tag.js';
 import { CommandLine } from '../components/command-line.js';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.js';
 import { Badge } from '../components/ui/badge.js';
@@ -13,6 +22,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog.js';
@@ -23,13 +33,15 @@ import {
   TabsList,
   TabsTrigger,
 } from '../components/ui/tabs.js';
-import { errorText } from '../hooks/use-notify.js';
+import { errorText, useNotify } from '../hooks/use-notify.js';
 import { cliInstallCommand, guessSystem, shellQuote } from '../lib/install.js';
 import { agentsQueryClient } from '../query.js';
 import {
+  offersCli,
   setCliDialogOpen,
   useCliDialogOpen,
   useCliInfo,
+  useSaveCliSettings,
   type AgentsCliInfo,
 } from '../shell/cli-entry-store.js';
 
@@ -40,6 +52,12 @@ interface DownloadTokenPayload {
 }
 
 type ManualPlatform = 'unix' | 'windows';
+
+export interface CliInstallDialogProps {
+  readonly info?: AgentsCliInfo;
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+}
 
 function resolveServerUrl(basename: string): string {
   const origin =
@@ -75,12 +93,23 @@ function buildAgentPrompt(
   })}\n\n${numbered}`;
 }
 
-export default function CliInstallDialog(): ReactElement | null {
-  const open = useCliDialogOpen();
-  const { info, userId } = useCliInfo();
+export function CliInstallDialog({
+  info: propInfo,
+  open: propOpen,
+  onOpenChange: propOnOpenChange,
+}: CliInstallDialogProps = {}): ReactElement | null {
+  const storeOpen = useCliDialogOpen();
+  const { info: storeInfo, userId } = useCliInfo();
+  const open = propOpen ?? storeOpen;
+  const onOpenChange = propOnOpenChange ?? setCliDialogOpen;
+  const info = propInfo ?? storeInfo;
+  const controlled = propInfo !== undefined;
+
   const api = useApiClient();
   const { runtime } = useClientApplication();
   const { t } = useTranslation(ACCESS_NAMESPACE);
+  const notify = useNotify();
+  const save = useSaveCliSettings();
 
   const [platform, setPlatform] = useState<ManualPlatform>(() =>
     typeof navigator !== 'undefined' &&
@@ -95,7 +124,9 @@ export default function CliInstallDialog(): ReactElement | null {
   );
 
   const canMint =
-    open && Boolean(userId) && Boolean(info?.allowed && info.available);
+    open &&
+    Boolean(userId) &&
+    Boolean(info?.enabled && info.allowed && info.available);
 
   const {
     data: tokenData,
@@ -126,7 +157,7 @@ export default function CliInstallDialog(): ReactElement | null {
     mintToken();
   }, [canMint, userId, mintToken, resetToken]);
 
-  if (!info || !info.allowed || (!info.available && !info.canManage)) {
+  if (!info || (!controlled && !offersCli(info))) {
     return null;
   }
 
@@ -137,12 +168,11 @@ export default function CliInstallDialog(): ReactElement | null {
   const quotedServer = shellQuote(serverUrl);
   const installLine = tokenData
     ? cliInstallCommand(serverUrl, tokenData.token)
-    : '';
+    : cliInstallCommand(serverUrl, '<download-token>');
   const loginLine = `${info.bin} login --server ${quotedServer}`;
   const skillsLine = `${info.bin} skills install`;
   const verifyLine = `${info.bin} whoami && ${info.bin} --help`;
-  const envPrefix =
-    info.envPrefix ?? info.bin.toUpperCase().replaceAll('-', '_');
+  const envPrefix = info.envPrefix ?? cliEnvPrefixOf(info.bin);
   const apiKeyLines = [
     `export ${envPrefix}_SERVER=${quotedServer}`,
     `export ${envPrefix}_API_KEY=<your-api-key>`,
@@ -154,8 +184,11 @@ export default function CliInstallDialog(): ReactElement | null {
   const verifyStepNumber = info.hasSkills ? 4 : 3;
 
   return (
-    <Dialog open={open} onOpenChange={setCliDialogOpen}>
-      <DialogContent className='max-h-[85vh] overflow-y-auto sm:max-w-2xl'>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        data-testid='agents-cli-dialog'
+        className='max-h-[85vh] overflow-y-auto sm:max-w-2xl'
+      >
         <DialogHeader>
           <div className='flex flex-wrap items-center gap-2 pr-6'>
             <TerminalIcon className='size-4 text-muted-foreground' />
@@ -170,18 +203,57 @@ export default function CliInstallDialog(): ReactElement | null {
                 v{info.version}
               </Badge>
             ) : null}
+            {info.readOnly ? (
+              <AgTag tone='amber' data-testid='agents-cli-dialog-read-only'>
+                {t('cli.readOnlyBadge')}
+              </AgTag>
+            ) : null}
           </div>
           <DialogDescription>
-            {info.available
-              ? t('cli.dialogDescription', {
-                  appName: info.displayName,
-                  bin: info.bin,
-                })
-              : t('cli.unavailableDescription', { bin: info.bin })}
+            {!info.enabled
+              ? t('cli.disabledDescription')
+              : info.available
+                ? t('cli.dialogDescription', {
+                    appName: info.displayName,
+                    bin: info.bin,
+                  })
+                : t('cli.unavailableDescription', { bin: info.bin })}
           </DialogDescription>
         </DialogHeader>
 
-        {!info.available ? (
+        {!info.enabled ? (
+          <>
+            <Alert data-testid='agents-cli-dialog-disabled'>
+              <TriangleAlertIcon />
+              <AlertTitle>{t('cli.disabledTitle')}</AlertTitle>
+              <AlertDescription>
+                {t('cli.disabledDescription')}
+              </AlertDescription>
+            </Alert>
+            <DialogFooter>
+              <Button variant='outline' onClick={() => onOpenChange(false)}>
+                {t('cli.later')}
+              </Button>
+              {info.canManageAccess ? (
+                <Button
+                  data-testid='agents-cli-enable-now'
+                  disabled={save.isPending}
+                  onClick={() =>
+                    save.mutate(
+                      { enabled: true },
+                      {
+                        onSuccess: () => notify.success(t('cli.enabledToast')),
+                        onError: (error) => notify.error(error),
+                      },
+                    )
+                  }
+                >
+                  {t('cli.enableNow')}
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </>
+        ) : !info.available ? (
           <div className='space-y-4'>
             <Alert>
               <AlertTitle>{t('cli.unavailableTitle')}</AlertTitle>
@@ -203,25 +275,34 @@ export default function CliInstallDialog(): ReactElement | null {
             </div>
           </div>
         ) : (
-          <div className='space-y-4'>
-            <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
-              <span>
-                {t('cli.prerequisites', {
-                  maxDownloads: tokenData?.maxDownloads ?? 3,
-                })}
-              </span>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={minting}
-                onClick={() => mintToken()}
-              >
-                <RefreshCwIcon
-                  className={minting ? 'size-3.5 animate-spin' : 'size-3.5'}
-                />
-                {t('cli.regenerateToken')}
-              </Button>
-            </div>
+          <div className='min-w-0 space-y-4'>
+            {info.allowed ? (
+              <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
+                <span>
+                  {t('cli.prerequisites', {
+                    maxDownloads: tokenData?.maxDownloads ?? 3,
+                  })}
+                </span>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={minting}
+                  onClick={() => mintToken()}
+                >
+                  <RefreshCwIcon
+                    className={minting ? 'size-3.5 animate-spin' : 'size-3.5'}
+                  />
+                  {t('cli.regenerateToken')}
+                </Button>
+              </div>
+            ) : (
+              <Alert>
+                <InfoIcon />
+                <AlertDescription>
+                  {t('cli.usePermissionHint')}
+                </AlertDescription>
+              </Alert>
+            )}
 
             {mintError ? (
               <Alert variant='destructive'>
@@ -233,21 +314,30 @@ export default function CliInstallDialog(): ReactElement | null {
                 <Spinner />
                 <span>{t('cli.mintingToken')}</span>
               </div>
-            ) : tokenData ? (
-              <Tabs defaultValue='agent'>
+            ) : tokenData || !info.allowed ? (
+              <Tabs defaultValue={info.allowed ? 'agent' : 'apiKey'}>
                 <TabsList>
-                  <TabsTrigger value='agent'>{t('cli.tabs.agent')}</TabsTrigger>
+                  {info.allowed ? (
+                    <TabsTrigger value='agent'>
+                      {t('cli.tabs.agent')}
+                    </TabsTrigger>
+                  ) : null}
                   <TabsTrigger value='manual'>
                     {t('cli.tabs.manual')}
                   </TabsTrigger>
+                  <TabsTrigger value='apiKey'>
+                    {t('cli.tabs.apiKey')}
+                  </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value='agent' className='mt-3 space-y-2'>
-                  <p className='text-xs text-muted-foreground'>
-                    {t('cli.agentTabHint')}
-                  </p>
-                  <CommandLine command={agentPrompt} expanded />
-                </TabsContent>
+                {info.allowed ? (
+                  <TabsContent value='agent' className='mt-3 space-y-2'>
+                    <p className='text-xs text-muted-foreground'>
+                      {t('cli.agentTabHint')}
+                    </p>
+                    <CommandLine command={agentPrompt} expanded />
+                  </TabsContent>
+                ) : null}
 
                 <TabsContent value='manual' className='mt-3 space-y-4'>
                   <div className='flex items-center gap-2'>
@@ -284,10 +374,6 @@ export default function CliInstallDialog(): ReactElement | null {
                       {`2. ${t('cli.steps.login')}`}
                     </p>
                     <CommandLine command={loginLine} />
-                    <p className='text-xs text-muted-foreground'>
-                      {t('cli.steps.apiKeyHint', { prefix: envPrefix })}
-                    </p>
-                    <CommandLine command={apiKeyLines} />
                   </div>
 
                   {info.hasSkills ? (
@@ -306,6 +392,29 @@ export default function CliInstallDialog(): ReactElement | null {
                     <CommandLine command={verifyLine} />
                   </div>
                 </TabsContent>
+
+                <TabsContent value='apiKey' className='mt-3 space-y-3'>
+                  <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground'>
+                    <span className='min-w-0 flex-1'>
+                      {t('cli.apiKeyTabHint', { prefix: envPrefix })}
+                    </span>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      render={
+                        <Link
+                          to='/me/api-keys'
+                          onClick={() => onOpenChange(false)}
+                        />
+                      }
+                      nativeButton={false}
+                    >
+                      {t('cli.manageKeys')}
+                      <ArrowUpRightIcon className='size-3.5' />
+                    </Button>
+                  </div>
+                  <CommandLine command={apiKeyLines} />
+                </TabsContent>
               </Tabs>
             ) : null}
           </div>
@@ -314,3 +423,5 @@ export default function CliInstallDialog(): ReactElement | null {
     </Dialog>
   );
 }
+
+export default CliInstallDialog;

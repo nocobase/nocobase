@@ -26,6 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { callerIdentityOf, runIdentityOf } from '../cli/run-credential.js';
 import { ONLINE_AGENT_CREDENTIAL } from '../cli/online-credential.js';
 import { forbidden, ProtocolError } from '../kernel/errors.js';
+import { agentsApiError } from '../kernel/http.js';
 import type { AdminEnv } from './admin.js';
 
 type Container = AppPluginApplication['container'];
@@ -289,19 +290,31 @@ export function requireCliUse(
 
 /**
  * Fallback for artifact distribution routes (`manifest`, `resolve`, `file`) when no download credential came along: a
- * person or an API key with `agents.cli/use` or `agents.runners/manage`.
+ * person or an API key with `agents.cli/use` or `agents.runners/manage`. When external CLI access is disabled, callers
+ * relying solely on `agents.cli/use` are refused while runtime managers (`agents.runners/manage`) keep access.
  */
 export function requireDistributionSession(
   container: Container,
+  options?: { readonly isCliEnabled?: () => boolean },
 ): MiddlewareHandler<AdminEnv> {
   const { personOrScopedKey } = agentsGuards(container);
   return every(personOrScopedKey, async (context: Context<AdminEnv>, next) => {
     const who = context.get('caller');
-    if (
-      !(await canUseAppCli(who)) &&
-      !(await who.can('agents.runners', 'manage'))
-    )
+    const managesRunners = await who.can('agents.runners', 'manage');
+    if (managesRunners) {
+      await next();
+      return;
+    }
+    if (!(await canUseAppCli(who)))
       throw forbidden('This needs agents.cli use permission.');
+    if (options?.isCliEnabled && !options.isCliEnabled()) {
+      throw agentsApiError({
+        status: 'PERMISSION_DENIED',
+        reason: 'CLI_DISABLED',
+        message:
+          'CLI access is disabled. Ask an administrator to enable it in System settings > AI > CLI.',
+      });
+    }
     await next();
   });
 }

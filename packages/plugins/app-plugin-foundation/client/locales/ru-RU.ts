@@ -50,10 +50,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     status: 'Статус',
     actions: 'Действия',
   },
-  groups: {
-    enabled: 'Включено: {{count}}',
-    disabled: 'Не включено: {{count}}',
-  },
   status: {
     enabled: 'Включён',
     skillsOnly: 'Включён · Только навыки',

@@ -22,6 +22,11 @@ import type {
   CallerIdentity,
   CallerKind,
 } from '../core/callers/index.js';
+import {
+  filterCliCommandsBySettings,
+  type CliAccessSettings,
+} from '../cli-access/index.js';
+import { agentsApiError } from '../kernel/http.js';
 import { SECURITY_SCHEMES } from '../route-support/openapi.js';
 import { callerIdentityOf } from './run-credential.js';
 
@@ -30,12 +35,21 @@ const IDENTITY_OF: Readonly<Record<CallerKind, CliIdentity>> = {
   user: 'person',
 };
 
+export interface CliSurfaceAccessPolicy {
+  /** Live external CLI access settings (`agents.cli`). */
+  readonly settings: () => CliAccessSettings;
+  /** Whether the authenticated person holds `agents.cli/use`. */
+  readonly canUse?: (context: Context) => Promise<boolean>;
+}
+
 export interface CliSurfaceOptions {
   readonly cli: CliService;
   readonly auth: () => Auth;
   /** Authenticates a person the way the application does, and sets the authorization context. */
   readonly authenticatePerson: MiddlewareHandler;
   readonly gate: CallerGate;
+  /** Enforces external CLI access settings on person HTTP manifest/reference requests; runs are unaffected. */
+  readonly cliAccess?: CliSurfaceAccessPolicy;
 }
 
 type PersonEnv = {
@@ -90,14 +104,49 @@ export function bindCliSurface(options: CliSurfaceOptions): CliSurface {
   const releases = [
     cli.addIdentityScheme(SECURITY_SCHEMES.runToken, 'run'),
     cli.addCaller(async (context) => {
-      const identity = context.req.header(HEADERS.runToken)
-        ? callerIdentityOf(
-            (await options.auth().getSession(context.req.raw.headers)) ??
-              undefined,
-          )
-        : await personOf(context);
-      return identity ? callerOf(identity) : null;
+      if (context.req.header(HEADERS.runToken)) {
+        const identity = callerIdentityOf(
+          (await options.auth().getSession(context.req.raw.headers)) ??
+            undefined,
+        );
+        return identity ? callerOf(identity) : null;
+      }
+      const identity = await personOf(context);
+      if (!identity) return null;
+      if (options.cliAccess) {
+        if (!options.cliAccess.settings().enabled) {
+          throw agentsApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'CLI_DISABLED',
+            message:
+              'CLI access is disabled. Ask an administrator to enable it in System settings > AI > CLI.',
+          });
+        }
+        if (
+          options.cliAccess.canUse &&
+          !(await options.cliAccess.canUse(context))
+        ) {
+          throw agentsApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'CLI_FORBIDDEN',
+            message: 'This needs agents.cli/use permission.',
+          });
+        }
+      }
+      return callerOf(identity);
     }),
+    ...(options.cliAccess
+      ? [
+          cli.addManifestFilter((commands, caller) =>
+            caller.kind === 'person'
+              ? filterCliCommandsBySettings(
+                  commands,
+                  options.cliAccess!.settings(),
+                )
+              : commands,
+          ),
+        ]
+      : []),
   ];
   return {
     callerOf,

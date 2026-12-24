@@ -335,9 +335,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Usa os serviços de modelos do aplicativo. Responde perguntas, consulta dados e, conforme suas permissões, executa ações de negócio, como configurar rascunhos de aprovação.',
+        'Responde perguntas, consulta dados e realiza operações de negócio conforme suas permissões. Não precisa de ambiente de execução.',
       codingHint:
-        'Usa Codex, Claude Code ou outra ferramenta de um ambiente de execução conectado. Lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
+        'Com uma ferramenta de programação, lê e grava arquivos do projeto e executa comandos e testes. Conecte antes um ambiente de execução.',
     },
     search: 'Buscar agentes',
     pageDescription:
@@ -2676,7 +2676,7 @@ const ptBR: LocaleResource<typeof enUS> = {
             title: 'Usar em agentes externos',
             description:
               'Baixar a CLI da aplicação e entrar a partir de agentes de programação externos.',
-            all: 'Usar a CLI da aplicação',
+            all: 'Usar em agentes externos',
           },
         },
       },
@@ -2701,9 +2701,14 @@ const ptBR: LocaleResource<typeof enUS> = {
         services: 'Serviços de modelos',
         skills: 'Habilidades',
         mcp: 'Acesso MCP',
+        cliAccess: 'Acesso CLI',
       },
     },
     mcpSettings: {
+      read: 'Ver configurações',
+      manage: 'Gerenciar configurações',
+    },
+    cliSettings: {
       read: 'Ver configurações',
       manage: 'Gerenciar configurações',
     },
@@ -2816,6 +2821,15 @@ const ptBR: LocaleResource<typeof enUS> = {
     dialogTitle: 'Usar {{appName}} em um agente',
     dialogDescription:
       'Instale a CLI {{bin}} para que seu agente de programação local (Claude Code, Codex, T3 Code etc.) acesse {{appName}} com as suas permissões.',
+    readOnlyBadge: 'Somente operações de leitura',
+    disabledTitle: 'O acesso CLI não está ativado',
+    disabledDescription:
+      'O acesso externo por CLI ainda não está ativado neste aplicativo. Depois de ativado, os membros poderão instalar a CLI e entrar por agentes de programação externos.',
+    later: 'Mais tarde',
+    enableNow: 'Ativar o acesso CLI agora',
+    enabledToast: 'Acesso CLI ativado',
+    usePermissionHint:
+      'Sua função não inclui “Usar em agentes externos”, por isso nenhum token de download temporário é gerado aqui. Solicite essa permissão para entrar pelo navegador ou conecte-se com uma chave de API abaixo.',
     unavailableDescription:
       'Ainda não há um pacote distribuível da CLI {{bin}} nesta instância.',
     unavailableTitle: 'O pacote da CLI do aplicativo ainda não foi gerado',
@@ -2828,9 +2842,16 @@ const ptBR: LocaleResource<typeof enUS> = {
     regenerateToken: 'Gerar novo token',
     mintingToken: 'Gerando o token de download temporário…',
     tokenError: 'Não foi possível gerar o token de download da CLI.',
-    tabs: { agent: 'Prompt para o agente', manual: 'Configuração manual' },
+    tabs: {
+      agent: 'Prompt para o agente',
+      manual: 'Configuração manual',
+      apiKey: 'Modo chave de API',
+    },
     agentTabHint:
       'Cole este prompt no Claude Code, Codex ou T3 Code para instalar a CLI, vincular as habilidades e entrar:',
+    apiKeyTabHint:
+      'Para servidores sem interface, pipelines de CI ou automação restrita, autentique-se com uma chave de API usando {{prefix}}_SERVER e {{prefix}}_API_KEY.',
+    manageKeys: 'Gerenciar chaves de API',
     promptIntro:
       'Configure a CLI de {{appName}} (`{{bin}}`) nesta máquina para trabalhar com {{appName}} em {{serverUrl}}.',
     promptSteps: {
@@ -2850,8 +2871,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     steps: {
       install: 'Instale a CLI',
       login: 'Entre pelo navegador',
-      apiKeyHint:
-        'Em ambientes sem interface ou de CI, você também pode se autenticar com uma chave de API ({{prefix}}_API_KEY):',
       skills: 'Instale as habilidades de agente incluídas',
       verify: 'Verifique a sessão e liste os comandos',
     },
@@ -2968,6 +2987,92 @@ const ptBR: LocaleResource<typeof enUS> = {
         prompt:
           'Adicione este aplicativo NocoBase como servidor MCP à sua configuração pessoal, no nível do usuário, para poder usar as ferramentas dele:\n\n- Nome: {{name}}\n- Transporte: Streamable HTTP (remoto, sem estado e sem OAuth)\n- URL: {{url}}\n- Autenticação: cada solicitação envia o cabeçalho "Authorization: Bearer {{key}}"\n\nEtapas:\n1. Siga sua própria documentação para adicionar um servidor MCP remoto e grave a configuração acima no seu arquivo de configuração de usuário, nunca em um arquivo de um projeto ou repositório compartilhado. Mantenha {{key}} exatamente como está.\n2. Informe o caminho completo do arquivo alterado, o campo que contém o cabeçalho e que devo substituir {{key}} nesse campo pela minha própria chave de API.\n3. Nunca me peça a chave de API no chat e nunca a exiba nem repita.\n4. Espere eu avisar que já a preenchi. Depois, recarregue a configuração se o seu cliente precisar, conecte-se e liste as ferramentas do servidor para confirmar que funciona: você deve ver list_modules, list_actions e invoke_action.',
       },
+    },
+  },
+  cliSettings: {
+    title: 'Acesso CLI',
+    menu: 'CLI',
+    description:
+      'Permite que os membros instalem e usem a CLI do aplicativo em agentes de programação externos e terminais, respeitando autenticação de conta, permissões de função e regras por linha.',
+    status: {
+      enabled: 'Ativado',
+      disabled: 'Desativado',
+      readOnly: 'Somente leitura',
+    },
+    readOnlyAccess:
+      'Você pode ver as configurações de acesso CLI. Para fazer alterações, é preciso ter “Gerenciar configurações”.',
+    storeDisabled:
+      'O armazenamento de configurações está desativado; por isso, estas configurações vêm da implantação e não podem ser alteradas aqui.',
+    loadFailed: 'Não foi possível carregar as configurações de acesso CLI',
+    enable: {
+      title: 'Ativar o acesso externo por CLI',
+      description:
+        'Enquanto estiver desativado, a instalação externa da CLI, a descoberta do manifesto e as chamadas diretas pela CLI são rejeitadas; ambientes de execução hospedados e agentes on-line não são afetados. Você pode definir o nome do comando e os módulos abaixo antes de ativar.',
+    },
+    readOnly: {
+      title: 'Somente operações de leitura',
+      description:
+        'Quando ativado, os clientes CLI externos só podem executar comandos de leitura; comandos de gravação ficam ocultos e são rejeitados.',
+    },
+    brand: {
+      binLabel: 'Nome do comando CLI',
+      binFormatError:
+        'Use de 2 a 32 letras minúsculas, dígitos ou hifens, começando com uma letra.',
+      binReservedError:
+        '“{{bin}}” é reservado para evitar conflito com comandos comuns do sistema. Escolha outro nome.',
+      binNotEditable:
+        'Este aplicativo distribui sua CLI por um pacote npm externo; portanto, o nome do comando é fixado pelo pacote.',
+      envPrefixHint:
+        'As variáveis de ambiente usam {{prefix}}_SERVER e {{prefix}}_API_KEY.',
+      displayNameLabel: 'Nome de exibição da CLI',
+      displayNameHint:
+        'Exibido na caixa de instalação, nos textos de ajuda e nas habilidades de agentes. Deixe em branco para usar “{{fallback}}”.',
+      renameWarning:
+        'Alterar o nome do comando de {{from}} para {{to}} vale para novas instalações e atualizações. Quem já instalou pode executar “{{from}} update” para mudar para “{{to}}”.',
+    },
+    install: {
+      title: 'Script de instalação',
+      description:
+        'Os membros precisam da permissão “Usar em agentes externos” em Operações de negócio para emitir tokens de download temporários e entrar.',
+      notBuilt: 'Não gerado',
+      copy: 'Copiar comando',
+      copied: 'Comando copiado',
+      guide: 'Guia de configuração',
+    },
+    builtInCommands: 'Comandos integrados:',
+    excludedNote:
+      'Rotas excluídas do manifesto da CLI nunca são expostas; operações de alto risco exigem permissões explícitas.',
+    modules: {
+      title: 'Acesso aos módulos',
+      description:
+        'Defina quais módulos os clientes CLI externos podem descobrir e chamar. Um comando só funciona se o usuário também tiver permissão.',
+      open: 'Módulos abertos: {{open}} / {{total}}',
+      readOnlyBanner:
+        '“Somente operações de leitura” está ativado: a contagem de comandos de cada módulo abaixo não inclui comandos de gravação.',
+      search: 'Pesquisar módulos ou comandos…',
+      clearSearch: 'Limpar pesquisa',
+      business: 'Módulos de negócio',
+      system: 'Módulos de sistema e administração',
+      groupOpen: 'Abertos: {{open}} / {{total}}',
+      blocked: 'Bloqueado',
+      commandCount: 'Comandos: {{count}}',
+      viewCommands: 'Ver comandos',
+      hideCommands: 'Ocultar comandos',
+      noMatch: 'Nenhum módulo ou comando corresponde.',
+      empty: 'Nenhum módulo oferece comandos CLI ainda.',
+      read: 'LEITURA',
+      write: 'GRAVAÇÃO',
+    },
+    securityHint:
+      'Dica de segurança: para restringir ainda mais um script ou agente externo (por exemplo, ler registros sem modificá-los), emita uma chave de API restrita com o mínimo de permissões em “Chaves de API”.',
+    unsaved: {
+      badge: 'Não salvo',
+      message: 'As configurações de acesso CLI têm alterações não salvas',
+      reset: 'Redefinir',
+      save: 'Salvar',
+      saved: 'Salvo; a alteração já está em vigor.',
+      conflict:
+        'Outra pessoa alterou as configurações enquanto isso. As configurações mais recentes estão sendo exibidas; faça sua alteração novamente.',
     },
   },
 };

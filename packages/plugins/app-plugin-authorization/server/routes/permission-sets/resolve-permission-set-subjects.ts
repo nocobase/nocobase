@@ -52,15 +52,14 @@ const authorizationResolvePermissionSetSubjects: AppApiRouteContribution<AppPlug
       apiValidator('param', SubjectTypeParams),
       apiValidator('json', ResolveSubjectsBody),
       async (context) => {
-        const selection = subjectDirectory(
+        const directory = subjectDirectory(
           host,
           context.req.valid('param').type,
+          { authz: context.var.authz },
         );
-        return context.json({
-          data: await selection.resolve(context.req.valid('json').ids, {
-            authz: context.var.authz,
-          }),
-        });
+        return context.json(
+          await directory.resolve(context.req.valid('json').ids),
+        );
       },
     );
   });

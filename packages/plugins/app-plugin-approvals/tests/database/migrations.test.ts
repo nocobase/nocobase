@@ -37,6 +37,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
       '202612200001_approval_version_hooks',
       '202612230001_approval_settings_page_access',
       '202612230002_approval_run_revision_cause',
+      '202612240001_approval_document_plugin_source',
     ]);
   });
 
@@ -282,5 +283,47 @@ describeMigration('202612230002_approval_run_revision_cause', {
   },
   down: async ({ expectCollection }) => {
     await expectCollection(COLLECTIONS.runs).not.toHaveField('revisionCause');
+  },
+});
+
+describeMigration('202612240001_approval_document_plugin_source', {
+  sources: migrations,
+  before: async ({ connection }) => {
+    for (const [title, ext] of [
+      ['plugin', { pluginStart: { source: 'example' } }],
+      ['people', { trustedPeople: ['owner'] }],
+      ['plain', null],
+    ] as const)
+      await connection.query
+        .insertInto(COLLECTIONS.documents)
+        .values({
+          approvalKey: 'purchase',
+          applicantId: 'lin',
+          status: 'draft',
+          lifecycle: 'approval',
+          title,
+          data: '{}',
+          ext: ext && JSON.stringify(ext),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+  },
+  up: async ({ connection }) => {
+    const rows = await connection.query
+      .selectFrom(COLLECTIONS.documents)
+      .select(['title', 'pluginSource'])
+      .execute();
+    expect(
+      Object.fromEntries(rows.map((row) => [row.title, row.pluginSource])),
+    ).toEqual({ plugin: 'example', people: null, plain: null });
+  },
+  down: async ({ connection, expectCollection }) => {
+    const documents = expectCollection(COLLECTIONS.documents);
+    await documents.not.toHaveField('pluginSource');
+    await documents.toHaveField('ext');
+    expect(await connection.repository(COLLECTIONS.documents).count({})).toBe(
+      3,
+    );
   },
 });

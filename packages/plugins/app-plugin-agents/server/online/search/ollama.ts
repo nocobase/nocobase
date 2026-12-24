@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelError } from '../gateway.js';
+import { ModelError } from '../model-error.js';
 import { modelFetch, type ModelConnection } from '../providers.js';
 import { ByteLimitError, readBoundedBytes } from '../files/input.js';
 import {

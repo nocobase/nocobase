@@ -4,9 +4,9 @@ Use this when you work inside the application's repository (it depends on `@noco
 
 Only `pnpm nocobase approvals check [dir]` ships in the deployment CLI. It validates packages without importing candidates. In a source checkout, `test`, `build` and `verify` are available under the same topic. Explicit paths resolve from the working directory. Defaults resolve from the application root.
 
-In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people. A publisher can confirm `approvals versions enable <key> <no> --revision <revision>` after review. It calls `POST /api/approvalFlows/:key/versions/:versionNo/enable` and opens submissions by default. To keep a closed flow closed, pass `--no-enable-flow`. This preserves the current submission setting even if it is already open.
+In the authenticated application CLI, use `approvals get <key>` for the overview, `approvals people list` to resolve IDs and `approvals versions env set <key> <no> --file people.json` to assign people.
 
-To change submissions after enabling a version, run `approvals get <key> --json` again. Use `result.data.settingsRevision` as `revision` and `result.data.currentVersion.id` as `currentVersionId` in `settings.json`, for example `{"revision":1,"currentVersionId":"4","enabled":false}`. Run `approvals settings update <key> --file settings.json`. The version's own `revision` is for version changes. On `SETTINGS_CHANGED`, reload the overview and review the changes before retrying. Pro adds local `simulate`, `diff`, `status`, `pull` and `push` in development. Use [the deployment procedure](delivery.md) to verify the archive.
+A publisher must review the configuration, changes and assignees in Approval management before choosing **Use this version** or changing **Enable approval flow**. Neither action has a remote CLI command. Agents, scoped API keys and service account keys cannot perform either action, even with Manage approval flows. Pro adds local `simulate`, `diff`, `status`, `pull` and `push` in development. Use [the deployment procedure](delivery.md) to verify the archive.
 
 ## Before you start
 

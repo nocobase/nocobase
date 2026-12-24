@@ -5,7 +5,8 @@
 // it, checks its SHA-256, unpacks it beside the running version and switches `current`, keeping the previous version
 // for a rollback (`install.ts`). A server that serves no tarball and names the CLI on npm instead (`accept=npm`) is
 // followed the same way, with `npm install` of that exact version in place of the download. An installation the
-// script made for a runner (`mode: runner`) is the runner's, which updates itself.
+// script made for a runner (`mode: runner`) is the runner's, which updates itself. An application may also rename the
+// command without a new version; the update follows the name it serves now (`rename.ts`).
 //
 // The hint asks at most every `HINT_INTERVAL_MS` per server and remembers the answer in `<state dir>/cache/update.json`,
 // so a command waits for the network at most once in that time, and never longer than `HINT_TIMEOUT_MS`.
@@ -36,9 +37,15 @@ import { AppCommand, UsageError } from './lib/command.ts';
 import { ApiClient } from './lib/http.ts';
 import { successEnvelope } from './lib/envelope.ts';
 import {
+  applyBrand,
+  brandedSkills,
+  changedBrand,
+  requireFreeCommand,
+} from './rename.ts';
+import {
   hasStudioSkill,
   skillsEnvironment,
-  syncInstalledSkills,
+  syncRenamedSkills,
   type SkillsEnvironment,
   type SkillsSyncResult,
 } from './skills.ts';
@@ -67,6 +74,8 @@ export interface UpdateEnvironment {
   readonly env?: NodeJS.ProcessEnv;
   /** Local Skill installation state; only set for a CLI shipping nb-studio-cli. */
   readonly skills?: SkillsEnvironment;
+  /** The configuration the CLI runs with; with it, `update` also follows the name and brand the server serves. */
+  readonly config?: AppCliConfig;
 }
 
 /** Who updates the installation `environment` describes. */
@@ -164,6 +173,8 @@ export interface CliUpdateResult {
   /** The version it replaced, kept beside the new one for a rollback. */
   readonly previous?: string;
   readonly skills?: SkillsSyncResult;
+  /** The command's new name, once the application renamed it: applied, or with `--check` waiting to be. */
+  readonly renamed?: { readonly from: string; readonly to: string };
 }
 
 /** Updates a CLI installed alone to the newest version the session's server serves for this platform. */
@@ -194,51 +205,84 @@ export async function updateCli(
     latest: latest.version,
     updated: false,
   };
-  if (!isNewer(latest.version, environment.running)) {
+  const newer = isNewer(latest.version, environment.running);
+  const brand = await changedBrand(client, environment.config, options.log);
+  const renamed =
+    brand === undefined || brand.bin === bin
+      ? undefined
+      : { from: bin, to: brand.bin };
+  if (!newer && brand === undefined) {
     options.log?.(
       `${bin} ${environment.running} is up to date (${session.server} serves ${latest.version}).`,
     );
     return result;
   }
   if (options.check) {
-    options.log?.(
-      `${bin} ${latest.version} is available (this is ${environment.running}). Run \`${bin} update\`.`,
-    );
-    return result;
+    if (newer)
+      options.log?.(
+        `${bin} ${latest.version} is available (this is ${environment.running}). Run \`${bin} update\`.`,
+      );
+    if (brand !== undefined)
+      options.log?.(
+        `${brand.displayName} now serves this CLI as ${brand.bin}. Run \`${bin} update\` to switch.`,
+      );
+    return { ...result, ...(renamed === undefined ? {} : { renamed }) };
   }
   const installation = environment.installation!;
-  const { previous } = await applyUpdate({
-    installation,
-    bin,
-    client,
-    update: updateTargetOf(latest),
-    ...(environment.env === undefined ? {} : { env: environment.env }),
-  });
-  options.log?.(
-    `Updated ${bin} ${environment.running} → ${latest.version}; ${previous ?? 'the previous version'} stays in ` +
-      `${path.join(installation.prefix, 'versions')}.`,
-  );
-  const versionRoot = path.join(
-    installation.prefix,
-    'versions',
-    latest.version,
-  );
+  if (renamed !== undefined) await requireFreeCommand(installation, renamed.to);
+  // A renamed CLI still carries the command it was packaged with.
+  const command =
+    environment.config === undefined
+      ? (environment.product ?? bin)
+      : (environment.config.selfUpdate?.sourceBin ?? bin);
   const update = updateTargetOf(latest);
+  const version = newer ? latest.version : environment.running;
+  let previous: string | undefined;
+  if (newer) {
+    ({ previous } = await applyUpdate({
+      installation,
+      bin,
+      product: command,
+      client,
+      update,
+      ...(environment.env === undefined ? {} : { env: environment.env }),
+    }));
+    options.log?.(
+      `Updated ${bin} ${environment.running} → ${latest.version}; ${previous ?? 'the previous version'} stays in ` +
+        `${path.join(installation.prefix, 'versions')}.`,
+    );
+  }
+  const versionRoot = newer
+    ? path.join(installation.prefix, 'versions', version)
+    : installation.versionDir;
+  if (brand !== undefined && environment.config !== undefined)
+    await applyBrand({
+      installation,
+      versionDir: versionRoot,
+      command,
+      config: environment.config,
+      brand,
+      ...(options.log === undefined ? {} : { log: options.log }),
+    });
   const skills =
     environment.skills === undefined
       ? undefined
-      : await syncInstalledSkills({
-          ...environment.skills,
-          packageRoot:
-            update.kind === 'npm'
+      : await syncRenamedSkills(environment.skills, {
+          ...(brand === undefined
+            ? environment.skills
+            : brandedSkills(environment.skills, brand)),
+          packageRoot: !newer
+            ? environment.skills.packageRoot
+            : update.kind === 'npm'
               ? path.join(versionRoot, 'node_modules', update.package)
               : versionRoot,
-          cliVersion: latest.version,
+          cliVersion: version,
         });
   return {
     ...result,
-    updated: true,
+    updated: newer,
     ...(previous === undefined ? {} : { previous }),
+    ...(renamed === undefined ? {} : { renamed }),
     ...(skills === undefined ? {} : { skills }),
   };
 }
@@ -263,6 +307,7 @@ export function updateEnvironment(
     bin: config.bin,
     running: config.version ?? OWN_VERSION,
     installation: detectInstallation(own.packageRoot),
+    config,
     ...(hasStudioSkill(config) ? { skills: skillsEnvironment(config) } : {}),
     ...(own.product === undefined ? {} : { product: own.product }),
   };
@@ -313,12 +358,23 @@ export function updateCommand(app: AppCliConfig): Command.Class {
         log: (line) => this.log(line),
       });
       // Keep this outside updateCli: the bridge also calls it before exiting for its service manager to restart it.
-      if (result.updated) {
+      if (result.updated || result.renamed) {
         const services = await restartAcpServices(app.bin);
-        this.serviceWarnings = services.warnings;
+        this.serviceWarnings = [
+          ...services.warnings,
+          // A service is found by the name it was installed under, so later updates no longer restart this one.
+          ...(result.renamed
+            ? services.restarted.map(
+                (label) =>
+                  `${label} keeps running under the old name. Remove it, then run \`${result.renamed!.to} acp service install\`.`,
+              )
+            : []),
+        ];
         for (const label of services.restarted)
-          this.log(`Restarted ${label} on ${result.latest}.`);
-        for (const warning of services.warnings) this.warn(warning);
+          this.log(
+            `Restarted ${label} on ${result.updated ? result.latest : result.current}.`,
+          );
+        for (const warning of this.serviceWarnings) this.warn(warning);
       }
       for (const warning of result.skills?.warnings ?? []) this.warn(warning);
       return result;

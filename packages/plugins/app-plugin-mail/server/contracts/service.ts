@@ -15,6 +15,7 @@ import type {
   MailLabel,
   MailListConversationMessagesInput,
   MailListMessagesInput,
+  MailMessageFilter,
   MailAdminAccountFilter,
   MailAdminAccountView,
   MailManagedAccountView,
@@ -282,6 +283,11 @@ export interface MailService {
     context: MailOperationContext,
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** How many messages `listMessages` lists over all pages. */
+  countMessages(
+    context: MailOperationContext,
+    input: MailMessageFilter,
+  ): Promise<number>;
   /** The caller's list rows, one per conversation or message outside one, paged and counted by row. */
   listConversations(
     context: MailOperationContext,

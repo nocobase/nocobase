@@ -27,12 +27,15 @@
         "TaskLockBusyError",
         "UnsupportedCapabilityError",
         "assertCollectionArtifactDirectoryNames",
+        "baseConnectionConfigFields",
         "buildRepositoryPolicy",
         "buildUpsertWritePolicy",
         "buildWritePolicy",
         "createDatabaseManager",
         "createMigrator",
         "createSeeder",
+        "databaseConnectionConfigAliases",
+        "databaseConnectionConfigFields",
         "databaseManagerToken",
         "defineCollectionMetadata",
         "defineDatabase",
@@ -433,6 +436,11 @@
         "WritePolicyNodeBuilder",
         "WritePolicyProblem"
       ]
+    },
+    "./driver-options": {
+      "source": "src/driver-options.ts",
+      "values": ["assertDriverOptions", "compactObject"],
+      "types": []
     },
     "./testing": {
       "source": "src/testing.ts",

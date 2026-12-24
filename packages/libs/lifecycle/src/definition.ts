@@ -581,28 +581,10 @@ export function defineEffect<T extends LifecycleTypes>(
   return Object.freeze(effect);
 }
 
-/**
- * Checks a lifecycle once, when the module is loaded, so a typo in a state or
- * a transition fails the import rather than a request.
- */
-export function defineLifecycle<T extends LifecycleTypes>(
+function readStates<T extends LifecycleTypes>(
   definition: LifecycleDefinition<T>,
-): Lifecycle<T> {
-  const name = definition.name;
-  if (!NAME.test(name)) throw invalid(name, 'the name is not an identifier.');
-  const key = definition.key ?? name;
-  if (!NAME.test(key)) throw invalid(name, 'the key is not an identifier.');
-  const version = definition.version ?? 1;
-  if (!Number.isSafeInteger(version) || version < 1)
-    throw invalid(name, 'the version is not a positive integer.');
-  const defaulted = [
-    ...(definition.key === undefined ? (['key'] as const) : []),
-    ...(definition.version === undefined ? (['version'] as const) : []),
-  ];
-  const { definitionField } = definition;
-  if (definitionField !== undefined && !NAME.test(definitionField))
-    throw invalid(name, 'the definition field is not an identifier.');
-
+  name: string,
+) {
   const states = new Set<T['state']>();
   const stateInfo = new Map<T['state'], LifecycleState<T['state']>>();
   const ownHooks = {
@@ -647,6 +629,21 @@ export function defineLifecycle<T extends LifecycleTypes>(
   if (!initialStates.length)
     throw invalid(name, 'it declares no initial state.');
   for (const state of initialStates) known(state, 'initial');
+  return { states, stateInfo, ownHooks, known, open, initialStates };
+}
+
+type StateTable<T extends LifecycleTypes> = ReturnType<typeof readStates<T>>;
+type CollectEffect<T extends LifecycleTypes> = (
+  effect: EffectDefinition<T>,
+  where: string,
+) => void;
+
+function readFields<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+  name: string,
+  definitionField: string | undefined,
+  known: StateTable<T>['known'],
+) {
   const stateField = definition.stateField ?? 'status';
   const changedAtField = definition.changedAtField ?? 'statusChangedAt';
   const versionField = definition.versionField ?? 'lifecycleVersion';
@@ -679,23 +676,16 @@ export function defineLifecycle<T extends LifecycleTypes>(
     for (const state of Object.keys(management.onEnter ?? {}))
       known(state, 'management.onEnter');
   }
+  return { stateField, changedAtField, versionField, owned, management };
+}
 
-  const effects = new Map<string, EffectDefinition<T>>();
-  const collect = (effect: EffectDefinition<T>, where: string): void => {
-    const existing = effects.get(effect.name);
-    if (existing && existing !== effect)
-      throw invalid(
-        name,
-        `${where} uses a second effect named "${effect.name}".`,
-      );
-    effects.set(effect.name, effect);
-  };
-
-  for (const effects of Object.values<
-    readonly EffectDefinition<T>[] | undefined
-  >(management?.onEnter ?? {}))
-    for (const effect of effects ?? []) collect(effect, 'management.onEnter');
-
+function readTransitions<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+  name: string,
+  { known, open }: StateTable<T>,
+  owned: ReadonlySet<string>,
+  collect: CollectEffect<T>,
+) {
   const transitions = new Map<string, LifecycleTransition<T>>();
   for (const [key, transition] of Object.entries(definition.transitions)) {
     if (!NAME.test(key))
@@ -740,7 +730,14 @@ export function defineLifecycle<T extends LifecycleTypes>(
       }),
     );
   }
+  return transitions;
+}
 
+function validateGraph<T extends LifecycleTypes>(
+  name: string,
+  { states, stateInfo, initialStates }: StateTable<T>,
+  transitions: ReadonlyMap<string, LifecycleTransition<T>>,
+) {
   // Every state is reached from an initial one, a final state has no way
   // out, and every other state has one: a slip in either is almost always a
   // transition someone forgot.
@@ -774,7 +771,14 @@ export function defineLifecycle<T extends LifecycleTypes>(
         name,
         `state "${state}" cannot be reached from an initial state.`,
       );
+}
 
+function readStateHooks<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+  name: string,
+  { known, stateInfo, ownHooks }: StateTable<T>,
+  collect: CollectEffect<T>,
+) {
   const onEnter = new Map<T['state'], readonly EffectDefinition<T>[]>();
   for (const [state, entered] of Object.entries(definition.onEnter ?? {}) as [
     T['state'],
@@ -823,15 +827,15 @@ export function defineLifecycle<T extends LifecycleTypes>(
     ownHooks.onLeaveState,
     'onLeaveState',
   );
+  return { onEnter, onEnterState, onLeaveState };
+}
 
-  for (const effect of effects.values())
-    for (const next of [effect.onSuccess, effect.onFailure])
-      if (next !== undefined && !transitions.has(next))
-        throw invalid(
-          name,
-          `effect "${effect.name}" continues with unknown transition "${next}".`,
-        );
-
+function readTriggers<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+  name: string,
+  known: StateTable<T>['known'],
+  transitions: ReadonlyMap<string, LifecycleTransition<T>>,
+) {
   const triggers = new Map<string, LifecycleTrigger<T>>();
   for (const [key, trigger] of Object.entries(definition.triggers ?? {})) {
     const transition = transitions.get(trigger.transition);
@@ -860,7 +864,16 @@ export function defineLifecycle<T extends LifecycleTypes>(
       }),
     );
   }
+  return triggers;
+}
 
+function validateParameters<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+  name: string,
+  states: ReadonlySet<string>,
+  transitions: ReadonlyMap<string, LifecycleTransition<T>>,
+  triggers: ReadonlyMap<string, LifecycleTrigger<T>>,
+) {
   const configuration = definition.parameterConfiguration;
   if (configuration) {
     if (triggers.size && !definition.dueAtField)
@@ -915,6 +928,68 @@ export function defineLifecycle<T extends LifecycleTypes>(
       }
     }
   }
+}
+
+/**
+ * Checks a lifecycle once, when the module is loaded, so a typo in a state or
+ * a transition fails the import rather than a request.
+ */
+export function defineLifecycle<T extends LifecycleTypes>(
+  definition: LifecycleDefinition<T>,
+): Lifecycle<T> {
+  const name = definition.name;
+  if (!NAME.test(name)) throw invalid(name, 'the name is not an identifier.');
+  const key = definition.key ?? name;
+  if (!NAME.test(key)) throw invalid(name, 'the key is not an identifier.');
+  const version = definition.version ?? 1;
+  if (!Number.isSafeInteger(version) || version < 1)
+    throw invalid(name, 'the version is not a positive integer.');
+  const defaulted = [
+    ...(definition.key === undefined ? (['key'] as const) : []),
+    ...(definition.version === undefined ? (['version'] as const) : []),
+  ];
+  const { definitionField } = definition;
+  if (definitionField !== undefined && !NAME.test(definitionField))
+    throw invalid(name, 'the definition field is not an identifier.');
+
+  const table = readStates(definition, name);
+  const { states, stateInfo, initialStates, known } = table;
+  const { stateField, changedAtField, versionField, owned, management } =
+    readFields(definition, name, definitionField, known);
+  const effects = new Map<string, EffectDefinition<T>>();
+  const collect = (effect: EffectDefinition<T>, where: string): void => {
+    const existing = effects.get(effect.name);
+    if (existing && existing !== effect)
+      throw invalid(
+        name,
+        `${where} uses a second effect named "${effect.name}".`,
+      );
+    effects.set(effect.name, effect);
+  };
+
+  for (const effects of Object.values<
+    readonly EffectDefinition<T>[] | undefined
+  >(management?.onEnter ?? {}))
+    for (const effect of effects ?? []) collect(effect, 'management.onEnter');
+
+  const transitions = readTransitions(definition, name, table, owned, collect);
+  validateGraph(name, table, transitions);
+  const { onEnter, onEnterState, onLeaveState } = readStateHooks(
+    definition,
+    name,
+    table,
+    collect,
+  );
+  for (const effect of effects.values())
+    for (const next of [effect.onSuccess, effect.onFailure])
+      if (next !== undefined && !transitions.has(next))
+        throw invalid(
+          name,
+          `effect "${effect.name}" continues with unknown transition "${next}".`,
+        );
+
+  const triggers = readTriggers(definition, name, known, transitions);
+  validateParameters(definition, name, states, transitions, triggers);
   return Object.freeze({
     name,
     key,

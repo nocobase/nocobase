@@ -10,12 +10,7 @@ import {
   CollectionMetadataStoreOptionsError,
   CollectionMetadataStoreReadOnlyError,
 } from './document-store-errors.js';
-import {
-  cloneStoredCollectionMetadata,
-  contentRevision,
-  paginateCollectionMetadata,
-  validateCollectionMetadataStoreName,
-} from './document-store-helpers.js';
+import { CollectionMetadataSnapshot } from './document-store-helpers.js';
 import type {
   CollectionMetadataDocument,
   StoredCollectionMetadata,
@@ -33,43 +28,34 @@ export class ModuleCollectionMetadataStore implements CollectionMetadataStore {
     optimisticConcurrency: false,
   });
 
-  private readonly documents = new Map<string, StoredCollectionMetadata>();
-  private initialized = false;
+  private snapshot?: CollectionMetadataSnapshot;
 
   constructor(private readonly options: ModuleCollectionMetadataStoreOptions) {}
 
   async initialize(): Promise<void> {
-    if (this.initialized) return;
-    const next = new Map<string, StoredCollectionMetadata>();
+    if (this.snapshot) return;
+    const next = new CollectionMetadataSnapshot();
     for (const input of this.options.documents) {
       const document = validateCollectionMetadataDocument(input);
-      if (next.has(document.name)) {
+      if (!next.add(document)) {
         throw new CollectionMetadataStoreOptionsError(
           `Module Collection Metadata contains duplicate document "${document.name}".`,
         );
       }
-      next.set(document.name, {
-        document,
-        revision: contentRevision(document),
-      });
     }
-    this.documents.clear();
-    for (const [name, stored] of next) this.documents.set(name, stored);
-    this.initialized = true;
+    this.snapshot = next;
   }
 
   async get(name: string): Promise<StoredCollectionMetadata | undefined> {
     await this.initialize();
-    validateCollectionMetadataStoreName(name);
-    const stored = this.documents.get(name);
-    return stored ? cloneStoredCollectionMetadata(stored) : undefined;
+    return this.snapshot!.get(name);
   }
 
   async list(
     options: ListCollectionMetadataOptions = {},
   ): Promise<CollectionMetadataPage> {
     await this.initialize();
-    return paginateCollectionMetadata([...this.documents.values()], options);
+    return this.snapshot!.list(options);
   }
 
   async put(

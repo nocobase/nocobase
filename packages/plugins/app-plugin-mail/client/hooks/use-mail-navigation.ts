@@ -392,8 +392,7 @@ export function useMailNavigation({
     const count = (filter: {
       readonly folderId?: string;
       readonly unread?: boolean;
-    }): Promise<number | undefined> =>
-      mail.countMessages({ accountId: scope, ...filter });
+    }): Promise<number> => mail.countMessages({ accountId: scope, ...filter });
     const timer = window.setTimeout(() => {
       void Promise.allSettled([
         count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.inbox, unread: true }),
@@ -401,7 +400,7 @@ export function useMailNavigation({
         count({ unread: true }),
       ]).then(([inbox, drafts, unread]) => {
         if (!active) return;
-        const value = (result: PromiseSettledResult<number | undefined>) =>
+        const value = (result: PromiseSettledResult<number>) =>
           result.status === 'fulfilled' ? result.value : undefined;
         setCounts({
           inbox: value(inbox),
