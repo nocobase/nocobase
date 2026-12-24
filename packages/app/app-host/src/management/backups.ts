@@ -24,7 +24,8 @@ import {
 import { InProcessCommandRunner } from './app-command.ts';
 import type { ManagedReconciler } from './managed-reconciler.ts';
 import { assertOperationId } from './operation-log.ts';
-import { HostManagementError, type OperationCheckpoint } from './scopes.ts';
+import type { OperationCheckpoint } from './scopes.ts';
+import { HostManagementError } from './errors.ts';
 import type {
   HostBackup,
   HostBackupOptions,
