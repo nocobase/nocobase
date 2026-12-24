@@ -332,9 +332,9 @@ const deDE: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Nutzt die Modelldienste der Anwendung. Beantwortet Fragen, fragt Daten ab und führt im Rahmen Ihrer Berechtigungen Geschäftsaktionen aus, etwa Genehmigungsentwürfe konfigurieren.',
+        'Beantwortet Fragen, fragt Daten ab und erledigt Geschäftsvorgänge im Rahmen Ihrer Berechtigungen. Keine Laufzeitumgebung nötig.',
       codingHint:
-        'Nutzt Codex, Claude Code oder ein anderes Tool auf einer verbundenen Laufzeitumgebung. Liest und schreibt Dateien, führt Befehle und Tests im Projektverzeichnis aus.',
+        'Liest und schreibt Projektdateien mit einem Coding-Tool, führt Befehle und Tests aus. Zuerst eine Laufzeitumgebung verbinden.',
     },
     search: 'Agents suchen',
     pageDescription:

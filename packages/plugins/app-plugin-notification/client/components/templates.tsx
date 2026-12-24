@@ -793,7 +793,7 @@ function KindDetail({
   return (
     <>
       <SheetHeader className='border-b pr-12'>
-        <SheetTitle className='text-lg'>
+        <SheetTitle>
           {detail ? text(detail.name) : t('templates.details')}
         </SheetTitle>
         <SheetDescription

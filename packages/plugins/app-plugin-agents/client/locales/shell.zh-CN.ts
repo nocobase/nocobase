@@ -51,10 +51,9 @@ const shellZhCN: typeof shellEnUS = {
       filterLabel: '按类型筛选',
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
-      chatHint:
-        '直接调用模型服务回答。适合问答、查数据，并在你的权限内办理业务。不需要运行环境。',
+      chatHint: '适合问答、查数据和在你的权限内办理业务，无需运行环境。',
       codingHint:
-        '在运行环境里用 Codex、Claude Code 等编码工具干活，能读写项目文件、执行命令和跑测试。需要先连接运行环境。',
+        '使用编码工具读写项目文件、执行命令和运行测试，需先连接运行环境。',
     },
     search: '搜索 Agent',
     pageDescription:

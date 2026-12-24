@@ -337,9 +337,9 @@ const frFR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Utilise les services de modèles de l’application. Répond aux questions, consulte des données et, selon vos autorisations, effectue des actions métier, comme configurer des brouillons d’approbation.',
+        'Répond aux questions, consulte des données et traite des opérations métier selon vos autorisations. Aucun environnement d’exécution requis.',
       codingHint:
-        'Utilise Codex, Claude Code ou un autre outil d’un environnement d’exécution connecté. Lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
+        'Avec un outil de codage, lit et écrit les fichiers du projet, exécute commandes et tests. Connectez d’abord un environnement d’exécution.',
     },
     search: 'Rechercher des agents',
     pageDescription:

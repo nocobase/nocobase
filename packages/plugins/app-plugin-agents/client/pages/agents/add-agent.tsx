@@ -105,7 +105,7 @@ export function AddAgent({
       }}
     >
       <SheetContent
-        className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[640px]'
+        className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
         data-testid='add-agent'
       >
         <SheetHeader className='shrink-0 border-b'>
