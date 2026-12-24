@@ -37,6 +37,8 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/approvals',
     auth: 'required',
     authz: 'skip',
+    // A list beside its document takes the whole column.
+    layout: 'fullWidth',
     breadcrumb: { title: 'nav.center' },
     // Shown in the main sidebar by default once registered; hide with `hide('@nocobase/app-plugin-approvals:approvals')`
     // in `client/config/app-menu.ts`.

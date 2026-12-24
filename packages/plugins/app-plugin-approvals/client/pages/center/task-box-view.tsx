@@ -305,7 +305,10 @@ function BoxWorkspace({
           (!chosenTask || row.taskId === chosenTask),
       )
     : undefined;
-  if (wide && !chosenId && !held && rows[0]) setHeld(rows[0]);
+  // What was just decided may still be listed until the list is read again.
+  const [decided, setDecided] = useState<ReadonlySet<string>>(() => new Set());
+  const first = rows.find((row) => !decided.has(row.key));
+  if (wide && !chosenId && !held && first) setHeld(first);
   const automatic = wide && !chosenId ? held : undefined;
   const selectedKey =
     chosen?.key ??
@@ -327,11 +330,18 @@ function BoxWorkspace({
     update({ item: '', task: '' }, true);
   };
   const index = rows.findIndex((row) => row.key === selectedKey);
+  const leave = (keys: readonly string[]): void =>
+    setDecided((previous) => new Set([...previous, ...keys]));
   /** After a decision: the next document on a wide screen, the list on a narrow one. */
   const handled = (): void => {
-    const next = rows[index + 1] ?? rows[index - 1];
-    if (wide && index >= 0 && next && next.document.id !== documentId)
-      select(next);
+    // Elsewhere the document stays in the list, and so does its reader.
+    if (box === 'mine' || box === 'done' || box === 'cc') return;
+    if (selectedKey) leave([selectedKey]);
+    const next = [...rows.slice(index + 1), ...rows.slice(0, index).reverse()];
+    const row = next.find(
+      (item) => !decided.has(item.key) && item.document.id !== documentId,
+    );
+    if (wide && index >= 0 && row) select(row);
     else close();
   };
 
@@ -351,6 +361,7 @@ function BoxWorkspace({
       for (const key of keys) next.delete(key);
       return next;
     });
+    leave(keys);
     if (selectedKey && keys.includes(selectedKey)) close();
   };
 
@@ -385,7 +396,10 @@ function BoxWorkspace({
         target?.closest?.(
           'input,textarea,select,[contenteditable=""],[contenteditable="true"],[role=dialog],[role=menu],[role=listbox]',
         ) ||
-        document.querySelector('[role=dialog],[role=alertdialog]')
+        // A toast is a dialog too, and blocks nothing.
+        document.querySelector(
+          '[role=dialog]:not([aria-modal=false]),[role=alertdialog]',
+        )
       )
         return;
       event.preventDefault();
@@ -433,7 +447,7 @@ function BoxWorkspace({
               )
             }
           >
-            <TabsList variant='line' className='h-10 gap-4 p-0'>
+            <TabsList variant='line' className='h-10 gap-4 border-b-0! p-0'>
               {tabs.map((item) => {
                 const number = item.count?.(totals) ?? 0;
                 return (

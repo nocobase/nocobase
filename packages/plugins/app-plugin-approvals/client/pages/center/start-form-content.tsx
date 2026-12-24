@@ -720,32 +720,27 @@ function StartFormBody({
   );
   return (
     <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
-      <div className='flex items-center justify-between gap-3'>
-        {onBack ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='-ml-2 lg:hidden'
-            onClick={onBack}
-          >
-            <ArrowLeft aria-hidden />
-            {t('center.detail.backToList')}
-          </Button>
-        ) : (
-          <ButtonLink
-            variant='ghost'
-            size='sm'
-            className='-ml-2'
-            to={draft ? tasksPath('mine') : startPath()}
-          >
-            <ArrowLeft aria-hidden />
-            {t(draft ? 'center.detail.backToList' : 'center.start.back')}
-          </ButtonLink>
-        )}
-        <Badge variant='outline' className='ml-auto'>
-          {form.category ? `${form.category} ` : ''}V{form.versionNo}
-        </Badge>
-      </div>
+      {onBack ? (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-ml-2 w-fit lg:hidden'
+          onClick={onBack}
+        >
+          <ArrowLeft aria-hidden />
+          {t('center.detail.backToList')}
+        </Button>
+      ) : (
+        <ButtonLink
+          variant='ghost'
+          size='sm'
+          className='-ml-2 w-fit'
+          to={draft ? tasksPath('mine') : startPath()}
+        >
+          <ArrowLeft aria-hidden />
+          {t(draft ? 'center.detail.backToList' : 'center.start.back')}
+        </ButtonLink>
+      )}
       {draft &&
         banners.map(({ component: Banner, key }) => (
           <Banner key={key} document={draft} />
@@ -758,6 +753,12 @@ function StartFormBody({
             {draft ? (
               <Badge variant='secondary'>{t('center.status.draft')}</Badge>
             ) : null}
+            <span className='ml-auto flex gap-1.5'>
+              {form.category ? (
+                <Badge variant='outline'>{form.category}</Badge>
+              ) : null}
+              <Badge variant='outline'>V{form.versionNo}</Badge>
+            </span>
           </div>
           {form.description ? (
             <p className='mt-1 text-sm text-muted-foreground'>

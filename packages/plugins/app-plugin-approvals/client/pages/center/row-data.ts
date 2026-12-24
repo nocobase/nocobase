@@ -57,11 +57,8 @@ export const documentRow = (
 ): CenterRowData => ({
   key: document.id,
   document,
-  // What came back is dated by its return, anything else by its submission.
-  time:
-    document.status === 'returned'
-      ? (document.endedAt ?? document.startedAt)
-      : document.startedAt,
+  // The list is in submission order; a draft has no time.
+  time: document.startedAt,
   unread: false,
   overdue: false,
   mine: true,
