@@ -636,9 +636,7 @@ export class Transitions {
         comment: null,
         actorId: null,
       },
-      ...(op.conclusion && op.describeConclusion
-        ? { describe: op.describeConclusion }
-        : {}),
+      ...(op.describeConclusion ? { describe: op.describeConclusion } : {}),
       nodeKey,
       taskId: task ? String(task.id) : null,
     });

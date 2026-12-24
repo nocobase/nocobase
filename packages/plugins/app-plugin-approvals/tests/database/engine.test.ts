@@ -1164,7 +1164,11 @@ describe('engine', () => {
       source: 'example',
       requestId: requestId(),
       reason: 'Restart after installation',
+      describe: async ({ locale }) => 'Restarted in ' + locale,
     });
+    await expect(
+      notices.at(-1)!.describe!({ userId: USERS.lin, locale: 'de-DE' }),
+    ).resolves.toBe('Restarted in de-DE');
     expect(leave).not.toHaveBeenCalled();
   });
   it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(

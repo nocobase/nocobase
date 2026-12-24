@@ -229,7 +229,7 @@ export interface Operation {
   changes?: JsonObject | undefined;
   conclusion?: Conclusion;
   conclusionComment?: string | null;
-  describeConclusion?: ApprovalNotice['describe'];
+  describeConclusion?: ApprovalNotice['describe'] | undefined;
   leaving?: { node: WorkNode; run: NodeRunRow };
   /** Where the run stops when the operation ends without a conclusion. */
   position?: string;

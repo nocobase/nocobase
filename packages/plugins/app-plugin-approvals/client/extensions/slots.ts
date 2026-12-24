@@ -278,6 +278,10 @@ export interface ApprovalClientNodeType {
   }>;
   activity?(event: ApprovalEventView, document: ApprovalDocument): ReactNode;
   step?(node: import('../../shared/views.js').ApprovalNodeView): string;
+  /** Why the step sent the document back, on the page of whoever is to revise it; `step` without it. */
+  returnReason?(
+    node: import('../../shared/views.js').ApprovalNodeView,
+  ): string | undefined;
   /**
    * How the step reads in the activity, instead of `step` while it waits and of `activity` for its events. The parts
    * it names replace the plugin's own; `null` hides an event another row already covers.

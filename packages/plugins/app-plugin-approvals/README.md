@@ -225,7 +225,7 @@ await kernel.terminateDocument({
 });
 ```
 
-Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source.
+Use `submit: true` to submit immediately. The optional `skipEnabled` and `skipInitiator` flags default to false. Both still require an active applicant and a ready current version. A saved draft retains its own exemptions when that applicant opens and submits it. The form and preview accept the draft ID and verify ownership. HTTP clients cannot set the flags. Termination records the system actor, reason and source. Pass `describe({ userId, locale })` to word the reason of the applicant's notice in their language.
 
 If the plugin prepared its input against a particular definition, include its `versionId` and `revision` in `kernel.startDocument`. A stale definition fails with `DOCUMENT_CHANGED`. Pass the same arguments when replaying a request.
 
@@ -266,7 +266,7 @@ const verification: ApprovalClientNodeType = {
 };
 ```
 
-Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `view` is what `view` answers for the visit the row is about, so a step passed twice and an earlier round keep what each visit showed. `last` marks the last event of its visit. `node` is the step's current state, given for the waiting row and the last event of the current round. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `view` is what `view` answers for the visit the row is about, so a step passed twice and an earlier round keep what each visit showed. `last` marks the last event of its visit. `node` is the step's current state, given for the waiting row and the last event of the current round. When a step returned the document, the page says `returnReason(node)`, such as a reviewer's comment, or `step(node)` without it. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.
 
 A step with `envUsers` also implements `people(config)`, the conditions of whom it is for, so the node list shows them and finds a step whose people are missing. `summary(config, { people })` and `Settings` receive the people named in this environment.
 

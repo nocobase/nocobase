@@ -1423,7 +1423,8 @@ function Outcome({
     // An extension's step sends a document back without anybody's task; what it came to is the reason.
     const node = returned ? undefined : lastReached(document);
     const plugin = node && nodeTypes.find((item) => item.type === node.type);
-    const caption = node && plugin?.step?.(node);
+    const caption =
+      node && (plugin?.returnReason?.(node) ?? plugin?.step?.(node));
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
         <CornerUpLeft aria-hidden />

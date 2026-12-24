@@ -2828,43 +2828,50 @@ describe('plugin steps and drafts', () => {
     },
   );
 
-  it('names the plugin step that returned a document and what it came to', async () => {
-    const base = document();
-    await pages(
-      {
-        nodeTypes: [
-          {
-            ...linked,
-            step: () => 'Order rejected',
-          },
-        ],
-      },
-      (call) =>
-        call.path.endsWith('/documents/7')
-          ? {
-              data: document({
-                status: 'returned',
-                myTasks: [],
-                run: {
-                  ...base.run!,
-                  nodes: [
-                    {
-                      key: 'seal',
-                      name: 'Seal',
-                      type: 'linked',
-                      status: 'done',
-                      tasks: [],
-                    },
-                  ],
-                },
-              }),
-            }
-          : { data: [], meta: {} },
-    );
-    expect(
-      await screen.findByText(/Seal returned it: Order rejected/),
-    ).toBeInTheDocument();
-  });
+  it.each([
+    ['what it came to', undefined, 'Order rejected'],
+    ['its reason', 'Wrong supplier', 'Wrong supplier'],
+  ])(
+    'names the plugin step that returned a document and %s',
+    async (_, reason, said) => {
+      const base = document();
+      await pages(
+        {
+          nodeTypes: [
+            {
+              ...linked,
+              step: () => 'Order rejected',
+              returnReason: () => reason,
+            },
+          ],
+        },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? {
+                data: document({
+                  status: 'returned',
+                  myTasks: [],
+                  run: {
+                    ...base.run!,
+                    nodes: [
+                      {
+                        key: 'seal',
+                        name: 'Seal',
+                        type: 'linked',
+                        status: 'done',
+                        tasks: [],
+                      },
+                    ],
+                  },
+                }),
+              }
+            : { data: [], meta: {} },
+      );
+      expect(
+        await screen.findByText(new RegExp('Seal returned it: ' + said)),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('shows the latest visit of a plugin step the round went through twice', async () => {
     const base = document();
