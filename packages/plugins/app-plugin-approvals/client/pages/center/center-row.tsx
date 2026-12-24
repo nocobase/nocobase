@@ -11,7 +11,6 @@ import { approvalIcon } from '#lib/approval-icons';
 import { formatPeople, formatShownValue, formatValue } from '#lib/format';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import { documentStatusKey } from '../../../shared/document-status.js';
-import { ClippedText } from './clipped-text.js';
 import type { CenterRowData } from './row-data.js';
 
 /** The business fields the approval is configured to summarize, on one line; whose it is stands before them. */
@@ -93,17 +92,17 @@ export function CenterRow({
               className='size-1.5 shrink-0 rounded-full bg-primary'
             />
           ) : null}
-          {/* The title's target covers the whole row; the checkbox and the texts that can be cut short stand above it. */}
+          {/* The title's target covers the whole row; the checkbox stands above it. */}
           <button
             type='button'
             className={cn(
-              'min-w-0 flex-1 text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+              'min-w-0 flex-1 truncate text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
               selected || row.unread ? 'font-semibold' : 'font-medium',
             )}
             aria-current={selected ? 'true' : undefined}
             onClick={onOpen}
           >
-            <ClippedText text={document.title} className='block' />
+            {document.title}
           </button>
           {row.status ? (
             <Badge
@@ -134,39 +133,42 @@ export function CenterRow({
           )}
         </div>
         {summary ? (
-          <ClippedText
-            text={summary}
-            className='text-xs text-muted-foreground'
-            slot='approval-row-summary'
-            onClick={onOpen}
-          />
+          <p
+            className='truncate text-xs text-muted-foreground'
+            data-slot='approval-row-summary'
+          >
+            {summary}
+          </p>
         ) : null}
-        <div className='grid grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-2 text-[11px] text-muted-foreground'>
+        {/* One line: every part is as high as the approval's tag and centered in it. */}
+        <div className='grid h-5 grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-2 text-[11px] leading-5 text-muted-foreground'>
           <span className='flex min-w-0'>
-            <span className='inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5'>
+            <span className='inline-flex h-5 max-w-full items-center gap-1 rounded bg-muted px-1.5'>
               {createElement(approvalIcon(document.icon) ?? FileCheck, {
                 className: 'size-3 shrink-0',
                 'aria-hidden': true,
               })}
-              <ClippedText text={document.name} onClick={onOpen} />
+              <span className='truncate'>{document.name}</span>
             </span>
           </span>
           <span className='flex min-w-0 items-center gap-1'>
-            {/* The number keeps its width; whom the task is handled for gives way. */}
-            <span className='max-w-full shrink-0 truncate font-mono'>
+            {/* The number keeps its width; whom the task is handled for gives way. A monospaced font would sit higher than its
+                neighbors. */}
+            <span className='max-w-full shrink-0 truncate tabular-nums'>
               #{document.id}
             </span>
             {row.actingFor ? (
-              <ClippedText
-                text={`· ${t('center.list.actingFor', { name: row.actingFor })}`}
-                className='text-primary'
-                onClick={onOpen}
-              />
+              <span className='truncate text-primary'>
+                · {t('center.list.actingFor', { name: row.actingFor })}
+              </span>
             ) : null}
             {Children.toArray(row.badges)}
           </span>
           {when ? (
-            <time dateTime={row.time ?? undefined} title={when.absolute}>
+            <time
+              dateTime={row.time ?? undefined}
+              className='shrink-0 whitespace-nowrap tabular-nums'
+            >
               {when.relative}
             </time>
           ) : null}

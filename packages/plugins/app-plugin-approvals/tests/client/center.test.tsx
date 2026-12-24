@@ -1285,44 +1285,6 @@ describe('the list beside its document', () => {
     },
   );
 
-  it('shows the whole of a text only where it is cut short and hovered, and still opens the row from it', async () => {
-    const cut = 'Trip to Berlin';
-    for (const [name, width] of [
-      ['scrollWidth', (text: string | null) => (text === cut ? 200 : 100)],
-      ['clientWidth', () => 100],
-    ] as const)
-      vi.spyOn(Element.prototype, name, 'get').mockImplementation(function (
-        this: Element,
-      ) {
-        return width(this.textContent);
-      });
-    onTestFinished(() => {
-      vi.restoreAllMocks();
-    });
-    const { container } = await open(
-      '/approvals/pending',
-      answer(() => [first, second]),
-    );
-    const tip = () =>
-      document_().querySelector('[data-slot="tooltip-content"]');
-    const hover = async (element: Element): Promise<void> => {
-      fireEvent.pointerEnter(element, { pointerType: 'mouse' });
-      fireEvent.mouseEnter(element);
-      fireEvent.mouseMove(element);
-      await new Promise((resolve) => setTimeout(resolve, 700));
-    };
-    await hover(await screen.findByText('Trip to Rome'));
-    expect(tip()).toBeNull();
-    const title = screen.getByText(cut);
-    await hover(title);
-    expect(tip()).toHaveTextContent(cut);
-    expect(title.closest('button')).not.toHaveAttribute('title');
-    fireEvent.click(
-      container.querySelector('[data-slot="approval-row-summary"]')!,
-    );
-    expect(await screen.findByRole('button', { name: /Back/ })).toBeVisible();
-  });
-
   it('decides several tasks with one comment, each at the revision it was read at, and keeps the ones that failed', async () => {
     batchEntry.offered = true;
     onTestFinished(() => {
@@ -1449,6 +1411,8 @@ describe('the list beside its document', () => {
     const row = document_().querySelector<HTMLElement>('[data-row]')!;
     expect(within(row).getByText('To assign')).toBeVisible();
     expect(within(row).queryByText('In approval')).toBeNull();
+    // The title's target covers the row, so a tooltip on it would show wherever the pointer rests.
+    expect(row.querySelector('[title]')).toBeNull();
     // An extension's list runs on without day headings, as history does.
     expect(
       within(

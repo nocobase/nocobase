@@ -38,7 +38,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.row-text",
     "title": "A person recognizes an approval from its row without opening it",
-    "expected": "A row shows the approval's usual name in full, with the document numbers aligned from row to row and the time readable, on a wide window and on a phone. Where a title, a summary or a long approval name is cut short, pointing at that text shows all of it; pointing at a text that fits or anywhere else in the row shows nothing."
+    "expected": "A row shows the approval's usual name in full, and its name, number and time stand on one line, with the numbers aligned from row to row, on a wide window and on a phone. Pointing at a row shows no tooltip; a title or summary that is cut short is read in full in the approval itself."
   },
   {
     "key": "approvals.document-keeps-list",
