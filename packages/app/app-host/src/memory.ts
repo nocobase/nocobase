@@ -26,14 +26,15 @@ function reclaimableHeadroom(limit: number, native: number): number {
   const root = v1 ? '/sys/fs/cgroup/memory' : '/sys/fs/cgroup';
   const outside = group.split('/').includes('..');
   if (outside && !v1) return 0;
-  const directory = group === '/' || outside ? root : root + group;
+  let directory = group === '/' || outside ? root : root + group;
   let stats: string;
   try {
     stats = readFileSync(`${directory}/memory.stat`, 'utf8');
   } catch {
     // Like libuv, try the v1 mount root when the host path isn't visible inside the container.
     if (!v1 || directory === root) return 0;
-    stats = readFileSync(`${root}/memory.stat`, 'utf8');
+    directory = root;
+    stats = readFileSync(`${directory}/memory.stat`, 'utf8');
   }
   // v1 usage includes descendants. Never add active_file, shmem or the entire file counter.
   const inactive =
@@ -41,9 +42,10 @@ function reclaimableHeadroom(limit: number, native: number): number {
     /^inactive_file[ \t]+(\d+)$/m.exec(stats);
   const bytes = Number(inactive?.[1]);
   if (!Number.isSafeInteger(bytes) || !bytes) return 0;
-  // libuv clips negative headroom to zero. Above memory.high, reclaim must first cover the excess.
-  if (!v1 && native === 0) {
-    const current = readFileSync(`${directory}/memory.current`, 'utf8').trim();
+  // libuv clips negative headroom to zero. Reclaim must first cover any excess above the effective limit.
+  if (native === 0) {
+    const usageFile = v1 ? 'memory.usage_in_bytes' : 'memory.current';
+    const current = readFileSync(`${directory}/${usageFile}`, 'utf8').trim();
     const used = Number(current);
     if (!/^\d+$/.test(current) || !Number.isSafeInteger(used)) return 0;
     return Math.max(0, bytes - Math.max(0, used - limit));

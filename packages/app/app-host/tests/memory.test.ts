@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { freemem, totalmem } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
+import { sampleNodeMemory } from '@nocobase/app-host/management';
 import { sampleHostMemory } from '../src/memory.js';
 
 vi.mock('node:fs', async (original) => {
@@ -98,6 +99,10 @@ it('keeps native availability without a cgroup limit', () => {
     'MemAvailable: 1 kB\n0::/\ninactive_file 500',
   );
   expect(sampleHostMemory().available).toBe(100);
+  expect(sampleNodeMemory()).toEqual({
+    totalBytes: totalmem(),
+    availableBytes: 100,
+  });
 });
 
 it.runIf(process.platform === 'linux').each([
@@ -121,5 +126,39 @@ it.runIf(process.platform === 'linux').each([
       throw new Error('unavailable');
     });
     expect(sampleHostMemory().available).toBe(expected);
+  },
+);
+
+const MiB = 1024 ** 2;
+
+it.runIf(process.platform === 'linux').each([
+  ['v1 soft limit', '5:memory:/tenant', 'memory/tenant', 1000, 0],
+  ['v2 high limit', '0::/tenant', 'tenant', 1000, 0],
+  ['v1 partial reclaim', '5:memory:/tenant', 'memory/tenant', 800, 112],
+  ['v1 mount fallback', '5:memory:/docker/abc', 'memory', 800, 112],
+  ['v1 missing usage', '5:memory:/tenant', 'memory/tenant', null, 0],
+  ['v1 invalid usage', '5:memory:/tenant', 'memory/tenant', 'invalid', 0],
+] as const)(
+  'reports the effective limit and remaining cache for %s',
+  (_, groups, directory, usage, expected) => {
+    vi.spyOn(process, 'constrainedMemory').mockReturnValue(512 * MiB);
+    vi.spyOn(process, 'availableMemory').mockReturnValue(0);
+    const base = `/sys/fs/cgroup/${directory}`;
+    const usageFile = groups.startsWith('0::')
+      ? 'memory.current'
+      : 'memory.usage_in_bytes';
+    vi.mocked(readFileSync).mockImplementation((path) => {
+      if (path === '/proc/meminfo') return 'MemAvailable: 1048576 kB\n';
+      if (path === '/proc/self/cgroup') return groups;
+      if (path === `${base}/memory.stat`) return `inactive_file ${400 * MiB}\n`;
+      if (path === `${base}/${usageFile}` && usage !== null)
+        return typeof usage === 'number' ? String(usage * MiB) : usage;
+      throw new Error('unavailable');
+    });
+    expect(sampleHostMemory().available).toBe(expected * MiB);
+    expect(sampleNodeMemory()).toEqual({
+      totalBytes: 512 * MiB,
+      availableBytes: expected * MiB,
+    });
   },
 );
