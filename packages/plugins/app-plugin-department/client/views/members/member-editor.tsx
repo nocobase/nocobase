@@ -22,12 +22,14 @@ import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
+import { useEditorSession } from '../../hooks/use-department-workspace.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import { useDepartmentApi, useLoad, type MemberDetail } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { indexDepartments } from '../../lib/tree.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter } from './shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 /** One row of the editor: a department of the person, with its job title and marks. */
@@ -78,6 +80,12 @@ function Editor({
   const context = useMembersContext();
   const back = useBackToList();
   const readOnly = !manage;
+  const session = useEditorSession({
+    kind: 'person',
+    id: member.user.id,
+    mode: 'edit',
+    data: member,
+  });
   const sections = useService(
     departmentClientExtensionsToken,
   ).memberEditorSections.list();
@@ -164,7 +172,7 @@ function Editor({
     setFailedJobTitle(undefined);
     setPending(true);
     try {
-      await api.replaceAssignments(member.user.id, {
+      const input = {
         assignments: rows.map((row) => ({
           departmentId: row.departmentId,
           jobTitleId: row.jobTitle?.id ?? null,
@@ -172,8 +180,15 @@ function Editor({
           isLeader: row.isLeader,
         })),
         ...(sections.length ? { extensions } : {}),
+      };
+      const result = await submitEditor(session, input, () =>
+        api.replaceAssignments(member.user.id, input),
+      );
+      if (result.status === 'open') return;
+      toaster.show({
+        type: 'success',
+        title: result.message ?? t('common.saved'),
       });
-      toaster.show({ type: 'success', title: t('common.saved') });
       context.reload();
       back();
     } catch (failure) {
@@ -262,6 +277,7 @@ function Editor({
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-5'>
         <p className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
           <span className='text-muted-foreground'>{t('member.person')}</span>

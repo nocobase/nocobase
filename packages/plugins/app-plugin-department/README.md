@@ -42,7 +42,7 @@ All paths are relative to `/api/departments`. Read operations require `departmen
 | ------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | GET           | `/tree`                              | Active departments, leaders, distinct subtree headcounts and assignment totals    |
 | GET           | `/search`                            | Department and person matches by `q` with separate totals                         |
-| GET           | `/members`                           | People and active assignments, optionally restricted to a subtree                 |
+| GET           | `/members`                           | People and active assignments, by subtree, assignment or `search` text            |
 | GET           | `/people`                            | Account candidates, including disabled people and excluding service accounts      |
 | GET           | `/users/{userId}`                    | Membership editor data and registered extension values                            |
 | GET           | `/{departmentId}`                    | Path, leaders, direct member count and membership version                         |

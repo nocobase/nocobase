@@ -160,6 +160,7 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
     ...paging,
     ...filter,
     userId: userId.optional(),
+    search,
     assignment: z
       .enum(['all', 'assigned', 'unassigned'])
       .optional()

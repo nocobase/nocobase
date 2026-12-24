@@ -14,6 +14,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, type To } from 'react-router';
 
 import { Button } from './ui/button.js';
@@ -27,6 +28,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from './ui/dialog.js';
+import { OverlayScopeContext } from './overlay-scope-context.js';
 import {
   RouteOverlayContext,
   RouteOverlayHostContext,
@@ -108,6 +110,7 @@ function holdStillPointer(event: Event | undefined): (() => void) | undefined {
  * On a route that declares a `dialog` or `drawer` presentation the application has already opened the panel, and this
  * component configures that one instead of opening a second: its title, description, footer, `closeTo` and
  * `beforeClose` move to the host and its children render in the host's body. On any other route it opens its own.
+ * Inside an `OverlayScopeProvider` the panel it opens covers that region only and leaves the rest of the page usable.
  * The host context comes from `@nocobase/app-client`, so a plugin's own copy of this component joins the same panel.
  */
 export function RouteOverlay(
@@ -161,6 +164,9 @@ function RouteOverlayFrame({
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const parentPopup = useContext(ParentPopupContext);
+  // Settled when the panel opens, so narrowing the window later never moves it and loses what was entered.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [scope] = useState(useContext(OverlayScopeContext));
   const popupRef = useRef<HTMLDivElement>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   // A parent route's Activity can stop at its first DOM element, while this portal lives outside that element.
@@ -178,7 +184,8 @@ function RouteOverlayFrame({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-  }, []);
+    return scope?.hold();
+  }, [scope]);
   const navigate = useNavigate();
   const location = useLocation();
   const closeScope = useMemo(
@@ -238,7 +245,12 @@ function RouteOverlayFrame({
     [close, isClosing],
   );
 
-  return (
+  const dismiss = (event: Event | undefined) =>
+    void close(holdStillPointer(event)).catch((error: unknown) => {
+      console.error('Failed to close route overlay', error);
+    });
+
+  const panel = (
     <RouteOverlayContext.Provider value={value}>
       {/* Covers the panel body too, so an overlay placed at this page's outlet
           finds the enclosing panel without knowing where the outlet lives. */}
@@ -246,18 +258,32 @@ function RouteOverlayFrame({
         <Dialog
           backDismiss={false}
           open
+          // In a scope the page beside the panel stays usable, so moving focus or pressing there does not close it.
+          modal={!scope}
+          disablePointerDismissal={!!scope}
           onOpenChange={(open, details) => {
-            if (!open)
-              void close(holdStillPointer(details.event)).catch(
-                (error: unknown) => {
-                  console.error('Failed to close route overlay', error);
-                },
-              );
+            if (open) return;
+            // Escape belongs to the panel only while focus is in it, not to a search box beside the region.
+            const focused = document.activeElement;
+            if (
+              scope &&
+              details.reason === 'escape-key' &&
+              focused !== document.body &&
+              !popupRef.current?.contains(focused)
+            )
+              return;
+            dismiss(details.event);
           }}
         >
-          <DialogPortal ref={setPortal}>
+          <DialogPortal ref={setPortal} container={scope?.container}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
-            <DialogOverlay forceRender />
+            <DialogOverlay
+              forceRender
+              className={cn(scope && 'absolute')}
+              onClick={
+                scope ? (event) => dismiss(event.nativeEvent) : undefined
+              }
+            />
             {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
               ref={popupRef}
@@ -271,8 +297,10 @@ function RouteOverlayFrame({
                     ? previous
                     : parentPopup.current;
                 }
-                if (previous && !previous.isConnected)
-                  return returnFocus?.() ?? true;
+                const opener = scope ? scope.opener() : previous;
+                if (scope && opener?.isConnected) return opener;
+                if (scope || (opener && !opener.isConnected))
+                  return returnFocus?.() ?? scope?.returnFocus?.() ?? true;
                 return true;
               }}
               className={cn(
@@ -284,6 +312,10 @@ function RouteOverlayFrame({
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
                   'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                scope &&
+                  (drawer
+                    ? 'absolute inset-y-0 h-full max-h-full'
+                    : 'absolute max-h-[calc(100%-2rem)]'),
                 className,
               )}
             >
@@ -338,4 +370,7 @@ function RouteOverlayFrame({
       </ParentPopupContext.Provider>
     </RouteOverlayContext.Provider>
   );
+  // The dialog leaves its focus guards where it renders. They move out of the inert content with it, so Tab goes from
+  // the panel to what follows the region and back.
+  return scope ? <>{createPortal(panel, scope.container)}</> : panel;
 }

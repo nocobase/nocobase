@@ -30,6 +30,20 @@ export {
   type MyDepartmentsResult,
 } from './hooks/use-department-data.js';
 export { DepartmentDirectoryProvider } from './components/department-directory-provider.js';
+export { DepartmentWorkspaceProvider } from './components/department-workspace-provider.js';
+export { useDepartmentWorkspace } from './hooks/use-department-workspace.js';
+export type {
+  DepartmentEditorExtension,
+  DepartmentEditorResult,
+  DepartmentEditorSession,
+  DepartmentEditorTarget,
+  DepartmentWorkspace,
+} from './lib/workspace.js';
+export type { DepartmentApi } from './lib/api.js';
+export {
+  OverlayScopeProvider,
+  type OverlayScopeProviderProps,
+} from './components/overlay-scope.js';
 export type {
   CandidatesPage,
   DepartmentCandidate,

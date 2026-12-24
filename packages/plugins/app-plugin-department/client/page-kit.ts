@@ -19,3 +19,12 @@ export {
   type MemberRow,
   type JobTitle,
 } from './lib/api.js';
+/** The frames of the drawers and dialogs, for windows of another plugin that open beside them. */
+export {
+  RouteDialog,
+  type RouteDialogProps,
+} from './components/route-dialog.js';
+export {
+  RouteDrawer,
+  type RouteDrawerProps,
+} from './components/route-drawer.js';

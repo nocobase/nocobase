@@ -10,10 +10,10 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { useDepartmentApi, useLoad, type MemberTarget } from '../lib/api.js';
 import {
-  rememberDepartmentNames,
   useDepartmentNames,
+  useDepartmentNameStore,
 } from '../lib/department-names.js';
-import { rememberPersonNames, usePersonNames } from '../lib/person-names.js';
+import { usePersonNames, usePersonNameStore } from '../lib/person-names.js';
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
 import { DepartmentPeoplePicker } from './department-people-picker.js';
 import {
@@ -25,10 +25,11 @@ import { Button } from './ui/button.js';
 /** The active departments for the dialog, read when it opens. */
 function useDialogDepartments(open: boolean) {
   const api = useDepartmentApi();
+  const names = useDepartmentNameStore();
   return useLoad(
     async (): Promise<readonly DepartmentPickerItem[]> => {
       const tree = await api.tree();
-      rememberDepartmentNames(tree.departments);
+      names.remember(tree.departments);
       return [...tree.departments]
         .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
         .map(({ id, name, parentId }) => ({ id, name, parentId }));
@@ -280,6 +281,7 @@ export function PeopleField({
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const [open, setOpen] = useState(false);
   const names = usePersonNames(value);
+  const store = usePersonNameStore();
   return (
     <div className='space-y-1'>
       <Field
@@ -305,7 +307,7 @@ export function PeopleField({
         departmentId={departmentId}
         disabledUserIds={disabledUserIds}
         onChange={(ids, people) => {
-          rememberPersonNames(people);
+          store.remember(people);
           onChange(ids);
         }}
       />

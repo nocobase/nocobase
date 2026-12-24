@@ -63,6 +63,7 @@ import {
   ToggleGroupItem,
 } from '../../components/ui/toggle-group.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
+import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
@@ -72,6 +73,7 @@ import {
   type MemberRow,
 } from '../../lib/api.js';
 import { indexDepartments } from '../../lib/tree.js';
+import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import type { MembersOutletContext } from './context.js';
 import {
@@ -145,6 +147,7 @@ export function MembersView(): ReactElement {
   // The page's own route path: drawers return here, also under a business menu path such as /hr/departments.
   const listPath = useResolvedPath('.').pathname;
   const mobile = useIsMobile();
+  const { createButton } = useDepartmentWorkspace();
   const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
   const [query, setQuery] = useState('');
@@ -364,7 +367,12 @@ export function MembersView(): ReactElement {
         </span>
       ))}
       {access.manage ? (
-        <Button onClick={addMembers} className={cn(mobile && 'w-full')}>
+        <Button
+          // A workspace that styles the buttons adding a department keeps this one secondary to them.
+          variant={createButton ? 'outline' : 'default'}
+          onClick={addMembers}
+          className={cn(mobile && 'w-full')}
+        >
           <UserPlusIcon />
           {t('addMembers.title')}
         </Button>
@@ -618,7 +626,10 @@ export function MembersView(): ReactElement {
         )}
         action={
           access.manage ? (
-            <Button onClick={addDepartment}>
+            <Button
+              variant={createButtonVariant(createButton, 'default')}
+              onClick={addDepartment}
+            >
               <PlusIcon />
               {t('department.add')}
             </Button>
@@ -651,7 +662,7 @@ export function MembersView(): ReactElement {
           ) : null}
           {access.manage ? (
             <Button
-              variant='outline'
+              variant={createButtonVariant(createButton, 'outline')}
               size='icon'
               aria-label={t('department.add')}
               onClick={addDepartment}
@@ -691,6 +702,7 @@ export function MembersView(): ReactElement {
               <div className='flex items-center gap-2'>
                 {access.manage ? (
                   <Button
+                    variant={createButtonVariant(createButton, 'default')}
                     onClick={() => {
                       setSheet(false);
                       addDepartment();
@@ -726,7 +738,11 @@ export function MembersView(): ReactElement {
           <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
             <h2 className='font-semibold'>{t('tree.title')}</h2>
             {access.manage ? (
-              <Button variant='outline' size='sm' onClick={addDepartment}>
+              <Button
+                variant={createButtonVariant(createButton, 'outline')}
+                size='sm'
+                onClick={addDepartment}
+              >
                 <PlusIcon />
                 {t('department.add')}
               </Button>
