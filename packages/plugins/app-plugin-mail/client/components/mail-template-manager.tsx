@@ -284,12 +284,16 @@ export function MailTemplateManager({
 
             <div className='grid gap-2'>
               <label
-                className='text-sm font-medium'
+                className='flex items-center gap-2 text-sm font-medium'
                 htmlFor='mail-template-name'
               >
                 {t('templates.name', { defaultValue: 'Template name' })}
+                <span aria-hidden='true' className='text-destructive'>
+                  *
+                </span>
               </label>
               <Input
+                aria-required='true'
                 disabled={busy}
                 id='mail-template-name'
                 onChange={(event) =>

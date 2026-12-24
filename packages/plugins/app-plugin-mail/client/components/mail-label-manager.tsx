@@ -262,10 +262,17 @@ export function MailLabelManager({
             <MailFormError message={error} />
 
             <div className='grid gap-2'>
-              <label className='text-sm font-medium' htmlFor='mail-label-name'>
+              <label
+                className='flex items-center gap-2 text-sm font-medium'
+                htmlFor='mail-label-name'
+              >
                 {t('labels.name', { defaultValue: 'Label name' })}
+                <span aria-hidden='true' className='text-destructive'>
+                  *
+                </span>
               </label>
               <Input
+                aria-required='true'
                 disabled={busy}
                 id='mail-label-name'
                 onChange={(event) =>
