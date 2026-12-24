@@ -22,8 +22,8 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
-function RedirectRunner() {
-  const redirect = useRedirect();
+function RedirectRunner({ next }: { next?: string }) {
+  const redirect = useRedirect(next);
 
   React.useEffect(() => {
     redirect();
@@ -66,7 +66,7 @@ describe('auth redirect in v1 signin', () => {
     expect(mockedNavigate).not.toHaveBeenCalled();
   });
 
-  it('should use hard redirect when target path points to prefixed v2 route', async () => {
+  it('should preserve the search and hash on a prefixed v2 route', async () => {
     const replace = vi.fn();
     Object.defineProperty(globalThis.window, 'location', {
       configurable: true,
@@ -78,13 +78,13 @@ describe('auth redirect in v1 signin', () => {
     });
 
     render(
-      <MemoryRouter initialEntries={['/signin?redirect=%2Fnocobase%2Fv2%2Fadmin%2Fl659chbg3fd']}>
+      <MemoryRouter initialEntries={['/signin?redirect=%2Fnocobase%2Fv2%2Fadmin%2Fl659chbg3fd%3Ftab%3D1%23panel']}>
         <RedirectRunner />
       </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith('/nocobase/v2/admin/l659chbg3fd');
+      expect(replace).toHaveBeenCalledWith('/nocobase/v2/admin/l659chbg3fd?tab=1#panel');
     });
     expect(mockedNavigate).not.toHaveBeenCalled();
   });
@@ -99,5 +99,29 @@ describe('auth redirect in v1 signin', () => {
     await waitFor(() => {
       expect(mockedNavigate).toHaveBeenCalledWith('/admin', { replace: true });
     });
+  });
+
+  it.each([
+    ['', '/settings', '/settings'],
+    ['javascript:', '/admin', '/admin'],
+    ['https://example.org/v2/admin', '/settings', '/settings'],
+    ['//example.org/admin', '/settings', '/settings'],
+    ['/\\example.org/admin', '/settings', '/settings'],
+    ['invalid', 'https://example.org', '/admin'],
+    ['/admin?tab=/v2/#panel', '/settings', '/admin?tab=/v2/#panel'],
+  ])('should navigate locally for redirect %j and next %j', (redirect, next, expected) => {
+    const replace = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, replace },
+    });
+    render(
+      <MemoryRouter initialEntries={[`/signin?${new URLSearchParams({ redirect })}`]}>
+        <RedirectRunner next={next} />
+      </MemoryRouter>,
+    );
+
+    expect(mockedNavigate).toHaveBeenCalledWith(expected, { replace: true });
+    expect(replace).not.toHaveBeenCalled();
   });
 });
