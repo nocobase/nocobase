@@ -543,8 +543,14 @@ describe('route sidebar', () => {
     );
   });
 
-  it('strips the personal settings overlay param when remembering the page behind an alternate sidebar', async () => {
-    await renderShell('/orders?tab=open');
+  it('strips the personal settings overlay param without altering unrelated query parameters', async () => {
+    await renderShell('/orders?q=hello%20world&flag');
+    await go('/demo/a');
+    expect(await screen.findByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders?q=hello%20world&flag',
+    );
+    await go('/orders?tab=open');
     await go('/orders?tab=open&personalSettings=profile');
     await go('/demo/a');
     expect(await screen.findByRole('link', { name: 'Back' })).toHaveAttribute(

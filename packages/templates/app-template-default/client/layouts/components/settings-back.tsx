@@ -105,7 +105,8 @@ export function SettingsBack({
           className='truncate text-sm font-semibold tracking-tight'
           onMouseEnter={(event) => {
             const el = event.currentTarget;
-            el.title = el.scrollWidth > el.clientWidth ? title : '';
+            if (el.scrollWidth > el.clientWidth) el.title = title;
+            else el.removeAttribute('title');
           }}
         >
           {title}

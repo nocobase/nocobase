@@ -566,7 +566,7 @@ it('sets a hover title on the sidebar back header only when the title overflows'
     value: 120,
   });
   fireEvent.mouseEnter(label);
-  expect(label).toHaveAttribute('title', '');
+  expect(label).not.toHaveAttribute('title');
 
   Object.defineProperty(label, 'scrollWidth', {
     configurable: true,
@@ -574,6 +574,13 @@ it('sets a hover title on the sidebar back header only when the title overflows'
   });
   fireEvent.mouseEnter(label);
   expect(label).toHaveAttribute('title', 'Personal settings');
+
+  Object.defineProperty(label, 'scrollWidth', {
+    configurable: true,
+    value: 120,
+  });
+  fireEvent.mouseEnter(label);
+  expect(label).not.toHaveAttribute('title');
 });
 
 it('returns only to paths inside the application', () => {
@@ -832,6 +839,31 @@ describe('configured shell', () => {
     expect(
       screen.getByRole('link', { name: 'Open system settings' }),
     ).not.toHaveAttribute('aria-current');
+  });
+
+  it('aligns the header System settings leave link with the area return stack', async () => {
+    await setup(
+      <>
+        <AppLayout routes={personalSettingsFixture()} />
+        <Link to='/me/preferences'>Open personal settings</Link>
+      </>,
+      '/projects',
+      { systemSettings: { entry: 'header' } },
+    );
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open personal settings' }),
+    );
+    await screen.findByRole('navigation', {
+      name: 'Personal settings navigation',
+    });
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Open system settings' }),
+    );
+    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    const leave = await screen.findByRole('link', {
+      name: 'Leave system settings',
+    });
+    expect(leave).toHaveAttribute('href', '/me/preferences');
   });
 
   it('shows no entry with entry: none and keeps the sidebar entry by default', async () => {

@@ -27,6 +27,7 @@ import {
   isAnySettingsPath,
   isPersonalSettingsPath,
   isSettingsPath,
+  readSidebarReturnState,
   transitionSidebarReturn,
 } from '../../client/routing/settings-shell.js';
 
@@ -267,5 +268,31 @@ describe('Personal settings navigation', () => {
       opening: false,
     });
     expect(backToApp.stack).toEqual([]);
+  });
+
+  it('drops duplicate, self-referential, and off-origin entries when reading persisted return state', () => {
+    sessionStorage.setItem(
+      'nocobase:sidebar-return-stack',
+      JSON.stringify({
+        area: 'personalSettings',
+        url: '/me/security',
+        stack: [
+          { area: 'app', to: '/orders' },
+          { area: 'app', to: '/duplicate' },
+          { area: 'personalSettings', to: '/me/loop' },
+          { area: 'systemSettings', to: '//evil.example/x' },
+          { area: 'workspace:approvals', to: '/approvals/pending' },
+        ],
+      }),
+    );
+    expect(readSidebarReturnState()).toEqual({
+      area: 'personalSettings',
+      url: '/me/security',
+      stack: [
+        { area: 'app', to: '/orders' },
+        { area: 'workspace:approvals', to: '/approvals/pending' },
+      ],
+    });
+    sessionStorage.clear();
   });
 });

@@ -194,11 +194,16 @@ function cleanLocationUrl(location: {
   readonly search: string;
   readonly hash: string;
 }): string {
-  const params = new URLSearchParams(location.search);
-  params.delete(PERSONAL_SETTINGS_OVERLAY_PARAM);
-  const query = params.toString();
-  const raw = `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
-  return inApplication(raw) ?? '/';
+  let { search } = location;
+  if (search) {
+    const params = new URLSearchParams(search);
+    if (params.has(PERSONAL_SETTINGS_OVERLAY_PARAM)) {
+      params.delete(PERSONAL_SETTINGS_OVERLAY_PARAM);
+      const query = params.toString();
+      search = query ? `?${query}` : '';
+    }
+  }
+  return inApplication(`${location.pathname}${search}${location.hash}`) ?? '/';
 }
 
 /** Reads the persisted area-level return stack for this tab, ignoring malformed or cross-origin entries. */
@@ -213,13 +218,15 @@ export function readSidebarReturnState(): SidebarReturnState | null {
     const url =
       typeof record.url === 'string' ? inApplication(record.url) : undefined;
     if (!url || !Array.isArray(record.stack)) return null;
+    const seen = new Set<SidebarReturnArea>([record.area]);
     const stack: SidebarReturnEntry[] = [];
     for (const item of record.stack) {
       if (!item || typeof item !== 'object') continue;
       const entry = item as Record<string, unknown>;
       const to =
         typeof entry.to === 'string' ? inApplication(entry.to) : undefined;
-      if (isSidebarReturnArea(entry.area) && to) {
+      if (isSidebarReturnArea(entry.area) && to && !seen.has(entry.area)) {
+        seen.add(entry.area);
         stack.push({ area: entry.area, to });
       }
     }
@@ -352,24 +359,23 @@ export function useSidebarReturnTarget(): string | undefined {
 export function useSidebarReturn(area: SidebarReturnArea): string {
   const location = useLocation();
   const url = cleanLocationUrl(location);
-  const opening = isOpeningLocation(location);
-  const preserveOnOpen = opening && isReloadNavigation();
-  const [state, setState] = useState<SidebarReturnState>(() =>
-    transitionSidebarReturn(readSidebarReturnState(), {
+  const [state, setState] = useState<SidebarReturnState>(() => {
+    const opening = isOpeningLocation(location);
+    return transitionSidebarReturn(readSidebarReturnState(), {
       area,
       url,
       opening,
-      preserveOnOpen,
-    }),
-  );
+      preserveOnOpen: opening && isReloadNavigation(),
+    });
+  });
+  // After the initial mount, revisiting even the opening history entry (key === 'default') is an in-SPA transition.
   const next =
     state.area === area && state.url === url
       ? state
       : transitionSidebarReturn(state, {
           area,
           url,
-          opening,
-          preserveOnOpen,
+          opening: false,
         });
   if (next !== state) {
     setState(next);
