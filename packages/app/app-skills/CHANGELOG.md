@@ -1,5 +1,13 @@
 # @nocobase/app-skills
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+- ac0b4d7: Allow migrations to seed secret configuration values with the application keys in the migration transaction.
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+
 ## 3.0.0-beta.4
 
 ### Patch Changes

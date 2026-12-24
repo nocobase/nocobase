@@ -2,6 +2,27 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
+
+### 🎉 New Features
+
+- **[Agents]** Add CLI access settings under System settings › AI › CLI so administrators can enable external CLI access (off by default), enforce read-only mode, customize the command and display names at runtime, and control open modules. ([#12537](https://github.com/nocobase/nocobase/pull/12537))
+
+### 🚀 Improvements
+
+- **[Interface]**
+  - Column headings now look the same across the settings lists, notification templates show a missing channel as a warning icon with a tooltip, and the plugins list no longer repeats its enabled counts inside the table. ([#12543](https://github.com/nocobase/nocobase/pull/12543))
+  - Show a required asterisk after the label of required fields in the department, model price, password, display name, mail template and mail label forms. ([#12544](https://github.com/nocobase/nocobase/pull/12544))
+  - Open the right-side drawers for adding agents, editing members and viewing scheduled runs at one consistent width and title size, and align the run timeline with the rest of the drawer. ([#12550](https://github.com/nocobase/nocobase/pull/12550))
+- **[Mailboxes]** Open large mailboxes and turn their pages faster, with quicker Inbox, Drafts and Unread counts. ([#12545](https://github.com/nocobase/nocobase/pull/12545))
+- **[Files]** File storage settings use the standard tables, with check actions in the page header and row menus and a clearer disk details page. ([#12548](https://github.com/nocobase/nocobase/pull/12548))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Require the password again when changing the SMTP host, port, or TLS setting of a notification channel. ([#12514](https://github.com/nocobase/nocobase/pull/12514))
+- **[Approvals]** Approval publishers can activate versions and change submissions in Approval management, while agents, scoped keys and the remote CLI can no longer do so. ([#12536](https://github.com/nocobase/nocobase/pull/12536))
+- **[Mailboxes]** Make the dropdowns of the Mailboxes filters and the user role field as wide as the field they open from. ([#12546](https://github.com/nocobase/nocobase/pull/12546))
+
 ## [nocobase-v3-beta/2026-12-23.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.2)
 
 ### 🎉 New Features

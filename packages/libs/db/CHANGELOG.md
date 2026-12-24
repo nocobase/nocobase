@@ -1,5 +1,14 @@
 # @nocobase/db
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- 8964dc1: Share lifecycle and event forwarding between listener and policy-bound database connections.
+- 4e47726: Reuse select preparation, ordering, batched deletes and nested policy normalization.
+- 4e47726: Keep read-only metadata snapshots and history reads consistent across stores and database tasks.
+- 4f91786: Share driver option validation and connection object filtering across database dialects.
+
 ## 3.0.0-beta.3
 
 ### Patch Changes
