@@ -111,6 +111,8 @@ const centerEsES: LocaleResource<typeof center> = {
     draftDeleted: 'Borrador eliminado',
     discard: 'Descartar',
     discardTitle: '¿Descartar esta solicitud?',
+    discardConfirm:
+      'Se eliminarán la solicitud y los datos introducidos. Esta acción no se puede deshacer.',
     discarded: 'Solicitud descartada',
     required: 'Este campo es obligatorio',
     invalid: 'Este valor no es válido',

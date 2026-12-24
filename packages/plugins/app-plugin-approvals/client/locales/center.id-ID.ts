@@ -109,6 +109,8 @@ const centerIdID: LocaleResource<typeof center> = {
     draftDeleted: 'Draf dihapus',
     discard: 'Batalkan',
     discardTitle: 'Batalkan pengajuan ini?',
+    discardConfirm:
+      'Pengajuan beserta isian Anda akan dihapus. Tindakan ini tidak dapat dibatalkan.',
     discarded: 'Pengajuan dibatalkan',
     required: 'Bidang ini wajib diisi',
     invalid: 'Nilai ini tidak valid',

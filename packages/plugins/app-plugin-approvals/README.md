@@ -258,4 +258,4 @@ const verification: ApprovalClientNodeType = {
 };
 ```
 
-Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. Return `null` to hide an event another row covers.
+Replace `activity` with `timelineRow({ document, event, last, node })` to control the tone, badge and content of the step's row in Activity, such as a card or administrator actions. It is called without `event` for a waiting step, and for each event the step recorded. `node` is the step's current state, given for the waiting row and the last event of the current round. A row it returns has no default caption, so set `sub` to show one. Return `null` to hide an event another row covers. A waiting step keeps its row and default caption.

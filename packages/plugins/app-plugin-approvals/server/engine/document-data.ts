@@ -70,6 +70,11 @@ function unprovidedSetting(
   )?.[0];
 }
 
+const omit = (values: JsonObject, names: readonly string[]): JsonObject =>
+  Object.fromEntries(
+    Object.entries(values).filter(([name]) => !names.includes(name)),
+  );
+
 export class DocumentData {
   public constructor(private readonly ctx: EngineContext) {}
   /** The version a document's fields follow: the one it is locked to, or the current one for a draft. */
@@ -120,7 +125,10 @@ export class DocumentData {
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
   }
 
-  /** All document values are stored in the approval transaction (D21). */
+  /**
+   * All document values are stored in the approval transaction (D21). `document` is given for one just created: an
+   * ordinary draft starts with every value its model requires, and can lose them only in later saves.
+   */
   public async saveValues(
     db: DatabaseConnection,
     model: FlowModel,
@@ -132,6 +140,7 @@ export class DocumentData {
     document?: DocumentRow,
     trusted = false,
   ): Promise<DocumentRow> {
+    const stored = document === undefined;
     document ??= await this.documentRow(db, documentId);
     const { edited, snapshots } = await this.edits(
       db,
@@ -142,6 +151,7 @@ export class DocumentData {
       values,
       required,
       trusted,
+      stored,
     );
     await checkPersonFields(db, model, edited, snapshots);
     return this.storeValues(
@@ -174,19 +184,20 @@ export class DocumentData {
     values: JsonObject,
     required: boolean,
     trusted = false,
+    stored = false,
   ): Promise<{
     previous: JsonObject;
     edited: JsonObject;
     snapshots: JsonObject | undefined;
   }> {
-    const stored = JSON.parse(document.data) as JsonObject;
+    const data = JSON.parse(document.data) as JsonObject;
     const draft =
-      document.status === 'draft' ? compatibleDraft(model, stored) : undefined;
-    const current = draft?.values ?? stored;
+      document.status === 'draft' ? compatibleDraft(model, data) : undefined;
+    const current = draft?.values ?? data;
     // The start paths check applicant input in prepareRelationValues before
     // adding server-owned defaults, including values hidden from the applicant.
     if (!trusted && column !== 'start') checkWritable(model, column, values);
-    const patch = await bindAttachments(
+    let patch = await bindAttachments(
       db,
       model,
       String(document.id),
@@ -194,10 +205,18 @@ export class DocumentData {
       values,
       trusted,
     );
+    // An applicant empties a field its model requires: the draft holds no value for it, and a submission misses it.
+    const cleared = draft
+      ? (model.documentModel.required ?? []).filter(
+          (name) => patch[name] === null,
+        )
+      : [];
+    const kept = omit(current, cleared);
+    patch = omit(patch, cleared);
     checkValues(model, column, patch, {
-      current,
+      current: kept,
       required,
-      pluginDraft: isPluginDraft(document),
+      partial: !!draft && (stored || isPluginDraft(document)),
     });
     const normalized = storedDocumentValues(model, patch);
     markWriteBackRows(model, normalized);
@@ -207,7 +226,7 @@ export class DocumentData {
         ...(trusted ? values : draft?.snapshots),
       },
       previous: current,
-      edited: { ...current, ...normalized },
+      edited: { ...kept, ...normalized },
     };
   }
 

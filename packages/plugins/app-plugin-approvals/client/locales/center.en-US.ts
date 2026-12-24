@@ -100,6 +100,8 @@ const messages = {
     draftDeleted: 'Draft deleted',
     discard: 'Discard',
     discardTitle: 'Discard this request?',
+    discardConfirm:
+      'The request and what you entered will be deleted. This cannot be undone.',
     discarded: 'Request discarded',
     required: 'This field is required',
     invalid: 'This value is not valid',

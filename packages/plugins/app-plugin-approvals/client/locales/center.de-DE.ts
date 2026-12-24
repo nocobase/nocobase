@@ -111,6 +111,8 @@ const centerDeDE: LocaleResource<typeof center> = {
     draftDeleted: 'Entwurf gelöscht',
     discard: 'Verwerfen',
     discardTitle: 'Diesen Antrag verwerfen?',
+    discardConfirm:
+      'Der Antrag und die eingegebenen Angaben werden gelöscht. Dies kann nicht rückgängig gemacht werden.',
     discarded: 'Antrag verworfen',
     required: 'Dieses Feld ist erforderlich',
     invalid: 'Dieser Wert ist ungültig',

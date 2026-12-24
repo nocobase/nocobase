@@ -103,6 +103,7 @@ const centerZhTW: LocaleResource<typeof center> = {
     draftDeleted: '已刪除草稿',
     discard: '撤銷',
     discardTitle: '撤銷這份待發起的簽核？',
+    discardConfirm: '這份簽核及已填寫的內容將被刪除，且無法復原。',
     discarded: '已撤銷',
     required: '此欄位為必填',
     invalid: '此內容不符合要求',

@@ -110,6 +110,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     draftDeleted: 'Brouillon supprimé',
     discard: 'Abandonner',
     discardTitle: 'Abandonner cette demande ?',
+    discardConfirm:
+      'La demande et les informations saisies seront supprimées. Cette action est irréversible.',
     discarded: 'Demande abandonnée',
     required: 'Ce champ est obligatoire',
     invalid: 'Cette valeur n’est pas valide',

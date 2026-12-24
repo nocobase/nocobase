@@ -556,6 +556,63 @@ describe('engine', () => {
     });
   });
 
+  it('keeps a cleared required field empty in a saved draft and misses it on submission', async () => {
+    const pkg = flowPackage({ nodes: [approve('fin')] });
+    const files = new Map(pkg.files);
+    const model = JSON.parse(files.get('model.json')!);
+    model.fields.push(
+      { name: 'days', type: 'integer', nullable: false },
+      { name: 'nights', type: 'integer', nullable: false, defaultValue: 1 },
+    );
+    files.set('model.json', JSON.stringify(model));
+    const permissions = JSON.parse(files.get('permissions.json')!);
+    permissions.fields.days = permissions.fields.nights = {
+      start: 'edit',
+      fin: 'read',
+    };
+    files.set('permissions.json', JSON.stringify(permissions));
+    await h.install({ ...pkg, files });
+    const actor = { id: USERS.lin };
+    const documentId = await h.draft({ days: 3, nights: 2 });
+    const edit = { documentId, actor };
+    const reopened = async () =>
+      (await h.views.document(documentId, actor)).values;
+    expect(await reopened()).toMatchObject({ days: 3, nights: 2 });
+
+    const values = { days: null, nights: null };
+    await h.engine.save({ ...edit, values });
+    expect(await reopened()).toMatchObject(values);
+    // Another save does not need the field either.
+    await h.engine.save({ ...edit, values: { title: 'Edited', ...values } });
+    expect(await reopened()).toMatchObject({ title: 'Edited', ...values });
+    await expect(
+      h.engine.save({ ...edit, values: { days: 'bad' } }),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+
+    await expect(
+      h.engine.submit({ ...edit, values, requestId: requestId() }),
+    ).rejects.toMatchObject({
+      details: {
+        fieldViolations: ['days', 'nights'].map((name) =>
+          expect.objectContaining({
+            field: 'values.' + name,
+            reason: 'REQUIRED',
+          }),
+        ),
+      },
+    });
+    expect((await h.document(documentId)).status).toBe('draft');
+    await h.engine.submit({
+      ...edit,
+      values: { days: 4, nights: 3 },
+      requestId: requestId(),
+    });
+    expect(JSON.parse((await h.document(documentId)).data)).toMatchObject({
+      days: 4,
+      nights: 3,
+    });
+  });
+
   it('applies defaults to trusted starts and protects server fields across draft edits and submission', async () => {
     const pkg = flowPackage({ nodes: [approve('fin')] });
     const files = new Map(pkg.files);

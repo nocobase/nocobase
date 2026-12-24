@@ -192,7 +192,10 @@ export function StartForm({
     refetchOnReconnect: false,
   });
   usePageBreadcrumb([
-    { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
+    {
+      label: t('nav.center'),
+      to: tasksPath(draft && !draft.pluginDraft ? 'mine' : 'pending'),
+    },
     ...(draft ? [] : [{ label: t('center.start.title'), to: startPath() }]),
     { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
   ]);
@@ -343,6 +346,8 @@ function StartFormBody({
   const { documentBanners: banners, confirmations } = useApprovalSlots();
   // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
   const requested = draft?.pluginDraft === true;
+  // The list that shows this draft.
+  const draftsPath = tasksPath(requested ? 'pending' : 'mine');
   const preview = usePathPreview(
     form.key,
     values,
@@ -491,7 +496,7 @@ function StartFormBody({
       !sent ||
       !sameValues(
         sent.values,
-        writableValues(form.fields, latestValues.current, !sent.submit),
+        writableValues(form.fields, latestValues.current),
       ) ||
       (!sent.submit && result.status !== 'draft')
     )
@@ -499,7 +504,7 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(tasksPath('mine'));
+      void navigate(draftsPath);
     } else {
       toaster.show({
         type: 'success',
@@ -576,7 +581,7 @@ function StartFormBody({
     const input = original.current ?? {
       submit,
       documentId: pending?.documentId ?? target?.id,
-      values: writableValues(form.fields, values, !submit),
+      values: writableValues(form.fields, values),
       versionId: form.versionId,
       revision: form.revision,
     };
@@ -650,7 +655,7 @@ function StartFormBody({
           requested ? 'center.form.discarded' : 'center.form.draftDeleted',
         ),
       });
-      void navigate(tasksPath('mine'), { replace: true });
+      void navigate(draftsPath, { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);
@@ -889,7 +894,11 @@ function StartFormBody({
               )}
             </DialogTitle>
             <DialogDescription>
-              {t('center.form.deleteDraftConfirm')}
+              {t(
+                requested
+                  ? 'center.form.discardConfirm'
+                  : 'center.form.deleteDraftConfirm',
+              )}
             </DialogDescription>
           </DialogHeader>
           {requested

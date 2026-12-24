@@ -99,12 +99,12 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-discard",
     "title": "An applicant discards a draft a plugin started",
-    "expected": "The confirmation is titled Discard this request, includes the consequence the plugin explains, and the draft leaves the list after confirming."
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Waiting for me and the draft is no longer there."
   },
   {
     "key": "approvals.draft-cleared-value",
-    "title": "An applicant clears a number that cannot be empty and saves the draft",
-    "expected": "The draft is saved without an error. Submitting it still points out the missing value."
+    "title": "An applicant opens a saved draft, clears a number that cannot be empty and saves the draft again",
+    "expected": "The draft is saved without an error and the number is still empty when the draft is opened again. Submitting it points out the missing value."
   },
   {
     "key": "approvals.plugin-activity",

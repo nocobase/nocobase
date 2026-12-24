@@ -107,6 +107,8 @@ const centerViVN: LocaleResource<typeof center> = {
     draftDeleted: 'Đã xóa bản nháp',
     discard: 'Hủy bỏ',
     discardTitle: 'Hủy bỏ yêu cầu này?',
+    discardConfirm:
+      'Yêu cầu và nội dung đã nhập sẽ bị xóa. Không thể hoàn tác thao tác này.',
     discarded: 'Đã hủy bỏ yêu cầu',
     required: 'Trường này là bắt buộc',
     invalid: 'Giá trị này không hợp lệ',

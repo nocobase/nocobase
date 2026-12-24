@@ -1353,7 +1353,7 @@ describe('starting an approval', () => {
     );
   });
 
-  it('leaves a cleared field that cannot hold null out of a draft but not out of a submission', async () => {
+  it('sends a cleared field as null when saving a draft and when submitting it', async () => {
     const calls: ApiCall[] = [];
     await open('/approvals/7', (call) => {
       calls.push(call);
@@ -1367,7 +1367,6 @@ describe('starting an approval', () => {
               interface: 'integer',
               widget: 'number',
               permission: 'edit',
-              ...(name === 'days' ? { nullable: false } : {}),
             })),
           },
         };
@@ -1399,7 +1398,7 @@ describe('starting an approval', () => {
     fireEvent.click(save);
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
-        values: { nights: null },
+        values: { days: null, nights: null },
       }),
     );
   });
@@ -2675,6 +2674,32 @@ describe('plugin steps and drafts', () => {
     summary: () => null,
     Settings: () => null,
   };
+  const requestedForm = {
+    key: 'trip',
+    versionId: '1',
+    revision: 1,
+    viewerId: '3',
+    name: 'Business trip',
+    fields: [
+      {
+        name: 'reason',
+        title: 'Reason',
+        interface: 'string',
+        widget: 'text',
+        permission: 'edit',
+      },
+    ],
+    icon: 'plane',
+    draftAllowed: true,
+    ui: null,
+  };
+  const requestedDraft = () =>
+    document({
+      status: 'draft',
+      run: null,
+      pluginDraft: true,
+      actions: { ...document().actions, edit: true, submit: true },
+    });
   const pages = (
     slots: Partial<ApprovalClientSlots>,
     answer: (call: ApiCall) => unknown,
@@ -2751,6 +2776,57 @@ describe('plugin steps and drafts', () => {
       new Set(['1 false -', '2 true seal', 'waiting true pay']),
     );
   });
+
+  it.each([
+    ['nothing of its own', {}, false],
+    ['a badge only', { badge: 'Working' }, false],
+    ['no row', null, true],
+  ])(
+    'keeps the plugin’s default caption off a waiting row it writes: %s',
+    async (_, row, captioned) => {
+      const base = document();
+      await pages(
+        {
+          nodeTypes: [
+            {
+              ...linked,
+              description: 'Starts another approval',
+              timelineRow: () => row,
+            },
+          ],
+        },
+        (call) =>
+          call.path.endsWith('/documents/7')
+            ? {
+                data: document({
+                  run: {
+                    ...base.run!,
+                    nodes: [
+                      {
+                        key: 'seal',
+                        name: 'Seal',
+                        type: 'linked',
+                        status: 'active',
+                        tasks: [],
+                      },
+                    ],
+                  },
+                }),
+              }
+            : { data: [], meta: {} },
+      );
+      const waiting = await waitFor(() => {
+        const found = globalThis.document.querySelector(
+          '[data-node="seal"][data-node-status="active"]',
+        );
+        expect(found).toHaveTextContent('Seal');
+        return found;
+      });
+      if (captioned)
+        expect(waiting).toHaveTextContent('Starts another approval');
+      else expect(waiting).not.toHaveTextContent('Starts another approval');
+    },
+  );
 
   it('names the plugin step that returned a document and what it came to', async () => {
     const base = document();
@@ -2937,7 +3013,7 @@ describe('plugin steps and drafts', () => {
   it("asks before discarding a plugin's draft, with what extensions say it causes", async () => {
     const calls: ApiCall[] = [];
     let client: QueryClient | undefined;
-    await pages(
+    const rendered = await pages(
       {
         confirmations: [
           (operation, shown) => (
@@ -2949,31 +3025,11 @@ describe('plugin steps and drafts', () => {
       },
       (call) => {
         calls.push(call);
-        if (call.path.endsWith('/startForm'))
-          return {
-            data: {
-              key: 'trip',
-              versionId: '1',
-              revision: 1,
-              viewerId: '3',
-              name: 'Business trip',
-              fields: [],
-              icon: 'plane',
-              draftAllowed: true,
-              ui: null,
-            },
-          };
+        if (call.path.endsWith('/startForm')) return { data: requestedForm };
         if (call.method === 'DELETE')
           return new Response(null, { status: 204 });
         if (call.path.endsWith('/documents/7'))
-          return {
-            data: document({
-              status: 'draft',
-              run: null,
-              pluginDraft: true,
-              actions: { ...document().actions, edit: true, submit: true },
-            }),
-          };
+          return { data: requestedDraft() };
         return { data: [] };
       },
       (value) => {
@@ -2987,6 +3043,10 @@ describe('plugin steps and drafts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('discardDraft stops the order of #7');
+    expect(dialog).toHaveTextContent(
+      'The request and what you entered will be deleted.',
+    );
+    expect(dialog).not.toHaveTextContent(/draft and what it holds/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     await waitFor(() =>
       expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
@@ -2994,5 +3054,41 @@ describe('plugin steps and drafts', () => {
     await waitFor(() =>
       expect(client!.getQueryState(list)?.isInvalidated).toBe(true),
     );
+    // Back on the list that showed it.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Location')).toHaveTextContent(
+        '/approvals/pending',
+      ),
+    );
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Request discarded',
+    );
   });
+
+  it.each([
+    [true, '/approvals/pending'],
+    [false, '/approvals/mine'],
+  ])(
+    'opens the list that shows the draft after saving it (started by a plugin: %s)',
+    async (pluginDraft, path) => {
+      const saved = { ...requestedDraft(), pluginDraft };
+      const rendered = await pages({}, (call) =>
+        call.path.endsWith('/startForm')
+          ? { data: requestedForm }
+          : call.path.endsWith('/documents/7')
+            ? { data: saved }
+            : { data: [], meta: { total: 0, page: 1, pageSize: 20 } },
+      );
+      fireEvent.change(await screen.findByLabelText(/Reason/), {
+        target: { value: 'Visit' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Location')).toHaveTextContent(path),
+      );
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        'Draft saved',
+      );
+    },
+  );
 });

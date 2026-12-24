@@ -109,6 +109,8 @@ const centerKoKR: LocaleResource<typeof center> = {
     draftDeleted: '임시 저장 문서를 삭제했습니다',
     discard: '폐기',
     discardTitle: '이 요청을 폐기할까요?',
+    discardConfirm:
+      '요청과 입력한 내용이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.',
     discarded: '요청을 폐기했습니다',
     required: '필수 입력 항목입니다',
     invalid: '입력한 값이 올바르지 않습니다',

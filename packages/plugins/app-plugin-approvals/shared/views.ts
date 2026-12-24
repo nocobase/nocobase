@@ -52,8 +52,6 @@ export interface ApprovalFieldView
   /** The field's input type derived from the model, such as `string` or `number`. */
   readonly interface: string;
   readonly permission: VisibleAccess;
-  /** `false` when the field cannot hold null: a draft leaves it out while it is empty. */
-  readonly nullable?: false;
   /** The model’s display widget, explicit or inferred. */
   readonly widget?: FieldWidget;
   readonly defaultValue?: unknown;

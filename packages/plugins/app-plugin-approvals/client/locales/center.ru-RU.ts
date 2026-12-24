@@ -111,6 +111,8 @@ const centerRuRU: LocaleResource<typeof center> = {
     draftDeleted: 'Черновик удалён',
     discard: 'Отменить',
     discardTitle: 'Отменить эту заявку?',
+    discardConfirm:
+      'Заявка и введённые данные будут удалены. Отменить это действие нельзя.',
     discarded: 'Заявка отменена',
     required: 'Обязательное поле',
     invalid: 'Недопустимое значение',

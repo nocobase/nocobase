@@ -109,6 +109,8 @@ const centerPtBR: LocaleResource<typeof center> = {
     draftDeleted: 'Rascunho excluído',
     discard: 'Descartar',
     discardTitle: 'Descartar esta solicitação?',
+    discardConfirm:
+      'A solicitação e os dados preenchidos serão excluídos. Esta ação não pode ser desfeita.',
     discarded: 'Solicitação descartada',
     required: 'Este campo é obrigatório',
     invalid: 'Este valor não é válido',

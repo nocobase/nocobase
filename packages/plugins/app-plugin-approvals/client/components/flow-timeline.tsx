@@ -675,16 +675,19 @@ export function FlowTimeline({
       .filter((node) => node.status === 'active' && !isCc(node))
       .map((node): Row => {
         const plugin = nodeTypes.find((item) => item.type === node.type);
+        const row = node.unavailable
+          ? undefined
+          : plugin?.timelineRow?.({ document, node, last: true });
         return plugin || node.unavailable
           ? {
               title: node.name || plugin?.name,
               tone: 'active',
               sub: node.unavailable
                 ? t('center.unavailableNode', { type: node.type })
-                : (plugin?.step?.(node) ?? plugin?.description),
-              ...(node.unavailable
-                ? {}
-                : plugin?.timelineRow?.({ document, node, last: true })),
+                : row
+                  ? undefined
+                  : (plugin?.step?.(node) ?? plugin?.description),
+              ...row,
               key: 'active-' + node.key,
               data: { 'data-node': node.key, 'data-node-status': node.status },
             }
