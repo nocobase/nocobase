@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { attachmentFileTypes, Plugin, useCollection } from '@nocobase/client';
-import { STORAGE_TYPE_ALI_OSS, STORAGE_TYPE_LOCAL, STORAGE_TYPE_S3, STORAGE_TYPE_TX_COS } from '../constants';
+import { BUILT_IN_STORAGE_TYPES } from '../constants';
 import { FileManagerProvider } from './FileManagerProvider';
 import { FileSizeField } from './FileSizeField';
 import { FileStoragePane } from './FileStorage';
@@ -69,7 +69,7 @@ function AttachmentPdfPreviewer({ index, list, onSwitchIndex }) {
 
 export class PluginFileManagerClient extends Plugin {
   // refer by plugin-field-attachment-url
-  static buildInStorage = [STORAGE_TYPE_LOCAL, STORAGE_TYPE_ALI_OSS, STORAGE_TYPE_S3, STORAGE_TYPE_TX_COS];
+  static buildInStorage = [...BUILT_IN_STORAGE_TYPES];
   storageTypes = new Map();
 
   async load() {

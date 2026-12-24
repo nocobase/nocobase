@@ -12,7 +12,7 @@ import os from 'os';
 import path from 'path';
 import querystring from 'querystring';
 import { APIClient } from '@nocobase/sdk';
-import { getApp } from '.';
+import { createDirectUploadStorage, getApp } from '.';
 import { FILE_FIELD_NAME, FILE_SIZE_LIMIT_DEFAULT, STORAGE_TYPE_LOCAL } from '../../constants';
 import PluginFileManagerServer from '../server';
 import { getDocumentRoot, normalizeLocalStoragePath } from '../storages/local';
@@ -77,6 +77,189 @@ describe('action', () => {
   });
 
   describe('create / upload', () => {
+    describe('business fields on file collections', () => {
+      it.each(['local', 's3', 'ali-oss', 'tx-cos'])(
+        'rejects non-multipart upload but saves business fields through create for %s',
+        async (type) => {
+          await createDirectUploadStorage(app, { isDefault: true });
+          const storage = await StorageRepo.create({ values: { name: 'reports', type, rules: {} } });
+          db.getCollection('files').options.storage = storage.name;
+
+          const values = {
+            title: 'Report',
+            filename: 'report.txt',
+            path: 'inbox',
+            url: 'https://example.com/report.txt',
+            preview: 'https://example.com/preview',
+            storage: { id: storage.id },
+            storageId: storage.id,
+            extname: '.txt',
+            mimetype: 'text/plain',
+            size: 12,
+          };
+          const repo = db.getRepository('files');
+          expect((await agent.post('/files:upload').send(values)).status).toBe(415);
+          expect((await agent.post('/files:upload').send({ title: 'Report' })).status).toBe(415);
+          expect((await agent.post('/files:upload').type('form').send({ title: 'Report' })).status).toBe(415);
+          expect(await repo.count()).toBe(0);
+
+          const response = await agent.post('/files:create').send(values);
+          expect(response.status).toBe(200);
+          const row = await repo.findById(response.body.data.id);
+          expect(row.title).toBe('Report');
+          for (const field of ['filename', 'path', 'storageId', 'url', 'preview', 'extname', 'mimetype', 'size']) {
+            expect(row.get(field)).toBeNull();
+          }
+          expect(await repo.count()).toBe(1);
+        },
+      );
+
+      it('uses the field storage even when the default provider supports direct upload', async () => {
+        await createDirectUploadStorage(app, { isDefault: true });
+        db.collection({
+          name: 'customers',
+          fields: [{ name: 'avatar', type: 'belongsTo', target: 'attachments', storage: local1.name }],
+        });
+        const response = await agent
+          .post('/attachments:create?attachmentField=customers.avatar')
+          .set('X-Locale', 'zh-CN')
+          .send({ filename: 'avatar.png' });
+        expect(response.status).toBe(400);
+        expect(response.text).toContain('请通过上传文件设置文件存储信息');
+        const upload = await agent
+          .post('/attachments:upload?attachmentField=customers.avatar')
+          .set('X-Locale', 'zh-CN')
+          .send({ title: 'Avatar' });
+        expect(upload.status).toBe(415);
+        expect(upload.text).toContain('请使用 multipart/form-data 上传文件');
+        expect(await AttachmentRepo.count()).toBe(0);
+      });
+
+      it('accepts a direct upload for a field with a direct provider when the default is local', async () => {
+        const storage = await createDirectUploadStorage(app);
+        db.collection({
+          name: 'customers',
+          fields: [{ name: 'avatar', type: 'belongsTo', target: 'attachments', storage: storage.name }],
+        });
+        const response = await agent.resource('attachments').upload({
+          attachmentField: 'customers.avatar',
+          values: { title: 'Avatar', filename: 'avatar.png' },
+        });
+        expect(response.status).toBe(200);
+        expect(response.body.data).toMatchObject({ filename: 'avatar.png', storageId: storage.id });
+      });
+
+      it('creates and duplicates business fields without duplicating the stored file', async () => {
+        db.getCollection('files').addField('department', { type: 'string' });
+        await db.sync();
+        const files = agent.resource('files');
+        const uploaded = await files.upload({ file: path.resolve(__dirname, './files/text.txt') });
+        expect(uploaded.status).toBe(200);
+        const filterByTk = uploaded.body.data.id;
+        const values = { title: 'Receipt', department: 'Sales' };
+        const updated = await files.update({
+          filterByTk,
+          values: { ...values, filename: 'unused.txt', storageId: local1.id },
+        });
+        expect(updated.status).toBe(200);
+
+        const created = await files.create({ values: { title: 'Report', department: 'Finance' } });
+        expect(created.status).toBe(200);
+        const template = await files.get({
+          filterByTk,
+          fields: ['title', 'department', 'filename', 'storageId'],
+          isTemplate: true,
+        });
+        expect(template.body.data).toMatchObject({ ...values, filename: uploaded.body.data.filename });
+        const copy = await files.create({ values: template.body.data });
+        expect(copy.status).toBe(200);
+        const repo = db.getRepository('files');
+        expect(await repo.count()).toBe(3);
+        expect((await repo.findById(created.body.data.id)).get()).toMatchObject({
+          title: 'Report',
+          department: 'Finance',
+          storageId: null,
+          filename: null,
+        });
+        expect((await repo.findById(copy.body.data.id)).get()).toMatchObject({
+          ...values,
+          storageId: null,
+          filename: null,
+        });
+        expect((await repo.findById(filterByTk)).get()).toMatchObject({
+          ...values,
+          filename: uploaded.body.data.filename,
+          storageId: uploaded.body.data.storageId,
+        });
+        expect((await files.update({ filterByTk, values: { filename: 'unused.txt' } })).status).toBe(400);
+      });
+
+      it('filters each row in a batch without stripping nested business fields', async () => {
+        const files = db.getCollection('files');
+        files.addField('details', { type: 'jsonb' });
+        await db.sync();
+        const details = { path: 'Finance / team', size: 5, url: 'https://example.org/department' };
+        const response = await agent.post('/files:create').send([
+          { title: 'April', details, filename: 'april.txt' },
+          { title: 'May', details, size: 12, path: 'monthly' },
+        ]);
+        expect(response.status).toBe(200);
+        expect(response.body.data).toHaveLength(2);
+        const saved = await files.repository.find({ sort: ['id'] });
+        expect(saved).toHaveLength(2);
+        for (const [i, title] of ['April', 'May'].entries()) {
+          expect(saved[i].get()).toMatchObject({
+            title,
+            details,
+            filename: null,
+            path: null,
+            size: null,
+            storageId: null,
+          });
+        }
+      });
+
+      it('preserves the original storage when editing a title after a storage configuration change', async () => {
+        const files = agent.resource('files');
+        const uploaded = await files.create({ file: path.resolve(__dirname, './files/text.txt') });
+        expect(uploaded.status).toBe(200);
+        const { id, storageId, filename } = uploaded.body.data;
+        db.getCollection('files').options.storage = local1.name;
+        const response = await files.update({ filterByTk: id, values: { title: 'Edited' } });
+        expect(response.status).toBe(200);
+        const saved = await db.getRepository('files').findById(id);
+        expect(saved.get()).toMatchObject({ title: 'Edited', storageId, filename });
+      });
+
+      it('can create and duplicate a business record linked to a custom file collection', async () => {
+        db.collection({
+          name: 'reports',
+          fields: [
+            { name: 'title', type: 'string' },
+            { name: 'document', type: 'belongsTo', target: 'files', foreignKey: 'documentId' },
+          ],
+        });
+        await db.sync();
+        const upload = await agent.resource('files').create({ file: path.resolve(__dirname, './files/text.txt') });
+        expect(upload.status).toBe(200);
+
+        const reports = agent.resource('reports');
+        const values = { title: 'Report', documentId: upload.body.data.id };
+        const created = await reports.create({ values });
+        expect(created.status).toBe(200);
+        const template = await reports.get({
+          filterByTk: created.body.data.id,
+          fields: Object.keys(values),
+          isTemplate: true,
+        });
+        const copy = await reports.create({ values: template.body.data });
+        expect(copy.status).toBe(200);
+        expect(copy.body.data).toMatchObject(values);
+        expect(copy.body.data.id).not.toBe(created.body.data.id);
+        expect(await db.getRepository('files').count()).toBe(1);
+      });
+    });
+
     describe('default storage', async () => {
       it('should be create file record', async () => {
         const Plugin = app.pm.get(PluginFileManagerServer) as PluginFileManagerServer;
@@ -254,7 +437,8 @@ describe('action', () => {
         // expect(res2.text).toBe(rawText);
       });
 
-      it('create file record should be ok', async () => {
+      it('associates the default storage with a direct-upload record', async () => {
+        const storage = await createDirectUploadStorage(app, { isDefault: true });
         db.collection({
           name: 'customers',
           fields: [
@@ -269,16 +453,14 @@ describe('action', () => {
           title: 'text',
           extname: '.txt',
           path: '',
-          // size: 13,
           meta: {},
-          storageId: defaultStorage.id,
         };
         const { status, body } = await agent.resource('attachments').create({
           attachmentField: 'customers.avatar',
           values: record,
         });
         expect(status).toBe(200);
-        expect(body.data).toMatchObject(record);
+        expect(body.data).toMatchObject({ ...record, storageId: storage.id });
       });
     });
 
@@ -288,9 +470,7 @@ describe('action', () => {
         app = await getApp({ name: 'sub-app' });
         agent = app.agent();
         db = app.db;
-        const storage = await db.getRepository('storages').create({
-          values: { name: 'sub-app-files', type: STORAGE_TYPE_LOCAL, rules: {} },
-        });
+        const storage = await createDirectUploadStorage(app);
         db.collection({
           name: 'customers',
           fields: [{ name: 'file', type: 'belongsTo', target: 'attachments', storage: storage.name }],
@@ -335,6 +515,7 @@ describe('action', () => {
       it.each(['multipart', 'direct'])(
         'uses the attachment field storage for custom file collections (%s)',
         async (mode) => {
+          const storage = mode === 'multipart' ? local1 : await createDirectUploadStorage(app);
           db.collection({
             name: 'files',
             template: 'file',
@@ -352,24 +533,24 @@ describe('action', () => {
           });
           db.collection({
             name: 'customers',
-            fields: [{ name: 'file', type: 'belongsTo', target: 'files', storage: local1.name }],
+            fields: [{ name: 'file', type: 'belongsTo', target: 'files', storage: storage.name }],
           });
           await db.sync();
 
           const check = await agent
             .resource('storages')
-            .check({ fileCollectionName: 'files', storageName: local1.name });
-          expect(check.body.data.storage.id).toBe(local1.id);
+            .check({ fileCollectionName: 'files', storageName: storage.name });
+          expect(check.body.data.storage.id).toBe(storage.id);
 
           const response = await agent.resource('files').create({
             attachmentField: 'customers.file',
             ...(mode === 'multipart'
               ? { file: path.resolve(__dirname, './files/text.txt') }
-              : { values: { filename: 'direct-upload.txt', storageId: local1.id } }),
+              : { values: { filename: 'direct-upload.txt', storageId: storage.id } }),
           });
 
           expect(response.status).toBe(200);
-          expect(response.body.data.storageId).toBe(local1.id);
+          expect(response.body.data.storageId).toBe(storage.id);
         },
       );
 

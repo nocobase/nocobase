@@ -45,7 +45,7 @@ export default function (plugin) {
         if (collection?.options?.template !== 'file') {
           return;
         }
-        if (actionName === 'create' || actionName === 'upload') {
+        if ((actionName === 'create' || actionName === 'upload') && !Array.isArray(ctx.body)) {
           ctx.body = await ctx.body.reload();
         }
       } catch (error) {

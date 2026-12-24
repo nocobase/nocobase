@@ -69,13 +69,11 @@ describe('aiFiles access', () => {
     });
     const ownerAgent = await app.agent().login(owner.id);
     const createResponse = await ownerAgent.resource('aiFiles').create({
-      values: {
-        title: 'preview',
-        filename: 'preview.png',
-        mimetype: 'image/png',
-      },
+      file: require.resolve('@nocobase/plugin-file-manager/src/server/__tests__/files/image.png'),
     });
+    expect(createResponse.statusCode).toBe(200);
     const previewUrl = createResponse.body.data.preview;
+    expect(previewUrl).toBeTruthy();
     const ownerPreviewResponse = await ownerAgent.get(previewUrl);
 
     expect(ownerPreviewResponse.statusCode).toBe(302);

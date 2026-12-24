@@ -8,6 +8,7 @@
  */
 
 import { PassThrough } from 'stream';
+import { toPath } from 'lodash';
 import match from 'mime-match';
 import mime from 'mime-types';
 
@@ -15,7 +16,9 @@ import { Context, Next } from '@nocobase/actions';
 import { koaMulter as multer } from '@nocobase/utils';
 
 import Plugin from '..';
+import { NAMESPACE } from '../../common/constants';
 import {
+  BUILT_IN_STORAGE_TYPES,
   FILE_FIELD_NAME,
   FILE_SIZE_LIMIT_DEFAULT,
   FILE_SIZE_LIMIT_MIN,
@@ -24,6 +27,29 @@ import {
 } from '../../constants';
 import { StorageClassType, StorageType } from '../storages';
 import { getDocumentRoot, normalizeLocalStoragePath, resolveSafePath } from '../storages/local';
+
+// A form or duplicate action can submit read-only file fields together with editable business fields.
+const UPLOAD_MANAGED_FIELDS = new Set([
+  'storage',
+  'storageId',
+  'filename',
+  'path',
+  'url',
+  'preview',
+  'extname',
+  'mimetype',
+  'size',
+  'local',
+]);
+
+function getBusinessValues(ctx: Context, values: Record<string, unknown>) {
+  const entries = Object.entries(values ?? {});
+  const writable = entries.filter(([key]) => !UPLOAD_MANAGED_FIELDS.has(toPath(key)[0]));
+  if (entries.length && !writable.length) {
+    ctx.throw(400, ctx.t('File storage fields can only be set by uploading a file.', { ns: NAMESPACE }));
+  }
+  return Object.fromEntries(writable);
+}
 
 const ACTIVE_CONTENT_MIMETYPES = new Set([
   'application/pdf',
@@ -246,6 +272,11 @@ export async function createMiddleware(ctx: Context, next: Next) {
   if (ctx?.request.is('multipart/*')) {
     await multipart(ctx, next);
   } else {
+    const isBuiltInStorage = BUILT_IN_STORAGE_TYPES.includes(storage.type);
+    if (isBuiltInStorage && actionName === 'upload') {
+      return ctx.throw(415, ctx.t('Please use multipart/form-data to upload files.', { ns: NAMESPACE }));
+    }
+
     const { values } = ctx.action.params;
     if (storage.type === STORAGE_TYPE_LOCAL) {
       if (values?.path != null && typeof values.path !== 'string') {
@@ -264,6 +295,15 @@ export async function createMiddleware(ctx: Context, next: Next) {
         }
         throw error;
       }
+    }
+
+    if (isBuiltInStorage) {
+      // Do not attach the default storage to a new business record or change an existing file's storage.
+      const businessValues = Array.isArray(values)
+        ? values.map((row) => getBusinessValues(ctx, row))
+        : getBusinessValues(ctx, values);
+      ctx.action.mergeParams({ values: businessValues }, { values: 'overwrite' });
+      return next();
     }
 
     ctx.action.mergeParams({
