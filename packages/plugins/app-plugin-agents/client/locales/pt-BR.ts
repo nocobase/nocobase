@@ -337,7 +337,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       chatHint:
         'Responde perguntas, consulta dados e realiza operações de negócio conforme suas permissões. Não precisa de ambiente de execução.',
       codingHint:
-        'Usa uma ferramenta de programação para ler e escrever arquivos do projeto e executar comandos e testes. Conecte antes um ambiente de execução.',
+        'Com uma ferramenta de programação, lê e grava arquivos do projeto e executa comandos e testes. Conecte antes um ambiente de execução.',
     },
     search: 'Buscar agentes',
     pageDescription:

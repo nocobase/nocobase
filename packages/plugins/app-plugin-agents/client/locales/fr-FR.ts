@@ -339,7 +339,7 @@ const frFR: LocaleResource<typeof enUS> = {
       chatHint:
         'Répond aux questions, consulte des données et traite des opérations métier selon vos autorisations. Aucun environnement d’exécution requis.',
       codingHint:
-        'Utilise un outil de codage pour lire et écrire les fichiers du projet, exécuter des commandes et des tests. Connectez d’abord un environnement d’exécution.',
+        'Avec un outil de codage, lit et écrit les fichiers du projet, exécute commandes et tests. Connectez d’abord un environnement d’exécution.',
     },
     search: 'Rechercher des agents',
     pageDescription:
