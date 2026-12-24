@@ -147,7 +147,7 @@ container.resolve(demoDataToken).register({
 
 The local simulated model endpoint is derived automatically from the application address. Use the demo settings UI to enable or disable the dataset model adapter and online chat. Disabling the simulated adapter rejects calls; it never falls back to a real model.
 
-The routes require `resource:demoMode.data` (`read` for status, `manage` for changes): `GET /api/demoMode/data` and `POST /api/demoMode/data/import|clear|reset`. Import/reset accept `{ language }` and return progress through status: `operation` names what is under way (`import`, `clear` or `reset`) and `importing.percent` runs once across both phases of a reset. Every mutation requires enabled demo mode, including CLI calls and the daily reset. Authorized lifecycle work bypasses the write guard without exempting concurrent ordinary requests. The plugin's administration page drives them; `useDemoData()` remains for an application that builds its own.
+The routes require `resource:demoMode.data` (`read` for status, `manage` for changes): `GET /api/demoMode/data` and `POST /api/demoMode/data/import|clear|reset`. Import/reset accept `{ language }` and return progress through status: `operation` names what is under way (`import`, `clear` or `reset`) and `importing.percent` runs once across both phases of a reset. Every mutation requires enabled demo mode, including CLI calls and the daily reset. Authorized lifecycle work bypasses the write guard without exempting concurrent ordinary requests. The optional page reset uses a separate passphrase endpoint; `useDemoData()` remains for an application that builds its own.
 
 ## Share a sample-data generator
 
@@ -182,7 +182,9 @@ Demo reset always clears business data before calling the generator again. A fai
 
 ## Quick sign-in
 
-When `NOCOBASE_DEMO_MODE=true`, visitors enter any enabled person account without a password and switch between them. Existing accounts and accounts created by the dataset share the same entry list. An anonymous visitor opening the application home page or a protected application route automatically signs in as an existing Super Admin, identified by its unrestricted Permission Set; existing sessions are retained. This works before data generation and does not change passwords or permissions. The Client plugin contributes a `/demo-sign-in` page and exports a header menu. Registering the plugin alone does not enable Demo Mode.
+When `NOCOBASE_DEMO_MODE=true`, visitors enter any enabled person account without a password and switch between them. Existing accounts and accounts created by the dataset share the same entry list. An anonymous visitor opening the home page, a protected route or a guest route automatically signs in as an existing Super Admin, identified by its unrestricted Permission Set; existing sessions are retained. This works before data generation and does not change passwords or permissions. The Client plugin contributes a `/demo-sign-in` page and exports a header menu. Registering the plugin alone does not enable Demo Mode.
+
+Guest routes such as `/login`, registration and password recovery now follow automatic entry. The normal guest guard honors the return address after sign-in. With Demo Mode or quick sign-in off, the login form works as usual. If no eligible account exists or session creation or verification fails, the form remains available without repeated redirects. Optional routes such as `/demo-sign-in` remain available.
 
 Set `demoMode.quickSignIn: false` in application configuration to disable quick sign-in and automatic entry sign-in. It defaults to `true` and has no environment variable.
 
@@ -216,7 +218,7 @@ The plugin preloads a shared account list on page entry so the menu opens immedi
 
 Wrap the application's demo management route declarations with `demoModeRoutes([...])` from `@nocobase/app-plugin-demo-mode/client` before passing them to `defineAppRoutes()`, including when spreading them into a settings group's `children`. The helper includes them only when the server publishes `demoMode.enabled: true`; disabled or missing configuration omits both the routes and their menu entries, including for root. `defineDemoModeConfig()` publishes this flag automatically. See the [integration example](skills/nocobase-app-plugin-demo-mode/references/minimal-example.md#2-wire-existing-composition-roots). Existing applications must adopt the helper for their application-owned routes.
 
-`DemoModeSettings` from `@nocobase/app-plugin-demo-mode/client/settings` is a read-only demo overview: an application mounts it on a route of its own, inside its own page layout, and protects that route with `authz: { resource: { type: 'settings', id: 'demoMode.data' }, action: 'read' }`. Viewing the page uses the settings read grants below, without an additional page grant. It is a single page of three cards:
+`DemoModeSettings` from `@nocobase/app-plugin-demo-mode/client/settings` is a demo overview: an application mounts it on a route of its own, inside its own page layout, and protects that route with `authz: { resource: { type: 'settings', id: 'demoMode.data' }, action: 'read' }`. Viewing the page uses the settings read grants below, without an additional page grant. It is a single page of three cards:
 
 - **Demo data** — the dataset's state, language, time, counts and operation progress.
 - **Daily reset** — a read-only display of the deployment’s reset time, IANA time zone, dataset language and next run. Daily reset is enabled automatically; it has no save controls or on/off switch.
@@ -224,7 +226,11 @@ Wrap the application's demo management route declarations with `demoModeRoutes([
 
 Visitor write policies, simulation and AI controls are not displayed. Existing collection exceptions remain effective and can be managed through deployment configuration or the configuration API. Registered simulations and integrated demo chat are enabled by default; the application decides which flows to integrate.
 
-The page is read-only for every account, including administrators: it has no Generate, Reset, Clear or dataset language controls. Use the CLI or API for data operations; API mutations require the manage grant. The daily reset card requires only the configuration read grant. Update the reset environment variables and restart the application to change its schedule.
+Set `NOCOBASE_DEMO_RESET_PASSPHRASE` as a deployment secret on every instance. Choose a strong value independent of the administrator password. Replace the secret and restart or redeploy all instances to rotate it. There is no default. Removing it or leaving it blank hides **Reset demo data** and disables the passphrase endpoint.
+
+On a dedicated demo with a registered dataset, a signed-in viewer with `demoMode.data/read` can select **Reset demo data**, enter the passphrase and confirm. This replaces all business data, including visitor additions, in the current dataset language. The page shows progress and any failure. Five consecutive mistakes lock passphrase resets site-wide for 15 minutes, including new sessions. A successful check clears the counter. The CLI and daily reset remain available.
+
+Use HTTPS. Send the passphrase only as the JSON `password` field of `POST /api/demoMode/data/resetWithPassphrase`. Exclude request bodies from logging and allow this exact POST if using a blanket effects guard. The passphrase grants no import, clear, configuration or general management permissions. Existing administrator APIs retain their permission and password-session checks. The daily reset card requires only the configuration read grant. Update the reset environment variables and restart the application to change its schedule.
 
 ```tsx
 import { DemoModeSettings } from '@nocobase/app-plugin-demo-mode/client/settings';

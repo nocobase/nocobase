@@ -49,6 +49,14 @@ const resource: DemoModeResource = {
       denied: 'デモの設定を表示する権限がありません。',
     },
     data: {
+      reset: 'デモデータをリセット',
+      warning: '現在のデモデータをすべて初期データに置き換えます。',
+      passphrase: 'リセット用パスフレーズ',
+      confirm: 'リセットを確定',
+      cancel: 'キャンセル',
+      invalid: 'パスフレーズが違います。',
+      locked:
+        '試行回数の上限に達したため、サイト全体でパスフレーズによるリセットを15分間停止します。',
       viewOnly: '閲覧のみ',
       title: 'デモデータ',
       state: {

@@ -94,6 +94,7 @@ it('uses deployment defaults for daily resets', async () => {
   expect(Object.keys(defineDemoModeConfig().rules?.env ?? {})).toEqual([
     'NOCOBASE_DEMO_MODE',
     'NOCOBASE_DEMO_WRITABLE_COLLECTIONS',
+    'NOCOBASE_DEMO_RESET_PASSPHRASE',
     'NOCOBASE_DEMO_RESET_HOUR',
     'NOCOBASE_DEMO_RESET_MINUTE',
     'NOCOBASE_DEMO_RESET_TIMEZONE',
@@ -128,6 +129,9 @@ it('marks demo environment variables as optional in the generated manifest', asy
     required: false,
     hasDefault: false,
   });
+  expect(
+    demoVariables.find(({ name }) => name === 'NOCOBASE_DEMO_RESET_PASSPHRASE'),
+  ).toMatchObject({ secret: true, hasDefault: false });
   expect(demoVariables.every(({ required }) => !required)).toBe(true);
 });
 

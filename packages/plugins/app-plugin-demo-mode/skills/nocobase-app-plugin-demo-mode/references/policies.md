@@ -1,8 +1,14 @@
 # Data operations and write policies
 
-Use the built-in management page for a read-only overview of data status, progress, daily resets and account entry links. Run data operations and select the dataset language through the CLI or API. Write policies are managed through deployment configuration or the configuration service/API, without a built-in settings tab. Add the application's base path to request URLs below; middleware path patterns are application-relative and exclude it.
+Use the built-in management page for an overview of data status, progress, daily resets and account entry links. Run data operations and select the dataset language through the CLI or API. Write policies are managed through deployment configuration or the configuration service/API, without a built-in settings tab. Add the application's base path to request URLs below; middleware path patterns are application-relative and exclude it.
 
 ## Data operations
+
+Set `NOCOBASE_DEMO_RESET_PASSPHRASE` as a deployment secret on every instance. Choose a strong value independent of the administrator password. Replace the secret and restart or redeploy all instances to rotate it. There is no default. Removing it or leaving it blank hides **Reset demo data** and disables the passphrase endpoint.
+
+On a dedicated demo with a registered dataset, a signed-in viewer with `demoMode.data/read` can select **Reset demo data**, enter the passphrase and confirm. This replaces all business data, including visitor additions, in the current dataset language. The page shows progress and any failure. Five consecutive mistakes lock passphrase resets site-wide for 15 minutes, including new sessions. A successful check clears the counter. The CLI and daily reset remain available.
+
+Use HTTPS. Send the passphrase only as the JSON `password` field of `POST /api/demoMode/data/resetWithPassphrase`. Exclude request bodies from logging and allow this exact POST if using a blanket effects guard. The passphrase grants no import, clear, configuration or general management permissions. Existing administrator APIs retain their permission and password-session checks.
 
 `GET /api/demoMode/data` requires `settings:demoMode.data/read`. POST `/import`, `/clear` and `/reset` under that path require both `read` and `manage`. Demo Mode must be enabled. Import runs the registered generator, not an uploaded file; import/reset accept `{ language?: string }`. Poll status until generation/reset finishes before reporting success.
 

@@ -58,7 +58,8 @@ function demoEntryRequired(
   pathname: string,
 ): boolean {
   if (pathname === '/') return true;
-  const auth = matchRoutes(entryRoutes(routes), pathname)?.at(-1)?.route.handle;
+  const auth: unknown = matchRoutes(entryRoutes(routes), pathname)?.at(-1)
+    ?.route.handle;
   return auth === 'required' || auth === 'guest';
 }
 

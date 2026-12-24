@@ -58,7 +58,9 @@ export async function verifyResetPassphrase(
   }
   while (row) {
     const state: Attempts =
-      typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+      typeof row.value === 'string'
+        ? (JSON.parse(row.value) as Attempts)
+        : row.value;
     if (state.lockedUntil > Date.now()) throw locked();
     const valid = timingSafeEqual(digest(password), digest(expected));
     const failures = valid ? 0 : (state.lockedUntil ? 0 : state.failures) + 1;
