@@ -79,7 +79,10 @@ export async function editorView(
     envUpdatedBy: meta.env ? (refs.get(meta.env.updatedById) ?? null) : null,
 
     problems: await checkVersion(ctx, version),
-    editable: ctx.editable() && !version.firstUsedAt,
+    // The community plugin has no editor: without an extension's hook, definitions change by import only.
+    editable:
+      (ctx.options.extensions?.definitionHooks?.editable ?? false) &&
+      !version.firstUsedAt,
     imports: (await ctx.options.uiCode?.().imports()) ?? [],
   };
 }
@@ -231,14 +234,14 @@ export async function saveVersion(
   }
   const now = ctx.clock();
   if (envHash(env) !== version.envHash) paths.push('env');
-  const fileMeta = ctx.writtenFiles(
+  const fileMeta = ctx.fileMeta({
     actor,
-    version.files,
+    before: version.files,
     files,
-    version.fileMeta ?? null,
+    previous: version.fileMeta ?? null,
     paths,
     now,
-  );
+  });
   const resolution =
     resolveConflicts && version.legacyConflicts
       ? {

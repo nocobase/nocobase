@@ -79,7 +79,9 @@ In the server provider, resolve `approvalExtensionsToken` and assign one `Approv
 | `activated`    | After the activation has committed. It is not awaited, so handle errors inside it.                                                                                                                      | Nothing                           |
 | `removing`     | Awaited inside the deletion transaction, after draft cleanup and before the flow and its versions are deleted. Use `tx` for all cleanup, including trial runs. Throwing rolls back the entire deletion. | Nothing                           |
 
-Read and change definitions through the service behind `approvalManagementToken`. Subclassing it through `registry.management`, and `registry.removeFlow`, are deprecated and will be removed during the beta.
+Read and change definitions through the service behind `approvalManagementToken`; `ApprovalManagement` is exported as a type only, so it cannot be subclassed.
+
+`/server` exports what applications register: configuration, functions, actions, notifications and node types. Import everything else an extension needs from `/server/spi`, and shared types and pure functions from `/definition`.
 
 ## Custom actions
 

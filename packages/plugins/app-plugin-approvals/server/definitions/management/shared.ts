@@ -1,6 +1,6 @@
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization';
 import { type UsesScope } from '../../../shared/user-scope.js';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LockRunner } from '../../lock.js';
 import { type ApprovalEngine } from '../../engine/engine.js';
 import type { ApprovalPeopleDirectory } from '../../engine/people.js';
@@ -184,17 +184,14 @@ export interface ManagementContext {
   readonly options: ManagementOptions;
   readonly usesScope: UsesScope;
   readonly clock: () => Date;
-  readonly db: ApprovalManagement['db'];
-  readonly editable: () => ApprovalManagement['editable'];
+  readonly db: () => DatabaseConnection;
   readonly selectedVersion: ApprovalManagement['selectedVersion'];
   readonly flowRow: ApprovalManagement['flowRow'];
   readonly versionRow: ApprovalManagement['versionRow'];
   readonly editorView: ApprovalManagement['editorView'];
   readonly saveVersion: ApprovalManagement['saveVersion'];
   readonly applyEnvPatch: ApprovalManagement['applyEnvPatch'];
-  readonly writtenFiles: ApprovalManagement['writtenFiles'];
-  readonly review: ApprovalManagement['review'];
-  readonly activated: ApprovalManagement['activated'];
+  readonly fileMeta: ApprovalManagement['fileMeta'];
   readonly settings: ApprovalManagement['settings'];
   readonly version: ApprovalManagement['version'];
 }
