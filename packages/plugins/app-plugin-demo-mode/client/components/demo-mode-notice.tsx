@@ -57,11 +57,9 @@ function demoEntryRequired(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
 ): boolean {
-  return (
-    pathname === '/' ||
-    matchRoutes(entryRoutes(routes), pathname)?.at(-1)?.route.handle ===
-      'required'
-  );
+  if (pathname === '/') return true;
+  const auth = matchRoutes(entryRoutes(routes), pathname)?.at(-1)?.route.handle;
+  return auth === 'required' || auth === 'guest';
 }
 
 /** Whether a finished request's response says the server refused one of its writes. */

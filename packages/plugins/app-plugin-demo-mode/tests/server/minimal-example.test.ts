@@ -501,3 +501,79 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
     await app.close();
   }
 });
+
+it.each([true, false])(
+  'limits passphrase resets across browser sessions (configured: %s)',
+  async (configured) => {
+    const password = 'test reset only';
+    const app = await createTestApp({
+      createServer: createStandaloneServer,
+      config: {
+        demoMode: {
+          enabled: true,
+          ...(configured && { resetPassphrase: password }),
+        },
+      },
+    });
+    try {
+      const container = app.application.container;
+      const demo = container.resolve(demoDataToken);
+      demo.register(
+        createDemoDataset(
+          createDemoBusiness(container.resolve(databaseManagerToken)),
+        ),
+      );
+      async function enter() {
+        const response = await app.request('/demoMode/accounts/signInDefault', {
+          method: 'POST',
+          headers: { origin: 'http://localhost' },
+        });
+        return {
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+          cookie: response.headers
+            .getSetCookie()
+            .map((value) => value.split(';')[0])
+            .join('; '),
+        };
+      }
+      const headers = await enter();
+      const reset = async (input: string, session = headers) =>
+        (
+          await app.request('/demoMode/data/resetWithPassphrase', {
+            method: 'POST',
+            headers: session,
+            body: JSON.stringify({ password: input }),
+          })
+        ).json();
+      const status = await (
+        await app.request('/demoMode/data', { headers })
+      ).json();
+      expect(status.data.canResetWithPassphrase).toBe(configured);
+      expect(JSON.stringify(status)).not.toContain(password);
+      if (!configured) {
+        expect((await reset(password)).error.reason).toBe(
+          'DEMO_RESET_DISABLED',
+        );
+        return;
+      }
+      expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_INVALID');
+      const response = await reset(password);
+      expect(response.data).toMatchObject({
+        canManage: false,
+        canResetWithPassphrase: true,
+      });
+      expect(JSON.stringify(response)).not.toContain(password);
+      await demo.whenIdle();
+      expect((await demo.status()).present).toBe(true);
+      for (let i = 0; i < 4; i++)
+        expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_INVALID');
+      expect((await reset('wrong')).error.reason).toBe('DEMO_RESET_LOCKED');
+      expect((await reset(password, await enter())).error.reason).toBe(
+        'DEMO_RESET_LOCKED',
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);
