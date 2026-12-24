@@ -646,7 +646,7 @@ export class FilterFormItemModel extends FilterableItemModel<{
     let rawValue = fieldValue;
 
     if (!this.mounted) {
-      const sourceValue = _.isEmpty(fieldValue) ? this.getDefaultValue() : fieldValue;
+      const sourceValue = isFilterValueEmpty(fieldValue) ? this.getDefaultValue() : fieldValue;
       rawValue = normalizeAssociationDefaultFilterValue(sourceValue, this.subModels?.field);
     }
 
