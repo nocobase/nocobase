@@ -6,8 +6,8 @@ export type CenterBox = Exclude<TaskBox, 'unassigned'> | 'mine';
 /** The todo center's sources, each its own fixed path under `/approvals`; unassigned tasks live in approval management. */
 export const CENTER_BOXES: readonly CenterBox[] = [
   'pending',
-  'done',
   'mine',
+  'done',
   'cc',
 ];
 

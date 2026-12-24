@@ -239,11 +239,17 @@ function byDay(
 export function ApprovalTaskBoxView(
   props: ApprovalTaskBoxViewProps,
 ): ReactElement {
+  return <Box key={props.box} {...props} />;
+}
+
+function Box(props: ApprovalTaskBoxViewProps): ReactElement {
   const [search] = useSearchParams();
-  // Another source, approval or tab is another list: its search, page, selection and batch mode start over.
+  // Another approval or tab is another list, so its page, selection and batch mode start over; the search stays.
+  const listSearch = useListSearch();
   return (
     <BoxWorkspace
-      key={[props.box, search.get('approval'), search.get('status')].join('|')}
+      key={[search.get('approval'), search.get('status')].join('|')}
+      listSearch={listSearch}
       {...props}
     />
   );
@@ -253,7 +259,10 @@ function BoxWorkspace({
   box,
   emptyTitle,
   emptyDescription,
-}: ApprovalTaskBoxViewProps): ReactElement {
+  listSearch,
+}: ApprovalTaskBoxViewProps & {
+  readonly listSearch: ListSearchState;
+}): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const { t: tGlobal } = useTranslation();
   const { centerNavItems, preload } = useApprovalSlots();
@@ -274,7 +283,6 @@ function BoxWorkspace({
       ? tGlobal(item.labelKey, { ns: extension.namespace })
       : t(item.labelKey);
   const totals = totalsOf(groups, box, approvalKey);
-  const listSearch = useListSearch();
   const list = useRows(box, tab, approvalKey, listSearch.q);
   const { rows } = list;
 
@@ -478,6 +486,7 @@ function BoxWorkspace({
         <div className='flex shrink-0 items-center gap-2 border-b px-3 py-2.5'>
           <ListSearch
             key={listSearch.resetKey}
+            initial={listSearch.q}
             onChange={listSearch.setQ}
             placeholder={
               flowName
@@ -670,13 +679,15 @@ function ListSkeleton(): ReactElement {
 
 /** The list's own search, by title or number: sent once typing settles for 300 ms. */
 function ListSearch({
+  initial,
   placeholder,
   onChange,
 }: {
+  initial: string;
   placeholder: string;
   onChange: (value: string) => void;
 }): ReactElement {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial);
   const changeRef = useRef(onChange);
   useLayoutEffect(() => {
     changeRef.current = onChange;
