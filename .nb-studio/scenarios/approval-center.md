@@ -18,7 +18,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list."
+    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode."
   },
   {
     "key": "approvals.clear-filters",
@@ -50,11 +50,6 @@ function: Approval requests and tasks
     "key": "approvals.center-without-sidebar",
     "title": "A person switches lists where the application turns off the center's sidebar",
     "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts, a menu that filters by approval and a Start an approval button."
-  },
-  {
-    "key": "approvals.batch-handling",
-    "title": "An approver handles several tasks at once",
-    "expected": "Batch in Waiting for me shows a checkbox on each row and the number selected. Approve, Return and Reject each ask for confirmation in a dialog, and Return and Reject require a comment. Tasks whose step needs input cannot be selected. Afterwards the message says how many succeeded, and the dialog keeps any that failed, each with its reason, with their number on its button."
   },
   {
     "key": "approvals.next-task",

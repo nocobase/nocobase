@@ -50,6 +50,7 @@ import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
 } from '../../../shared/views.js';
+import { OFFERS_BATCH } from './batch-entry.js';
 import { BatchBar, BatchToolbar } from './batch.js';
 import { boxTabOf, boxTabs, groupsOf, totalsOf, type BoxTab } from './boxes.js';
 import { CenterRow } from './center-row.js';
@@ -501,7 +502,7 @@ function BoxWorkspace({
                 : t('center.filters.search')
             }
           />
-          {box === 'pending' ? (
+          {OFFERS_BATCH && box === 'pending' ? (
             <Button
               variant={batching ? 'secondary' : 'outline'}
               size='sm'

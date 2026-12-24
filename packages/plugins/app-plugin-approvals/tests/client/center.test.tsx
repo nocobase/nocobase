@@ -28,7 +28,7 @@ import {
 import { Link } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   ApprovalSlotContext,
@@ -54,6 +54,15 @@ import {
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
 import { BOB, document, summary, task } from './center-fixtures.js';
+
+/** Batch handling is hidden; its own test brings the way in back, so the mode still works when it is offered again. */
+const batchEntry = vi.hoisted(() => ({ offered: false }));
+vi.mock('../../client/pages/center/batch-entry.js', async (original) => ({
+  ...(await original<object>()),
+  get OFFERS_BATCH() {
+    return batchEntry.offered;
+  },
+}));
 
 const CAROL = { id: '13', nickname: 'Carol' };
 
@@ -1249,7 +1258,38 @@ describe('the list beside its document', () => {
     },
   );
 
+  it.each([
+    ['wide', true],
+    ['narrow', false],
+  ])(
+    'offers no batch mode in a %s window, whatever the address asks for',
+    async (_, isWide) => {
+      if (isWide) wide();
+      try {
+        await open(
+          '/approvals/pending?batch=true',
+          answer(() => [
+            { ...first, batch },
+            { ...second, batch },
+          ]),
+        );
+        await waitFor(() =>
+          expect(document_().querySelectorAll('[data-row]')).toHaveLength(2),
+        );
+        expect(screen.getByRole('searchbox')).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Batch' })).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('decides several tasks with one comment, each at the revision it was read at, and keeps the ones that failed', async () => {
+    batchEntry.offered = true;
+    onTestFinished(() => {
+      batchEntry.offered = false;
+    });
     const calls: ApiCall[] = [];
     let rows: readonly unknown[] = [
       { ...first, batch },
