@@ -15,6 +15,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '../../components/ui/toggle-group.js';
+import { useEditorSession } from '../../hooks/use-department-workspace.js';
 import {
   useDepartmentApi,
   useLoad,
@@ -25,8 +26,9 @@ import {
   type RemoveDepartmentInput,
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from './shared.js';
+import { ErrorBar, OverlayFooter, Required, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 const LEAVE = '$leave';
@@ -94,6 +96,12 @@ function RemovePanel({
   const context = useMembersContext();
   const back = useBackToList();
   const { confirm, element } = useConfirm();
+  const session = useEditorSession({
+    kind: 'department',
+    id: detail.id,
+    mode: 'remove',
+    data: detail,
+  });
   // The first page loads with the panel; Load more appends the next pages as the viewer asks for them.
   const first = useLoad(
     () =>
@@ -206,8 +214,14 @@ function RemovePanel({
     };
     setPending(true);
     try {
-      await api.removeDepartment(detail.id, input);
-      toaster.show({ type: 'success', title: t('toast.departmentDeleted') });
+      const result = await submitEditor(session, input, () =>
+        api.removeDepartment(detail.id, input),
+      );
+      if (result.status === 'open') return;
+      toaster.show({
+        type: 'success',
+        title: result.message ?? t('toast.departmentDeleted'),
+      });
       context.reload();
       back({ department: null, page: null });
     } catch (failure) {
@@ -244,6 +258,7 @@ function RemovePanel({
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-6'>
         <section className='space-y-3'>
           <div className='flex flex-wrap items-baseline justify-between gap-2'>

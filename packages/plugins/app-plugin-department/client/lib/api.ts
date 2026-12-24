@@ -6,11 +6,14 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import {
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useMemo,
   useState,
 } from 'react';
+
+import { WorkspaceContext } from './workspace.js';
 
 export interface PersonRef {
   readonly id: string;
@@ -80,6 +83,8 @@ export interface MemberQuery {
   readonly includeDescendants?: boolean;
   readonly assignment?: AssignmentFilter;
   readonly userId?: string;
+  /** Part of a name or username. */
+  readonly search?: string;
   readonly page: number;
   readonly pageSize: number;
 }
@@ -270,6 +275,7 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
               : str(input.includeDescendants),
           assignment: input.assignment,
           userId: input.userId,
+          search: input.search || undefined,
           page: str(input.page),
           pageSize: str(input.pageSize),
         }),
@@ -346,9 +352,11 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
   };
 }
 
+/** The management calls of the pages: the nearest workspace's, or the application's HTTP API. */
 export function useDepartmentApi(): DepartmentApi {
+  const supplied = useContext(WorkspaceContext)?.api;
   const api = useApiClient();
-  return useMemo(() => createDepartmentApi(api), [api]);
+  return useMemo(() => supplied ?? createDepartmentApi(api), [supplied, api]);
 }
 
 export interface Loaded<T> {

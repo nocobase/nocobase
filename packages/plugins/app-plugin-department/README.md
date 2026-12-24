@@ -6,7 +6,7 @@ The plugin registers department queries, selectable sources, two personal record
 
 ## Pages
 
-`department()` registers System settings › Departments, a module whose tabs are **Departments & members** (`/settings/department/members`) and **Job titles** (`/settings/department/job-titles`). Both open with the page access `settings.department`; the data needs the `department` resource's `read`, and without `manage` the pages are read-only. Extensions can register additional pages in the same tab bar.
+`department()` registers System settings › Departments, a module whose tabs are **Departments & members** (`/settings/department/members`) and **Job titles** (`/settings/department/job-titles`). Both open with the page access `settings.department`; the data needs the `department` resource's `read`, and without `manage` the pages are read-only. Other plugins can add pages to the same tab bar.
 
 - Departments & members: the department tree with headcounts beside the people of the selection, All / Assigned / Unassigned counts, Include sub-departments, search across departments, names and usernames, and drawers to add a department, show and edit its details and heads, delete it with each member's destination and the records' disposition, add members with job titles, and edit one person's departments. On a phone the tree opens from a department bar as a sheet and people show as cards.
 - Job titles: each title with its current holders and status, add and rename in a dialog, disable with a reminder that holders keep it, and delete only titles nobody ever held.
@@ -23,6 +23,8 @@ department({
 ```
 
 Dialogs and drawers are child routes (`departments/new`, `departments/:departmentId`, `departments/:departmentId/remove`, `add`, `users/:userId`, `actions/:actionKey`; `new` and `:jobTitleId` for job titles), so they can be linked and closed with Back. Another plugin adds a button and panel to the member list through `memberListActions` (opened at `actions/:actionKey`) and a section to the member editor through `memberEditorSections`.
+
+A host shows the pages over its own source, read-only or with its own saving through `DepartmentWorkspaceProvider`, and keeps their drawers to one region with `OverlayScopeProvider`; another plugin adds a tab through `moduleTabs`. See [Place Department pages](skills/nocobase-app-plugin-department/references/pages-and-menu.md).
 
 Every page is ejectable (`nocobase plugin eject department`); a page file only composes what `@nocobase/app-plugin-department/client/page-kit` exports.
 
@@ -42,7 +44,7 @@ All paths are relative to `/api/departments`. Read operations require `departmen
 | ------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | GET           | `/tree`                              | Active departments, leaders, distinct subtree headcounts and assignment totals    |
 | GET           | `/search`                            | Department and person matches by `q` with separate totals                         |
-| GET           | `/members`                           | People and active assignments, optionally restricted to a subtree                 |
+| GET           | `/members`                           | People and active assignments, by subtree, assignment or `search` text            |
 | GET           | `/people`                            | Account candidates, including disabled people and excluding service accounts      |
 | GET           | `/users/{userId}`                    | Membership editor data and registered extension values                            |
 | GET           | `/{departmentId}`                    | Path, leaders, direct member count and membership version                         |

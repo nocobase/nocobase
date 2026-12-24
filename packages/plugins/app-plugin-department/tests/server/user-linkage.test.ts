@@ -121,6 +121,15 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     (await call('/members?departmentId=' + a + '&includeDescendants=true'))
       .data[0].assignments,
   ).toHaveLength(1);
+  // Members match by name or username, inside the filters around it, and an empty text matches everyone.
+  const found = async (query: string) =>
+    (await call('/members?' + query)).data.map(
+      (row: { user: { id: string } }) => row.user.id,
+    );
+  expect(await found('search=embe')).toEqual([id]);
+  expect(await found('search=embe&assignment=unassigned')).toEqual([]);
+  expect(await found(`search=owner&departmentId=${b}`)).toEqual([]);
+  expect(await found('search=')).toEqual(await found(''));
   expect((await call('/users/' + id)).data.assignments[0].departmentId).toBe(c);
   await call('/' + a, 'PATCH', { parentId: c }, 400);
   await call('', 'POST', { name: 'Bad/Path', parentId: null }, 400);

@@ -67,9 +67,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '../../components/ui/tooltip.js';
+import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import { useDepartmentApi, useLoad, type JobTitle } from '../../lib/api.js';
+import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import {
   holdersText,
@@ -86,6 +88,7 @@ export function JobTitlesView(): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const mobile = useIsMobile();
+  const { createButton } = useDepartmentWorkspace();
   const [params, setParams] = useSearchParams();
   const statusParam = params.get('status');
   const status = STATUSES.includes(statusParam as (typeof STATUSES)[number])
@@ -149,6 +152,7 @@ export function JobTitlesView(): ReactElement {
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
     <Button
+      variant={createButtonVariant(createButton, 'default')}
       onClick={() => open('new')}
       aria-label={t('jobTitle.add')}
       className={cn(
@@ -304,7 +308,10 @@ export function JobTitlesView(): ReactElement {
         )}
         action={
           access.manage ? (
-            <Button onClick={() => open('new')}>
+            <Button
+              variant={createButtonVariant(createButton, 'default')}
+              onClick={() => open('new')}
+            >
               <PlusIcon />
               {t('empty.addJobTitle')}
             </Button>

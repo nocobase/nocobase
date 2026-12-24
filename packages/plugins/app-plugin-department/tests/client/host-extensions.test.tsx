@@ -1,0 +1,421 @@
+/**
+ * What a host or another plugin can change about the department pages: where their data comes from, whether they are
+ * read-only, how their editors save, which tabs sit beside them, and the region their panels keep to.
+ */
+import type { ApiClient } from '@nocobase/app-client';
+import {
+  defineClientPlugin,
+  defineSystemSettingsRoutes,
+} from '@nocobase/app-client/plugins';
+import {
+  ServiceProvider,
+  type ServiceContainer,
+} from '@nocobase/service-provider';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { DEPARTMENT_ACCESS, DEPARTMENT_PAGE } from '../../shared/access.js';
+import {
+  DEPARTMENT_MODULE_ROUTE,
+  departmentClientExtensionsToken,
+  DepartmentWorkspaceProvider,
+  OverlayScopeProvider,
+  type DepartmentEditorResult,
+  type DepartmentEditorSession,
+  type DepartmentEditorTarget,
+  type DepartmentWorkspace,
+} from '../../client/index.js';
+import { createDepartmentApi } from '../../client/lib/api.js';
+import { useDepartmentNames } from '../../client/lib/department-names.js';
+import { createHttpDirectoryClient } from '../../client/lib/directory.js';
+import { DirectoryDouble } from '../fixtures/api-double/directory.js';
+import { demoSeed } from '../fixtures/api-double/seed.js';
+import {
+  answerDirectory,
+  answerDiscard,
+  JOB_TITLES,
+  MEMBERS,
+  renderDepartmentPage,
+  type RenderOptions,
+} from '../helpers/client.js';
+
+const OFFICE = `${MEMBERS}/departments/d-exec`;
+
+/** A second organization, in which the Executive Office has another name. */
+function archive(options: Partial<DepartmentWorkspace> = {}) {
+  const directory = new DirectoryDouble(demoSeed());
+  directory.updateDepartment('d-exec', { name: 'People Archive' });
+  const client = {
+    request: async (request: { path: string; method?: string }) => {
+      const answer = answerDirectory(directory, {
+        method: 'GET',
+        ...request,
+      } as never);
+      if (!(answer instanceof Response)) return answer;
+      if (!answer.ok) throw new Error(`Refused with ${answer.status}`);
+      return undefined;
+    },
+  } as unknown as ApiClient;
+  const workspace: DepartmentWorkspace = {
+    api: createDepartmentApi(client),
+    directory: createHttpDirectoryClient(client),
+    readOnly: false,
+    ...options,
+  };
+  const wrap = (pages: ReactElement) => (
+    <DepartmentWorkspaceProvider value={workspace}>
+      {pages}
+    </DepartmentWorkspaceProvider>
+  );
+  return { directory, workspace, wrap };
+}
+
+/** A workspace whose editors save through `answers`, one after another, and what they were given. */
+function takenOver(answers: DepartmentEditorResult[]) {
+  const opened: DepartmentEditorTarget[] = [];
+  const submitted: unknown[] = [];
+  const session: DepartmentEditorSession = {
+    Header: () => <p>Saved to the notebook first</p>,
+    submit: async (input) => {
+      submitted.push(input);
+      return answers.shift()!;
+    },
+  };
+  const source = archive({
+    editors: {
+      open: (target) => {
+        opened.push(target);
+        return session;
+      },
+    },
+  });
+  return { ...source, opened, submitted };
+}
+
+const titles = (rendered: {
+  toasts: () => readonly { readonly title?: ReactNode }[];
+}) => rendered.toasts().map((toast) => toast.title);
+
+afterEach(() =>
+  document
+    .querySelectorAll('[data-slot="route-overlay-pointer-hold"]')
+    .forEach((hold) => hold.remove()),
+);
+
+describe('module tabs', () => {
+  /** A plugin with a Notes page between Job titles and the tabs after it, for managers only. */
+  class NotesProvider extends ServiceProvider<{ container: ServiceContainer }> {
+    public readonly name: string = '@nocobase/department-test-notes';
+    public override boot(): void {
+      this.app.container
+        .resolve(departmentClientExtensionsToken)
+        .moduleTabs.add({
+          key: 'notes',
+          order: 15,
+          routes: { settings: '@nocobase/department-test-notes:notes' },
+          access: DEPARTMENT_ACCESS.manage,
+        });
+    }
+  }
+  const notes = defineClientPlugin({
+    packageName: '@nocobase/department-test-notes',
+    serviceProviders: [NotesProvider],
+    locales: { 'en-US': async () => ({ default: { title: 'Notes' } }) },
+    routes: [
+      defineSystemSettingsRoutes([
+        {
+          parent: DEPARTMENT_MODULE_ROUTE,
+          name: 'notes',
+          path: '/department/notes',
+          auth: 'required',
+          authz: DEPARTMENT_PAGE,
+          navigation: { title: 'title' },
+          componentLoader: async () => ({ default: () => null }),
+        },
+      ]),
+    ],
+  });
+  const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+
+  it('shows a registered page at its place, to those who pass its check', async () => {
+    await renderDepartmentPage(MEMBERS, { plugins: [notes()] });
+    await waitFor(() =>
+      expect(tabs()).toEqual(['Departments & members', 'Notes', 'Job titles']),
+    );
+  });
+
+  it('hides it from a reader, whose other tabs stay', async () => {
+    await renderDepartmentPage(MEMBERS, {
+      plugins: [notes()],
+      actions: ['read'],
+    });
+    await screen.findByRole('treeitem', { name: 'Executive Office' });
+    expect(tabs()).toEqual(['Departments & members', 'Job titles']);
+  });
+});
+
+describe('workspace', () => {
+  it('reads and writes the supplied source and leaves the application directory alone', async () => {
+    const { directory, wrap } = archive();
+    const { calls } = await renderDepartmentPage(OFFICE, { wrap });
+    const name = await screen.findByDisplayValue('People Archive');
+    const drawer = screen.getByRole('dialog');
+    await userEvent.type(name, ' 2');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByRole('treeitem', { name: 'People Archive 2' }),
+    ).toBeTruthy();
+    expect(directory.department('d-exec').name).toBe('People Archive 2');
+    expect(calls.filter((call) => call.path.startsWith('departments'))).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the names of each source apart', async () => {
+    const { wrap } = archive();
+    const Name = () => useDepartmentNames(['d-exec'])['d-exec'];
+    await renderDepartmentPage(MEMBERS, {
+      wrap: (pages) => (
+        <>
+          <p data-testid='current'>
+            <Name />
+          </p>
+          {wrap(
+            <p data-testid='archive'>
+              <Name />
+            </p>,
+          )}
+          {pages}
+        </>
+      ),
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('current').textContent).toBe(
+        'Executive Office',
+      );
+      expect(screen.getByTestId('archive').textContent).toBe('People Archive');
+    });
+  });
+
+  it('offers a manager nothing to change when read-only, while search still works', async () => {
+    const { wrap } = archive({ readOnly: true });
+    const { history } = await renderDepartmentPage(MEMBERS, { wrap });
+    await screen.findByRole('treeitem', { name: 'People Archive' });
+    for (const name of [/^Add/, /^Edit/])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    await userEvent.type(
+      screen.getByLabelText('Search departments, names or usernames'),
+      'archive',
+    );
+    expect(
+      await screen.findByRole('button', { name: /People Archive/ }),
+    ).toBeTruthy();
+    // An address that opens a form leads to one that cannot be submitted.
+    await history.open(`${MEMBERS}/add`);
+    const drawer = await screen.findByRole('dialog', { name: 'Add members' });
+    expect(within(drawer).queryByRole('button', { name: 'Add' })).toBeNull();
+  });
+
+  it.each(['primary', 'outline'] as const)(
+    'draws the button adding a department as %s beside an outline Add members',
+    async (createButton) => {
+      const { wrap } = archive({ createButton });
+      await renderDepartmentPage(MEMBERS, { wrap });
+      const [add] = await screen.findAllByRole('button', {
+        name: 'Add department',
+      });
+      const isPrimary = (button: HTMLElement) =>
+        button.classList.contains('bg-primary');
+      expect(isPrimary(add!)).toBe(createButton === 'primary');
+      expect(
+        isPrimary(screen.getByRole('button', { name: 'Add members' })),
+      ).toBe(false);
+    },
+  );
+
+  it('lets a session keep the editor open and then save with its own message', async () => {
+    const { directory, wrap, opened, submitted } = takenOver([
+      { status: 'open' },
+      { status: 'saved', message: 'Noted' },
+    ]);
+    const { rendered } = await renderDepartmentPage(OFFICE, { wrap });
+    const name = await screen.findByDisplayValue('People Archive');
+    const drawer = screen.getByRole('dialog');
+    expect(
+      within(drawer).getByText('Saved to the notebook first'),
+    ).toBeTruthy();
+    expect(opened).toEqual([
+      {
+        kind: 'department',
+        id: 'd-exec',
+        mode: 'edit',
+        data: directory.department('d-exec'),
+      },
+    ]);
+    // Saving without a change reaches the session too, and what was typed later survives an unfinished save.
+    const save = within(drawer).getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await waitFor(() => expect(submitted).toEqual([{}]));
+    await userEvent.type(name, ' 2');
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    expect(titles(rendered)).toEqual([]);
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(submitted[1]).toEqual({ name: 'People Archive 2' });
+    expect(titles(rendered)).toEqual(['Noted']);
+    expect(directory.department('d-exec').name).toBe('People Archive');
+  });
+
+  it('hands a member and a department being deleted to a session', async () => {
+    const { directory, wrap, opened, submitted } = takenOver([
+      { status: 'saved' },
+      { status: 'saved', message: 'Noted' },
+    ]);
+    const [person] = directory.members({
+      departmentId: 'd-ops-hr',
+      page: 1,
+      pageSize: 10,
+    }).data;
+    const { rendered, history } = await renderDepartmentPage(
+      `${MEMBERS}/users/${person!.user.id}`,
+      { wrap },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(titles(rendered)).toEqual(['Saved']));
+
+    await history.open(`${MEMBERS}/departments/d-ops-hr/remove`);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Set for all' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'Remove from this department only',
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(titles(rendered)).toEqual(['Saved', 'Noted']));
+    expect(opened.map(({ kind, mode }) => [kind, mode])).toEqual([
+      ['person', 'edit'],
+      ['department', 'remove'],
+    ]);
+    expect(submitted).toMatchObject([
+      {
+        assignments: person!.assignments.map(({ isPrimary }) => ({
+          isPrimary,
+        })),
+      },
+      { members: { default: 'leave' } },
+    ]);
+    expect(directory.department('d-ops-hr').name).toBe('Human Resources');
+  });
+
+  it('asks again before deleting a job title its session has not deleted yet, and saves its switch', async () => {
+    const { directory, wrap, opened, submitted } = takenOver([
+      { status: 'open' },
+      { status: 'saved', message: 'Noted' },
+      { status: 'saved', message: 'Switched' },
+    ]);
+    directory.createJobTitle('Robot Wrangler');
+    const { rendered } = await renderDepartmentPage(
+      `${JOB_TITLES}?pageSize=50`,
+      { wrap },
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete Robot Wrangler' }),
+    );
+    for (const count of [1, 2]) {
+      const question = await screen.findByRole('alertdialog');
+      expect(
+        within(question).getByText('Saved to the notebook first'),
+      ).toBeTruthy();
+      await userEvent.click(
+        within(question).getByRole('button', { name: 'Delete' }),
+      );
+      await waitFor(() => expect(submitted).toHaveLength(count));
+    }
+    await waitFor(() => expect(titles(rendered)).toEqual(['Noted']));
+
+    await userEvent.click(
+      screen.getByRole('switch', { name: /Robot Wrangler/ }),
+    );
+    await waitFor(() =>
+      expect(titles(rendered)).toEqual(['Noted', 'Switched']),
+    );
+    expect(submitted.at(-1)).toEqual({ enabled: false });
+    expect(opened.map(({ kind, mode }) => [kind, mode])).toEqual([
+      ['jobTitle', 'remove'],
+      ['jobTitle', 'edit'],
+    ]);
+  });
+});
+
+describe('overlay scope', () => {
+  /** The pages in a region with a notes field beside it; `narrow` turns the region off. */
+  function Split({ pages }: { readonly pages: ReactElement }) {
+    const [enabled, setEnabled] = useState(true);
+    return (
+      <div>
+        <OverlayScopeProvider enabled={enabled}>{pages}</OverlayScopeProvider>
+        <input aria-label='Notes' />
+        <button type='button' onClick={() => setEnabled(false)}>
+          Narrow
+        </button>
+      </div>
+    );
+  }
+  const split: RenderOptions = { wrap: (pages) => <Split pages={pages} /> };
+  const region = () =>
+    document.querySelector<HTMLElement>('[data-slot="overlay-scope"]')!;
+  const content = () => region().firstElementChild!;
+
+  it('keeps a panel to the region, usable beside what is outside it', async () => {
+    await renderDepartmentPage(MEMBERS, split);
+    const edit = await screen.findByRole('button', {
+      name: 'Edit Avery Collins',
+    });
+    await userEvent.click(edit);
+    const save = await screen.findByRole('button', { name: 'Save' });
+    const drawer = save.closest('[role="dialog"]')!;
+    expect(region().contains(drawer)).toBe(true);
+    expect(content().hasAttribute('inert')).toBe(true);
+
+    // Working beside the region, Escape included, leaves the panel open.
+    await userEvent.type(screen.getByLabelText('Notes'), 'later{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Narrow' }));
+    expect(drawer.isConnected).toBe(true);
+
+    within(drawer as HTMLElement)
+      .getByRole('button', { name: 'Cancel' })
+      .focus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(content().hasAttribute('inert')).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+
+    // Off now, the next panel covers the page again.
+    await userEvent.click(edit);
+    await screen.findByRole('button', { name: 'Save' });
+    expect(region().contains(screen.getByRole('dialog'))).toBe(false);
+  });
+
+  it('opens by address inside the region and asks once before its backdrop discards changes', async () => {
+    await renderDepartmentPage(OFFICE, split);
+    const name = await screen.findByDisplayValue('Executive Office');
+    expect(region().contains(name)).toBe(true);
+    await userEvent.type(name, ' 2');
+    const backdrop = region().querySelector('[data-slot="dialog-overlay"]')!;
+    fireEvent.click(backdrop);
+    await answerDiscard('Cancel');
+    expect(screen.getByDisplayValue('Executive Office 2')).toBeTruthy();
+    fireEvent.click(backdrop);
+    await answerDiscard('Discard');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});

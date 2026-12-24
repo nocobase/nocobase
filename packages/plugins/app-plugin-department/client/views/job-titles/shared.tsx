@@ -4,8 +4,10 @@ import { useCallback, type ReactElement } from 'react';
 import { useOutletContext } from 'react-router';
 
 import { useConfirm } from '../../components/confirm.js';
+import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useDepartmentApi, type JobTitle } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 
 /** What the Job titles page hands its dialogs through `<Outlet context>`. */
@@ -41,7 +43,8 @@ export function holdersText(
 
 /**
  * Enables or disables a job title, asking first when disabling one people currently hold (they keep it), and deletes a
- * job title nobody ever held after asking. Both refresh the list and report the result.
+ * job title nobody ever held after asking. Both refresh the list and report the result. A session taking over saving is
+ * opened for each action, since neither has an editor of its own.
  */
 export function useJobTitleActions(reload: () => void): {
   readonly setEnabled: (
@@ -55,6 +58,7 @@ export function useJobTitleActions(reload: () => void): {
   const api = useDepartmentApi();
   const toaster = useToaster();
   const { confirm, element } = useConfirm();
+  const { editors } = useDepartmentWorkspace();
   const fail = useCallback(
     (failure: unknown, name: string) => {
       const described = describeError(failure);
@@ -68,6 +72,12 @@ export function useJobTitleActions(reload: () => void): {
   );
   const setEnabled = useCallback(
     async (jobTitle: JobTitle, enabled: boolean) => {
+      const session = editors?.open({
+        kind: 'jobTitle',
+        id: jobTitle.id,
+        mode: 'edit',
+        data: jobTitle,
+      });
       if (
         !enabled &&
         jobTitle.activeCount > 0 &&
@@ -76,20 +86,23 @@ export function useJobTitleActions(reload: () => void): {
           description: t('jobTitle.disableConfirm', {
             count: jobTitle.activeCount,
           }),
+          content: session?.Header ? <session.Header /> : undefined,
           confirmLabel: t('jobTitle.disable'),
         }))
       )
         return false;
       try {
-        await api.updateJobTitle(jobTitle.id, { enabled });
+        const result = await submitEditor(session, { enabled }, () =>
+          api.updateJobTitle(jobTitle.id, { enabled }),
+        );
+        if (result.status === 'open') return false;
         toaster.show({
           type: 'success',
-          title: t(
-            enabled ? 'jobTitle.enabledToast' : 'jobTitle.disabledToast',
-            {
+          title:
+            result.message ??
+            t(enabled ? 'jobTitle.enabledToast' : 'jobTitle.disabledToast', {
               name: jobTitle.name,
-            },
-          ),
+            }),
         });
         reload();
         return true;
@@ -98,25 +111,41 @@ export function useJobTitleActions(reload: () => void): {
         return false;
       }
     },
-    [api, confirm, fail, reload, t, toaster],
+    [api, confirm, editors, fail, reload, t, toaster],
   );
   const remove = useCallback(
     async (jobTitle: JobTitle) => {
-      if (
-        !(await confirm({
+      const session = editors?.open({
+        kind: 'jobTitle',
+        id: jobTitle.id,
+        mode: 'remove',
+        data: jobTitle,
+      });
+      const ask = () =>
+        confirm({
           bottomOnMobile: true,
           title: t('jobTitle.deleteConfirm', { name: jobTitle.name }),
           description: t('jobTitle.deleteHint'),
+          content: session?.Header ? <session.Header /> : undefined,
           confirmLabel: t('common.delete'),
           destructive: true,
-        }))
-      )
-        return false;
+        });
+      if (!(await ask())) return false;
       try {
-        await api.deleteJobTitle(jobTitle.id);
+        const save = () =>
+          submitEditor(session, undefined, () =>
+            api.deleteJobTitle(jobTitle.id),
+          );
+        let result = await save();
+        // Not deleted yet: the same question again, with what the session's header says now.
+        while (result.status === 'open') {
+          if (!(await ask())) return false;
+          result = await save();
+        }
         toaster.show({
           type: 'success',
-          title: t('jobTitle.deleted', { name: jobTitle.name }),
+          title:
+            result.message ?? t('jobTitle.deleted', { name: jobTitle.name }),
         });
         reload();
         return true;
@@ -126,7 +155,7 @@ export function useJobTitleActions(reload: () => void): {
         return false;
       }
     },
-    [api, confirm, fail, reload, t, toaster],
+    [api, confirm, editors, fail, reload, t, toaster],
   );
   return { setEnabled, remove, element };
 }

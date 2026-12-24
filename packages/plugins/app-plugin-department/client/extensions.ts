@@ -3,6 +3,7 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import type { AccessCheck } from '@nocobase/authorization/core/access';
 import { registry, type AssignmentInput } from '../shared/contracts.js';
 export type {
   AssignmentInput,
@@ -34,6 +35,16 @@ export interface MemberEditorSection {
     readOnly?: boolean;
   }>;
 }
+/** A page of the Departments module another plugin registered as a route, shown as a tab of its tab bar. */
+export interface DepartmentModuleTab {
+  key: string;
+  /** The plugin's own tabs are at 10 (members), 20 (job titles), 30, 40 and 50; a tab at the same place comes after. */
+  order: number;
+  /** The ID of the page's route in each entry; the tab shows only in the entries it names. */
+  routes: { settings?: string; menu?: string };
+  /** A check beyond the route's own; the tab shows only when the viewer passes both. */
+  access?: AccessCheck;
+}
 interface Slot<T> {
   add(entry: T): () => void;
   list(): readonly T[];
@@ -41,6 +52,7 @@ interface Slot<T> {
 export interface DepartmentClientExtensions {
   memberListActions: Slot<MemberListAction>;
   memberEditorSections: Slot<MemberEditorSection>;
+  moduleTabs: Slot<DepartmentModuleTab>;
 }
 function slot<T extends { key: string; order: number }>(): Slot<T> {
   const entries = registry<T>();
@@ -50,7 +62,11 @@ function slot<T extends { key: string; order: number }>(): Slot<T> {
   };
 }
 export function createClientExtensions(): DepartmentClientExtensions {
-  return { memberListActions: slot(), memberEditorSections: slot() };
+  return {
+    memberListActions: slot(),
+    memberEditorSections: slot(),
+    moduleTabs: slot(),
+  };
 }
 export const departmentClientExtensionsToken: ServiceToken<DepartmentClientExtensions> =
   createServiceToken('@nocobase/app-plugin-department/client/extensions');

@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
 import { Switch } from '../../components/ui/switch.js';
+import { useEditorSession } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
@@ -19,8 +20,14 @@ import {
   type JobTitle,
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
+import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from '../members/shared.js';
+import {
+  ErrorBar,
+  OverlayFooter,
+  Required,
+  SessionHeader,
+} from '../members/shared.js';
 import {
   holdersText,
   useJobTitleActions,
@@ -106,6 +113,14 @@ function JobTitleEditor({
   const mobile = useIsMobile();
   const context = useJobTitlesContext();
   const readOnly = !manage;
+  const session = useEditorSession(
+    jobTitle && {
+      kind: 'jobTitle',
+      id: jobTitle.id,
+      mode: 'edit',
+      data: jobTitle,
+    },
+  );
   const actions = useJobTitleActions(context.reload);
   const disabling = useConfirm();
   const [name, setName] = useState(jobTitle?.name ?? '');
@@ -137,11 +152,18 @@ function JobTitleEditor({
           !(await actionsConfirm())
         )
           return;
-        await api.updateJobTitle(jobTitle.id, {
+        const input = {
           ...(trimmed !== jobTitle.name ? { name: trimmed } : {}),
           ...(enabled !== jobTitle.enabled ? { enabled } : {}),
+        };
+        const result = await submitEditor(session, input, () =>
+          api.updateJobTitle(jobTitle.id, input),
+        );
+        if (result.status === 'open') return;
+        toaster.show({
+          type: 'success',
+          title: result.message ?? t('common.saved'),
         });
-        toaster.show({ type: 'success', title: t('common.saved') });
       } else {
         await api.createJobTitle(trimmed);
         toaster.show({
@@ -188,6 +210,7 @@ function JobTitleEditor({
       }
     >
       <ErrorBar error={error} />
+      <SessionHeader session={session} />
       <div className='space-y-4'>
         <div className='space-y-2'>
           <Label htmlFor='job-title-name'>
