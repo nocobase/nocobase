@@ -5,7 +5,10 @@ import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
 } from '../../../shared/views.js';
-import type { ApprovalClientSlots } from '../../extensions/slots.js';
+import type {
+  ApprovalClientSlots,
+  TaskSummary,
+} from '../../extensions/slots.js';
 import type { DocumentLinkState } from './shared.js';
 
 export interface CenterRowData {
@@ -19,6 +22,8 @@ export interface CenterRowData {
   readonly mine: boolean;
   readonly badges: readonly ReactNode[];
   readonly actingFor?: string;
+  /** An extension's status in place of the document's. */
+  readonly status?: TaskSummary['status'];
   readonly batch?: ApprovalTaskListItem['batch'];
   readonly ui?: ApprovalTaskListItem['ui'];
   /** Opens the document with an operation's dialog, such as naming someone for a vacant seat. */
@@ -31,10 +36,11 @@ export function taskRow(
   summaries: ApprovalClientSlots['taskSummaries'],
 ): CenterRowData {
   const { task, document } = item;
-  // Every extension's badges show; the first that names an operation or a person answers.
+  // Every extension's badges show; the first that names an operation, a person or a status answers.
   const extras = summaries.flatMap((summarize) => summarize(item, box) ?? []);
   const open = extras.find((extra) => extra.open)?.open;
   const actingFor = extras.find((extra) => extra.actingFor)?.actingFor;
+  const status = extras.find((extra) => extra.status)?.status;
   const closed = box === 'done' || extras.some((extra) => extra.closed);
   return {
     key: task.id,
@@ -48,6 +54,7 @@ export function taskRow(
     ui: item.ui,
     ...(item.batch ? { batch: item.batch } : {}),
     ...(actingFor ? { actingFor } : {}),
+    ...(status ? { status } : {}),
     ...(open ? { open } : {}),
   };
 }

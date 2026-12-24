@@ -754,6 +754,65 @@ describe('ApprovalViews query pushdown', () => {
     expect(asks).not.toHaveProperty('batch');
   });
 
+  it.each(['pending', 'custom'])(
+    'tasks?q= finds a document by its number but not by a title its approval hides, in the %s box',
+    async (box) => {
+      const { harness: h } = await setupViews();
+      const pkg = flowPackage({ nodes: [approve('mgr'), approve('fin')] });
+      await h.install(pkg);
+      // Importing refuses such a version now; one stored by an earlier release still runs.
+      const permissions = JSON.parse(pkg.files.get('permissions.json')!);
+      permissions.fields.title.fin = 'hide';
+      await h.testDatabase.connection
+        .repository(COLLECTIONS.versions)
+        .updateMany({
+          filter: { key: 'purchase' },
+          values: {
+            hash: 'earlier-release',
+            files: JSON.stringify({
+              ...Object.fromEntries(pkg.files),
+              'permissions.json': JSON.stringify(permissions),
+            }),
+          },
+        });
+      const start = async (title: string) =>
+        (
+          await h.engine.start({
+            key: 'purchase',
+            actor: { id: USERS.lin },
+            requestId: requestId(),
+            values: { title },
+            submit: true,
+          })
+        ).documentId;
+      const chosen = await start('Raise');
+      await start('Raise');
+      const extensions = new ApprovalExtensionRegistry();
+      extensions.boxes.set('custom', {
+        box: 'custom',
+        async page({ tasks }) {
+          const rows = await tasks
+            .select('t.id as id')
+            .execute<{ id: string | number }>();
+          return { taskIds: rows.map((row) => String(row.id)) };
+        },
+      });
+      const views = new ApprovalViews({
+        database: h.testDatabase.database,
+        engine: h.engine,
+        definitions: h.definitions,
+        extensions,
+      });
+      const found = async (q: string) =>
+        (
+          await views.tasks({ id: USERS.mgr }, { box, q, pageSize: 10 })
+        ).data.map((item) => item.document.id);
+      expect(await found(chosen)).toEqual([chosen]);
+      expect(await found(`#${chosen}`)).toEqual([chosen]);
+      expect(await found('Raise')).toEqual([]);
+    },
+  );
+
   it('tasks?q= finds matches across more than 1000 matching runs without truncation and escapes LIKE wildcards', async () => {
     const { harness, views, captureQueries } = await setupViews();
     await harness.install(

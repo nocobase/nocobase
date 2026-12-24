@@ -370,7 +370,7 @@ export interface ApprovalTaskGroup {
   readonly count: number;
   /** Those of `count` that need the viewer first: overdue tasks, returned documents and drafts a plugin sent, or an extension's own kind. */
   readonly alert?: number;
-  /** Under `mine` only: the viewer's drafts, those a plugin sent them included. */
+  /** Under `mine` only: the viewer's own drafts; those a plugin sent them are in `alert`. */
   readonly drafts?: number;
 }
 
@@ -414,7 +414,8 @@ export interface TaskPage {
 }
 
 export interface DocumentListQuery {
-  readonly includePluginDrafts?: boolean;
+  /** Of the drafts: only those a plugin created (`true`), beside the returned documents, or none of them (`false`). */
+  readonly includePluginDrafts?: boolean | undefined;
   readonly mine: boolean;
   readonly refKey?: string;
   readonly status?: readonly string[];

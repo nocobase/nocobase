@@ -415,7 +415,20 @@ describe('engine', () => {
           includePluginDrafts: true,
         })
       ).data,
-    ).toMatchObject([{ id: documentId, status: 'draft' }]);
+    ).toMatchObject([{ id: documentId, status: 'draft', pluginDraft: true }]);
+    // It waits under Returned alone: neither the number nor the list of the applicant's own drafts has it.
+    const ownDrafts = async () =>
+      (
+        await h.views.documents(applicant, {
+          ...query,
+          status: ['draft'],
+          includePluginDrafts: false,
+        })
+      ).data.map((item) => item.id);
+    expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
+      { count: 1, alert: 1, drafts: 0 },
+    ]);
+    expect(await ownDrafts()).toEqual([]);
     // Other data in the extension column does not make a draft a plugin's.
     const documents = h.testDatabase.connection.repository(
       COLLECTIONS.documents,
@@ -431,6 +444,7 @@ describe('engine', () => {
     expect((await h.views.taskGroups(applicant)).mine).toMatchObject([
       { count: 0, alert: 0, drafts: 1 },
     ]);
+    expect(await ownDrafts()).toEqual([documentId]);
     expect(
       (
         await h.views.documents(applicant, {
@@ -463,7 +477,7 @@ describe('engine', () => {
       requestId: requestId(),
     });
     expect((await h.views.taskGroups(viewer)).mine).toMatchObject([
-      { count: 1, alert: 1, drafts: 1 },
+      { count: 1, alert: 1, drafts: 0 },
     ]);
     await management().remove('purchase');
     expect((await h.views.taskGroups(viewer)).mine).toEqual([]);

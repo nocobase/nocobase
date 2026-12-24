@@ -105,7 +105,14 @@ export function CenterRow({
           >
             {document.title}
           </button>
-          {row.overdue ? (
+          {row.status ? (
+            <Badge
+              variant={row.status.alert ? 'destructive' : 'secondary'}
+              className='rounded-md px-1.5 text-[11px]'
+            >
+              {row.status.label}
+            </Badge>
+          ) : row.overdue ? (
             <Badge
               variant='destructive'
               className='rounded-md px-1.5 text-[11px]'

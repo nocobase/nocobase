@@ -246,8 +246,12 @@ async function draftPage(
     .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
     .where('v.state', '=', 'ready')
     .where('d.status', '=', 'draft');
-  if (query.includePluginDrafts)
-    source = source.where('d.pluginSource', 'is not', null);
+  if (query.includePluginDrafts !== undefined)
+    source = source.where(
+      'd.pluginSource',
+      query.includePluginDrafts ? 'is not' : 'is',
+      null,
+    );
   const reference = query.refKey;
   if (query.mine || !viewer.canView)
     source = source.where('d.applicantId', '=', viewer.id);
@@ -292,6 +296,7 @@ async function draftPage(
         'd.applicantId as applicantId',
         'd.status as status',
         'd.runId as runId',
+        'd.pluginSource as pluginSource',
         'v.id as versionId',
       ])
       .orderBy('d.id', 'asc')

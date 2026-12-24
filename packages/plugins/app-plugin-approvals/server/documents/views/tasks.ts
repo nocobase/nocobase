@@ -46,22 +46,8 @@ export async function tasks(
   const box = ctx.options.extensions?.boxes.get(query.box);
   if (box) {
     let tasks = db.query.selectFrom(COLLECTIONS.tasks + ' as t');
-    if (query.q) {
-      const pattern = containsPattern(db, query.q);
-      tasks = tasks
-        .innerJoin(COLLECTIONS.runs + ' as r', 'r.id', 't.runId')
-        .where((eb) =>
-          eb.fn.escapedLike(
-            eb.fn.lower('r.title'),
-            eb.fn.lower(eb.val(pattern)),
-          ),
-        );
-      const hidden = await ctx.options.definitions.hiddenTitleVersions(
-        query.approvalKey,
-      );
-      for (const ids of chunked(hidden))
-        tasks = tasks.where('r.versionId', 'not in', ids.map(bigIntParam));
-    }
+    if (query.q)
+      tasks = await searchTasks(ctx, db, tasks, query.q, query.approvalKey);
     const page = await box.page({ tasks }, viewer, {
       ...query,
       cursor: query.pageToken,
@@ -172,6 +158,35 @@ function isOverdue(task: TaskRow, cutoff: Date): boolean {
   );
 }
 
+/**
+ * The tasks whose document has `q` in its title or as its number. A title some readers may not see is not searched;
+ * the number of such a document still finds it.
+ */
+async function searchTasks(
+  ctx: ViewContext,
+  db: DatabaseConnection,
+  tasks: SelectQuery,
+  q: string,
+  approvalKey: string | undefined,
+): Promise<SelectQuery> {
+  const pattern = containsPattern(db, q);
+  const documentId = parseDocumentIdSearch(q);
+  const hidden = await ctx.options.definitions.hiddenTitleVersions(approvalKey);
+  return tasks
+    .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
+    .where((eb) => {
+      const title = eb.and([
+        eb.fn.escapedLike(eb.fn.lower('r.title'), eb.fn.lower(eb.val(pattern))),
+        ...chunked(hidden).map((ids) =>
+          eb('r.versionId', 'not in', ids.map(bigIntParam)),
+        ),
+      ]);
+      return documentId === undefined
+        ? title
+        : eb.or([title, eb('r.documentId', '=', bigIntParam(documentId))]);
+    });
+}
+
 /** The viewer's tasks in one of the center's own boxes under the query's filters. */
 async function boxTasks(
   ctx: ViewContext,
@@ -205,27 +220,7 @@ async function boxTasks(
       fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
   }
   if (query.approvalKey) qb = qb.where('t.approvalKey', '=', query.approvalKey);
-  if (query.q) {
-    const pattern = containsPattern(db, query.q);
-    const documentId = parseDocumentIdSearch(query.q);
-    qb = qb
-      .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
-      .where((eb) => {
-        const title = eb.fn.escapedLike(
-          eb.fn.lower('r.title'),
-          eb.fn.lower(eb.val(pattern)),
-        );
-        return documentId === undefined
-          ? title
-          : eb.or([title, eb('r.documentId', '=', bigIntParam(documentId))]);
-      });
-    const hidden = await ctx.options.definitions.hiddenTitleVersions(
-      query.approvalKey,
-    );
-    for (const ids of chunked(hidden))
-      qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
-  }
-  return qb;
+  return query.q ? searchTasks(ctx, db, qb, query.q, query.approvalKey) : qb;
 }
 
 /**
@@ -542,8 +537,8 @@ export async function taskGroups(
         else if (row.status === 'returned') waiting += total;
         // A draft whose approval has no usable version opens nowhere, so the lists leave it out as well.
         else if (models.has(approvalKey)) {
-          drafts += total;
-          if (row.pluginSource !== null) waiting += total;
+          if (row.pluginSource === null) drafts += total;
+          else waiting += total;
         }
       }
       return [

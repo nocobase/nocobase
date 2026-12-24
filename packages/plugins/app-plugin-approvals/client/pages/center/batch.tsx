@@ -84,8 +84,6 @@ export function BatchBar({
   const [action, setAction] = useState<BatchAction | null>(null);
   const allowing = (name: BatchAction): readonly CenterRowData[] =>
     rows.filter((row) => row.batch?.actions.includes(name));
-  const label = (name: BatchAction): string =>
-    t(`center.batch.${name}`, { count: allowing(name).length });
   return (
     <div
       className='flex items-center gap-2 border-t bg-card px-3 py-2'
@@ -109,14 +107,13 @@ export function BatchBar({
         disabled={!allowing('approve').length}
         onClick={() => setAction('approve')}
       >
-        {label('approve')}
+        {t('center.batch.approve', { count: allowing('approve').length })}
       </Button>
       {action ? (
         <BatchDialog
           action={action}
           rows={allowing(action)}
           skipped={rows.length - allowing(action).length}
-          submitLabel={label(action)}
           onClose={() => setAction(null)}
           onDone={onDone}
         />
@@ -129,7 +126,6 @@ function BatchDialog({
   action,
   rows: checked,
   skipped,
-  submitLabel,
   onClose,
   onDone,
 }: {
@@ -137,7 +133,6 @@ function BatchDialog({
   rows: readonly CenterRowData[];
   /** Checked rows whose step does not offer this action. */
   skipped: number;
-  submitLabel: string;
   onClose: () => void;
   onDone: (keys: readonly string[]) => void;
 }): ReactElement {
@@ -285,7 +280,7 @@ function BatchDialog({
             {busy ? <Spinner /> : null}
             {busy
               ? t('center.batch.progress', { done, count: rows.length })
-              : submitLabel}
+              : t(`center.batch.${action}`, { count: rows.length })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -224,6 +224,8 @@ export interface DocumentDetailProps {
   readonly onBack?: () => void;
   /** Beside a list: the viewer has nothing left to do on this document. */
   readonly onHandled?: () => void;
+  /** Beside a list: the viewer deleted this draft. */
+  readonly onRemoved?: () => void;
 }
 
 /** A document with what the viewer may do on it, on its own page or beside the list it was chosen in. */
@@ -233,6 +235,7 @@ export function DocumentDetail({
   back = tasksPath('pending'),
   onBack,
   onHandled,
+  onRemoved,
 }: DocumentDetailProps): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -318,6 +321,7 @@ export function DocumentDetail({
         approvalKey={data.approvalKey}
         draft={data}
         {...(onBack ? { onBack } : {})}
+        {...(onRemoved ? { onRemoved } : {})}
       />
     );
   return (

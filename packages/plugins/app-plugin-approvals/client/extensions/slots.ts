@@ -241,6 +241,8 @@ export interface TaskSummary {
   badges: ReactNode[];
   /** Whom the viewer handles the task for, beside its number. */
   actingFor?: string;
+  /** Stands in the row's top right corner in place of the approval's status; `alert` draws it in red. */
+  status?: { label: string; alert?: boolean };
   closed?: boolean;
   open?: { op: string; taskId: string };
 }

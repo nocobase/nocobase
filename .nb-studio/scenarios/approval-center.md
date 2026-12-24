@@ -18,7 +18,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list."
+    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list."
   },
   {
     "key": "approvals.clear-filters",
@@ -33,7 +33,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only the applicant's own unsubmitted drafts, without those a plugin created for them, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
   },
   {
     "key": "approvals.document-keeps-list",
@@ -54,7 +54,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.batch-handling",
     "title": "An approver handles several tasks at once",
-    "expected": "Batch in Waiting for me shows a checkbox on each row and the number selected. Approve, Return and Reject each ask for confirmation in a dialog, and Return and Reject require a comment. Tasks whose step needs input cannot be selected. Afterwards the message says how many succeeded, and the dialog keeps any that failed, each with its reason."
+    "expected": "Batch in Waiting for me shows a checkbox on each row and the number selected. Approve, Return and Reject each ask for confirmation in a dialog, and Return and Reject require a comment. Tasks whose step needs input cannot be selected. Afterwards the message says how many succeeded, and the dialog keeps any that failed, each with its reason, with their number on its button."
   },
   {
     "key": "approvals.next-task",
@@ -166,7 +166,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.draft-delete",
     "title": "An applicant discards a draft",
-    "expected": "The draft disappears from Started by me and its old link no longer opens it."
+    "expected": "The draft disappears from Started by me and its old link no longer opens it. On a wide window the next item in the list opens in its place."
   },
   {
     "key": "approvals.withdraw",

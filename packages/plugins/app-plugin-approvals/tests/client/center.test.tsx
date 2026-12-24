@@ -641,6 +641,13 @@ describe('the todo center', () => {
     );
     expect(await screen.findByText('My withdrawn trip')).toBeVisible();
     expect(screen.getByText('Withdrawn')).toBeVisible();
+    // The drafts a plugin sent are under Returned only.
+    fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }));
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path === 'approvalFlows/documents').at(-1)?.query,
+      ).toMatchObject({ status: 'draft', includePluginDrafts: 'false' }),
+    );
   });
 
   it('labels drafts a plugin started apart from returned documents, with the badges of extensions', async () => {
@@ -1156,6 +1163,87 @@ describe('the list beside its document', () => {
     }
   });
 
+  it.each([
+    [true, 'Discard'],
+    [false, 'Delete draft'],
+  ])(
+    'shows the next document once the draft it opened by itself is deleted (started by a plugin: %s)',
+    async (pluginDraft, action) => {
+      wide();
+      try {
+        const drafts = [
+          summary({ id: '7', title: 'Old seal', status: 'draft', pluginDraft }),
+          summary({ id: '8', title: 'New seal', status: 'draft', pluginDraft }),
+        ];
+        let rows = drafts;
+        await open('/approvals/mine?status=returned', (call) => {
+          if (call.method === 'DELETE') {
+            rows = drafts.slice(1);
+            return new Response(null, { status: 204 });
+          }
+          if (call.path === 'approvalFlows/documents')
+            return {
+              data: rows,
+              meta: { page: 1, pageSize: 20, total: rows.length },
+            };
+          if (call.path === 'approvalFlows/tasks/groups')
+            return { data: GROUPS };
+          if (call.path.endsWith('/startForm'))
+            return {
+              data: {
+                key: 'trip',
+                versionId: '1',
+                revision: 1,
+                viewerId: '3',
+                name: 'Business trip',
+                icon: 'plane',
+                draftAllowed: true,
+                ui: null,
+                fields: [
+                  {
+                    name: 'reason',
+                    title: 'Reason',
+                    interface: 'string',
+                    widget: 'text',
+                    permission: 'edit',
+                  },
+                ],
+              },
+            };
+          const id = /^approvalFlows\/documents\/(\d+)$/.exec(call.path)?.[1];
+          if (id)
+            return {
+              data: document({
+                id,
+                status: 'draft',
+                run: null,
+                pluginDraft,
+                values: { reason: `Reason ${id}` },
+                actions: { ...document().actions, edit: true, submit: true },
+              }),
+            };
+          return { data: [], meta: {} };
+        });
+        expect(await screen.findByLabelText(/Reason/)).toHaveValue('Reason 7');
+        fireEvent.click(screen.getByRole('button', { name: action }));
+        fireEvent.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: action,
+          }),
+        );
+        await waitFor(() =>
+          expect(screen.getByLabelText(/Reason/)).toHaveValue('Reason 8'),
+        );
+        expect(screen.queryByText('Old seal')).toBeNull();
+        expect(screen.getByLabelText('Location')).toHaveTextContent(
+          /^\/approvals\/mine\?status=returned$/,
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('decides several tasks with one comment, each at the revision it was read at, and keeps the ones that failed', async () => {
     const calls: ApiCall[] = [];
     let rows: readonly unknown[] = [
@@ -1170,7 +1258,7 @@ describe('the list beside its document', () => {
         () => rows,
         (call) => {
           if (call.path === 'approvalFlows/tasks/501/return') {
-            rows = rows.slice(1);
+            rows = rows.slice(2);
             return { data: {} };
           }
           if (call.path === 'approvalFlows/tasks/502/return')
@@ -1194,6 +1282,7 @@ describe('the list beside its document', () => {
     const dialog = await screen.findByRole('dialog');
     const confirm = () =>
       within(dialog).getByRole('button', { name: /^Return \(/ });
+    expect(confirm()).toHaveTextContent('Return (2)');
     fireEvent.click(confirm());
     expect(within(dialog).getByText('Enter a comment')).toBeVisible();
     fireEvent.change(within(dialog).getByRole('textbox'), {
@@ -1205,6 +1294,11 @@ describe('the list beside its document', () => {
     );
     expect(within(dialog).queryByText('Trip to Berlin')).toBeNull();
     expect(within(dialog).getByText('Trip to Rome')).toBeVisible();
+    // Someone else decided the failed one, so the list behind the dialog no longer has it.
+    await waitFor(() =>
+      expect(document_().querySelectorAll('[data-row]')).toHaveLength(1),
+    );
+    expect(confirm()).toHaveTextContent('Return (1)');
     expect(calls.filter((call) => call.path.endsWith('/return'))).toMatchObject(
       [
         {
@@ -1216,7 +1310,7 @@ describe('the list beside its document', () => {
     );
   });
 
-  it('shows an extension its list, its tabs and whom a task is handled for', async () => {
+  it('shows an extension its list, its tabs and its own status of a task and whom it is handled for', async () => {
     const calls: ApiCall[] = [];
     function Extended(): ReactElement {
       const slots = useApprovalSlots();
@@ -1240,7 +1334,13 @@ describe('the list beside its document', () => {
                 ],
               },
             ],
-            taskSummaries: [() => ({ badges: [], actingFor: 'Carol' })],
+            taskSummaries: [
+              () => ({
+                badges: [],
+                actingFor: 'Carol',
+                status: { label: 'To assign', alert: true },
+              }),
+            ],
           }}
         >
           <ApprovalTaskBoxView box='delegated' />
@@ -1263,6 +1363,9 @@ describe('the list beside its document', () => {
       ),
     });
     expect(await screen.findByText(/for Carol/)).toBeVisible();
+    const row = document_().querySelector<HTMLElement>('[data-row]')!;
+    expect(within(row).getByText('To assign')).toBeVisible();
+    expect(within(row).queryByText('In approval')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Overdue/ }));
     await waitFor(() =>
       expect(

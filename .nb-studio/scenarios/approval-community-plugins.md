@@ -94,12 +94,12 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-to-submit",
     "title": "An applicant finds a draft a plugin started beside a returned request",
-    "expected": "Both appear under Returned in Started by me and count in the Approval center's badge; the draft reads To submit and the returned request Returned."
+    "expected": "Both appear under Returned in Started by me, neither under Drafts, and both count in the Approval center's badge; the draft reads To submit and the returned request Returned."
   },
   {
     "key": "approvals.plugin-discard",
     "title": "An applicant discards a draft a plugin started",
-    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Returned in Started by me and the draft is no longer there."
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Returned in Started by me and the draft is no longer there. On a wide window the next item in the list opens in its place."
   },
   {
     "key": "approvals.draft-cleared-value",

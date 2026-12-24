@@ -178,12 +178,15 @@ export function StartForm({
   approvalKey,
   draft,
   onBack,
+  onRemoved,
 }: {
   approvalKey: string;
   /** A saved draft: opened by the current version, with what it holds. */
   draft?: ApprovalDocument;
   /** Beside a list, which names the page: shows the list again on a narrow screen. */
   onBack?: () => void;
+  /** Beside a list: the draft was deleted, and the list decides what to show instead. */
+  onRemoved?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -252,6 +255,7 @@ export function StartForm({
       form={form.data}
       {...(draft ? { draft } : {})}
       {...(onBack ? { onBack } : {})}
+      {...(onRemoved ? { onRemoved } : {})}
     />
   );
 }
@@ -291,10 +295,12 @@ function StartFormBody({
   form: openedForm,
   draft,
   onBack,
+  onRemoved,
 }: {
   form: ApprovalStartForm;
   draft?: ApprovalDocument;
   onBack?: () => void;
+  onRemoved?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -677,7 +683,8 @@ function StartFormBody({
           requested ? 'center.form.discarded' : 'center.form.draftDeleted',
         ),
       });
-      void navigate(draftsPath, { replace: true });
+      if (onRemoved) onRemoved();
+      else void navigate(draftsPath, { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);

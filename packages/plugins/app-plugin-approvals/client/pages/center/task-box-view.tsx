@@ -157,8 +157,10 @@ function useRows(
           mine: true,
           page,
           ...(documents ? { status: documents } : {}),
-          // A draft a plugin sent for submission waits for the viewer like a returned document.
-          ...(documents === 'returned' ? { includePluginDrafts: true } : {}),
+          // A draft a plugin sent for submission waits for the viewer like a returned document, not among their own.
+          ...(documents === 'returned' || documents === 'draft'
+            ? { includePluginDrafts: documents === 'returned' }
+            : {}),
         });
         return {
           rows: result.data.map((document: ApprovalDocumentSummary) =>
@@ -351,6 +353,12 @@ function BoxWorkspace({
     );
     if (wide && index >= 0 && row) select(row);
     else close();
+  };
+
+  /** The document no longer exists, so whatever list it stood in shows its next one. */
+  const removed = (): void => {
+    if (selectedKey) leave([selectedKey]);
+    close();
   };
 
   const [batching, setBatching] = useState(false);
@@ -646,6 +654,7 @@ function BoxWorkspace({
             source={{ box, ...(taskId ? { taskId } : {}), ...operation }}
             onBack={close}
             onHandled={handled}
+            onRemoved={removed}
           />
         ) : wide && !list.pending ? (
           <Empty className='h-full'>
