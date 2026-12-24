@@ -466,9 +466,7 @@ describe('engine', () => {
       { count: 1, alert: 1, drafts: 1 },
     ]);
     await management().remove('purchase');
-    expect((await h.views.taskGroups(viewer)).mine).toMatchObject([
-      { count: 0, alert: 0, drafts: 0 },
-    ]);
+    expect((await h.views.taskGroups(viewer)).mine).toEqual([]);
     expect((await h.views.counts(viewer)).toRevise).toBe(0);
   });
   it('commits a plugin link with its document and skips the callback on replay', async () => {
