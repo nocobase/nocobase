@@ -134,8 +134,8 @@ export function AddMembers(): ReactElement {
       <div className='space-y-5'>
         <div className='space-y-2'>
           <Label id='add-members-department'>
-            <Required />
             {t('addMembers.department')}
+            <Required />
           </Label>
           <DepartmentField
             labelledBy='add-members-department'
@@ -164,8 +164,8 @@ export function AddMembers(): ReactElement {
         </div>
         <div className='space-y-2'>
           <Label id='add-members-people'>
-            <Required />
             {t('addMembers.people')}
+            <Required />
           </Label>
           <PeopleField
             labelledBy='add-members-people'
