@@ -36,6 +36,11 @@ function: Approval requests and tasks
     "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only the applicant's own unsubmitted drafts, without those a plugin created for them, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
   },
   {
+    "key": "approvals.row-text",
+    "title": "A person recognizes an approval from its row without opening it",
+    "expected": "A row shows the approval's usual name in full, with the document numbers aligned from row to row and the time readable, on a wide window and on a phone. Where a title, a summary or a long approval name is cut short, pointing at that text shows all of it; pointing at a text that fits or anywhere else in the row shows nothing."
+  },
+  {
     "key": "approvals.document-keeps-list",
     "title": "A person reads approvals beside the list",
     "expected": "On a wide window, choosing a row opens the approval beside the list, marks the row with a bar on its left edge and a background that reaches the list's right border, and leaves the list's scroll position, search and tab unchanged. The address of the selected approval opens the same list and approval after a reload. A long list's scrollbar appears over its right edge while the pointer is on the list or the list scrolls, can be dragged, and takes no width from the rows. A draft opened from Started by me shows its form in the same place. An approval opened from Approval management stays in System settings."

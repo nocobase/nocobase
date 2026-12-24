@@ -11,6 +11,7 @@ import { approvalIcon } from '#lib/approval-icons';
 import { formatPeople, formatShownValue, formatValue } from '#lib/format';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import { documentStatusKey } from '../../../shared/document-status.js';
+import { ClippedText } from './clipped-text.js';
 import type { CenterRowData } from './row-data.js';
 
 /** The business fields the approval is configured to summarize, on one line; whose it is stands before them. */
@@ -92,18 +93,17 @@ export function CenterRow({
               className='size-1.5 shrink-0 rounded-full bg-primary'
             />
           ) : null}
-          {/* The title's target covers the whole row; the checkbox stands above it. */}
+          {/* The title's target covers the whole row; the checkbox and the texts that can be cut short stand above it. */}
           <button
             type='button'
             className={cn(
-              'min-w-0 flex-1 truncate text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+              'min-w-0 flex-1 text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
               selected || row.unread ? 'font-semibold' : 'font-medium',
             )}
             aria-current={selected ? 'true' : undefined}
-            title={document.title}
             onClick={onOpen}
           >
-            {document.title}
+            <ClippedText text={document.title} className='block' />
           </button>
           {row.status ? (
             <Badge
@@ -134,32 +134,34 @@ export function CenterRow({
           )}
         </div>
         {summary ? (
-          <p
-            className='truncate text-xs text-muted-foreground'
-            title={summary}
-            data-slot='approval-row-summary'
-          >
-            {summary}
-          </p>
+          <ClippedText
+            text={summary}
+            className='text-xs text-muted-foreground'
+            slot='approval-row-summary'
+            onClick={onOpen}
+          />
         ) : null}
-        <div className='grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-2 text-[11px] text-muted-foreground'>
+        <div className='grid grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-2 text-[11px] text-muted-foreground'>
           <span className='flex min-w-0'>
             <span className='inline-flex max-w-full items-center gap-1 rounded bg-muted px-1.5 py-0.5'>
               {createElement(approvalIcon(document.icon) ?? FileCheck, {
                 className: 'size-3 shrink-0',
                 'aria-hidden': true,
               })}
-              <span className='truncate' title={document.name}>
-                {document.name}
-              </span>
+              <ClippedText text={document.name} onClick={onOpen} />
             </span>
           </span>
           <span className='flex min-w-0 items-center gap-1'>
-            <span className='truncate font-mono'>#{document.id}</span>
+            {/* The number keeps its width; whom the task is handled for gives way. */}
+            <span className='max-w-full shrink-0 truncate font-mono'>
+              #{document.id}
+            </span>
             {row.actingFor ? (
-              <span className='truncate text-primary'>
-                · {t('center.list.actingFor', { name: row.actingFor })}
-              </span>
+              <ClippedText
+                text={`· ${t('center.list.actingFor', { name: row.actingFor })}`}
+                className='text-primary'
+                onClick={onOpen}
+              />
             ) : null}
             {Children.toArray(row.badges)}
           </span>
