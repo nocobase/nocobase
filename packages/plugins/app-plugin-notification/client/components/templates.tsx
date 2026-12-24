@@ -75,8 +75,7 @@ import {
   TableRow,
 } from './ui/table.js';
 
-/** Header and cell spacing of the settings page's tables, as in `DataTable`. */
-const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+/** Cell spacing of the settings page's tables, as in `DataTable`. */
 const CELL = 'px-3 py-2.5 whitespace-normal';
 
 const textKey = (value: NotificationTemplateText): string =>
@@ -373,31 +372,24 @@ export function NotificationKinds({
               <Table>
                 <TableHeader className='bg-muted/40'>
                   <TableRow className='hover:bg-transparent'>
-                    <TableHead className={HEAD}>
-                      {t('templates.kind')}
-                    </TableHead>
+                    <TableHead>{t('templates.kind')}</TableHead>
                     {families.length ? null : (
-                      <TableHead className={HEAD}>
-                        {t('templates.channel')}
-                      </TableHead>
+                      <TableHead>{t('templates.channel')}</TableHead>
                     )}
                     {families.map((value) => (
-                      <TableHead
-                        key={value}
-                        className={cn(HEAD, 'h-auto py-2 text-center')}
-                      >
+                      <TableHead key={value} className='py-2 text-center'>
                         <span className='inline-flex items-center gap-1'>
                           <FamilyIcon family={value} className='size-3.5' />
                           {display.familyName(value)}
                         </span>
                         {configured && !configured.has(value) ? (
-                          <span className='block font-normal text-(--status-warning)'>
+                          <span className='block text-xs font-normal text-(--status-warning)'>
                             {t('templates.noChannel')}
                           </span>
                         ) : null}
                       </TableHead>
                     ))}
-                    <TableHead className={cn(HEAD, 'w-px text-right')}>
+                    <TableHead className='w-px text-right'>
                       {t('deliveries.ranges.7d')}
                     </TableHead>
                   </TableRow>
@@ -412,7 +404,7 @@ export function NotificationKinds({
                         id={`notification-kind-group-${index}`}
                         scope='rowgroup'
                         colSpan={channelColumns + 2}
-                        className={cn(HEAD, 'h-auto py-1.5')}
+                        className='h-auto px-3 py-1.5 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
                       </TableHead>

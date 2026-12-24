@@ -186,16 +186,10 @@ export function MethodsTab({
         <Table>
           <TableHeader className='bg-muted/40'>
             <TableRow className='hover:bg-transparent'>
-              <TableHead className={HEAD}>
-                {t('settings.columns.method')}
-              </TableHead>
-              <TableHead className={HEAD}>
-                {t('settings.columns.config')}
-              </TableHead>
-              <TableHead className={HEAD}>
-                {t('settings.columns.status')}
-              </TableHead>
-              <TableHead className={cn(HEAD, 'w-px')}>
+              <TableHead>{t('settings.columns.method')}</TableHead>
+              <TableHead>{t('settings.columns.config')}</TableHead>
+              <TableHead>{t('settings.columns.status')}</TableHead>
+              <TableHead className='w-px'>
                 {t('settings.columns.actions')}
               </TableHead>
             </TableRow>
@@ -388,8 +382,7 @@ function Entry({
   );
 }
 
-/** Header and cell spacing of the settings pages' tables, as in Notifications. */
-const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+/** Cell spacing of the settings pages' tables, as in Notifications. */
 const CELL = 'px-3 py-2.5 align-top whitespace-normal';
 
 const STATUS_TONES: Readonly<

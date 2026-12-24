@@ -282,11 +282,13 @@ export function PluginList({
 }): ReactElement {
   return (
     <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+      {/* Marked as a table heading so that the application's table style applies to this grid too. */}
       <div
         aria-hidden='true'
+        data-slot='table-head'
         className={cn(
           GRID,
-          'hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground lg:grid',
+          'hidden h-12 border-b px-3 font-semibold text-foreground lg:grid',
         )}
       >
         <span>{t('columns.plugin')}</span>
@@ -296,7 +298,7 @@ export function PluginList({
       </div>
       {groups.length === 0
         ? (empty ?? (
-            <p className='px-4 py-6 text-muted-foreground'>{t('page.empty')}</p>
+            <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
           ))
         : groups.map((group) => (
             <section
@@ -305,7 +307,7 @@ export function PluginList({
                 count: group.rows.length,
               })}
             >
-              <h2 className='border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground'>
+              <h2 className='border-b bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground'>
                 {t(`groups.${group.key}`, { count: group.rows.length })}
               </h2>
               <ul className='divide-y'>
@@ -398,7 +400,7 @@ function PluginListItem({
   const missing = row.enabled || unknown ? [] : row.plugin.missingRequires;
   const { edition, pluginPolicy, source, version } = row.plugin;
   return (
-    <li className={cn(GRID, 'px-4 py-3')} data-package={row.plugin.packageName}>
+    <li className={cn(GRID, 'px-3 py-3')} data-package={row.plugin.packageName}>
       <div className='min-w-0'>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           <div className='font-medium break-words'>{row.title}</div>

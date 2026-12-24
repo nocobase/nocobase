@@ -40,6 +40,8 @@ export interface DataTableProps<TData> {
   readonly selectedRowId?: string | null;
   /** Classes of a column's header and cells by column id, such as right alignment for numbers. */
   readonly columnClassName?: Readonly<Record<string, string>>;
+  /** Classes of every column header, such as a larger text size than the compact default. */
+  readonly headerClassName?: string;
   /** Dynamic data or callbacks read by stable module-level column renderers via `table.options.meta`. */
   readonly meta?: TableOptions<TData>['meta'];
   readonly className?: string;
@@ -63,6 +65,7 @@ export function DataTable<TData>({
   onRowClick,
   selectedRowId,
   columnClassName = {},
+  headerClassName,
   meta,
   className,
 }: DataTableProps<TData>): ReactElement {
@@ -103,6 +106,7 @@ export function DataTable<TData>({
                       key={header.id}
                       className={cn(
                         'h-9 px-3 text-xs font-medium text-muted-foreground',
+                        headerClassName,
                         columnClassName[header.column.id],
                       )}
                     >

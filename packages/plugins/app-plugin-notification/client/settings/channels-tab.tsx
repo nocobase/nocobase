@@ -418,6 +418,7 @@ export function ChannelsTab({
         }
         pageSizeOptions={PAGE_SIZES}
         columnClassName={{ actions: 'w-px text-right' }}
+        headerClassName='h-10 text-sm text-foreground'
         summary={t('channels.total', { count: matches.length })}
         getRowId={(row) => row.name}
         empty={
