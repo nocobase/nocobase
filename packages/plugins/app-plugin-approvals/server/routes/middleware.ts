@@ -23,50 +23,129 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 const JSON_LIMIT = 256 * 1024;
 
 /**
- * The business action each operation needs, which is what opens it to an agent given that action. The others — starting,
+ * The business action each operation needs, except that publishing decisions also require a person. The others — starting,
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
-const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> = {
-  approvalFlowsListFlows: 'approvalFlows.flows/view',
-  approvalFlowsListFunctions: 'approvalFlows.flows/view',
-  approvalFlowsGetFlow: 'approvalFlows.flows/view',
-  approvalFlowsGetSettings: 'approvalFlows.flows/view',
-  approvalFlowsGetVersion: 'approvalFlows.flows/view',
-  approvalFlowsListDeliveries: 'approvalFlows.flows/view',
-  approvalFlowsListFields: 'approvalFlows.flows/view',
-  approvalFlowsListInitiators: 'approvalFlows.flows/view',
-  approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
-  approvalFlowsListRoles: 'approvalFlows.flows/view',
-  approvalFlowsListVersions: 'approvalFlows.flows/view',
-  approvalFlowsActivateVersion: 'approvalFlows.flows/manage',
-  approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
-  approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
-  approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
-  approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
-  approvalFlowsListDocuments: 'approvalFlows.documents/view',
-  approvalFlowsGetDocument: 'approvalFlows.documents/view',
-  approvalFlowsListDocumentEvents: 'approvalFlows.documents/view',
-  approvalFlowsTerminateDocument: 'approvalFlows.documents/manage',
-  // To assign them; an extension that lets document managers pick people declares its own.
-  approvalFlowsListPeople: 'approvalFlows.flows/configure',
+export const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> =
+  {
+    approvalFlowsListFlows: 'approvalFlows.flows/view',
+    approvalFlowsListFunctions: 'approvalFlows.flows/view',
+    approvalFlowsGetFlow: 'approvalFlows.flows/view',
+    approvalFlowsGetSettings: 'approvalFlows.flows/view',
+    approvalFlowsGetVersion: 'approvalFlows.flows/view',
+    approvalFlowsListDeliveries: 'approvalFlows.flows/view',
+    approvalFlowsListFields: 'approvalFlows.flows/view',
+    approvalFlowsListInitiators: 'approvalFlows.flows/view',
+    approvalFlowsListNoticeTemplates: 'approvalFlows.flows/view',
+    approvalFlowsListRoles: 'approvalFlows.flows/view',
+    approvalFlowsListVersions: 'approvalFlows.flows/view',
+    approvalFlowsEnableVersion: 'approvalFlows.flows/manage',
+    approvalFlowsPatchSettings: 'approvalFlows.flows/manage',
+    approvalFlowsEditVersionEnv: 'approvalFlows.flows/configure',
+    approvalFlowsDeleteFlow: 'approvalFlows.flows/delete',
+    approvalFlowsDeleteVersion: 'approvalFlows.flows/delete',
+    approvalFlowsListDocuments: 'approvalFlows.documents/view',
+    approvalFlowsGetDocument: 'approvalFlows.documents/view',
+    approvalFlowsListDocumentEvents: 'approvalFlows.documents/view',
+    approvalFlowsTerminateDocument: 'approvalFlows.documents/manage',
+  };
+
+/** The operations any one of several business actions opens; the handler checks which one the caller holds. */
+export const OPERATION_ALTERNATIVES: Readonly<
+  Record<string, readonly CommunityBusinessKey[]>
+> = {
+  // To assign them to an approval, or to pick people for others as a document manager.
+  approvalFlowsListPeople: [
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ],
 };
 
-/** How an operation is declared without an extension's own metadata: by the business action it needs. */
+const COMMANDS: Readonly<Record<string, CliRouteOptions>> = {
+  approvalFlowsListFlows: {
+    command: 'approvals list',
+    columns: ['key', 'name', 'category'],
+  },
+  approvalFlowsGetFlow: { command: 'approvals get' },
+  approvalFlowsDeleteFlow: {
+    command: 'approvals delete',
+    confirm: 'Delete this approval?',
+  },
+  approvalFlowsListVersions: {
+    command: 'approvals versions list',
+    columns: ['no', 'source', 'state', 'current', 'createdAt'],
+  },
+  approvalFlowsGetVersion: { command: 'approvals versions get' },
+  approvalFlowsEditVersionEnv: {
+    command: 'approvals versions env set',
+    bodyFile: 'file',
+  },
+  approvalFlowsDeleteVersion: {
+    command: 'approvals versions delete',
+    confirm: 'Delete this approval version?',
+  },
+  approvalFlowsListDeliveries: {
+    command: 'approvals deliveries list',
+    columns: ['channel', 'reference', 'outcome', 'versionNo', 'createdAt'],
+  },
+  approvalFlowsListDocuments: {
+    command: 'approvals documents list',
+    columns: ['id', 'title', 'status', 'currentNodeName'],
+  },
+  approvalFlowsGetDocument: { command: 'approvals documents get' },
+  approvalFlowsListDocumentEvents: {
+    command: 'approvals documents events list',
+    columns: ['id', 'action', 'nodeName', 'at'],
+  },
+  approvalFlowsTerminateDocument: {
+    command: 'approvals documents terminate',
+    confirm: 'Terminate this approval document?',
+  },
+  approvalFlowsListPeople: {
+    command: 'approvals people list',
+    columns: ['id', 'nickname', 'username', 'email'],
+  },
+};
+
+/**
+ * How an operation is declared without an extension's own metadata: by the business action it needs. An extension's
+ * `routeMetadata` calls it for the operations it does not change.
+ */
 export function communityRouteMetadata(operationId: string): {
   security: Record<string, string[]>[];
   'x-cli': CliRouteOptions;
 } {
+  const requiresAny = OPERATION_ALTERNATIVES[operationId];
+  if (requiresAny)
+    return {
+      security: credentialRouteSecurity,
+      'x-cli': {
+        ...(COMMANDS[operationId] ?? { hidden: true }),
+        requiresAny,
+      },
+    };
   const action = OPERATION_ACTIONS[operationId];
-  if (!action)
+  const personOnly =
+    operationId === 'approvalFlowsEnableVersion' ||
+    operationId === 'approvalFlowsPatchSettings';
+  if (!action || personOnly)
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
-      'x-cli': { hidden: true, identities: ['person'] },
+      'x-cli': {
+        hidden: true,
+        identities: ['person'],
+        ...(action ? { action, requiresAll: IMPLIED_KEYS[action] } : {}),
+      },
     };
   const requiresAll = IMPLIED_KEYS[action];
   return {
     security: credentialRouteSecurity,
-    'x-cli': { action, ...(requiresAll ? { requiresAll } : {}) },
+    'x-cli': {
+      ...(COMMANDS[operationId] ?? { hidden: true }),
+      action,
+      ...(requiresAll ? { requiresAll } : {}),
+    },
   };
 }
 
@@ -79,10 +158,17 @@ async function credentialActions(
   credential: NonNullable<NonNullable<AuthSession>['credential']>,
 ): Promise<ReadonlySet<string>> {
   const given = (await credential.actions?.()) ?? new Set<string>();
-  const { action, requiresAll } = declaredRouteActionsOf(context);
-  const missing = [...(requiresAll ?? []), ...(action ? [action] : [])].find(
-    (key) => !given.has(key),
-  );
+  const { action, requiresAll, requiresAny } = declaredRouteActionsOf(context);
+  // An alternative counts only with the actions it requires, as `action` does through `requiresAll`.
+  const usable = (key: string) =>
+    [key, ...(IMPLIED_KEYS[key] ?? [])].every((each) => given.has(each));
+  const missing =
+    [...(requiresAll ?? []), ...(action ? [action] : [])].find(
+      (key) => !given.has(key),
+    ) ??
+    (requiresAny?.length && !requiresAny.some(usable)
+      ? requiresAny.join(' or ')
+      : undefined);
   if (missing !== undefined)
     throw new ApprovalFlowsError(
       'PERMISSION_DENIED',
@@ -92,8 +178,11 @@ async function credentialActions(
   return given;
 }
 
-/** Applies scoped sign-in, the approval agent gate, and authorization to each endpoint. */
-export function approvalRouteMiddleware(app: AppPluginApplication): {
+/** Applies sign-in, the approval agent gate, and authorization to each endpoint. */
+export function approvalRouteMiddleware(
+  app: AppPluginApplication,
+  { personOnly = false }: { personOnly?: boolean } = {},
+): {
   operation: (operationId: string) => {
     operationId: string;
     security: Record<string, string[]>[];
@@ -103,11 +192,12 @@ export function approvalRouteMiddleware(app: AppPluginApplication): {
   authz: MiddlewareHandler<ApprovalFlowsEnv>;
 } {
   const { container } = app;
-  // Scoped credentials are accepted because every route checks its business action through the authorization
-  // plugin; an agent's credential is then held to what the agent was given as well.
-  const authenticate = container.resolve(authenticationToken).required({
-    scopedKeys: true,
-  }) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
+  const authentication = container.resolve(authenticationToken);
+  const authenticate = (personOnly
+    ? authentication.required()
+    : authentication.required({
+        scopedKeys: true,
+      })) as unknown as MiddlewareHandler<ApprovalFlowsEnv>;
   const extensions = container.has(approvalExtensionsToken)
     ? container.resolve(approvalExtensionsToken)
     : undefined;

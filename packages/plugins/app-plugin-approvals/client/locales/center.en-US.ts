@@ -1,6 +1,7 @@
 import display from '../../shared/locales/document-display.en-US.js';
 /** The todo center's wording: lists, the start form, a document's page and the operation dialog (ui.md 3–4). */
 const messages = {
+  unavailableNode: 'Step paused because the {{type}} plugin was unavailable.',
   copy: {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
@@ -23,13 +24,15 @@ const messages = {
     approval: 'Approval',
     allApprovals: 'All approvals',
     searchApprovals: 'Filter approvals',
+    selectedApproval: 'Selected approval',
+    clear: 'Clear filters',
   },
   emptyHint: {
     pending: 'Approvals appear here when they reach you.',
     done: 'Approvals you approved, rejected, returned or completed appear here.',
     mine: 'Approvals you submit and your drafts appear here.',
     cc: 'Approvals copied to you appear here.',
-    filtered: 'Try another approval or clear the search.',
+    filtered: 'Try another approval or search, or clear the filters.',
   },
   statusTabs: {
     unread: 'Unread',
@@ -39,6 +42,7 @@ const messages = {
     draft: 'Drafts',
   },
   list: {
+    toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -69,6 +73,8 @@ const messages = {
       'Check the current approval. The original values could not be verified.',
     uncertain:
       'This request may have succeeded. Check its status or retry with the original values.',
+    uncertainReloaded:
+      'This request may have succeeded before the page was reloaded. What you entered is not stored on this device, so the form starts empty: check its status first, or enter the same values again to retry.',
     check: 'Check status',
     retrySubmit: 'Retry original submission',
     retrySave: 'Retry original save',
@@ -167,6 +173,7 @@ const messages = {
     unread: 'marked as unread',
     branch: 'entered a branch',
     emptyBranch: 'skipped an empty branch',
+    resolve: 'handlers found',
   },
   steps: {
     label: 'Progress',
@@ -182,8 +189,13 @@ const messages = {
     waitingFor: 'Waiting for {{people}}',
     unassigned: 'No assignee found; awaiting administrator assignment',
     system: 'System',
+    /** Between the parts of one line: a person and what they did, a time, a step. */
+    separator: ', ',
+    /** `status` is one of `taskStatus`. */
+    personStatus: '{{name}} {{status}}',
     notStarted: 'The approval has not started yet.',
     earlierRun: 'Submission {{seq}}, returned',
+    earlierRunWithdrawn: 'Submission {{seq}}, withdrawn',
     end: 'End',
     ccTo: 'copied to {{people}}',
     applicant: 'Applicant',
@@ -222,6 +234,7 @@ const messages = {
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
     resubmit: 'Change and resubmit',
     returnedBy: '{{name}} returned it: {{comment}}',
+    withdrawnBy: '{{name}} withdrew it',
     content: 'Content',
     myTask: 'My task',
     flow: 'Flow',
@@ -229,6 +242,8 @@ const messages = {
     handleHintFields:
       'You handle this step. Fill in or change what it asks for below.',
     resubmitHint: 'Make the changes the return asked for, then resubmit.',
+    resubmitHintWithdrawn:
+      'Change what you need below, then resubmit. The approval starts again from the first step.',
     opinionLabel: 'Approval comment',
     opinionPlaceholder: 'Optional; required when rejecting or returning',
     nextStep: 'Approving moves it to “{{node}}”',
@@ -292,13 +307,13 @@ const messages = {
     withdraw: {
       title: 'Withdraw',
       description:
-        'Withdrawing ends the approval. Start it again if you need to.',
+        'Approvers will no longer see it. You can then change it and resubmit, or cancel it.',
       hint: '',
     },
     cancel: {
       title: 'Cancel request',
       description:
-        'Canceling ends the approval. Submit a new request if needed.',
+        'Canceling ends the request for good. It cannot be restored, changed or resubmitted.',
       hint: '',
     },
     comment: {

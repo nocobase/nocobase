@@ -1,20 +1,24 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type accessEnUS from './access.en-US.js';
 
-const accessFrFR: typeof accessEnUS = {
+const accessFrFR: LocaleResource<typeof accessEnUS> = {
   access: {
     retainedAction:
-      'Ne prend effet qu’avec Approvals Pro. Elle est conservée pour que les rôles qui l’ont reçue pendant qu’Approvals Pro était installé se chargent encore ; désactivez-la si vous ne réinstallerez pas Approvals Pro.',
+      'Ne prend effet qu’avec Approvals Pro. Elle est conservée pour que les rôles qui l’ont reçue pendant qu’Approvals Pro était installé se chargent encore ; désactivez-la si vous ne réinstallez pas Approvals Pro.',
     businesses: {
       flows: {
         title: 'Circuits d’approbation',
         description:
           'Définitions des circuits d’approbation, leurs brouillons, versions et réglages.',
         actions: {
-          view: { title: 'Voir les circuits d’approbation' },
+          view: {
+            title: 'Voir les circuits d’approbation',
+          },
           manage: {
             title: 'Gérer les circuits d’approbation',
             description:
-              'Créer et concevoir des circuits d’approbation, écrire leur code, exécuter des tests, importer des versions et choisir la version à utiliser. Le titulaire, ou un Agent agissant pour lui, peut écrire des hooks qui s’exécutent dans la transaction d’approbation avec des privilèges de base de données de niveau système et peuvent lire et écrire toute table, sauf les tables propres aux approbations. Cela équivaut à un administrateur système : n’accordez cette autorisation qu’aux administrateurs système.',
+              'Créer et concevoir des circuits d’approbation, écrire leur code, exécuter des tests, importer des versions et choisir la version à utiliser. Le titulaire, ou un agent agissant pour lui, peut écrire des hooks qui s’exécutent dans la transaction d’approbation avec des privilèges de base de données de niveau système et peuvent lire et écrire toute table, sauf les tables propres aux approbations. Cela équivaut à un administrateur système : n’accordez cette autorisation qu’aux administrateurs système.',
           },
           configure: {
             title: 'Configurer les participants',
@@ -29,10 +33,14 @@ const accessFrFR: typeof accessEnUS = {
         description:
           'Toutes les demandes soumises dans tous les circuits et les actions d’administration sur elles.',
         actions: {
-          view: { title: 'Voir toutes les demandes' },
+          view: {
+            title: 'Voir toutes les demandes',
+          },
           manage: {
             title: 'Gérer les demandes',
           },
+          // Approvals Pro's action, kept registered without it (`RETAINED_PRO_ACTIONS`).
+          handover: { title: 'Transférer des tâches d’approbation' },
         },
       },
     },

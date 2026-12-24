@@ -99,31 +99,6 @@ export function SkillsContent({
     label: t(`skills.filters.${value}`),
   }));
 
-  const newButton = (compact = false) =>
-    canManage ? (
-      <>
-        <ImportSkillButton
-          compactOnPhone={compact}
-          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
-        />
-        <Button
-          className={
-            compact
-              ? 'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
-              : undefined
-          }
-          aria-label={compact ? t('skills.new') : undefined}
-          nativeButton={false}
-          render={<Link to='new' />}
-        >
-          <PlusIcon data-icon='inline-start' />
-          <span className={compact ? 'max-sm:sr-only' : undefined}>
-            {t('skills.new')}
-          </span>
-        </Button>
-      </>
-    ) : null;
-
   const isPhone = useIsPhone();
   const filterCount = mount !== 'all' ? 1 : 0;
   let content: ReactElement;
@@ -144,7 +119,6 @@ export function SkillsContent({
         description={
           canManage ? t('skills.emptyDescription') : t('skills.emptyReadOnly')
         }
-        action={newButton()}
       />
     );
   else
@@ -220,7 +194,7 @@ export function SkillsContent({
               }
             >
               <SelectTrigger
-                className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-48 sm:flex-none'
                 aria-label={t('skills.filters.label')}
                 data-testid='skills-mount-filter'
               >
@@ -307,6 +281,18 @@ export function SkillsContent({
                         >
                           {skill.name}
                         </Link>
+                        {skill.shipped ? (
+                          <span className='flex flex-wrap gap-1'>
+                            <AgTag tone='blue' title={skill.shipped.app.name}>
+                              {t('skills.shipped.tag')}
+                            </AgTag>
+                            {skill.shipped.update ? (
+                              <AgTag tone='amber'>
+                                {t('skills.shipped.available')}
+                              </AgTag>
+                            ) : null}
+                          </span>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell className='hidden max-w-md md:table-cell'>
@@ -367,7 +353,25 @@ export function SkillsContent({
     <Layout
       actions={
         <>
-          {skills.data && skills.data.length > 0 ? newButton(true) : null}
+          {canManage ? (
+            <>
+              <ImportSkillButton
+                compactOnPhone
+                onImported={(skill) =>
+                  void navigate(encodeURIComponent(skill.id))
+                }
+              />
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('skills.new')}
+                nativeButton={false}
+                render={<Link to='new' />}
+              >
+                <PlusIcon data-icon='inline-start' />
+                <span className='max-sm:sr-only'>{t('skills.new')}</span>
+              </Button>
+            </>
+          ) : null}
           <RefreshButton
             refreshing={skills.isFetching || globalMounts.isFetching}
             onRefresh={() =>

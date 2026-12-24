@@ -4,6 +4,8 @@
  */
 import type { JsonObject } from '@nocobase/lifecycle';
 
+import type { RevisionCause } from '../../shared/views.js';
+
 export type RunStatus =
   'running' | 'approved' | 'rejected' | 'returned' | 'withdrawn' | 'terminated';
 
@@ -18,6 +20,8 @@ export interface RunRow {
   readonly latest: boolean;
   readonly initiatorId: string;
   readonly status: RunStatus;
+  /** Why a `returned` run went back to its applicant; null before, and on runs returned before it was recorded. */
+  readonly revisionCause: RevisionCause | null;
   /** The keys from the top of the flow down to the current node: `[branch, branchKey, node]` inside a branch. */
   readonly cursor: readonly string[];
   readonly currentNodeKey: string | null;
@@ -30,17 +34,18 @@ export interface RunRow {
   readonly endedAt: Date | string | null;
 }
 
-export type NodeType = 'approve' | 'handle' | 'branch' | 'cc';
+export type NodeType = string;
 export type NodeRunStatus = 'active' | 'completed' | 'cancelled';
 
 export interface NodeRunRow {
   readonly id: string | number;
   readonly runId: string | number;
   readonly nodeKey: string;
+  readonly ext?: { values?: JsonObject; missingAtEntry?: boolean } | null;
   readonly nodeType: NodeType;
   readonly attempt: number;
   readonly status: NodeRunStatus;
-  /** `approved` / `done`, or the branch taken. */
+  /** Built-in result, selected branch or plugin outcome. */
   readonly outcome: string | null;
   readonly auto: string | null;
   readonly startedAt: Date | string;

@@ -232,6 +232,12 @@ test('every scope names its module in every language', () => {
   }
 });
 
+test('importing check-pr-body leaves the exit code alone', async () => {
+  const previous = process.exitCode;
+  await import('../../scripts/check-pr-body.mjs');
+  assert.equal(process.exitCode, previous);
+});
+
 test('check-pr-body reports errors as annotations and writes the job summary', (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), 'check-pr-body-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

@@ -452,6 +452,13 @@ const ownEnUS = {
         'Ask an administrator to configure this mail provider first',
       emailAddress: 'Email address',
       username: 'Username (optional)',
+      passwordHints: {
+        appPassword: 'Enter an app password, not your account password.',
+        authorizationCode:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+        generic:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      },
       usernameDescription:
         'Usually your email address. Leave blank to use the email address you entered.',
       password: 'Password',
@@ -615,7 +622,7 @@ const ownEnUS = {
     authentication:
       'The mail account authorization is invalid or expired. Reconnect the account and try again.',
     configuration:
-      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the account settings.',
+      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the provider settings.',
     recipient:
       'The mail provider rejected one or more recipients. Check the addresses and recipient policy.',
     content:

@@ -1,6 +1,9 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { ApprovalPersonFields } from '../../../shared/definition.js';
-import type { ApprovalPageAssets } from '../../../shared/views.js';
+import type {
+  ApprovalPageAssets,
+  RevisionCause,
+} from '../../../shared/views.js';
 import type { FlowModel } from '../../compiler/index.js';
 import type { FlowRow } from '../../definitions/service.js';
 import type { ApprovalEngine } from '../../engine/engine.js';
@@ -43,6 +46,7 @@ export const LIST_RUN_FIELDS = [
   'latest',
   'initiatorId',
   'status',
+  'revisionCause',
   'currentNodeKey',
   'title',
   'localizedTitles',
@@ -96,6 +100,15 @@ export const LIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
   'returned',
 ]);
 export const LIVE_RUN_STATUS_LIST: readonly string[] = ['running', 'returned'];
+
+/** Why a returned run is back with its applicant, for its views; a run returned before this was recorded is a return. */
+export function revisionCauseOf(
+  run: Pick<RunRow, 'status' | 'revisionCause'> | undefined,
+): { revisionCause?: RevisionCause } {
+  return run?.status === 'returned'
+    ? { revisionCause: run.revisionCause ?? 'return' }
+    : {};
+}
 const MAX_BIGINT = 9223372036854775807n;
 
 type UserDisplayField = 'nickname' | 'name' | 'username';
@@ -208,4 +221,13 @@ export interface Identity {
   readonly applicant: boolean;
   readonly tasks: readonly TaskRow[];
   readonly admin: boolean;
+}
+
+/** ESCAPE '!' leaves backslashes literal. SQL Server also recognizes bracket patterns. */
+export function containsPattern(db: DatabaseConnection, text: string): string {
+  return (
+    '%' +
+    text.replace(db.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu, '!$&') +
+    '%'
+  );
 }

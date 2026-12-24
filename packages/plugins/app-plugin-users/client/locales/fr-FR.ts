@@ -35,7 +35,7 @@ const frFR: LocaleResource<typeof enUS> = {
     view: 'Affichage',
   },
   formFeedback: {
-    required: 'Veuillez remplir ce champ.',
+    required: 'Remplissez ce champ.',
     invalidValue: 'Vérifiez cette valeur.',
     denied:
       'Vous ne pouvez pas envoyer ce formulaire avec vos accès actuels. Votre saisie a été conservée.',
@@ -152,6 +152,8 @@ const frFR: LocaleResource<typeof enUS> = {
     disabled: 'Désactivé',
     discardHint: 'Vos modifications non enregistrées seront perdues.',
     discardTitle: 'Abandonner les modifications ?',
+    keepEditing: 'Continuer la modification',
+    discardChanges: 'Abandonner les modifications',
     editUser: 'Modifier l’utilisateur',
     userDetails: 'Détails de l’utilisateur',
     close: 'Fermer',
@@ -307,17 +309,30 @@ const frFR: LocaleResource<typeof enUS> = {
     conditions: 'Personnes sélectionnées',
     conditionLabel: '{{position}}. {{title}}',
     empty:
-      'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, département, etc.',
+      'Aucune personne sélectionnée pour l’instant. Choisissez des utilisateurs précis ou ajoutez des personnes par rôle, service, etc.',
     addCondition: 'Ajouter des personnes',
     anyCondition:
-      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
+      'Toutes les personnes ci-dessous sont incluses ; les doublons ne sont comptés qu’une fois.',
     reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
-      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
+      'Le mode de sélection « {{type}} » n’est pas disponible dans cette application. Supprimez-le ou installez le plugin qui le fournit.',
     preview: 'Aperçu des utilisateurs',
     previewing: 'Aperçu en cours…',
     previewResult: 'Résultat de l’aperçu',
+    subject: 'la personne concernée',
+    previewFor: 'Aperçu pour',
+    previewForPlaceholder: 'Rechercher une personne par nom',
+    trace: {
+      title: 'Comment ils ont été trouvés',
+      separator: ', ',
+      more: 'et {{count}} de plus',
+      nobody: 'personne',
+      withheld:
+        'Vous n’êtes pas autorisé à voir les personnes et les services de cette sélection.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'Une sélection n’a pas pu être résolue. Corrigez la sélection signalée et relancez l’aperçu.',
     resolvedCount_one: '{{count}} utilisateur',
@@ -350,7 +365,7 @@ const frFR: LocaleResource<typeof enUS> = {
       unavailable: 'Ce mode de sélection est indisponible ici.',
       typeNotFound: 'Ce mode de sélection n’est pas disponible sur le serveur.',
       subjectRequired:
-        'Cette sélection dépend de la personne qui lance le travail, et aucune personne n’est disponible pour la prévisualiser.',
+        'Cette sélection dépend de la personne pour laquelle elle est calculée, et personne n’a été choisi.',
       referenceNotFound:
         'Un élément auquel cette sélection fait référence n’existe plus, comme un rôle supprimé. Modifiez-la ou supprimez-la.',
       invalidParams: 'Cette sélection est incomplète ou invalide.',
@@ -358,6 +373,10 @@ const frFR: LocaleResource<typeof enUS> = {
         'Impossible d’afficher l’aperçu des utilisateurs. Réessayez.',
       previewForbidden:
         'L’aperçu des utilisateurs nécessite l’autorisation de voir les utilisateurs.',
+      previewForForbidden:
+        'L’aperçu pour une autre personne nécessite l’autorisation de modifier cet utilisateur.',
+      previewSubjectMissing:
+        'Cet utilisateur n’existe plus. Choisissez quelqu’un d’autre.',
     },
   },
   accept: {

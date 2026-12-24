@@ -238,10 +238,12 @@ function OperationBody({
                 className='flex items-center gap-2 text-sm'
               >
                 <RadioGroupItem value={option.id} />
-                {option.nodeName},{' '}
-                {option.assignee?.nickname ??
-                  firstAnswer(slots.choiceLabels, option) ??
-                  '—'}
+                {[
+                  option.nodeName,
+                  option.assignee?.nickname ??
+                    firstAnswer(slots.choiceLabels, option) ??
+                    '—',
+                ].join(t('center.flow.separator'))}
               </label>
             ))}
           </RadioGroup>
@@ -277,6 +279,7 @@ function OperationBody({
             {t('center.dialog.person')}
           </FieldLabel>
           <Picker
+            taskId={chosenTask?.id}
             id='approval-picker'
             value={chosen}
             onChange={setChosen}
@@ -337,7 +340,9 @@ function OperationBody({
         </Button>
         <Button
           variant={
-            operation.destructive || operation.kind === 'reject'
+            operation.destructive ||
+            operation.kind === 'reject' ||
+            operation.kind === 'cancel'
               ? 'destructive'
               : 'default'
           }

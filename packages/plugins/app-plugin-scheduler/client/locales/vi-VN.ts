@@ -64,7 +64,7 @@ const viVN: SchedulerResource = {
     },
     search: 'Tìm theo tên, scope hoặc job',
     columns: {
-      task: 'Tác vụ và chủ sở hữu',
+      task: 'Tác vụ và phạm vi',
       rule: 'Quy tắc',
       next: 'Lần chạy tới',
       last: 'Lần chạy trước',
@@ -208,7 +208,16 @@ const viVN: SchedulerResource = {
     timed_out: 'Hết thời gian',
     triggered: 'Đã kích hoạt (bản ghi cũ)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: 'Bạn không có quyền xem lịch chạy.',
+    SCHEDULE_MANAGE_REQUIRED: 'Bạn không có quyền quản lý lịch chạy.',
+    SCHEDULE_NOT_FOUND: 'Không tìm thấy tác vụ.',
+    OCCURRENCE_NOT_FOUND: 'Không tìm thấy lần chạy.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'Không thể thay đổi cấu hình của ứng dụng này khi đang chạy.',
+  },
   reason: {
+    paused: 'Đã bỏ qua: tác vụ đang tạm dừng',
     overlap: 'Đã bỏ qua: lần chạy trước vẫn đang diễn ra',
     'lease-expired':
       'Bị gián đoạn: phiên bản của nó ngừng phản hồi và một phiên bản khác đã tiếp quản',

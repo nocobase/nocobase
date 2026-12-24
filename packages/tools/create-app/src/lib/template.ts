@@ -40,6 +40,14 @@ export const TEMPLATE_ALIASES: Readonly<Record<string, TemplateAlias>> = {
     packageName: '@nocobase/app-template-enterprise',
     preset: 'sub-app',
   },
+  tenant: {
+    packageName: '@nocobase/app-template-enterprise',
+    preset: 'sub-app+tenant',
+  },
+  'tenant+multi-portal': {
+    packageName: '@nocobase/app-template-enterprise',
+    preset: 'sub-app+tenant+multi-portal',
+  },
 };
 
 export const DEFAULT_TEMPLATE = 'default';
@@ -258,6 +266,12 @@ export async function downloadTemplate(
       options.preset &&
       !(await applyTemplatePreset(extractDirectory, options.preset))
     ) {
+      // Only standalone presets had a legacy package.
+      if (options.preset.includes('+')) {
+        throw new Error(
+          `The selected Enterprise template (${source}) does not provide the "${options.preset}" preset. Select a version with tenant support.`,
+        );
+      }
       // An older edition on the selected channel predates presets. Its original scenario package still exists.
       const fallback = source.replace(
         '@nocobase/app-template-enterprise@',

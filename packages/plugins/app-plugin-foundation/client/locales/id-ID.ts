@@ -24,7 +24,7 @@ const idID: LocaleResource<typeof enUS> = {
     attention_other:
       '{{count}} plugin perlu perhatian dan ditampilkan paling atas.',
     search: 'Cari berdasarkan nama atau paket',
-    refresh: 'Segarkan',
+    refresh: 'Muat ulang',
     empty: 'Tidak ada plugin yang cocok.',
   },
   filters: {
@@ -47,10 +47,6 @@ const idID: LocaleResource<typeof enUS> = {
     version: 'Versi',
     status: 'Status',
     actions: 'Tindakan',
-  },
-  groups: {
-    enabled: 'Aktif {{count}}',
-    disabled: 'Belum aktif {{count}}',
   },
   status: {
     enabled: 'Aktif',

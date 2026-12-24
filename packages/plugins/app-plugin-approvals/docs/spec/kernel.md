@@ -10,7 +10,7 @@ An import records a delivery. A change creates or reuses a candidate, leaving th
 
 ## Data model
 
-The default connection owns all 14 collections. The migration is `202612170001_approvals_create_collections`. A database that already applied this migration keeps its history and rows. No legacy approval or task-center record is imported.
+The default connection owns all 14 collections. The migration is `202612170001_approvals_create_collections`. A database that already applied this migration keeps its history and rows. `approvalFlowDocuments.pluginSource` names the plugin source that started a document. A draft with a source waits for its applicant, so the badge, the lists and the detail filter on this column, not on `ext`. No legacy approval or task-center record is imported.
 
 | Collections                                                       | Responsibility                                                                     |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -23,17 +23,19 @@ The default connection owns all 14 collections. The migration is `202612170001_a
 
 ## Document lifecycle
 
-| Operation           | From                    | To           | Rule                                                                                                    |
-| ------------------- | ----------------------- | ------------ | ------------------------------------------------------------------------------------------------------- |
-| Save                | New or draft            | `draft`      | Drafts must be enabled. No review task is created.                                                      |
-| Submit              | New or draft            | `running`    | Check the initiator, version, field permissions and values. Snapshot initial data after the start hook. |
-| Approve             | `running`               | `approved`   | The engine reaches the end of the selected path.                                                        |
-| Reject              | `running`               | `rejected`   | An eligible reviewer rejects at a step that allows it.                                                  |
-| Return to applicant | `running`               | `returned`   | Close the current round for revision.                                                                   |
-| Resubmit            | `returned`              | `running`    | Begin a new round at the first step with the original version and assignments.                          |
-| Withdraw            | `running`               | `withdrawn`  | Apply the version's withdrawal policy. The default allows withdrawal before the first action.           |
-| Cancel              | `returned`              | `withdrawn`  | The applicant closes the returned request.                                                              |
-| Terminate           | `running` or `returned` | `terminated` | A document manager must give a reason.                                                                  |
+| Operation           | From                    | To           | Rule                                                                                                                                |
+| ------------------- | ----------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Save                | New or draft            | `draft`      | Drafts must be enabled. No review task is created.                                                                                  |
+| Submit              | New or draft            | `running`    | Check the initiator, version, field permissions and values. Snapshot initial data after the start hook.                             |
+| Approve             | `running`               | `approved`   | The engine reaches the end of the selected path.                                                                                    |
+| Reject              | `running`               | `rejected`   | An eligible reviewer rejects at a step that allows it.                                                                              |
+| Return to applicant | `running`               | `returned`   | Close the current round for revision.                                                                                               |
+| Resubmit            | `returned`              | `running`    | Begin a new round at the first step with the original version and assignments.                                                      |
+| Withdraw            | `running`               | `returned`   | Apply the version's withdrawal policy. The default allows withdrawal before the first action. Close the current round for revision. |
+| Cancel              | `returned`              | `withdrawn`  | The applicant closes a request they withdrew or got back. It ends for good.                                                         |
+| Terminate           | `running` or `returned` | `terminated` | A document manager must give a reason.                                                                                              |
+
+The run's `revisionCause` tells a withdrawn request (`withdraw`) from a returned one (`return`) while the document is `returned`. End hooks run when a document reaches a final state, so a withdrawal runs none and a cancellation runs them once with the outcome `withdrawn`. Documents withdrawn before withdrawal led to revision keep the final `withdrawn` state.
 
 A version switch affects future submissions. In-flight documents retain their version, including on resubmission. An applicant who needs a new version starts a separate request.
 

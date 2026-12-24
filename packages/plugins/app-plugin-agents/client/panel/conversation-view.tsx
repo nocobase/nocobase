@@ -21,6 +21,7 @@ import {
   ONLINE_AGENT_ID,
   timelineOrder,
   useAgentText,
+  useChatAttachments,
   useChatModels,
   useConversationModel,
   useChatPanel,
@@ -565,6 +566,7 @@ function ConversationBody({
     },
     [onCreated, selectConversation, resetSource, chosenRunner],
   );
+  const files = useChatAttachments();
   const send = useSendMessage({
     conversationId,
     agentId: conversation
@@ -1445,12 +1447,14 @@ function ConversationBody({
                       if (conversationId)
                         void chatController.resume(conversationId);
                     }}
-                    onDiscard={() =>
+                    onDiscard={() => {
                       messages.dispatch({
                         type: 'discard',
                         clientId: message.clientId,
-                      })
-                    }
+                      });
+                      for (const file of message.attachments ?? [])
+                        files.discard(file);
+                    }}
                     onRetry={() => {
                       // A runtime no longer offered is chosen again (or undone) first, as for a new message.
                       if (runnerGone) return;

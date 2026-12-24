@@ -41,6 +41,7 @@ const admin = {
       role: 'Role “{{role}}”',
       specific: 'Chosen: {{names}}',
       applicant: 'Applicant',
+      subject: 'the applicant',
       andMore_one: '{{names}} and {{count}} more',
       andMore_other: '{{names}} and {{count}} more',
       separator: ', ',
@@ -204,6 +205,11 @@ const admin = {
   status: {
     enabled: 'Enabled',
     disabled: 'Disabled',
+  },
+  home: {
+    denied: 'You cannot view anything here yet',
+    deniedHint:
+      'Ask an administrator for the “View approval flows” or “View all approvals” permission.',
   },
   list: {
     open: 'Open',
@@ -605,7 +611,7 @@ const admin = {
     allDocuments: 'View all',
     documents: {
       inFlight: 'In progress',
-      returned: 'Returned',
+      returned: 'To revise',
       finished: 'Ended',
     },
     setup: {
@@ -646,14 +652,14 @@ const admin = {
   documents: {
     tabs: {
       running: 'In progress',
-      returned: 'Returned',
+      returned: 'To revise',
       finished: 'Finished',
       all: 'All',
       unassigned: 'Needs an assignee',
     },
     empty: {
       running: 'No approvals in progress',
-      returned: 'No returned approvals',
+      returned: 'No approvals waiting for changes',
       finished: 'No finished approvals',
       all: 'No approvals yet',
     },

@@ -7,7 +7,7 @@ const jaJP: ConfigClientResource = {
   },
   common: { loading: '読み込み中' },
   workspace: {
-    leaveTitle: '未保存の変更を破棄しますか？',
+    leaveTitle: '保存していない変更を破棄しますか？',
     stay: '編集を続ける',
   },
   page: {
@@ -18,24 +18,25 @@ const jaJP: ConfigClientResource = {
     },
   },
   item: {
-    reset: 'デフォルトに戻す',
-    willReset: '{{value}} に戻ります',
+    reset: '既定値に戻す',
+    willReset: '「{{value}}」に戻ります',
   },
   settings: {
     shorthand:
-      'config.yml で{{setting}}が {{value}} に設定されています。config.yml から削除すると、ここで変更できます。',
-    leaveDescription: 'まだ保存していない変更は失われます。',
+      'config.yml で「{{setting}}」が「{{value}}」に設定されています。ここで変更するには、config.yml からこの設定を削除してください。',
+    leaveDescription: '保存していない変更は失われます。',
     leave: '破棄して移動',
     loadFailed: '設定を読み込めませんでした。',
     saved: '保存しました。',
     savedReloading:
-      '保存しました。変更を反映するためにページを再読み込みします…',
-    savedRestart: '保存しました。アプリケーションの再起動後に反映されます。',
+      '保存しました。変更を反映するため、ページを再読み込みしています…',
+    savedRestart:
+      '保存しました。変更はアプリケーションの再起動後に反映されます。',
     pendingRestart:
       '保存した変更の一部は、アプリケーションの再起動後に反映されます。',
     invalid: '次の値を確認してください：{{settings}}',
     conflict:
-      '他の人が先に設定を変更しました。あなたの変更は残っています。もう一度保存すると適用されます。',
+      'ほかのユーザーが先に設定を変更しました。入力した内容は残っているので、もう一度保存すると適用されます。',
     save: '保存',
   },
   draft: { discard: '破棄' },
@@ -44,7 +45,7 @@ const jaJP: ConfigClientResource = {
     client: {
       title: '外観',
       description:
-        'アプリ名、ブランド画像、既定の外観、ナビゲーションのレイアウトを設定します。',
+        'アプリケーション名、ブランド画像、既定の外観、ナビゲーションのレイアウトを設定します。',
     },
   },
   clientPanel: {
@@ -54,31 +55,31 @@ const jaJP: ConfigClientResource = {
       expanded: '展開',
       collapsed: '折りたたみ',
       label: 'ライブプレビュー',
-      unsaved: '未保存の変更を含みます',
+      unsaved: '保存していない変更を含みます',
       settings: 'システム設定',
       inHeader: '設定',
     },
     basics: { title: '基本情報' },
     brand: {
-      hint: '画像をアップロードするか、/ で始まる public/ のパスまたは https:// のリンクを入力します',
+      hint: '画像をアップロードするか、HTTPS の URL またはローカルパスを入力してください。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
       hintNoUploads:
-        '/ で始まる public/ のパスまたは https:// のリンクを入力します。アップロードには既定のファイルストレージディスクが必要です。',
-      darkPreview: 'ダーク背景',
-      watermarkBuiltin: '既定：NocoBase の透かし',
-      watermarkNone: '空欄：透かしを表示しない',
-      watermarkHide: '透かしを表示しない',
+        'HTTPS の URL またはローカルパスを入力してください。アップロードには、既定のファイルストレージディスクが必要です。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
+      darkPreview: '暗い背景でのプレビュー',
+      watermarkBuiltin: '既定：NocoBase',
+      watermarkNone: '空欄：透かしなし',
+      watermarkHide: '透かしを非表示にする',
       fallbacks: {
-        dark: '未設定（ライトのロゴを使用）',
-        mark: '未設定（ライトのロゴを使用）',
-        markDark: '未設定（ライトのマークを使用）',
+        dark: 'ライトモードのロゴを使用',
+        mark: 'ライトモードのロゴを使用',
+        markDark: 'ライトモード用を使用',
       },
       image: {
         upload: 'アップロード',
         invalid:
-          'ローカルパスは /logo.svg のように / で始めるか、https:// のリンクを使用してください',
-        failed: '画像を読み込めませんでした。アドレスを確認してください。',
+          'ローカルパスは /logo.svg のように / で始めてください。https:// の URL も使用できます。',
+        failed: '画像を読み込めませんでした。URL を確認してください。',
         type: 'PNG、JPEG、WebP、SVG、ICO の画像を使用してください。',
-        size: '画像は 2 MB 以下にしてください。',
+        size: '画像のサイズは 2 MB 以下にしてください。',
         uploadFailed:
           '画像をアップロードできませんでした。もう一度お試しください。',
       },
@@ -96,8 +97,8 @@ const jaJP: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: '個人設定はこの既定値より優先されます。',
-      preferences: '個人設定を開く',
+      hint: '個人設定がこの既定値より優先されます。',
+      preferences: '個人設定へ',
       title: '配色とテーマ',
       scheme: '既定の配色',
       schemes: {
@@ -112,22 +113,22 @@ const jaJP: ConfigClientResource = {
       },
     },
     layout: {
-      openModeHint: 'アカウントメニューから個人設定を開く方法',
+      openModeHint: 'アカウントメニューから個人設定を開くときの表示方法',
       title: 'ナビゲーションとレイアウト',
       sidebar: 'サイドバーのスタイル',
       sidebars: {
-        sidebar: { title: '端に沿う' },
+        sidebar: { title: '画面の端に固定' },
         floating: { title: 'フローティング' },
-        inset: { title: 'インセット' },
+        inset: { title: 'コンテンツ領域を枠で囲む' },
       },
-      entry: 'システム設定の入口',
+      entry: 'システム設定の表示場所',
       entries: {
         sidebar: { title: 'サイドバーの左下' },
         header: { title: 'ヘッダーのアバターの横' },
         none: {
           title: '非表示',
           description:
-            '入口を非表示にする前に、システム設定のアドレスを控えてください。',
+            '非表示にする前に、システム設定の URL を控えておいてください。',
         },
       },
       openModes: { page: 'ページ', dialog: 'ダイアログ' },
@@ -139,7 +140,7 @@ const jaJP: ConfigClientResource = {
   },
   panel: { readOnly: '読み取り専用' },
   catalog: {
-    defaultLocale: { title: 'デフォルト言語' },
+    defaultLocale: { title: '既定の言語' },
     personalSettingsOpenMode: { title: '個人設定の開き方' },
     sidebarFooterTitle: { title: 'サイドバーフッターのタイトル' },
     sidebarFooterSubtitle: { title: 'サイドバーフッターのサブタイトル' },

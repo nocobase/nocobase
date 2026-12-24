@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authorization",
   "displayName": "Authorization App Plugin",
   "description": "Authorization integration and permission management UI for NocoBase applications.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",
@@ -13,11 +13,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Roles & permissions",
-      "zh-CN": "角色与权限"
+      "zh-CN": "角色与权限",
+      "zh-TW": "角色與權限",
+      "ja-JP": "ロールと権限",
+      "ko-KR": "역할 및 권한",
+      "ru-RU": "Роли и права",
+      "de-DE": "Rollen und Berechtigungen",
+      "es-ES": "Roles y permisos",
+      "fr-FR": "Rôles et autorisations",
+      "pt-BR": "Papéis e permissões",
+      "id-ID": "Peran & izin",
+      "vi-VN": "Vai trò và quyền"
     },
     "description": {
       "en-US": "Roles, permissions and access checks",
-      "zh-CN": "角色、权限和授权检查"
+      "zh-CN": "角色、权限和授权检查",
+      "zh-TW": "角色、權限和授權檢查",
+      "ja-JP": "ロール、権限、アクセスの確認",
+      "ko-KR": "역할, 권한, 접근 확인",
+      "ru-RU": "Роли, права и проверка доступа",
+      "de-DE": "Rollen, Berechtigungen und Zugriffsprüfungen",
+      "es-ES": "Roles, permisos y comprobaciones de acceso",
+      "fr-FR": "Rôles, autorisations et contrôles d’accès",
+      "pt-BR": "Papéis, permissões e verificações de acesso",
+      "id-ID": "Peran, izin, dan pemeriksaan akses",
+      "vi-VN": "Vai trò, quyền và kiểm tra truy cập"
     },
     "ejectable": {
       "client": {

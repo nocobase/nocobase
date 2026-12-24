@@ -191,8 +191,8 @@ function JobTitleEditor({
       <div className='space-y-4'>
         <div className='space-y-2'>
           <Label htmlFor='job-title-name'>
-            <Required />
             {t('jobTitle.name')}
+            <Required />
           </Label>
           <Input
             id='job-title-name'

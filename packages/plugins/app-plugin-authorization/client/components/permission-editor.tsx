@@ -81,6 +81,7 @@ import {
   configurationLocked,
   dependentsOf,
   effectiveScopeValue,
+  permissionChanges,
   blockedLeaderObject,
   followedObject,
   filterObjects,
@@ -98,10 +99,12 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
+  settingsPageMissing,
   settingsPageObject,
   slotOptions,
   viewActionOf,
   viewScopeLabel,
+  viewScopeReady,
   viewScopeValue,
   type PermissionAction,
   type PermissionChange,
@@ -401,7 +404,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
-    'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+    'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
   onlyEnabled: 'Only show enabled',
   sameAsView: (scope) => `Same as view (${scope})`,
   sameAsObjectView: (object, scope) => `Same as ${object} view (${scope})`,
@@ -451,7 +454,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   pageClosed: 'This role cannot open this page',
   notice: (notice) =>
     notice.kind === 'scope-reset'
-      ? `${list(notice.actions)} now ${notice.actions.length === 1 ? 'follows' : 'follow'} the view scope (${notice.view}) again.`
+      ? `${list(notice.actions)} ${notice.actions.length === 1 ? 'is' : 'are'} now limited to the view scope (${notice.view}) and will not widen when view does.`
       : notice.kind === 'auto-enabled'
         ? `Also turned on ${list(notice.actions)}, which this needs.`
         : notice.kind === 'missing-requirement'
@@ -605,41 +608,43 @@ function ScopeControl({
   if (slot.followsView && viewValue !== undefined) {
     const viewLabel =
       viewScopeLabel(object, grants, slot, objects) ?? viewValue;
-    const narrower = narrowerOptions(object, grants, slot, objects);
     const other = followedObject(object, slot, objects, grants);
     const same = other
       ? labels.sameAsObjectView(other.label, viewLabel)
       : labels.sameAsView(viewLabel);
+    // The scope View has now, as a value of its own that stays when View changes; then the narrower ones.
+    const offered = [
+      ...(viewScopeReady(object, grants, slot, objects)
+        ? [
+            {
+              value: viewValue,
+              label: viewLabel,
+              disabled: options.find((option) => option.value === viewValue)
+                ?.disabled,
+            },
+          ]
+        : []),
+      ...narrowerOptions(object, grants, slot, objects),
+    ];
     // Opening a role shows what it stores: a value wider than View, or one View does not list, stays visible as itself
     // until an administrator changes it or changes View.
     const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own)
-        ? {
-            value: own,
-            label: options.find((option) => option.value === own)?.label ?? own,
-          }
-        : undefined;
-    if (!narrower.length && !stored)
-      return (
-        <span className='flex min-h-7 items-center text-xs text-muted-foreground'>
-          {same}
-        </span>
-      );
-    const picked =
-      stored?.value ??
-      (narrower.some((option) => option.value === own) ? own : undefined);
+      own !== undefined && !offered.some((option) => option.value === own)
+        ? [
+            {
+              value: own,
+              label:
+                options.find((option) => option.value === own)?.label ??
+                (own === viewValue ? viewLabel : own),
+            },
+          ]
+        : [];
     return (
       <ScopeSelect
         label={accessibleName}
-        options={[
-          { value: FOLLOW, label: same },
-          ...narrower,
-          ...(stored ? [stored] : []),
-        ]}
-        value={picked ?? FOLLOW}
-        following={picked === undefined}
+        options={[{ value: FOLLOW, label: same }, ...offered, ...stored]}
+        value={own ?? FOLLOW}
+        following={own === undefined}
         disabled={disabled}
         onChange={(next) =>
           onScope(slot.id, next === FOLLOW ? undefined : next)
@@ -758,28 +763,18 @@ function slotSummary(
     };
   const viewValue = viewScopeValue(object, grants, slot, objects);
   if (slot.followsView && viewValue !== undefined) {
-    const narrower = narrowerOptions(object, grants, slot, objects);
-    const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own);
-    const picked =
-      stored || narrower.some((option) => option.value === own)
-        ? own
-        : undefined;
-    return picked === undefined
-      ? {
-          text: labels.sameAsViewShort,
-          following: true,
-          blocked: false,
-          choosable: narrower.length > 0 || configurable,
-        }
-      : {
-          text: labelOf(picked),
-          following: false,
-          blocked: false,
-          choosable: true,
-        };
+    // Following View reads apart from a scope of its own that happens to be the same.
+    return {
+      text:
+        own === undefined
+          ? labels.sameAsViewShort
+          : own === viewValue && !options.some((option) => option.value === own)
+            ? (viewScopeLabel(object, grants, slot, objects) ?? own)
+            : labelOf(own),
+      following: own === undefined,
+      blocked: false,
+      choosable: true,
+    };
   }
   if (!options.length) return undefined;
   const current = effectiveScopeValue(object, grants, action, slot, objects);
@@ -793,7 +788,7 @@ function slotSummary(
 
 /**
  * An enabled action's data scope as a small tag beside it. A tag with something to pick opens the scope's controls in
- * a popover; a dashed tag follows View. A follower with nothing narrower to pick shows no tag.
+ * a popover; a dashed tag follows View and a solid one is a scope of its own.
  */
 function ScopeTag({
   object,
@@ -819,8 +814,7 @@ function ScopeTag({
   const choosable = parts.some((part) => part.choosable);
   const following = parts.every((part) => part.following);
   const blocked = parts.some((part) => part.blocked);
-  // Nothing to say: a follower that can only be the same as View.
-  if (!parts.length || (following && !choosable)) return null;
+  if (!parts.length) return null;
   // Several scopes show the first one and how many more the popover holds; the accessible name lists them all.
   const text =
     parts.length > 1
@@ -1603,9 +1597,10 @@ export function PermissionEditor({
   }>({ value, expected: undefined });
   if (shown.value !== value) {
     setShown({ value, expected: undefined });
+    // A host that stores the draft and reads it back may return the same permissions in another form.
     if (
       !shown.expected ||
-      JSON.stringify(shown.expected) !== JSON.stringify(value)
+      permissionChanges(shown.expected, value, menus, objects, settings).length
     ) {
       setToast(undefined);
       setPending(undefined);
@@ -1765,7 +1760,10 @@ export function PermissionEditor({
     ];
     const changedOthers =
       extra.length > 0 ||
-      changeNotices.some((notice) => notice.kind === 'auto-enabled');
+      changeNotices.some(
+        (notice) =>
+          notice.kind === 'auto-enabled' || notice.kind === 'scope-reset',
+      );
     setShown({ value, expected: next });
     setToast(
       messages.length
@@ -1829,12 +1827,14 @@ export function PermissionEditor({
         true,
       );
       // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      // A page that already has something to show opens as it is, so no unrelated permission is added.
       const page = settings.find(
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
-      const linked = page?.defaults?.length
-        ? enableDefaults(allObjects, change.grants, page.defaults)
-        : undefined;
+      const linked =
+        page?.defaults && settingsPageMissing(page, change.grants).length
+          ? enableDefaults(allObjects, change.grants, page.defaults)
+          : undefined;
       if (linked?.added.length) {
         commitValue(
           { menus: value.menus, grants: linked.grants },
@@ -2437,7 +2437,7 @@ export function PermissionEditor({
     if (!entry) return undefined;
     if (value.grants[entry.id])
       // The page opens, but what it lists cannot be viewed: it opens empty.
-      return page.defaults?.some((id) => !value.grants[id])
+      return settingsPageMissing(page, value.grants).length
         ? 'missing'
         : undefined;
     const on = page.objects.filter((object) =>
@@ -2532,7 +2532,7 @@ export function PermissionEditor({
         ? { ...action, label: `${object.label} · ${action.label}` }
         : action,
     }));
-    const missing = (page.defaults ?? []).filter((id) => !value.grants[id]);
+    const missing = settingsPageMissing(page, value.grants);
     return (
       <section
         key={page.id}

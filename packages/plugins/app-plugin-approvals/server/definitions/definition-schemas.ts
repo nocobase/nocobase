@@ -61,6 +61,11 @@ export function definitionSchemas(context: ApprovalCheckContext): {
       if (action.fields) fields.push(action.fields);
   }
   const options: FlowSchemaOptions = {
+    nodes: Object.fromEntries(
+      (context.extensions ?? []).flatMap(({ runtime }) =>
+        Array.from(runtime.nodeTypes, ([key, v]) => [key, v.schema]),
+      ),
+    ),
     policies: Object.fromEntries(policies),
     people: [...people],
     empty: [...empty],
@@ -83,7 +88,9 @@ export function definitionSchemas(context: ApprovalCheckContext): {
       ]),
     ),
   };
-  const key = JSON.stringify(options);
+  const lists =
+    context.extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [];
+  const key = JSON.stringify([options, lists]);
   let result = cache.get(key);
   if (!result) {
     result = {
@@ -99,6 +106,18 @@ export function definitionSchemas(context: ApprovalCheckContext): {
             }
           : envSchema,
     };
+    if (lists.length) {
+      const env = structuredClone(result.env);
+      const start = (env.properties as Record<string, JsonSchema>).start;
+      const node = (env.$defs as Record<string, JsonSchema>).nodeEnv;
+      for (const { owner, name } of lists) {
+        const target = owner === 'start' ? start : node;
+        Object.assign(target.properties as object, {
+          [name]: { $ref: '#/$defs/users' },
+        });
+      }
+      result.env = env;
+    }
     markExtensionPoints(result.flow, result.env);
     if (cache.size >= 16) cache.clear();
     cache.set(key, result);

@@ -1,5 +1,7 @@
 // Community approval management in a running application: read-only flow listing/detail,
 // version listing, copy, activate, rollback, enable switch, initiators, and deliveries.
+import { cliToken, type CliManifest } from '@nocobase/app-server/router';
+import { BUSINESS_KEYS } from '../../shared/access.js';
 import { randomUUID } from 'node:crypto';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -12,7 +14,12 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
-import { approvalDefinitionsServiceToken } from '../../server/tokens.js';
+import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import { z } from 'zod';
+import {
+  approvalExtensionsToken,
+  approvalDefinitionsServiceToken,
+} from '../../server/tokens.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
 
@@ -191,6 +198,99 @@ test('approval key "documents" coexists with the list while fixed route segments
   expect(await list.json()).toMatchObject({ data: [], meta: { total: 0 } });
 });
 
+test('re-enabling a used flow skips built-in validation but checks for missing plugin steps', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const reviewer = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .repository('user')
+    .findOne({ filter: { username: DEFAULT_ADMIN_CREDENTIALS.username } });
+  const removeDepartment = app.container
+    .resolve(userScopeServiceToken)
+    .register({
+      key: 'department',
+      title: 'Department',
+      params: z.strictObject({ name: z.string() }),
+      resolve: async () => [String(reviewer!.id)],
+    });
+  const types = app.container.resolve(approvalExtensionsToken).nodeTypes;
+  types.set('external', {
+    type: 'external',
+    schema: { type: 'string' },
+    outcomes: ['ok'],
+    compile: (value) => value,
+    async enter() {
+      return { kind: 'wait' };
+    },
+  });
+  for (const key of ['builtin', 'extended']) {
+    const nodes = [
+      {
+        key: 'fin',
+        type: 'approve',
+        assignee:
+          key === 'builtin'
+            ? { type: 'department', params: { name: 'Finance' } }
+            : { type: 'applicant' },
+      },
+    ];
+    const pkg = buildPackage(key, key, {
+      'flow.json': json({
+        start: { allUsers: true },
+        nodes:
+          key === 'builtin'
+            ? nodes
+            : [{ key: 'verify', type: 'external', config: 'test' }, ...nodes],
+      }),
+    });
+    await app.container
+      .resolve(approvalDefinitionsServiceToken)
+      .importPackage(pkg, { activate: false });
+    const url = '/approvalFlows/' + key;
+    const version = await data(
+      await admin.fetch(
+        url + '/versions/1/enable',
+        request({ revision: 0, enableFlow: true }),
+      ),
+    );
+    await data(
+      await admin.fetch(
+        url + '/documents',
+        request({
+          versionId: version.id,
+          revision: 0,
+          values: { reason: 'Trip' },
+          submit: true,
+          requestId: randomUUID(),
+        }),
+      ),
+      201,
+    );
+    const settings = (enabled: boolean, revision: number) =>
+      admin.fetch(
+        url + '/settings',
+        request({ enabled, revision }, { method: 'PATCH' }),
+      );
+    const stopped = await data(await settings(false, 1));
+    if (key === 'builtin') {
+      removeDepartment();
+      expect(await data(await settings(true, stopped.revision))).toMatchObject({
+        enabled: true,
+      });
+    } else {
+      types.delete('external');
+      await failure(
+        await settings(true, stopped.revision),
+        400,
+        'DEFINITION_INVALID',
+      );
+    }
+  }
+});
+
 test('version.copy version.activate version.freeze settings: copy, activate, rollback, enable switch and permission checks', async ({
   app,
   testApp,
@@ -228,7 +328,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     data(await get(admin, `${url}/versions/${no}`));
   const activate = async (no: number, enableFlow?: boolean) =>
     publisher.session.fetch(
-      `${url}/versions/${no}/activate`,
+      `${url}/versions/${no}/enable`,
       request({
         revision: (await versionOf(no)).revision,
         enableFlow,
@@ -250,6 +350,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'NO_CURRENT_VERSION',
   );
   expect(await data(await get(admin, `${url}/overview`))).toMatchObject({
+    settingsRevision: 0,
     currentVersion: { no: 1, state: 'pendingActivation' },
     enabled: false,
   });
@@ -283,7 +384,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
   expect(
     (
       await configurer.session.fetch(
-        url + '/versions/1/activate',
+        url + '/versions/1/enable',
         request({ revision: 0 }),
       )
     ).status,
@@ -297,6 +398,22 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     revision: 0,
   });
   const original = await data(await activate(1));
+  const overview = await data(await get(admin, url + '/overview'));
+  expect(overview).toMatchObject({
+    settingsRevision: 1,
+    currentVersion: { revision: 0 },
+  });
+  await failure(
+    await admin.fetch(
+      url + '/settings',
+      request(
+        { enabled: false, revision: overview.currentVersion.revision },
+        { method: 'PATCH' },
+      ),
+    ),
+    409,
+    'SETTINGS_CHANGED',
+  );
   expect(
     (
       await configurer.session.fetch(
@@ -455,7 +572,11 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
         await admin.fetch(
           url + '/settings',
           request(
-            { enabled: false, revision: 1, currentVersionId: nextVersion.id },
+            {
+              enabled: false,
+              revision: overview.settingsRevision,
+              currentVersionId: nextVersion.id,
+            },
             { method: 'PATCH' },
           ),
         ),
@@ -470,6 +591,7 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
     'APPROVAL_DISABLED',
   );
   const stoppedOverview = {
+    settingsRevision: 2,
     enabled: false,
     currentVersion: { no: 2, current: true },
     otherVersions: [
@@ -554,7 +676,7 @@ test('an agent works with approvals by the actions it was given and its person h
       if (!userId) return undefined;
       const given = headers.get('x-test-agent-actions');
       return {
-        type: 'run',
+        type: headers.get('x-test-agent-type') ?? 'run',
         id: 'run-1',
         userId,
         scheme: 'runToken',
@@ -576,12 +698,14 @@ test('an agent works with approvals by the actions it was given and its person h
     path: string,
     method = 'GET',
     body?: unknown,
+    type = 'run',
   ) =>
     testApp.request(path, {
       ...request(body, { method }),
       headers: {
         ...request(body).headers,
         'x-test-agent-for': userId,
+        'x-test-agent-type': type,
         ...(given ? { 'x-test-agent-actions': given.join(',') } : {}),
       },
     });
@@ -638,18 +762,62 @@ test('an agent works with approvals by the actions it was given and its person h
         )
       ).status,
     ).toBe(204);
-    expect(
-      await data(
-        await agent(
-          publisher.id,
-          [view, manage],
-          '/approvalFlows/travel/versions/1/activate',
-          'POST',
-          { revision: 0 },
-        ),
-      ),
-    ).toMatchObject({ no: 1, current: true });
+    for (const [method, path] of [
+      ['POST', '/approvalFlows/travel/versions/1/enable'],
+      ['PATCH', '/approvalFlows/travel/settings'],
+    ] as const) {
+      for (const type of ['run', 'online-agent'])
+        await failure(
+          await agent(publisher.id, [view, manage], path, method, {}, type),
+          403,
+          'CREDENTIAL_NOT_ACCEPTED',
+        );
+      const removeCheck = app.container
+        .resolve(authenticationToken)
+        .addScopedCredentialCheck(() => true);
+      try {
+        await failure(
+          await publisher.session.fetch(path, request({}, { method })),
+          403,
+          'SCOPED_KEY_FORBIDDEN',
+        );
+      } finally {
+        removeCheck();
+      }
+    }
   } finally {
     release();
+  }
+});
+
+test('the remote manifest omits publishing commands even with every approval action', async ({
+  app,
+  testApp,
+}) => {
+  const cli = app.container.resolve(cliToken);
+  const releaseScheme = cli.addIdentityScheme('runToken', 'run');
+  const releaseCaller = cli.addCaller((c) => ({
+    kind: c.req.header('x-test-run') ? 'run' : 'person',
+    userId: '1',
+    displayName: 'Publisher',
+    actions: new Set(BUSINESS_KEYS.map(({ key }) => key)),
+  }));
+  try {
+    for (const run of [false, true]) {
+      const manifest = await data<CliManifest>(
+        await testApp.request('/cli/manifest', {
+          headers: run ? { 'x-test-run': '1' } : {},
+        }),
+      );
+      const ids = manifest.commands
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith('approvals:'));
+      expect(ids).toHaveLength(13);
+      expect(ids).not.toContain('approvals:versions:enable');
+      expect(ids).not.toContain('approvals:settings:update');
+    }
+  } finally {
+    releaseCaller();
+    releaseScheme();
   }
 });

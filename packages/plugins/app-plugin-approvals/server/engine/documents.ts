@@ -9,6 +9,7 @@ import {
   sameId,
   type EventAction,
   type EventRow,
+  type NodeRunRow,
   type RequestRow,
   type RunRow,
 } from './rows.js';
@@ -74,7 +75,11 @@ export class Documents {
       .repository<RequestRow>(COLLECTIONS.requests)
       .findOne({ filter: { runId: '0', requestId: input.requestId } });
     if (creation?.response.documentId === documentId) reused();
-    const model = await this.ctx.data.startable(before.approvalKey, actor.id);
+    const model = await this.ctx.data.startable(
+      before.approvalKey,
+      actor.id,
+      before.ext?.pluginStart,
+    );
     if (
       (input.versionId !== undefined && input.versionId !== model.versionId) ||
       (input.revision !== undefined && input.revision !== model.revision)
@@ -139,16 +144,23 @@ export class Documents {
    * `start` column before anything is written. A replay of the same `requestId` by the same person answers with the
    * document it created.
    */
-  public async start(input: {
-    readonly versionId?: string | undefined;
-    readonly revision?: number | undefined;
-    readonly key: string;
-    readonly actor: EngineActor;
-    readonly requestId: string;
-    readonly submit: boolean;
-    readonly values: RecordValues;
-    readonly refKey?: string | undefined;
-  }): Promise<EngineResult> {
+  public async start(
+    input: {
+      readonly versionId?: string | undefined;
+      readonly revision?: number | undefined;
+      readonly key: string;
+      readonly actor: EngineActor;
+      readonly requestId: string;
+      readonly submit: boolean;
+      readonly values: RecordValues;
+      readonly refKey?: string | undefined;
+      readonly onCreated?: (
+        db: DatabaseConnection,
+        documentId: string,
+      ) => Promise<void>;
+    },
+    pluginStart?: import('../node-types.js').PluginStart,
+  ): Promise<EngineResult> {
     const { actor } = input;
     const operation = `start:${input.key}:${actor.id}`;
     const outside = this.ctx.options.database.connection();
@@ -158,6 +170,7 @@ export class Documents {
       revision: input.revision,
       values: input.values,
       refKey: input.refKey,
+      ...(pluginStart ? { pluginStart } : {}),
     });
     const receipt = async (db: DatabaseConnection) => {
       const seen = await this.ctx.transitions.request(
@@ -178,7 +191,11 @@ export class Documents {
     };
     const seen = await receipt(outside);
     if (seen) return this.ctx.transitions.result(seen.documentId, true);
-    const model = await this.ctx.data.startable(input.key, actor.id);
+    const model = await this.ctx.data.startable(
+      input.key,
+      actor.id,
+      pluginStart,
+    );
     if (
       (input.versionId !== undefined && input.versionId !== model.versionId) ||
       (input.revision !== undefined && input.revision !== model.revision)
@@ -188,15 +205,18 @@ export class Documents {
         'The approval definition changed. Refresh the form.',
       );
 
-    if (!input.submit && !model.start.draft)
+    if (!input.submit && !model.start.draft && !pluginStart?.skipDraft)
       fail('ACTION_NOT_ALLOWED', 'This approval does not keep drafts.');
+    const initial = jsonObject(input.values);
     const values = await prepareRelationValues(
       outside,
       model,
       'start',
       actor,
-      jsonObject(input.values),
+      initial,
       {},
+      false,
+      pluginStart?.trustedValues,
     );
     const prepared = await this.ctx.transitions.prepare(model, actor, actor.id);
     const outcome = await this.ctx.transitions.confirmAfterRollback(
@@ -212,14 +232,19 @@ export class Documents {
             COLLECTIONS.documents,
           );
           const { record: created } = await documents.createOne({
-            values: newDocument({
-              approvalKey: input.key,
-              data: '{}',
-              title: input.key,
-              refKey: input.refKey ?? null,
-              applicantId: actor.id,
-              now,
-            }),
+            values: {
+              ...(pluginStart
+                ? { ext: { pluginStart }, pluginSource: pluginStart.source }
+                : {}),
+              ...newDocument({
+                approvalKey: input.key,
+                data: '{}',
+                title: input.key,
+                refKey: input.refKey ?? null,
+                applicantId: actor.id,
+                now,
+              }),
+            },
           });
           const id = String(created.id);
           // Reserve the unique key before any hook, task or write-back. A losing insert rolls back the new document.
@@ -238,6 +263,9 @@ export class Documents {
               prepared,
               document,
               values,
+              undefined,
+              false,
+              pluginStart?.trustedValues,
             );
             await this.ctx.transitions.firing(
               id,
@@ -264,6 +292,7 @@ export class Documents {
               values,
               false,
               document,
+              pluginStart?.trustedValues,
             );
             await this.ctx.data.updateTitle(
               db,
@@ -271,6 +300,7 @@ export class Documents {
               await this.ctx.data.documentRow(db, id),
             );
           }
+          if (pluginStart) await input.onCreated?.(db, id);
           return { documentId: id, replayed: false };
         }),
     );
@@ -325,13 +355,21 @@ export class Documents {
   }
 
   /** Deletes an applicant’s draft (api.md section 3). */
-  public async removeDraft(input: {
-    readonly documentId: string;
-    readonly actor: EngineActor;
-  }): Promise<undefined> {
+  public async removeDraft(
+    input: {
+      readonly documentId: string;
+      readonly actor: EngineActor;
+    },
+    source?: string,
+    onDelete?: (db: DatabaseConnection) => Promise<void>,
+  ): Promise<undefined> {
     const outside = this.ctx.options.database.connection();
     const before = await this.ctx.data.documentRow(outside, input.documentId);
-    if (before.applicantId !== input.actor.id)
+    if (
+      source !== undefined
+        ? before.ext?.pluginStart?.source !== source
+        : before.applicantId !== input.actor.id
+    )
       fail('NOT_PARTICIPANT', 'Only the applicant can change this document.');
     if (before.status !== 'draft')
       fail('INVALID_DOCUMENT_STATE', 'Only a draft can be deleted.', {
@@ -344,6 +382,12 @@ export class Documents {
         .deleteMany({ filter: { id: before.id, status: 'draft' } });
       if (deletedCount === 0)
         fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+      if (onDelete) await onDelete(db);
+      this.ctx.transitions.documentChanged(tx, {
+        documentId: input.documentId,
+        status: 'deleted',
+        actorId: input.actor.id,
+      });
       const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
       const filter = { documentId: before.id };
       const files = await attachments.findMany({ filter });
@@ -505,7 +549,10 @@ export class Documents {
     return result(outcome);
   }
 
-  /** `running` → `withdrawn`, as `settings.withdraw` allows (section 2.2). */
+  /**
+   * `running` → `returned`, as `settings.withdraw` allows (section 2.2): the round ends and the applicant changes the
+   * document and resubmits it, or cancels it. The document has not ended, so no end hook runs.
+   */
   public async withdraw(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -543,10 +590,38 @@ export class Documents {
     const rule = model.settings.withdraw;
     if (rule === 'never') return 'never';
     if (rule === 'beforeEnd') return undefined;
+    return (await this.processedRuns(db, [run.id], model))
+      ? 'beforeFirstAction'
+      : undefined;
+  }
+
+  public async hasProcessed(
+    db: DatabaseConnection,
+    documentId: string,
+  ): Promise<boolean> {
+    const runs = await db.repository<RunRow>(COLLECTIONS.runs).findMany({
+      filter: { documentId },
+      select: (s) => s.fields('id', 'status'),
+    });
+    return (
+      runs.some((run) => run.status === 'approved') ||
+      (runs.length > 0 &&
+        this.processedRuns(
+          db,
+          runs.map((run) => run.id),
+        ))
+    );
+  }
+
+  private async processedRuns(
+    db: DatabaseConnection,
+    runIds: (string | number)[],
+    model?: FlowModel,
+  ): Promise<boolean> {
     const acted = await db.repository<EventRow>(COLLECTIONS.events).exists({
       filter: (f) =>
         f.and([
-          f.number('runId').eq(run.id),
+          f.number('runId').in(runIds),
           f.or(
             [
               ...PROCESSING_ACTIONS,
@@ -555,10 +630,33 @@ export class Documents {
           ),
         ]),
     });
-    return acted ? 'beforeFirstAction' : undefined;
+    if (acted) return true;
+    const types = this.ctx.options.extensions?.nodeTypes;
+    if (
+      !this.ctx.options.simulateNodes &&
+      types &&
+      (model
+        ? [...model.places.values()].some(
+            ({ node }) =>
+              node.type === 'plugin' &&
+              types.get(node.pluginType)?.hasProcessed,
+          )
+        : [...types.values()].some((type) => type.hasProcessed))
+    ) {
+      const rows = await db
+        .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+        .findMany({ filter: (f) => f.number('runId').in(runIds) });
+      for (const row of rows)
+        if (
+          !row.ext?.missingAtEntry &&
+          (await types.get(row.nodeType)?.hasProcessed?.(db, row))
+        )
+          return true;
+    }
+    return false;
   }
 
-  /** `returned` → `withdrawn`: the applicant gives up a returned document. */
+  /** `returned` → `withdrawn`: the applicant gives up a document they withdrew or got back; it ends for good. */
   public async cancel(input: {
     readonly documentId: string;
     readonly actor: EngineActor;
@@ -578,8 +676,12 @@ export class Documents {
           );
         this.ctx.transitions.requireApplicant(op);
         await this.ctx.store.event(op, 'cancel', {});
-        await this.ctx.store.setRun(op, { status: 'withdrawn' });
+        await this.ctx.store.setRun(op, {
+          status: 'withdrawn',
+          endedAt: op.now,
+        });
       },
+      { status: 'withdrawn', reason: null },
     );
   }
 
@@ -587,12 +689,15 @@ export class Documents {
    * `running` or `returned` → `terminated`: an administrator ends the document with a reason, and the applicant is
    * notified. The route checks `approvalFlows.documents/manage` and says so with `actor.admin`.
    */
-  public async terminate(input: {
-    readonly documentId: string;
-    readonly actor: EngineActor;
-    readonly requestId: string;
-    readonly reason: string;
-  }): Promise<EngineResult> {
+  public async terminate(
+    input: {
+      readonly documentId: string;
+      readonly actor: EngineActor;
+      readonly requestId: string;
+      readonly reason: string;
+    },
+    source?: string,
+  ): Promise<EngineResult> {
     return this.ctx.transitions.documentTransition(
       input,
       'terminate',
@@ -614,9 +719,15 @@ export class Documents {
           comment: input.reason,
           actorId: op.actor.id,
         };
-        await this.ctx.store.event(op, 'terminate', { reason: input.reason });
+        await this.ctx.store.event(op, 'terminate', {
+          reason: input.reason,
+          ...(source ? { source } : {}),
+        });
         if (op.run.status === 'returned')
-          await this.ctx.store.setRun(op, { status: 'terminated' });
+          await this.ctx.store.setRun(op, {
+            status: 'terminated',
+            endedAt: op.now,
+          });
       },
       {
         status: 'terminated',

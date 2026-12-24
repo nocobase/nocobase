@@ -1,3 +1,4 @@
+import { settleShutdown } from './shutdown.js';
 import {
   resolveMailSenderFactory,
   type MailSender,
@@ -90,33 +91,6 @@ const trustedSessionPlugin = {
     ),
   },
 } satisfies BetterAuthPlugin;
-
-function settleShutdown(
-  operations: readonly (() => void | Promise<void>)[],
-  message: string,
-): Promise<void> {
-  const started = operations.map((operation) => {
-    try {
-      return Promise.resolve(operation());
-    } catch (error) {
-      return Promise.reject(asError(error));
-    }
-  });
-  return Promise.allSettled(started).then((results) => {
-    const failures: unknown[] = [];
-    for (const result of results)
-      if (result.status === 'rejected') failures.push(result.reason);
-    if (failures.length) throw new AggregateError(failures, message);
-  });
-}
-
-function asError(value: unknown): Error {
-  return value instanceof Error
-    ? value
-    : new Error('Authentication shutdown operation failed.', {
-        cause: value,
-      });
-}
 
 export interface AuthOptions extends Omit<BetterAuthOptions, 'database'> {
   connection: DatabaseConnection;
@@ -244,6 +218,8 @@ export interface AuthMiddlewareOptions {
 export interface AuthRequestOptions {
   /** The transport's real connection peer, never a client-supplied header. */
   readonly clientAddress?: string;
+  /** The language of the request, for the emails it causes. */
+  readonly locale?: string;
   /** Observe the identity established by the native HTTP endpoint. */
   readonly onIdentity?: (identity: AuthHttpIdentity) => void;
 }
@@ -431,9 +407,11 @@ export class Auth {
       resetServices,
       email,
     );
+    const { resetPolicy } = this;
     this.verificationMail = EmailVerificationMail.for(
       config,
       resetServices.sender,
+      () => resetPolicy.requestLocale(),
       resetServices.report,
     );
     this.auth = this.createBetterAuth(config, connection);
@@ -783,7 +761,7 @@ export class Auth {
     if (options.onIdentity)
       this.httpObservers.set(anchored, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.handler(anchored),
       );
     } finally {
@@ -827,7 +805,7 @@ export class Auth {
   ): Promise<Response> {
     if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.api.signInUser({
           body: { userId },
           headers: request.headers,
@@ -1175,22 +1153,31 @@ export class Auth {
     return false;
   }
 
+  private async prepareSession(
+    context: Context<AuthEnv>,
+    options: AuthMiddlewareOptions,
+  ): Promise<{ auth: AuthSession } | { response: Response } | { skip: true }> {
+    const originFailure = await this.checkCookieWriteOrigin(context);
+    if (originFailure) return { response: originFailure };
+    if (options.skip?.(context)) return { skip: true };
+    try {
+      return { auth: await this.getSession(context.req.raw.headers) };
+    } catch (error) {
+      if (error instanceof APIError)
+        return { response: rejectedCredential(context, error) };
+      throw error;
+    }
+  }
+
   optional(options: AuthMiddlewareOptions = {}): MiddlewareHandler<AuthEnv> {
     return async (context, next) => {
-      const originFailure = await this.checkCookieWriteOrigin(context);
-      if (originFailure) return originFailure;
-      if (options.skip?.(context)) {
+      const session = await this.prepareSession(context, options);
+      if ('response' in session) return session.response;
+      if ('skip' in session) {
         await next();
         return;
       }
-      let auth: AuthSession;
-      try {
-        auth = await this.getSession(context.req.raw.headers);
-      } catch (error) {
-        if (error instanceof APIError)
-          return rejectedCredential(context, error);
-        throw error;
-      }
+      const { auth } = session;
       context.set('auth', auth);
       const admission = auth?.credential
         ? await this.credentialRouteDecision(context, auth.credential)
@@ -1208,21 +1195,13 @@ export class Auth {
     options: RequiredAuthMiddlewareOptions = {},
   ): MiddlewareHandler<AuthEnv> {
     return async (context, next) => {
-      const originFailure = await this.checkCookieWriteOrigin(context);
-      if (originFailure) return originFailure;
-      if (options.skip?.(context)) {
+      const session = await this.prepareSession(context, options);
+      if ('response' in session) return session.response;
+      if ('skip' in session) {
         await next();
         return;
       }
-      let auth: AuthSession;
-      try {
-        auth = await this.getSession(context.req.raw.headers);
-        // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
-      } catch (error) {
-        if (error instanceof APIError)
-          return rejectedCredential(context, error);
-        throw error;
-      }
+      const { auth } = session;
       if (!auth) {
         return apiErrorHandler(
           new ApiError({

@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../components/ui/alert-dialog.js';
+import { AgTag } from '../../../components/ag-tag.js';
 import { Badge } from '../../../components/ui/badge.js';
 import { Button } from '../../../components/ui/button.js';
 import { Spinner } from '../../../components/ui/spinner.js';
@@ -45,6 +46,7 @@ import { useNotify } from '../../../hooks/use-notify.js';
 import { saveBlob } from '../../../lib/download.js';
 import { ImportSkillButton } from '../import-button.js';
 import { SkillEditor, SkillFiles } from './skill-editor.js';
+import { ShippedUpdate } from './shipped-update.js';
 import { SkillVersions } from './skill-versions.js';
 
 /** Render the skillsDetail workflow, including its data and mutations. */
@@ -145,6 +147,9 @@ function SkillBody({
             <Badge variant='secondary' className='font-mono'>
               v{skill.version}
             </Badge>
+            {skill.shipped ? (
+              <AgTag tone='blue'>{t('skills.shipped.tag')}</AgTag>
+            ) : null}
           </span>
         }
         description={skill.description}
@@ -188,6 +193,7 @@ function SkillBody({
         }
       />
       <SkillFacts skill={skill} canEdit={canEdit} />
+      {canEdit && !editing ? <ShippedUpdate skill={skill} /> : null}
       {editing ? (
         <SkillEditor
           skill={skill}
@@ -221,6 +227,9 @@ function SkillBody({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t('skills.deleteDescription')}
+              {skill.shipped
+                ? ` ${t('skills.shipped.deleteHint', { app: skill.shipped.app.name })}`
+                : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -254,13 +263,24 @@ function SkillFacts({
   const extra = useContext(SkillSettingsContext);
   // The context is the application's for the page's whole life, so the hook is called on every render or on none.
   const note = extra?.useReadOnlyNote?.(skill);
-  if (!skill.compatibility && canEdit) return null;
+  const { shipped } = skill;
+  if (!skill.compatibility && canEdit && !shipped) return null;
   return (
     <div className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
       {skill.compatibility ? (
         <Badge variant='outline' className='max-w-full truncate'>
           {t('skills.compatibility', { value: skill.compatibility })}
         </Badge>
+      ) : null}
+      {shipped ? (
+        <span>
+          {shipped.modified
+            ? t('skills.shipped.changed', { app: shipped.app.name })
+            : t('skills.shipped.follows', {
+                app: shipped.app.name,
+                version: shipped.version ?? '',
+              })}
+        </span>
       ) : null}
       {canEdit ? null : <span>{note ?? t('skills.readOnly')}</span>}
     </div>

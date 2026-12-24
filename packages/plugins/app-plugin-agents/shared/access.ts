@@ -6,6 +6,7 @@ export const SETTINGS_PAGES = {
   'agents.skills': 'settings.skills',
   'agents.prices': 'settings.usage',
   'agents.mcp': 'settings.mcp',
+  'agents.cliAccess': 'settings.cli',
 } as const;
 
 /** The namespace of every title below, in the plugin's locales. */
@@ -29,7 +30,11 @@ export const SETTINGS_ACTIONS = {
   'agents.skills': ['read', 'manage'],
   'agents.prices': ['read', 'manage'],
   'agents.mcp': ['read', 'manage'],
+  'agents.cliAccess': ['read', 'manage'],
 } as const;
+
+/** The action that lets a caller use the application CLI. */
+export const CLI_USE_ACTION = 'agents.cli/use';
 
 /** The action that lets a caller use the MCP Server (`/api/mcp`). */
 export const MCP_USE_ACTION = 'agents.mcpClient/use';
@@ -188,6 +193,7 @@ export const ACTION_RISKS: Readonly<
   'agents.prices/manage': 'sensitive',
   'agents.services/manage': 'high',
   'agents.mcp/manage': 'high',
+  'agents.cliAccess/manage': 'high',
   'agents.cli/use': 'sensitive',
 };
 

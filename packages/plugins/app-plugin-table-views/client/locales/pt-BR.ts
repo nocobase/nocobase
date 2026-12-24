@@ -58,7 +58,7 @@ const ptBR: TableViewsResource = {
       tabs: {
         columns: 'Colunas',
         sort: 'Ordenação',
-        filters: 'Filtro padrão',
+        filters: 'Filtro',
         display: 'Exibição',
       },
       show: 'Mostrar {{name}}',
@@ -97,6 +97,7 @@ const ptBR: TableViewsResource = {
       },
       pageSize: 'Linhas por página',
       reset: 'Restaurar padrões',
+      close: 'Fechar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Definir como padrão para todos',
       publishTitle: 'Definir estas configurações como padrão para todos?',

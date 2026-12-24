@@ -14,6 +14,12 @@ interface UserRow {
   readonly username?: string | null;
 }
 
+/** The name a person is shown by. The built-in users collection has no `nickname`; an extended one may. */
+export function displayName(user: Readonly<Record<string, unknown>>): string {
+  const row = user as unknown as UserRow;
+  return row.nickname || row.name || row.username || String(row.id);
+}
+
 /** Display names by id; a person no longer in the users collection keeps their id as the name. */
 export async function userRefs(
   db: DatabaseConnection,
@@ -34,10 +40,7 @@ export async function userRefs(
     });
     for (const row of rows) {
       const id = String(row.id);
-      refs.set(id, {
-        id,
-        nickname: row.nickname || row.name || row.username || id,
-      });
+      refs.set(id, { id, nickname: displayName({ ...row }) });
     }
   }
   for (const id of wanted)

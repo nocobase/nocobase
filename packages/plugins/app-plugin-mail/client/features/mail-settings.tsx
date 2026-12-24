@@ -383,7 +383,8 @@ export function MailSettingsView<TExtra extends string>({
           callbackUrl={overview.data.runtime.oauthCallbackUrl.value}
           names={configuredProviders
             .filter((item) => item.name !== editingName)
-            .map(mailProviderName)}
+            .map((item) => mailProviderName(item, t))}
+          keys={configuredProviders.map(({ name }) => name)}
           onClose={() => setEditing(undefined)}
           onConflict={overview.reload}
           onSaved={() => {

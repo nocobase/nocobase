@@ -47,6 +47,7 @@ import {
 } from '@nocobase/app-plugin-notification/server';
 
 import {
+  approvalEngineToken,
   approvalExtensionsToken,
   approvalDefinitionsServiceToken,
   approvalViewsToken,
@@ -216,6 +217,114 @@ async function setUp(
     stamp: { versionId, revision },
   };
 }
+
+test('approval center query counts stay constant as flows and drafts grow', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, outsider, files } = await setUp(app, testApp);
+  const db = connection(app);
+  const knex =
+    await db.client<ReturnType<DatabaseDriverRuntimeContext['getClient']>>();
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  const startable = '/approvalFlows?startable=true';
+  const paths = [
+    '/approvalFlows/tasks/groups',
+    startable,
+    '/approvalFlows/documents?mine=true',
+  ];
+  async function measure(size: number) {
+    const counts: number[] = [];
+    for (const path of paths) {
+      // Exclude one-time schema discovery on the first request.
+      await data(await get(staff.session, path));
+      let queries = 0;
+      const count = () => {
+        queries++;
+      };
+      knex.on('query', count);
+      try {
+        const result = await data(await get(staff.session, path));
+        expect(result.mine ?? result).toHaveLength(size);
+        expect(queries).toBeGreaterThan(0);
+        counts.push(queries);
+      } finally {
+        knex.off('query', count);
+      }
+    }
+    return counts;
+  }
+  let baseline: number[] = [];
+  for (let index = 1; index <= 10; index++) {
+    const key = index === 1 ? 'leave' : 'leave' + index;
+    if (index > 1) {
+      await definitions.importPackage({ key, files }, { activate: true });
+      await db
+        .repository(COLLECTIONS.settings)
+        .updateMany({ filter: { key }, values: { enabled: true } });
+    }
+    const { versionId, revision } = await data(
+      await get(staff.session, '/approvalFlows/' + key + '/startForm'),
+    );
+    await data(
+      await staff.session.fetch(
+        '/approvalFlows/' + key + '/documents',
+        request({
+          versionId,
+          revision,
+          values: { reason: 'Trip' },
+          submit: false,
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+    if (index === 3) baseline = await measure(index);
+  }
+  expect(await measure(10)).toEqual(baseline);
+  expect(await data(await get(outsider.session, startable))).toEqual([]);
+  const roles = app.container.resolve(authorizationToken).permissionSets;
+  const assignment = randomUUID();
+  await roles.assign({
+    id: assignment,
+    subject: { type: 'user', id: outsider.id },
+    permissionSet: 'staff',
+  });
+  expect(await data(await get(outsider.session, startable))).toHaveLength(10);
+  await db
+    .repository(COLLECTIONS.settings)
+    .updateMany({ filter: { key: 'leave' }, values: { enabled: false } });
+  expect(await data(await get(outsider.session, startable))).toHaveLength(9);
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups'))).mine,
+  ).toContainEqual(
+    expect.objectContaining({ approvalKey: 'leave', name: 'Leave' }),
+  );
+  await roles.revoke(assignment);
+  expect(await data(await get(outsider.session, startable))).toEqual([]);
+
+  const next = new Map(files);
+  next.set(
+    'approval.json',
+    JSON.stringify({ name: 'Annual leave', title: '{{reason}}' }),
+  );
+  next.set(
+    'flow.json',
+    JSON.stringify({ ...leaveFlow, start: { draft: true, allUsers: true } }),
+  );
+  await definitions.importPackage(
+    { key: 'leave2', files: next },
+    { activate: true },
+  );
+  expect(await data(await get(outsider.session, startable))).toEqual([
+    expect.objectContaining({ key: 'leave2', name: 'Annual leave' }),
+  ]);
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups'))).mine,
+  ).toContainEqual(
+    expect.objectContaining({ approvalKey: 'leave2', name: 'Annual leave' }),
+  );
+});
 
 test('writes required start defaults without giving the applicant permission to set them', async ({
   app,
@@ -552,6 +661,100 @@ test('shows an option labelled in Chinese only in the title of one untranslated 
   expect((await inbox(app, lead.id, 1))[0]?.title).toContain(title);
 });
 
+test("fills {{applicant.nickname}} in a title with the applicant's shown name", async ({
+  app,
+  testApp,
+}) => {
+  // The users collection stores `name`, not `nickname`: a submitted title read ": Holiday" when it was taken literally.
+  const template = '{{applicant.nickname}}: {{reason}}';
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': {
+      name: 'Leave',
+      title: template,
+      localizedTitles: { 'zh-CN': `请假 ${template}` },
+    },
+  });
+  await connection(app)
+    .repository('user')
+    .updateMany({ filter: { id: staff.id }, values: { name: 'Mia Member' } });
+  const refKey = 'leave:42';
+  const create = (submit: boolean) =>
+    staff.session
+      .fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          requestId: requestId(),
+          submit,
+          refKey,
+          values: { reason: 'Holiday' },
+        }),
+      )
+      .then((response) => data<{ id: string }>(response, 201));
+  const documents = [await create(true), await create(false)];
+  for (const [locale, title] of [
+    ['en-US', 'Mia Member: Holiday'],
+    ['zh-CN', '请假 Mia Member: Holiday'],
+  ]) {
+    for (const { id } of documents)
+      expect(
+        await data(
+          await get(
+            staff.session,
+            `/approvalFlows/documents/${id}?locale=${locale}`,
+          ),
+        ),
+      ).toMatchObject({ title });
+    expect(
+      await data(
+        await get(
+          staff.session,
+          `/approvalFlows/documents?mine=true&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ title }, { title }]);
+    expect(
+      await data(
+        await get(
+          lead.session,
+          `/approvalFlows/tasks?box=pending&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ document: { title } }]);
+  }
+  // Drafts linked to a record are searched by the same title.
+  const linked = `/approvalFlows/documents?mine=true&refKey=${refKey}&q=`;
+  expect(
+    await data(await get(staff.session, `${linked}Mia%20Member`)),
+  ).toHaveLength(2);
+});
+
+test('titles an approval without a title template with its name and number only', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+  });
+  for (const submit of [true, false]) {
+    const { id } = await data<{ id: string }>(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          requestId: requestId(),
+          submit,
+          values: { reason: 'Holiday' },
+        }),
+      ),
+      201,
+    );
+    expect(
+      await data(await get(staff.session, `/approvalFlows/documents/${id}`)),
+    ).toMatchObject({ title: `Leave #${id}` });
+  }
+});
+
 test('ui.document.submit data.document: existing drafts can be saved and submitted after a field is removed', async ({
   app,
   testApp,
@@ -825,6 +1028,30 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
     { nodeKey: 'lead', assignees: [expect.objectContaining({ id: lead.id })] },
   ]);
 
+  // Only a server plugin may grant exemptions. Draft ids must fit the database column.
+  expect(
+    (
+      await get(
+        staff.session,
+        '/approvalFlows/leave/startForm?draftId=9223372036854775808',
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await outsider.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          ...stamp,
+          values: { reason: 'Trip', days: 2 },
+          submit: true,
+          requestId: requestId(),
+          skipEnabled: true,
+          skipInitiator: true,
+        }),
+      )
+    ).status,
+  ).toBe(400);
   // A required start field is missing.
   const missing = await staff.session.fetch(
     '/approvalFlows/leave/documents',
@@ -1088,7 +1315,7 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
   );
 });
 
-test('ui.document.withdraw ui.document.delete: the applicant withdraws a running document and deletes a draft', async ({
+test('ui.document.withdraw ui.document.delete: the applicant withdraws a running document to change, resubmit or cancel it, and deletes a draft', async ({
   app,
   testApp,
 }) => {
@@ -1121,10 +1348,33 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
         request({ requestId: requestId() }),
       ),
     ),
-  ).toMatchObject({ status: 'withdrawn' });
+  ).toMatchObject({ status: 'returned', revisionCause: 'withdraw' });
   // The step it waited at was not skipped: the run ended while it was in progress.
   const withdrawn = await data(await staff.session.fetch(runningPath));
   expect(withdrawn.run.nodes[0]).toMatchObject({ status: 'stopped' });
+  expect(withdrawn.actions).toMatchObject({ resubmit: true, cancel: true });
+  // It waits for its applicant: counted and listed for them, and gone from the approver's tasks.
+  const counts = async (session: typeof staff.session) =>
+    data(await get(session, '/approvalFlows/tasks/counts'));
+  expect(await counts(lead.session)).toMatchObject({ pending: 0, toRevise: 0 });
+  expect(await counts(staff.session)).toMatchObject({
+    pending: 0,
+    toRevise: 1,
+  });
+  expect(
+    (await data(await get(staff.session, '/approvalFlows/tasks/groups')))
+      .pending,
+  ).toMatchObject([{ approvalKey: 'leave', count: 1 }]);
+  const toRevise = async () =>
+    data(
+      await get(
+        staff.session,
+        '/approvalFlows/documents?mine=true&status=returned',
+      ),
+    );
+  expect(await toRevise()).toMatchObject([
+    { id: running.id, status: 'returned', revisionCause: 'withdraw' },
+  ]);
   expect(
     (
       await staff.session.fetch(runningPath, {
@@ -1133,6 +1383,57 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
       })
     ).status,
   ).toBe(400);
+
+  const again = await data(
+    await staff.session.fetch(
+      `${runningPath}/resubmit`,
+      request({
+        requestId: requestId(),
+        runId: withdrawn.run.id,
+        revision: withdrawn.run.revision,
+        values: { reason: 'Later trip' },
+      }),
+    ),
+  );
+  expect(again).toMatchObject({
+    id: running.id,
+    status: 'running',
+    values: { reason: 'Later trip' },
+    run: { seq: 2 },
+  });
+  expect(again).not.toHaveProperty('revisionCause');
+  expect(await counts(lead.session)).toMatchObject({ pending: 1 });
+  expect(await counts(staff.session)).toMatchObject({ toRevise: 0 });
+
+  // Returned instead of withdrawn: the same list, told apart by the cause; canceling takes it off for good.
+  const [task] = (await data(await get(lead.session, runningPath))).myTasks;
+  await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${task.id}/return`,
+      request({
+        requestId: requestId(),
+        revision: again.run.revision,
+        target: 'applicant',
+        comment: 'Add the dates',
+      }),
+    ),
+  );
+  expect(await toRevise()).toMatchObject([
+    { id: running.id, revisionCause: 'return' },
+  ]);
+  expect(
+    await data(
+      await staff.session.fetch(
+        `${runningPath}/cancel`,
+        request({ requestId: requestId() }),
+      ),
+    ),
+  ).toMatchObject({
+    status: 'withdrawn',
+    actions: { resubmit: false, cancel: false, edit: false },
+  });
+  expect(await toRevise()).toEqual([]);
+  expect(await counts(staff.session)).toMatchObject({ toRevise: 0 });
 
   const draft = await data(await start(false), 201);
   const draftPath = `/approvalFlows/documents/${draft.id}`;
@@ -1262,6 +1563,12 @@ test('documents.manage: an approval manager terminates and takes administrator a
           'approvalFlows.documents/manage',
         ])
       : undefined;
+  const given: Record<string, readonly string[]> = {
+    'run-1': ['approvalFlows.documents/view', 'approvalFlows.documents/manage'],
+    'run-view': ['approvalFlows.documents/view'],
+    'run-manage': ['approvalFlows.documents/manage'],
+    extension: [],
+  };
   const release = app.container
     .resolve(authenticationToken)
     .addCredentialResolver(async (headers) =>
@@ -1271,15 +1578,7 @@ test('documents.manage: an approval manager terminates and takes administrator a
             id: headers.get('x-test-agent')!,
             userId: manager.id,
             scheme: 'runToken',
-            actions: async () =>
-              new Set(
-                headers.get('x-test-agent') === 'extension'
-                  ? []
-                  : [
-                      'approvalFlows.documents/view',
-                      'approvalFlows.documents/manage',
-                    ],
-              ),
+            actions: async () => new Set(given[headers.get('x-test-agent')!]),
           }
         : undefined,
     );
@@ -1296,6 +1595,16 @@ test('documents.manage: an approval manager terminates and takes administrator a
         }),
       );
     }
+    // Managing approvals is enough to look people up, together with the view it requires; viewing alone is not.
+    const people = (agent: string) =>
+      testApp.request('/approvalFlows/people?q=stafftest', {
+        headers: { 'x-test-agent': agent },
+      });
+    expect(await data(await people('run-1'))).toEqual([
+      expect.objectContaining({ id: staff.id, username: 'stafftest' }),
+    ]);
+    for (const agent of ['run-view', 'run-manage'])
+      expect((await people(agent)).status).toBe(403);
   } finally {
     release();
   }
@@ -1338,6 +1647,15 @@ test('ui.todo.list: list summaries keep only what the list may see, with titles;
     ),
     201,
   );
+  const directory = app.container.resolve(approvalViewsToken);
+  expect(await directory.people(undefined, 1, { allowedIds: [] })).toEqual([]);
+  expect(
+    await directory.people(undefined, 1, {
+      allowedIds: [staff.id, lead.id, outsider.id],
+      excludeIds: [staff.id],
+      excludeId: lead.id,
+    }),
+  ).toMatchObject([{ id: outsider.id }]);
   // The summary is projected from stored data: store a field the approvers' columns do not show.
   await connection(app)
     .repository(COLLECTIONS.documents)
@@ -1353,11 +1671,16 @@ test('ui.todo.list: list summaries keep only what the list may see, with titles;
       document: {
         summary: Record<string, unknown>;
         summaryTitles: Record<string, string>;
+        summaryDisplay: Record<string, { interface: string; widget: string }>;
       };
     }[]
   >(await get(lead.session, '/approvalFlows/tasks?box=pending'));
   expect(item?.document.summary).toEqual({ days: 2 });
   expect(Object.keys(item?.document.summaryTitles ?? {})).toEqual(['days']);
+  // The list formats each summary value by its field, as the document page does.
+  expect(item?.document.summaryDisplay).toEqual({
+    days: expect.objectContaining({ interface: 'integer', widget: 'number' }),
+  });
   const [mine] = await data<{ summary: Record<string, unknown> }[]>(
     await get(staff.session, '/approvalFlows/documents?mine=true'),
   );
@@ -1507,6 +1830,18 @@ test('every approval center route is declared in the API document', async ({
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
   const document = await app.container.resolve(apiDocsToken).getDocument();
   expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+  expect(document.components?.schemas?.ApprovalFlowsVersion).toMatchObject({
+    properties: {
+      inFlight: {
+        description: 'Running and returned documents locked to this version.',
+      },
+    },
+  });
+  expect(
+    document.components?.schemas?.ApprovalFlowsVersionDetail,
+  ).toMatchObject({
+    properties: { inFlight: { type: 'integer' }, files: { type: 'object' } },
+  });
   const paths = Object.entries(document.paths ?? {}).filter(([path]) =>
     path.startsWith('/api/approvalFlows'),
   );
@@ -1552,36 +1887,68 @@ test('every approval center route is declared in the API document', async ({
     });
     expect(JSON.stringify(operation?.security)).not.toContain('runToken');
   }
+  expect(
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/enable']
+      ?.post,
+  ).toMatchObject({ operationId: 'approvalFlowsEnableVersion' });
+  for (const name of [
+    'ListRoles',
+    'ListNoticeTemplates',
+    'ListFunctions',
+    'ListFields',
+    'GetSettings',
+    'ListInitiators',
+  ]) {
+    const operation = paths
+      .flatMap(([, item]) => Object.values(item ?? {}))
+      .find((op) => op?.operationId === 'approvalFlows' + name);
+    expect(operation).toMatchObject({
+      'x-cli': { hidden: true, action: 'approvalFlows.flows/view' },
+    });
+  }
   const commands = deriveAllCliCommands(document).filter((command) =>
     command.path.includes('/approvalFlows'),
   );
+  expect(commands).toHaveLength(13);
+  expect(
+    commands
+      .filter(({ confirm }) => confirm)
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual([
+    'approvals:delete',
+    'approvals:documents:terminate',
+    'approvals:versions:delete',
+  ]);
+  expect(
+    commands.find(({ id }) => id === 'approvals:versions:env:set'),
+  ).toMatchObject({ body: { file: 'file' } });
   expect(
     Object.fromEntries(commands.map((command) => [command.id, command.action])),
   ).toMatchInlineSnapshot(`
     {
-      "approval-flows:delete": "approvalFlows.flows/delete",
-      "approval-flows:deliveries:list": "approvalFlows.flows/view",
-      "approval-flows:documents:events:list": "approvalFlows.documents/view",
-      "approval-flows:documents:get": "approvalFlows.documents/view",
-      "approval-flows:documents:list": "approvalFlows.documents/view",
-      "approval-flows:documents:terminate": "approvalFlows.documents/manage",
-      "approval-flows:fields:list": "approvalFlows.flows/view",
-      "approval-flows:functions:list": "approvalFlows.flows/view",
-      "approval-flows:initiators:list": "approvalFlows.flows/view",
-      "approval-flows:list": "approvalFlows.flows/view",
-      "approval-flows:notice-templates:list": "approvalFlows.flows/view",
-      "approval-flows:overview:list": "approvalFlows.flows/view",
-      "approval-flows:people:list": "approvalFlows.flows/configure",
-      "approval-flows:roles:list": "approvalFlows.flows/view",
-      "approval-flows:settings:list": "approvalFlows.flows/view",
-      "approval-flows:settings:update": "approvalFlows.flows/manage",
-      "approval-flows:versions:activate": "approvalFlows.flows/manage",
-      "approval-flows:versions:delete": "approvalFlows.flows/delete",
-      "approval-flows:versions:env:update": "approvalFlows.flows/configure",
-      "approval-flows:versions:get": "approvalFlows.flows/view",
-      "approval-flows:versions:list": "approvalFlows.flows/view",
+      "approvals:delete": "approvalFlows.flows/delete",
+      "approvals:deliveries:list": "approvalFlows.flows/view",
+      "approvals:documents:events:list": "approvalFlows.documents/view",
+      "approvals:documents:get": "approvalFlows.documents/view",
+      "approvals:documents:list": "approvalFlows.documents/view",
+      "approvals:documents:terminate": "approvalFlows.documents/manage",
+      "approvals:get": "approvalFlows.flows/view",
+      "approvals:list": "approvalFlows.flows/view",
+      "approvals:people:list": undefined,
+      "approvals:versions:delete": "approvalFlows.flows/delete",
+      "approvals:versions:env:set": "approvalFlows.flows/configure",
+      "approvals:versions:get": "approvalFlows.flows/view",
+      "approvals:versions:list": "approvalFlows.flows/view",
     }
   `);
+  expect(
+    commands.find((command) => command.id === 'approvals:people:list')
+      ?.requiresAny,
+  ).toEqual([
+    'approvalFlows.flows/configure',
+    'approvalFlows.documents/manage',
+  ]);
   // Without the commercial extension the document names none of its permissions.
   expect(JSON.stringify(document)).not.toMatch(
     /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,
@@ -3453,4 +3820,34 @@ test('rebuilds nested to-one snapshots before choosing a branch', async ({
   );
   const created = await data(response, 201);
   expect(created.status).toBe('running');
+});
+
+test('the users service resolves both single and combined assignments on the transaction connection', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead } = await setUp(app, testApp);
+  const engine = app.container.resolve(approvalEngineToken);
+  const model = await engine.startable('leave', staff.id);
+  const node = model.places.get('lead')!.node;
+  if (node.type !== 'approve') throw new Error('Expected approval');
+  await connection(app).transaction(async (tx) => {
+    await tx.repository('user').updateMany({
+      filter: { id: lead.id },
+      values: { disabledAt: new Date() },
+    });
+    expect(
+      await engine.kernel.resolveAssignees(tx, model, node, {}, staff.id),
+    ).toEqual([]);
+    const combined = {
+      ...node,
+      assignee: [
+        ...[node.assignee].flat(),
+        { type: 'users', params: { userIds: [staff.id] } },
+      ],
+    };
+    expect(
+      await engine.kernel.resolveAssignees(tx, model, combined, {}, staff.id),
+    ).toEqual([staff.id]);
+  });
 });

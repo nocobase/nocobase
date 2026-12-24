@@ -21,10 +21,12 @@ const pagesIdID: MailPagesResource = {
     section: 'Kotak surat',
     team: {
       title: 'Kotak surat tim',
-      description: 'Surat anggota yang telah disinkronkan, hanya baca.',
+      description:
+        'Surat anggota yang telah disinkronkan, kecuali draf yang belum dikirim.',
       actions: {
         view: 'Lihat',
-        process: 'Proses (tandai telah dibaca, beri bintang, arsipkan)',
+        process:
+          'Proses (tandai telah atau belum dibaca, beri bintang, arsipkan; pindahkan atau hapus melalui API)',
       },
     },
     settings: {
@@ -56,7 +58,7 @@ const pagesIdID: MailPagesResource = {
     accounts: {
       title: 'Pengaturan email',
       description:
-        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Kotak surat tim dapat membacanya tanpa mengubahnya.',
+        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Anggota yang dapat melihat Kotak surat tim dapat membaca surat Anda yang telah disinkronkan, kecuali draf yang belum dikirim. Anggota yang dapat memprosesnya juga dapat mengubah status baca dan bintang, mengarsipkan surat, serta memindahkan atau menghapusnya melalui API.',
       reauthorizationNotice:
         'Otorisasi {{addresses}} tidak lagi diterima: tidak ada sinkronisasi atau pengiriman sampai Anda menghubungkannya kembali dengan penyedia yang sama.',
       reauthorize: 'Hubungkan kembali',
@@ -115,7 +117,7 @@ const pagesIdID: MailPagesResource = {
       confirmArchive_one: 'Arsipkan {{count}} pesan?',
       confirmArchive_other: 'Arsipkan {{count}} pesan?',
       confirmDescription:
-        'Ini mengubah kotak surat anggota, dan penyedia email mereka pada sinkronisasi berikutnya.',
+        'Ini mengubah kotak surat anggota. Perubahan langsung dikirim ke penyedia email mereka.',
       confirmMarkRead_one: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       confirmMarkRead_other: 'Tandai {{count}} pesan sebagai sudah dibaca?',
       download: 'Unduh {{name}}',
@@ -193,6 +195,18 @@ const pagesIdID: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com dan Hotmail tidak lagi menerima kata sandi melalui IMAP/SMTP. Untuk menghubungkannya, pilih tipe Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} akun perlu diotorisasi ulang dan tidak akan menyinkronkan atau mengirim sampai anggotanya menghubungkan ulang',
@@ -470,6 +484,28 @@ const pagesIdID: MailPagesResource = {
         keepSecret: 'Tidak berubah',
         conflict:
           'Orang lain mengubah konfigurasi lebih dulu. Konfigurasi sudah dimuat ulang; simpan sekali lagi untuk menerapkan perubahan Anda.',
+        preset: 'Templat',
+        presetCustom: 'Kustom',
+        presetHints: {
+          'gmail-imap':
+            'Anggota mengaktifkan Verifikasi 2 Langkah dan terhubung dengan sandi aplikasi. Untuk tim atau Google Workspace, sebaiknya pilih tipe Gmail (OAuth).',
+          'yahoo-mail':
+            'Anggota terhubung dengan sandi aplikasi yang dibuat di pengaturan keamanan akun Yahoo.',
+          'icloud-mail':
+            'SMTP hanya berfungsi di port 587 dengan STARTTLS, yang sudah diisi. Anggota terhubung dengan kata sandi khusus app dari Apple.',
+          'zoho-mail':
+            'Ini adalah server untuk akun AS (.com). Untuk akun di Uni Eropa, India, atau Tiongkok, ubah akhiran host menjadi .eu, .in, atau .com.cn.',
+          fastmail:
+            'Anggota terhubung dengan sandi aplikasi pihak ketiga yang dibuat di pengaturan Fastmail.',
+          'tencent-exmail':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          'aliyun-qiye':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          'qq-mail':
+            'Anggota terlebih dahulu mengaktifkan IMAP/SMTP di webmail, lalu terhubung dengan kode otorisasi atau kata sandi khusus klien.',
+          custom:
+            'Masukkan alamat server, port, dan enkripsi dari layanan email Anda.',
+        },
         typeFixed: 'Jenis tidak dapat diubah setelah ditambahkan.',
         advanced: 'Lanjutan',
         port: 'Port',

@@ -1,3 +1,8 @@
+import type {
+  SubjectAdministration,
+  SubjectOption,
+  SubjectSelectionContext,
+} from './subjects.js';
 import { describeCollection } from './database/collections.js';
 import { every } from 'hono/combine';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -263,7 +268,10 @@ export async function validateWriteGrants(
     reason: 'INVALID_AUTHORIZATION_INPUT',
     domain: AUTHORIZATION_ERROR_DOMAIN,
     message: `A create or update grant names fields or relations a write cannot use: ${violations[0].description}`,
-    fieldViolations: violations,
+    fieldViolations: violations.map(({ field, description }) => ({
+      field,
+      description,
+    })),
   });
 }
 
@@ -450,26 +458,60 @@ export function inspectorQueries(host: AppAuthorization): {
   return { subjectsOf, resolved, contextFor };
 }
 
-/** A selected subject directory, or the API’s unknown-type error. */
-export function subjectDirectory(
-  host: Pick<AuthorizationExtensionHost, 'subjects'>,
-  type: string,
-): Extract<
-  NonNullable<
-    NonNullable<
-      ReturnType<AuthorizationExtensionHost['subjects']['get']>
-    >['administration']
-  >['selection'],
+type DirectoryHost = Pick<AuthorizationExtensionHost, 'subjects'>;
+type Directory = Extract<
+  SubjectAdministration['selection'],
   { type: 'collection' }
-> {
+>;
+interface SubjectQueries {
+  list(query: {
+    q?: string | undefined;
+    page: number;
+    pageSize: number;
+  }): Promise<{
+    data: readonly SubjectOption[];
+    meta: { page: number; pageSize: number; total: number };
+  }>;
+  resolve(ids: readonly string[]): Promise<{ data: readonly SubjectOption[] }>;
+}
+
+/** Bind the caller to the directory and translate between HTTP and selection options. */
+export function subjectDirectory(
+  host: DirectoryHost,
+  type: string,
+  context: SubjectSelectionContext,
+): SubjectQueries;
+/** A selected subject directory, or the API’s unknown-type error. */
+export function subjectDirectory(host: DirectoryHost, type: string): Directory;
+export function subjectDirectory(
+  host: DirectoryHost,
+  type: string,
+  context?: SubjectSelectionContext,
+): Directory | SubjectQueries {
   const selection = host.subjects.get(type)?.administration?.selection;
-  if (selection?.type === 'collection') return selection;
-  throw new ApiError({
-    status: 'NOT_FOUND',
-    reason: 'UNKNOWN_SUBJECT_TYPE',
-    domain: AUTHORIZATION_ERROR_DOMAIN,
-    message: `No subject directory is registered for subject type ${type}.`,
-  });
+  if (selection?.type !== 'collection')
+    throw new ApiError({
+      status: 'NOT_FOUND',
+      reason: 'UNKNOWN_SUBJECT_TYPE',
+      domain: AUTHORIZATION_ERROR_DOMAIN,
+      message: `No subject directory is registered for subject type ${type}.`,
+    });
+  if (!context) return selection;
+  return {
+    async list({ q, page, pageSize }) {
+      const result = await selection.list(
+        { ...(q === undefined ? {} : { search: q }), page, pageSize },
+        context,
+      );
+      return {
+        data: result.items,
+        meta: { page, pageSize, total: result.total },
+      };
+    },
+    async resolve(ids) {
+      return { data: await selection.resolve(ids, context) };
+    },
+  } satisfies SubjectQueries;
 }
 
 /** Lists the records shown by a rule editor's record picker. */

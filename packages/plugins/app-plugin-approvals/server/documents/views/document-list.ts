@@ -6,7 +6,7 @@ import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
 import { visibleReference, modelText } from '../../engine/engine.js';
 import { allColumns } from '../fields.js';
-import { userRefs, type ApprovalUserRef } from '../users.js';
+import { userRefs } from '../users.js';
 import type {
   ApprovalDocumentSummary,
   DocumentListQuery,
@@ -14,6 +14,8 @@ import type {
 } from '../../../shared/views.js';
 import {
   type Id,
+  containsPattern,
+  bigIntParam,
   type ListDraft,
   type ListRun,
   type Viewer,
@@ -61,7 +63,9 @@ export async function documents(
   const includeDrafts =
     query.mine &&
     query.versionNo === undefined &&
-    (statuses.length === 0 || statuses.includes('draft'));
+    (query.includePluginDrafts ||
+      statuses.length === 0 ||
+      statuses.includes('draft'));
   const runStatuses =
     statuses.length === 0
       ? undefined
@@ -94,70 +98,10 @@ export async function documents(
     }
   }
 
-  const drafts: { document: ListDraft; model: FlowModel }[] = [];
-  if (includeDrafts) {
-    const draftRows = await db
-      .repository<ListDraft>(COLLECTIONS.documents)
-      .findMany({
-        filter: (f) =>
-          f.and([
-            f.string('applicantId').eq(viewer.id),
-            f.string('status').eq('draft'),
-            ...(query.approvalKey
-              ? [f.string('approvalKey').eq(query.approvalKey)]
-              : []),
-            ...(trimmedQ
-              ? [f.string('title').includes(trimmedQ, { mode: 'insensitive' })]
-              : []),
-          ]),
-        sort: (s) => s.field('id').asc(),
-        select: (s) =>
-          s.fields(
-            'id',
-            'refKey',
-            'approvalKey',
-            'title',
-            'localizedTitles',
-            'applicantId',
-            'status',
-            'runId',
-          ),
-      });
-    const draftModels = new Map<string, FlowModel | undefined>();
-    const searchDrafts = trimmedQ
-      ? await listDocuments(
-          db,
-          draftRows.map((row) => row.id),
-        )
-      : undefined;
-    const applicants = trimmedQ ? await userRefs(db, [viewer.id]) : undefined;
-    for (const document of draftRows) {
-      if (!draftModels.has(document.approvalKey)) {
-        draftModels.set(
-          document.approvalKey,
-          await ctx.options.definitions.versionFor(document.approvalKey),
-        );
-      }
-      const model = draftModels.get(document.approvalKey);
-      if (!model) continue;
-      if (query.q) {
-        const stored = searchDrafts?.get(String(document.id))?.values;
-        if (
-          !stored ||
-          !draftTitle(
-            ctx,
-            document,
-            model,
-            compatibleDraft(model, stored as JsonObject),
-            applicants?.get(viewer.id),
-            viewer.locale,
-          ).includes(query.q)
-        )
-          continue;
-      }
-      drafts.push({ document, model });
-    }
-  }
+  const start = (query.page - 1) * query.pageSize;
+  const { page: pageDrafts, total: draftTotal } = includeDrafts
+    ? await draftPage(ctx, db, viewer, query, start)
+    : { page: [], total: 0 };
 
   const initiatorSearch: InitiatorSearch =
     !query.mine && trimmedQ
@@ -198,11 +142,9 @@ export async function documents(
     runTotal = await countRuns(db, scope, runStatuses);
   }
 
-  const total = drafts.length + runTotal;
-  const start = (query.page - 1) * query.pageSize;
-  const pageDrafts = drafts.slice(start, start + query.pageSize);
+  const total = draftTotal + runTotal;
   const remaining = query.pageSize - pageDrafts.length;
-  const runOffset = Math.max(0, start - drafts.length);
+  const runOffset = Math.max(0, start - draftTotal);
 
   let pageRuns: ListRun[] = [];
   let waiting: Map<string, Date | string> | undefined;
@@ -286,6 +228,132 @@ function emptyDocumentPage(query: DocumentListQuery): DocumentPage {
   };
 }
 
+type DraftRow = ListDraft & { versionId: Id; data?: string };
+type DraftItem = { document: ListDraft; model: FlowModel };
+
+async function draftPage(
+  ctx: ViewContext,
+  db: DatabaseConnection,
+  viewer: Viewer,
+  query: DocumentListQuery,
+  start: number,
+) {
+  // Match versionFor: a draft needs the flow's current, ready version even when submissions are closed.
+  let source = db.query
+    .selectFrom(COLLECTIONS.documents + ' as d')
+    .innerJoin(COLLECTIONS.flows + ' as f', 'f.key', 'd.approvalKey')
+    .innerJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+    .where('v.state', '=', 'ready')
+    .where('d.status', '=', 'draft');
+  if (query.includePluginDrafts)
+    source = source.where('d.pluginSource', 'is not', null);
+  const reference = query.refKey;
+  if (query.mine || !viewer.canView)
+    source = source.where('d.applicantId', '=', viewer.id);
+  if (query.approvalKey)
+    source = source.where('d.approvalKey', '=', query.approvalKey);
+  if (reference !== undefined)
+    source = source.where('d.refKey', '=', reference);
+  else if (query.q?.trim()) {
+    const pattern = containsPattern(db, query.q.trim());
+    source = source.where((eb) =>
+      eb.fn.escapedLike(eb.fn.lower('d.title'), eb.fn.lower(eb.val(pattern))),
+    );
+  }
+
+  const count = await source
+    .select((eb) => [eb.fn.countAll<number | string>().as('count')])
+    .executeTakeFirst<{ count: number | string }>();
+  const candidates = Number(count?.count ?? 0);
+  const page: DraftItem[] = [];
+  const dynamic = reference !== undefined || Boolean(query.q);
+  if (!candidates || (!dynamic && start >= candidates))
+    return { page, total: candidates };
+
+  // Field permissions, localized templates and exact reference visibility depend on the current model.
+  // Count those matches in bounded keyset pages, retaining only the requested window.
+  const ownApplicants =
+    query.q && reference === undefined
+      ? await userRefs(db, [viewer.id])
+      : undefined;
+  const models = new Map<string, FlowModel>();
+  let total = 0;
+  let after: Id | undefined;
+  const limit = dynamic ? QUERY_BATCH_SIZE : query.pageSize;
+  for (let read = 0; read < candidates; read += limit) {
+    let qb = source
+      .select([
+        'd.id as id',
+        'd.approvalKey as approvalKey',
+        'd.refKey as refKey',
+        'd.title as title',
+        'd.localizedTitles as localizedTitles',
+        'd.applicantId as applicantId',
+        'd.status as status',
+        'd.runId as runId',
+        'v.id as versionId',
+      ])
+      .orderBy('d.id', 'asc')
+      .limit(limit);
+    if (dynamic) qb = qb.select('d.data as data');
+    else qb = qb.offset(start);
+    if (after !== undefined) qb = qb.where('d.id', '>', bigIntParam(after));
+    const rows: DraftRow[] = await qb.execute<DraftRow>();
+    if (!rows.length) break;
+    const applicants =
+      query.q && reference !== undefined
+        ? await userRefs(
+            db,
+            rows.map((row) => row.applicantId),
+          )
+        : ownApplicants;
+    const missing = [
+      ...new Set(
+        rows
+          .map((row) => String(row.versionId))
+          .filter((id) => !models.has(id)),
+      ),
+    ];
+    if (missing.length)
+      for (const [id, model] of await ctx.options.definitions.models(missing))
+        models.set(id, model);
+    for (const document of rows) {
+      const model = models.get(String(document.versionId));
+      if (!model) continue;
+      if (dynamic) {
+        const draft = compatibleDraft(
+          model,
+          JSON.parse(document.data!) as JsonObject,
+        );
+        if (
+          reference !== undefined &&
+          (document.refKey !== reference ||
+            !visibleReference(model, reference, draft.values))
+        )
+          continue;
+        if (
+          query.q &&
+          !draftTitle(
+            ctx,
+            document,
+            model,
+            draft,
+            applicants?.get(document.applicantId),
+            reference === undefined ? viewer.locale : undefined,
+          ).includes(query.q)
+        )
+          continue;
+        total++;
+        if (total <= start || page.length >= query.pageSize) continue;
+      }
+      page.push({ document, model });
+    }
+    if (!dynamic || rows.length < limit) break;
+    after = rows.at(-1)!.id;
+  }
+  return { page, total: dynamic ? total : candidates };
+}
+
 /** Preserves participant-filtered refKey lookups (small per-reference set). */
 async function documentsByRefKey(
   ctx: ViewContext,
@@ -295,93 +363,122 @@ async function documentsByRefKey(
 ): Promise<DocumentPage> {
   const statuses = query.status?.filter(Boolean) ?? [];
   const sort = query.mine ? 'submitted' : (query.sort ?? 'submitted');
-  const related = await relatedDocuments(ctx, db, viewer, query);
-  const runs = related.runs;
-  const titles = new Map(related.documents.map((d) => [String(d.id), d.title]));
-  const people = new Set<string>(runs.map((run) => run.initiatorId));
-  const drafts: { document: ListDraft; model: FlowModel }[] = [];
-  if (statuses.length === 0 || statuses.includes('draft')) {
-    const rows = related.documents.filter(
-      (document) => document.status === 'draft',
-    );
-    for (const document of rows) {
-      const { model } = document;
-      if (query.q && !document.title.includes(query.q)) continue;
-      drafts.push({ document, model });
-    }
-  }
-  const refs = await userRefs(db, [
-    ...people,
-    ...drafts.map(({ document }) => document.applicantId),
-  ]);
-  const versionNos = await versionNosOf(
-    db,
-    runs.map((run) => run.versionId),
-  );
-  const needle = query.q?.trim().toLocaleLowerCase();
-  const matches = (run: ListRun) =>
-    !needle ||
-    titles.get(String(run.documentId))?.toLocaleLowerCase().includes(needle) ||
-    String(run.documentId) === query.q?.trim() ||
-    (!query.mine &&
-      (refs.get(run.initiatorId)?.nickname ?? '')
-        .toLocaleLowerCase()
-        .includes(needle));
-  const counts = { running: 0, returned: 0, finished: 0, all: 0 };
-  const listed: ListRun[] = [];
-  for (const run of runs) {
-    if (!matches(run)) continue;
-    if (
-      query.versionNo !== undefined &&
-      versionNos.get(String(run.versionId)) !== query.versionNo
-    )
-      continue;
-    counts.all += 1;
-    if (LIVE_RUN_STATUSES.has(run.status)) counts.running += 1;
-    else counts.finished += 1;
-    if (run.status === 'returned') counts.returned += 1;
-    if (statuses.length && !statuses.includes(run.status)) continue;
-    listed.push(run);
-  }
-  const includeManagement = !query.mine && viewer.canView === true;
-  const waitingForSort =
-    includeManagement && sort === 'waiting'
-      ? await waitingSince(ctx, listed)
-      : undefined;
-  const items: ({ sortAt: number } & (
-    { run: ListRun } | { draft: { document: ListDraft; model: FlowModel } }
-  ))[] = [];
-  for (const run of listed) {
-    const live = LIVE_RUN_STATUSES.has(run.status);
-    const since = waitingForSort?.get(String(run.id));
-    items.push({
-      run,
-      sortAt:
-        sort === 'waiting'
-          ? live
-            ? Number.MAX_SAFE_INTEGER -
-              new Date(since ?? run.startedAt).getTime()
-            : new Date(run.startedAt).getTime()
-          : sort === 'ended'
-            ? run.endedAt && !live
-              ? Number.MAX_SAFE_INTEGER / 2 + new Date(run.endedAt).getTime()
-              : new Date(run.startedAt).getTime()
-            : new Date(run.startedAt).getTime(),
-    });
-  }
-  if (query.versionNo === undefined)
-    for (const draft of drafts)
-      items.push({
-        draft,
-        sortAt: Number.MAX_SAFE_INTEGER - Number(draft.document.id),
-      });
-  items.sort((a, b) => b.sortAt - a.sortAt);
   const start = (query.page - 1) * query.pageSize;
-  const page = items.slice(start, start + query.pageSize);
-  const pageRuns = page.flatMap((item) => ('run' in item ? [item.run] : []));
-  const waiting = !includeManagement
-    ? undefined
-    : (waitingForSort ?? (await waitingSince(ctx, pageRuns)));
+  const drafts =
+    query.versionNo === undefined &&
+    (!statuses.length || statuses.includes('draft'))
+      ? await draftPage(ctx, db, viewer, query, start)
+      : { page: [], total: 0 };
+  const needle = query.q?.trim().toLocaleLowerCase();
+  const counts = { running: 0, returned: 0, finished: 0, all: 0 };
+  const includeManagement = !query.mine && viewer.canView === true;
+  const offset = Math.max(0, start - drafts.total);
+  const remaining = query.pageSize - drafts.page.length;
+  const items: {
+    run: ListRun;
+    sortAt: number;
+    columns: Set<string>;
+    model: FlowModel;
+  }[] = [];
+  let runTotal = 0;
+  let before: Id | undefined;
+  // A reference can include documents visible only through historical participation.
+  // Check access in database pages before counting, and keep only the ordered prefix needed for this page.
+  if (
+    !query.mine ||
+    !statuses.length ||
+    statuses.some((status) => status !== 'draft')
+  ) {
+    do {
+      const related = await relatedDocuments(ctx, db, viewer, query, before);
+      before = related.next;
+      const runs = related.runs;
+      const documents = new Map(
+        related.documents.map((d) => [String(d.id), d]),
+      );
+      const refs =
+        needle && !query.mine
+          ? await userRefs(
+              db,
+              runs.map((run) => run.initiatorId),
+            )
+          : undefined;
+      const versionNos =
+        query.versionNo !== undefined
+          ? await versionNosOf(
+              db,
+              runs.map((run) => run.versionId),
+            )
+          : undefined;
+      const matches = (run: ListRun) =>
+        !needle ||
+        documents
+          .get(String(run.documentId))
+          ?.title.toLocaleLowerCase()
+          .includes(needle) ||
+        String(run.documentId) === query.q?.trim() ||
+        (!query.mine &&
+          (refs?.get(run.initiatorId)?.nickname ?? '')
+            .toLocaleLowerCase()
+            .includes(needle));
+      const listed: ListRun[] = [];
+      for (const run of runs) {
+        if (!matches(run)) continue;
+        if (
+          query.versionNo !== undefined &&
+          versionNos?.get(String(run.versionId)) !== query.versionNo
+        )
+          continue;
+        counts.all += 1;
+        if (LIVE_RUN_STATUSES.has(run.status)) counts.running += 1;
+        else counts.finished += 1;
+        if (run.status === 'returned') counts.returned += 1;
+        if (statuses.length && !statuses.includes(run.status)) continue;
+        listed.push(run);
+      }
+      runTotal += listed.length;
+      if (!remaining) continue;
+      const waitingForSort =
+        includeManagement && sort === 'waiting'
+          ? await waitingSince(ctx, listed)
+          : undefined;
+      for (const run of listed) {
+        const live = LIVE_RUN_STATUSES.has(run.status);
+        const since = waitingForSort?.get(String(run.id));
+        items.push({
+          run,
+          columns: related.columns.get(String(run.documentId)) ?? new Set(),
+          model: documents.get(String(run.documentId))!.model,
+          sortAt:
+            sort === 'waiting'
+              ? live
+                ? Number.MAX_SAFE_INTEGER -
+                  new Date(since ?? run.startedAt).getTime()
+                : new Date(run.startedAt).getTime()
+              : sort === 'ended'
+                ? run.endedAt && !live
+                  ? Number.MAX_SAFE_INTEGER / 2 +
+                    new Date(run.endedAt).getTime()
+                  : new Date(run.startedAt).getTime()
+                : new Date(run.startedAt).getTime(),
+        });
+      }
+      items.sort((a, b) => b.sortAt - a.sortAt);
+      if (items.length > offset + remaining) items.length = offset + remaining;
+    } while (before !== undefined);
+  }
+  const selected = items.slice(offset);
+  const pageRuns = selected.map((item) => item.run);
+  const page = [...drafts.page.map((draft) => ({ draft })), ...selected];
+  const waiting = includeManagement
+    ? await waitingSince(ctx, pageRuns)
+    : undefined;
+  const related = {
+    documents: selected,
+    columns: new Map(
+      selected.map((item) => [String(item.run.documentId), item.columns]),
+    ),
+  };
   const data = await buildDocumentSummaries(
     ctx,
     db,
@@ -389,15 +486,14 @@ async function documentsByRefKey(
     query,
     page,
     pageRuns,
-    versionNos,
+    new Map(),
     waiting,
     related,
-    refs,
   );
   return {
     data,
     meta: {
-      total: items.length,
+      total: drafts.total + runTotal,
       page: query.page,
       pageSize: query.pageSize,
       ...(query.mine ? {} : { counts }),
@@ -422,7 +518,6 @@ async function buildDocumentSummaries(
         readonly documents: readonly { model: FlowModel }[];
       }
     | undefined,
-  existingRefs?: Map<string, ApprovalUserRef>,
 ): Promise<ApprovalDocumentSummary[]> {
   if (page.length === 0) return [];
   const [documents, refs, activity] = await Promise.all([
@@ -432,14 +527,12 @@ async function buildDocumentSummaries(
         'run' in item ? item.run.documentId : item.draft.document.id,
       ),
     ),
-    existingRefs
-      ? Promise.resolve(existingRefs)
-      : userRefs(db, [
-          ...pageRuns.map((run) => run.initiatorId),
-          ...page.flatMap((item) =>
-            'draft' in item ? [item.draft.document.applicantId] : [],
-          ),
-        ]),
+    userRefs(db, [
+      ...pageRuns.map((run) => run.initiatorId),
+      ...page.flatMap((item) =>
+        'draft' in item ? [item.draft.document.applicantId] : [],
+      ),
+    ]),
     query.mine || (related && !viewer.canView)
       ? Promise.resolve(undefined)
       : loadActivity(

@@ -20,8 +20,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Equipe de agentes',
-    businessSection: 'Equipe de agentes',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agentes e habilidades',
@@ -32,7 +32,7 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Altere as configurações, habilidades e variáveis de um Agent, arquive, restaure e exclua, e edite habilidades. Um Agent não recebe nenhuma capacidade além da do próprio editor',
             related:
-              'Agents de mudança e habilidades (Agents que eles possuem e habilidades que eles criaram)',
+              'Alterar agentes e habilidades (agentes que a pessoa possui e habilidades que ela criou)',
             relatedLabel: 'Agentes que possuo e habilidades que criei',
             relatedHint:
               'Agentes dos quais sou proprietário e habilidades que criei',
@@ -60,7 +60,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+              'Conectar clientes de IA externos ao aplicativo pelo acesso MCP, dentro das permissões do usuário.',
             all: 'Usar MCP',
           },
         },
@@ -70,25 +70,27 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agentes',
         runners: 'Ambientes de execução',
-        prices: 'Preços dos modelos',
-        services: 'Serviços modelo',
+        prices: 'Uso',
+        services: 'Serviços de modelos',
         skills: 'Habilidades',
-        mcp: 'Servidor MCP',
+        mcp: 'Acesso MCP',
+        cliAccess: 'Acesso CLI',
       },
     },
     mcpSettings: {
       read: 'Ver configurações',
       manage: 'Gerenciar configurações',
     },
-    actions: {
-      read: 'Visualizar',
-      manage: 'Gerenciar',
+    cliSettings: {
+      read: 'Ver configurações',
+      manage: 'Gerenciar configurações',
     },
+    actions: { read: 'Visualizar', manage: 'Gerenciar' },
     keyScopes: {
       agents: {
         title: 'Agentes',
         description:
-          'Veja Agents, habilidades e corridas; altere Agents e habilidades, cancele e tente novamente.',
+          'Ver agentes, habilidades e execuções, alterar agentes e habilidades e cancelar ou repetir execuções.',
       },
       runners: {
         title: 'Ambientes de execução',
@@ -96,12 +98,12 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Veja ambientes de execução e tokens de registro; gerenciar ambientes de execução.',
       },
       prices: {
-        title: 'Preços dos modelos',
+        title: 'Uso',
         description:
-          'Veja os preços do modelo a partir dos quais os custos são estimados; mude-os.',
+          'Ver o uso de todas as execuções e consultar ou alterar os preços dos modelos usados para estimar os custos.',
       },
       services: {
-        title: 'Serviços modelo',
+        title: 'Serviços de modelos',
         description:
           'Veja os serviços de modelo e os modelos que eles oferecem, nunca suas chaves.',
       },

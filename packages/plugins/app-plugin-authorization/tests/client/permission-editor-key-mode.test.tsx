@@ -554,6 +554,8 @@ describe('what a system key may be given', () => {
     readonly ceiling: KeyPermissionCeiling;
     readonly initial?: readonly PermissionGrant[];
     readonly readOnly?: boolean;
+    /** The records the host's picker chooses. */
+    readonly pick?: readonly string[];
   }) {
     const saved: (readonly PermissionGrant[])[] = [];
     function Host() {
@@ -566,7 +568,10 @@ describe('what a system key may be given', () => {
           readOnly={props.readOnly}
           quick={{ everything: true, readOnly: true }}
           scopeRecords={({ action, onChange }) => (
-            <button type='button' onClick={() => onChange(['o1'])}>
+            <button
+              type='button'
+              onClick={() => onChange(props.pick ?? ['o1'])}
+            >
               Pick for {action}
             </button>
           )}
@@ -851,6 +856,172 @@ describe('what a system key may be given', () => {
     const picked = { type: 'records', ids: ['o1'] };
     expect(orderScopes(saved.at(-1))).toEqual({ view: picked, edit: picked });
   });
+
+  const orders = (view: unknown, edit: unknown): PermissionGrant[] => [
+    {
+      resource: { type: 'resource', id: 'orders' },
+      actions: Object.entries({ view, edit }).map(([action, scope]) => ({
+        action,
+        policy: { type: 'composite', scopes: { orders: scope } },
+      })),
+    },
+  ];
+  const records = (...chosen: string[]) => ({ type: 'records', ids: chosen });
+  const pickOrders = async (
+    user: ReturnType<typeof userEvent.setup>,
+    action: string,
+    option: string,
+  ) => {
+    const tag = new RegExp(`^Data scope of ${action} orders`);
+    await user.click(screen.getByRole('button', { name: tag }));
+    await user.click(await screen.findByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: option }));
+    await user.keyboard('{Escape}');
+  };
+
+  it('keeps the scope a saved key gives Edit when View narrows and widens, until it is set to Same as view', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: false,
+      ceiling: unrestricted,
+      initial: orders('allRecords', 'mine'),
+    });
+    await pickOrders(user, 'View', 'My records');
+    expect(orderScopes(saved.at(-1))).toEqual({ view: 'mine', edit: 'mine' });
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'mine',
+    });
+    await pickOrders(user, 'Edit', 'Same as view (All records)');
+    expect(
+      screen.getByRole('button', { name: /^Data scope of Edit orders/ }),
+    ).toHaveTextContent('Same as view');
+    await pickOrders(user, 'View', 'My records');
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: 'allRecords',
+    });
+  });
+
+  it.each([
+    ['drops only the record View lost', ['o1', 'o2'], ['o1']],
+    ['keeps none when View keeps none of its records', ['o2'], []],
+    ['keeps its records when View keeps them all', ['o3'], ['o3']],
+  ])(
+    'limits the records of Edit to those View keeps: %s',
+    async (_name, before, after) => {
+      const user = userEvent.setup();
+      const saved = await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: orders(records('o1', 'o2', 'o3'), records(...before)),
+        pick: ['o1', 'o3'],
+      });
+      await user.click(
+        await screen.findByRole('button', {
+          name: /^Data scope of View orders/,
+        }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Pick for view' }),
+      );
+      expect(orderScopes(saved.at(-1))).toEqual({
+        view: records('o1', 'o3'),
+        edit: records(...after),
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'names the records chosen for Edit once View is wider (read-only: %s)',
+    async (readOnly) => {
+      const user = userEvent.setup();
+      await mount({
+        systemKey: true,
+        ceiling: unrestricted,
+        initial: [
+          {
+            resource: { type: 'resource', id: 'agents' },
+            actions: [{ action: 'read.all' }],
+          },
+          ...orders(
+            readOnly ? 'allRecords' : records('o1', 'o2'),
+            records('o1'),
+          ),
+        ],
+        readOnly,
+      });
+      if (!readOnly) await pickOrders(user, 'View', 'All records');
+      const tag = await screen.findByRole('button', {
+        name: /^Data scope of Edit orders/,
+      });
+      expect(tag).toHaveTextContent(/^Selected records$/);
+      expect(tag).toHaveAccessibleName(/Selected records/);
+      await user.click(tag);
+      const select = await screen.findByRole('combobox');
+      expect(select).toHaveTextContent(/^Selected records/);
+      if (readOnly) return;
+      await user.click(select);
+      expect(
+        (await screen.findAllByRole('option')).map((item) => item.textContent),
+      ).toEqual([
+        'Same as view (All records)',
+        'All records',
+        'My records',
+        'Use default rules',
+        'Selected records',
+      ]);
+    },
+  );
+
+  it('keeps the records a saved key chose for Edit apart from View’s, and never adds to them', async () => {
+    const user = userEvent.setup();
+    const saved = await mount({
+      systemKey: true,
+      ceiling: unrestricted,
+      initial: orders(records('o1', 'o2'), records('o1', 'o2')),
+    });
+    // The host's picker leaves View only o1: Edit is limited to it, and Undo brings both lists back.
+    await user.click(
+      await screen.findByRole('button', { name: /^Data scope of View orders/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick for view' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1'),
+      edit: records('o1'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records('o1', 'o2'),
+      edit: records('o1', 'o2'),
+    });
+    // Every record holds the chosen ones: Edit keeps them.
+    await pickOrders(user, 'View', 'All records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+    // A View without records leaves Edit none; Undo in the table restores the records Edit had.
+    await pickOrders(user, 'View', 'Selected records');
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: records(),
+      edit: records(),
+    });
+    await user.click(
+      within(await screen.findByRole('status')).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    expect(orderScopes(saved.at(-1))).toEqual({
+      view: 'allRecords',
+      edit: records('o1', 'o2'),
+    });
+  });
 });
 
 describe('the role permission editor', () => {
@@ -1035,6 +1206,90 @@ describe('the role permission editor', () => {
       within(region).getByRole('button', { name: 'Turn on “View roles”' }),
     );
     expect(within(region).queryByRole('note')).not.toBeInTheDocument();
+  });
+  it('opens a page of several objects without adding one more View, and warns only while it shows none', async () => {
+    const user = userEvent.setup();
+    const approvals: PermissionSettingsPage = {
+      id: 'approvals',
+      label: 'Approvals',
+      objects: [
+        {
+          id: 'page:settings.approvals',
+          label: 'Approvals',
+          actions: [
+            { id: 'approvals/open', label: 'Allow access', view: true },
+          ],
+        },
+        {
+          id: 'resource:flows',
+          label: 'Flows',
+          actions: [
+            { id: 'flows/view', label: 'View flows', view: true },
+            { id: 'flows/manage', label: 'Manage flows', risk: 'high' },
+          ],
+        },
+        {
+          id: 'resource:documents',
+          label: 'Documents',
+          actions: [{ id: 'documents/view', label: 'View all', view: true }],
+        },
+        {
+          id: 'resource:policies',
+          label: 'Policies',
+          actions: [
+            { id: 'policies/view', label: 'View policies', view: true },
+          ],
+        },
+      ],
+      unlinked: ['resource:policies'],
+      defaults: ['flows/view'],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[approvals]} />,
+    );
+    const region = screen.getByRole('region', { name: 'Approvals' });
+    const box = (name: string) =>
+      within(region).getByRole('checkbox', { name });
+    const entry = within(region).getByRole('switch', { name: 'Enter page' });
+    const note = () => within(region).queryByRole('note');
+    const missing = 'The page opens, but this role cannot view what it lists';
+
+    // Documents alone fill the page: opening it leaves flows off.
+    await user.click(box('View all'));
+    await user.click(
+      within(region).getByRole('button', { name: 'Open the page' }),
+    );
+    expect(entry).toBeChecked();
+    expect(box('View flows')).not.toBeChecked();
+    expect(note()).not.toBeInTheDocument();
+
+    // With none left the page is empty, and either View fills it again; a reference-only object does not.
+    await user.click(box('View all'));
+    await user.click(box('View policies'));
+    expect(note()).toHaveTextContent(missing);
+    expect(
+      within(note()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Turn on “View flows”', 'Turn on “View all”']);
+    await user.click(
+      within(region).getByRole('button', { name: 'Turn on “View all”' }),
+    );
+    expect(note()).not.toBeInTheDocument();
+
+    // Turning on an action never opens the page by itself; from nothing, opening it turns on its default.
+    await user.click(box('View all'));
+    await user.click(entry);
+    expect(entry).not.toBeChecked();
+    await user.click(box('Manage flows'));
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(box('View flows')).toBeChecked();
+    expect(entry).not.toBeChecked();
+    expect(note()).toHaveTextContent('this role cannot open the page');
+    await user.click(box('View flows'));
+    await user.click(entry);
+    expect(box('View flows')).toBeChecked();
+    expect(box('View all')).not.toBeChecked();
   });
   it('lists settings actions in one grid by risk, behind a switch that opens the page, in groups that fold', async () => {
     const user = userEvent.setup();

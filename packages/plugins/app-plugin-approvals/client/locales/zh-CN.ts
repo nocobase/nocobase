@@ -3,16 +3,24 @@ import notificationsZhCN from '../../shared/locales/notifications.zh-CN.js';
 import adminZhCN from './admin.zh-CN.js';
 import centerZhCN from './center.zh-CN.js';
 import type { ApprovalFlowsResource } from './en-US.js';
-import { taskCenterUiZh } from './task-center-ui.js';
+import { todoCenterUi } from './task-center-ui.js';
+import taskCenterUiZhCN from '../extensions/nocobase-task-center-ui/locales/zh-CN.js';
 
 const zhCN: ApprovalFlowsResource = {
-  ...taskCenterUiZh,
+  ...todoCenterUi(taskCenterUiZhCN, {
+    label: '待办来源',
+    search: '搜索审批',
+    noMatches: '没有匹配的审批',
+    subjects: '{{name}}中的审批',
+    summary: '第 {{page}}/{{pages}} 页，共 {{total}} 个审批',
+  }),
   ...accessZhCN,
   ...notificationsZhCN,
   delivery: {
     pending: '待首次启用',
     unpublished: 'V{{no}} 未发布',
   },
+  fileUsage: '审批附件',
   nav: {
     center: '审批',
     groupApprovals: '审批',

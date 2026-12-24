@@ -10,7 +10,16 @@ import type {
   PermissionSettingsPage,
   PermissionValue,
 } from '../components/permission-editor.js';
-import { capFollowers } from '../components/permission-editor-model.js';
+import {
+  capFollowers,
+  CUSTOM_FILTER,
+  filterKey,
+  filterSignature,
+  sameFilter,
+  type PermissionFilters,
+} from '../components/permission-editor-model.js';
+
+export { CUSTOM_FILTER, filterKey, sameFilter, type PermissionFilters };
 
 export type CatalogResource =
   AuthorizationOptionsResponse['sections'][number]['subsections'][number]['resources'][number];
@@ -25,7 +34,6 @@ export const permissionRowId = (
 export const NO_SCOPE = '__none__';
 /** A stored scope value the editor does not know, such as a plugin's own policy; saving keeps it unchanged. */
 export const PRESERVED_SCOPE = '__preserved__';
-export const CUSTOM_FILTER = 'customFilter';
 
 export interface PermissionScopeBinding {
   readonly key: string;
@@ -35,7 +43,7 @@ export interface PermissionScopeBinding {
   readonly visible: boolean;
   /**
    * The editor id of the View action this scope follows: its own object's View, or another object's View for a scope
-   * on that object's records. Unset in the draft means that View's stored value.
+   * on that object's records. Unset in the draft means "Same as view": that View's value when the draft is stored.
    */
   readonly follows?: string | undefined;
   readonly defaultValue: string;
@@ -62,12 +70,6 @@ export interface PermissionWorkspace {
   /** The operations each menu turns on when it is checked, from the actions' `defaultFor`, by menu id. */
   readonly menuDefaults: Readonly<Record<string, readonly string[]>>;
 }
-
-/** Custom filters by `filterKey(action, scope)`, the part of a scope value a select cannot carry. */
-export type PermissionFilters = Readonly<Record<string, unknown>>;
-
-export const filterKey = (actionId: string, scope: string): string =>
-  JSON.stringify([actionId, scope]);
 
 function storedAction(
   grants: readonly PermissionGrant[],
@@ -119,32 +121,11 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 }
 
-/** A value with object keys sorted at every level, so key order never makes two equal values differ. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.keys(value)
-      .sort()
-      .map((key) => [key, canonical(Reflect.get(value, key))]),
-  );
-}
-
 /**
- * Whether two custom filters hold the same conditions. The filter form reads a single stored condition and applies it
- * as a group of one, and stored keys may come in any order; neither changes which records match.
+ * The editor draft of stored grants, with the custom filters it cannot carry in a select. Every visible scope reads as the
+ * value it stores, even one equal to the View it could follow: what is stored does not say whether it followed View, and
+ * guessing so would widen it when View widens.
  */
-export function sameFilter(a: unknown, b: unknown): boolean {
-  const group = (value: unknown): unknown =>
-    value &&
-    typeof value === 'object' &&
-    Reflect.get(value, 'kind') === 'condition'
-      ? { kind: 'group', logic: 'and', items: [value] }
-      : value;
-  return same(canonical(group(a)), canonical(group(b)));
-}
-
-/** The editor draft of stored grants, with the custom filters it cannot carry in a select. */
 export function draftFromGrants(
   grants: readonly PermissionGrant[],
   workspace: PermissionWorkspace,
@@ -159,20 +140,6 @@ export function draftFromGrants(
     for (const scope of binding.scopes) {
       if (!scope.visible) continue;
       const value = stored[scope.key];
-      // A follower stored with the value of the View it follows, while that View is granted, follows it.
-      const view = scope.follows
-        ? workspace.bindings.get(scope.follows)
-        : undefined;
-      const viewEntry = view
-        ? storedAction(grants, view.resource, view.action)
-        : undefined;
-      if (
-        view &&
-        viewEntry &&
-        same(value, storedScopes(viewEntry)[view.scopes[0]?.key ?? ''])
-      )
-        continue;
-      // The View it follows is not granted: the stored value is shown as it is, and saving keeps it unless changed.
       const selection = scopeSelection(value);
       scopes[scope.key] = selection;
       if (selection === CUSTOM_FILTER)
@@ -206,6 +173,7 @@ function storedValue(
 
 /**
  * Stored grants for a draft. Actions the editor does not show and unchanged scopes are kept exactly as stored. Followers
+ * on "Same as view"
  * store a copy of the value of the View they follow, which may be another object's; while that View is off they keep
  * their stored value, and a new one reaches no records. A menu checked or unchecked in the editor opens or closes all its pages, whatever the
  * objects' actions are; an unchanged menu keeps its pages' grants as stored. Hidden scopes of a granted action are kept.
@@ -217,6 +185,8 @@ export function grantsFromDraft(
   workspace: PermissionWorkspace,
 ): readonly PermissionGrant[] {
   const draft = value.grants;
+  // The scopes below name their own stored value `original`.
+  const before = original;
   const resolved = new Map<string, Readonly<Record<string, unknown>>>();
   // Two Views may follow each other through extra scopes; one being resolved is not followed again.
   const resolving = new Set<string>();
@@ -277,9 +247,25 @@ export function grantsFromDraft(
           continue;
         }
       }
+      // Set to the scope its View stored: that value's parameters, or one the editor cannot read, come with it.
+      const view = scope.follows
+        ? workspace.bindings.get(scope.follows)
+        : undefined;
+      const viewStored = view
+        ? storedScopes(storedAction(before, view.resource, view.action))[
+            view.scopes[0]?.key ?? ''
+          ]
+        : undefined;
+      const source =
+        view &&
+        selection !== undefined &&
+        scopeSelection(original) !== selection &&
+        scopeSelection(viewStored) === selection
+          ? viewStored
+          : original;
       scopes[scope.key] = storedValue(
         selection ?? scopeSelection(scope.defaultValue),
-        original,
+        source,
         filters[filterKey(id, scope.key)] ?? filterOf(original),
       );
     }
@@ -358,11 +344,74 @@ export function grantsFromDraft(
   return [...next.values()].filter((grant) => grant.actions.length);
 }
 
+/** The objects with a key of each scope's custom filter, so the editor tells two custom filters apart. */
+export function withConfiguredFilters(
+  objects: readonly PermissionObject[],
+  filters: PermissionFilters,
+): readonly PermissionObject[] {
+  return objects.map((object) => ({
+    ...object,
+    actions: object.actions.map((action) =>
+      action.scopes
+        ? {
+            ...action,
+            scopes: action.scopes.map((slot) => ({
+              ...slot,
+              configured: {
+                ...slot.configured,
+                [CUSTOM_FILTER]: filterSignature(
+                  filters[filterKey(action.id, slot.id)],
+                ),
+              },
+            })),
+          }
+        : action,
+    ),
+  }));
+}
+
+/**
+ * What `values` holds beside the draft for scopes set to `kind`, such as custom filter conditions, after the draft
+ * changed: a follower that took its View's scope as its own takes a copy of what that View holds, so changing View later
+ * does not reach it. `unset` stands for a View that holds nothing yet; without it nothing is copied from such a View.
+ */
+export function copyFollowed<T>(
+  before: PermissionGrants,
+  after: PermissionGrants,
+  values: Readonly<Record<string, T>>,
+  workspace: PermissionWorkspace,
+  kind: string,
+  unset?: T,
+): Readonly<Record<string, T>> {
+  let next = values;
+  for (const [id, binding] of workspace.bindings)
+    for (const scope of binding.scopes) {
+      const view = scope.follows;
+      const slot = view
+        ? workspace.bindings.get(view)?.scopes[0]?.key
+        : undefined;
+      if (!view || !slot) continue;
+      const is = (grants: PermissionGrants, action: string, key: string) =>
+        grants[action]?.scopes?.[key] === kind;
+      // Only one that just took it: set to it now, or capped because View just changed to it.
+      if (
+        !is(after, id, scope.key) ||
+        !is(after, view, slot) ||
+        (is(before, id, scope.key) && is(before, view, slot))
+      )
+        continue;
+      const held = values[filterKey(view, slot)] ?? unset;
+      if (held !== undefined && held !== null)
+        next = { ...next, [filterKey(id, scope.key)]: held };
+    }
+  return next;
+}
+
 /**
  * Apply custom filter conditions to a scope. New conditions on a scope others follow cannot be shown to be wider or
- * narrower than before, so followers not provably narrower go back to following it, as when View narrows, and the
- * notices name them. Applying the same conditions again, even written as a group of one or with keys in another order,
- * changes nothing; saving keeps every untouched scope as stored.
+ * narrower than before, so followers with a value of their own not provably inside them take a copy of the new
+ * conditions, as when View narrows, and the notices name them. Applying the same conditions again, even written as a
+ * group of one or with keys in another order, changes nothing; saving keeps every untouched scope as stored.
  */
 export function applyFilter(
   objects: readonly PermissionObject[],
@@ -371,6 +420,7 @@ export function applyFilter(
   actionId: string,
   slotId: string,
   filter: unknown,
+  workspace: PermissionWorkspace,
 ): {
   readonly value: PermissionValue;
   readonly filters: PermissionFilters;
@@ -379,15 +429,26 @@ export function applyFilter(
   const key = filterKey(actionId, slotId);
   // The same conditions, however the form wrote them, keep the filter as it was, so nothing is rewritten on save.
   if (sameFilter(filters[key], filter)) return { value, filters, notices: [] };
-  const next = { ...filters, [key]: filter };
-  const change = capFollowers(objects, value.grants, actionId, slotId);
-  return change.notices.length
-    ? {
-        value: { menus: value.menus, grants: change.grants },
-        filters: next,
-        notices: change.notices,
-      }
-    : { value, filters: next, notices: [] };
+  const next: Record<string, unknown> = { ...filters, [key]: filter };
+  const change = capFollowers(
+    withConfiguredFilters(objects, next),
+    value.grants,
+    actionId,
+    slotId,
+  );
+  if (!change.notices.length) return { value, filters: next, notices: [] };
+  for (const [id, binding] of workspace.bindings)
+    for (const scope of binding.scopes)
+      if (
+        scope.follows === actionId &&
+        change.grants[id]?.scopes?.[scope.key] === CUSTOM_FILTER
+      )
+        next[filterKey(id, scope.key)] = filter;
+  return {
+    value: { menus: value.menus, grants: change.grants },
+    filters: next,
+    notices: change.notices,
+  };
 }
 
 /** The first enabled scope whose custom filter has no conditions yet; it must be configured before saving. */

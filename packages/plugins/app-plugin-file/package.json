@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-file",
   "displayName": "File App Plugin",
   "description": "File repositories, uploads, stable content URLs for NocoBase applications.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "sideEffects": false,
@@ -19,11 +19,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "File storage",
-      "zh-CN": "文件存储"
+      "zh-CN": "文件存储",
+      "zh-TW": "檔案儲存",
+      "ja-JP": "ファイルストレージ",
+      "ko-KR": "파일 스토리지",
+      "ru-RU": "Хранилище файлов",
+      "de-DE": "Dateispeicher",
+      "es-ES": "Almacenamiento de archivos",
+      "fr-FR": "Stockage des fichiers",
+      "pt-BR": "Armazenamento de arquivos",
+      "id-ID": "Penyimpanan file",
+      "vi-VN": "Lưu trữ tệp"
     },
     "description": {
       "en-US": "Uploads and where files are stored",
-      "zh-CN": "上传文件和存储位置"
+      "zh-CN": "上传文件和存储位置",
+      "zh-TW": "檔案上傳和儲存位置",
+      "ja-JP": "ファイルのアップロードと保存先",
+      "ko-KR": "파일 업로드와 저장 위치",
+      "ru-RU": "Загрузка файлов и место их хранения",
+      "de-DE": "Uploads und Speicherort der Dateien",
+      "es-ES": "Subidas de archivos y dónde se guardan",
+      "fr-FR": "Téléversements et emplacement des fichiers",
+      "pt-BR": "Envios e local de armazenamento dos arquivos",
+      "id-ID": "Unggahan dan lokasi penyimpanan file",
+      "vi-VN": "Tải tệp lên và nơi lưu trữ"
     },
     "ejectable": {
       "client": {

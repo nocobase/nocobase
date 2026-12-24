@@ -1,6 +1,6 @@
 # Department directory integration
 
-The directory provider registers the query, scope and source tokens in the application container. During boot it registers the personal rules in Authorization and the conditions in Users. The client provider adds the corresponding editors to the Users picker. Set the scene’s subject capability only when the host can supply the reference person.
+The directory provider registers the query, scope and source tokens in the application container. During boot it registers the personal rules in Authorization and the conditions in Users. The client provider adds the corresponding editors to the Users picker. Set the scene’s subject capability only when the host can supply the person the conditions are relative to, and name that person with `subjectLabel`.
 
 ## Record access
 
@@ -10,12 +10,14 @@ Use `departmentFilter` for a business filter in addition to the caller's policy.
 
 ## People
 
-Use the query token only inside the server. Supply the caller's connection for transactional reads. Raw query results retain disabled accounts. The Users service removes duplicates and disabled people. On behalf of a viewer, check access to the reference person and supply the viewer's policy. Never display unfiltered service results as a restricted preview.
+Use the query token only inside the server. Supply the caller's connection for transactional reads. Raw query results retain disabled accounts. The Users service removes duplicates and disabled people. On behalf of a viewer, check access to that person and supply the viewer's policy. Never display unfiltered service results as a restricted preview.
 
-- `department.members` takes departmentIds and optional includeDescendants.
-- `department.leaders` takes departmentIds and stops at those departments.
-- `department.subjectLeaders` takes an empty object and returns primary department leaders, including the subject if applicable.
+- `department.members` takes departmentIds, or `from: 'subject'` with `up`, and optional includeDescendants.
+- `department.leaders` takes departmentIds and stops at those departments, or `from: 'subject'` with `up` and `onVacant`.
+- `department.subjectLeaders` takes an empty object and returns primary department leaders, including the subject if applicable. The picker no longer offers it; saved conditions keep their meaning and can still be edited.
 - `department.subjectSuperiors` takes a positive level and optional type, department by default. Each hop uses the next person's primary assignment. Direct mode falls back per person. The query token reports the starting person's fallback reason and returns levels separately.
+
+`from: 'subject'` starts at the subject's primary department and goes `up` that many levels (0, the default, is the department itself). Levels count departments, whether or not those on the way have a leader. For leaders, a department is vacant when it has no enabled leader: `onVacant: 'ascend'`, the default, goes on to the department above until one has a leader, and `'stop'` names nobody. A subject who leads the department reached never decides on themselves: the department above does, whatever `onVacant` says, and the same rules apply there. No primary department, more levels than there are, or no leader up to the root names nobody. These conditions, `department.subjectLeaders` and `department.subjectSuperiors` also answer a trace of the departments or superiors looked at.
 
 ## Picker data
 

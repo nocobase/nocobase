@@ -1,10 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
-import mcpEnUS from './mcp.en-US.js';
-import shellEnUS from './shell.en-US.js';
-import panelEnUS from './panel.en-US.js';
-import { withPluralForms } from './plural-forms.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Ouvrir les paramètres des agents',
@@ -29,7 +25,7 @@ const frFR: LocaleResource<typeof enUS> = {
       callerBusiness: {
         title: 'Suivre l’utilisateur actuel (opérations métier uniquement)',
         description:
-          'Suit dynamiquement les permissions métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules fonctionnent automatiquement.',
+          'Reprend automatiquement les autorisations métier de l’utilisateur actif (hors paramètres système et actions à haut risque). Les nouveaux modules métier fonctionnent automatiquement.',
       },
       custom: {
         title: 'Portée personnalisée',
@@ -97,9 +93,7 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayer',
     secretKept: 'Définir — laisser vide pour le conserver',
   },
-  status: {
-    loading: 'Chargement',
-  },
+  status: { loading: 'Chargement' },
   unsavedChanges: {
     description: "Ce que vous avez entré n'a pas été soumis et sera perdu.",
     discard: 'Jeter',
@@ -124,8 +118,45 @@ const frFR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Certaines valeurs ne sont pas valides.',
     SECRETS_KEY_MISSING:
       "Les variables ne peuvent pas être enregistrées ou affichées : le serveur n'a pas de clé secrète. Demandez à un administrateur de définir secrets.keys dans la configuration de l'application.",
+    details: {
+      AGENT_EXISTS: 'Ce modèle a déjà un agent.',
+      AGENT_CHAT_LIMITED:
+        'L’agent par défaut de l’équipe doit être accessible à tous.',
+      AGENT_MANAGED: 'Cette action n’est pas disponible pour cet agent.',
+      CHAT_AGENT_UNAVAILABLE: 'Ce Chat Agent n’est pas disponible.',
+      EFFORT_UNSUPPORTED:
+        'Cet agent ne prend pas en charge le niveau de raisonnement choisi. Choisissez-en un autre.',
+      MODEL_UNAVAILABLE: 'Ce modèle n’est pas disponible.',
+      NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
+      SERVICE_UNAVAILABLE:
+        'Ce service de modèles n’existe pas ou est désactivé.',
+      NO_CHAT_MODEL: 'Aucun modèle de chat activé n’est configuré.',
+      SKILL_ARCHIVE_INVALID: 'Ce fichier n’est pas une archive ZIP lisible.',
+      SKILL_FILE_MISSING:
+        'L’archive ne contient pas de SKILL.md à sa racine ni dans son unique dossier principal.',
+      SKILL_TOO_LARGE: 'La compétence dépasse la taille totale autorisée.',
+      SKILL_TOO_MANY_FILES: 'La compétence contient trop de fichiers.',
+      tooLarge: 'Un fichier de la compétence dépasse la taille autorisée.',
+    },
     AGENT_TEAM_DEFAULT:
       'Cet agent est l’Agent par défaut de l’équipe. Choisissez d’abord un autre agent par défaut ci-dessus.',
+  },
+  modelChecks: {
+    timeout: 'le délai d’attente est dépassé',
+    unreachable: 'impossible de joindre le fournisseur',
+    httpStatus: 'le fournisseur a répondu HTTP {{status}}',
+    noApiKey: 'le service n’a pas de clé API',
+    baseUrlRequired: 'le fournisseur a besoin d’une URL de base',
+    invalidModelList:
+      'la liste de modèles du fournisseur n’est pas un JSON valide',
+    badResponse: 'la réponse du fournisseur est illisible',
+    noVector: 'le modèle n’a renvoyé aucun vecteur',
+    wrongDimensions:
+      'le modèle a renvoyé des vecteurs de {{size}} dimensions au lieu de {{dimensions}}',
+    providerUnavailable:
+      'le fournisseur « {{provider}} » n’est pas disponible : son plugin n’est pas installé ou activé',
+    kindUnsupported: '{{provider}} ne propose pas ce type de modèle',
+    unexpected: 'raison inconnue',
   },
   command: {
     copy: 'Commande de copie',
@@ -182,7 +213,7 @@ const frFR: LocaleResource<typeof enUS> = {
       agent: 'Agent',
       goodAt: 'Bon à',
       where: 'Où il court',
-      effort: 'Effort de raisonnement',
+      effort: 'Niveau de raisonnement',
       state: 'Statut',
       chatRoles: 'Qui peut discuter',
     },
@@ -208,6 +239,7 @@ const frFR: LocaleResource<typeof enUS> = {
     effort: {
       default: "Valeur par défaut de l'outil",
       off: 'Désactivé',
+      none: 'Désactivé',
       minimal: 'Minime',
       low: 'Faible',
       medium: 'Moyen',
@@ -218,16 +250,16 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     enable: {
       reportedBy_one:
-        'Rapporté par le environnement d’exécution {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
       reportedBy_other:
-        'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
       noRunnerNow:
         "Aucun environnement d’exécution qui l'a n'est en ligne actuellement.",
       effortHint: 'Le niveau auquel l’agent exécute le travail.',
       personalOnly:
         'Seuls des environnements personnels l’ont : il ne prend que le travail lancé par leurs propriétaires.',
       reportedBy_many:
-        'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
+        'Environnements en ligne qui le signalent ({{count}}) : {{names}}.',
     },
     edit: {
       title: 'Modifier {{name}}',
@@ -305,13 +337,13 @@ const frFR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Utilise les services de modèles de l’application. Répond aux questions, consulte des données et, selon vos autorisations, effectue des actions métier, comme configurer des brouillons d’approbation.',
+        'Répond aux questions, consulte des données et traite des opérations métier selon vos autorisations. Aucun environnement d’exécution requis.',
       codingHint:
-        'Utilise Codex, Claude Code ou un autre outil d’un environnement d’exécution connecté. Lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
+        'Avec un outil de codage, lit et écrit les fichiers du projet, exécute commandes et tests. Connectez d’abord un environnement d’exécution.',
     },
     search: 'Rechercher des agents',
     pageDescription:
-      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
+      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations de l’utilisateur. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
     goodAtHint:
       'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
     unusable: {
@@ -411,7 +443,7 @@ const frFR: LocaleResource<typeof enUS> = {
         empty: 'Saisissez un ID de modèle.',
         added: '{{title}} a déjà ce modèle, ajouté comme {{agent}}.',
         listed: '{{title}} a déjà ce modèle ; il est coché dans la liste.',
-        done: '{{id}} ajouté à {{title}} et coché.',
+        done: '{{id}} sélectionné pour {{title}}. Il sera ajouté au service lorsque vous ajouterez l’agent.',
         tag: 'Ajouté par ID',
         remove: 'Retirer',
         onSubmit:
@@ -422,10 +454,7 @@ const frFR: LocaleResource<typeof enUS> = {
         addTo: '+ Ajouter {{id}} à {{title}}',
         count: ' ({{n}} par ID)',
       },
-      unavailable: {
-        keyMissing: 'Aucune clé API',
-        disabled: 'Désactivé',
-      },
+      unavailable: { keyMissing: 'Aucune clé API', disabled: 'Désactivé' },
       why: {
         keyMissing:
           'Clé API manquante : connectez-le pour ajouter les modèles ci-dessous.',
@@ -486,7 +515,7 @@ const frFR: LocaleResource<typeof enUS> = {
         byIdHint:
           'Une courte question est posée au modèle avec cette clé ; rien n’est enregistré s’il ne répond pas.',
         addedNoModels:
-          'Service de modèles {{title}} ajouté : aucun modèle récupéré. Ajoutez-les par ID.',
+          'Service de modèles {{title}} ajouté. Aucun modèle de chat trouvé. Ajoutez-en un par ID.',
         intro:
           'Aucun service de modèles pour l’instant. Un Chat Agent répond via l’API d’un service de modèles : choisissez un fournisseur et collez sa clé API ; ses modèles de chat apparaissent dans cette liste dès la connexion établie.',
         provider: 'Fournisseur',
@@ -501,7 +530,7 @@ const frFR: LocaleResource<typeof enUS> = {
         connect: 'Se connecter et récupérer les modèles',
         connecting: 'Connexion et récupération des modèles…',
         savedAs:
-          'Enregistré sous « {{title}} », activé. Modifiez son nom et ses autres paramètres dans Services de modèles.',
+          'Le service sera enregistré sous « {{title}} » et activé. Vous pourrez modifier son nom et ses autres paramètres dans Services de modèles.',
         failed: 'Échec de la connexion : {{message}}. Rien n’a été enregistré.',
         added:
           'Service de modèles {{title}} ajouté : {{count}} modèles de chat trouvés.',
@@ -563,7 +592,7 @@ const frFR: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Nom',
           goodAt: 'Points forts',
-          effort: 'Effort de raisonnement',
+          effort: 'Niveau de raisonnement',
           audience: 'Qui peut discuter',
           actionScope: 'Permissions d’action',
           webSearch: 'Recherche web',
@@ -667,7 +696,7 @@ const frFR: LocaleResource<typeof enUS> = {
     teamDefault: {
       label: 'Agent par défaut de l’équipe',
       none: 'Aucun (le premier Chat Agent disponible)',
-      hint: 'Les nouvelles conversations lui sont adressées, sauf si la personne a choisi son propre agent par défaut. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
+      hint: 'Les nouvelles conversations utilisent cet agent en l’absence de sélection actuelle ou mémorisée et d’agent par défaut personnel. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
       saved: 'Agent par défaut de l’équipe enregistré',
       badge: 'Par défaut de l’équipe',
       stale: 'N’est plus éligible',
@@ -705,7 +734,7 @@ const frFR: LocaleResource<typeof enUS> = {
     rendered: 'Rendu',
     raw: 'Brut',
     platform:
-      'Règles et tâches de la plateforme · à propos des caractères {{size}} (anglais)',
+      'Règles de la plateforme et tâche · environ {{size}} caractères (en anglais)',
     platformNote:
       "Les règles de la plateforme sont envoyées en anglais ; l'Agent répond toujours dans votre langue.",
     agentPrompt: "Invite de l'agent (écrite par vous)",
@@ -795,13 +824,8 @@ const frFR: LocaleResource<typeof enUS> = {
     description:
       'Donné à chaque Agent travaillant ici. Des variables plus spécifiques (celui d’un répertoire de travail, puis celui de l’Agent) l’emportent.',
   },
-  scopes: {
-    workdir: 'Répertoire de travail',
-  },
-  subjects: {
-    conversation: 'Conversation',
-    consultation: 'Consultations',
-  },
+  scopes: { workdir: 'Répertoire de travail' },
+  subjects: { conversation: 'Conversation', consultation: 'Consultations' },
   usage: {
     refreshFailed:
       'Impossible d’actualiser l’utilisation. Les chiffres ci-dessous datent du dernier chargement réussi.',
@@ -957,7 +981,7 @@ const frFR: LocaleResource<typeof enUS> = {
     viewBrief: "Afficher l'invite complète",
     briefTitle: 'Invite complète',
     briefDescription:
-      "Ce qu'on a dit à l'Agent lors de la dernière réclamation de ce run.",
+      'Les instructions reçues par l’agent lors de la dernière prise en charge de cette exécution.',
     briefOf: 'Tentative {{attempt}}, réclamation {{time}}',
     briefUnavailable:
       "Aucune invite complète n'est disponible pour cette exécution.",
@@ -1015,8 +1039,8 @@ const frFR: LocaleResource<typeof enUS> = {
     took: 'a pris {{duration}}',
     pendingInputs_one: "Commentaire {{count}} en attente de l'Agent",
     pendingInputs_other: "Commentaires {{count}} en attente de l'Agent",
-    inputDelivered_one: "Remis à l'Agent",
-    inputDelivered_other: "Entrées {{count}} fournies à l'Agent",
+    inputDelivered_one: 'Transmis à l’agent',
+    inputDelivered_other: '{{count}} entrées transmises à l’agent',
     tokens: 'Jetons {{input}} entrants, {{output}} sortants',
     kinds: {
       text: 'Agent',
@@ -1026,15 +1050,15 @@ const frFR: LocaleResource<typeof enUS> = {
       allowed: 'Autorisé',
       denied: 'Refusé',
       input: 'Entrée',
-      checkout: 'Paiement',
+      checkout: 'Checkout',
       status: 'Statut',
       error: 'Erreur',
       usage: 'Utilisation',
     },
     summary_many: 'Événements {{created}} · {{count}} créés',
     pendingInputs_many: "Commentaires {{count}} en attente de l'agent",
-    inputDelivered_many: "Entrées {{count}} fournies à l'agent",
-    inputDelivered_zero: "Entrées {{count}} fournies à l'agent",
+    inputDelivered_many: '{{count}} entrées transmises à l’agent',
+    inputDelivered_zero: '{{count}} entrée transmise à l’agent',
   },
   failures: {
     runnerUpgrade:
@@ -1060,7 +1084,7 @@ const frFR: LocaleResource<typeof enUS> = {
     toolRateLimit: "L'outil de codage était limité en débit.",
     toolNetwork: "L'outil de codage n'a pas pu atteindre son service.",
     toolProcess: "L'outil de codage s'est arrêté de manière inattendue.",
-    contextOverflow: 'La conversation est devenue trop longue pour le modèle.',
+    contextOverflow: 'La conversation dépasse la limite de contexte du modèle.',
     delegatedQueueTimeout:
       "Expiration du délai d'attente de la file d'attente de délégation ; retiré",
     queuedExpired: 'Aucun runtime n’a pris le environnement d’exécution.',
@@ -1088,7 +1112,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Saisissez un pourcentage entier de 1 à 100, ou laissez vide.',
       ceilingPaused:
         'Une fenêtre a atteint le plafond ; les nouveaux travaux concernés attendent la réinitialisation ou un changement du plafond.',
-
       workspaceStatus: {
         active: 'Les travaux continuent',
         ended: 'Terminé · nettoyage autorisé',
@@ -1117,8 +1140,8 @@ const frFR: LocaleResource<typeof enUS> = {
         "Un Agent au quota peut toujours être sélectionné. Les travaux seront mis en file d'attente avec leur délai d'attente existant.",
       partial: 'Fonctionne sur {{available}} · {{blocked}} au quota',
       workspaceSize: "Taille de l'espace de travail : {{value}}",
-      providers_one: 'Fournisseur {{count}} au quota',
-      providers_other: 'Fournisseurs {{count}} au quota',
+      providers_one: '{{count}} fournisseur au quota épuisé',
+      providers_other: '{{count}} fournisseurs au quota épuisé',
       models_one: '{{count}} modèle au quota',
       models_other: '{{count}} modèles au quota',
       models_many: '{{count}} modèles au quota',
@@ -1168,7 +1191,7 @@ const frFR: LocaleResource<typeof enUS> = {
       noUsage: 'Aucune donnée de quota pour le moment',
       hint: 'Une marque s’efface d’elle-même à l’heure de réinitialisation connue, ou quand l’outil signale à nouveau du quota disponible. Ne l’effacez à la main qu’après avoir confirmé que le quota est rétabli. Seuls le propriétaire du runtime et les administrateurs peuvent effacer les marques.',
       marks_many: 'Quotas {{count}}',
-      providers_many: 'Fournisseurs {{count}} au quota',
+      providers_many: '{{count}} fournisseurs au quota épuisé',
       ceilingSaved:
         '{{tool}} suspend désormais les nouvelles exécutions à {{value}} % d’utilisation',
       ceilingRemoved:
@@ -1254,7 +1277,7 @@ const frFR: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Limites par outil de codage',
       hint: "Combien d'exécutions de chaque outil de codage sont nécessaires en même temps, par exemple moins pour un outil dont l'abonnement autorise moins de sessions. Laissez-en un vide pour le limiter uniquement aux exécutions simultanées.",
-      none: 'Aucune limite',
+      none: 'Aucune',
       invalid: 'Entrez les nombres entiers de 1 à 64 ou laissez-les vides.',
       inputLabel: 'Exécutions de {{tool}} en même temps',
       overTotal:
@@ -1473,19 +1496,15 @@ const frFR: LocaleResource<typeof enUS> = {
     tokenToolSlots: 'Par outil de codage : {{limits}}.',
     connected: '{{name}} est connecté.',
     done: 'Terminé',
-    system: {
-      macos: 'macOS',
-      linux: 'Linux',
-      windows: 'Windows',
-    },
+    system: { macos: 'macOS', linux: 'Linux', windows: 'Windows' },
   },
   chat: {
     clamp: { more: 'Afficher plus', less: 'Afficher moins' },
     options: {
       title: 'Options de la conversation',
       summary: 'Options de la conversation : {{summary}}',
-      effort: 'Effort de raisonnement',
-      effortValue: 'Effort de raisonnement : {{level}}',
+      effort: 'Niveau de raisonnement',
+      effortValue: 'Niveau de raisonnement : {{level}}',
       providerDefault: 'Par défaut du fournisseur',
       agentDefault: 'Par défaut',
       defaultEffort: 'Par défaut',
@@ -1523,21 +1542,138 @@ const frFR: LocaleResource<typeof enUS> = {
         ultra: 'Ultra',
       },
     },
-    // Not translated yet: the English wording.
     process: {
-      ...withPluralForms(panelEnUS.chat.process, 'fr-FR'),
+      separator: ' · ',
+      plan: 'Plan {{done}}/{{total}}',
+      inProgress: 'En cours…',
+      thinking: 'Réflexion…',
+      failed_one: '{{count}} échec',
+      failed_other: '{{count}} échecs',
+      failed_many: '{{count}} échecs',
+      counts: {
+        think_one: '{{count}} réflexion',
+        think_other: '{{count}} réflexions',
+        think_many: '{{count}} réflexions',
+        execute_one: '{{count}} commande exécutée',
+        execute_other: '{{count}} commandes exécutées',
+        execute_many: '{{count}} commandes exécutées',
+        read_one: '{{count}} fichier lu',
+        read_other: '{{count}} fichiers lus',
+        read_many: '{{count}} fichiers lus',
+        skill_one: '{{count}} compétence lue',
+        skill_other: '{{count}} compétences lues',
+        skill_many: '{{count}} compétences lues',
+        edit_one: '{{count}} fichier modifié',
+        edit_other: '{{count}} fichiers modifiés',
+        edit_many: '{{count}} fichiers modifiés',
+        search_one: '{{count}} recherche',
+        search_other: '{{count}} recherches',
+        search_many: '{{count}} recherches',
+        fetch_one: '{{count}} page consultée',
+        fetch_other: '{{count}} pages consultées',
+        fetch_many: '{{count}} pages consultées',
+        other_one: '{{count}} outil utilisé',
+        other_other: '{{count}} outils utilisés',
+        other_many: '{{count}} outils utilisés',
+      },
+      kinds: {
+        think: 'Réflexion',
+        execute: 'Exécuter',
+        read: 'Lire',
+        skill: 'Compétence',
+        edit: 'Modifier',
+        search: 'Rechercher',
+        fetch: 'Consulter',
+        other: 'Outil',
+      },
+      actions: {
+        write: 'Écrire',
+        create: 'Créer',
+        delete: 'Supprimer',
+        move: 'Déplacer',
+      },
+      status: {
+        running: 'En cours',
+        stopped: 'Arrêté',
+        interrupted: 'Interrompu',
+        noOutput: 'Aucune sortie',
+        exitCode: 'Code de sortie {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} ligne',
+        lines_other: '{{count}} lignes',
+        lines_many: '{{count}} lignes',
+        results_one: '{{count}} résultat',
+        results_other: '{{count}} résultats',
+        results_many: '{{count}} résultats',
+      },
       output: {
-        ...panelEnUS.chat.process.output,
         full: 'Afficher la sortie complète',
         hideFull: 'Masquer la sortie complète',
         truncated: 'La sortie a dépassé 64 Ko et a été tronquée.',
         unavailable: 'Impossible de lire la sortie enregistrée.',
         loading: 'Chargement de la sortie enregistrée…',
+        omitted: '… Lignes précédentes omises : {{count}}',
+        tail: '{{total}} lignes · les {{shown}} dernières affichées',
+      },
+      input: 'Entrée',
+      result: 'Résultat',
+      subAgent: {
+        title: 'Sous-agent · {{task}}',
+        untitled: 'Sous-agent',
+        running: 'En cours…',
+        done: 'Terminé',
+        failed: 'Échec',
+        interrupted: 'Interrompu',
+        steps_one: '{{count}} étape',
+        steps_other: '{{count}} étapes',
+        steps_many: '{{count}} étapes',
+      },
+      turn: {
+        cancelled: 'Arrêté',
+        failed: 'Échec',
+        seconds_one: 'Durée : {{count}} seconde',
+        seconds_other: 'Durée : {{count}} secondes',
+        seconds_many: 'Durée : {{count}} secondes',
+        minutes: 'Durée : {{minutes}} min {{seconds}} s',
+        input: 'Entrée {{count}}',
+        cached: 'Cache {{count}}',
+        output: 'Sortie {{count}}',
+      },
+      phase: {
+        waiting:
+          'En attente de prise en charge par un environnement d’exécution…',
+        preparing: 'Préparation de l’espace de travail…',
+        starting: 'Démarrage de l’agent…',
+        thinking: 'Réflexion…',
+      },
+      stages: {
+        waiting: 'Prise en charge',
+        preparing: 'Préparer l’espace de travail',
+        starting: 'Démarrer l’agent',
+        thinking: 'Réflexion',
       },
     },
-    review: withPluralForms(panelEnUS.chat.review, 'fr-FR'),
-    queue: withPluralForms(panelEnUS.chat.queue, 'fr-FR'),
-    code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
+    review: {
+      waiting: 'En attente de votre approbation · {{action}}',
+      actions: {
+        execute: 'Exécuter une commande',
+        edit: 'Modifier un fichier',
+        read: 'Lire un fichier',
+        other: 'Utiliser {{tool}}',
+      },
+      approved: 'Vous avez approuvé',
+      denied: 'Vous avez refusé',
+      reason: 'Motif : {{reason}}',
+    },
+    queue: {
+      queued: 'En file d’attente · traité après ce tour',
+      withdrawn: 'Retiré',
+      unanswered: 'Sans réponse : le tour s’est terminé avant',
+      withdraw: 'Retirer',
+      taken: 'L’agent l’a déjà reçu',
+    },
+    code: { copy: 'Copier', copied: 'Copié' },
     failure: {
       stepLimit:
         'Ce tour a été mis en pause à la limite de {{limit}} étapes. La conversation et les résultats des outils sont conservés.',
@@ -1672,7 +1808,7 @@ const frFR: LocaleResource<typeof enUS> = {
       switchedToDefault:
         "Passé à {{name}}, la valeur par défaut du système, jusqu'à ce que {{own}} soit de retour.",
       switchedToOnline:
-        "{{own}} n'a pas de environnement d’exécution pour vous maintenant, donc {{name}} répond jusqu'à ce que {{own}} soit de retour.",
+        '{{own}} n’a actuellement aucun environnement d’exécution pour vous ; {{name}} répond donc jusqu’à ce que {{own}} soit de nouveau disponible.',
       onlineFallbackUnavailable:
         'Le Chat Agent de secours ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.',
       switchedAgent:
@@ -1689,8 +1825,7 @@ const frFR: LocaleResource<typeof enUS> = {
       question: 'Question',
       answer: 'Réponse',
       steps: 'Ses étapes',
-      usage:
-        '{{input}} tokens en entrée et {{output}} tokens en sortie utilisés.',
+      usage: 'Jetons utilisés : {{input}} en entrée, {{output}} en sortie.',
       state: {
         running: 'Réponse en cours…',
         completed: 'Répondu',
@@ -1702,11 +1837,9 @@ const frFR: LocaleResource<typeof enUS> = {
       thinking: 'Penser…',
       reading: 'En regardant {{subject}}',
       working: 'Travail sur {{subject}}',
-      ...{
-        count_one: '{{count}} étape',
-        count_other: '{{count}} étapes',
-        count_many: '{{count}} étapes',
-      },
+      count_one: '{{count}} étape',
+      count_other: '{{count}} étapes',
+      count_many: '{{count}} étapes',
       title: 'Étapes',
       waiting:
         'En attente d’un environnement d’exécution pour prendre en charge la demande…',
@@ -1714,7 +1847,6 @@ const frFR: LocaleResource<typeof enUS> = {
       started: 'L’Agent répond.',
       finished: 'L’Agent a fini de répondre.',
     },
-    // Plural forms of the panel wording, outside the typed shape (the rest falls back to English).
     agents: {
       personalOnly: 'Exécuteurs personnels uniquement',
       hint: "Répertorie les Agents activés et explique pourquoi on ne peut pas vous répondre maintenant. Les réponses courent sur un environnement d’exécution : la première réponse attend qu'on la prenne, généralement quelques secondes.",
@@ -1886,6 +2018,8 @@ const frFR: LocaleResource<typeof enUS> = {
       failed: 'Non envoyé',
       retry: 'Renvoyer',
       discard: 'Abandonner',
+      attachmentsGone:
+        'Certains fichiers ne sont plus disponibles : les fichiers non envoyés sont conservés un jour. Copiez le texte dont vous avez besoin, abandonnez ce message, puis ajoutez de nouveau les fichiers.',
     },
     composer: {
       label: 'Message à l’Agent',
@@ -1990,8 +2124,8 @@ const frFR: LocaleResource<typeof enUS> = {
       truncated:
         'Tronqué : le texte complet était trop long pour être conservé.',
       events: 'Transcription de l’exécution',
-      inputDelivered: '{{count}} entrée(s) transmise(s) à l’Agent',
-      tokens: '{{input}} tokens en entrée, {{output}} en sortie',
+      inputDelivered: 'Entrées transmises à l’agent : {{count}}',
+      tokens: 'Jetons : {{input}} en entrée, {{output}} en sortie',
       kinds: {
         text: 'Agent',
         thinking: 'Réflexion',
@@ -2034,7 +2168,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     usage: {
       title: 'Consommation',
-      context: 'Contexte {{used}} / {{size}} tokens ({{percent}} %)',
+      context: 'Contexte {{used}} / {{size}} jetons ({{percent}} %)',
       window: 'Fenêtre de contexte',
       input: 'Entrée',
       cached: 'En cache',
@@ -2051,9 +2185,9 @@ const frFR: LocaleResource<typeof enUS> = {
     saved: 'Agent de chat par défaut enregistré',
   },
   models: {
-    title: 'Modèles',
+    title: 'Services de modèles',
     description:
-      "Les services de modèles qu'appellent les Chat Agents et les modèles que chacun propose : modèles de chat pour les Chat Agents, modèles d'intégration et de reclassement pour la recherche.",
+      'Gérez les modèles de chat, d’embedding et de reclassement, ainsi que les services qui les fournissent.',
   },
   defaultModel: {
     title: 'Modèle de discussion par défaut',
@@ -2088,39 +2222,35 @@ const frFR: LocaleResource<typeof enUS> = {
       checkFailed:
         'Impossible de vérifier quels modèles ont déjà un agent ; l’enregistrement les ignore.',
     },
-    list: 'Services modèles',
-    columns: {
-      name: 'Nom',
-      provider: 'Type de fournisseur',
-      status: 'Statut',
-    },
+    list: 'Services de modèles',
+    columns: { name: 'Nom', provider: 'Type de fournisseur', status: 'Statut' },
     loadFailed: 'Impossible de charger les services de modèles',
     empty: {
-      title: 'Pas encore de service modèle',
+      title: 'Pas encore de service de modèles',
       description:
         'Une fois que vous avez ajouté un service de modèles, les Chat Agents peuvent répondre via celui-ci.',
-      readOnly: "Demandez à un administrateur d'ajouter un service modèle.",
+      readOnly: "Demandez à un administrateur d'ajouter un service de modèles.",
     },
     add: {
       open: 'Ajouter un service',
-      title: 'Ajouter un service modèle',
+      title: 'Ajouter un service de modèles',
       provider: 'Type de fournisseur',
       created: '{{title}} ajouté.',
     },
     status: {
-      on: 'Sur',
+      on: 'Activé',
       off: 'Désactivé',
       noKey: 'Pas de clé API',
-      noModels: 'Aucun modèle sur',
+      noModels: 'Aucun modèle activé',
     },
     service: {
       edit: 'Modifier {{title}}',
       defaultHost: 'Valeur par défaut du fournisseur',
       actions: "Plus d'actions pour {{title}}",
-      turnOn: 'Allumer',
-      turnOff: 'Éteindre',
+      turnOn: 'Activer',
+      turnOff: 'Désactiver',
       turnedOn: '{{title}} est activé.',
-      turnedOff: '{{title}} est éteint.',
+      turnedOff: '{{title}} est désactivé.',
       name: 'Nom',
       enabled: 'Activé',
       enabledHint:
@@ -2133,7 +2263,7 @@ const frFR: LocaleResource<typeof enUS> = {
       deleted: '{{title}} supprimé.',
     },
     connection: {
-      apiKey: 'Touche API',
+      apiKey: 'Clé API',
       keyPlaceholder: 'Collez la clé API',
       baseUrl: 'URL de base',
       baseUrlHint:
@@ -2152,7 +2282,7 @@ const frFR: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modèles',
       description:
-        "Vérifiez les modèles proposés par ce service et indiquez à quoi chacun sert : les modèles de chat répondent aux Agents, intègrent le texte d'index des modèles pour la recherche, reclassent les modèles dans l'ordre des résultats de recherche. Un modèle d'intégration peut demander des vecteurs d'une taille.",
+        'Sélectionnez les modèles proposés par ce service et indiquez à quoi sert chacun : les modèles de chat génèrent les réponses des agents, les modèles d’embedding indexent le texte pour la recherche et les modèles de reranking classent les résultats. Pour un modèle d’embedding, il peut être nécessaire d’indiquer la dimension des vecteurs.',
       fetching: 'Récupération des modèles du fournisseur…',
       fetchFailed: 'Le fournisseur ne liste pas ses modèles : {{message}}',
       fetch: 'Récupérer des modèles',
@@ -2204,11 +2334,7 @@ const frFR: LocaleResource<typeof enUS> = {
     search: 'Rechercher par nom, hôte ou fournisseur',
   },
   prices: {
-    kinds: {
-      chat: 'Chat',
-      embedding: 'Embedding',
-      rerank: 'Reclassement',
-    },
+    kinds: { chat: 'Chat', embedding: 'Embedding', rerank: 'Reclassement' },
     service: {
       disabled: 'Désactivé',
       deleted: 'Supprimé',
@@ -2296,7 +2422,7 @@ const frFR: LocaleResource<typeof enUS> = {
     noAttachments: 'Non joint nulle part.',
     title: 'Compétences',
     description:
-      'Instructions réutilisables avec fichiers de support. Attachez les valeurs par défaut de l’équipe globalement ou à un projet ou un répertoire de travail.',
+      'Gérez les compétences et définissez les compétences par défaut, globalement, pour un projet ou un répertoire de travail.',
     new: 'Nouvelle compétence',
     newTitle: 'Nouvelle compétence',
     newDescription:
@@ -2310,7 +2436,7 @@ const frFR: LocaleResource<typeof enUS> = {
     emptyReadOnly: "Demandez à un administrateur d'ajouter une compétence.",
     content: 'SKILL.md',
     contentHint:
-      'Le nom du dossier est le nom du dossier de la compétence : le modifier renomme la compétence. La description indique aux Agents quand la lire.',
+      'Le champ « name » de l’en-tête YAML (front matter) est le nom du dossier de la compétence : le modifier renomme la compétence. Le champ « description » indique aux agents quand la lire.',
     contentTooLarge: 'SKILL.md est plus grand que {{max}}.',
     emptyContent: "Cette compétence n'a pas encore de contenu.",
     created: 'Compétence créée "{{name}}"',
@@ -2443,6 +2569,36 @@ const frFR: LocaleResource<typeof enUS> = {
       updated: 'Mis à jour',
       global: 'Global',
     },
+    shipped: {
+      tag: 'Fournie par l’application',
+      available: 'Nouvelle version disponible',
+      follows:
+        'Fournie avec {{app}} {{version}} et mise à jour avec l’application.',
+      changed:
+        'Fournie avec {{app}}. Modifiée ici, elle n’est plus mise à jour automatiquement.',
+      offerTitle:
+        '{{app}} {{version}} propose une nouvelle version de cette compétence',
+      offerDescription:
+        'Cette compétence a été modifiée ici et n’a donc pas été mise à jour automatiquement. Comparez les deux versions, puis mettez à jour ou conservez la vôtre.',
+      offerRestored:
+        'Cette compétence est revenue à la version fournie par {{app}} et sera donc mise à jour au prochain démarrage de {{app}}. Comparez les deux versions pour mettre à jour maintenant.',
+      nameTaken:
+        'Une autre compétence s’appelle désormais {{name}}, le nom que cette mise à jour rétablit. Renommez ou supprimez cette compétence, puis relancez la mise à jour, ou conservez votre version.',
+      compare: 'Comparer',
+      keep: 'Conserver ma version',
+      update: 'Mettre à jour vers {{version}}',
+      compareTitle: 'Version actuelle → {{app}} {{version}}',
+      compareDescription:
+        'Lignes supprimées en rouge, lignes ajoutées en vert. La version actuelle reste dans l’historique.',
+      updated: 'Mise à jour vers la version de {{app}} {{version}}.',
+      kept: 'Votre version est conservée. Une version plus récente de {{app}} sera signalée ici.',
+      stale:
+        'La compétence ou sa nouvelle version a changé entre-temps. Comparez-les à nouveau.',
+      added: 'Ajoutée avec {{app}} {{version}}',
+      updatedNote: 'Mise à jour avec {{app}} {{version}}',
+      deleteHint:
+        'Elle est fournie avec {{app}} et les mises à jour suivantes ne la rajouteront pas.',
+    },
     versions: {
       title: 'Versions',
       description:
@@ -2508,7 +2664,8 @@ const frFR: LocaleResource<typeof enUS> = {
         "Aucun moteur d'exécution ne prend en charge {{features}}",
       secretsNotAllowed:
         "Nécessite un environnement d'exécution en équipe : {{variables}} est uniquement destiné aux environnements d'exécution en équipe.",
-      sameWorkActive: 'Après la course, déjà dessus',
+      sameWorkActive:
+        'En attente de la fin de l’exécution en cours pour la même tâche',
       concurrencyFull: 'Accès simultané complet ({{active}}/{{limit}})',
       runnersBusy: 'Les environnements d’exécution compatibles sont pleins',
       toolSlotsFull: 'Emplacements {{tool}} pleins ({{used}}/{{limit}})',
@@ -2521,8 +2678,8 @@ const frFR: LocaleResource<typeof enUS> = {
     unknownValue: '—',
   },
   access: {
-    section: 'Équipe d’agents',
-    businessSection: 'Équipe d’agents',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agents et compétences',
@@ -2534,7 +2691,7 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             related:
-              "Agents de changement et compétences (Agents qu'ils possèdent et compétences qu'ils ont créées)",
+              'Modifier les agents et les compétences (agents que la personne possède et compétences qu’elle a créées)',
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
@@ -2552,7 +2709,7 @@ const frFR: LocaleResource<typeof enUS> = {
             title: 'Utiliser dans des agents externes',
             description:
               'Télécharger la CLI de l’application et se connecter depuis des agents de codage externes.',
-            all: 'Utiliser la CLI de l’application',
+            all: 'Utiliser dans des agents externes',
           },
         },
       },
@@ -2573,25 +2730,27 @@ const frFR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
-        prices: 'Tarifs des modèles',
-        services: 'Services modèles',
+        prices: 'Utilisation',
+        services: 'Services de modèles',
         skills: 'Compétences',
-        mcp: 'Serveur MCP',
+        mcp: 'Accès MCP',
+        cliAccess: 'Accès CLI',
       },
     },
     mcpSettings: {
       read: 'Voir les paramètres',
       manage: 'Gérer les paramètres',
     },
-    actions: {
-      read: 'Afficher',
-      manage: 'Gérer',
+    cliSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
     },
+    actions: { read: 'Afficher', manage: 'Gérer' },
     keyScopes: {
       agents: {
         title: 'Agents',
         description:
-          "Voir Agents, compétences et courses ; changer d'Agent et de compétence, annuler et réessayer les exécutions.",
+          'Voir les agents, les compétences et les exécutions ; modifier les agents et les compétences, annuler et relancer des exécutions.',
       },
       runners: {
         title: 'Environnements d’exécution',
@@ -2599,14 +2758,14 @@ const frFR: LocaleResource<typeof enUS> = {
           "Voir environnements d’exécution et jetons d'inscription ; gérer les environnements d’exécution.",
       },
       prices: {
-        title: 'Tarifs des modèles',
+        title: 'Utilisation',
         description:
-          'Voir le modèle de prix à partir duquel les coûts sont estimés ; changez-les.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
-        title: 'Services modèles',
+        title: 'Services de modèles',
         description:
-          "Voir les services modèles et les modèles qu'ils proposent, jamais leurs clés.",
+          "Voir les services de modèles et les modèles qu'ils proposent, jamais leurs clés.",
       },
     },
   },
@@ -2625,12 +2784,12 @@ const frFR: LocaleResource<typeof enUS> = {
       none: 'Aucun agent ne vous est encore accessible. Demandez à un administrateur d’en ajouter un ou de vous autoriser à discuter avec l’un d’eux.',
     },
     effort: {
-      title: 'Effort de raisonnement',
+      title: 'Niveau de raisonnement',
       description:
-        'L’effort de raisonnement dans les conversations que vous lancez, sauf choix différent dans la conversation. Si l’outil de programmation ne prend pas en charge ce réglage, l’agent utilise sa valeur par défaut.',
-      label: 'Mon effort de raisonnement',
+        'Le niveau de raisonnement dans les conversations que vous lancez, sauf choix différent dans la conversation. Si l’outil de programmation ne prend pas en charge ce réglage, l’agent utilise sa valeur par défaut.',
+      label: 'Mon niveau de raisonnement',
       default: 'Valeur par défaut de chaque agent',
-      saved: 'Effort de raisonnement enregistré',
+      saved: 'Niveau de raisonnement enregistré',
     },
     runner: {
       label: 'Préférence d’environnement d’exécution',
@@ -2692,20 +2851,267 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} sur {{pages}}',
     total: '{{count}} au total',
   },
-  cli: shellEnUS.cli,
+  cli: {
+    menuLabel: 'Utiliser {{appName}} dans un agent',
+    dialogTitle: 'Utiliser {{appName}} dans un agent',
+    dialogDescription:
+      'Installez la CLI {{bin}} pour que votre agent de développement local (Claude Code, Codex, T3 Code, etc.) accède à {{appName}} avec vos autorisations.',
+    readOnlyBadge: 'Appels en lecture seule',
+    disabledTitle: 'L’accès CLI n’est pas activé',
+    disabledDescription:
+      'L’accès CLI externe n’est pas encore activé dans cette application. Une fois activé, les membres peuvent installer la CLI et se connecter depuis des agents de développement externes.',
+    later: 'Plus tard',
+    enableNow: 'Activer l’accès CLI maintenant',
+    enabledToast: 'Accès CLI activé',
+    usePermissionHint:
+      'Votre rôle ne comprend pas « Utiliser dans des agents externes » ; aucun jeton de téléchargement temporaire n’est donc généré ici. Demandez cette autorisation pour la connexion par navigateur ou connectez-vous avec une clé API ci-dessous.',
+    unavailableDescription:
+      'Aucun paquet distribuable de la CLI {{bin}} n’est encore disponible sur cette instance.',
+    unavailableTitle: 'Le paquet CLI de l’application n’est pas encore généré',
+    unavailableHint:
+      'Exécutez la commande ci-dessous pour générer le paquet universel de la CLI {{bin}} dans storage/runners/dist (ou liez-le localement pendant le développement). Les builds de production le font automatiquement.',
+    buildUniversalLabel: 'Générer localement un paquet CLI distribuable',
+    linkLocalLabel: 'Ou lier la CLI localement pour le développement',
+    prerequisites:
+      'Nécessite Node.js 24 ou version ultérieure. Le jeton de téléchargement temporaire est valable 30 minutes ({{maxDownloads}} téléchargements au maximum).',
+    regenerateToken: 'Régénérer le jeton',
+    mintingToken: 'Génération du jeton de téléchargement temporaire…',
+    tokenError: 'Impossible de générer le jeton de téléchargement de la CLI.',
+    tabs: {
+      agent: 'Prompt pour l’agent',
+      manual: 'Installation manuelle',
+      apiKey: 'Mode clé API',
+    },
+    agentTabHint:
+      'Collez ce prompt dans Claude Code, Codex ou T3 Code pour installer la CLI, lier les compétences et vous connecter :',
+    apiKeyTabHint:
+      'Pour les serveurs sans interface, les pipelines CI ou l’automatisation restreinte, authentifiez-vous avec une clé API via {{prefix}}_SERVER et {{prefix}}_API_KEY.',
+    manageKeys: 'Gérer les clés API',
+    promptIntro:
+      'Configure la CLI de {{appName}} (`{{bin}}`) sur cette machine afin de pouvoir travailler avec {{appName}} à l’adresse {{serverUrl}}.',
+    promptSteps: {
+      checkNode:
+        'Vérifie que Node.js 24 ou version ultérieure est installé (sous Windows, dans WSL).',
+      install:
+        'Installe la CLI avec ce jeton de téléchargement de courte durée (traite-le comme un secret et ne le répète pas dans ta réponse) :\n{{installCommand}}',
+      skills:
+        'Installe les compétences fournies avec la CLI à l’aide de `{{bin}} skills install`.',
+      login:
+        'Exécute `{{loginCommand}}` et donne-moi le lien de vérification et le code à approuver dans mon navigateur.',
+      verify:
+        'Termine par `{{bin}} whoami` et `{{bin}} --help` pour confirmer la connexion.',
+    },
+    platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
+    wslNote: 'Sous Windows, exécutez ces commandes dans WSL Ubuntu.',
+    steps: {
+      install: 'Installez la CLI',
+      login: 'Connectez-vous dans votre navigateur',
+      skills: 'Installez les compétences d’agent fournies',
+      verify: 'Vérifiez votre session et listez les commandes',
+    },
+  },
   mcp: {
-    ...mcpEnUS.mcp,
+    title: 'Accès MCP',
+    menu: 'MCP',
+    description:
+      'Ouvre les API métier de cette application aux clients IA externes via le protocole standard MCP. L’authentification du compte, les autorisations du rôle et les règles par ligne s’appliquent.',
+    status: {
+      enabled: 'Activé',
+      disabled: 'Désactivé',
+      readOnly: 'Lecture seule',
+    },
     readOnlyAccess:
       'Vous disposez du droit « Voir les paramètres ». Pour modifier la configuration MCP, il vous faut « Gérer les paramètres ».',
+    storeDisabled:
+      'Le stockage de configuration est désactivé : ces paramètres proviennent de la configuration de déploiement et ne peuvent pas être modifiés ici.',
+    loadFailed: 'Impossible de charger les paramètres d’accès MCP',
+    enable: {
+      title: 'Activer l’accès MCP',
+      description:
+        'Tant que l’accès est désactivé, le point de terminaison {{path}} répond 404. Vous pouvez choisir les modules ci-dessous avant de l’activer.',
+    },
+    readOnly: {
+      title: 'Lecture seule',
+      description:
+        'Lorsque cette option est activée, les clients MCP peuvent uniquement lire les données, sans écrire ni modifier d’état.',
+    },
     endpoint: {
-      ...mcpEnUS.mcp.endpoint,
+      title: 'Point de terminaison MCP',
       description:
         'Connectez-vous avec une clé API. Les membres et les clés restreintes doivent disposer de l’autorisation métier « Utiliser MCP ».',
+      copy: 'Copier le point de terminaison',
+      copied: 'Point de terminaison copié',
+      guide: 'Guide de configuration',
+    },
+    metaTools: 'Méta-outils intégrés :',
+    excludedNote:
+      'Les actions interdites en ligne de commande ne sont jamais proposées via MCP. Une action à haut risque n’est utilisable qu’avec une clé pour laquelle elle a été expressément sélectionnée.',
+    modules: {
+      title: 'Accès aux modules',
+      description:
+        'Choisissez les modules autorisés. Une action n’est disponible que si l’utilisateur et la clé API en ont tous deux l’autorisation.',
+      open: 'Modules autorisés : {{open}} / {{total}}',
+      readOnlyBanner:
+        '« Lecture seule » est activé : le nombre d’actions de chaque module ci-dessous n’inclut pas les écritures.',
+      search: 'Rechercher un module par nom ou ID…',
+      clearSearch: 'Effacer la recherche',
+      business: 'Modules métier',
+      system: 'Modules système et d’administration',
+      groupOpen: 'Autorisés : {{open}} / {{total}}',
+      blocked: 'Bloqué',
+      actionCount: 'Disponible(s) : {{count}}',
+      viewActions: 'Afficher les actions',
+      hideActions: 'Masquer les actions',
+      noMatch: 'Aucun module ne correspond.',
+      empty: 'Aucun module ne propose encore d’actions.',
+      read: 'LECTURE',
+      write: 'ÉCRITURE',
+    },
+    securityHint:
+      'Conseil de sécurité : pour limiter davantage un client externe (par exemple, consulter les tickets sans les modifier), créez-lui dans « Clés API » une clé restreinte aux autorisations minimales.',
+    unsaved: {
+      badge: 'Non enregistré',
+      message:
+        'Les paramètres d’accès MCP contiennent des modifications non enregistrées',
+      reset: 'Réinitialiser',
+      save: 'Enregistrer',
+      saved: 'Enregistré ; la modification s’applique immédiatement.',
+      conflict:
+        'Quelqu’un d’autre a modifié la configuration entre-temps. Les derniers paramètres sont affichés ; refaites votre modification.',
     },
     dialog: {
-      ...mcpEnUS.mcp.dialog,
+      menuLabel: 'Utiliser dans un client MCP',
+      title: 'Utiliser {{appName}} dans un client MCP',
+      description:
+        'Connectez cette application à un client IA externe avec votre clé API ; il n’accède qu’à ce que permettent votre rôle et la portée de la clé.',
+      disabledTitle: 'L’accès MCP n’est pas activé',
+      disabledDescription:
+        'L’accès MCP n’est pas encore activé dans cette application. Une fois l’accès activé, les clients externes pourront se connecter via le point de terminaison standard Streamable HTTP.',
+      later: 'Plus tard',
+      enableNow: 'Activer l’accès MCP maintenant',
+      enabled: 'Accès MCP activé',
+      step1: 'Point de terminaison MCP',
+      readOnlyBadge: 'Appels en lecture seule',
+      step2: 'Préparez une clé API',
       step2Hint:
         'Créez une clé API restreinte avec « Utiliser MCP » et les seules actions nécessaires au client.',
+      manageKeys: 'Gérer les clés API',
+      step3: 'Configuration du client',
+      copySnippet: 'Copier la configuration',
+      snippetCopied: 'Configuration copiée',
+      copyPrompt: 'Copier le prompt',
+      promptCopied: 'Prompt copié',
+      tools: 'Outils disponibles après la connexion :',
+      tabs: {
+        claudeCode: 'Claude Code',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        opencode: 'OpenCode',
+        prompt: 'Prompt générique',
+      },
+      snippets: {
+        claudeCodeCli:
+          '# Option 1 : l’ajouter en ligne de commande (recommandé)',
+        claudeCodeFile:
+          '# Option 2 : l’écrire dans le fichier .mcp.json du projet',
+        cursor:
+          '// À écrire dans .cursor/mcp.json (projet) ou ~/.cursor/mcp.json (global)',
+        keyEnv:
+          '# Conservez la clé API dans la variable d’environnement {{env}}',
+        codexCli: '# Option 1 : l’ajouter en ligne de commande',
+        codexFile: '# Option 2 : l’écrire dans ~/.codex/config.toml',
+        opencodeFile:
+          '# À écrire dans opencode.json (projet) ou ~/.config/opencode/opencode.json (global)',
+        prompt:
+          'Ajoute cette application NocoBase comme serveur MCP dans ta configuration personnelle, au niveau utilisateur, afin de pouvoir utiliser ses outils :\n\n- Nom : {{name}}\n- Transport : Streamable HTTP (distant, sans état, sans OAuth)\n- URL : {{url}}\n- Authentification : chaque requête envoie l’en-tête "Authorization: Bearer {{key}}"\n\nÉtapes :\n1. Suis ta propre documentation pour ajouter un serveur MCP distant et écris la configuration ci-dessus dans ton fichier de configuration utilisateur, jamais dans un fichier d’un projet ou d’un dépôt partagé. Laisse {{key}} exactement tel quel.\n2. Indique-moi le chemin complet du fichier modifié et le champ qui contient l’en-tête, et rappelle-moi d’y remplacer {{key}} par ma propre clé API.\n3. Ne me demande jamais la clé API dans la conversation, et ne l’affiche ni ne la répète jamais.\n4. Attends que je te dise que je l’ai renseignée. Recharge ensuite la configuration si ton client en a besoin, connecte-toi et liste les outils du serveur pour vérifier que tout fonctionne : tu devrais voir list_modules, list_actions et invoke_action.',
+      },
+    },
+  },
+  cliSettings: {
+    title: 'Accès CLI',
+    menu: 'CLI',
+    description:
+      'Permet aux membres d’installer et d’utiliser la CLI de l’application depuis des agents de développement externes et des terminaux, avec authentification du compte, autorisations du rôle et règles par ligne.',
+    status: {
+      enabled: 'Activé',
+      disabled: 'Désactivé',
+      readOnly: 'Lecture seule',
+    },
+    readOnlyAccess:
+      'Vous pouvez voir les paramètres d’accès CLI. Pour les modifier, il vous faut « Gérer les paramètres ».',
+    storeDisabled:
+      'Le stockage de configuration est désactivé : ces paramètres proviennent de la configuration de déploiement et ne peuvent pas être modifiés ici.',
+    loadFailed: 'Impossible de charger les paramètres d’accès CLI',
+    enable: {
+      title: 'Activer l’accès CLI externe',
+      description:
+        'Tant qu’il est désactivé, l’installation externe de la CLI, la découverte du manifeste et les appels directs CLI sont refusés ; les environnements d’exécution hébergés et les agents en ligne ne sont pas affectés. Vous pouvez configurer le nom de la commande et les modules ci-dessous avant de l’activer.',
+    },
+    readOnly: {
+      title: 'Lecture seule',
+      description:
+        'Lorsque cette option est activée, les clients CLI externes peuvent uniquement exécuter des commandes de lecture ; les commandes d’écriture sont masquées et refusées.',
+    },
+    brand: {
+      binLabel: 'Nom de la commande CLI',
+      binFormatError:
+        'Utilisez de 2 à 32 lettres minuscules, chiffres ou tirets, en commençant par une lettre.',
+      binReservedError:
+        '« {{bin}} » est réservé afin d’éviter tout conflit avec des commandes système courantes. Choisissez un autre nom.',
+      binNotEditable:
+        'Cette application distribue sa CLI via un paquet npm externe ; le nom de la commande est donc fixé par ce paquet.',
+      envPrefixHint:
+        'Les variables d’environnement utilisent {{prefix}}_SERVER et {{prefix}}_API_KEY.',
+      displayNameLabel: 'Nom d’affichage de la CLI',
+      displayNameHint:
+        'Affiché dans la fenêtre d’installation, l’aide et les compétences d’agent. Laissez vide pour utiliser « {{fallback}} ».',
+      renameWarning:
+        'Le changement du nom de commande de {{from}} à {{to}} s’applique aux nouvelles installations et aux mises à jour. Les utilisateurs existants peuvent exécuter « {{from}} update » pour passer à « {{to}} ».',
+    },
+    install: {
+      title: 'Script d’installation',
+      description:
+        'Les membres doivent disposer de « Utiliser dans des agents externes » dans Opérations métier pour générer des jetons de téléchargement temporaires et se connecter.',
+      notBuilt: 'Non généré',
+      copy: 'Copier la commande',
+      copied: 'Commande copiée',
+      guide: 'Guide de configuration',
+    },
+    builtInCommands: 'Commandes intégrées :',
+    excludedNote:
+      'Les routes exclues du manifeste CLI ne sont jamais exposées ; les opérations à haut risque nécessitent des autorisations explicites.',
+    modules: {
+      title: 'Accès aux modules',
+      description:
+        'Choisissez les modules que les clients CLI externes peuvent découvrir et appeler. Une commande ne fonctionne que si l’appelant en a aussi l’autorisation.',
+      open: 'Modules autorisés : {{open}} / {{total}}',
+      readOnlyBanner:
+        '« Lecture seule » est activé : le nombre de commandes de chaque module ci-dessous n’inclut pas les commandes d’écriture.',
+      search: 'Rechercher des modules ou commandes…',
+      clearSearch: 'Effacer la recherche',
+      business: 'Modules métier',
+      system: 'Modules système et d’administration',
+      groupOpen: 'Autorisés : {{open}} / {{total}}',
+      blocked: 'Bloqué',
+      commandCount: 'Commandes : {{count}}',
+      viewCommands: 'Afficher les commandes',
+      hideCommands: 'Masquer les commandes',
+      noMatch: 'Aucun module ni aucune commande ne correspond.',
+      empty: 'Aucun module ne propose encore de commandes CLI.',
+      read: 'LECTURE',
+      write: 'ÉCRITURE',
+    },
+    securityHint:
+      'Conseil de sécurité : pour limiter davantage un script ou un agent externe (par exemple consulter des enregistrements sans les modifier), créez une clé API restreinte aux autorisations minimales dans « Clés API ».',
+    unsaved: {
+      badge: 'Non enregistré',
+      message:
+        'Les paramètres d’accès CLI contiennent des modifications non enregistrées',
+      reset: 'Réinitialiser',
+      save: 'Enregistrer',
+      saved: 'Enregistré ; la modification s’applique immédiatement.',
+      conflict:
+        'Quelqu’un d’autre a modifié la configuration entre-temps. Les derniers paramètres sont affichés ; refaites votre modification.',
     },
   },
 };

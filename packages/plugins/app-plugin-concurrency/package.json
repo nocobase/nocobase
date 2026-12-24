@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-plugin-concurrency",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "description": "Application-owned concurrency services, process-local Mutex instances and public implementation tools.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -11,11 +11,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Concurrency control",
-      "zh-CN": "并发控制"
+      "zh-CN": "并发控制",
+      "zh-TW": "並行控制",
+      "ja-JP": "同時実行制御",
+      "ko-KR": "동시성 제어",
+      "ru-RU": "Управление параллелизмом",
+      "de-DE": "Nebenläufigkeitskontrolle",
+      "es-ES": "Control de concurrencia",
+      "fr-FR": "Contrôle de la concurrence",
+      "pt-BR": "Controle de concorrência",
+      "id-ID": "Kontrol konkurensi",
+      "vi-VN": "Kiểm soát đồng thời"
     },
     "description": {
       "en-US": "Locks and concurrency limits",
-      "zh-CN": "锁和并发限制"
+      "zh-CN": "锁和并发限制",
+      "zh-TW": "鎖定和並行限制",
+      "ja-JP": "ロックと同時実行数の制限",
+      "ko-KR": "잠금 및 동시 실행 제한",
+      "ru-RU": "Блокировки и ограничения параллельного выполнения",
+      "de-DE": "Sperren und Begrenzung gleichzeitiger Ausführungen",
+      "es-ES": "Bloqueos y límites de concurrencia",
+      "fr-FR": "Verrous et limites de concurrence",
+      "pt-BR": "Bloqueios e limites de concorrência",
+      "id-ID": "Kunci dan batas konkurensi",
+      "vi-VN": "Khóa và giới hạn đồng thời"
     }
   },
   "sideEffects": false,

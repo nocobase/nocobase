@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/document-extractor",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "description": "Worker-isolated local document text extraction without application or model dependencies.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -47,7 +47,8 @@
   },
   "dependencies": {
     "mammoth": "^1.12.3",
-    "officeparser": "^6.0.4",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0",
     "pdf-parse": "^1.1.1",
     "word-extractor": "^1.0.4",
     "@e965/xlsx": "0.20.3"
@@ -55,6 +56,8 @@
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/yauzl": "3.4.0",
+    "fflate": "0.8.3",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",

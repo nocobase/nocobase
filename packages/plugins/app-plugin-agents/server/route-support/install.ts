@@ -101,6 +101,12 @@ service=1`,
   validate: `if [ "$runner" = 1 ] && { [ "$server_explicit" = 0 ] || [ -z "$server" ]; }; then
   echo '--runner requires --server <url>. Run: curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --runner --server <server> --token <registration token>' >&2
   exit 2
+fi
+if [ "$runner" = 1 ]; then
+  # A hosted runtime keeps the packaged command: the external name and brand are for people's own machines.
+  cli="$cli_product"
+  cli_display_name=""
+  cli_env_prefix=""
 fi`,
   defaultPrefix: `runner_prefix="\${runner_prefix:-$HOME/.local/share/$runner_cmd}"`,
   credentials: `# The token says what it is for; the other kind fails here, before anything is installed.
@@ -132,11 +138,11 @@ registered() {
   resolveFailure: `  if [ "$status" = 401 ] && [ "$runner" = 1 ] && registered; then
     installed=used
     return 0
-  elif [ "$status" = 401 ] && [ "$runner" = 0 ] && [ -x "$dir/current/bin/$product" ]; then
-    say "The token was not accepted (used up or expired), but $product is installed in $dir already; run \\"$product update\\" to update it."
+  elif [ "$status" = 401 ] && [ "$runner" = 0 ] && [ -x "$dir/current/bin/$cmd" ]; then
+    say "The token was not accepted (used up or expired), but $cmd is installed in $dir already; run \\"$cmd update\\" to update it."
     installed=kept
     return 0
-  elif [ "$status" = 404 ] && [ "$runner" = 1 ] && [ "$product" = "$cli" ] && grep -F '"reason":"NOT_FOUND"' "$tmp/resolve" >/dev/null 2>&1; then
+  elif [ "$status" = 404 ] && [ "$runner" = 1 ] && [ "$cmd" = "$cli" ] && grep -F '"reason":"NOT_FOUND"' "$tmp/resolve" >/dev/null 2>&1; then
     say "$server serves no $cli CLI; installing the runtime without it."
     installed=missing
     return 0
@@ -203,8 +209,25 @@ fi`,
 # or "missing" (the application serves no CLI; with --runner the runtime is installed without it).
 `,
 };
-export function installScript(options: InstallScriptOptions): string {
-  return sharedInstallScript({ ...options, extensions: RUNNER_EXTENSIONS });
+export interface AgentsInstallScriptOptions extends InstallScriptOptions {
+  /** Whether external CLI installation (without `--runner`) is enabled. Defaults to `true`. */
+  readonly cliEnabled?: boolean;
+}
+
+const DISABLED_CLI_CHECK = `if [ "$runner" = 0 ]; then
+  fail "CLI access is disabled on this application. Ask an administrator to enable it in System settings > AI > CLI."
+fi
+`;
+
+export function installScript(options: AgentsInstallScriptOptions): string {
+  const { cliEnabled = true, ...rest } = options;
+  const extensions: InstallScriptExtensions = cliEnabled
+    ? RUNNER_EXTENSIONS
+    : {
+        ...RUNNER_EXTENSIONS,
+        credentials: `${DISABLED_CLI_CHECK}${RUNNER_EXTENSIONS.credentials ?? ''}`,
+      };
+  return sharedInstallScript({ ...rest, extensions });
 }
 /** API documentation for the public Runner installer. */
 export const installOpenapi: DescribeRouteOptions = {

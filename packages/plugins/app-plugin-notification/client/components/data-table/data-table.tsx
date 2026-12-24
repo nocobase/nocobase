@@ -101,10 +101,7 @@ export function DataTable<TData>({
                   {group.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className={cn(
-                        'h-9 px-3 text-xs font-medium text-muted-foreground',
-                        columnClassName[header.column.id],
-                      )}
+                      className={columnClassName[header.column.id]}
                     >
                       {header.isPlaceholder
                         ? null

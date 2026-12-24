@@ -15,7 +15,7 @@ import {
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-type RunnerHeldItem = runnerAdminRoutes.RunnerHeldItem;
+
 const { tags, RunnerHeldItemSchema, caller, conversationLabel } =
   runnerAdminRoutes;
 
@@ -23,7 +23,7 @@ const { tags, RunnerHeldItemSchema, caller, conversationLabel } =
 const agentsPersonalListRunnerWork: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runnerParam, notVisible, visibleRunner } =
+    const { runnerParam, notVisible, heldWork, visibleRunner } =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
@@ -50,23 +50,7 @@ const agentsPersonalListRunnerWork: AppApiRouteContribution<AppPluginApplication
           caller(context).userId,
           conversationLabel(context),
         );
-        const jobs = (
-          await services.jobs.list({ runnerId: runner.id, limit: 200 })
-        ).filter(
-          (job) => job.status === 'dispatched' || job.status === 'running',
-        );
-        const data: RunnerHeldItem[] = [
-          ...runs,
-          ...jobs.map((job) => ({
-            id: job.id,
-            kind: 'job' as const,
-            title: job.title ?? job.kind,
-            status: job.status as RunnerHeldItem['status'],
-            startedAt: job.startedAt ?? job.dispatchedAt,
-            path: null,
-          })),
-        ];
-        return context.json({ data, meta: { total: data.length } });
+        return context.json(await heldWork(runner.id, runs));
       },
     );
   });

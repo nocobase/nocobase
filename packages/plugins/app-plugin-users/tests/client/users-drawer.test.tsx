@@ -362,13 +362,13 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   const confirm = await screen.findByRole('alertdialog');
   await user.click(
-    within(confirm).getByRole('button', { name: 'Cancel', exact: true }),
+    within(confirm).getByRole('button', { name: 'Keep editing', exact: true }),
   );
   expect(name).toHaveValue('Alice draft');
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );
@@ -1004,7 +1004,7 @@ it('asks to check the list when the form reopens after a save with an unknown re
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );

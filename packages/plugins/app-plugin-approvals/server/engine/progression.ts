@@ -1,3 +1,5 @@
+import { fieldChanges } from '../documents/changes.js';
+import { checkPersonFields } from '../documents/relations.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import {
   corePolicies,
@@ -26,6 +28,7 @@ import { type EventAction, type NodeRunRow, type TaskRow } from './rows.js';
 import { fail } from './errors.js';
 import { readableStepName } from './titles.js';
 import {
+  type AssigneeTrace,
   type AutoDecision,
   type HookAction,
   type Id,
@@ -37,7 +40,187 @@ import {
 } from './types.js';
 
 import type { EngineContext } from './context.js';
+import type { ApprovalKernel } from './kernel.js';
+import type { ApprovalNodeContext, NodeResult } from '../node-types.js';
 export class Progression {
+  private async pluginContext(
+    op: Operation,
+    nodeRun: NodeRunRow,
+    compiled: unknown,
+  ): Promise<ApprovalNodeContext<unknown>> {
+    return {
+      db: op.db,
+      values: JSON.parse(
+        (await this.ctx.transitions.documentOf(op)).data,
+      ) as JsonObject,
+      documentId: String(op.run.documentId),
+      initiatorId: op.run.initiatorId,
+      nodeRun,
+      compiled,
+      afterCommit: (callback) => op.tx.afterCommit(callback),
+    };
+  }
+  private async settlePlugin(
+    op: Operation,
+    context: ApprovalNodeContext<unknown>,
+    result: Exclude<NodeResult, { kind: 'wait' }>,
+  ): Promise<void> {
+    const { nodeRun } = context;
+    const plugin = this.ctx.options.extensions?.nodeTypes.get(nodeRun.nodeType);
+    if (!plugin)
+      fail(
+        'FEATURE_UNAVAILABLE',
+        'Missing approval node type: ' + nodeRun.nodeType,
+      );
+    if (result.kind === 'complete') {
+      if (!plugin.outcomes.includes(result.outcome))
+        fail('INVALID_ARGUMENT', 'Undeclared approval node outcome.');
+    } else {
+      op.conclusion = result.kind;
+      op.conclusionComment = result.comment ?? null;
+      op.action = {
+        type: result.kind,
+        comment: op.conclusionComment,
+        actorId: null,
+      };
+    }
+    let changes: JsonObject | undefined;
+    if (result.kind === 'complete' && result.save) {
+      // Submission and preceding edits can already have advanced updatedAt in this transaction.
+      const document = await this.ctx.data.documentRow(
+        op.db,
+        context.documentId,
+      );
+      const { previous, edited, snapshots } = await this.ctx.data.edits(
+        op.db,
+        op.model,
+        document,
+        nodeRun.nodeKey,
+        op.run.initiatorId,
+        result.save,
+        false,
+        true,
+      );
+      await checkPersonFields(op.db, op.model, edited, snapshots);
+      changes = fieldChanges(previous, edited);
+      await this.ctx.data.storeEdits(op, document, edited, snapshots);
+      context.values = edited;
+    }
+    const outcome = result.kind === 'complete' ? result.outcome : result.kind;
+    const ext =
+      result.kind === 'complete' && result.values
+        ? { values: result.values }
+        : undefined;
+    await this.ctx.store.finishNodeRun(
+      op,
+      nodeRun,
+      'completed',
+      outcome,
+      null,
+      ext,
+    );
+    await this.ctx.store.event(
+      op,
+      'extension',
+      {
+        nodeType: nodeRun.nodeType,
+        ...(changes ? { changes } : {}),
+        outcome,
+        ...(plugin.publishResults && ext ? { values: ext.values } : {}),
+        ...(result.comment ? { comment: result.comment } : {}),
+      },
+      undefined,
+      nodeRun.nodeKey,
+      nodeRun,
+      null,
+    );
+    if (!this.ctx.options.simulateNodes)
+      await plugin.leave?.(
+        {
+          ...context,
+          nodeRun: {
+            ...nodeRun,
+            status: 'completed',
+            outcome,
+            endedAt: op.now,
+            ...(ext ? { ext } : {}),
+          },
+        },
+        'completed',
+      );
+  }
+  public async resume({
+    nodeRunId,
+    requestId,
+    result,
+  }: Parameters<ApprovalKernel['resumeNode']>[0]): Promise<void> {
+    const { transitions, store } = this.ctx;
+    const db = this.ctx.options.database.connection();
+    const row = await db
+      .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+      .findOne({ filter: { id: nodeRunId } });
+    if (row?.status !== 'active' || row.ext?.missingAtEntry) return;
+    const runId = String(row.runId);
+    const before = await store.run(db, runId);
+    const model = await this.ctx.options.definitions.model(before.versionId);
+    const node = model.places.get(row.nodeKey)?.node;
+    if (
+      node?.type !== 'plugin' ||
+      !this.ctx.options.extensions?.nodeTypes.has(node.pluginType)
+    )
+      return;
+    const actor = { id: 'system' };
+    const prepared = await transitions.prepare(
+      model,
+      actor,
+      before.initiatorId,
+    );
+    const lock = await transitions.runLock(runId);
+    await transitions.transaction(async (tx) => {
+      const connection = tx.handle as DatabaseConnection;
+      await lock(connection);
+      const run = await store.run(connection, runId);
+      if (
+        !run.latest ||
+        run.status !== 'running' ||
+        run.currentNodeKey !== row.nodeKey
+      )
+        return;
+      const active = await connection
+        .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
+        .findOne({ filter: { id: nodeRunId, status: 'active' } });
+      const operation = 'resume:' + nodeRunId;
+      if (
+        !active ||
+        (await transitions.request(connection, runId, requestId, operation))
+      )
+        return;
+      const op = transitions.operation(
+        connection,
+        tx,
+        await transitions.bump(connection, run),
+        actor,
+        this.ctx.clock(),
+        prepared,
+      );
+      await this.settlePlugin(
+        op,
+        await this.pluginContext(op, active, node.compiled),
+        result,
+      );
+      if (!op.conclusion) await this.walk(op, nodeAfter(model, node.key));
+      await transitions.finish(op);
+      await transitions.saveRequest(
+        connection,
+        runId,
+        requestId,
+        operation,
+        {},
+        op.now,
+      );
+    });
+  }
+
   public constructor(private readonly ctx: EngineContext) {}
   // ---------------------------------------------------------------------------------------------------------------
   // Advancing (sections 3.3–3.5, 4.1).
@@ -68,6 +251,33 @@ export class Progression {
     node: CompiledNode,
   ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
     switch (node.type) {
+      case 'plugin': {
+        const plugin = this.ctx.options.extensions?.nodeTypes.get(
+          node.pluginType,
+        );
+        const row = await this.ctx.store.createNodeRun(
+          op,
+          node,
+          'active',
+          null,
+          plugin ? undefined : { missingAtEntry: true },
+        );
+        await this.ctx.store.event(
+          op,
+          'extension',
+          { nodeType: node.pluginType },
+          undefined,
+          node.key,
+          row,
+          null,
+        );
+        if (!plugin || this.ctx.options.simulateNodes) return 'wait';
+        const context = await this.pluginContext(op, row, node.compiled);
+        const result = await plugin.enter(context);
+        if (result.kind === 'wait') return 'wait';
+        await this.settlePlugin(op, context, result);
+        return { next: nodeAfter(op.model, node.key) };
+      }
       case 'branch': {
         const record = JSON.parse(
           (await this.ctx.transitions.documentOf(op)).data,
@@ -81,7 +291,7 @@ export class Progression {
                   f.string('status').eq('completed'),
                   f.or(node.stepKeys.map((key) => f.string('nodeKey').eq(key))),
                 ]),
-              select: (s) => s.fields('nodeKey', 'outcome'),
+              select: (s) => s.fields('nodeKey', 'outcome', 'ext'),
               sort: (s) => s.field('id').asc(),
             })
           : [];
@@ -90,7 +300,10 @@ export class Progression {
           relationKey: (field) =>
             op.model.documentModel.properties[field]?.source?.targetKey,
           steps: new Map(
-            results.map(({ nodeKey, outcome }) => [nodeKey, { outcome }]),
+            results.map(({ nodeKey, outcome, ext }) => [
+              nodeKey,
+              { outcome, values: ext?.values },
+            ]),
           ),
           ...(applicant ? { applicant } : {}),
         });
@@ -532,6 +745,51 @@ export class Progression {
       },
     );
   }
+  public async resolveAssignees(
+    db: DatabaseConnection,
+    model: FlowModel,
+    node: WorkNode,
+    values: Readonly<Record<string, unknown>>,
+    initiatorId: string,
+  ): Promise<string[]> {
+    const people = await this.ctx.data.snapshot(
+      model,
+      initiatorId,
+      [],
+      node,
+      db,
+    );
+    const plan = people.plans?.get(node.key);
+    if (!plan) return this.limit(this.assigneesOf(people, node));
+    return (
+      await this.resolvePlan(plan, node, db, people.active, values, initiatorId)
+    ).assignees;
+  }
+
+  private async resolvePlan(
+    plan: PlanItem[],
+    node: WorkNode | CompiledCcNode,
+    db: DatabaseConnection,
+    active: ReadonlySet<string>,
+    values: Readonly<Record<string, unknown>>,
+    subjectId: string,
+  ) {
+    const applicant = plan.some((item) =>
+      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
+    )
+      ? await this.ctx.store.user(db, subjectId)
+      : undefined;
+    return this.evaluatePlan(
+      plan,
+      node.key,
+      db,
+      active,
+      values,
+      subjectId,
+      applicant,
+    );
+  }
+
   private async arriving(
     op: Operation,
     node: WorkNode | CompiledCcNode,
@@ -543,19 +801,13 @@ export class Progression {
       (await this.ctx.transitions.documentOf(op)).data,
     ) as JsonObject;
     const subjectId = op.run.initiatorId;
-    const applicant = plan.some((item) =>
-      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
-    )
-      ? await this.ctx.store.user(op.db, subjectId)
-      : undefined;
-    const { inputs, assignees } = await this.evaluatePlan(
+    const { inputs, assignees, traces } = await this.resolvePlan(
       plan,
-      node.key,
+      node,
       op.db,
       op.people.active,
       values,
       subjectId,
-      applicant,
     );
     // Persist only identifiers for people fields, never cached display names.
     for (const [path, value] of Object.entries(inputs)) {
@@ -586,6 +838,8 @@ export class Progression {
         conditions: plan.map((item) => item.condition),
         variables: inputs,
         assignees,
+        // How each condition found its people with the organization as it was, for the approval's record.
+        ...(traces.length ? { traces } : {}),
         ...(plan.some((item) => item.needs?.subject) ? { subjectId } : {}),
         ...(!assignees.length && node.type !== 'cc'
           ? { empty: this.emptyPolicy(op.model) }
@@ -606,8 +860,13 @@ export class Progression {
     values: Readonly<Record<string, unknown>>,
     subjectId: string,
     applicant: Record<string, unknown> | undefined,
-  ): Promise<{ inputs: Record<string, unknown>; assignees: string[] }> {
+  ): Promise<{
+    inputs: Record<string, unknown>;
+    assignees: string[];
+    traces: AssigneeTrace[];
+  }> {
     const inputs: Record<string, unknown> = {};
+    const traces: AssigneeTrace[] = [];
     const ids = new Set<string>();
     for (const [index, { condition, needs, ids: fixed }] of plan.entries()) {
       try {
@@ -633,20 +892,25 @@ export class Progression {
             } else target = (target[key] ??= {}) as Record<string, unknown>;
           }
         }
-        const resolved =
-          fixed ??
-          (await this.ctx.options.people.scopes!.resolve([condition], {
+        if (fixed) {
+          for (const id of fixed) if (active.has(id)) ids.add(id);
+          continue;
+        }
+        const { userIds, conditions } =
+          await this.ctx.options.people.scopes!.explain([condition], {
             connection: db,
             subjectId,
             variables,
-          }));
-        for (const id of resolved) if (!fixed || active.has(id)) ids.add(id);
+          });
+        for (const id of userIds) ids.add(id);
+        const steps = conditions[0]?.trace;
+        if (steps) traces.push({ condition: index, steps, userIds });
       } catch (error) {
         this.unavailable(nodeKey, index, error);
       }
     }
     const assignees = this.limit([...ids]);
-    return { inputs, assignees };
+    return { inputs, assignees, traces };
   }
   private limit(ids: string[]): string[] {
     if (ids.length > 500)

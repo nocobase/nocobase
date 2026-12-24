@@ -32,7 +32,13 @@ import {
 import { Input } from '../../components/ui/input.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { errorText, useNotify } from '../../hooks/use-notify.js';
+import {
+  errorText,
+  failureReason,
+  ModelAnswerError,
+  modelFailureText,
+  useNotify,
+} from '../../hooks/use-notify.js';
 import {
   baseUrlOf,
   newServiceTitle,
@@ -41,24 +47,15 @@ import {
 import { useModelProviders } from '../../online/use-model-providers.js';
 import type { SourceEvents } from './add-agent-sources.js';
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-/** The provider did not answer over the connection given: for its key, for the network, or for a reason of its own. */
-class ConnectionFailed extends Error {
-  public readonly reason: ModelConnectionFailure | null;
-
-  public constructor(answer: {
-    readonly message?: string | null;
-    readonly reason?: ModelConnectionFailure;
-  }) {
-    super(answer.message ?? '');
-    this.reason = answer.reason ?? null;
-  }
-}
-
+/** Whether the provider refused the key or was never reached; null when neither is known. */
 const reasonOf = (error: unknown): ModelConnectionFailure | null =>
-  error instanceof ConnectionFailed ? error.reason : null;
+  error instanceof ModelAnswerError ? (error.answer.reason ?? null) : null;
+
+/** The failure of a connection whose provider did not answer at all. */
+const unreachableOf = (error: unknown): ModelAnswerError | null =>
+  error instanceof ModelAnswerError && error.answer.reason === 'network'
+    ? error
+    : null;
 
 /** The server got no answer from the provider: says so, and what to check, without blaming what was typed. */
 function Unreachable({
@@ -67,7 +64,7 @@ function Unreachable({
   testId,
 }: {
   readonly title: string;
-  readonly error: Error;
+  readonly error: ModelAnswerError;
   readonly testId: string;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
@@ -78,7 +75,13 @@ function Unreachable({
       <AlertDescription>
         <p>{t('agents.add.unreachable.hint')}</p>
         <p className='text-xs break-words'>
-          {t('agents.add.unreachable.detail', { message: error.message })}
+          {t('agents.add.unreachable.detail', {
+            // The code of a refused or lost connection helps whoever checks it; a timeout is said in words.
+            message:
+              error.answer.failure?.reason === 'unreachable'
+                ? error.message
+                : failureReason(t, error),
+          })}
         </p>
       </AlertDescription>
     </Alert>
@@ -104,7 +107,7 @@ export function SaveKey({
         service: service.name,
         apiKey: key.trim(),
       });
-      if (!answer.ok) throw new ConnectionFailed(answer);
+      if (!answer.ok) throw new ModelAnswerError(answer);
       await api.updateService(service.name, { apiKey: key.trim() });
       queryClient.setQueryData(
         agentsKeys.providerModels(service.name),
@@ -120,6 +123,7 @@ export function SaveKey({
       );
     },
   });
+  const saveUnreachable = unreachableOf(save.error);
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <SecretInput
@@ -146,16 +150,16 @@ export function SaveKey({
         {save.isPending ? <Spinner data-icon='inline-start' /> : null}
         {t('agents.add.fix.saveKey')}
       </Button>
-      {save.error && reasonOf(save.error) === 'network' ? (
+      {saveUnreachable ? (
         <Unreachable
           title={service.title}
-          error={save.error}
+          error={saveUnreachable}
           testId={`add-agent-fix-unreachable-${service.name}`}
         />
       ) : save.isError ? (
         <p role='alert' className='w-full text-xs text-destructive'>
           {t('agents.add.fix.connectFailed', {
-            message: errorText(t, save.error, messageOf(save.error)),
+            message: failureReason(t, save.error),
           })}
         </p>
       ) : null}
@@ -197,7 +201,7 @@ export function EnableService({
       </Button>
       {enable.isError ? (
         <p role='alert' className='w-full text-xs text-destructive'>
-          {errorText(t, enable.error, messageOf(enable.error))}
+          {errorText(t, enable.error, t('common.requestFailed'))}
         </p>
       ) : null}
     </div>
@@ -244,7 +248,7 @@ export function ServiceForm({
       if (!answer.ok) {
         // An answer without a list, unlike no answer, is what connecting through a model id is for.
         if (answer.reason !== 'network') setByIdOffered(true);
-        throw new ConnectionFailed(answer);
+        throw new ModelAnswerError(answer);
       }
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
@@ -293,7 +297,7 @@ export function ServiceForm({
         kind: 'chat',
         dimensions: null,
       });
-      if (!check.ok) throw new ConnectionFailed(check);
+      if (!check.ok) throw new ModelAnswerError(check);
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -335,14 +339,14 @@ export function ServiceForm({
   const failure = connect.error ?? connectById.error;
   // Only an answer refusing the key puts the error on the key; no answer at all says nothing of it.
   const keyRefused = reasonOf(failure) === 'auth';
-  const unreachable = reasonOf(failure) === 'network' ? failure : null;
+  const unreachable = unreachableOf(failure);
   const modelRefused =
     connectById.isError && reasonOf(connectById.error) === null;
   const connectError =
     connect.error && reasonOf(connect.error) !== 'network' ? (
       <FieldError data-testid='add-agent-service-error'>
         {t('agents.add.serviceForm.failed', {
-          message: errorText(t, connect.error, messageOf(connect.error)),
+          message: failureReason(t, connect.error),
         })}
       </FieldError>
     ) : null;
@@ -465,11 +469,7 @@ export function ServiceForm({
           {connectById.isError && !unreachable ? (
             <FieldError data-testid='add-agent-service-by-id-error'>
               {t('agents.add.serviceForm.failed', {
-                message: errorText(
-                  t,
-                  connectById.error,
-                  messageOf(connectById.error),
-                ),
+                message: failureReason(t, connectById.error),
               })}
             </FieldError>
           ) : (
@@ -577,7 +577,9 @@ export function TestConnection({
       else
         notify.error(
           undefined,
-          t('agents.add.connectionFailed', { message: check.message ?? '' }),
+          t('agents.add.connectionFailed', {
+            message: modelFailureText(t, check),
+          }),
         );
     },
     onError: (error) => notify.error(error),

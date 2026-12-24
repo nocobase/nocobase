@@ -25,16 +25,14 @@ export interface AllowBuildsEntry {
  * listing them costs nothing and means switching an app's database later just works. `better-sqlite3` is skipped:
  * it ships prebuilt binaries for every platform NocoBase supports and loads them before looking for a compiled one,
  * so its implicit `node-gyp rebuild` compiles nothing — but it still needs `make` to run, and fails the whole install
- * on a machine without a C++ toolchain, such as a slim Node.js container. `tesseract.js` arrives through
- * `officeparser` in the AI runtime and its `postinstall` only prints an OpenCollective donation notice, so it is
- * skipped too. The list mirrors the repository's own `pnpm-workspace.yaml`, so an application and the monorepo decide
+ * on a machine without a C++ toolchain, such as a slim Node.js container.
+ * The list mirrors the repository's own `pnpm-workspace.yaml`, so an application and the monorepo decide
  * the same packages the same way.
  */
 export const ALLOWED_BUILDS: readonly AllowBuildsEntry[] = [
   { name: 'better-sqlite3', allowed: false },
   { name: 'esbuild', allowed: true },
   { name: 'oracledb', allowed: true },
-  { name: 'tesseract.js', allowed: false },
   // just-bash's archive commands are not enabled by the OnlineAgent Sandbox.
   { name: '@mongodb-js/zstd', allowed: false },
   { name: 'node-liblzma', allowed: false },

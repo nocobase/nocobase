@@ -1,5 +1,11 @@
 # @nocobase/create-plugin
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 41becc5: Scaffold Client and Server locale resources for Korean and Russian as well, so that a new plugin starts with all twelve supported languages, and describe the twelve languages in the plugin development guidance.
+
 ## 3.0.0-beta.2
 
 ### Patch Changes

@@ -151,6 +151,8 @@ const deDE: LocaleResource<typeof enUS> = {
     disabled: 'Deaktiviert',
     discardHint: 'Nicht gespeicherte Änderungen gehen verloren.',
     discardTitle: 'Änderungen verwerfen?',
+    keepEditing: 'Weiter bearbeiten',
+    discardChanges: 'Änderungen verwerfen',
     editUser: 'Benutzer bearbeiten',
     userDetails: 'Benutzerdetails',
     close: 'Schließen',
@@ -320,6 +322,19 @@ const deDE: LocaleResource<typeof enUS> = {
     preview: 'Benutzer anzeigen',
     previewing: 'Wird angezeigt…',
     previewResult: 'Vorschauergebnis',
+    subject: 'der betreffenden Person',
+    previewFor: 'Vorschau für',
+    previewForPlaceholder: 'Personen nach Name suchen',
+    trace: {
+      title: 'So wurden sie ermittelt',
+      separator: ', ',
+      more: 'und {{count}} weitere',
+      nobody: 'niemand',
+      withheld:
+        'Sie dürfen die Personen und Abteilungen dieses Eintrags nicht sehen.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'Ein Eintrag konnte nicht aufgelöst werden. Korrigieren Sie den markierten Eintrag und zeigen Sie die Vorschau erneut an.',
     resolvedCount_one: '{{count}} Benutzer',
@@ -350,7 +365,7 @@ const deDE: LocaleResource<typeof enUS> = {
       unavailable: 'Diese Auswahlart ist hier nicht verfügbar.',
       typeNotFound: 'Diese Auswahlart ist auf dem Server nicht verfügbar.',
       subjectRequired:
-        'Dieser Eintrag hängt davon ab, wer den Vorgang startet, und es gibt keine Person, für die er in der Vorschau angezeigt werden kann.',
+        'Dieser Eintrag hängt von der Person ab, für die er ermittelt wird, und es ist niemand ausgewählt.',
       referenceNotFound:
         'Etwas, worauf sich dieser Eintrag bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie ihn.',
       invalidParams: 'Dieser Eintrag ist unvollständig oder ungültig.',
@@ -358,6 +373,10 @@ const deDE: LocaleResource<typeof enUS> = {
         'Die Benutzer konnten nicht angezeigt werden. Versuchen Sie es erneut.',
       previewForbidden:
         'Für die Vorschau der Benutzer ist die Berechtigung zum Anzeigen von Benutzern erforderlich.',
+      previewForForbidden:
+        'Eine Vorschau für andere erfordert die Berechtigung, diesen Benutzer zu bearbeiten.',
+      previewSubjectMissing:
+        'Dieser Benutzer existiert nicht mehr. Wählen Sie eine andere Person.',
     },
   },
   accept: {

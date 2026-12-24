@@ -21,6 +21,7 @@ import type {
 import {
   type Id,
   type Viewer,
+  containsPattern,
   bigIntParam,
   fail,
   encodeToken,
@@ -44,14 +45,13 @@ export async function tasks(
   if (box) {
     let tasks = db.query.selectFrom(COLLECTIONS.tasks + ' as t');
     if (query.q) {
-      const needle = query.q;
+      const pattern = containsPattern(db, query.q);
       tasks = tasks
         .innerJoin(COLLECTIONS.runs + ' as r', 'r.id', 't.runId')
         .where((eb) =>
-          eb(
+          eb.fn.escapedLike(
             eb.fn.lower('r.title'),
-            'like',
-            eb.fn.lower(eb.val('%' + needle + '%')),
+            eb.fn.lower(eb.val(pattern)),
           ),
         );
       const hidden = await ctx.options.definitions.hiddenTitleVersions(
@@ -137,74 +137,51 @@ async function searchTasks(
   const hidden = await ctx.options.definitions.hiddenTitleVersions(
     query.approvalKey,
   );
-  const needle = query.q ?? '';
-  const lowerNeedle = needle.toLocaleLowerCase();
-  const hasWildcard = /[%_]/.test(needle);
-  const needed = query.pageSize + 1;
-  const matchedIds: string[] = [];
-  let cursor = before;
-  const batchLimit = hasWildcard ? Math.max(needed * 2, 100) : needed;
+  const pattern = containsPattern(db, query.q ?? '');
+  let qb = db.query
+    .selectFrom(`${COLLECTIONS.tasks} as t`)
+    .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
+    .select('t.id as id')
+    .where((eb) =>
+      eb.fn.escapedLike(eb.fn.lower('r.title'), eb.fn.lower(eb.val(pattern))),
+    );
 
-  for (;;) {
-    let qb = db.query
-      .selectFrom(`${COLLECTIONS.tasks} as t`)
-      .innerJoin(`${COLLECTIONS.runs} as r`, 'r.id', 't.runId')
-      .select(['t.id as id', 'r.title as title'])
-      .where((eb) =>
-        eb(eb.fn.lower('r.title'), 'like', eb.fn.lower(eb.val(`%${needle}%`))),
-      );
-
-    for (const ids of chunked(hidden))
-      qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
-    switch (query.box) {
-      case 'pending':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.status', '=', 'pending');
-        break;
-      case 'done':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.status', 'in', ctx.acted())
-          .where('t.kind', '!=', 'cc');
-        break;
-      case 'cc':
-        qb = qb
-          .where('t.assigneeId', '=', viewer.id)
-          .where('t.kind', '=', 'cc');
-        if (query.read === false) qb = qb.where('t.status', '=', 'unread');
-        else if (query.read === true) qb = qb.where('t.status', '=', 'read');
-        break;
-      default:
-        fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
-    }
-    if (query.approvalKey)
-      qb = qb.where('t.approvalKey', '=', query.approvalKey);
-    if (cursor) {
-      qb = qb.where('t.id', '<', bigIntParam(cursor));
-    }
-
-    const candidates = await qb
-      .orderBy('t.id', 'desc')
-      .limit(batchLimit)
-      .execute<{ id: Id; title: string }>();
-    if (candidates.length === 0) break;
-
-    for (const candidate of candidates) {
-      if (
-        hasWildcard &&
-        !(candidate.title ?? '').toLocaleLowerCase().includes(lowerNeedle)
-      )
-        continue;
-      matchedIds.push(String(candidate.id));
-      if (matchedIds.length >= needed) break;
-    }
-    if (matchedIds.length >= needed || candidates.length < batchLimit) break;
-    const last = candidates[candidates.length - 1];
-    cursor = String(last.id);
+  for (const ids of chunked(hidden))
+    qb = qb.where('r.versionId', 'not in', ids.map(bigIntParam));
+  switch (query.box) {
+    case 'pending':
+      qb = qb
+        .where('t.assigneeId', '=', viewer.id)
+        .where('t.status', '=', 'pending');
+      break;
+    case 'done':
+      qb = qb
+        .where('t.assigneeId', '=', viewer.id)
+        .where('t.status', 'in', ctx.acted())
+        .where('t.kind', '!=', 'cc');
+      break;
+    case 'cc':
+      qb = qb.where('t.assigneeId', '=', viewer.id).where('t.kind', '=', 'cc');
+      if (query.read === false) qb = qb.where('t.status', '=', 'unread');
+      else if (query.read === true) qb = qb.where('t.status', '=', 'read');
+      break;
+    default:
+      fail('FEATURE_UNAVAILABLE', 'Task box is not registered.');
+  }
+  if (query.approvalKey) qb = qb.where('t.approvalKey', '=', query.approvalKey);
+  if (before) {
+    qb = qb.where('t.id', '<', bigIntParam(before));
   }
 
-  return tasksInOrder(ctx, db, matchedIds);
+  const candidates = await qb
+    .orderBy('t.id', 'desc')
+    .limit(query.pageSize + 1)
+    .execute<{ id: Id }>();
+  return tasksInOrder(
+    ctx,
+    db,
+    candidates.map((row) => String(row.id)),
+  );
 }
 
 function boxFilter(
@@ -321,12 +298,38 @@ async function taskItems(
   return items;
 }
 
-/** The header badge: my pending tasks, my unread copies, and for an administrator the tasks waiting for one. */
+function awaitingApplicant(db: DatabaseConnection, viewer: Viewer) {
+  return (
+    db.query
+      .selectFrom(COLLECTIONS.documents + ' as d')
+      // Match draftPage's ready version requirement without excluding returned documents.
+      .leftJoin(COLLECTIONS.flows + ' as f', 'f.key', 'd.approvalKey')
+      .leftJoin(COLLECTIONS.versions + ' as v', 'v.id', 'f.currentVersionId')
+      .where('d.applicantId', '=', viewer.id)
+      .where((eb) =>
+        eb.or([
+          eb('d.status', '=', 'returned'),
+          eb.and([
+            eb('d.status', '=', 'draft'),
+            eb('d.pluginSource', 'is not', null),
+            eb('v.state', '=', 'ready'),
+          ]),
+        ]),
+      )
+      .select((eb) => [eb.fn.countAll<number | string>().as('total')])
+  );
+}
+
+/**
+ * The header badge: my pending tasks, my documents waiting for my changes, my unread copies, and for an administrator
+ * the tasks waiting for one.
+ */
 export async function counts(
   ctx: ViewContext,
   viewer: Viewer,
 ): Promise<{
   pending: number;
+  toRevise: number;
   ccUnread: number;
   unassigned?: number;
 }> {
@@ -335,6 +338,10 @@ export async function counts(
   const pending = await tasks.count({
     filter: { assigneeId: viewer.id, status: 'pending' },
   });
+  const [count] = await awaitingApplicant(db, viewer).execute<{
+    total: number | string;
+  }>();
+  const toRevise = Number(count.total);
   const ccUnread = await tasks.count({
     filter: { assigneeId: viewer.id, kind: 'cc', status: 'unread' },
   });
@@ -349,7 +356,7 @@ export async function counts(
         ),
       );
   }
-  return { pending, ccUnread, ...badges };
+  return { pending, toRevise, ccUnread, ...badges };
 }
 
 /**
@@ -386,6 +393,15 @@ export async function taskGroups(
     (f) => f.and([mine(f), f.string('status').eq('pending')]),
     () => true,
   );
+  // My documents waiting for my changes are listed with my tasks, but are none.
+  for (const row of await awaitingApplicant(db, viewer)
+    .select('d.approvalKey as approvalKey')
+    .groupBy('d.approvalKey')
+    .execute<{ approvalKey: string; total: string | number }>())
+    pending.set(
+      row.approvalKey,
+      (pending.get(row.approvalKey) ?? 0) + Number(row.total),
+    );
   const done = await byKey((f) =>
     f.and([
       mine(f),
@@ -422,15 +438,19 @@ export async function taskGroups(
     }))
     started.set(row.approvalKey, 0);
 
+  const keys = new Set(
+    [pending, done, cc, started, unassigned].flatMap((counts) =>
+      counts ? [...counts.keys()] : [],
+    ),
+  );
+  const models = await ctx.currentModels(keys);
   const names = new Map<string, { name: string; icon: string }>();
-  const groups = async (
-    counts: ReadonlyMap<string, number>,
-  ): Promise<ApprovalTaskGroup[]> => {
+  const groups = (counts: ReadonlyMap<string, number>): ApprovalTaskGroup[] => {
     const result: ApprovalTaskGroup[] = [];
     for (const [approvalKey, count] of counts) {
       let named = names.get(approvalKey);
       if (!named) {
-        const model = await ctx.options.definitions.versionFor(approvalKey);
+        const model = models.get(approvalKey);
         named = model
           ? {
               name: modelText(model, model.approval.name, viewer.locale),
@@ -444,11 +464,11 @@ export async function taskGroups(
     return result.sort((a, b) => a.name.localeCompare(b.name, viewer.locale));
   };
   return {
-    pending: await groups(pending),
-    done: await groups(done),
-    cc: await groups(cc),
-    mine: await groups(started),
-    ...(unassigned ? { unassigned: await groups(unassigned) } : {}),
+    pending: groups(pending),
+    done: groups(done),
+    cc: groups(cc),
+    mine: groups(started),
+    ...(unassigned ? { unassigned: groups(unassigned) } : {}),
   };
 }
 

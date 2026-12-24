@@ -1,3 +1,4 @@
+import { messagePageRows } from './message-page.js';
 import {
   conversationAccess,
   createConversationShares,
@@ -2291,26 +2292,8 @@ export function createConversationService(
           cutoff,
         );
       else {
-        const rows = await messagesRepo(conn).findMany({
-          filter: (f) =>
-            f.and([
-              f.string('conversationId').eq(id),
-              f.number('seq').lte(cutoff),
-              ...(query.ids
-                ? [f.or(query.ids.map((key) => f.string('id').eq(key)))]
-                : []),
-              ...(query.before !== undefined
-                ? [f.number('seq').lt(query.before)]
-                : []),
-              ...(query.after !== undefined
-                ? [f.number('seq').gt(query.after)]
-                : []),
-            ]),
-          sort: (s) =>
-            query.after !== undefined || query.ids
-              ? s.field('seq').asc()
-              : s.field('seq').desc(),
-          limit: query.ids ? query.ids.length : query.limit + 1,
+        const rows = await messagePageRows(messagesRepo(conn), id, query, {
+          cutoffSeq: cutoff,
         });
         const hasMore = !query.ids && rows.length > query.limit;
         const selected = rows.slice(0, query.ids ? rows.length : query.limit);

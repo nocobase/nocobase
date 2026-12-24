@@ -36,6 +36,8 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
 import agentsGetCliInfo from './distribution/cli-info.js';
+import agentsGetCliSettings from './cli/settings-get.js';
+import agentsUpdateCliSettings from './cli/settings-patch.js';
 import agentsGetMcpSettings from './mcp/settings-get.js';
 import agentsUpdateMcpSettings from './mcp/settings-patch.js';
 import agentsGetMcpInfo from './mcp/info-get.js';
@@ -158,6 +160,9 @@ import agentsDeleteSkill from './skills/delete-by-id.js';
 import agentsListSkillVersions from './skills/get-versions.js';
 import agentsGetSkillVersion from './skills/get-versions-by-id.js';
 import agentsRestoreSkillVersion from './skills/post-versions-restore.js';
+import agentsGetSkillShippedUpdate from './skills/get-shipped-update.js';
+import agentsApplySkillShippedUpdate from './skills/post-apply-shipped-update.js';
+import agentsDismissSkillShippedUpdate from './skills/post-dismiss-shipped-update.js';
 import agentsUploadSkillFile from './skills/post-uploads.js';
 import agentsImportSkill from './skills/post-import.js';
 import agentsExportSkill from './skills/get-archive.js';
@@ -326,6 +331,9 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsListSkillVersions,
   agentsGetSkillVersion,
   agentsRestoreSkillVersion,
+  agentsGetSkillShippedUpdate,
+  agentsApplySkillShippedUpdate,
+  agentsDismissSkillShippedUpdate,
   agentsUploadSkillFile,
   agentsImportSkill,
   agentsExportSkill,
@@ -367,6 +375,8 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsUpdateAgent,
   agentsDeleteAgent,
   agentsPreviewAgentBrief,
+  agentsGetCliSettings,
+  agentsUpdateCliSettings,
   agentsGetMcpInfo,
   agentsGetMcpSettings,
   agentsUpdateMcpSettings,

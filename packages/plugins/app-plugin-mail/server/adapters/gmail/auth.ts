@@ -1,12 +1,11 @@
+import { expiry, required, splitScopes, tokenEndpointError } from '../oauth.js';
+export { expiry, required, splitScopes, tokenEndpointError } from '../oauth.js';
 import { diagnosticFetch, type MailFetch } from '../../diagnostic-fetch.js';
 import type {
   MailAuthorizedAccount,
   MailProviderAuthorization,
 } from '../../contracts/provider.js';
-import type {
-  MailProviderError,
-  MailProviderResult,
-} from '../../../shared/mail.js';
+import type { MailProviderResult } from '../../../shared/mail.js';
 
 import type {
   GmailCredential,
@@ -20,7 +19,6 @@ import {
   gmailRequest,
   responseError,
   fetchWithTimeout,
-  parseRetryAfter,
   readJson,
 } from './http.js';
 import { failure, unknownError } from './errors.js';
@@ -242,53 +240,4 @@ export async function exchangeToken(
       error: unknownError(error, 'GMAIL_OAUTH_REQUEST_FAILED'),
     };
   }
-}
-
-export function splitScopes(
-  value: string | undefined,
-  fallback: readonly string[],
-): readonly string[] {
-  return value?.split(/\s+/).filter(Boolean) ?? fallback;
-}
-
-export function expiry(seconds: number | undefined): string {
-  return new Date(Date.now() + (seconds ?? 3600) * 1000).toISOString();
-}
-
-export function required(value: string | undefined, label: string): string {
-  if (!value) throw new Error(`${label} is missing.`);
-  return value;
-}
-
-/**
- * Classify a failed OAuth token request. A refused grant, such as `invalid_grant` for a refresh token that was revoked
- * or has expired, means the account has to be reauthorized; a throttled request or a failure on the authorization
- * server's side does not, and is retried like any other Provider request.
- */
-export function tokenEndpointError(
-  prefix: string,
-  response: Response,
-  value: { readonly error?: string; readonly error_description?: string },
-  fallbackMessage: string,
-): MailProviderError {
-  const code = `${prefix}_OAUTH_${value.error ?? response.status}`;
-  const message = value.error_description ?? fallbackMessage;
-  const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
-  if (response.status === 429 || value.error === 'slow_down')
-    return {
-      code,
-      message,
-      category: 'rate_limit',
-      retryable: true,
-      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-    };
-  if (response.status >= 500 || value.error === 'temporarily_unavailable')
-    return {
-      code,
-      message,
-      category: 'provider',
-      retryable: true,
-      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-    };
-  return { code, message, category: 'authentication', retryable: false };
 }

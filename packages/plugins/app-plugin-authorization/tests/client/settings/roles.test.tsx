@@ -7,8 +7,8 @@ import {
 } from '../../../client/index.js';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Routes, Route } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { Routes, Route, useNavigate } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import {
   appNamespaces,
@@ -20,6 +20,8 @@ import RolesPage from '../../../client/settings/roles.js';
 import RoleCreate from '../../../client/settings/role-create.js';
 import RoleForm from '../../../client/settings/role-form.js';
 import enUS from '../../../client/locales/en-US.js';
+
+afterEach(() => vi.unstubAllGlobals());
 
 const words = enUS.settings;
 const editor = words.permissionEditor;
@@ -115,6 +117,18 @@ function api(roles: PermissionSet[]) {
             },
             { status: 409 },
           );
+        if (method === 'POST' && json?.key === 'administrator')
+          return Response.json(
+            {
+              error: {
+                code: 400,
+                status: 'INVALID_ARGUMENT',
+                message: 'Permission Set "administrator" is protected.',
+                reason: 'PROTECTED_PERMISSION_SET',
+              },
+            },
+            { status: 400 },
+          );
         if (method === 'POST' && json?.key) {
           const role = {
             key: json.key,
@@ -140,18 +154,31 @@ function api(roles: PermissionSet[]) {
   );
 }
 
+/** Stands in for the browser's back button. */
+function GoBack(): ReactElement {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => void navigate(-1)}>
+      Go back
+    </button>
+  );
+}
+
 function mount(
   route: string,
   calls: ReturnType<typeof api>,
   create: ReactElement = <RoleCreate />,
 ) {
   return renderWithApp(
-    <Routes>
-      <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={create} />
-        <Route path=':key/edit' element={<RoleForm />} />
-      </Route>
-    </Routes>,
+    <>
+      <Routes>
+        <Route path='/settings/roles' element={<RolesPage />}>
+          <Route path='create' element={create} />
+          <Route path=':key/edit' element={<RoleForm />} />
+        </Route>
+      </Routes>
+      <GoBack />
+    </>,
     {
       route,
       namespaces,
@@ -322,7 +349,9 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   await user.click(screen.getByRole('link', { name: /Support/ }));
   const dialog = await screen.findByRole('alertdialog');
   expect(within(dialog).getByText(words.discardTitle)).toBeVisible();
-  await user.click(within(dialog).getByRole('button', { name: words.cancel }));
+  await user.click(
+    within(dialog).getByRole('button', { name: words.keepEditing }),
+  );
   expect(
     screen.getByRole('checkbox', { name: appWords['en-US'].navigation.home }),
   ).not.toBeChecked();
@@ -397,6 +426,81 @@ it.each([
   expect(await screen.findByRole('heading', { name: 'Sales' })).toBeVisible();
 });
 
+it.each([
+  ['create', 1440],
+  ['create', 390],
+  ['discard', 1440],
+])(
+  'keeps what is typed at the New role address while the list still loads, then follows %s at width %i',
+  async (way, width) => {
+    // On a phone an open dialog has a history entry of its own, for the back button to close it.
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal(
+      'navigator',
+      Object.create(window.navigator, {
+        userActivation: { value: { isActive: true } },
+      }),
+    );
+    const user = userEvent.setup();
+    const answer = api([{ key: 'sales', title: 'Sales', grants: [] }]);
+    let release = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await mount('/settings/roles/create', (async (
+      request: Parameters<typeof answer>[0],
+    ) => {
+      if (
+        request.path === 'authorization/permissionSets' &&
+        request.method === 'GET'
+      )
+        await loaded;
+      return answer(request);
+    }) as never);
+    const create = within(
+      await screen.findByRole('dialog', { name: words.newRole }),
+    );
+    const name = create.getByLabelText(/Role name/);
+    await user.type(name, 'Staff');
+    release();
+    // The list opens its first role by itself; that is not the person leaving the dialog.
+    await screen.findByRole('link', { name: /Sales/, hidden: true });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(name).toHaveValue('Staff');
+    if (way === 'create') {
+      await user.type(
+        create.getByLabelText(new RegExp(`^${words.key}`)),
+        'staff',
+      );
+      await user.click(
+        create.getByRole('button', { name: words.createRoleAction }),
+      );
+    } else {
+      await user.click(create.getByRole('button', { name: words.cancel }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: words.discardChanges,
+        }),
+      );
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await screen.findByRole('heading', {
+        name: way === 'create' ? 'Staff' : 'Sales',
+      }),
+    ).toBeVisible();
+    if (way === 'create') {
+      // Going back to the bare list is a new visit, so it opens its first role again.
+      await user.click(screen.getByRole('button', { name: 'Go back' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Sales' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+  },
+);
+
 it('creates, copies and deletes roles from the list while targeting the chosen row', async () => {
   const user = userEvent.setup();
   const grants = [
@@ -423,6 +527,22 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   );
   expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
   expect(key).toHaveAttribute('aria-invalid', 'true');
+  // A key the application keeps for a built-in role is taken as well.
+  await user.clear(key);
+  await user.type(key, 'administrator');
+  await user.click(
+    create.getByRole('button', { name: words.createRoleAction }),
+  );
+  expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
+  // Leaving the dialog with something typed asks first, whichever way it is closed.
+  await user.keyboard('{Escape}');
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: words.keepEditing,
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(key).toHaveValue('administrator');
   await user.clear(key);
   await user.type(key, 'staff');
   await user.click(

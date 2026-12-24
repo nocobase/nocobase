@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -87,11 +87,31 @@
     "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Mailboxes",
-      "zh-CN": "邮箱"
+      "zh-CN": "邮箱",
+      "zh-TW": "信箱",
+      "ja-JP": "メールボックス",
+      "ko-KR": "메일함",
+      "ru-RU": "Почта",
+      "de-DE": "Postfächer",
+      "es-ES": "Buzones",
+      "fr-FR": "Boîtes mail",
+      "pt-BR": "Caixas de correio",
+      "id-ID": "Kotak surat",
+      "vi-VN": "Hộp thư"
     },
     "description": {
       "en-US": "Team and personal mailboxes",
-      "zh-CN": "团队邮箱和个人邮箱"
+      "zh-CN": "团队邮箱和个人邮箱",
+      "zh-TW": "團隊信箱和個人信箱",
+      "ja-JP": "チーム用と個人用のメールボックス",
+      "ko-KR": "팀 메일함과 개인 메일함",
+      "ru-RU": "Командные и личные почтовые ящики",
+      "de-DE": "Team- und persönliche Postfächer",
+      "es-ES": "Buzones de equipo y personales",
+      "fr-FR": "Boîtes mail d’équipe et personnelles",
+      "pt-BR": "Caixas de correio de equipe e pessoais",
+      "id-ID": "Kotak surat tim dan pribadi",
+      "vi-VN": "Hộp thư nhóm và cá nhân"
     },
     "appConfig": {
       "namespace": "mail",
@@ -133,6 +153,7 @@
         "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
         "mailListMessages": "server/routes/messages/list-messages.ts",
         "mailListConversations": "server/routes/messages/list-conversations.ts",
+        "mailCountMessages": "server/routes/messages/count-messages.ts",
         "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
         "mailSendMessage": "server/routes/messages/send-message.ts",
         "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",

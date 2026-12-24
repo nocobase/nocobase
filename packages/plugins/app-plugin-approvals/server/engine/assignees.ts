@@ -23,6 +23,8 @@ export interface AssigneeResolver<T = unknown> {
     params: T,
     context: {
       people: ApprovalPeopleDirectory;
+      /** Reuse this connection for any additional reads inside a transaction. */
+      db?: import('@nocobase/db').DatabaseConnection;
       nodeKey: string;
       initiatorId: string;
       scope: readonly UserScopeCondition[];
@@ -33,9 +35,25 @@ export interface AssigneeResolver<T = unknown> {
 export function scopeLookup(
   extensions: readonly import('../spi.js').ApprovalCheckExtension[] | undefined,
 ): UsesScope {
-  return (type) =>
-    extensions?.some(({ runtime }) => runtime.assignees.get(type)?.usesScope) ??
-    false;
+  const envLists = extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [];
+  const seen = new Set<string>();
+  for (const { owner, name } of envLists) {
+    const key = owner + '.' + name;
+    if (
+      !/^[a-z][a-zA-Z0-9_]*$/.test(name) ||
+      ['users', 'scope', 'constructor'].includes(name) ||
+      seen.has(key)
+    )
+      throw new Error('Invalid approval environment list: ' + key);
+    seen.add(key);
+  }
+  return Object.assign(
+    (type: string) =>
+      extensions?.some(
+        ({ runtime }) => runtime.assignees.get(type)?.usesScope,
+      ) ?? false,
+    { envLists },
+  );
 }
 
 export const applicant: AssigneeResolver = {
@@ -46,12 +64,18 @@ export const applicant: AssigneeResolver = {
 };
 
 type Position = 'cc' | 'assignee' | 'initiator';
-export function* selections(flow: Flow): Generator<{
+export interface ApprovalSelection {
   condition: UserScopeCondition;
   path: string;
   position: Position;
   key: string;
-}> {
+}
+export function* selections(
+  flow: Flow,
+  extensions?: readonly import('../spi.js').ApprovalCheckExtension[],
+): Generator<ApprovalSelection> {
+  for (const { runtime } of extensions ?? [])
+    for (const collect of runtime.selectionCollectors) yield* collect(flow);
   for (const [i, condition] of (flow.start?.initiators ?? []).entries())
     yield {
       condition,
@@ -68,7 +92,7 @@ export function* selections(flow: Flow): Generator<{
           position: 'cc',
           key: node.key,
         };
-    } else if (node.type !== 'branch')
+    } else if (node.type === 'approve' || node.type === 'handle')
       for (const [i, condition] of [node.assignee].flat().entries())
         yield {
           condition,

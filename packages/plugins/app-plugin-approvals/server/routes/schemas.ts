@@ -224,6 +224,7 @@ const displayLocale = z
 
 export const DocumentListQuery: z.ZodType<{
   locale?: string | undefined;
+  includePluginDrafts?: boolean | undefined;
   mine?: boolean | undefined;
   refKey?: string | undefined;
   status?: string | undefined;
@@ -235,6 +236,10 @@ export const DocumentListQuery: z.ZodType<{
   pageSize: number;
 }> = z.object({
   locale: displayLocale,
+  includePluginDrafts: booleanQuery.optional().meta({
+    description:
+      'Include my plugin-created drafts with returned documents when mine=true and status=returned.',
+  }),
   mine: booleanQuery.optional().meta({
     description: '`true`: the documents the caller started, drafts included.',
   }),
@@ -296,12 +301,25 @@ export const PeopleQuery: z.ZodType<{
 
 // --- Bodies ---------------------------------------------------------------------------------------------------------
 
+/** A positive 64-bit identifier, so a larger number is refused as input rather than failing in the database. */
+const int64Id = () =>
+  z
+    .string()
+    .regex(/^[1-9]\d{0,18}$/)
+    .refine((id) => id.length < 19 || id <= '9223372036854775807');
+const draftId = int64Id().optional().meta({
+  description:
+    'The caller’s draft of this approval, when continuing a saved form.',
+});
+
 export const PreviewPathBody: z.ZodType<{
+  draftId?: string | undefined;
   values: Values;
   versionId?: string | undefined;
   revision?: number | undefined;
 }> = z.strictObject({
   versionId: z.string().min(1).optional(),
+  draftId,
   revision: z.number().int().nonnegative().optional(),
   values: values.default({}),
 });
@@ -380,12 +398,6 @@ export const MarkReadBody: z.ZodType<{ requestId: string; read: boolean }> =
         'Set to false to mark the copy as unread. Omission marks it as read.',
     }),
   });
-/** A positive 64-bit identifier, so a larger number is refused as input rather than failing in the database. */
-const int64Id = () =>
-  z
-    .string()
-    .regex(/^[1-9]\d{0,18}$/)
-    .refine((id) => id.length < 19 || id <= '9223372036854775807');
 export const CommentBody: z.ZodType<{
   requestId: string;
   comment: string;
@@ -542,9 +554,14 @@ const uiSchema = assetsSchema
   });
 
 export const StartFormQuery: z.ZodType<{
+  draftId?: string | undefined;
   locale?: string | undefined;
   requestId?: string | undefined;
-}> = z.object({ locale: displayLocale, requestId: requestId.optional() });
+}> = z.object({
+  locale: displayLocale,
+  requestId: requestId.optional(),
+  draftId,
+});
 
 export const StartFormSchema: z.ZodType<ApprovalStartForm> = z
   .object({
@@ -591,7 +608,8 @@ export const PathStepSchema: z.ZodType<ApprovalPathStepView> = z
   .object({
     nodeKey: z.string(),
     name: z.string(),
-    type: z.enum(['approve', 'handle', 'cc']),
+    type: z.string(),
+    description: z.string().optional(),
     deferred: z.boolean().optional(),
     assignees: z.array(UserRefSchema),
     ...completionFields,
@@ -616,6 +634,11 @@ const CopySchema = z
     description: 'A copy the caller may mark, identified by its original task.',
   });
 
+const revisionCause = z.enum(['withdraw', 'return']).optional().meta({
+  description:
+    'While `returned`: `withdraw` when the applicant withdrew the document to change it, `return` when it was returned to them.',
+});
+
 const documentStatus = z.enum([
   'draft',
   'running',
@@ -636,7 +659,27 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
     title: z.string(),
     summary: json,
     summaryTitles: z.record(z.string(), z.string()),
+    summaryDisplay: z
+      .record(
+        z.string(),
+        z.object({
+          interface: z.string(),
+          widget: z.enum(FIELD_WIDGETS).optional(),
+          decimals: z.number().int().optional(),
+          currency: z.string().optional(),
+          grouping: z.boolean().optional(),
+          unit: z.string().optional(),
+          trueLabel: z.string().optional(),
+          falseLabel: z.string().optional(),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'How each summary field is shown: its input type and display widget, decimals and currency.',
+      }),
     status: z.string(),
+    revisionCause,
     initiator: UserRefSchema.nullable(),
     versionNo: z.number().int().nullable(),
     currentNodeKey: z.string().nullable(),
@@ -688,7 +731,7 @@ export const TaskGroupSchema: z.ZodType<
     icon: z.string(),
     count: z.number().int().meta({
       description:
-        'What still needs me: pending tasks, unread copies or unassigned tasks; 0 under `done` and `mine`.',
+        'What still needs me: pending tasks with my documents to revise, unread copies or unassigned tasks; 0 under `done` and `mine`.',
     }),
   })
   .meta({ ref: 'ApprovalFlowsTaskGroup' });
@@ -934,6 +977,7 @@ interface CenterSchemas {
   ActionResultSchema: z.ZodType<ApprovalActionResult>;
   CountsSchema: z.ZodType<{
     pending: number;
+    toRevise: number;
     ccUnread: number;
     unassigned?: number | undefined;
   }>;
@@ -1043,6 +1087,9 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     .meta({ ref: 'ApprovalFlowsTask' });
 
   const nodeViewSchema = z.object({
+    pluginView: z.unknown().optional(),
+    unavailable: z.boolean().optional(),
+    description: z.string().optional(),
     ...completionFields,
     key: z.string(),
     name: z.string(),
@@ -1076,6 +1123,7 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       name: z.string(),
       icon: z.string(),
       status: documentStatus,
+      revisionCause,
       title: z.string(),
       summary: json,
       initiator: UserRefSchema.nullable(),
@@ -1186,6 +1234,10 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
   const CountsSchema = z
     .object({
       pending: z.number().int(),
+      toRevise: z.number().int().meta({
+        description:
+          'My documents I withdrew or got back, waiting for my changes. List them with `mine=true&status=returned`.',
+      }),
       ccUnread: z.number().int(),
       ...fields.counts,
     })

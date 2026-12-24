@@ -15,7 +15,7 @@ const viVN: AuditLocaleResource = {
       updateSystemKey: 'Chỉnh sửa khóa API hệ thống',
       replaceSystemKeyPermissions: 'Thay thế quyền của khóa API hệ thống',
       rotateSystemKey: 'Xoay vòng khóa API hệ thống',
-      disableSystemKey: 'Vô hiệu hóa khóa API hệ thống',
+      disableSystemKey: 'Tắt khóa API hệ thống',
       enableSystemKey: 'Bật khóa API hệ thống',
       deleteSystemKey: 'Xóa khóa API hệ thống',
     },

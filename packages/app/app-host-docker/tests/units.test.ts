@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +14,7 @@ import {
 import { demuxLogs } from '../src/docker-api.js';
 import { normalizeTime } from '../src/logs.js';
 import { appSlug } from '../src/naming.js';
-import { entrySize, readTarFile, tarArchive, tarEntries } from '../src/tar.js';
+import { tarArchive } from '../src/tar.js';
 
 describe('settings', () => {
   it('refuses any environment setting', () => {
@@ -86,43 +85,19 @@ describe('settings', () => {
 });
 
 describe('tar', () => {
-  it('passes entries through and stops at the end-of-archive marker', async () => {
+  it('writes ustar headers, block-aligned contents and two zero end blocks', () => {
     const archive = tarArchive([
       { name: 'a.txt', content: 'hello' },
       { name: 'b.bin', content: Buffer.alloc(1500, 7) },
     ]);
-    const chunks: Buffer[] = [];
-    // Odd chunk sizes, to cross block boundaries.
-    const source = Readable.from(
-      Array.from({ length: Math.ceil(archive.length / 333) }, (_, index) =>
-        archive.subarray(index * 333, (index + 1) * 333),
-      ),
-    );
-    for await (const chunk of tarEntries(source as AsyncIterable<Buffer>))
-      chunks.push(chunk);
-    const passed = Buffer.concat(chunks);
-    expect(passed.length).toBe(archive.length - 1024);
-    expect(entrySize(passed.subarray(0, 512))).toBe(5);
-    expect(
-      (
-        await readTarFile(
-          Readable.from([archive]) as AsyncIterable<Buffer>,
-          'b.bin',
-        )
-      )?.length,
-    ).toBe(1500);
-  });
-
-  it('refuses a truncated archive', async () => {
-    const archive = tarArchive([
-      { name: 'a.txt', content: Buffer.alloc(2000) },
-    ]).subarray(0, 1024);
-    await expect(async () => {
-      for await (const chunk of tarEntries(
-        Readable.from([archive]) as AsyncIterable<Buffer>,
-      ))
-        void chunk;
-    }).rejects.toThrow(/middle of an entry/);
+    expect(archive.toString('ascii', 0, 6)).toBe('a.txt\0');
+    expect(archive.toString('ascii', 124, 136)).toBe('00000000005\0');
+    expect(archive.toString('ascii', 257, 265)).toBe('ustar\x0000');
+    expect(archive.toString('ascii', 512, 517)).toBe('hello');
+    expect(archive.subarray(517, 1024)).toEqual(Buffer.alloc(507));
+    expect(archive.toString('ascii', 1024, 1030)).toBe('b.bin\0');
+    expect(archive.subarray(1536, 3036)).toEqual(Buffer.alloc(1500, 7));
+    expect(archive.subarray(3036)).toEqual(Buffer.alloc(36 + 1024));
   });
 });
 

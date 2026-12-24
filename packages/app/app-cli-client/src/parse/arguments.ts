@@ -284,20 +284,19 @@ export function missingArguments(
   );
 }
 
-/** Reads the rest of the line, after the command's words, against the command's parameters. */
-export async function parseCommandLine<F extends CliFileRef>(
+const unavailable = (name: string): CliParseError =>
+  new CliParseError(
+    'FILES_UNAVAILABLE',
+    `--${name} sends a file from this machine; there are no files to send here.`,
+  );
+
+function scanArguments(
   command: CliCommand,
   rest: readonly string[],
-  options: CliParseOptions<F>,
-): Promise<CliCall<F>> {
-  try {
-    validateOperationCommand(command);
-  } catch (error) {
-    throw new CliParseError('UNSUPPORTED_CAPABILITY', (error as Error).message);
-  }
+  options: CliParseOptions,
+) {
   const { bin, io } = options;
   const values = new Map<CliParameter, unknown>();
-  const uploads = new Map<CliParameter, F[]>();
   const contentFiles = new Map<CliParameter, string>();
   const positional = positionalOf(command);
   const flags = new Map<string, CliParameter>();
@@ -321,11 +320,85 @@ export async function parseCommandLine<F extends CliFileRef>(
     (parameter) => parameter.fromEnv !== undefined,
   );
   let fromEnv = false;
-  const unavailable = (name: string): CliParseError =>
-    new CliParseError(
-      'FILES_UNAVAILABLE',
-      `--${name} sends a file from this machine; there are no files to send here.`,
+
+  function readParameter(
+    parameter: CliParameter,
+    name: string,
+    inline: string | undefined,
+    value: () => string,
+  ) {
+    if ((parameter.in === 'file' || parameter.binary) && !io.file)
+      throw unavailable(name);
+    if (parameter.changed) {
+      if (inline === undefined || inline === 'true') changedFlag = parameter;
+      else if (inline === 'false') changedFlag = undefined;
+      else throw invalid(`--${name} must be true or false.`);
+    } else if (parameter.ticket) {
+      if (ticketPath) throw invalid(`--${name} takes one file.`);
+      ticketPath = [parameter, value()];
+    } else if (parameter.in === 'file') fileUploads.push([parameter, value()]);
+    else if (parameter.binary) binaries.push([parameter, value()]);
+    else if (parameter.type === 'boolean' && inline === undefined)
+      values.set(parameter, true);
+    else
+      values.set(parameter, collect(parameter, values.get(parameter), value()));
+  }
+
+  function readFlag(
+    word: string,
+    name: string,
+    inline: string | undefined,
+    value: () => string,
+  ) {
+    if (name === 'operation-key' && command.idempotency) {
+      if (operationKey !== undefined)
+        throw invalid('--operation-key may only be specified once.');
+      operationKey = value();
+      try {
+        validateOperationKey(command.idempotency, operationKey);
+      } catch (error) {
+        throw invalid((error as Error).message);
+      }
+      return;
+    }
+    const parameter = flags.get(name);
+    if (parameter) {
+      readParameter(parameter, name, inline, value);
+      return;
+    }
+    const negated = name.startsWith('no-')
+      ? flags.get(name.slice(3))
+      : undefined;
+    if (negated?.changed) {
+      changedFlag = undefined;
+      return;
+    }
+    if (negated?.type === 'boolean') {
+      values.set(negated, false);
+      return;
+    }
+    const content = name.endsWith('-file')
+      ? command.parameters.find(
+          (candidate) =>
+            candidate.contentFile && `${candidate.name}-file` === name,
+        )
+      : undefined;
+    if (content) {
+      contentFiles.set(content, value());
+      return;
+    }
+    if (command.body?.file !== undefined && name === command.body.file) {
+      bodyPath = value();
+      return;
+    }
+    if (command.output.kind === 'download' && name === DOWNLOAD_OUT_FLAG) {
+      out = value();
+      return;
+    }
+    throw invalid(
+      `Unknown flag ${word.split('=')[0]}. Run \`${bin} ${commandWords(command)} --help\`.`,
     );
+  }
 
   for (let index = 0; index < rest.length; index += 1) {
     const word = rest[index];
@@ -364,84 +437,34 @@ export async function parseCommandLine<F extends CliFileRef>(
       index += 1;
       return next;
     };
-    if (name === 'operation-key' && command.idempotency) {
-      if (operationKey !== undefined)
-        throw invalid('--operation-key may only be specified once.');
-      operationKey = value();
-      try {
-        validateOperationKey(command.idempotency, operationKey);
-      } catch (error) {
-        throw invalid((error as Error).message);
-      }
-      continue;
-    }
-    const parameter = flags.get(name);
-    if (parameter) {
-      if ((parameter.in === 'file' || parameter.binary) && !io.file)
-        throw unavailable(name);
-      if (parameter.changed) {
-        if (inline === undefined || inline === 'true') changedFlag = parameter;
-        else if (inline === 'false') changedFlag = undefined;
-        else throw invalid(`--${name} must be true or false.`);
-      } else if (parameter.ticket) {
-        if (ticketPath) throw invalid(`--${name} takes one file.`);
-        ticketPath = [parameter, value()];
-      } else if (parameter.in === 'file')
-        fileUploads.push([parameter, value()]);
-      else if (parameter.binary) binaries.push([parameter, value()]);
-      else if (parameter.type === 'boolean' && inline === undefined)
-        values.set(parameter, true);
-      else
-        values.set(
-          parameter,
-          collect(parameter, values.get(parameter), value()),
-        );
-      continue;
-    }
-    const negated = name.startsWith('no-')
-      ? flags.get(name.slice(3))
-      : undefined;
-    if (negated?.changed) {
-      changedFlag = undefined;
-      continue;
-    }
-    if (negated?.type === 'boolean') {
-      values.set(negated, false);
-      continue;
-    }
-    const content = name.endsWith('-file')
-      ? command.parameters.find(
-          (candidate) =>
-            candidate.contentFile && `${candidate.name}-file` === name,
-        )
-      : undefined;
-    if (content) {
-      contentFiles.set(content, value());
-      continue;
-    }
-    if (command.body?.file !== undefined && name === command.body.file) {
-      bodyPath = value();
-      continue;
-    }
-    if (command.output.kind === 'download' && name === DOWNLOAD_OUT_FLAG) {
-      out = value();
-      continue;
-    }
-    throw invalid(
-      `Unknown flag ${word.split('=')[0]}. Run \`${bin} ${commandWords(command)} --help\`.`,
-    );
+    readFlag(word, name, inline, value);
   }
+  return {
+    values,
+    positional,
+    args,
+    contentFiles,
+    fromEnvTarget: fromEnv ? fromEnvTarget : undefined,
+    fileUploads,
+    binaries,
+    ticketPath,
+    changedFlag,
+    bodyPath,
+    operationKey,
+    out,
+    yes,
+    json,
+    help,
+  };
+}
 
-  if (help)
-    return {
-      values,
-      uploads,
-      yes,
-      json,
-      help,
-      ...(out === undefined ? {} : { out }),
-    };
+type ParsedArguments = ReturnType<typeof scanArguments>;
 
+async function readArgumentValues(
+  command: CliCommand,
+  { bin, io }: CliParseOptions,
+  { args, positional, values, contentFiles, fromEnvTarget }: ParsedArguments,
+) {
   if (args.length > positional.length)
     throw invalid(
       `Too many arguments: ${bin} ${commandWords(command)} takes ${positional.length}.`,
@@ -472,7 +495,7 @@ export async function parseCommandLine<F extends CliFileRef>(
       throw invalid(`--${parameter.name}-file: ${file} is not valid JSON.`);
     }
   }
-  if (fromEnv && fromEnvTarget) {
+  if (fromEnvTarget) {
     // The value is read here and goes only into the request: no message below repeats it.
     if (values.has(fromEnvTarget))
       throw invalid(
@@ -491,6 +514,19 @@ export async function parseCommandLine<F extends CliFileRef>(
       throw invalid(`--from-env: ${variable} is not set in this environment.`);
     values.set(fromEnvTarget, value);
   }
+}
+
+async function readUploads<F extends CliFileRef>(
+  io: CliParseIo<F>,
+  {
+    fileUploads,
+    uploads,
+    binaries,
+    values,
+    ticketPath,
+    changedFlag,
+  }: ParsedArguments & { uploads: Map<CliParameter, F[]> },
+) {
   const localFile = async (
     file: string,
     maxBytes?: number,
@@ -531,6 +567,14 @@ export async function parseCommandLine<F extends CliFileRef>(
     };
   }
 
+  return { ticket, changed };
+}
+
+async function readBodyFile(
+  command: CliCommand,
+  io: CliParseIo,
+  { bodyPath, values }: ParsedArguments,
+) {
   let bodyFile: Record<string, unknown> | undefined;
   if (bodyPath !== undefined) {
     const text = await io.readText(bodyPath);
@@ -560,6 +604,17 @@ export async function parseCommandLine<F extends CliFileRef>(
     }
   }
 
+  return bodyFile;
+}
+
+async function completeArguments(
+  command: CliCommand,
+  options: CliParseOptions,
+  values: Map<CliParameter, unknown>,
+  bodyFile: CliCall['bodyFile'],
+  ticket: CliFileRef | undefined,
+) {
+  const { bin, io } = options;
   // What CI already knows, such as the repository and the commit, for what neither the line nor the body file gives.
   for (const parameter of command.parameters) {
     if (!parameter.env?.length || values.has(parameter)) continue;
@@ -621,6 +676,39 @@ export async function parseCommandLine<F extends CliFileRef>(
     )
   )
     throw invalid(`--${command.body.file} <file.json> is required.`);
+}
+
+/** Reads the rest of the line, after the command's words, against the command's parameters. */
+export async function parseCommandLine<F extends CliFileRef>(
+  command: CliCommand,
+  rest: readonly string[],
+  options: CliParseOptions<F>,
+): Promise<CliCall<F>> {
+  try {
+    validateOperationCommand(command);
+  } catch (error) {
+    throw new CliParseError('UNSUPPORTED_CAPABILITY', (error as Error).message);
+  }
+  const parsed = scanArguments(command, rest, options);
+  const { values, operationKey, out, yes, json, help } = parsed;
+  const uploads = new Map<CliParameter, F[]>();
+  if (help)
+    return {
+      values,
+      uploads,
+      yes,
+      json,
+      help,
+      ...(out === undefined ? {} : { out }),
+    };
+
+  await readArgumentValues(command, options, parsed);
+  const { ticket, changed } = await readUploads(options.io, {
+    ...parsed,
+    uploads,
+  });
+  const bodyFile = await readBodyFile(command, options.io, parsed);
+  await completeArguments(command, options, values, bodyFile, ticket);
   return {
     values,
     ...(operationKey === undefined ? {} : { operationKey }),

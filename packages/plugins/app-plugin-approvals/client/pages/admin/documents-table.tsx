@@ -68,6 +68,7 @@ import { useTaskCounts } from '#hooks/use-task-counts';
 import { errorMessage } from '#lib/errors';
 import { formatTime, formatWaited, olderThan } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
@@ -121,13 +122,10 @@ interface View {
 
 export function DocumentsTable({
   approvalKey: fixedKey,
-  defaultVersionNo,
   actions,
 }: {
   /** Set on an approval's documents tab: the approval filter is fixed and the version filter always shows. */
   approvalKey?: string;
-  /** The version filter until another is chosen, such as the version a page shows; "All" is then kept in the link. */
-  defaultVersionNo?: number;
   /** Ends the toolbar on a desktop, such as "open in documents management". */
   actions?: ReactNode;
 }): ReactElement {
@@ -147,10 +145,7 @@ export function DocumentsTable({
     sort:
       requestedSort && sorts.includes(requestedSort) ? requestedSort : sorts[0],
     approvalKey: fixedKey ?? search.get('approval') ?? '',
-    versionNo:
-      search.get('docVersion') === ALL
-        ? undefined
-        : Number(search.get('docVersion')) || defaultVersionNo,
+    versionNo: Number(search.get('docVersion')) || undefined,
     q: search.get('q') ?? '',
     page: mobile ? 1 : Math.max(1, Number(search.get('page')) || 1),
     fixed: fixedKey !== undefined,
@@ -163,9 +158,6 @@ export function DocumentsTable({
     for (const [name, value] of Object.entries(next))
       if (value) params.set(name, value);
       else params.delete(name);
-    // Without a version in the link the default one applies, so "All" has to be written down.
-    if ('docVersion' in next && !next.docVersion && defaultVersionNo)
-      params.set('docVersion', ALL);
     if (!('page' in next)) params.delete('page');
     setSearch(params, { replace: true });
   };
@@ -263,7 +255,7 @@ function subline(
       : null,
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(t('center.flow.separator'));
 }
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------
@@ -496,7 +488,7 @@ function Toolbar({
                 }
               >
                 <SelectTrigger
-                  className='w-40'
+                  className='w-fit min-w-40 max-w-full'
                   aria-label={t('center.filters.approval')}
                 >
                   <SelectValue />
@@ -556,7 +548,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-40'
+              className='w-fit min-w-40 max-w-full'
               aria-label={t('center.filters.approval')}
             >
               <SelectValue />
@@ -581,7 +573,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-32'
+              className='w-fit min-w-32 max-w-full'
               aria-label={t('admin.documents.version')}
             >
               <SelectValue />
@@ -605,7 +597,7 @@ function Toolbar({
           }
         >
           <SelectTrigger
-            className='w-36'
+            className='w-fit min-w-36 max-w-full'
             aria-label={t('admin.documents.sort.label')}
           >
             <SelectValue />
@@ -958,13 +950,20 @@ function DocumentList({
                     <span className='min-w-0 truncate font-medium'>
                       {document.title}
                     </span>
-                    <StatusBadge status={document.status} />
+                    <StatusBadge status={documentStatusKey(document)} />
                   </span>
-                  <span className='truncate text-xs text-muted-foreground'>
-                    {subline(t, document, {
-                      approval: !view.fixed,
-                      applicant: true,
-                    })}
+                  <span className='flex items-center gap-2 text-xs text-muted-foreground'>
+                    <span className='min-w-0 flex-1 truncate'>
+                      {subline(t, document, {
+                        approval: !view.fixed,
+                        applicant: true,
+                      })}
+                    </span>
+                    {document.versionNo ? (
+                      <span className='shrink-0 tabular-nums'>
+                        V{document.versionNo}
+                      </span>
+                    ) : null}
                   </span>
                   <span className='flex items-center gap-2 text-xs'>
                     {live ? (
@@ -1109,7 +1108,7 @@ function DocumentList({
                   {document.versionNo ? `V${document.versionNo}` : '—'}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={document.status} />
+                  <StatusBadge status={documentStatusKey(document)} />
                 </TableCell>
                 <TableCell className='pr-3 text-muted-foreground'>
                   <ChevronRight

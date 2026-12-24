@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactElement,
 } from 'react';
@@ -16,20 +15,18 @@ import {
   ComboboxChips,
   ComboboxChipsInput,
   ComboboxContent,
-  ComboboxItem,
-  ComboboxList,
   ComboboxValue,
   useComboboxAnchor,
 } from '../components/ui/combobox.js';
 import { USERS_NAMESPACE } from '../namespace.js';
 import { UsersClient, type UserScopeUser } from '../user-client.js';
+import { ScopeCandidateList } from './candidates.js';
+import { useScopeCandidates } from './use-scope-candidates.js';
 import type { UserScopeParamsEditorProps } from './registry.js';
 
 export interface SpecificUsersParams {
   readonly userIds: readonly string[];
 }
-
-const PAGE_SIZE = 20;
 
 /**
  * Chooses people by name: the list searches the server as the user types and loads further pages on request, so it
@@ -51,21 +48,9 @@ export function SpecificUsersEditor({
     () => new Map(),
   );
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<{
-    readonly search: string;
-    readonly items: readonly UserScopeUser[];
-    readonly page: number;
-    readonly total: number;
-  }>();
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
   // Reading the saved people's names failed; `namesAttempt` counts the viewer's retries.
   const [namesError, setNamesError] = useState(false);
   const [namesAttempt, setNamesAttempt] = useState(0);
-  const request = useRef(0);
   const userIds = value.userIds;
 
   const remember = useCallback(
@@ -106,53 +91,7 @@ export function SpecificUsersEditor({
     };
   }, [client, unnamedKey, remember, namesAttempt]);
 
-  const load = useCallback(
-    (term: string, page: number) => {
-      const id = ++request.current;
-      setLoading(true);
-      setLoadError(false);
-      client.listScopeCandidates({ q: term, page, pageSize: PAGE_SIZE }).then(
-        (result) => {
-          if (id !== request.current) return;
-          remember(result.items);
-          setResults((current) => ({
-            search: term,
-            page,
-            total: result.total,
-            // A person who moved to an earlier page while paging is listed once.
-            items:
-              page > 1 && current?.search === term
-                ? [
-                    ...current.items,
-                    ...result.items.filter(
-                      (user) =>
-                        !current.items.some((shown) => shown.id === user.id),
-                    ),
-                  ]
-                : result.items,
-          }));
-          setLoading(false);
-        },
-        () => {
-          if (id !== request.current) return;
-          setLoadError(true);
-          setLoading(false);
-        },
-      );
-    },
-    [client, remember],
-  );
-
-  // Searches once typing pauses, while the list is open.
-  useEffect(() => {
-    const term = query.trim();
-    if (!open || term === search) return;
-    const timer = setTimeout(() => {
-      setSearch(term);
-      load(term, 1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [query, search, open, load]);
+  const candidates = useScopeCandidates(client, { disabled, onLoad: remember });
 
   const selected = userIds.map(
     (id): UserScopeUser =>
@@ -166,42 +105,24 @@ export function SpecificUsersEditor({
         email: '',
       },
   );
-  // Only the answer for what the search box says now can be chosen: while a changed term waits for its answer, the
-  // previous term's people are not offered, so none of them is picked by mistake under the new name.
-  const term = query.trim();
-  const current = results?.search === term ? results : undefined;
-  const items = current?.items ?? [];
-  const hasMore = current ? current.items.length < current.total : false;
   const describedBy = error ? errorId : undefined;
 
   return (
     <div className='flex min-w-0 flex-col gap-1.5'>
       <Combobox<UserScopeUser, true>
         multiple
-        items={items}
+        items={candidates.items}
         filter={null}
         value={selected}
         disabled={disabled}
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (next && !disabled) {
-            // Each opening starts from an empty search, so the previous term is never sent again.
-            setQuery('');
-            setSearch('');
-            load('', 1);
-          }
-        }}
+        open={candidates.open}
+        onOpenChange={candidates.onOpenChange}
         itemToStringLabel={(user) => user.name}
         itemToStringValue={(user) => user.id}
         isItemEqualToValue={(item, current) => item.id === current.id}
-        onInputValueChange={(input, details) => {
-          if (
-            details.reason === 'input-change' ||
-            details.reason === 'input-clear'
-          )
-            setQuery(input);
-        }}
+        onInputValueChange={(input, details) =>
+          candidates.onInput(input, details.reason)
+        }
         onValueChange={(next) => {
           remember(next.filter((user) => user.email));
           onChange({ userIds: next.map((user) => user.id) });
@@ -235,51 +156,7 @@ export function SpecificUsersEditor({
           </ComboboxValue>
         </ComboboxChips>
         <ComboboxContent anchor={anchor}>
-          <ComboboxList>
-            {(user: UserScopeUser) => (
-              <ComboboxItem key={user.id} value={user}>
-                <span className='flex min-w-0 flex-col'>
-                  <span className='truncate'>{user.name}</span>
-                  <span className='truncate text-xs text-muted-foreground'>
-                    {user.username ?? user.email}
-                  </span>
-                </span>
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-          {(!items.length || loadError) && (
-            <p
-              role={loadError ? 'alert' : 'status'}
-              className='p-3 text-sm text-muted-foreground'
-            >
-              {loadError
-                ? t('userScopes.loadUsersFailed')
-                : !current && term
-                  ? t('userScopes.searching')
-                  : loading || !current
-                    ? t('userScopes.loading')
-                    : t('userScopes.noUsersFound')}
-            </p>
-          )}
-          {hasMore && (
-            <div className='border-t p-1'>
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                className='w-full'
-                disabled={loading}
-                onClick={() => load(current!.search, current!.page + 1)}
-              >
-                {loading
-                  ? t('userScopes.loading')
-                  : t('userScopes.loadMore', {
-                      shown: current!.items.length,
-                      total: current!.total,
-                    })}
-              </Button>
-            </div>
-          )}
+          <ScopeCandidateList candidates={candidates} />
         </ComboboxContent>
       </Combobox>
       {namesError && unnamed.length ? (

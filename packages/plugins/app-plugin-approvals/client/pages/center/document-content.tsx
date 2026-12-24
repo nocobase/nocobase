@@ -22,6 +22,7 @@ import {
   ChevronDown,
   CircleSlash,
   CornerUpLeft,
+  Undo2,
   MoreHorizontal,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
@@ -77,6 +78,7 @@ import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useRequestId } from '#hooks/use-request-id';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import type { ActionResult } from '#lib/api';
 import { firstAnswer, useApprovalSlots } from '#extensions/slots';
 import { useHistory } from '#extensions/history';
@@ -88,7 +90,10 @@ import {
   fieldViolations,
   isNetworkError,
 } from '#lib/errors';
-import { returnedChanges } from '#lib/document-history';
+import {
+  createEventPollInterval,
+  returnedChanges,
+} from '#lib/document-history';
 import { formatTime } from '#lib/format';
 import {
   combineContributions,
@@ -216,6 +221,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     retry: (count, error) => isNetworkError(error) && count < 2,
   });
   useCopyFocus(Boolean(document.data?.myCopies?.length), id);
+  const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.
     queryKey: [
@@ -231,8 +237,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
     refetchOnReconnect: 'always',
     enabled: document.isSuccess && document.data.status !== 'draft',
-    refetchInterval: (query) =>
-      history && query.state.data?.some(history.pending) ? 2000 : false,
+    refetchInterval: (query) => eventPollInterval(query, history?.pending),
     queryFn: async () => {
       const all: ApprovalEventView[] = [];
       let token: string | undefined;
@@ -815,7 +820,7 @@ function DocumentView({
         type: next.reviewRequired ? 'warning' : 'success',
         title: next.reviewRequired
           ? t('center.form.reviewCurrent')
-          : t(`center.status.${next.status}`),
+          : t(`center.status.${documentStatusKey(next)}`),
       });
     } catch (error) {
       if (!isNetworkError(error)) {
@@ -1101,7 +1106,13 @@ function DocumentView({
       >
         <CardHeader className='bg-primary/5 py-3'>
           <CardTitle>{t('center.detail.resubmit')}</CardTitle>
-          <CardDescription>{t('center.detail.resubmitHint')}</CardDescription>
+          <CardDescription>
+            {t(
+              document.revisionCause === 'withdraw'
+                ? 'center.detail.resubmitHintWithdrawn'
+                : 'center.detail.resubmitHint',
+            )}
+          </CardDescription>
         </CardHeader>
         {!mobile ? (
           <CardFooter className='flex gap-2'>
@@ -1143,6 +1154,9 @@ function DocumentView({
       >
         ← {t('center.detail.back')}
       </Link>
+      {approvalClientSlots.documentBanners.map(({ component: Banner, key }) => (
+        <Banner key={key} document={document} />
+      ))}
       <header className='flex items-start gap-3'>
         <ApprovalMark name={document.name} icon={document.icon} />
         <div className='min-w-0 flex-1'>
@@ -1151,7 +1165,7 @@ function DocumentView({
               {document.title}
             </h1>
             <StatusBadge
-              status={document.status}
+              status={documentStatusKey(document)}
               nodeName={currentNode?.name ?? null}
               unassigned={unassigned}
             />
@@ -1385,6 +1399,18 @@ function Outcome({
   returned: ApprovalTaskView | undefined;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
+  if (document.revisionCause === 'withdraw')
+    return (
+      <Alert data-slot='approval-outcome'>
+        <Undo2 aria-hidden />
+        <AlertDescription>
+          {t('center.detail.withdrawnBy', {
+            name: document.initiator?.nickname ?? t('center.flow.applicant'),
+          })}
+          {t('center.flow.separator') + formatTime(document.run?.endedAt).text}
+        </AlertDescription>
+      </Alert>
+    );
   if (document.status === 'returned')
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
@@ -1394,7 +1420,9 @@ function Outcome({
             name: returned?.assignee?.nickname ?? t('center.flow.system'),
             comment: returned?.comment ?? '',
           })}
-          {returned?.actedAt ? `, ${formatTime(returned.actedAt).text}` : ''}
+          {returned?.actedAt
+            ? t('center.flow.separator') + formatTime(returned.actedAt).text
+            : ''}
         </AlertDescription>
       </Alert>
     );

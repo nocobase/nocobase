@@ -1,0 +1,95 @@
+---
+function: Community approval plugin steps
+---
+
+```json
+[
+  {
+    "key": "approvals.plugin-settings",
+    "title": "A designer inspects a plugin step",
+    "expected": "The diagram shows its icon, summary, and tags. Selecting it shows its read-only settings."
+  },
+  {
+    "key": "approvals.plugin-wait",
+    "title": "An applicant checks a waiting plugin step",
+    "expected": "The progress bar and activity identify the step and explain what it is waiting for."
+  },
+  {
+    "key": "approvals.plugin-outcome",
+    "title": "An applicant follows a request after a plugin reports a result",
+    "expected": "The next reviewer matches the selected outcome and appears only once."
+  },
+  {
+    "key": "approvals.plugin-reject",
+    "title": "A plugin rejects a request",
+    "expected": "The applicant sees the rejection reason in Activity and no pending reviewer."
+  },
+  {
+    "key": "approvals.plugin-return",
+    "title": "A plugin sends a request back for changes",
+    "expected": "The applicant sees the reason in Activity and can revise and resubmit the returned request."
+  },
+  {
+    "key": "approvals.plugin-save",
+    "title": "An applicant checks a request updated by a plugin step",
+    "expected": "The current title and fields reflect the saved result, Activity shows the changes, and the original submission is intact."
+  },
+  {
+    "key": "approvals.plugin-condition",
+    "title": "A designer routes requests using a plugin result field",
+    "expected": "The preview and submitted request follow the matching branch for the same result."
+  },
+  {
+    "key": "approvals.plugin-cancel",
+    "title": "A plugin cancels a waiting request",
+    "expected": "The applicant sees one cancellation notice and a canceled document with the reason and no option to resume."
+  },
+  {
+    "key": "approvals.plugin-processed",
+    "title": "An applicant checks withdrawal after someone handled a plugin step",
+    "expected": "A request that allows withdrawal only before the first action can no longer be withdrawn."
+  },
+  {
+    "key": "approvals.plugin-reference",
+    "title": "An administrator tries to delete an approval referenced by a plugin",
+    "expected": "The administrator sees why deletion is blocked and the approval remains available."
+  },
+  {
+    "key": "approvals.plugin-stop",
+    "title": "An applicant withdraws a request while a plugin is waiting",
+    "expected": "The request stays with the applicant for changes after the plugin reports completion, and resubmitting it starts the plugin step again."
+  },
+  {
+    "key": "approvals.plugin-terminate",
+    "title": "A plugin terminates a request",
+    "expected": "The request stays terminated and its activity includes the reason."
+  },
+  {
+    "key": "approvals.plugin-missing",
+    "title": "An applicant opens a request paused by a missing plugin",
+    "expected": "The request still shows why it paused after the missing plugin is reinstalled."
+  },
+  {
+    "key": "approvals.plugin-enable",
+    "title": "An administrator enables a version that requires a missing plugin",
+    "expected": "The administrator sees a validation error and the version stays inactive."
+  },
+  {
+    "key": "approvals.plugin-draft",
+    "title": "An applicant submits a draft created on their behalf",
+    "expected": "Only the applicant sees the draft in Waiting for me and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
+    "permission": true
+  },
+  {
+    "key": "approvals.plugin-draft-removal",
+    "title": "An applicant checks pending work after an administrator deletes an approval with a plugin draft",
+    "expected": "The draft disappears from Waiting for me and no longer counts toward the badge."
+  },
+  {
+    "key": "approvals.plugin-start",
+    "title": "A plugin submits a disabled approval for an applicant outside the starter list",
+    "expected": "The applicant sees the request in Started by me and cannot start another one from the approval center.",
+    "permission": true
+  }
+]
+```

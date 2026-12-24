@@ -13,7 +13,7 @@ const koKR: LocaleResource<typeof enUS> = {
     sms: 'SMS',
   },
   summary: {
-    mailer: '메일러',
+    mailer: '메일 발신 서비스',
     server: '서버',
     encryption: '암호화',
     username: '사용자 이름',
@@ -54,9 +54,9 @@ const koKR: LocaleResource<typeof enUS> = {
     emailOrigin:
       '이메일에 이 앱으로 연결되는 링크를 포함하려면 app.publicOrigin 또는 APP_PUBLIC_ORIGIN을 설정하세요.',
     dingtalkSecret:
-      '서명 비밀 키가 설정되지 않았습니다. 서명을 켠 DingTalk 로봇은 secret이 없는 메시지를 모두 거부합니다. secret을 로봇의 서명 비밀 키로 설정하거나 키워드나 IP 허용 목록으로 보호하세요.',
+      '서명 비밀 키가 설정되지 않았습니다. 서명 검증이 켜진 DingTalk 봇은 유효한 서명이 없는 요청을 모두 거부합니다. secret을 봇의 서명 비밀 키로 설정하거나 키워드나 IP 허용 목록으로 보호하세요.',
     smsNoPhoneDirectory:
-      '사용자 전화번호 출처가 없습니다. 인증된 번호를 보관하는 인증 플러그인을 켜세요. 그 전까지는 메시지에 적힌 번호로만 보낼 수 있고 테스트할 수 없습니다.',
+      '사용자 전화번호 출처가 없습니다. 인증된 전화번호를 관리하는 인증 플러그인을 활성화해 주세요. 그 전까지는 메시지에 지정된 번호로만 보낼 수 있으며 테스트 전송은 할 수 없습니다.',
     smsNoNotificationTemplate:
       'notification이라는 템플릿이 없습니다. templates에 title과 body 변수를 쓰는 템플릿을 추가해야 사용자에게 알림을 보내고 이 채널을 테스트할 수 있습니다.',
   },

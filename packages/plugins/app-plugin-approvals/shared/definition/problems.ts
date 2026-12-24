@@ -7,6 +7,7 @@
 export type ApprovalProblemLevel = 'error' | 'warning';
 
 export type ApprovalProblemCode =
+  | (string & {})
   /** The approval directory's name is not a valid approval key. */
   | 'KEY_INVALID'
   | 'LEGACY_CONFLICTS'

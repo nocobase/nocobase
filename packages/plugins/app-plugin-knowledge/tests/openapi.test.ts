@@ -13,6 +13,7 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { apiRoutes } from './helpers/api-routes.js';
+import { ProposeFileFields, ProposeFileForm } from '../server/route-schemas.js';
 import { knowledgeToken } from '../server/tokens.js';
 import { createKnowledgeHarness, type KnowledgeHarness } from './harness.js';
 
@@ -20,6 +21,28 @@ describe('knowledge API document', () => {
   let h: KnowledgeHarness | undefined;
   afterEach(async () => {
     await h?.close();
+  });
+
+  it('keeps the binary file separate from validated proposal fields', () => {
+    const fields = {
+      kind: 'update',
+      reason: 'Correct a typo',
+      docId: 'one',
+      baseVersion: '2',
+    };
+    const parsed = { ...fields, scopeId: '', baseVersion: 2 };
+    expect(ProposeFileFields.parse(fields)).toEqual(parsed);
+    expect(ProposeFileForm.parse({ ...fields, file: 'data' })).toEqual({
+      ...parsed,
+      file: 'data',
+    });
+    expect(
+      ProposeFileFields.safeParse({ ...fields, file: 'data' }).success,
+    ).toBe(false);
+    expect(ProposeFileForm.safeParse(fields).success).toBe(false);
+    expect(
+      ProposeFileFields.safeParse({ ...fields, baseVersion: '0' }).success,
+    ).toBe(false);
   });
 
   it('declares every route', async () => {
@@ -78,6 +101,21 @@ describe('knowledge API document', () => {
     );
 
     const paths = document.paths ?? {};
+    expect(
+      paths['/api/knowledge/proposals/upload']?.post?.requestBody,
+    ).toMatchObject({
+      content: {
+        'multipart/form-data': {
+          schema: {
+            properties: {
+              file: { format: 'binary' },
+              docId: { description: 'The file entry an `update` replaces.' },
+              scopeId: { default: '' },
+            },
+          },
+        },
+      },
+    });
     // The ticket is the credential, not a session or an API key.
     expect(
       paths['/api/knowledge/tickets/{ticketId}/redeem']?.post?.security,

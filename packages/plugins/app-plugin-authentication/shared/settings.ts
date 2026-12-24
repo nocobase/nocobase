@@ -226,7 +226,15 @@ export interface AuthenticationSettings {
 export interface AuthenticationProviderSummary {
   readonly type: 'oidc' | 'social';
   readonly id: string;
+  /** The name the provider is configured with, the same in every language. */
   readonly name: string;
+  /**
+   * The name the sign-in page shows, in the request's language. Only for a provider an authenticator with an entry on
+   * the sign-in page configures; `name` applies otherwise.
+   */
+  readonly label?: string;
+  /** The type of the authenticator that configures the provider; absent for one the application's code configures. */
+  readonly authenticatorType?: string;
 }
 
 /** What `PATCH /api/authentication/settings` changes; a field left out stays as it is. */

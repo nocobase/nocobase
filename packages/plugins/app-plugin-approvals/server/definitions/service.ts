@@ -175,6 +175,7 @@ export interface DefinitionsServiceOptions {
   readonly compiler: FlowCompiler;
   /** Isolated simulations use schema extensions without the application's version stores. */
   readonly usesScope?: UsesScope;
+  readonly nodeTypes?: import('../node-types.js').ApprovalNodeTypes | undefined;
   readonly lock: LockRunner;
   /** The check context for the given collections (`loadCheckContext`). */
   readonly checkContext: () => Promise<ApprovalCheckContext>;
@@ -271,8 +272,16 @@ function inheritEnv(
   return referencedEnv(
     flow,
     {
-      start: current.start ?? file.start ?? {},
-      nodes: { ...file.nodes, ...current.nodes },
+      start: { ...file.start, ...current.start },
+      nodes: {
+        ...file.nodes,
+        ...Object.fromEntries(
+          Object.entries(current.nodes ?? {}).map(([key, lists]) => [
+            key,
+            { ...file.nodes?.[key], ...lists },
+          ]),
+        ),
+      },
       scopes: { ...file.scopes, ...current.scopes },
     },
     usesScope,
@@ -996,7 +1005,11 @@ export class ApprovalDefinitionsService {
     version: VersionRow,
     connection = this.connection(),
   ): Promise<FlowModel> {
-    const model = this.options.compiler.compile(version, this.usesScope);
+    const model = this.options.compiler.compile(
+      version,
+      this.usesScope,
+      this.options.extensions?.nodeTypes ?? this.options.nodeTypes,
+    );
     if (
       [...model.files.keys()].some(isHookFile) &&
       !restoreHooks(model.files, version.compiledHooks)

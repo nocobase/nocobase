@@ -433,3 +433,155 @@ it('keeps a role’s own custom filters when View’s stored condition is applie
   await waitFor(() => expect(roles[0]?.title).toBe('Pricing 2'));
   expect(roles[0]?.grants).toEqual(stored);
 });
+
+it('keeps an unchanged scope in place when View narrows and widens, and reviews the records of every action', async () => {
+  const user = userEvent.setup();
+  const scoped = (action: string, scopes: Record<string, string>) => ({
+    action,
+    policy: { type: 'composite', scopes },
+  });
+  const roles = [
+    {
+      key: 'dispatcher',
+      title: 'Dispatcher',
+      revision: 'one',
+      grants: [
+        {
+          resource: { type: 'composite', id: 'tms.shipments' },
+          actions: [
+            scoped('view', { records: 'allRecords' }),
+            scoped('dispatch', {
+              records: 'myStations',
+              drivers: 'activeRecords',
+            }),
+          ],
+        },
+        {
+          resource: { type: 'composite', id: 'tms.drivers' },
+          actions: [scoped('view', { records: 'allRecords' })],
+        },
+      ],
+    },
+  ] as PermissionSet[];
+  const storedOf = (id: string, action: string) =>
+    roles[0]!.grants
+      .find((grant) => grant.resource.id === id)
+      ?.actions.find((entry) => entry.action === action)?.policy?.scopes;
+  await renderWithApp(
+    <Routes>
+      <Route path='/settings/roles' element={<RolesPage />}>
+        <Route path=':key/edit' element={<RoleForm />} />
+      </Route>
+    </Routes>,
+    {
+      route: '/settings/roles/dispatcher/edit',
+      namespaces,
+      routes,
+      authorization: { workspace: selection },
+      fetch: answerApi(api(roles)),
+    },
+  );
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(editor.objectsTab) }),
+  );
+  const tag = (object: string, action: string) =>
+    within(screen.getByRole('region', { name: object })).getByRole('button', {
+      name: new RegExp(`^${editor.scopeFor.replace('{{action}}', action)}:`),
+    });
+  const pick = async (
+    object: string,
+    action: string,
+    option: string,
+    slot = editor.scopeFor.replace('{{action}}', action),
+  ) => {
+    await openScope(user, object, action);
+    await user.click(await screen.findByRole('combobox', { name: slot }));
+    await user.click(await screen.findByRole('option', { name: option }));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: slot })).toBeNull(),
+    );
+  };
+  const openReview = async (): Promise<readonly (string | null)[]> => {
+    await user.click(
+      screen.getByRole('button', { name: words.reviewAndSave, exact: true }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: words.review.title,
+    });
+    return within(dialog)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+  };
+  const confirm = async () => {
+    await user.click(
+      screen.getByRole('button', { name: words.review.confirm }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: words.review.title }),
+      ).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: words.discardChanges }),
+      ).toBeNull(),
+    );
+  };
+  // Narrowed to the very scope Dispatch has: only View is a change, and Dispatch stays a solid tag of its own.
+  await pick('Shipments', 'View', 'My stations');
+  expect(tag('Shipments', 'Dispatch')).toHaveTextContent('My stations');
+  expect(tag('Shipments', 'Dispatch')).not.toHaveClass('border-dashed');
+  expect(await openReview()).toEqual([
+    'Scope changedShipments: ViewFrom All records to My stations',
+  ]);
+  await confirm();
+  await pick('Shipments', 'View', 'All records');
+  expect(await openReview()).toEqual([
+    'Scope changedShipments: ViewFrom My stations to All records',
+  ]);
+  await confirm();
+  expect(storedOf('tms.shipments', 'view')).toEqual({ records: 'allRecords' });
+  expect(storedOf('tms.shipments', 'dispatch')).toEqual({
+    records: 'myStations',
+    drivers: 'activeRecords',
+  });
+  // Another object's View narrowed below what Dispatch reads there says so, and Undo takes the whole change back.
+  await pick('Drivers', 'View', words.noRecordScope);
+  const status = (
+    await screen.findByText(
+      editor.noticeScopeReset_one
+        .replace('{{actions}}', 'Dispatch')
+        .replace('{{view}}', words.noRecordScope),
+    )
+  ).closest<HTMLElement>('[role=status]')!;
+  await user.click(within(status).getByRole('button', { name: editor.undo }));
+  expect(tag('Drivers', 'View')).toHaveTextContent('All records');
+  expect(
+    screen.queryByRole('button', { name: words.discardChanges }),
+  ).toBeNull();
+  // On Same as view, chosen by hand, Dispatch goes along with View and the review names both.
+  await pick(
+    'Shipments',
+    'Dispatch',
+    editor.sameAsView.replace('{{scope}}', 'All records'),
+    'Dispatch: Shipments',
+  );
+  // View on its narrowest scope still leaves the choice between following it and holding that scope.
+  await pick('Shipments', 'View', words.noRecordScope);
+  await openScope(user, 'Shipments', 'Dispatch');
+  await user.click(
+    await screen.findByRole('combobox', { name: 'Dispatch: Shipments' }),
+  );
+  expect(
+    (await screen.findAllByRole('option')).map((option) => option.textContent),
+  ).toEqual([
+    editor.sameAsView.replace('{{scope}}', words.noRecordScope),
+    words.noRecordScope,
+  ]);
+  await user.keyboard('{Escape}{Escape}');
+  expect(await openReview()).toEqual([
+    `Scope changedShipments: ViewFrom All records to ${words.noRecordScope}`,
+    `Scope changedShipments: DispatchShipments: From My stations to ${words.noRecordScope}`,
+  ]);
+});

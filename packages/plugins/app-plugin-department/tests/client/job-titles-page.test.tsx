@@ -272,7 +272,7 @@ describe('Job titles', () => {
 
   it('adds a job title and refuses a name already taken', async () => {
     const { rendered } = await renderDepartmentPage(`${JOB_TITLES}/new`);
-    const name = await screen.findByRole('textbox', { name: /Job title$/ });
+    const name = await screen.findByLabelText('Job title*');
     const dialog = screen.getByRole('dialog', { name: 'Add job title' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(within(dialog).getByText('Enter a name')).toBeTruthy();

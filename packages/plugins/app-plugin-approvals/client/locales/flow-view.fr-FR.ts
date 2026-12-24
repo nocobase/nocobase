@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const flowView: (typeof admin)['flowView'] = {
+const flowView: LocaleResource<(typeof admin)['flowView']> = {
   diagram: {
     label: 'Diagramme du circuit',
     zoom: 'Zoom',
@@ -9,10 +11,10 @@ const flowView: (typeof admin)['flowView'] = {
     zoomReset: 'Réinitialiser le zoom',
     fit: 'Ajuster',
     applicant: 'Demandeur',
-    initiators: 'Qui peut lancer :',
+    initiators: 'Qui peut la lancer :',
     ccTo: 'Envoyé à',
     approvers: 'Approbateurs',
-    handlers: 'Responsables',
+    handlers: 'Personnes chargées',
     end: 'Fin',
     emptyBranch: 'Rien à faire sur cette branche',
     priority: 'Priorité {{n}}',
@@ -31,19 +33,23 @@ const flowView: (typeof admin)['flowView'] = {
     missing: 'Personne pour l’instant',
     roleEmpty: 'Le rôle n’a aucun membre',
     rolesCount_one: '{{count}} rôle',
+    rolesCount_many: '{{count}} rôles',
     rolesCount_other: '{{count}} rôles',
     usersCount_one: '{{count}} utilisateur',
+    usersCount_many: '{{count}} utilisateurs',
     usersCount_other: '{{count}} utilisateurs',
-    role: 'Rôle « {{role}} »',
-    specific: 'Choisis : {{names}}',
+    role: 'Rôle « {{role}} »',
+    specific: 'Choisis : {{names}}',
     applicant: 'Demandeur',
+    subject: 'la personne demandeuse',
     andMore_one: '{{names}} et {{count}} autre',
+    andMore_many: '{{names}} et {{count}} autres',
     andMore_other: '{{names}} et {{count}} autres',
     separator: ', ',
   },
   modes: {
-    any: 'Une seule personne',
-    all: 'Tout le monde',
+    any: 'Une personne',
+    all: 'Tous',
     seq: 'À l’unanimité, dans l’ordre',
   },
   tags: {
@@ -54,6 +60,7 @@ const flowView: (typeof admin)['flowView'] = {
     branches: 'Branches',
     condition: 'Condition',
     steps_one: '{{count}} étape',
+    steps_many: '{{count}} étapes',
     steps_other: '{{count}} étapes',
     noSteps: 'Aucune étape',
   },
@@ -68,7 +75,7 @@ const flowView: (typeof admin)['flowView'] = {
     recipients: 'Destinataires',
     channels: 'Canaux',
     customized:
-      'Cette version définit ses propres canaux dans notifications.json ou sur ses étapes. Ils s’appliquent avec Approvals Pro ; d’ici là, les canaux ci-dessous sont utilisés.',
+      'Cette version définit ses propres canaux dans notifications.json ou sur ses étapes. Ils s’appliquent avec Approvals Pro ; d’ici là, les canaux ci-dessous sont utilisés.',
     events: {
       todo: 'Une tâche attend',
       cc: 'Une approbation est envoyée en copie',
@@ -77,7 +84,7 @@ const flowView: (typeof admin)['flowView'] = {
       returned: 'Renvoyée',
     },
     eventRecipients: {
-      todo: 'Les personnes assignées à l’étape',
+      todo: 'Les personnes chargées de l’étape',
       cc: 'Les personnes en copie',
       approved: 'Le demandeur',
       rejected: 'Le demandeur',

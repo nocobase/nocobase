@@ -14,6 +14,76 @@ import {
 } from '../../../../server/adapters/microsoft/index.js';
 import { graphFolderType } from '../../../../server/adapters/microsoft/normalize.js';
 
+import * as gmailAuth from '../../../../server/adapters/gmail/auth.js';
+import * as microsoftAuth from '../../../../server/adapters/microsoft/auth.js';
+import * as gmailErrors from '../../../../server/adapters/gmail/errors.js';
+import * as microsoftErrors from '../../../../server/adapters/microsoft/errors.js';
+
+describe.each([
+  ['Gmail', gmailAuth, gmailErrors, 'timeout'],
+  ['Microsoft', microsoftAuth, microsoftErrors, 'network'],
+] as const)('%s provider errors', (provider, auth, errors, timeoutCategory) => {
+  it('preserves scope defaults, expiry and retry advice', () => {
+    expect(auth.splitScopes(undefined, ['default'])).toEqual(['default']);
+    expect(auth.splitScopes('', ['default'])).toEqual([]);
+    expect(auth.splitScopes(' a  b ', [])).toEqual(['a', 'b']);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    try {
+      expect(auth.expiry(undefined)).toBe('1970-01-01T01:00:00.000Z');
+      expect(auth.expiry(0)).toBe('1970-01-01T00:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(() => auth.required('', 'Account')).toThrow('Account is missing.');
+    const response = new Response(null, {
+      status: 400,
+      headers: { 'retry-after': '2' },
+    });
+    for (const [error, category] of [
+      ['slow_down', 'rate_limit'],
+      ['temporarily_unavailable', 'provider'],
+      ['invalid_grant', 'authentication'],
+    ]) {
+      const retryable = category !== 'authentication';
+      expect(
+        auth.tokenEndpointError(
+          provider.toUpperCase(),
+          response,
+          { error },
+          'fallback',
+        ),
+      ).toEqual({
+        code: provider.toUpperCase() + '_OAUTH_' + error,
+        message: 'fallback',
+        category,
+        retryable,
+        ...(retryable ? { retryAfterMs: 2000 } : {}),
+      });
+    }
+  });
+
+  it('preserves provider-specific timeouts and fallback errors', () => {
+    const timeout = Object.assign(new Error('late'), { name: 'TimeoutError' });
+    expect(errors.errorResult(timeout, 'SEND')).toEqual({
+      code: 'SEND',
+      message: 'late',
+      category: timeoutCategory,
+      retryable: true,
+    });
+    expect(errors.unknownError(null, 'SEND').message).toBe(
+      provider + ' request failed.',
+    );
+    const content = errors.contentPreparationError(null, 'PREPARE');
+    expect(
+      errors.errorResult(new errors.ProviderRequestError(content), 'SEND'),
+    ).toBe(content);
+    expect(errors.unknownError(new SyntaxError(), 'SEND').code).toBe(
+      'MAIL_CONTENT_INVALID',
+    );
+  });
+});
+
 describe('Microsoft Mail Provider', () => {
   it('downloads the exact provider MIME of one message', async () => {
     const credentials = memoryVault();
@@ -1293,30 +1363,36 @@ describe('Microsoft Mail Provider', () => {
     });
   });
 
-  it('creates, updates, and sends a reply draft through Microsoft Graph', async () => {
-    const credentials = memoryVault();
-    await credentials.putAt('credential-1', {
-      provider: 'microsoft',
-      accessToken: 'access-1',
-      refreshToken: 'refresh-1',
-      expiresAt: '2099-01-01T00:00:00.000Z',
-      scopes: [],
-      tokenType: 'Bearer',
-    });
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ id: 'reply-draft-1' }))
-      .mockResolvedValueOnce(Response.json({ id: 'reply-draft-1' }))
-      .mockResolvedValueOnce(new Response(null, { status: 202 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const adapter = new MicrosoftMailProviderAdapter(
-      context(credentials),
-      config(),
-      account(),
-    );
+  it.each([
+    [202, 'accepted'],
+    [400, 'failed'],
+    [503, 'submission_unknown'],
+  ] as const)(
+    'handles a reply draft submission returning %i',
+    async (status, result) => {
+      const credentials = memoryVault();
+      await credentials.putAt('credential-1', {
+        provider: 'microsoft',
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        scopes: [],
+        tokenType: 'Bearer',
+      });
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ id: 'reply-draft-1' }))
+        .mockResolvedValueOnce(Response.json({ id: 'reply-draft-1' }))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const adapter = new MicrosoftMailProviderAdapter(
+        context(credentials),
+        config(),
+        account(),
+      );
 
-    await expect(
-      adapter.sendMessage({
+      const sent = await adapter.sendMessage({
         trackingId: 'submission-reply',
         identity: {
           id: 'identity-1',
@@ -1335,19 +1411,29 @@ describe('Microsoft Mail Provider', () => {
           references: [],
           replyToProviderMessageId: 'source-message-1',
         },
-      }),
-    ).resolves.toEqual({
-      status: 'accepted',
-      providerMessageId: 'reply-draft-1',
-    });
-    expect(String(fetchMock.mock.calls[0][0])).toContain(
-      '/me/messages/source-message-1/createReply',
-    );
-    expect(fetchMock.mock.calls[1][1]?.method).toBe('PATCH');
-    expect(String(fetchMock.mock.calls[2][0])).toContain(
-      '/me/messages/reply-draft-1/send',
-    );
-  });
+      });
+      if (status === 202)
+        expect(sent).toEqual({
+          status: 'accepted',
+          providerMessageId: 'reply-draft-1',
+        });
+      else expect(sent.status).toBe(result);
+      expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({
+        'client-request-id': 'submission-reply',
+        Prefer: 'IdType="ImmutableId"',
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(status === 400 ? 4 : 3);
+      if (status === 400)
+        expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
+      expect(String(fetchMock.mock.calls[0][0])).toContain(
+        '/me/messages/source-message-1/createReply',
+      );
+      expect(fetchMock.mock.calls[1][1]?.method).toBe('PATCH');
+      expect(String(fetchMock.mock.calls[2][0])).toContain(
+        '/me/messages/reply-draft-1/send',
+      );
+    },
+  );
 
   it.each([false, true])(
     'preserves provider-generated content when forwarding a message',
@@ -1515,6 +1601,9 @@ describe('Microsoft Mail Provider', () => {
     expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({
       'content-range': `bytes 0-${bytes.byteLength - 1}/${bytes.byteLength}`,
     });
+    expect(
+      new Headers(fetchMock.mock.calls[4][1]?.headers).get('client-request-id'),
+    ).toBe('submission-large');
   });
 
   it('creates a Microsoft Graph draft', async () => {
@@ -1569,6 +1658,13 @@ describe('Microsoft Mail Provider', () => {
     });
     expect(String(fetchMock.mock.calls[0][0])).toContain('/me/messages');
     expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get('client-request-id'),
+    ).toBe('draft-1');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      subject: 'Draft subject',
+      body: { contentType: 'Text', content: 'Draft body' },
+    });
   });
 
   it('updates an existing Microsoft Graph draft', async () => {
@@ -1618,6 +1714,13 @@ describe('Microsoft Mail Provider', () => {
       value: { providerMessageId: 'draft-message-1', draft: true },
     });
     expect(fetchMock.mock.calls[0][1]?.method).toBe('PATCH');
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get('client-request-id'),
+    ).toBe('draft-update-1');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      subject: 'Updated draft',
+      body: { contentType: 'Text', content: 'Updated body' },
+    });
   });
 
   it('maps message mutations to Microsoft Graph operations', async () => {

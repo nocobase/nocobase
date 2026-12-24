@@ -665,11 +665,14 @@ test('hooks.return and hooks.withdraw: new rounds, cancellation and final state'
     actor: f.applicant,
     requestId: randomUUID(),
   });
-  expect((await f.trail()).slice(4)).toEqual([
-    'lead:1',
-    'cancelled:',
-    'withdrawn',
-  ]);
+  // Withdrawn to change it, the document has not ended; canceling it does, once.
+  expect((await f.trail()).slice(4)).toEqual(['lead:1', 'cancelled:']);
+  const cancel = { documentId, actor: f.applicant, requestId: randomUUID() };
+  await f.engine.cancel(cancel);
+  await expect(f.engine.cancel(cancel)).resolves.toMatchObject({
+    replayed: true,
+  });
+  expect((await f.trail()).slice(6)).toEqual(['withdrawn']);
 });
 
 for (const [kind, source] of [

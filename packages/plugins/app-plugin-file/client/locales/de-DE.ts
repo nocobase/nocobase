@@ -64,9 +64,6 @@ const deDE: LocaleResource<typeof enUS> = {
       disk: 'Gespeichert auf',
       download: 'Download',
       files: 'Dateien',
-      setting: 'Einstellung',
-      value: 'Aktueller Wert',
-      source: 'Quelle',
       actions: 'Aktionen',
     },
     default: 'Standard',
@@ -129,7 +126,12 @@ const deDE: LocaleResource<typeof enUS> = {
     notDefaultSubtitle:
       'Wird nur von den Funktionen verwendet, die ihn angeben.',
     notFound: 'Datenträger {{disk}} ist nicht konfiguriert.',
+    configuration: 'Grundkonfiguration',
+    rowActions: 'Aktionen für {{disk}}',
+    viewDetails: 'Konfiguration und Diagnose anzeigen',
     howToChange: 'So ändern Sie es',
+    howToChangeIntro:
+      'Legen Sie `drive.disks.{{disk}}` in `config.yml` fest und deployen Sie die Anwendung erneut.',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) und benutzerdefinierte Treiber werden ebenfalls unterstützt. Deployen Sie nach der Änderung erneut und erhöhen Sie das Limit für den Anfragekörper des Reverse-Proxys mindestens auf die max. Dateigröße.',
     snippet: {
@@ -150,12 +152,9 @@ const deDE: LocaleResource<typeof enUS> = {
         'oder provider: aliyun-ecs-ram-role statt der Schlüssel, nie beides',
     },
     check: {
-      title: 'Prüfung',
-      run: 'Prüfen',
-      rerun: 'Erneut prüfen',
+      title: 'Lese- und Schreibprüfung',
+      run: 'Datenträger prüfen',
       all: 'Alle Datenträger prüfen',
-      allRunning: 'Datenträger werden geprüft…',
-      runDisk: '{{disk}} prüfen',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Alle Datenträger geprüft. OK: {{ok}}. Fehlgeschlagen oder nicht ausgeführt: {{failed}}.',

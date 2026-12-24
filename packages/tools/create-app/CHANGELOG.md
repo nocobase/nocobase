@@ -1,5 +1,17 @@
 # @nocobase/create-app
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 1ec4af4: Create Enterprise tenant applications with `--template tenant` or include portal support with `--template tenant+multi-portal`.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

@@ -888,11 +888,15 @@ describe('the knowledge view', () => {
     expect(
       await screen.findByText('No documents in Acme yet'),
     ).toBeInTheDocument();
+    // The New beside the search is the view's primary action, so the one offered here is not a second.
     expect(
       within(screen.getByTestId('knowledge-home')).getByRole('button', {
         name: 'New article',
       }),
-    ).toBeInTheDocument();
+    ).not.toHaveClass('bg-primary');
+    expect(screen.getByRole('button', { name: 'New' })).toHaveClass(
+      'bg-primary',
+    );
   });
 
   const searchRow = () =>
@@ -989,7 +993,7 @@ describe('the knowledge view', () => {
     const tree = await screen.findByRole('tree', { name: 'Acme' });
     expect(
       within(tree).getByRole('img', {
-        name: 'Restricted: only the people listed may access it',
+        name: 'Restricted: only the people listed and the space’s managers may access it',
       }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId('knowledge-restricted')).toHaveTextContent(

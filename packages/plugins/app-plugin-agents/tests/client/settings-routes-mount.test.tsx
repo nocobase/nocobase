@@ -58,6 +58,14 @@ describe('agentsSettingsRoutes', () => {
     );
   });
 
+  it('leaves explaining who may create a skill to the page, not to a generic refusal', () => {
+    const create = named('skills').children?.find(
+      (route) => route.name === 'skillsNew',
+    );
+    expect(create).toBeDefined();
+    expect(create).not.toHaveProperty('authz');
+  });
+
   it('keeps the business mount links for the plain route definitions', async () => {
     await renderLoaded(usageRoute);
     expect(screen.getByTestId('agent-link')).toHaveTextContent('/agents/a%201');

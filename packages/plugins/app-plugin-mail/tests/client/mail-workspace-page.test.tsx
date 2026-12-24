@@ -342,6 +342,35 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers only connecting an account on a phone while there is no mailbox', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe(): void {
+          this.report(
+            [{ contentRect: new DOMRect(0, 0, 358, 600) } as never],
+            this as never,
+          );
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      mail.listAccounts.mockResolvedValue([]);
+      await renderPage(
+        <MailWorkspacePage accountsHref='/mailboxes/accounts' />,
+      );
+      await screen.findByRole('link', { name: 'Connect mail account' });
+      expect(
+        screen.queryByRole('button', { name: 'Compose' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows no setup link when the application names no accounts page', async () => {
     mail.listAccounts.mockResolvedValue([]);
     await renderPage(<MailWorkspacePage />);
@@ -4569,9 +4598,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         screen.queryByRole('button', { name: /other-mail/ }),
       ).not.toBeInTheDocument(),
     );
-    expect(mail.listConversations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: 'page-2' }),
-    );
+    // The page itself is read again, beside a one-row first page for the new total.
+    expect(mail.listConversations.mock.calls.slice(-2)).toEqual([
+      [expect.objectContaining({ pageToken: 'page-2' })],
+      [expect.not.objectContaining({ pageToken: expect.anything() })],
+    ]);
     expect(screen.getByText('Page 2')).toBeVisible();
     expect(screen.getByText('Body open-mail')).toBeInTheDocument();
   });
@@ -4626,9 +4657,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await act(async () => finishSecond());
     expect(await screen.findByText('Body second-open')).toBeInTheDocument();
     expect(screen.getByText('Page 2')).toBeVisible();
-    expect(mail.listConversations).toHaveBeenLastCalledWith(
-      expect.objectContaining({ pageToken: 'page-2' }),
-    );
+    // The page itself is read again, beside a one-row first page for the new total.
+    expect(mail.listConversations.mock.calls.slice(-2)).toEqual([
+      [expect.objectContaining({ pageToken: 'page-2' })],
+      [expect.not.objectContaining({ pageToken: expect.anything() })],
+    ]);
   });
 
   it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {

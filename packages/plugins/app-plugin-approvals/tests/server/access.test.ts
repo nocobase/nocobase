@@ -8,11 +8,47 @@ import {
 } from '../../shared/access.js';
 import { registerBusinesses } from '../../server/providers/authorization.js';
 import { ApprovalAccessRegistry } from '../../server/spi.js';
+import { communityRouteMetadata } from '../../server/route-kit.js';
 import { holds } from '../../server/routes/http.js';
 import enUS from '../../server/locales/en-US.js';
 import zhCN from '../../server/locales/zh-CN.js';
 
 describe('approval business actions', () => {
+  it('describes community operations to extensions, one or several actions each', () => {
+    expect(
+      communityRouteMetadata('approvalFlowsTerminateDocument')['x-cli'],
+    ).toMatchObject({
+      action: 'approvalFlows.documents/manage',
+      requiresAll: ['approvalFlows.documents/view'],
+    });
+    expect(
+      communityRouteMetadata('approvalFlowsListPeople')['x-cli'],
+    ).toMatchObject({
+      command: 'approvals people list',
+      requiresAny: [
+        'approvalFlows.flows/configure',
+        'approvalFlows.documents/manage',
+      ],
+    });
+    for (const id of [
+      'approvalFlowsEnableVersion',
+      'approvalFlowsPatchSettings',
+    ]) {
+      expect(communityRouteMetadata(id)).toEqual({
+        security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
+        'x-cli': {
+          hidden: true,
+          identities: ['person'],
+          action: 'approvalFlows.flows/manage',
+          requiresAll: ['approvalFlows.flows/view'],
+        },
+      });
+    }
+    expect(communityRouteMetadata('approvalFlowsApproveTask')['x-cli']).toEqual(
+      { hidden: true, identities: ['person'] },
+    );
+  });
+
   it('offers the community actions under the approvalFlows prefix', () => {
     expect(RESOURCE_TYPE).toBe('approvalFlows');
     expect(BUSINESS_KEYS.map(({ key }) => key)).toEqual([
@@ -23,13 +59,14 @@ describe('approval business actions', () => {
       'approvalFlows.documents/view',
       'approvalFlows.documents/manage',
     ]);
-    expect(PAGES).toEqual([]);
+    expect(PAGES).toEqual(['settings.approvals']);
   });
 
   it('registers each business as a resource, with its risk, its former type, and a title in both locales', () => {
     const defined: {
       id: string;
-      usedOn: { page: string; linkPage: boolean }[];
+      surface?: string;
+      usedOn: string[];
       legacyAliases: { type: string; id: string }[];
       actions: Record<
         string,
@@ -38,6 +75,7 @@ describe('approval business actions', () => {
           risk?: string;
           agentDefault?: boolean;
           requires?: string[];
+          defaultFor?: string[];
         }
       >;
     }[] = [];
@@ -51,10 +89,19 @@ describe('approval business actions', () => {
       'approvalFlows.flows',
       'approvalFlows.documents',
     ]);
-    for (const { id, legacyAliases, usedOn } of defined) {
+    for (const { id, legacyAliases, surface, usedOn } of defined) {
       expect(legacyAliases).toEqual([{ type: RESOURCE_TYPE, id }]);
-      expect(usedOn).toEqual([{ page: 'approvals-admin', linkPage: false }]);
+      expect(surface).toBe('settings');
+      expect(usedOn).toEqual(['settings.approvals']);
     }
+    // Opening the page in the role editor turns on viewing flows, and nothing else.
+    expect(
+      defined.flatMap(({ id, actions }) =>
+        Object.entries(actions).flatMap(([action, { defaultFor }]) =>
+          defaultFor ? [[`${id}/${action}`, defaultFor]] : [],
+        ),
+      ),
+    ).toEqual([['approvalFlows.flows/view', ['settings.approvals']]]);
     for (const { key, business, action } of BUSINESS_KEYS) {
       const registeredAction = defined.find(({ id }) => id === business)
         ?.actions[action];
@@ -155,6 +202,8 @@ describe('approval business actions', () => {
     expect(documents['handover']?.description?.key).toBe(
       'access.retainedAction',
     );
+    for (const { access } of [enUS, zhCN])
+      expect(access.businesses.documents.actions.handover.title).toBeTruthy();
     expect(enUS.access.retainedAction).toBeTruthy();
     expect(zhCN.access.retainedAction).toBeTruthy();
   });

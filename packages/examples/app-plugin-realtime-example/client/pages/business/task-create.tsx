@@ -21,6 +21,7 @@ import {
   SelectItem,
 } from '../../components/ui/select.js';
 import { BusinessFailure } from './shared.js';
+import { useDiscardQuestion } from './use-discard-question.js';
 import { useBusinessData } from './use-business-data.js';
 import type { TaskViewContext } from './tasks.js';
 
@@ -76,6 +77,9 @@ function TaskForm({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [assigneeId, setAssigneeId] = useState(session!.user.id);
+  const question = useDiscardQuestion(
+    title !== '' || description !== '' || assigneeId !== session!.user.id,
+  );
   const [submitted, setSubmitted] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const requestRef = useRef<AbortController | undefined>(undefined);
@@ -132,6 +136,7 @@ function TaskForm({
             if (request.signal.aborted) return;
             await saved(response.data);
             pendingRef.current = false;
+            question.allow();
             toast.show({
               type: 'success',
               title: t('business.created', { title: title.trim() }),
@@ -153,6 +158,7 @@ function TaskForm({
           });
       }}
     >
+      {question.dialog}
       <BusinessFailure error={failure} />
       <div className='flex flex-col gap-2'>
         <Label htmlFor='task-title'>

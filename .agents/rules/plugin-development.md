@@ -31,7 +31,7 @@ For UI components, copy the files and targets listed in `ui-library/registry/com
 
 Keep a plugin's copies in `client/components/ui/` identical to the host template's `packages/templates/app-template-default/client/components/ui/` in classes and `data-slot` names; only types and translated labels differ. `tests/scripts/plugin-ui-primitives.test.mjs` checks button, dialog, alert-dialog and tabs, and lists each accepted difference with its reason.
 
-Run the plugin's scoped checks and relevant consumer checks. When locale resources change, run `pnpm i18n:check` (and `--strict` when required). For HTTP changes use `pnpm openapi:check` or `node scripts/check-openapi.mjs default` as appropriate. Migrations follow `.agents/rules/database-migrations.md`. These repository scripts are not commands to assume in an installed App.
+Run the plugin's scoped checks and relevant consumer checks. When locale resources or a plugin's `nocobase.title` and `nocobase.description` change, run `pnpm i18n:check --strict`: plugins and libraries need all twelve languages, and text kept in English needs an entry with a reason in `scripts/i18n-kept-english.mjs`. For HTTP changes use `pnpm openapi:check` or `node scripts/check-openapi.mjs default` as appropriate. Migrations follow `.agents/rules/database-migrations.md`. These repository scripts are not commands to assume in an installed App.
 
 The shared Skill's executable example is a private nested workspace at `packages/app/app-skills/skills/nocobase-app-plugin-development/assets/testing-example/`. Its source and verifier ship as learning resources; installed dependencies, test storage and build output must not enter the published Skill.
 

@@ -45,10 +45,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     status: '狀態',
     actions: '操作',
   },
-  groups: {
-    enabled: '已啟用 {{count}}',
-    disabled: '未啟用 {{count}}',
-  },
   status: {
     enabled: '已啟用',
     skillsOnly: '已啟用 · 只含 Skill',
@@ -150,7 +146,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     signIn: '登入',
     empty: '沒有外掛',
     noResults: '沒有符合條件的外掛',
-    forbidden: '你沒有檢視外掛的權限',
+    forbidden: '您沒有檢視外掛的權限',
     unauthenticated: '登入已過期，請重新登入',
     failed: '無法載入外掛',
   },

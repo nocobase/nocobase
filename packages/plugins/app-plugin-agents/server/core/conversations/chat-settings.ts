@@ -116,6 +116,7 @@ export function createChatSettingsService(deps: {
     if (patch.defaultAgentId === 'online' && !(await deps.nativeAvailable()))
       throw invalid('No enabled chat model is configured.', {
         field: 'defaultAgentId',
+        reason: 'NO_CHAT_MODEL',
       });
   }
 

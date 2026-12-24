@@ -273,6 +273,7 @@ export async function openScratch(options: {
       database,
       compiler: new FlowCompiler(),
       usesScope: scopeLookup(options.extensions),
+      nodeTypes: options.extensions?.[0]?.runtime.nodeTypes,
       lock: (_name, work) => work(),
       checkContext: () =>
         Promise.resolve({
@@ -301,6 +302,7 @@ export async function openScratch(options: {
     });
     const notices: RecordedNotice[] = [];
     const engine = new ApprovalEngine({
+      simulateNodes: true,
       extensions: options.extensions?.find((e) => e.runtime)?.runtime,
       actions: options.actions,
       notifier: () => ({
@@ -454,6 +456,7 @@ export async function openModelScratch(options: {
           env,
         },
         usesScope,
+        options.extensions?.[0]?.runtime.nodeTypes,
       );
   }
   const directory: ApprovalPeopleDirectory = {
@@ -483,6 +486,7 @@ export async function openModelScratch(options: {
     }),
   };
   const engine = new ApprovalEngine({
+    simulateNodes: true,
     extensions: options.extensions?.find((e) => e.runtime)?.runtime,
     database: users as never,
     runtime: {

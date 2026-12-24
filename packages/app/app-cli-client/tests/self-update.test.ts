@@ -16,11 +16,17 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { HEADERS } from '@nocobase/agent-protocol';
 
+import { appCliConfigOf, readAppCliPackage } from '../src/brand.ts';
 import { detectInstallation } from '../src/install.ts';
-import { installSkills, type SkillsEnvironment } from '../src/skills.ts';
+import {
+  installSkills,
+  skillsEnvironment,
+  type SkillsEnvironment,
+} from '../src/skills.ts';
 import {
   HINT_INTERVAL_MS,
   updateCli,
+  updateEnvironment,
   updateHint,
   type UpdateEnvironment,
 } from '../src/update.ts';
@@ -318,6 +324,211 @@ describe('<bin> update', () => {
       updateCli(session, { bin, running: '0.1.0', target }, {}),
     ).rejects.toThrow('was not installed by the install script');
     expect(server.requests).toEqual([]);
+  });
+});
+
+describe('<old> update after the application renamed the command', () => {
+  /** `acme` as the install script leaves it, signed in, with its Skill installed for Codex. */
+  async function installed(name: string) {
+    const root = path.join(scratch, name);
+    const prefix = path.join(root, 'prefix');
+    const versionDir = path.join(prefix, 'versions', '0.1.0');
+    const binDir = path.join(root, 'bin');
+    const home = path.join(root, 'home');
+    for (const dir of [
+      path.join(versionDir, 'bin'),
+      path.join(versionDir, 'skills/acme-cli'),
+      binDir,
+      home,
+    ])
+      mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(versionDir, 'bin/acme'), '#!/bin/sh\necho 0.1.0\n');
+    chmodSync(path.join(versionDir, 'bin/acme'), 0o755);
+    writeFileSync(
+      path.join(versionDir, 'skills/acme-cli/SKILL.md'),
+      '---\nname: acme-cli\n---\nRun `acme whoami`.\n',
+    );
+    writeFileSync(
+      path.join(versionDir, 'package.json'),
+      JSON.stringify({
+        version: '0.1.0',
+        nocobase: {
+          cli: {
+            bin: 'acme',
+            displayName: 'Acme',
+            envPrefix: 'ACME',
+            auth: { clientId: 'acme-client' },
+          },
+        },
+      }),
+    );
+    symlinkSync('versions/0.1.0', path.join(prefix, 'current'));
+    symlinkSync(
+      path.join(prefix, 'current/bin/acme'),
+      path.join(binDir, 'acme'),
+    );
+    writeFileSync(
+      path.join(prefix, 'install.json'),
+      JSON.stringify({
+        prefix,
+        binLink: path.join(binDir, 'acme'),
+        mode: 'cli',
+      }),
+    );
+    /** The environment `update` runs in, read from disk as a new process does. */
+    const environment = (dir: string, fetcher: typeof fetch) => {
+      const { brand, info } = readAppCliPackage(dir);
+      const config = appCliConfigOf(brand, info);
+      return {
+        config,
+        environment: {
+          ...updateEnvironment(config)!,
+          target,
+          fetch: fetcher,
+          skills: {
+            ...skillsEnvironment(config),
+            stateHome: path.join(home, config.stateDir),
+            home,
+            env: { PATH: '' },
+          },
+        } satisfies UpdateEnvironment,
+      };
+    };
+    return { prefix, versionDir, binDir, home, environment };
+  }
+
+  /** `server`, also saying what the application calls the CLI. */
+  const naming = (
+    server: { fetch: typeof fetch },
+    brand: { bin: string; displayName: string; envPrefix: string },
+  ) =>
+    ((input: URL | RequestInfo, init?: RequestInit) =>
+      new URL(String(input)).pathname === '/app/api/agents/cli/info'
+        ? Promise.resolve(Response.json({ data: brand }))
+        : server.fetch(input, init)) as typeof fetch;
+
+  it('switches to the new command at the same version, keeping the sign-in, the old command and the Skill', async () => {
+    const cli = await installed('rename');
+    const fetcher = naming(fakeServer('0.1.0'), {
+      bin: 'acme-crm',
+      displayName: "Acme $' CRM",
+      envPrefix: 'ACME_CRM',
+    });
+    const before = cli.environment(cli.versionDir, fetcher);
+    await installSkills(before.environment.skills, ['codex']);
+
+    // --check only says so.
+    expect(
+      await updateCli(session, before.environment, { check: true }),
+    ).toMatchObject({
+      updated: false,
+      renamed: { from: 'acme', to: 'acme-crm' },
+    });
+    expect(existsSync(path.join(cli.binDir, 'acme-crm'))).toBe(false);
+
+    const lines: string[] = [];
+    const result = await updateCli(session, before.environment, {
+      log: (line) => lines.push(line),
+    });
+    expect(result).toMatchObject({
+      updated: false,
+      renamed: { from: 'acme', to: 'acme-crm' },
+    });
+    expect(result.skills?.warnings).toEqual([]);
+    expect(lines.join('\n')).toContain('Renamed acme to acme-crm');
+
+    for (const name of ['acme', 'acme-crm'])
+      expect(
+        execFileSync(path.join(cli.binDir, name), { encoding: 'utf8' }),
+      ).toBe('0.1.0\n');
+    expect(detectInstallation(cli.versionDir)?.binLink).toBe(
+      path.join(cli.binDir, 'acme-crm'),
+    );
+    const after = cli.environment(cli.versionDir, fetcher);
+    expect(after.config).toMatchObject({
+      bin: 'acme-crm',
+      displayName: "Acme $' CRM",
+      envPrefix: 'ACME_CRM',
+      auth: { clientId: 'acme-client' },
+      // Where the sign-in is: unchanged.
+      stateDir: before.config.stateDir,
+      keychainService: 'acme-cli',
+      runCredentialsFile: before.config.runCredentialsFile,
+    });
+    const skillsDir = path.join(cli.home, '.agents/skills');
+    expect(existsSync(path.join(skillsDir, 'acme-cli'))).toBe(false);
+    expect(
+      readFileSync(path.join(skillsDir, 'acme-crm-cli/SKILL.md'), 'utf8'),
+    ).toContain('Run `acme-crm whoami`.');
+
+    // Nothing is left to do.
+    expect(
+      await updateCli(session, after.environment, {
+        log: (line) => lines.push(line),
+      }),
+    ).not.toHaveProperty('renamed');
+    expect(lines.at(-1)).toContain('acme-crm 0.1.0 is up to date');
+  });
+
+  it('renames together with a newer version, and earlier names survive later updates', async () => {
+    const cli = await installed('rename-newer');
+    const brand = {
+      bin: 'acme-crm',
+      displayName: 'Acme CRM',
+      envPrefix: 'ACME_CRM',
+    };
+    const first = await updateCli(
+      session,
+      cli.environment(cli.versionDir, naming(fakeServer('0.2.0'), brand))
+        .environment,
+      {},
+    );
+    expect(first).toMatchObject({
+      updated: true,
+      previous: '0.1.0',
+      renamed: { to: 'acme-crm' },
+    });
+    const second = path.join(cli.prefix, 'versions/0.2.0');
+    writeFileSync(
+      path.join(second, 'package.json'),
+      readFileSync(path.join(cli.versionDir, 'package.json'), 'utf8').replace(
+        '0.1.0',
+        '0.2.0',
+      ),
+    );
+    await updateCli(
+      session,
+      cli.environment(
+        second,
+        naming(fakeServer('0.3.0'), { ...brand, bin: 'crm' }),
+      ).environment,
+      {},
+    );
+    for (const name of ['acme', 'acme-crm', 'crm'])
+      expect(
+        execFileSync(path.join(cli.binDir, name), { encoding: 'utf8' }),
+      ).toBe('acme 0.3.0\n');
+  });
+
+  it('changes nothing when the new name is another command', async () => {
+    const cli = await installed('rename-taken');
+    const taken = path.join(cli.binDir, 'acme-crm');
+    writeFileSync(taken, 'someone else');
+    const { environment } = cli.environment(
+      cli.versionDir,
+      naming(fakeServer('0.2.0'), {
+        bin: 'acme-crm',
+        displayName: 'Acme CRM',
+        envPrefix: 'ACME_CRM',
+      }),
+    );
+    await expect(updateCli(session, environment, {})).rejects.toThrow(
+      'is another command',
+    );
+    expect(readFileSync(taken, 'utf8')).toBe('someone else');
+    expect(readlinkSync(path.join(cli.prefix, 'current'))).toBe(
+      'versions/0.1.0',
+    );
   });
 });
 

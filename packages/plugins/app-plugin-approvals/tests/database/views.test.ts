@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ApprovalExtensionRegistry } from '../../server/spi.js';
 import { ApprovalViews } from '../../server/documents/views.js';
 import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
 import {
@@ -480,6 +481,23 @@ describe('ApprovalViews query pushdown', () => {
       draft2,
     ]);
 
+    const { result: secondDraft, queries: draftQueries } = await captureQueries(
+      () =>
+        views.documents(
+          { id: USERS.lin },
+          { mine: true, status: ['draft'], page: 2, pageSize: 1 },
+        ),
+    );
+    expect(secondDraft.meta.total).toBe(2);
+    expect(secondDraft.data.map((row) => row.id)).toEqual([draft2]);
+    expect(
+      draftQueries.some(
+        ({ sql }) =>
+          isTableDataQuery(sql, normalizeSql(COLLECTIONS.documents)) &&
+          /\b(limit|offset|fetch\s+next|rownum)\b/i.test(sql),
+      ),
+    ).toBe(true);
+
     const mineDraftExact = await views.documents(
       { id: USERS.lin },
       {
@@ -582,6 +600,65 @@ describe('ApprovalViews query pushdown', () => {
       all: 1,
     });
     expect(found.data.map((item) => item.id)).toEqual([started.documentId]);
+  });
+
+  it('pages visible drafts of the exact reference before submitted records', async () => {
+    const { harness: h, views, captureQueries } = await setupViews();
+    await h.install(flowPackage({ nodes: [approve('mgr')] }));
+    const create = async (id: string) =>
+      (
+        await h.engine.start({
+          key: 'purchase',
+          actor: { id },
+          requestId: requestId(),
+          submit: false,
+          values: { title: 'Desk' },
+          refKey: 'purchases:Desk',
+        })
+      ).documentId;
+    await create(USERS.zhao);
+    const first = await create(USERS.lin);
+    const second = await create(USERS.lin);
+    const submitted = await create(USERS.lin);
+    await h.submit(submitted);
+    const query = {
+      refKey: 'purchases:Desk',
+      mine: false,
+      pageSize: 1,
+      page: 2,
+    };
+    const { result, queries } = await captureQueries(() =>
+      views.documents({ id: USERS.lin }, query),
+    );
+    expect(result.meta.total).toBe(3);
+    expect(result.data.map((row) => row.id)).toEqual([second]);
+    expect(
+      queries.some(
+        ({ sql }) =>
+          isTableDataQuery(sql, normalizeSql(COLLECTIONS.documents)) &&
+          /\b(limit|offset|fetch\s+next|rownum)\b/i.test(sql),
+      ),
+    ).toBe(true);
+    expect(
+      (
+        await views.documents(
+          { id: USERS.lin },
+          { ...query, page: 1, q: 'Desk' },
+        )
+      ).data[0]?.id,
+    ).toBe(first);
+    expect(
+      (await views.documents({ id: USERS.lin }, { ...query, page: 3 })).data[0]
+        ?.id,
+    ).toBe(submitted);
+    expect(
+      (await views.documents({ id: USERS.mgr }, { ...query, page: 1 })).meta
+        .total,
+    ).toBe(1);
+    expect(
+      (await views.documents({ id: USERS.admin, canView: true }, query)).meta
+        .total,
+    ).toBe(4);
   });
 
   it('tasks?q= finds matches across more than 1000 matching runs without truncation and escapes LIKE wildcards', async () => {
@@ -767,7 +844,7 @@ describe('ApprovalViews query pushdown', () => {
       actor: { id: USERS.lin },
       requestId: requestId(),
       submit: true,
-      values: { title: 'Discount 100% off', total: 1 },
+      values: { title: 'Discount 100%_! off', total: 1 },
     });
     await harness.engine.start({
       key: 'purchase',
@@ -783,6 +860,48 @@ describe('ApprovalViews query pushdown', () => {
     expect(literalPercent.data.map((item) => item.document.id)).toEqual([
       wildcardDoc.documentId,
     ]);
+
+    const extensions = new ApprovalExtensionRegistry();
+    extensions.boxes.set('custom', {
+      box: 'custom',
+      async page({ tasks }, viewer, query) {
+        const rows = await tasks
+          .where('t.assigneeId', '=', viewer.id)
+          .select('t.id as id')
+          .orderBy('t.id', 'desc')
+          .limit(query.pageSize)
+          .execute<{ id: string | number }>();
+        return { taskIds: rows.map((row) => String(row.id)) };
+      },
+    });
+    const extended = new ApprovalViews({
+      database: harness.testDatabase.database,
+      engine: harness.engine,
+      definitions: harness.definitions,
+      extensions,
+    });
+    for (const box of ['pending', 'custom']) {
+      for (const q of ['%', '_', '%_!']) {
+        const result = await extended.tasks(
+          { id: USERS.mgr },
+          { box, q, pageSize: 10 },
+        );
+        expect(result.data.map((row) => row.document.id)).toEqual([
+          wildcardDoc.documentId,
+        ]);
+        const { result: empty, queries } = await captureQueries(() =>
+          extended.tasks({ id: USERS.gm }, { box, q, pageSize: 10 }),
+        );
+        expect(empty.data).toEqual([]);
+        expect(
+          queries.filter(
+            ({ sql }) =>
+              isTableDataQuery(sql, normalizeSql(COLLECTIONS.tasks)) &&
+              /like/i.test(sql),
+          ),
+        ).toHaveLength(1);
+      }
+    }
 
     // Also verify waitingSince() batches > 200 live runs safely within dialect parameter limits.
     const { result: waitingSorted, queries: waitingQueries } =

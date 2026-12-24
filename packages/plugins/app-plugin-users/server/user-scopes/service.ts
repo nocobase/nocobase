@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type {
   UserScopeCapabilities,
   UserScopeNeeds,
+  UserScopeTraceStep,
 } from '../../shared/user-scope.js';
 import type { UserRoleScopeRegistry } from '../tokens.js';
 
@@ -31,11 +32,19 @@ export interface UserScopeResolveContext {
   readonly variables?: Readonly<Record<string, unknown>>;
 }
 
+/** The people a condition names, and how it reached them, for a type whose answer is not obvious from its parameters. */
+export interface UserScopeResolution {
+  readonly userIds: readonly string[];
+  /** From the person the scope is resolved for to the people found; neither end is a step of its own. */
+  readonly trace: readonly UserScopeTraceStep[];
+}
+
 /**
  * A way to name people, such as "these users", "everyone with this role" or, registered by the plugin that owns the
  * data, "everyone in this department". `params` validates and normalizes a condition's parameters before `resolve` is
  * called; `resolve` answers user ids in its own meaningful order and may include disabled accounts, which the service
- * drops. Refuse a parameter that names something that no longer exists by throwing
+ * drops. A type that works its people out in steps, such as walking up a department tree, may answer a
+ * `UserScopeResolution` to say how it got there. Refuse a parameter that names something that no longer exists by throwing
  * `UserScopeError('USER_SCOPE_REFERENCE_NOT_FOUND', …)` rather than answering nobody.
  */
 export interface UserScopeType<TParams = unknown> {
@@ -50,7 +59,7 @@ export interface UserScopeType<TParams = unknown> {
   resolve(
     params: TParams,
     context: UserScopeResolveContext,
-  ): Promise<readonly string[]>;
+  ): Promise<readonly string[] | UserScopeResolution>;
 }
 
 /** What `list()` tells a caller about a registered type. */
@@ -69,6 +78,16 @@ export interface UserScopeResolveOptions {
   readonly subjectId?: string;
   /** Read-only values supplied by the host, never by the preview request. */
   readonly variables?: Readonly<Record<string, unknown>>;
+}
+
+/** What each condition contributed to a resolved scope. */
+export interface ExplainedUserScope {
+  readonly userIds: readonly string[];
+  /** One entry per condition, in order: the enabled people it names, and its trace when its type gives one. */
+  readonly conditions: readonly {
+    readonly userIds: readonly string[];
+    readonly trace?: readonly UserScopeTraceStep[];
+  }[];
 }
 
 export interface UserScopeService {
@@ -91,6 +110,14 @@ export interface UserScopeService {
     conditions: readonly UserScopeCondition[],
     options?: UserScopeResolveOptions,
   ): Promise<string[]>;
+  /**
+   * `resolve()`, with what each condition contributed and how. A trace is not filtered by `policy`: it can say that a
+   * department has a leader the policy hides, so whoever shows it to a restricted viewer leaves it out.
+   */
+  explain(
+    conditions: readonly UserScopeCondition[],
+    options?: UserScopeResolveOptions,
+  ): Promise<ExplainedUserScope>;
 }
 
 export type UserScopeErrorCode =
@@ -222,7 +249,10 @@ export function createUserScopeService(options: {
     validate(conditions, available) {
       return prepare(conditions, available).map(({ needs }) => needs);
     },
-    async resolve(conditions, resolveOptions = {}) {
+    async resolve(conditions, resolveOptions) {
+      return [...(await service.explain(conditions, resolveOptions)).userIds];
+    },
+    async explain(conditions, resolveOptions = {}) {
       const parsed = prepare(conditions, {
         subject: Boolean(resolveOptions.subjectId),
         variables: Boolean(resolveOptions.variables),
@@ -231,10 +261,11 @@ export function createUserScopeService(options: {
         resolveOptions.connection ?? options.database.connection();
       const cache: RoleCache = new Map();
       const ordered = new Set<string>();
+      const answers: UserScopeResolution[] = [];
       for (const [index, { type, params }] of parsed.entries()) {
-        let ids: readonly string[];
+        let answer: readonly string[] | UserScopeResolution;
         try {
-          ids = await type.resolve(params, {
+          answer = await type.resolve(params, {
             [resolvedRoles]: cache,
             variables: resolveOptions.variables,
             connection,
@@ -250,14 +281,25 @@ export function createUserScopeService(options: {
             });
           throw error;
         }
-        for (const id of ids) ordered.add(String(id));
+        const resolution =
+          'userIds' in answer ? answer : { userIds: answer, trace: [] };
+        answers.push(resolution);
+        for (const id of resolution.userIds) ordered.add(String(id));
       }
       const enabled = await enabledPeople(
         options.users.withConnection(connection),
         [...ordered],
         resolveOptions.policy,
       );
-      return [...ordered].filter((id) => enabled.has(id));
+      const people = (ids: Iterable<string>) =>
+        [...ids].filter((id) => enabled.has(id));
+      return {
+        userIds: people(ordered),
+        conditions: answers.map(({ userIds, trace }) => ({
+          userIds: people(new Set(userIds.map(String))),
+          ...(trace.length ? { trace } : {}),
+        })),
+      };
     },
   };
 

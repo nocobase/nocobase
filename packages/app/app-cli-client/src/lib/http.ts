@@ -64,6 +64,46 @@ export class AppApiError extends Error {
   }
 }
 
+export async function readJsonResponse(
+  response: Response,
+  strict = false,
+): Promise<unknown> {
+  const text = await response.text().catch(() => {
+    if (!strict) return '';
+    throw new AppApiError(
+      response.status,
+      'RESPONSE_READ_FAILED',
+      'Could not read the server response; the request outcome is unknown.',
+    );
+  });
+  try {
+    return text === '' ? undefined : JSON.parse(text);
+  } catch {
+    if (response.ok && strict)
+      throw new AppApiError(
+        response.status,
+        'UNEXPECTED_RESPONSE',
+        'The server returned invalid JSON; the request outcome is unknown.',
+      );
+    return undefined;
+  }
+}
+
+export function throwApiError(
+  status: number,
+  body: unknown,
+  method: string,
+  url: URL,
+): never {
+  const error = readErrorBody(body);
+  if (error) throw AppApiError.fromResponse(status, error);
+  throw new AppApiError(
+    status,
+    `HTTP_${status}`,
+    `${method} ${url.pathname} answered ${status}`,
+  );
+}
+
 /** The `data` of a `{ data }` answer; anything else as it is. */
 export function dataOf(body: unknown): unknown {
   return typeof body === 'object' && body !== null && 'data' in body
@@ -152,19 +192,11 @@ export class ApiClient {
       );
     }
     if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = undefined;
-      }
-      const error = readErrorBody(parsed);
-      if (error) throw AppApiError.fromResponse(response.status, error);
-      throw new AppApiError(
+      throwApiError(
         response.status,
-        `HTTP_${response.status}`,
-        `GET ${url.pathname} answered ${response.status}`,
+        await readJsonResponse(response),
+        'GET',
+        url,
       );
     }
     return new Uint8Array(await response.arrayBuffer());
@@ -218,24 +250,8 @@ export class ApiClient {
         `Could not reach ${url.origin}: ${reason}`,
       );
     }
-    const text = await response.text().catch(() => '');
-    let parsed: unknown = undefined;
-    if (text !== '') {
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = undefined;
-      }
-    }
-    if (!response.ok) {
-      const error = readErrorBody(parsed);
-      if (error) throw AppApiError.fromResponse(response.status, error);
-      throw new AppApiError(
-        response.status,
-        `HTTP_${response.status}`,
-        `${method} ${url.pathname} answered ${response.status}`,
-      );
-    }
+    const parsed = await readJsonResponse(response);
+    if (!response.ok) throwApiError(response.status, parsed, method, url);
     return parsed;
   }
 }

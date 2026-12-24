@@ -39,6 +39,49 @@ import type {
 } from './types.js';
 
 export interface ApprovalKernel {
+  documentOf(
+    op: Operation,
+  ): Promise<Readonly<import('../documents/lifecycle.js').DocumentRow>>;
+  resolveAssignees(
+    db: DatabaseConnection,
+    model: FlowModel,
+    node: WorkNode,
+    values: Readonly<Record<string, unknown>>,
+    initiatorId: string,
+  ): Promise<readonly string[]>;
+  resumeNode(input: {
+    nodeRunId: string;
+    requestId: string;
+    result: Exclude<import('../node-types.js').NodeResult, { kind: 'wait' }>;
+  }): Promise<void>;
+  startDocument(
+    input: import('../node-types.js').PluginStart & {
+      /** Link a newly created document before commit. Not repeated on receipt replay. */
+      onCreated?: (db: DatabaseConnection, documentId: string) => Promise<void>;
+      applicantId: string;
+      versionId?: string;
+      revision?: number;
+      key: string;
+      submit: boolean;
+      requestId: string;
+      values: Readonly<Record<string, unknown>>;
+      refKey?: string;
+    },
+  ): Promise<EngineResult>;
+  /** Across all rounds, including approval without a manual action. Use the caller's connection. */
+  hasProcessed(db: DatabaseConnection, documentId: string): Promise<boolean>;
+  deleteDraft(input: {
+    documentId: string;
+    source: string;
+    /** Runs after the conditional delete, before commit. Throw to roll back both writes. */
+    onDelete?: (db: DatabaseConnection) => Promise<void>;
+  }): Promise<void>;
+  terminateDocument(input: {
+    documentId: string;
+    source: string;
+    reason: string;
+    requestId: string;
+  }): Promise<EngineResult>;
   readonly options: Pick<
     EngineOptions,
     'people' | 'extensions' | 'definitions' | 'database' | 'notifier'
@@ -125,8 +168,8 @@ export interface ApprovalKernel {
     check: (op: Operation) => Promise<void>,
     end?: {
       status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
+      reason: string | null;
+      notify?: (op: Operation) => Promise<void>;
     },
   ) => Promise<EngineResult>;
   readonly event: (

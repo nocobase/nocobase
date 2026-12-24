@@ -63,9 +63,6 @@ const esES: LocaleResource<typeof enUS> = {
       disk: 'Guardado en',
       download: 'Descarga',
       files: 'Archivos',
-      setting: 'Ajuste',
-      value: 'Valor actual',
-      source: 'Origen',
       actions: 'Acciones',
     },
     default: 'Predeterminado',
@@ -133,9 +130,14 @@ const esES: LocaleResource<typeof enUS> = {
       'Las nuevas subidas se guardan aquí de forma predeterminada.',
     notDefaultSubtitle: 'Solo lo usan las funciones que lo indican.',
     notFound: 'El disco {{disk}} no está configurado.',
+    configuration: 'Configuración básica',
+    rowActions: 'Acciones de {{disk}}',
+    viewDetails: 'Ver configuración y diagnóstico',
     howToChange: 'Cómo cambiarlo',
+    howToChangeIntro:
+      'Define `drive.disks.{{disk}}` en `config.yml` y vuelve a desplegar la aplicación.',
     howToChangeNote:
-      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelva a desplegar tras el cambio y aumente el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
+      'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelve a desplegar tras el cambio y aumenta el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
     snippet: {
       copy: 'Copiar',
       copied: 'Copiado',
@@ -154,12 +156,9 @@ const esES: LocaleResource<typeof enUS> = {
         'o provider: aliyun-ecs-ram-role en lugar de las claves, nunca ambos',
     },
     check: {
-      title: 'Comprobación',
-      run: 'Comprobar',
-      rerun: 'Comprobar de nuevo',
+      title: 'Comprobación de lectura y escritura',
+      run: 'Comprobar disco',
       all: 'Comprobar todos los discos',
-      allRunning: 'Comprobando discos…',
-      runDisk: 'Comprobar {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Se han comprobado todos los discos. Correctos: {{ok}}. Con fallos o sin ejecutar: {{failed}}.',

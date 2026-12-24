@@ -50,6 +50,7 @@ export const ConfigurationInput: {
 };
 export const ConfigurationView: z.ZodType<DemoConfigurationView> = z
   .object({
+    canManage: z.boolean().optional(),
     busy: z.boolean(),
     revision: z.number(),
     collections: z.array(tableName),

@@ -1,3 +1,4 @@
+import { useApprovalSlots } from '#extensions/slots';
 /**
  * The start form (ui.md 4.2), for a new approval (`/approvals/new/:key`) and for a saved draft, which its
  * document page opens here. The fields are the approval's own `steps/start.tsx` when it has one, otherwise the default
@@ -45,6 +46,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { canonical } from '../../../shared/definition/canonical.js';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
 import {
   errorMessage,
@@ -94,6 +96,7 @@ function usePathPreview(
   language: string,
   versionId: string,
   revision: number,
+  draftId?: string,
 ) {
   const api = useApprovalApi();
   const [steps, setSteps] = useState<readonly ApprovalPathStepView[]>();
@@ -114,7 +117,7 @@ function usePathPreview(
           JSON.parse(serialized) as FormValues,
           controller.signal,
           language,
-          { versionId, revision },
+          { versionId, revision, ...(draftId ? { draftId } : {}) },
         )
         .then(
           (next) => {
@@ -140,7 +143,7 @@ function usePathPreview(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, approvalKey, language, serialized, versionId, revision]);
+  }, [api, approvalKey, language, serialized, versionId, revision, draftId]);
   return {
     steps,
     loading,
@@ -163,9 +166,16 @@ export function StartForm({
   const api = useApprovalApi();
   const navigate = useNavigate();
   const form = useQuery({
-    queryKey: ['approvalFlows', 'startForm', approvalKey, i18n.language],
+    queryKey: [
+      'approvalFlows',
+      'startForm',
+      approvalKey,
+      i18n.language,
+      draft?.id,
+    ],
     placeholderData: keepPreviousData,
-    queryFn: () => api.startForm(approvalKey, i18n.language),
+    queryFn: () =>
+      api.startForm(approvalKey, i18n.language, undefined, draft?.id),
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -269,6 +279,8 @@ function StartFormBody({
   const submission = useSubmission({ scope });
   const original = useRef<StartIntent | undefined>(undefined);
   const [intent, setIntent] = useState(() => readPending(scope));
+  // An unconfirmed request restored after a reload, whose original values stayed only in the memory of the old page.
+  const [reloaded, setReloaded] = useState(() => intent !== undefined);
   const [confirmed, setConfirmed] = useState<ApprovalDocument>();
   const pending = submission.pending ? intent : undefined;
   const target = confirmed ?? draft;
@@ -317,12 +329,14 @@ function StartFormBody({
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
   const guard = useLeaveGuard(dirty || Boolean(confirmed));
+  const banners = useApprovalSlots().documentBanners;
   const preview = usePathPreview(
     form.key,
     values,
     i18n.language,
     form.versionId,
     form.revision,
+    draft?.id,
   );
   const formStale = stale || preview.stale || definitionChanged;
   const formRef = useRef<HTMLDivElement | null>(null);
@@ -381,7 +395,12 @@ function StartFormBody({
   const refreshForm = async () => {
     setBusy('refresh');
     try {
-      const next = await api.startForm(form.key, i18n.language);
+      const next = await api.startForm(
+        form.key,
+        i18n.language,
+        undefined,
+        draft?.id,
+      );
       setValues((previous) =>
         Object.fromEntries(
           next.fields.flatMap((field) => {
@@ -420,7 +439,7 @@ function StartFormBody({
         ),
       );
       queryClient.setQueryData(
-        ['approvalFlows', 'startForm', form.key, i18n.language],
+        ['approvalFlows', 'startForm', form.key, i18n.language, draft?.id],
         next,
       );
       setPinned(next);
@@ -472,7 +491,7 @@ function StartFormBody({
         title:
           result.status === 'running'
             ? t('center.form.submitted')
-            : t(`center.status.${result.status}`),
+            : t(`center.status.${documentStatusKey(result)}`),
       });
       openDocument(result, Boolean(target));
     }
@@ -551,6 +570,7 @@ function StartFormBody({
         input,
         async (requestId, signal, sent) => {
           original.current = sent;
+          setReloaded(false);
           const { documentId, submit, ...body } = sent;
           remember({ requestId, documentId, submit });
           try {
@@ -668,6 +688,10 @@ function StartFormBody({
   );
   return (
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+      {draft &&
+        banners.map(({ component: Banner, key }) => (
+          <Banner key={key} document={draft} />
+        ))}
       <div className='flex items-start gap-3'>
         <ApprovalMark name={form.name} icon={form.icon} />
         <div className='min-w-0 flex-1'>
@@ -709,7 +733,13 @@ function StartFormBody({
       {pending && !busy ? (
         <Alert ref={recoveryRef}>
           <AlertDescription>
-            {t('center.form.uncertain')}
+            {/* The original values live only in memory, never in storage that outlasts the page, so a reload loses
+            them; the page says so rather than offering a retry that looks as if it kept them. */}
+            {t(
+              reloaded
+                ? 'center.form.uncertainReloaded'
+                : 'center.form.uncertain',
+            )}
             <div className='mt-2 flex flex-wrap gap-2'>
               <Button variant='outline' onClick={() => void check()}>
                 {t('center.form.check')}
@@ -740,7 +770,7 @@ function StartFormBody({
           <AlertDescription>
             {t('center.form.confirmed', {
               id: confirmed.id,
-              status: t(`center.status.${confirmed.status}`),
+              status: t(`center.status.${documentStatusKey(confirmed)}`),
             })}
             <Button
               variant='link'

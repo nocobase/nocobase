@@ -297,10 +297,27 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
       for (const { job, payload } of this.pending.values()) {
         await this.upsert(job, payload);
       }
-      await this.governor?.onScopeReady?.(
-        this.scope,
-        [...this.handlers.keys()].filter((name) => this.visible(name)),
-      );
+      if (this.governor?.onScopeReady) {
+        // Public executor methods wait for this setup. Give the hook direct, temporary access instead.
+        let active = true;
+        const backend = () => {
+          if (!active) throw new Error('Schedule setup context has expired.');
+          return this.backend;
+        };
+        try {
+          await this.governor.onScopeReady(
+            this.scope,
+            [...this.handlers.keys()].filter((name) => this.visible(name)),
+            {
+              hasHandler: (name) => this.handlers.has(name),
+              listRules: (start, end) => backend().list(start, end),
+              removeRule: (name) => backend().remove(name),
+            },
+          );
+        } finally {
+          active = false;
+        }
+      }
       if (consume) await this.backend.consume(this.runner);
       this.pending.clear();
       // shutdown() may have been called while this ran; it closes what was opened.

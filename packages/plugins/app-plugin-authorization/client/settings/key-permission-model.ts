@@ -1,5 +1,6 @@
 /** What a key's permission table shows and how its quick settings set a draft, apart from the table itself. */
 import {
+  ALL_RECORDS,
   applyQuickSetMany,
   higherRisk,
   requirementsOf,
@@ -27,7 +28,7 @@ import {
   type PermissionWorkspace,
 } from './permissions-model.js';
 
-export const ALL_RECORDS = 'allRecords';
+export { ALL_RECORDS };
 /** The choice of a system key's data scope limited to chosen records, stored as `{ type: 'records', ids }`. */
 export const SELECTED_RECORDS = '__records__';
 
@@ -63,6 +64,10 @@ function narrowSlot(
   return {
     ...slot,
     options,
+    // Chosen records reach something; the actions following View may still reach none.
+    ...(systemKey && slot.narrower
+      ? { narrower: { ...slot.narrower, [SELECTED_RECORDS]: [NO_SCOPE] } }
+      : {}),
     ...(slot.defaultValue !== undefined &&
     !allowed(slot.defaultValue) &&
     fallback !== undefined

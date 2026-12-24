@@ -24,7 +24,8 @@ const RANK: Readonly<Record<VisibleAccess, number>> = {
 export function allColumns(model: FlowModel): string[] {
   const columns = ['start', 'resubmit'];
   for (const place of model.places.values())
-    if (place.node.type !== 'branch') columns.push(place.node.key);
+    if (place.node.type !== 'branch' && place.node.type !== 'plugin')
+      columns.push(place.node.key);
   return columns;
 }
 
@@ -125,9 +126,14 @@ export function checkValues(
   options: {
     readonly current?: Readonly<Record<string, unknown>>;
     readonly required: boolean;
+    readonly pluginDraft?: boolean;
   },
 ): void {
-  const validate = modelValidators(model.documentModel).full;
+  const validators = modelValidators(model.documentModel);
+  const validate =
+    options.pluginDraft && !options.required
+      ? validators.partial
+      : validators.full;
   if (!validate({ ...options.current, ...values }))
     throw new ApprovalFlowsError(
       'INVALID_ARGUMENT',

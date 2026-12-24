@@ -1,6 +1,5 @@
-import { chunked } from '../../batches.js';
+import { chunked, QUERY_BATCH_SIZE } from '../../batches.js';
 import type { JsonObject } from '@nocobase/lifecycle';
-import { compatibleDraft } from '../relations.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { DocumentFields } from '../lifecycle.js';
@@ -17,7 +16,9 @@ import {
 } from '../../engine/rows.js';
 import { visibleValues, type VisibleAccess } from '../fields.js';
 import { userRefs } from '../users.js';
+import type { AssigneeTrace } from '../../engine/types.js';
 import type {
+  ApprovalAssigneeTrace,
   ApprovalProgress,
   ApprovalEventView,
   DocumentListQuery,
@@ -36,7 +37,16 @@ import {
   decodeToken,
 } from './shared.js';
 import type { ViewContext } from './context.js';
-import { nodeName, draftTitle } from './presentation.js';
+import { nodeName } from './presentation.js';
+
+/** How many of the people a condition found the record names; the rest are counted. */
+const TRACED_PEOPLE = 20;
+
+/** How a `resolve` event's conditions found their people; events written before this was kept have none. */
+function tracesOf(payload: Row): readonly AssigneeTrace[] {
+  const traces = payload['traces'];
+  return Array.isArray(traces) ? (traces as AssigneeTrace[]) : [];
+}
 
 /** The timeline: every run's events in order. */
 export async function events(
@@ -148,6 +158,10 @@ export async function events(
         row.actorId,
         originals[index],
         typeof owner === 'string' ? owner : null,
+        ...tracesOf(payload).flatMap(({ steps, userIds }) => [
+          ...userIds,
+          ...steps.flatMap((step) => step.userIds ?? []),
+        ]),
         ...(namesPeople(row.action)
           ? [payload['from'], payload['to']].filter(
               (id): id is string => typeof id === 'string',
@@ -163,6 +177,8 @@ export async function events(
     if (page.length)
       await spec.present(db, documentId, !!viewer.canManage, page);
   }
+  const people = (ids: readonly string[]) =>
+    ids.map((id) => ({ id, name: refs.get(id)?.nickname ?? id }));
   const runById = new Map(runs.map((run) => [String(run.id), run]));
   const models = new Map<string, FlowModel>();
   const accessByVersion = new Map<string, ReadonlyMap<string, VisibleAccess>>();
@@ -203,6 +219,20 @@ export async function events(
         if (hidden)
           for (const key of Object.keys(eventData))
             if (key !== 'attempt') delete eventData[key];
+        const traces = tracesOf(eventData);
+        if (traces.length)
+          eventData['traces'] = traces.map(
+            ({ condition, steps, userIds }): ApprovalAssigneeTrace => ({
+              condition,
+              steps: steps.map(({ label, note, userIds: passed }) => ({
+                label,
+                ...(note ? { note } : {}),
+                ...(passed ? { users: people(passed) } : {}),
+              })),
+              users: people(userIds.slice(0, TRACED_PEOPLE)),
+              total: userIds.length,
+            }),
+          );
       }
       if (snapshot)
         eventData['initialValues'] = visibleValues(
@@ -257,17 +287,16 @@ export async function events(
   };
 }
 
-/**
- * Documents: mine (every run I started that is the latest of its document, and my drafts), or every document for
- * an administrator. Newest first by default, by page; the whole list also orders by waiting or ending, and counts
- * the documents of each tab under the same approval, version and search (ui.md 5.15).
- */
 async function referencedDocuments(
   ctx: ViewContext,
   db: DatabaseConnection,
   refKey: string,
-  includeDrafts = true,
-): Promise<readonly (ListDraft & { model: FlowModel })[]> {
+  scope?: {
+    approvalKey?: string | undefined;
+    applicantId?: string | undefined;
+    before?: Id | undefined;
+  },
+) {
   const documents = await db
     .repository<ListDraft & Pick<DocumentFields, 'versionId' | 'data'>>(
       COLLECTIONS.documents,
@@ -276,9 +305,22 @@ async function referencedDocuments(
       filter: (f) =>
         f.and([
           f.string('refKey').eq(refKey),
-          ...(includeDrafts ? [] : [f.string('status').ne('draft')]),
+          f.string('status').ne('draft'),
+          ...(scope?.approvalKey
+            ? [f.string('approvalKey').eq(scope.approvalKey)]
+            : []),
+          ...(scope?.before !== undefined
+            ? [f.number('id').lt(scope.before)]
+            : []),
+          ...(scope?.applicantId
+            ? [f.string('applicantId').eq(scope.applicantId)]
+            : []),
         ]),
-      sort: (s) => [s.field('createdAt').desc(), s.field('id').desc()],
+      ...(scope ? { limit: QUERY_BATCH_SIZE } : {}),
+      sort: (s) =>
+        scope
+          ? s.field('id').desc()
+          : [s.field('createdAt').desc(), s.field('id').desc()],
       select: (s) =>
         s.fields(
           'id',
@@ -305,32 +347,26 @@ async function referencedDocuments(
     for (const [id, model] of await ctx.options.definitions.models(batch))
       models.set(id, model);
   }
-  const drafts = new Map<string, FlowModel | undefined>();
   const result: (ListDraft & { model: FlowModel })[] = [];
   for (const document of exact) {
-    if (document.status === 'draft' && !drafts.has(document.approvalKey))
-      drafts.set(
-        document.approvalKey,
-        await ctx.options.definitions.versionFor(document.approvalKey),
-      );
-    const model =
-      document.status === 'draft'
-        ? drafts.get(document.approvalKey)
-        : models.get(String(document.versionId));
-    if (!model) continue;
-    const stored = JSON.parse(document.data) as JsonObject;
-    const draft =
-      document.status === 'draft' ? compatibleDraft(model, stored) : undefined;
-    if (!visibleReference(model, refKey, draft?.values ?? stored)) continue;
+    const model = models.get(String(document.versionId));
+    if (
+      !model ||
+      !visibleReference(model, refKey, JSON.parse(document.data) as JsonObject)
+    )
+      continue;
+    const { data: _data, ...summary } = document;
     result.push({
-      ...document,
+      ...summary,
       model,
-      title: draft
-        ? draftTitle(ctx, document, model, draft, undefined)
-        : visibleTitle(model, document, document.id),
+      title: visibleTitle(model, document, document.id),
     });
   }
-  return result;
+  return {
+    documents: result,
+    before:
+      documents.length === QUERY_BATCH_SIZE ? documents.at(-1)?.id : undefined,
+  };
 }
 
 /** The business caller authorizes the external record before asking for this progress view (D21). */
@@ -339,7 +375,7 @@ export async function listSummaryByRefKey(
   refKey: string,
 ): Promise<ApprovalProgress[]> {
   const db = ctx.db();
-  const documents = await referencedDocuments(ctx, db, refKey, false);
+  const { documents } = await referencedDocuments(ctx, db, refKey);
   const runs = await referencedRuns(db, documents, false);
   const byDocument = new Map(runs.map((run) => [String(run.documentId), run]));
   const refs = await userRefs(
@@ -400,15 +436,22 @@ export async function relatedDocuments(
   db: DatabaseConnection,
   viewer: Viewer,
   query: DocumentListQuery & { refKey: string },
+  before?: Id,
 ): Promise<{
+  next: Id | undefined;
   documents: (ListDraft & { model: FlowModel })[];
   runs: ListRun[];
   columns: Map<string, Set<string>>;
 }> {
-  const candidates = (await referencedDocuments(ctx, db, query.refKey)).filter(
-    (document) =>
-      (!query.approvalKey || document.approvalKey === query.approvalKey) &&
-      (!query.mine || document.applicantId === viewer.id),
+  const { documents: candidates, before: next } = await referencedDocuments(
+    ctx,
+    db,
+    query.refKey,
+    {
+      approvalKey: query.approvalKey,
+      applicantId: query.mine ? viewer.id : undefined,
+      before,
+    },
   );
   const participantOnly = !query.mine && !viewer.canView;
   const runs = await referencedRuns(db, candidates, participantOnly);
@@ -440,6 +483,7 @@ export async function relatedDocuments(
   );
   const allowed = new Set(documents.map((row) => String(row.id)));
   return {
+    next,
     documents,
     runs: runs.filter(
       (run) => run.latest && allowed.has(String(run.documentId)),

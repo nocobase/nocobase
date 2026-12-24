@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-api-keys",
   "displayName": "API Keys App Plugin",
   "description": "API key authentication for NocoBase applications, built on Better Auth.",
-  "version": "3.0.0-beta.3",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "API keys",
-      "zh-CN": "API 密钥"
+      "zh-CN": "API 密钥",
+      "zh-TW": "API 金鑰",
+      "ja-JP": "API キー",
+      "ko-KR": "API 키",
+      "ru-RU": "API-ключи",
+      "de-DE": "API-Schlüssel",
+      "es-ES": "Claves API",
+      "fr-FR": "Clés API",
+      "pt-BR": "Chaves de API",
+      "id-ID": "Kunci API",
+      "vi-VN": "Khóa API"
     },
     "description": {
       "en-US": "System keys and personal keys",
-      "zh-CN": "系统密钥和个人密钥"
+      "zh-CN": "系统密钥和个人密钥",
+      "zh-TW": "系統金鑰和個人金鑰",
+      "ja-JP": "システムキーと個人用キー",
+      "ko-KR": "시스템 키와 개인 키",
+      "ru-RU": "Системные и личные ключи",
+      "de-DE": "Systemschlüssel und persönliche Schlüssel",
+      "es-ES": "Claves del sistema y claves personales",
+      "fr-FR": "Clés système et clés personnelles",
+      "pt-BR": "Chaves do sistema e chaves pessoais",
+      "id-ID": "Kunci sistem dan kunci pribadi",
+      "vi-VN": "Khóa hệ thống và khóa cá nhân"
     },
     "ejectable": {
       "client": {

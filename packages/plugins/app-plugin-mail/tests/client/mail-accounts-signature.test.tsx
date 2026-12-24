@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { format, parseISO } from 'date-fns';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MailAccountsSettingsView,
@@ -546,7 +547,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
   it('asks before another tab drops unsaved template changes', async () => {
     await renderPage(<SettingsPage />, '/?tab=templates');
-    fireEvent.change(await screen.findByLabelText('Template name'), {
+    fireEvent.change(await screen.findByLabelText('Template name*'), {
       target: { value: 'Draft' },
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
@@ -563,7 +564,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('Draft');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
     fireEvent.click(
@@ -710,6 +711,51 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+  });
+
+  it('names preset Providers and says which password each expects', async () => {
+    const user = userEvent.setup();
+    const capabilities = {
+      receive: true,
+      send: true,
+      incrementalSync: true,
+      pushNotifications: false,
+      folders: true,
+      labels: false,
+      drafts: false,
+      moveMessage: false,
+      aliases: false,
+    };
+    mail.listProviders.mockResolvedValue(
+      ['qq-mail', 'icloud-mail', 'company'].map((name) => ({
+        type: 'imap-smtp',
+        name,
+        label: 'IMAP / SMTP',
+        connection: 'credentials',
+        capabilities,
+      })),
+    );
+    await renderPage(<MailAccountsPage embedded />);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Connect a mailbox',
+    });
+    for (const [option, hint] of [
+      ['IMAP / SMTP · QQ Mail', /^Enter an authorization code/],
+      ['IMAP / SMTP · iCloud Mail', /^Enter an app password/],
+      ['IMAP / SMTP · company', /^If the mailbox uses two-step/],
+    ] as const) {
+      await user.click(
+        within(drawer).getByRole('combobox', { name: 'Account type' }),
+      );
+      await user.click(await screen.findByRole('option', { name: option }));
+      await waitFor(() =>
+        expect(
+          within(drawer).getByLabelText('Password'),
+        ).toHaveAccessibleDescription(hint),
+      );
+    }
   });
 
   it('gives a registered connection form the chosen first day as YYYY-MM-DD', async () => {
@@ -865,7 +911,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(templateDialog).toBeVisible();
     expect(templateDialog).toHaveAttribute('data-side', 'right');
     expect(
-      within(templateDialog).getByLabelText('Template name'),
+      within(templateDialog).getByLabelText('Template name*'),
     ).toBeVisible();
   });
 
@@ -891,7 +937,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       within(labelDialog).getByRole('region', { name: 'Labels' }),
     ).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
-    fireEvent.change(within(labelDialog).getByLabelText('Label name'), {
+    fireEvent.change(within(labelDialog).getByLabelText('Label name*'), {
       target: { value: 'Customers' },
     });
     fireEvent.click(
@@ -928,7 +974,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       within(labelDialog).getByRole('button', { name: 'Edit Support' }),
     ).toHaveAttribute('aria-current', 'true');
-    fireEvent.change(within(labelDialog).getByLabelText('Label name'), {
+    fireEvent.change(within(labelDialog).getByLabelText('Label name*'), {
       target: { value: 'Support updated' },
     });
     fireEvent.click(

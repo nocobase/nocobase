@@ -1,5 +1,134 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.15
+
+### Patch Changes
+
+- ae210cd: Size dialog footer actions the same when they are grouped in a layout element
+
+  The shared footer rule matched only direct children, so buttons grouped in a `div` beside a hint kept the ordinary button height. Actions of the default and large sizes inside such a group now get the footer height too, while small and icon buttons keep theirs, and a long hint wraps before the action labels do. The model price dialog and the steps for adding a runner now use the standard footer. An existing application owns its copy of `client/styles.css` and receives the rule when it upgrades its template.
+
+- 4030cd7: Refine the sidebar back header spacing and font size so titles such as Personal settings fit without truncation, and track an area-level return stack across alternate sidebars while preserving the return target across page reloads. The application development Skill describes the new Back behavior.
+- Updated dependencies [ae210cd]
+  - @nocobase/app-plugin-agents@3.0.0-beta.6
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/app-plugin-department@3.0.0-beta.3
+
+## 3.0.0-beta.14
+
+### Patch Changes
+
+- b2b91d4: Give the right-side drawers of system settings one width and title size, lay out a member's departments in two lines each, and align a scheduled run's timeline with the drawer's content.
+- 89b4fcd: Show the column headings of the sign-in methods, notification channels, notification templates, delivery log, plugins and database fields lists in the same size, weight, height, padding and color as the other settings lists. Notification templates marks a channel type without a configured channel with a warning icon and tooltip instead of a second heading line, and shows its categories as lighter, shorter rows. The plugins list no longer repeats the enabled and not-enabled counts as bars inside the table.
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [2632174]
+- Updated dependencies [331eecc]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [059d42e]
+- Updated dependencies [7560ea9]
+- Updated dependencies [ad12f2d]
+- Updated dependencies [4e47726]
+- Updated dependencies [d57dab2]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+- Updated dependencies [299fe15]
+- Updated dependencies [4e47726]
+- Updated dependencies [ac0b4d7]
+- Updated dependencies [b2b91d4]
+- Updated dependencies [89b4fcd]
+- Updated dependencies [4f91786]
+- Updated dependencies [ea6cc25]
+- Updated dependencies [5c53559]
+- Updated dependencies [4e47726]
+  - @nocobase/app-plugin-agents@3.0.0-beta.5
+  - @nocobase/app-plugin-authentication@3.0.0-beta.5
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-plugin-users@3.0.0-beta.5
+  - @nocobase/app-plugin-notification@3.0.0-beta.5
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/app-plugin-file@3.0.0-beta.4
+  - @nocobase/lifecycle@3.0.0-beta.3
+  - @nocobase/app-cli@3.0.0-beta.5
+  - @nocobase/app-plugin-department@3.0.0-beta.3
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.5
+  - @nocobase/app-plugin-config@3.0.0-beta.5
+  - @nocobase/app-plugin-foundation@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.5
+  - @nocobase/app-plugin-authorization@3.0.0-beta.5
+  - @nocobase/app-plugin-template-print@3.0.0-beta.3
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.3
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.3
+
+## 3.0.0-beta.13
+
+### Minor Changes
+
+- f04a12b: Add, edit, test, enable and delete authenticators through `/api/authentication/settings/authenticators`, and turn username sign-in, command line sign-in and API keys on or off, change or restore them from their rows on the Authentication settings page. The page shows which configuration turns each sign-in method on, and tells a method that is off or could not be used from one that is not configured. A change that could cut people off from their accounts asks first, and an authenticator something else uses is not deleted. The sign-in page shows enabled authenticators without code changes through `useAuthenticatorSignInButtons()` and `useAuthenticatorSignInMethods()`, and authenticator types can add panels to the account security page. An authenticator can also manage which accounts it links to people. To adopt the hooks in an existing application, follow the authenticators section of the `nocobase-app-upgrade` Skill.
+- 237a2e0: Offer Japanese in the default application template: the shell, System settings, personal settings, the sign-in and device pages, the homepage and the Database page are translated, and the language picker lists it. An application upgrading the template adds the `ja-JP.ts` files and their two loader entries; its own copy needs no Japanese and falls back to the default language. The upgrade Skill describes the merge.
+
+### Patch Changes
+
+- c8b02a5: Pick who a data rule applies to in place and explain whom it covers, keep one primary action per page, ask before a dialog drops typed input with clearly named buttons, keep form failures beside the form, name denied pages for people instead of by route, and fix creating extraction tasks in the office flows example.
+- 6133368: Give the header more room on a phone. In the application template, the inbox and More buttons lose their border and ground until opened, their count sits on the icon, the account avatar is smaller and the page path keeps a gap to the buttons. The Demo Mode button shows a short text, such as “Demo”, below 640px and keeps its full accessible name. Wider screens are unchanged.
+- d554b12: Move Back into the sidebar's top header with the workspace or settings title and a compact home brand mark on expanded desktop, giving primary action buttons and the borderless subtle-fill settings search full width below the header, with a bottom border that appears only while the sidebar menu scrolls. On phones, the `/settings` and `/me` directory pages likewise place the Back arrow to the left of the page title, giving the settings search full width without an extra divider and removing the separate Back row on Personal settings. Personal settings now displays the user's email beneath their name instead of repeating the area title.
+- Updated dependencies [0059b6b]
+- Updated dependencies [021b633]
+- Updated dependencies [f8fb399]
+- Updated dependencies [0550990]
+- Updated dependencies [5c95324]
+- Updated dependencies [e075c27]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [e1b1e1c]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f5a6c74]
+- Updated dependencies [4238cb0]
+- Updated dependencies [41becc5]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-plugin-agents@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.4
+  - @nocobase/app-plugin-authorization@3.0.0-beta.4
+  - @nocobase/app-plugin-users@3.0.0-beta.4
+  - @nocobase/app-plugin-department@3.0.0-beta.2
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.4
+  - @nocobase/app-plugin-notification@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/app-plugin-i18n@3.0.0-beta.2
+  - @nocobase/app-cli@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.3
+  - @nocobase/jobs@3.0.0-beta.4
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.4
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/authorization@3.0.0-beta.3
+  - @nocobase/app-plugin-authz-default-access@3.0.0-beta.3
+  - @nocobase/app-plugin-authz-restriction-rules@3.0.0-beta.3
+  - @nocobase/app-plugin-authz-sharing-rules@3.0.0-beta.3
+  - @nocobase/app-plugin-config@3.0.0-beta.4
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.3
+  - @nocobase/app-plugin-database-explorer@3.0.0-beta.2
+  - @nocobase/app-plugin-file@3.0.0-beta.3
+  - @nocobase/app-plugin-foundation@3.0.0-beta.3
+  - @nocobase/app-plugin-message-broker@3.0.0-beta.3
+  - @nocobase/app-plugin-template-print@3.0.0-beta.3
+  - @nocobase/audit@3.0.0-beta.4
+  - @nocobase/lifecycle@3.0.0-beta.2
+
 ## 3.0.0-beta.12
 
 ### Minor Changes

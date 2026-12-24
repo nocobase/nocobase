@@ -1,7 +1,8 @@
 ---
-'@nocobase/app-plugin-users': patch
-'@nocobase/app-plugin-knowledge': patch
-'@nocobase/app-plugin-realtime-example': patch
+"@nocobase/app-plugin-agents": patch
+"@nocobase/app-plugin-authentication": patch
+"@nocobase/app-plugin-department": patch
+"@nocobase/app-plugin-mail": patch
 ---
 
-Show required fields in the user form, the invitation dialog, the knowledge change proposal and the realtime example's new task form with the red required mark, and announce them as required to assistive technology.
+Show the required asterisk after the label of every required field when editing a model price, changing the password or display name, editing a mail template or label, and adding a department, members or a job title.

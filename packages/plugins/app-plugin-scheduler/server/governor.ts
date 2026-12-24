@@ -8,6 +8,7 @@ import type {
   ScheduleEvent,
   ScheduleExecutor,
   ScheduleGovernor,
+  ScheduleSetupContext,
   ScheduleOverlapPolicy,
   ScheduleTriggerKind,
 } from '@nocobase/jobs';
@@ -173,7 +174,23 @@ function boundedReports(reports: readonly EarlyReport[]): string {
   return JSON.stringify({ reports: kept });
 }
 
+export const SCHEDULER_SCOPE = '@nocobase/app-plugin-scheduler';
+
+function hasLegacyPayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+    return false;
+  const { definitionHash, target } = payload as Record<string, unknown>;
+  return (
+    typeof definitionHash === 'string' &&
+    target !== null &&
+    typeof target === 'object' &&
+    'type' in target &&
+    typeof target.type === 'string'
+  );
+}
+
 export interface SchedulerGovernorOptions {
+  readonly autoPrune?: () => boolean;
   readonly database: () => DatabaseManager;
   readonly appName: string;
   readonly logger?: JobsLogger;
@@ -488,6 +505,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
   public async onScopeReady(
     scope: string,
     activeJobNames: readonly string[],
+    context?: ScheduleSetupContext,
   ): Promise<void> {
     await this.ensureReady();
     const visible = new Set(activeJobNames);
@@ -523,6 +541,21 @@ export class SchedulerGovernor implements ScheduleGovernor {
         },
         'Archived schedules their code no longer shows',
       );
+    if (
+      context &&
+      scope === SCHEDULER_SCOPE &&
+      this.options.autoPrune?.() !== false
+    ) {
+      try {
+        await this.removeLegacyRules(context);
+      } catch (error) {
+        this.options.logger?.warn(
+          { error, scope },
+          'Could not clean up legacy Scheduler rules. Cleanup will retry on the next startup.',
+        );
+      }
+    }
+
     // The executor calls this while it sets up, so its rules can only be removed once that finishes: removeJob()
     // waits for the setup in progress. Awaiting it here would wait for itself.
     const executor = this.options.findExecutor?.(scope);
@@ -535,6 +568,46 @@ export class SchedulerGovernor implements ScheduleGovernor {
             'Could not remove the rule of an archived schedule',
           ),
         );
+  }
+
+  private async removeLegacyRules(
+    context: ScheduleSetupContext,
+  ): Promise<void> {
+    const names = new Set<string>();
+    const pageSize = 100;
+    // Removing a scheduler shifts the indexes of later pages on both backends.
+    for (let start = 0; ; start += pageSize) {
+      const page = await context.listRules(start, start + pageSize - 1);
+      const candidates: string[] = [];
+      for (const { jobName, payload } of page) {
+        if (context.hasHandler(jobName)) continue;
+        if (/^[0-9a-f]{64}$/.test(jobName) && hasLegacyPayload(payload))
+          names.add(jobName);
+        else candidates.push(jobName);
+      }
+      if (candidates.length) {
+        // Migrated definitions can now belong to a different scope.
+        const rows = await this.db()
+          .query()
+          .selectFrom<DefinitionRow>(DEFINITIONS)
+          .select(['id', 'jobName'])
+          .where('appName', '=', this.appName)
+          .where('id', 'in', candidates)
+          .execute<Pick<DefinitionRow, 'id' | 'jobName'>>();
+        for (const row of rows)
+          if (row.id !== row.jobName && candidates.includes(row.id))
+            names.add(row.id);
+      }
+      if (page.length < pageSize) break;
+    }
+    const removed: string[] = [];
+    for (const name of names)
+      if (await context.removeRule(name)) removed.push(name);
+    if (removed.length)
+      this.options.logger?.info(
+        { scope: SCHEDULER_SCOPE, removed },
+        'Removed legacy Scheduler rules',
+      );
   }
 
   /**

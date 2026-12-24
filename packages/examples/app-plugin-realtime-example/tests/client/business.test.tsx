@@ -262,6 +262,41 @@ it('validates the routed form, preserves failed input, then updates the board an
   await screen.findByText('No tasks yet');
 });
 
+it.each(['Escape', 'Cancel', 'Close'])(
+  'asks before %s discards a new task that has input',
+  async (way) => {
+    await setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'New task' }));
+    const leave = async () => {
+      const dialog = screen.getByRole('dialog', { name: 'New task' });
+      if (way === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(within(dialog).getByRole('button', { name: way }));
+    };
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await user.type(title, 'Review launch');
+    await leave();
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Keep editing',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(title).toHaveValue('Review launch');
+    await leave();
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  },
+);
+
 const initialTask: TaskBody = {
   id: 'task-one',
   title: 'Confidential renewal',

@@ -145,6 +145,8 @@ const idID: LocaleResource<typeof enUS> = {
     disabled: 'Nonaktif',
     discardHint: 'Perubahan yang belum disimpan akan hilang.',
     discardTitle: 'Buang perubahan?',
+    keepEditing: 'Lanjutkan mengedit',
+    discardChanges: 'Buang perubahan',
     editUser: 'Edit pengguna',
     userDetails: 'Detail pengguna',
     close: 'Tutup',
@@ -310,8 +312,21 @@ const idID: LocaleResource<typeof enUS> = {
     preview: 'Pratinjau pengguna',
     previewing: 'Membuat pratinjau…',
     previewResult: 'Hasil pratinjau',
+    subject: 'orang terkait',
+    previewFor: 'Pratinjau untuk',
+    previewForPlaceholder: 'Cari orang berdasarkan nama',
+    trace: {
+      title: 'Cara mereka ditemukan',
+      separator: ', ',
+      more: 'dan {{count}} lainnya',
+      nobody: 'tidak ada',
+      withheld:
+        'Anda tidak berwenang melihat orang dan departemen pada pilihan ini.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
-      'Sebuah pilihan tidak dapat diselesaikan. Perbaiki pilihan yang ditandai lalu pratinjau lagi.',
+      'Ada pilihan yang tidak dapat diproses. Perbaiki pilihan yang ditandai, lalu pratinjau lagi.',
     resolvedCount_one: '{{count}} pengguna',
     resolvedCount_other: '{{count}} pengguna',
     andMore_one: 'dan {{count}} lainnya',
@@ -340,13 +355,16 @@ const idID: LocaleResource<typeof enUS> = {
       unavailable: 'Cara memilih ini tidak tersedia di sini.',
       typeNotFound: 'Cara memilih ini tidak tersedia di server.',
       subjectRequired:
-        'Pilihan ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',
+        'Pilihan ini bergantung pada orang yang dituju, dan belum ada yang dipilih.',
       referenceNotFound:
         'Sesuatu yang dirujuk pilihan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus pilihan ini.',
       invalidParams: 'Pilihan ini tidak lengkap atau tidak valid.',
       previewFailed: 'Pengguna tidak dapat dipratinjau. Coba lagi.',
       previewForbidden:
         'Pratinjau pengguna memerlukan izin untuk melihat pengguna.',
+      previewForForbidden:
+        'Pratinjau untuk orang lain memerlukan izin mengedit pengguna tersebut.',
+      previewSubjectMissing: 'Pengguna ini sudah tidak ada. Pilih orang lain.',
     },
   },
   accept: {

@@ -39,7 +39,7 @@ import approvalFlowsListDeliveries from './management/list-deliveries.js';
 import approvalFlowsListVersions from './management/list-versions.js';
 import approvalFlowsGetVersion from './management/get-version.js';
 import approvalFlowsDeleteVersion from './management/delete-version.js';
-import approvalFlowsActivateVersion from './management/activate-version.js';
+import approvalFlowsEnableVersion from './management/enable-version.js';
 import approvalFlowsGetSettings from './management/get-settings.js';
 import approvalFlowsPatchSettings from './management/patch-settings.js';
 import approvalFlowsListInitiators from './management/list-initiators.js';
@@ -88,7 +88,7 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   approvalFlowsListVersions,
   approvalFlowsGetVersion,
   approvalFlowsDeleteVersion,
-  approvalFlowsActivateVersion,
+  approvalFlowsEnableVersion,
   approvalFlowsGetSettings,
   approvalFlowsPatchSettings,
   approvalFlowsListInitiators,

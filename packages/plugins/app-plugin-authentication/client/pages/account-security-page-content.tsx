@@ -1,4 +1,8 @@
-import { useClientApplication, useToaster } from '@nocobase/app-client';
+import {
+  useClientApplication,
+  useService,
+  useToaster,
+} from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   KeyRoundIcon,
@@ -32,6 +36,7 @@ import {
   useAuthenticationProviders,
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
+import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
 import {
   canUnlink,
@@ -134,6 +139,15 @@ export function ProfilePanel({
   );
 }
 
+/** The red mark after a required field's label; the field itself carries `required`. */
+function RequiredMark(): ReactElement {
+  return (
+    <span aria-hidden='true' className='text-destructive'>
+      *
+    </span>
+  );
+}
+
 function DisplayNameDialog({
   client,
   name,
@@ -192,7 +206,10 @@ function DisplayNameDialog({
             <DialogTitle>{t('account.profile.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={nameId}>{t('account.profile.name')}</Label>
+            <Label htmlFor={nameId}>
+              {t('account.profile.name')}
+              <RequiredMark />
+            </Label>
             <Input
               id={nameId}
               autoComplete='name'
@@ -384,7 +401,10 @@ function ChangePasswordDialog({
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={currentId}>{t('account.password.current')}</Label>
+            <Label htmlFor={currentId}>
+              {t('account.password.current')}
+              <RequiredMark />
+            </Label>
             <Input
               id={currentId}
               type='password'
@@ -395,7 +415,10 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={nextId}>{t('account.password.new')}</Label>
+            <Label htmlFor={nextId}>
+              {t('account.password.new')}
+              <RequiredMark />
+            </Label>
             <Input
               id={nextId}
               type='password'
@@ -406,7 +429,10 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={confirmId}>{t('account.password.confirm')}</Label>
+            <Label htmlFor={confirmId}>
+              {t('account.password.confirm')}
+              <RequiredMark />
+            </Label>
             <Input
               id={confirmId}
               type='password'
@@ -658,6 +684,7 @@ export function LinkedAccountsPanel({
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const providers = useAuthenticationProviders();
+  const types = useService(clientAuthenticatorTypesToken);
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
@@ -665,6 +692,8 @@ export function LinkedAccountsPanel({
     readonly provider: AuthenticationProviderSummary;
     readonly account: LinkedAccount;
   }>();
+  const unlinkingName =
+    unlinking?.provider.label ?? unlinking?.provider.name ?? '';
   const passwordSignIn = passwordSignInKnownOn(
     useClientApplication().config.public,
   );
@@ -766,18 +795,21 @@ export function LinkedAccountsPanel({
           const account = linked.find(
             (item) => item.providerId === provider.id,
           );
+          const Icon =
+            (provider.authenticatorType !== undefined &&
+              types.get(provider.authenticatorType)?.icon) ||
+            KeyRoundIcon;
           return (
             <li
               key={provider.id}
               data-testid={`linked-account-${provider.id}`}
               className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
             >
-              <KeyRoundIcon
-                className='size-4 text-muted-foreground'
-                aria-hidden
-              />
+              <span className='flex text-muted-foreground' aria-hidden>
+                <Icon className='size-4' />
+              </span>
               <div className='min-w-32 flex-1 text-sm font-medium'>
-                {provider.name}
+                {provider.label ?? provider.name}
               </div>
               <span className='text-sm text-muted-foreground'>
                 {account
@@ -819,10 +851,10 @@ export function LinkedAccountsPanel({
       <ConfirmDialog
         open={unlinking !== undefined}
         title={t('account.linked.unlinkTitle', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         description={t('account.linked.unlinkDescription', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         action={t('account.linked.unlink')}
         onCancel={() => setUnlinking(undefined)}

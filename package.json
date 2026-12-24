@@ -28,7 +28,7 @@
     "plugin:create": "node ./packages/tools/create-plugin/bin/run.js",
     "plugin:remove": "node ./scripts/remove-plugin.mjs",
     "authorization:check": "nocobase authorization check",
-    "check": "pnpm authorization:check && pnpm lint && pnpm format:check && pnpm quality:build && pnpm test && PACK_CHECK_PREBUILT=1 pnpm pack:check && pnpm plugins:check && pnpm versions:check && pnpm peers:check && pnpm deps:check && pnpm db-tests:check && pnpm ui-library-catalog:check && pnpm openapi:check && pnpm agents:check",
+    "check": "pnpm authorization:check && pnpm lint && pnpm format:check && pnpm quality:build && pnpm test && PACK_CHECK_PREBUILT=1 pnpm pack:check && pnpm plugins:check && pnpm versions:check && pnpm peers:check && pnpm deps:check && pnpm db-tests:check && pnpm ui-library-catalog:check && pnpm openapi:check && pnpm i18n:check --strict && pnpm agents:check",
     "fix": "pnpm lint:fix && pnpm format",
     "typecheck": "node scripts/workspace-typescript.mjs typecheck",
     "pretest": "pnpm dev-config:build",

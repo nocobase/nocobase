@@ -1,4 +1,6 @@
 /** Shared schemas and request helpers for the Agents admin API. */
+import { decodePageToken, encodePageToken } from '../kernel/http.js';
+import type { RunFilter } from '../core/runs/run.service.js';
 import {
   mayAccessRun,
   involvesRun,
@@ -23,17 +25,26 @@ import {
 } from '../../shared/access.js';
 import { type Skill, type SkillView } from '../../shared/skills.js';
 import { type ChatAudience } from '../../shared/agents.js';
-import { type Run } from '../../shared/runs.js';
-import { type VariableScope } from '../../shared/variables.js';
+import type { Run, RunEventPage } from '../../shared/runs.js';
+import type {
+  Variable,
+  VariableAudit,
+  VariableScope,
+} from '../../shared/variables.js';
 import { type Agents } from '../composition.js';
 import { skillPolicyToken, usagePolicyToken } from '../tokens.js';
 import {
+  runForViewer,
   runMachineViewerFor,
   type RunMachineViewer,
 } from '../core/runs/index.js';
 import { forbidden, notFound, precondition } from '../kernel/errors.js';
 import { type KeyScope } from '@nocobase/authorization/core';
 import {
+  type Paging,
+  type RunListQuery,
+  type RunEventsQuery,
+  type VariableValueInput,
   AgentParams,
   RunParams,
   ScopeParams,
@@ -194,11 +205,42 @@ export interface ScopedEnv {
     };
   };
 }
+
+interface CursorPage<T> {
+  data: T[];
+  meta: { nextPageToken?: string };
+}
+
 /** Shared request helpers for admin endpoints. */
 export function adminRequestHelpers(
   services: Agents,
   container: AppPluginApplication['container'],
 ): {
+  runFilter: (query: z.output<typeof RunListQuery>) => RunFilter;
+  runPage: (
+    context: Context<AdminEnv>,
+    runs: Run[],
+    pageSize: number,
+  ) => Promise<CursorPage<Run>>;
+  eventPage: (
+    id: string,
+    query: z.output<typeof RunEventsQuery>,
+  ) => Promise<{
+    data: RunEventPage['events'];
+    meta: { lastSeq: number; nextPageToken?: string };
+  }>;
+  cancelRun: (context: Context<AdminEnv>, id: string) => Promise<Run>;
+  retryRun: (context: Context<AdminEnv>, id: string) => Promise<Run>;
+  variableAudits: (
+    target: ScopedEnv['Variables']['target'],
+    query: Paging,
+  ) => Promise<CursorPage<VariableAudit>>;
+  setVariable: (
+    target: ScopedEnv['Variables']['target'],
+    variableName: string,
+    body: z.output<typeof VariableValueInput>,
+    userId: string,
+  ) => Promise<Variable | null>;
   policyAllows: (
     action: 'canEdit' | 'canDelete',
     skill: Skill,
@@ -426,6 +468,111 @@ export function adminRequestHelpers(
   const agentParam = apiValidator('param', AgentParams);
   const noAgent = notFoundAs('The agent');
   return {
+    runFilter(query) {
+      return {
+        ...(query.subjectKind ? { subjectKind: query.subjectKind } : {}),
+        ...(query.subjectId ? { subjectId: query.subjectId } : {}),
+        ...(query.agentId ? { agentId: query.agentId } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        limit: query.pageSize + 1,
+        ...(query.pageToken === undefined
+          ? {}
+          : { cursor: decodePageToken(query.pageToken, RunPosition) }),
+      };
+    },
+    async runPage(context, runs, pageSize) {
+      const page = runs.slice(0, pageSize);
+      const last = page.at(-1);
+      const viewer = await machineViewer(context);
+      return {
+        data: page.map((run) => runForViewer(run, viewer)),
+        meta:
+          runs.length > pageSize && last
+            ? {
+                nextPageToken: encodePageToken({
+                  createdAt: last.createdAt,
+                  id: last.id,
+                }),
+              }
+            : {},
+      };
+    },
+    async eventPage(id, { after, pageSize, pageToken, type }) {
+      const from =
+        pageToken === undefined
+          ? (after ?? 0)
+          : decodePageToken(pageToken, z.number().int().min(0));
+      const page = await services.runs.events(id, from, pageSize, type);
+      return {
+        data: page.events,
+        meta: {
+          lastSeq: page.lastSeq,
+          ...(page.events.length === pageSize
+            ? { nextPageToken: encodePageToken(page.lastSeq) }
+            : {}),
+        },
+      };
+    },
+    async cancelRun(context, id) {
+      return runForViewer(
+        await services.runs.cancel(
+          id,
+          caller(context).userId,
+          undefined,
+          // A run's own token stops work as that agent, not as the person it acts for.
+          caller(context).run
+            ? { byRunId: caller(context).run!.id }
+            : undefined,
+        ),
+        await machineViewer(context),
+      );
+    },
+    async retryRun(context, id) {
+      return runForViewer(
+        await services.runs.retry(
+          id,
+          caller(context).userId,
+          // Display attribution trusts the client header. Other HTTP callers,
+          // including API-key scripts, are runRecord; api is for service callers.
+          context.req.header('x-nocobase-client') === 'cli'
+            ? 'cli'
+            : 'runRecord',
+        ),
+        await machineViewer(context),
+      );
+    },
+    async variableAudits(target, { pageSize, pageToken }) {
+      const rows = await services.variables.audits(
+        target,
+        pageSize + 1,
+        pageToken === undefined
+          ? undefined
+          : decodePageToken(pageToken, AuditPosition),
+      );
+      const data = rows.slice(0, pageSize);
+      const last = data.at(-1);
+      return {
+        data,
+        meta:
+          rows.length > pageSize && last
+            ? { nextPageToken: encodePageToken({ at: last.at, id: last.id }) }
+            : {},
+      };
+    },
+    async setVariable(target, variableName, body, userId) {
+      await services.variables.set(target, variableName, body.value, userId, {
+        ...(body.teamRunnersOnly === undefined
+          ? {}
+          : { teamRunnersOnly: body.teamRunnersOnly }),
+        ...(body.fromRunner === undefined
+          ? {}
+          : { fromRunner: body.fromRunner }),
+      });
+      const variable = (await services.variables.list(target)).find(
+        (item) => item.name === variableName,
+      );
+      return variable ?? null;
+    },
     policyAllows,
     protectedSkill,
     can,
@@ -471,6 +618,10 @@ export { SkillIdsSchema } from '../core/skills/index.js';
 export { SkillImportSchema } from '../core/skills/index.js';
 export { SkillInputSchema } from '../core/skills/index.js';
 export { SkillSaveSchema } from '../core/skills/index.js';
+export {
+  SkillApplyUpdateSchema,
+  SkillDismissUpdateSchema,
+} from '../core/skills/index.js';
 export { forbidden } from '../kernel/errors.js';
 export { invalid } from '../kernel/errors.js';
 export { notFound } from '../kernel/errors.js';
@@ -509,6 +660,7 @@ export { SkillUploadSchema } from './schemas.js';
 export { SkillSchema } from './schemas.js';
 export { SkillVersionDetailSchema } from './schemas.js';
 export { SkillVersionSchema } from './schemas.js';
+export { SkillShippedUpdateSchema } from './schemas.js';
 export { SkillViewSchema } from './schemas.js';
 export { UsageReportSchema } from './schemas.js';
 export { UserRefSchema } from './schemas.js';

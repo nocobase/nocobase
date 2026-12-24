@@ -74,6 +74,17 @@ export const fixtureRoutes: AppApiRouteContribution<Application> =
     };
     router.post('/auth/revoke-other-sessions', revokeSessions);
     router.post('/users/:userId/revokeSessions', revokeSessions);
+    // Stand in for credential writes on an explicitly writable table.
+    for (const path of [
+      '/apiKeys',
+      '/systemApiKeys/:id/rotate',
+      '/auth/api-key/create',
+    ]) {
+      router.post(path, async (context) => {
+        await insert('demonotes', 'issued');
+        return context.json({ data: { issued: true } });
+      });
+    }
     router.post('/notes', async (context) => {
       await insert('demonotes', 'note');
       return context.json({ data: { saved: true } });

@@ -97,6 +97,7 @@ const expectedOperations: readonly (readonly [string, string, string])[] = [
   ['get', '/api/mail/attachments/{attachmentId}', 'mailDownloadAttachment'],
   ['get', '/api/mail/messages', 'mailListMessages'],
   ['get', '/api/mail/conversations', 'mailListConversations'],
+  ['get', '/api/mail/messages/count', 'mailCountMessages'],
   ['get', '/api/mail/messages/countUnread', 'mailCountUnreadMessages'],
   ['post', '/api/mail/messages/send', 'mailSendMessage'],
   ['post', '/api/mail/messages/sendBulk', 'mailSendBulkMessages'],

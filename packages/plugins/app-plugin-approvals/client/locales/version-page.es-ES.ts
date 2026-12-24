@@ -1,11 +1,13 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const versionPage: (typeof admin)['versionPage'] = {
+const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
   tabs: {
     flow: 'Flujo',
   },
-  enable: 'Habilitar',
-  flowSwitch: 'Habilitar flujo de aprobación',
+  enable: 'Activar',
+  flowSwitch: 'Activar flujo de aprobación',
   invalidVersion: 'La versión «{{version}}» no existe',
   versionFailed: 'No se pudo cargar esta versión',
   noVersion: 'Esta aprobación aún no tiene versiones',

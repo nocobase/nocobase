@@ -14,6 +14,10 @@ const adminZhCN: typeof admin = {
     enabled: '已启用',
     disabled: '已停用',
   },
+  home: {
+    denied: '没有可查看的内容',
+    deniedHint: '请联系管理员授予「查看审批流程」或「查看全部审批」权限。',
+  },
   list: {
     open: '查看',
     denied: '没有查看审批流程的权限',
@@ -386,7 +390,7 @@ const adminZhCN: typeof admin = {
     allDocuments: '查看全部',
     documents: {
       inFlight: '进行中',
-      returned: '退回修改',
+      returned: '待修改',
       finished: '已结束',
     },
     setup: {
@@ -427,14 +431,14 @@ const adminZhCN: typeof admin = {
   documents: {
     tabs: {
       running: '进行中',
-      returned: '退回修改',
+      returned: '待修改',
       finished: '已结束',
       all: '全部',
       unassigned: '待指定处理人',
     },
     empty: {
       running: '没有进行中的审批',
-      returned: '没有退回修改的审批',
+      returned: '没有待修改的审批',
       finished: '没有已结束的审批',
       all: '还没有审批',
     },

@@ -43,7 +43,8 @@ const { agentsQueryClient } = await import('../../client/query.js');
 const { CHAT_PANEL_STORAGE_KEY } = chat;
 const { useDefaultConversation } =
   await import('../../client/pages/chat/default-conversation.js');
-const { ChatClientProvider } = await import('../../client/chat/controller.js');
+const { ChatClientProvider } =
+  await import('../../client/chat/controller-host.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
 const catalog: ModelService[] = ['first', 'second'].map((name) => ({

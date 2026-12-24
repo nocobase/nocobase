@@ -1,6 +1,7 @@
 // flow-json.md section 6: check.schema, check.semantic, check.example; env.md section 9: env.flowjson.
 import { describe, expect, it } from 'vitest';
 
+import { withStoredPeople } from '../../../server/definitions/env.js';
 import { hasErrors } from '../../../shared/definition/problems.js';
 import { checkApprovalPackage } from '../../../server/definitions/check.js';
 import {
@@ -24,6 +25,31 @@ const codes = (problems: ReturnType<typeof check>) =>
   problems.map((problem) => problem.code);
 
 describe('check.example', () => {
+  it('checks selections and reports problems supplied by installed extensions', () => {
+    const extensions = exampleChecks();
+    const path = '/settings/example';
+    extensions[0].runtime.selectionCollectors.push(() => [
+      {
+        path,
+        position: 'assignee',
+        key: 'start',
+        condition: { type: 'role', params: { roles: ['unknown'] } },
+      },
+    ]);
+    extensions[0].runtime.flowChecks.push(() => [
+      {
+        file: 'flow.json',
+        level: 'warning',
+        path,
+        code: 'EXAMPLE_WARNING',
+        message: 'Example',
+      },
+    ]);
+    expect(codes(check({}, { ...checkContext, extensions }))).toEqual(
+      expect.arrayContaining(['ROLE_UNKNOWN', 'EXAMPLE_WARNING']),
+    );
+  });
+
   it('finds nothing wrong with the example package', () => {
     expect(check()).toEqual([]);
   });
@@ -345,6 +371,44 @@ describe('check.semantic', () => {
     expect(codes(twice)).toEqual([
       'BRANCH_ELSE_MULTIPLE',
       'BRANCH_ELSE_NOT_LAST',
+    ]);
+  });
+
+  it('checks declared plugin result fields against the condition operators', () => {
+    const extensions = exampleChecks();
+    extensions[0].runtime.nodeTypes.set('review', {
+      type: 'review',
+      schema: { type: 'object' },
+      outcomes: ['done'],
+      resultFields: () => ({ score: 'number' }),
+      compile: () => null,
+      async enter() {
+        return { kind: 'wait' };
+      },
+    });
+    const problems = (when: string) =>
+      codes(
+        check(
+          {
+            'flow.json': changedFlow((flow) => {
+              flow.nodes[1].branches[0].when = when;
+              flow.nodes.unshift({
+                key: 'review',
+                type: 'review',
+                name: 'Review',
+                config: {},
+              });
+            }),
+          },
+          { ...checkContext, extensions },
+        ),
+      );
+    expect(problems('steps.review.values.score > 2')).toEqual([]);
+    expect(problems('steps.review.values.missing > 2')).toEqual([
+      'WHEN_FIELD_UNKNOWN',
+    ]);
+    expect(problems('steps.review.values.score == true')).toEqual([
+      'WHEN_TYPE',
     ]);
   });
 
@@ -786,6 +850,20 @@ describe('check.semantic', () => {
         check: 22,
         path: '/nodes/g1/users',
       }),
+    ]);
+  });
+
+  it('identifies missing extension lists without blaming initiators or assignees', () => {
+    const problems = withStoredPeople(
+      [],
+      [
+        { node: 'start', field: 'reviewers' },
+        { node: 'fin', field: 'observers' },
+      ],
+    );
+    expect(problems.map((problem) => problem.message)).toEqual([
+      'start.reviewers is empty',
+      'nodes.fin.observers is empty',
     ]);
   });
 

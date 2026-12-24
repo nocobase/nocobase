@@ -23,6 +23,7 @@ export class PathPreview {
     from?: CompiledNode,
     history: readonly NodeRunRow[] = [],
     simulate = false,
+    pluginResults?: import('../node-types.js').PluginPreviewResults,
   ): Promise<PathStep[]> {
     const people = await this.ctx.data.snapshot(model, initiatorId, []);
     const applicant = await this.ctx.store.user(
@@ -30,11 +31,57 @@ export class PathPreview {
       initiatorId,
     );
     // History is ordered by execution. Preview assumes each remaining work step succeeds.
-    const outputs = new Map<string, { outcome: string | null }>();
+    const outputs = new Map<
+      string,
+      { outcome: string | null; values?: unknown }
+    >();
+    const previewPlugin = async (
+      node: Extract<CompiledNode, { type: 'plugin' }>,
+    ) => {
+      const plugin = this.ctx.options.extensions?.nodeTypes.get(
+        node.pluginType,
+      );
+      if (!plugin) return;
+      const result = pluginResults?.get(node.key);
+      if (result) {
+        if (result.kind !== 'complete') return;
+        if (!plugin.outcomes.includes(result.outcome))
+          throw new ApprovalFlowsError(
+            'INVALID_ARGUMENT',
+            'Undeclared approval node outcome.',
+          );
+        if (result.save) record = { ...record, ...result.save };
+        outputs.set(node.key, result);
+        return {};
+      }
+      const preview = await plugin.preview?.(node.compiled, {
+        initiatorId,
+        record,
+      });
+      outputs.set(node.key, {
+        values: preview?.values,
+        outcome: preview?.outcome ?? plugin.outcomes[0] ?? null,
+      });
+      return { description: preview?.description };
+    };
     for (const row of history) {
       if (row.status === 'completed')
-        outputs.set(row.nodeKey, { outcome: row.outcome });
+        outputs.set(row.nodeKey, {
+          outcome: row.outcome,
+          values: row.ext?.values,
+        });
       else if (
+        row.status === 'active' &&
+        model.places.get(row.nodeKey)?.node.type === 'plugin'
+      ) {
+        const node = model.places.get(row.nodeKey)?.node;
+        if (
+          row.ext?.missingAtEntry ||
+          node?.type !== 'plugin' ||
+          !(await previewPlugin(node))
+        )
+          return [];
+      } else if (
         row.status === 'active' &&
         (row.nodeType === 'approve' || row.nodeType === 'handle')
       )
@@ -45,6 +92,19 @@ export class PathPreview {
     const steps: PathStep[] = [];
     let node: CompiledNode | undefined = from ?? model.nodes[0];
     for (let guard = 0; node && guard < model.places.size + 1; guard++) {
+      if (node.type === 'plugin') {
+        const preview = await previewPlugin(node);
+        steps.push({
+          nodeKey: node.key,
+          name: text(model, node.name),
+          type: node.pluginType,
+          assignees: [],
+          ...(preview?.description ? { description: preview.description } : {}),
+        });
+        if (!preview) break;
+        node = nodeAfter(model, node.key);
+        continue;
+      }
       if (node.type === 'branch') {
         const { branch } = chooseBranch(node, {
           values: numericDocumentValues(model, record),

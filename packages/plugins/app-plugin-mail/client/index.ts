@@ -40,6 +40,12 @@ export {
   MAIL_LABEL_COLORS,
   MAIL_VIRTUAL_FOLDER_IDS,
 } from '../shared/mail.js';
+export { MAIL_PROVIDER_PRESETS } from '../shared/provider-presets.js';
+export type {
+  MailProviderPreset,
+  MailProviderPresetKey,
+  MailProviderPresetServer,
+} from '../shared/provider-presets.js';
 export {
   MailCompletionHandlers,
   MailExtensionRegistry,

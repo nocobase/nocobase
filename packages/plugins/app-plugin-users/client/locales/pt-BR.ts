@@ -147,6 +147,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     disabled: 'Desativado',
     discardHint: 'As alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações?',
+    keepEditing: 'Continuar editando',
+    discardChanges: 'Descartar alterações',
     editUser: 'Editar usuário',
     userDetails: 'Detalhes do usuário',
     close: 'Fechar',
@@ -312,6 +314,19 @@ const ptBR: LocaleResource<typeof enUS> = {
     preview: 'Visualizar usuários',
     previewing: 'Visualizando…',
     previewResult: 'Resultado da visualização',
+    subject: 'a pessoa em questão',
+    previewFor: 'Visualizar para',
+    previewForPlaceholder: 'Buscar pessoas por nome',
+    trace: {
+      title: 'Como foram encontrados',
+      separator: ', ',
+      more: 'e mais {{count}}',
+      nobody: 'ninguém',
+      withheld:
+        'Você não tem permissão para ver as pessoas e os departamentos desta seleção.',
+      passed: '{{step}} ({{people}})',
+      noted: '{{step}} ({{note}})',
+    },
     previewRefused:
       'Não foi possível resolver uma seleção. Corrija a seleção marcada e visualize novamente.',
     resolvedCount_one: '{{count}} usuário',
@@ -344,7 +359,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       unavailable: 'Esta forma de seleção não está disponível aqui.',
       typeNotFound: 'Esta forma de seleção não está disponível no servidor.',
       subjectRequired:
-        'Esta seleção depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
+        'Esta seleção depende da pessoa para quem é calculada, e ninguém foi escolhido.',
       referenceNotFound:
         'Algo a que esta seleção se refere não existe mais, como um papel excluído. Atualize-a ou remova-a.',
       invalidParams: 'Esta seleção está incompleta ou é inválida.',
@@ -352,6 +367,10 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Não foi possível visualizar os usuários. Tente novamente.',
       previewForbidden:
         'Para visualizar os usuários é preciso ter permissão para ver usuários.',
+      previewForForbidden:
+        'Visualizar para outra pessoa exige permissão para editar esse usuário.',
+      previewSubjectMissing:
+        'Este usuário não existe mais. Escolha outra pessoa.',
     },
   },
   accept: {

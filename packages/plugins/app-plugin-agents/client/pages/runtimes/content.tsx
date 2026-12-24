@@ -235,20 +235,6 @@ export function RuntimesContent({
     setToolFilter(ALL);
   };
 
-  const addButton = (compact = false) => (
-    <Button
-      className={compact ? PHONE_ICON : undefined}
-      aria-label={compact ? t('runtimes.add') : undefined}
-      nativeButton={false}
-      render={<Link to='connect' />}
-    >
-      <PlusIcon data-icon='inline-start' />
-      <span className={compact ? 'max-sm:sr-only' : undefined}>
-        {t('runtimes.add')}
-      </span>
-    </Button>
-  );
-
   let content: ReactElement;
   if (runners.isError && !runners.data)
     content = (
@@ -265,7 +251,6 @@ export function RuntimesContent({
         icon={<MonitorIcon />}
         title={t('runtimes.emptyTitle')}
         description={t('runtimes.emptyDescription')}
-        action={addButton(false)}
       />
     );
   else {
@@ -283,7 +268,7 @@ export function RuntimesContent({
       items: readonly { readonly value: string; readonly label: string }[],
       value: string,
       onChange: (value: string) => void,
-      triggerClass = 'h-9 min-w-0 flex-1 sm:w-40 sm:flex-none',
+      triggerClass = 'h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-40 sm:flex-none',
     ) => (
       <Select
         items={items}
@@ -366,7 +351,7 @@ export function RuntimesContent({
           </div>
         ) : (
           <div className='flex flex-wrap items-center gap-2'>
-            <InputGroup className='h-9 w-full sm:w-64'>
+            <InputGroup className='h-9 w-full sm:w-80'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>
@@ -454,7 +439,15 @@ export function RuntimesContent({
     <Layout
       actions={
         <>
-          {runners.data && runners.data.length > 0 ? addButton(true) : null}
+          <Button
+            className={PHONE_ICON}
+            aria-label={t('runtimes.add')}
+            nativeButton={false}
+            render={<Link to='connect' />}
+          >
+            <PlusIcon data-icon='inline-start' />
+            <span className='max-sm:sr-only'>{t('runtimes.add')}</span>
+          </Button>
           <RefreshButton
             refreshing={runners.isFetching}
             onRefresh={() => runners.refetch()}

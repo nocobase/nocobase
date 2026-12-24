@@ -36,7 +36,7 @@ const deDE: LocaleResource<typeof enUS> = {
     ACCOUNT_DISABLED:
       'Dieses Konto ist deaktiviert. Kontaktieren Sie Ihren Administrator.',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'Ein Dienstkonto kann sich nicht anmelden; es funktioniert nur über API-Tasten.',
+      'Ein Dienstkonto kann sich nicht anmelden; es funktioniert nur über API-Schlüssel.',
     invalidOriginWithAddress:
       'Dieser Ursprung ist nicht vertrauenswürdig. Setzen Sie app.publicOrigin in config.yml auf {{origin}}, starten Sie die Anwendung neu und versuchen Sie es erneut.',
     INVALID_ORIGIN:
@@ -166,7 +166,7 @@ const deDE: LocaleResource<typeof enUS> = {
       providers: 'Mit {{names}} anmelden',
       noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
       noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
-      notRendered: 'aktiviert, aber deine Anmeldeseite zeigt es nicht an',
+      notRendered: 'aktiviert, aber Ihre Anmeldeseite zeigt es nicht an',
       hidden: 'nicht angezeigt',
     },
     registration: {

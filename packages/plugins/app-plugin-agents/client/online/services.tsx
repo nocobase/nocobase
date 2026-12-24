@@ -173,19 +173,6 @@ export function ModelServicesContent({
       label: t(`services.status.${status}`),
     })),
   ];
-  const addButton = (compact = false) =>
-    canManage ? (
-      <Button
-        className={compact ? PHONE_ICON : undefined}
-        aria-label={compact ? t('services.add.open') : undefined}
-        onClick={() => openEditor(null)}
-      >
-        <PlusIcon data-icon='inline-start' />
-        <span className={compact ? 'max-sm:sr-only' : undefined}>
-          {t('services.add.open')}
-        </span>
-      </Button>
-    ) : null;
 
   let content: ReactElement;
   if (services.isError && !services.data)
@@ -207,7 +194,6 @@ export function ModelServicesContent({
             ? t('services.empty.description')
             : t('services.empty.readOnly')
         }
-        action={addButton(false)}
       />
     );
   else
@@ -288,7 +274,7 @@ export function ModelServicesContent({
           </div>
         ) : (
           <div className='flex flex-wrap items-center gap-2'>
-            <InputGroup className='h-9 w-full sm:w-64'>
+            <InputGroup className='h-9 w-full sm:w-80'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>
@@ -308,7 +294,7 @@ export function ModelServicesContent({
               }
             >
               <SelectTrigger
-                className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-48 sm:flex-none'
                 aria-label={t('services.filters.provider')}
                 data-testid='services-provider-filter'
               >
@@ -330,7 +316,7 @@ export function ModelServicesContent({
               }
             >
               <SelectTrigger
-                className='h-9 min-w-0 flex-1 sm:w-40 sm:flex-none'
+                className='h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-40 sm:flex-none'
                 aria-label={t('services.filters.status')}
                 data-testid='services-status-filter'
               >
@@ -403,7 +389,16 @@ export function ModelServicesContent({
     <Layout
       actions={
         <>
-          {services.data && services.data.length > 0 ? addButton(true) : null}
+          {services.data && canManage ? (
+            <Button
+              className={PHONE_ICON}
+              aria-label={t('services.add.open')}
+              onClick={() => openEditor(null)}
+            >
+              <PlusIcon data-icon='inline-start' />
+              <span className='max-sm:sr-only'>{t('services.add.open')}</span>
+            </Button>
+          ) : null}
           <RefreshButton
             refreshing={services.isFetching}
             onRefresh={() => services.refetch()}

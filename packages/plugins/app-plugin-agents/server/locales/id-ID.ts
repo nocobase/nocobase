@@ -19,8 +19,8 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Tim agen',
-    businessSection: 'Tim agen',
+    section: 'AI',
+    businessSection: 'AI',
     businesses: {
       agents: {
         title: 'Agen dan keterampilan',
@@ -31,7 +31,7 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
             related:
-              'Agent perubahan dan keterampilan (Agent yang mereka miliki dan keterampilan yang mereka ciptakan)',
+              'Ubah agen dan skill (agen yang mereka miliki dan skill yang mereka buat)',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
@@ -60,7 +60,7 @@ const idID: LocaleResource<typeof enUS> = {
           use: {
             title: 'Gunakan MCP',
             description:
-              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+              'Hubungkan klien AI eksternal ke aplikasi melalui akses MCP, terbatas pada izin pengguna tersebut.',
             all: 'Gunakan MCP',
           },
         },
@@ -70,30 +70,30 @@ const idID: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agen',
         runners: 'Lingkungan runtime',
-        prices: 'Harga model',
+        prices: 'Penggunaan',
         services: 'Layanan model',
         skills: 'Keterampilan',
-        mcp: 'Server MCP',
+        mcp: 'Akses MCP',
+        cliAccess: 'Akses CLI',
       },
     },
     mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
-    actions: {
-      read: 'Lihat',
-      manage: 'Kelola',
-    },
+    cliSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
+    actions: { read: 'Lihat', manage: 'Kelola' },
     keyScopes: {
       agents: {
         title: 'Agen',
         description:
-          'Lihat Agent, keterampilan, dan lari; ubah Agent dan keterampilan, batalkan dan coba lagi.',
+          'Lihat agen, skill, dan proses; ubah agen dan skill, batalkan dan jalankan ulang proses.',
       },
       runners: {
         title: 'Lingkungan runtime',
         description: 'Lihat runner dan token pendaftaran; mengelola runner.',
       },
       prices: {
-        title: 'Harga model',
-        description: 'Lihat model harga perkiraan biaya; ubah mereka.',
+        title: 'Penggunaan',
+        description:
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya, serta ubah harga tersebut.',
       },
       services: {
         title: 'Layanan model',

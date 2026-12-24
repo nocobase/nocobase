@@ -156,7 +156,7 @@ export function AccountsTab({
     },
     ...providers.map((item) => ({
       value: item.name,
-      label: mailProviderLabel(item, providerTitle(item)),
+      label: mailProviderLabel(item, providerTitle(item), t),
     })),
   ];
   return (
@@ -356,6 +356,7 @@ export function AccountsTab({
                   type: account.provider.type,
                   label: configured?.label,
                 }),
+                t,
               );
             },
           },

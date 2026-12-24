@@ -73,6 +73,7 @@ const view = (
 });
 
 const status = {
+  canManage: false,
   available: true,
   datasetId: 'crm',
   languages: ['zh-CN', 'en-US'],
@@ -192,6 +193,7 @@ describe.each(['default', 'host'] as const)(
       await render(demoApi());
       expect(await screen.findByText('演示环境')).toBeInTheDocument();
       expect(await screen.findByText('公司')).toBeInTheDocument();
+      expect(screen.getByText('只读')).toBeInTheDocument();
       expect(screen.getByText('11')).toBeInTheDocument();
       if (presentation === 'host') {
         expect(screen.getByTestId('host-header')).toBeInTheDocument();
@@ -225,7 +227,7 @@ describe.each(['default', 'host'] as const)(
       expect(screen.getByText('Asia/Shanghai')).toBeInTheDocument();
       expect(
         screen.getByText(
-          `下次重置：${new Date(view().nextRun!).toLocaleString()}`,
+          `下次重置：${new Date(view().nextRun!).toLocaleString('zh-CN')}`,
         ),
       ).toBeInTheDocument();
     });
@@ -240,11 +242,12 @@ describe.each(['default', 'host'] as const)(
       } as typeof status;
       await render(demoApi({ data }), onDataChange);
       expect(await screen.findByText('重置中')).toBeInTheDocument();
-      Object.assign(data, status);
+      Object.assign(data, status, { canManage: true });
       const refresh = screen.getByRole('button', { name: '刷新' });
       await waitFor(() => expect(refresh).toBeEnabled());
       fireEvent.click(refresh);
       expect(await screen.findByText('已就绪')).toBeInTheDocument();
+      expect(screen.queryByText('只读')).not.toBeInTheDocument();
       expect(screen.getByText('11')).toBeInTheDocument();
       await waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     });

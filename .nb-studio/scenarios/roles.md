@@ -13,13 +13,19 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
     "key": "roles.edit",
     "title": "An administrator changes a role's actions",
     "expected": "The Role page displays the saved actions and a user with that role can perform the newly granted action.",
+    "permission": true
+  },
+  {
+    "key": "roles.scope-stays",
+    "title": "An administrator narrows View on a role and later widens it back",
+    "expected": "Edit keeps the Records I Own it was saved with: each time the review before saving names only View, with its data scope before and after, and once saved a user holding only that role can edit their own records but not a colleague's. An action set to Same as view changes with View instead and is listed beside it with its own scope before and after.",
     "permission": true
   },
   {
@@ -180,7 +186,7 @@ function: Roles and permission inspection
   {
     "key": "roles.blocked-requirement-visible",
     "title": "An administrator turns on an operation far down the list whose View is off",
-    "expected": "After scrolling System settings down to Restriction Rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+    "expected": "After scrolling System settings down to Restriction rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
   },
   {
     "key": "roles.checkbox-states",
@@ -213,7 +219,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-flat-list",
     "title": "An administrator finds a System settings permission where the settings menu puts it",
-    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default Data Scope, Sharing Rules and Restriction Rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default access, Sharing rules and Restriction rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",
@@ -260,6 +266,11 @@ function: Roles and permission inspection
     "key": "roles.validation-language",
     "title": "An administrator corrects an invalid data rule in the interface language",
     "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
+  },
+  {
+    "key": "roles.dialog-discard",
+    "title": "An administrator closes the role dialog with something typed",
+    "expected": "After a name or key is changed in New role, Rename or Duplicate, Escape, Cancel and the close button ask Discard changes? with Keep editing and Discard changes; Keep editing leaves the input as typed. An untouched dialog closes without asking."
   }
 ]
 ```

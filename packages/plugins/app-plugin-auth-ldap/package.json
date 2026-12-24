@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-auth-ldap",
   "displayName": "LDAP Authentication",
   "description": "Sign in with an LDAP directory or Microsoft Active Directory account.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "LDAP sign-in",
-      "zh-CN": "LDAP 登录"
+      "zh-CN": "LDAP 登录",
+      "zh-TW": "LDAP 登入",
+      "ja-JP": "LDAP サインイン",
+      "ko-KR": "LDAP 로그인",
+      "ru-RU": "Вход через LDAP",
+      "de-DE": "LDAP-Anmeldung",
+      "es-ES": "Inicio de sesión con LDAP",
+      "fr-FR": "Connexion LDAP",
+      "pt-BR": "Login com LDAP",
+      "id-ID": "Masuk dengan LDAP",
+      "vi-VN": "Đăng nhập LDAP"
     },
     "description": {
       "en-US": "Sign in with an LDAP directory or Microsoft Active Directory account",
-      "zh-CN": "使用 LDAP 目录或 Microsoft Active Directory 账号登录"
+      "zh-CN": "使用 LDAP 目录或 Microsoft Active Directory 账号登录",
+      "zh-TW": "使用 LDAP 目錄或 Microsoft Active Directory 帳號登入",
+      "ja-JP": "LDAP ディレクトリまたは Microsoft Active Directory のアカウントでサインイン",
+      "ko-KR": "LDAP 디렉터리 또는 Microsoft Active Directory 계정으로 로그인",
+      "ru-RU": "Вход с учётной записью каталога LDAP или Microsoft Active Directory",
+      "de-DE": "Mit einem Konto aus einem LDAP-Verzeichnis oder Microsoft Active Directory anmelden",
+      "es-ES": "Inicia sesión con una cuenta de un directorio LDAP o de Microsoft Active Directory",
+      "fr-FR": "Se connecter avec un compte d’annuaire LDAP ou Microsoft Active Directory",
+      "pt-BR": "Entre com uma conta de um diretório LDAP ou do Microsoft Active Directory",
+      "id-ID": "Masuk dengan akun direktori LDAP atau Microsoft Active Directory",
+      "vi-VN": "Đăng nhập bằng tài khoản thư mục LDAP hoặc Microsoft Active Directory"
     },
     "appConfig": {
       "namespace": "ldap",

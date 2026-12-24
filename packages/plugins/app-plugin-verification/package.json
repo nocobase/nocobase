@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-verification",
   "displayName": "Verification App Plugin",
   "description": "One-time verification codes, verified phone numbers, and step-up credentials.",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "Verification",
-      "zh-CN": "身份验证"
+      "zh-CN": "身份验证",
+      "zh-TW": "身分確認",
+      "ja-JP": "本人確認",
+      "ko-KR": "본인 확인",
+      "ru-RU": "Подтверждение личности",
+      "de-DE": "Identitätsprüfung",
+      "es-ES": "Verificación de identidad",
+      "fr-FR": "Vérification d’identité",
+      "pt-BR": "Verificação de identidade",
+      "id-ID": "Verifikasi identitas",
+      "vi-VN": "Xác minh danh tính"
     },
     "description": {
       "en-US": "Require users to verify their identity again before sensitive operations.",
-      "zh-CN": "在用户执行敏感操作前进行二次验证。"
+      "zh-CN": "在用户执行敏感操作前进行二次验证。",
+      "zh-TW": "使用者執行敏感操作前，須再次確認身分",
+      "ja-JP": "重要な操作の前に本人確認を再要求",
+      "ko-KR": "민감한 작업 수행 전 사용자 본인 재확인 요청",
+      "ru-RU": "Повторно запрашивает подтверждение личности перед важными операциями",
+      "de-DE": "Verlangt vor sensiblen Vorgängen eine erneute Identitätsprüfung",
+      "es-ES": "Pide a los usuarios que vuelvan a verificar su identidad antes de operaciones delicadas.",
+      "fr-FR": "Demande aux utilisateurs de vérifier à nouveau leur identité avant les opérations sensibles.",
+      "pt-BR": "Exige que os usuários verifiquem a identidade novamente antes de operações sensíveis.",
+      "id-ID": "Meminta pengguna memverifikasi identitas lagi sebelum operasi sensitif",
+      "vi-VN": "Yêu cầu người dùng xác minh lại danh tính trước các thao tác nhạy cảm"
     },
     "appConfig": {
       "namespace": "verification",

@@ -3,7 +3,7 @@
  * read-only by default; a control appears only when the task's code allows it (`pausable`, `manualTrigger`) and the
  * reader holds `manage`, the same two checks the API makes. Pausing and running ask first.
  */
-import { useToaster } from '@nocobase/app-client';
+import { errorToastOptions, useToaster } from '@nocobase/app-client';
 import { PlayIcon, RotateCcwIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -20,38 +20,25 @@ import {
 import { Button } from '../../components/ui/button.js';
 import { Switch } from '../../components/ui/switch.js';
 import {
-  errorReason,
   useSchedulerApi,
   type OccurrenceView,
   type ScheduleView,
 } from '../../lib/api.js';
+import { errorText } from '../../lib/error-text.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
 import { capabilitiesOf } from '../../lib/schedule-state.js';
-import { SCHEDULER_ERROR_REASONS } from '../../../shared/types.js';
-
-const RUN_ERRORS: Readonly<Record<string, string>> = {
-  [SCHEDULER_ERROR_REASONS.alreadyRunning]: 'actions.errors.alreadyRunning',
-  [SCHEDULER_ERROR_REASONS.operationDisabled]:
-    'actions.errors.operationDisabled',
-  [SCHEDULER_ERROR_REASONS.notRetryable]: 'actions.errors.notRetryable',
-  [SCHEDULER_ERROR_REASONS.inactive]: 'actions.errors.inactive',
-  [SCHEDULER_ERROR_REASONS.unavailable]: 'actions.errors.unavailable',
-};
 
 /** A toast for a failed action, worded by the reason the API gave. */
 function useFailure(): (title: string, error: unknown) => void {
   const { t } = useSchedulerTranslation();
   const toaster = useToaster();
   return (title, error) => {
-    const key = RUN_ERRORS[errorReason(error) ?? ''];
+    const description = errorText(t, error);
     void toaster.show({
       type: 'error',
+      ...errorToastOptions(error),
       title,
-      ...(key
-        ? { description: t(key) }
-        : error instanceof Error
-          ? { description: error.message }
-          : {}),
+      ...(description ? { description } : {}),
     });
   };
 }
