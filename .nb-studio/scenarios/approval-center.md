@@ -12,7 +12,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.center-sidebar",
     "title": "A person moves between lists and the approvals in them from the center's sidebar",
-    "expected": "Inside /approvals the left sidebar shows Back, a Start an approval button, and Waiting for me, Started by me, Handled by me and Copied to me with all their approvals folded. Clicking a list opens it and unfolds its approvals; clicking it again on its full list folds and unfolds them; clicking it from one of its approvals returns to the full list, still unfolded. The numbers are plain text: overdue in red before all waiting tasks, returned in red before the requests in progress, unread copies, and none on Handled by me. Approval administration appears in the sidebar footer only for people who may view it.",
+    "expected": "Inside /approvals the left sidebar shows Back, a Start an approval button, and Waiting for me, Started by me, Handled by me and Copied to me with all their approvals folded. Clicking a list opens it and unfolds its approvals; clicking it again on its full list folds and unfolds them; clicking it from one of its approvals returns to the full list, still unfolded. The numbers are plain text: all waiting tasks, returned in red before the requests in progress, unread copies, and none on Handled by me. Approval administration appears in the sidebar footer only for people who may view it.",
     "permission": true
   },
   {
@@ -38,7 +38,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.row-text",
     "title": "A person recognizes an approval from its row without opening it",
-    "expected": "A row shows the approval's usual name in full, and its name, number and time stand on one line, with the numbers aligned from row to row, on a wide window and on a phone. Pointing at a row shows no tooltip; a title or summary that is cut short is read in full in the approval itself."
+    "expected": "A row's bottom line holds the approval's name, the number right after it and the time at the right edge, all on one line, on a wide window and on a phone. A name too long for the row is cut short while the number and time stay whole. Pointing at a row shows no tooltip; a title or summary that is cut short is read in full in the approval itself."
   },
   {
     "key": "approvals.document-keeps-list",
@@ -62,14 +62,19 @@ function: Approval requests and tasks
     "expected": "After a decision the next waiting task opens by itself and the numbers in the sidebar go down. J and K select the next and the previous row, and do nothing while the person types in a field or a dialog is open."
   },
   {
-    "key": "approvals.overdue",
-    "title": "An approver finds the tasks that have waited too long",
-    "expected": "A task that has waited longer than approvals.overdueAfterHours (72 hours unless configured) reads Overdue in its row, appears under the Overdue tab of Waiting for me and counts in the red number beside the list."
-  },
-  {
     "key": "approvals.narrow-window",
     "title": "A person uses the approval center on a phone or in a narrow window",
     "expected": "Below 1024 pixels the list fills the page and choosing a row replaces it with the approval, with Back to list above it and no horizontal scrolling. On a wide window the approval's process card stands beside its content, and it moves below the content when the detail pane is narrower than 860 pixels."
+  },
+  {
+    "key": "approvals.phone-navigation",
+    "title": "A person opens another list or approval from the drawer on a phone",
+    "expected": "The drawer opens with the current list unfolded. Tapping a list that holds approvals only folds or unfolds it: the page and the drawer stay as they are. All, the first entry under it with the list's number, and each approval open their items and close the drawer. A list without approvals opens at once and closes the drawer."
+  },
+  {
+    "key": "approvals.document-header",
+    "title": "A person sees where an approval stands from its header",
+    "expected": "The approval's name and number stand above the title with the buttons, and the status beside the title is a plain status such as In approval. Under the title stand the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. A step nobody can handle says Needs an assignee beside its name, not in the status. The link button copies the approval's address."
   },
   {
     "key": "approvals.print",

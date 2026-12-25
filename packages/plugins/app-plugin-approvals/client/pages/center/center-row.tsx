@@ -108,10 +108,6 @@ export function CenterRow({
             <Badge variant={row.status.alert ? 'destructive' : 'secondary'}>
               {row.status.label}
             </Badge>
-          ) : row.overdue ? (
-            <Badge variant='destructive'>
-              {t('center.statusTabs.overdue')}
-            </Badge>
           ) : document.pluginDraft ? (
             <Badge variant='secondary'>{t('center.list.toSubmit')}</Badge>
           ) : (
@@ -127,22 +123,18 @@ export function CenterRow({
           </p>
         ) : null}
         {/* Set apart from the title and summary above. One line: every part is as high as the approval's tag. */}
-        <div className='mt-1 grid min-h-5 grid-cols-[8.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs leading-5 text-muted-foreground'>
-          <span className='flex min-w-0'>
-            <span className='inline-flex h-5 max-w-full items-center gap-1 rounded bg-muted px-1.5'>
+        <div className='mt-1 flex min-h-5 items-center gap-2 text-xs leading-5 text-muted-foreground'>
+          {/* The number and the time keep their width; the approval's name and whom the task is handled for give way. */}
+          <span className='flex min-w-0 flex-1 items-center gap-2'>
+            <span className='inline-flex h-5 min-w-0 items-center gap-1 rounded bg-muted px-1.5'>
               {createElement(approvalIcon(document.icon) ?? FileCheck, {
                 className: 'size-3 shrink-0',
                 'aria-hidden': true,
               })}
               <span className='truncate'>{document.name}</span>
             </span>
-          </span>
-          <span className='flex min-w-0 items-center gap-1'>
-            {/* The number keeps its width; whom the task is handled for gives way. A monospaced font would sit higher than its
-                neighbors. */}
-            <span className='max-w-full shrink-0 truncate tabular-nums'>
-              #{document.id}
-            </span>
+            {/* Not monospaced: that font would sit higher than its neighbors. */}
+            <span className='shrink-0 tabular-nums'>#{document.id}</span>
             {row.actingFor ? (
               <span className='truncate text-primary'>
                 · {t('center.list.actingFor', { name: row.actingFor })}
@@ -153,7 +145,7 @@ export function CenterRow({
           {when ? (
             <time
               dateTime={row.time ?? undefined}
-              className='shrink-0 whitespace-nowrap tabular-nums'
+              className='ml-auto shrink-0 whitespace-nowrap tabular-nums'
             >
               {when.relative}
             </time>

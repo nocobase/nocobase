@@ -17,7 +17,6 @@ export interface BoxTotals {
 }
 
 export interface BoxFilter {
-  readonly overdue?: boolean;
   readonly result?: TaskResult;
   readonly read?: boolean;
   /** Document statuses, for "Started by me". */
@@ -38,16 +37,7 @@ export interface BoxTab {
 const all: BoxTab = { value: 'all', labelKey: 'center.statusTabs.all' };
 
 const TABS: Readonly<Record<string, readonly BoxTab[]>> = {
-  pending: [
-    all,
-    {
-      value: 'overdue',
-      labelKey: 'center.statusTabs.overdue',
-      filter: { overdue: true },
-      alert: true,
-      count: ({ alert }) => alert,
-    },
-  ],
+  pending: [all],
   mine: [
     all,
     {

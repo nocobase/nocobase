@@ -18,7 +18,6 @@ export interface CenterRowData {
   readonly document: ApprovalDocumentSummary;
   readonly time: string | null;
   readonly unread: boolean;
-  readonly overdue: boolean;
   readonly mine: boolean;
   readonly badges: readonly ReactNode[];
   readonly actingFor?: string;
@@ -48,7 +47,6 @@ export function taskRow(
     document,
     time: closed ? (task.actedAt ?? task.createdAt) : task.createdAt,
     unread: box === 'cc' && task.status === 'unread',
-    overdue: box === 'pending' && item.overdue === true,
     mine: false,
     badges: extras.flatMap((extra) => extra.badges).filter(Boolean),
     ui: item.ui,
@@ -68,7 +66,6 @@ export const documentRow = (
   // The list is in submission order; a draft has no time.
   time: document.startedAt,
   unread: false,
-  overdue: false,
   mine: true,
   badges: documentBadges.map((badge) => badge(document)).filter(Boolean),
 });

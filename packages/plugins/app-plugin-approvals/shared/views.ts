@@ -306,8 +306,6 @@ export interface ApprovalTaskListItem {
   /** Immediate recipient of a transferred task. The original task keeps its historical signer. */
   readonly transferredTo?: ApprovalUserRef;
   readonly copy?: ApprovalCopy;
-  /** Pending longer than the application's `approvals.overdueAfterHours`. */
-  readonly overdue?: boolean;
   /** What the viewer may decide from the list, without opening the document; absent where the document is needed. */
   readonly batch?: {
     /** Sent back with the decision, which is refused when the document has changed since the list was read. */
@@ -368,7 +366,7 @@ export interface ApprovalTaskGroup {
   readonly icon: string;
   /** Pending tasks, the viewer's own running and returned documents, unread copies or unassigned tasks; 0 under `done`. */
   readonly count: number;
-  /** Those of `count` that need the viewer first: overdue tasks, returned documents and drafts a plugin sent, or an extension's own kind. */
+  /** Those of `count` that need the viewer first: returned documents and drafts a plugin sent, or an extension's own kind. */
   readonly alert?: number;
   /** Under `mine` only: the viewer's own drafts; those a plugin sent them are in `alert`. */
   readonly drafts?: number;
@@ -388,8 +386,6 @@ export interface TaskListQuery {
   readonly approvalKey?: string;
   readonly q?: string;
   readonly read?: boolean;
-  /** `box=pending` only: the overdue tasks. */
-  readonly overdue?: boolean;
   /** `box=done` only: the tasks decided one way. */
   readonly result?: TaskResult;
   /** An extension's box only: the tab it declared. */

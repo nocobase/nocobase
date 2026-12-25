@@ -385,21 +385,13 @@ describe('the todo center', () => {
       screen.getByRole('button', { name: 'Approval: All approvals' }),
     ).toBeInTheDocument();
 
-    // Another tab keeps the search too; choosing a row opens its document in the page.
-    fireEvent.click(screen.getByRole('tab', { name: /Overdue/ }));
-    await waitFor(() =>
-      expect(
-        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
-          ?.query,
-      ).toMatchObject({ overdue: 'true', q: 'Berlin' }),
-    );
+    // Tasks to decide have no tabs; choosing a row opens its document in the page.
+    expect(screen.queryByRole('tab', { name: 'All' })).toBeNull();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Trip to Berlin' }),
     );
     await waitFor(() =>
-      expect(location).toHaveTextContent(
-        '/approvals/pending?status=overdue&item=7&task=501',
-      ),
+      expect(location).toHaveTextContent('/approvals/pending?item=7&task=501'),
     );
     await waitFor(() =>
       expect(calls.map((call) => call.path)).toContain(
@@ -609,9 +601,7 @@ describe('the todo center', () => {
         };
       if (call.path === 'approvalFlows/tasks')
         return {
-          data: [
-            { task: task(), document: summary(), overdue: true, ui: null },
-          ],
+          data: [{ task: task(), document: summary(), ui: null }],
           meta: {},
         };
       if (call.path === 'approvalFlows/documents')
@@ -628,8 +618,7 @@ describe('the todo center', () => {
         };
       return Response.json({}, { status: 404 });
     });
-    const row = (await screen.findByText('Trip to Berlin')).closest('li')!;
-    expect(within(row).getByText('Overdue')).toBeVisible();
+    expect(await screen.findByText('Trip to Berlin')).toBeVisible();
     expect(calls.some((c) => c.path === 'approvalFlows/documents')).toBe(false);
     const nav = screen.getByRole('navigation', { name: 'Approvals' });
     expect(
@@ -904,7 +893,7 @@ describe('the todo center', () => {
   });
 
   it('offers a way out of a search or a filter that finds nothing', async () => {
-    await open('/approvals/pending?approval=leave&status=overdue', (call) => {
+    await open('/approvals/pending?approval=leave', (call) => {
       if (call.path === 'approvalFlows/tasks/counts')
         return { data: { pending: 3, ccUnread: 1 } };
       if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
@@ -1372,7 +1361,7 @@ describe('the list beside its document', () => {
                   { value: 'all', labelKey: 'center.statusTabs.all' },
                   {
                     value: 'unassigned',
-                    labelKey: 'center.statusTabs.overdue',
+                    labelKey: 'center.status.unassigned',
                     alert: true,
                     count: 'alert',
                   },
@@ -1419,7 +1408,7 @@ describe('the list beside its document', () => {
         row.closest<HTMLElement>('[data-slot="approval-list"]')!,
       ).queryAllByRole('heading', { level: 2 }),
     ).toHaveLength(0);
-    fireEvent.click(screen.getByRole('tab', { name: /Overdue/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Needs an assignee/ }));
     await waitFor(() =>
       expect(
         calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
@@ -1430,7 +1419,11 @@ describe('the list beside its document', () => {
 });
 
 describe("the center's sidebar", () => {
-  function Sidebar(): ReactElement {
+  function Sidebar({
+    closeMobile = () => {},
+  }: {
+    closeMobile?: () => void;
+  }): ReactElement {
     const slots = useApprovalSlots();
     return (
       <ApprovalSlotContext.Provider
@@ -1450,7 +1443,7 @@ describe("the center's sidebar", () => {
         <ApprovalCenterSidebar
           routeId={CENTER_ROUTE_ID}
           collapsed={false}
-          closeMobile={() => {}}
+          closeMobile={closeMobile}
           primaryActionShown
         />
         <History />
@@ -1470,9 +1463,9 @@ describe("the center's sidebar", () => {
           return {
             data: {
               ...GROUPS,
-              pending: [
-                { ...GROUPS.pending[0]!, alert: 1 },
-                { ...GROUPS.pending[1]!, alert: 1 },
+              mine: [
+                { ...GROUPS.mine[0]!, count: 2, alert: 1 },
+                { ...GROUPS.pending[1]!, count: 1, alert: 1 },
               ],
             },
           };
@@ -1481,10 +1474,11 @@ describe("the center's sidebar", () => {
     });
     const location = await screen.findByRole('status', { name: 'Location' });
     const row = (name: RegExp) => screen.getByRole('link', { name });
-    // Overdue and all, folded at first; an extension's source and its link in the footer stand with the others.
+    // Returned and all, folded at first; an extension's source and its link in the footer stand with the others.
     await waitFor(() =>
-      expect(row(/^Waiting for me/)).toHaveTextContent('Waiting for me2/3'),
+      expect(row(/^Started by me/)).toHaveTextContent('Started by me2/3'),
     );
+    expect(row(/^Waiting for me/)).toHaveTextContent(/^Waiting for me3$/);
     expect(row(/^Copied to me/)).toHaveTextContent('Copied to me1');
     expect(row(/^Handled by me/)).toHaveTextContent(/^Handled by me$/);
     expect(row(/^Approvals$/)).toHaveAttribute('href', '/delegated');
@@ -1493,9 +1487,9 @@ describe("the center's sidebar", () => {
 
     // On the source's full list its row folds and unfolds.
     fireEvent.click(row(/^Waiting for me/));
-    expect(row(/^Business trip/)).toHaveTextContent('Business trip1/2');
-    // Everything overdue is one number.
-    expect(row(/^Leave/)).toHaveTextContent(/^Leave1$/);
+    expect(row(/^Business trip/)).toHaveTextContent(/^Business trip2$/);
+    // The full list is the row itself, so nothing under it repeats it.
+    expect(screen.queryByRole('link', { name: /^All/ })).toBeNull();
     fireEvent.click(row(/^Waiting for me/));
     expect(screen.queryByRole('link', { name: /^Business trip/ })).toBeNull();
 
@@ -1517,6 +1511,81 @@ describe("the center's sidebar", () => {
       expect(location).toHaveTextContent(/^\/approvals\/cc$/),
     );
     expect(row(/^Copied to me/)).toHaveAttribute('aria-expanded', 'true');
+
+    // Where everything needs the viewer first, one number says it.
+    fireEvent.click(row(/^Started by me/));
+    await waitFor(() =>
+      expect(location).toHaveTextContent(/^\/approvals\/mine$/),
+    );
+    const mine = row(/^Started by me/).closest('li')!;
+    expect(
+      within(mine)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Started by me2/3', 'Business trip1/2', 'Leave1']);
+  });
+
+  it("folds in the phone's drawer without leaving the page, and opens a list from All or an approval", async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const closeMobile = vi.fn();
+    try {
+      await renderSignedIn(<Sidebar closeMobile={closeMobile} />, {
+        route: '/approvals/pending?approval=trip',
+        namespace: PACKAGE_NAME,
+        plugins: [approvalFlows()],
+        fetch: answerApi((call) => {
+          if (call.path === 'approvalFlows/tasks/counts')
+            return { data: { pending: 3, toRevise: 0, ccUnread: 1 } };
+          if (call.path === 'approvalFlows/tasks/groups')
+            return { data: GROUPS };
+          return Response.json({}, { status: 404 });
+        }),
+      });
+      const location = await screen.findByRole('status', { name: 'Location' });
+      // The current list is unfolded, with All and its number first.
+      const pending = await screen.findByRole('button', {
+        name: /^Waiting for me/,
+      });
+      expect(
+        within(pending.closest('li')!)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['All3', 'Business trip2', 'Leave1']);
+      fireEvent.click(pending);
+      expect(pending).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('link', { name: /^Leave/ })).toBeNull();
+
+      const copies = screen.getByRole('button', { name: /^Copied to me/ });
+      fireEvent.click(copies);
+      expect(copies).toHaveAttribute('aria-expanded', 'true');
+      expect(location).toHaveTextContent('/approvals/pending?approval=trip');
+      expect(closeMobile).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('link', { name: /^All/ }));
+      await waitFor(() =>
+        expect(location).toHaveTextContent(/^\/approvals\/cc$/),
+      );
+      expect(closeMobile).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('link', { name: /^Business trip/ }));
+      await waitFor(() =>
+        expect(location).toHaveTextContent('/approvals/cc?approval=trip'),
+      );
+      expect(closeMobile).toHaveBeenCalledTimes(2);
+
+      // A list without approvals opens at once.
+      fireEvent.click(screen.getByRole('link', { name: /^Handled by me/ }));
+      await waitFor(() =>
+        expect(location).toHaveTextContent(/^\/approvals\/done$/),
+      );
+      expect(closeMobile).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -2326,6 +2395,38 @@ describe("a document's page", () => {
     } finally {
       unregister();
     }
+  });
+
+  it('keeps the status beside the title plain and says below it which step needs an assignee', async () => {
+    const running = document({ myTasks: [] });
+    const vacant = task({
+      status: 'unassigned',
+      assignee: null,
+      createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    });
+    await open('/approvals/7', (call) =>
+      call.path.endsWith('/documents/7')
+        ? {
+            data: {
+              ...running,
+              run: {
+                ...running.run!,
+                nodes: [{ ...running.run!.nodes[0]!, tasks: [vacant] }],
+              },
+            },
+          }
+        : { data: [], meta: {} },
+    );
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Trip to Berlin',
+    });
+    expect(
+      title.parentElement!.querySelector('[data-status]'),
+    ).toHaveTextContent(/^In approval$/);
+    expect(title.closest('header')).toHaveTextContent(
+      /Alice.*Current step: Manager, Needs an assignee.*waiting 3 hours$/,
+    );
   });
 
   it('shows only the buttons the server allows (ui.detail.buttons)', async () => {

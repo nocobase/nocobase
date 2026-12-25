@@ -354,12 +354,6 @@ export default defineHook<Values, 'beforeStart'>({
     .findMany({ filter: { status: 'pending' } });
   if (!task) throw new Error('The seeded task was not created.');
   const taskId = String(task.id);
-  // Waiting for longer than the default `overdueAfterHours`, so the Overdue tab has an item.
-  const waitingSince = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
-  await connection.repository(COLLECTIONS.tasks).updateOne({
-    filter: { id: taskId },
-    values: { createdAt: waitingSince, workStartedAt: waitingSince },
-  });
   // Add cases after the original running task and draft so their IDs and bindings stay stable.
   const approver = await signIn(
     { fetch: server.fetch, publicBasePath: application.publicBasePath },

@@ -50,7 +50,6 @@ const centerDeDE: LocaleResource<typeof center> = {
     finished: 'Abgeschlossen',
     draft: 'Entwürfe',
     all: 'Alle',
-    overdue: 'Überfällig',
     returned: 'Zurückgegeben',
   },
   count: {

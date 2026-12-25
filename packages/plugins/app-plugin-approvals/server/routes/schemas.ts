@@ -746,7 +746,7 @@ export const TaskGroupSchema: z.ZodType<
     }),
     alert: z.number().int().optional().meta({
       description:
-        'Those of `count` that need me first: overdue tasks under `pending`, returned documents and drafts a plugin sent me under `mine`.',
+        'Those of `count` that need me first: returned documents and drafts a plugin sent me under `mine`.',
     }),
     drafts: z.number().int().optional().meta({
       description:
@@ -992,7 +992,6 @@ interface CenterSchemas {
     pageToken?: string | undefined;
     box: string;
     read?: boolean | undefined;
-    overdue?: boolean | undefined;
     result?: TaskResult | undefined;
     status?: string | undefined;
     page?: number | undefined;
@@ -1037,9 +1036,6 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
     read: booleanQuery
       .optional()
       .meta({ description: '`box=cc` only: `false` lists the unread copies.' }),
-    overdue: booleanQuery.optional().meta({
-      description: '`box=pending` only: `true` lists the overdue tasks.',
-    }),
     result: z.enum(TASK_RESULTS).optional().meta({
       description:
         '`box=done` only: the tasks I approved or completed, rejected or returned.',
@@ -1257,10 +1253,6 @@ export function centerSchemas(app: AppPluginApplication): CenterSchemas {
       ),
       task: TaskViewSchema,
       copy: CopySchema.optional(),
-      overdue: z.boolean().optional().meta({
-        description:
-          'Pending longer than the application allows (`approvals.overdueAfterHours`).',
-      }),
       batch: z
         .object({
           revision: openedRevision,

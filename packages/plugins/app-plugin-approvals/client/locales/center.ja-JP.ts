@@ -49,7 +49,6 @@ const centerJaJP: LocaleResource<typeof center> = {
     finished: '終了',
     draft: '下書き',
     all: 'すべて',
-    overdue: '期限超過',
     returned: '差し戻し',
   },
   count: {

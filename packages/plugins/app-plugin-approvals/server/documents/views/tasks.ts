@@ -1,10 +1,5 @@
 import { chunked } from '../../batches.js';
-import type {
-  DatabaseConnection,
-  ExpressionBuilder,
-  SelectQuery,
-} from '@nocobase/db';
-import { DEFAULT_OVERDUE_AFTER_HOURS } from '../../settings/config.js';
+import type { DatabaseConnection, SelectQuery } from '@nocobase/db';
 import { COLLECTIONS } from '../../../shared/names.js';
 import type { FlowModel } from '../../compiler/index.js';
 import { modelText } from '../../engine/engine.js';
@@ -135,29 +130,6 @@ const RESULT_STATUSES: Readonly<Record<TaskResult, readonly string[]>> = {
   returned: ['returned'],
 };
 
-/** A pending task is overdue once its assignee could work on it for `overdueAfterHours`. */
-function overdueSince(ctx: ViewContext): Date {
-  const hours = ctx.options.overdueAfterHours ?? DEFAULT_OVERDUE_AFTER_HOURS;
-  return new Date(Date.now() - hours * 3_600_000);
-}
-
-/** `createdAt` narrows the scan through the assignee index; a task that waited its turn counts from its turn. */
-const overdueTasks = (cutoff: Date) => (eb: ExpressionBuilder) =>
-  eb.and([
-    eb('t.createdAt', '<', cutoff),
-    eb.or([
-      eb('t.workStartedAt', 'is', null),
-      eb('t.workStartedAt', '<', cutoff),
-    ]),
-  ]);
-
-function isOverdue(task: TaskRow, cutoff: Date): boolean {
-  return (
-    task.status === 'pending' &&
-    new Date(task.workStartedAt ?? task.createdAt) < cutoff
-  );
-}
-
 /**
  * The tasks whose document has `q` in its title or as its number. A title some readers may not see is not searched;
  * the number of such a document still finds it.
@@ -200,7 +172,6 @@ async function boxTasks(
   switch (query.box) {
     case 'pending':
       qb = qb.where('t.status', '=', 'pending');
-      if (query.overdue) qb = qb.where(overdueTasks(overdueSince(ctx)));
       break;
     case 'done':
       qb = qb
@@ -302,7 +273,6 @@ async function taskItems(
   const models = new Map<string, FlowModel>();
   const versionNos = new Map<string, number>();
   const items: ApprovalTaskListItem[] = [];
-  const cutoff = overdueSince(ctx);
   for (const task of tasks) {
     const run = runById.get(String(task.runId));
     if (!run) continue;
@@ -321,7 +291,6 @@ async function taskItems(
       ...(transferredTo ? { transferredTo } : {}),
       ...(copy ? { copy } : {}),
       ...(batch ? { batch } : {}),
-      ...(isOverdue(task, cutoff) ? { overdue: true } : {}),
       task: taskView(ctx, model, task, refs, locale),
       document: summaryOf(
         ctx,
@@ -433,13 +402,6 @@ export async function taskGroups(
     );
 
   const pending = await byKey(mine().where('t.status', '=', 'pending'));
-  const overdue = pending.size
-    ? await byKey(
-        mine()
-          .where('t.status', '=', 'pending')
-          .where(overdueTasks(overdueSince(ctx))),
-      )
-    : new Map<string, number>();
   // Handled tasks and read copies name their approvals only: archived items are never counted.
   const handled = await mine()
     .where('t.status', 'in', ctx.acted())
@@ -483,12 +445,7 @@ export async function taskGroups(
         }>()
     : [];
   const boxes: Record<string, ReadonlyMap<string, GroupCounts>> = {
-    pending: new Map(
-      [...pending].map(([key, count]) => [
-        key,
-        { count, alert: overdue.get(key) ?? 0 },
-      ]),
-    ),
+    pending: new Map([...pending].map(([key, count]) => [key, { count }])),
     done: new Map(handled.map((row) => [row.approvalKey, { count: 0 }])),
     cc: new Map(
       copied.map((row) => [

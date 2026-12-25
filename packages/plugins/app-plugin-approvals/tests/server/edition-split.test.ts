@@ -201,22 +201,6 @@ describe('Community edition (@nocobase/app-plugin-approvals) boundaries', () => 
       ]),
     );
   });
-
-  it('reads how long a task may wait from config.yml or the environment', () => {
-    const resolve = (overdueAfterHours?: unknown, variable?: string) =>
-      resolveApprovalsConfig({
-        input: { overdueAfterHours },
-        env: { APPROVALS_OVERDUE_AFTER_HOURS: variable },
-        rootDir: '/app',
-        databaseDir: '/app/database',
-      });
-    expect(resolve().config.overdueAfterHours).toBe(72);
-    expect(resolve(24).config.overdueAfterHours).toBe(24);
-    expect(resolve(24, '8').config.overdueAfterHours).toBe(8);
-    expect(resolve(0).problems).toMatchObject([
-      { code: 'INVALID_VALUE', field: 'approvals.overdueAfterHours' },
-    ]);
-  });
 });
 
 it('selects the configured environment file or the default', () => {

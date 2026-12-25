@@ -52,7 +52,6 @@ const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
           ...(query.approvalKey ? { approvalKey: query.approvalKey } : {}),
           ...(query.q ? { q: query.q } : {}),
           ...(query.read !== undefined ? { read: query.read } : {}),
-          ...(query.overdue ? { overdue: true } : {}),
           ...(query.result ? { result: query.result } : {}),
           ...(query.status ? { status: query.status } : {}),
           ...(query.page ? { page: query.page } : {}),

@@ -2,7 +2,8 @@
  * The approval center's own sidebar content (`sidebar.contentLoader` on `/approvals`): the sources, each with the
  * approvals it holds folded under it. The whole row of a source is one target: from elsewhere it opens the source and
  * unfolds it, on the source's full list it folds and unfolds, and from one of its approvals it goes back to the full
- * list. In the icon mode a source opens its approvals beside it instead.
+ * list. In the icon mode a source opens its approvals beside it instead. In the phone's drawer the row of a source
+ * that holds approvals only folds and unfolds, so that the drawer stays open, and "All" leads to the full list.
  */
 import type { AppClientRouteSidebarContentProps } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -12,6 +13,7 @@ import {
   CircleCheckBig,
   FileCheck,
   Inbox,
+  List,
   Mail,
   Send,
   type LucideIcon,
@@ -31,6 +33,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { useApprovalSlots } from '#extensions/slots';
+import { useIsMobile } from '#hooks/use-mobile';
 import { useTaskCounts } from '#hooks/use-task-counts';
 import { approvalIcon } from '#lib/approval-icons';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
@@ -76,7 +79,9 @@ export default function ApprovalCenterSidebar({
   const counts = useTaskCounts();
   const groups = useTaskGroups();
   useRefreshOnCounts(counts);
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // The shell shows the sidebar in a drawer at phone width, and mounts it again each time the drawer opens.
+  const drawer = useIsMobile();
+  const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
 
   const itemLabel = (item: (typeof centerNavItems)[number]): string =>
     item.namespace
@@ -156,57 +161,78 @@ export default function ApprovalCenterSidebar({
       </nav>
     );
 
-  const toggle = (key: string, next?: boolean): void =>
-    setOpen((previous) => {
-      const result = new Set(previous);
-      if (next ?? !previous.has(key)) result.add(key);
-      else result.delete(key);
-      return result;
-    });
+  const unfold = (key: string, next: boolean): void =>
+    setOpen((previous) => ({ ...previous, [key]: next }));
 
   return (
     <nav
       aria-label={t('nav.center')}
       className='flex min-h-full flex-col gap-1 p-2'
     >
-      <div className='flex h-8 items-center px-2 text-xs font-medium text-sidebar-foreground/70'>
-        {t('nav.groupApprovals')}
-      </div>
       <ul className='flex flex-col gap-1'>
         {sources.map((source) => {
           const selected = source.key === current;
-          // An address that names an approval shows it, folded or not.
-          const expanded =
-            open.has(source.key) || (selected && approvalKey !== '');
+          const unfolds = drawer && source.groups.length > 0;
+          // An address that names an approval shows it, folded or not. The drawer opens with the current list unfolded.
+          const expanded = drawer
+            ? (open[source.key] ?? selected)
+            : Boolean(open[source.key]) || (selected && approvalKey !== '');
+          const choose = (): void => {
+            unfold(source.key, true);
+            closeMobile();
+          };
           return (
             <li key={source.key}>
               <SourceRow
                 source={source}
                 selected={selected}
                 expanded={expanded}
+                {...(unfolds
+                  ? { onToggle: () => unfold(source.key, !expanded) }
+                  : {})}
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                   if (selected && onList && !approvalKey) {
                     event.preventDefault();
-                    toggle(source.key);
+                    unfold(source.key, !expanded);
                     return;
                   }
-                  toggle(source.key, true);
-                  closeMobile();
+                  choose();
                 }}
               />
               {expanded && source.groups.length ? (
                 <ul className='ml-4 flex flex-col gap-0.5 border-l border-sidebar-border py-1 pl-2'>
+                  {unfolds ? (
+                    <li>
+                      <Link
+                        to={source.path}
+                        aria-current={
+                          selected && onList && !approvalKey
+                            ? 'page'
+                            : undefined
+                        }
+                        className={cn(
+                          ROW,
+                          'h-8',
+                          selected && !approvalKey && SELECTED,
+                        )}
+                        onClick={choose}
+                      >
+                        <List aria-hidden />
+                        <span className='min-w-0 flex-1 truncate'>
+                          {t('center.statusTabs.all')}
+                        </span>
+                        <BoxCount {...source.totals} />
+                      </Link>
+                    </li>
+                  ) : null}
                   {source.groups.map((group) => (
                     <li key={group.approvalKey}>
                       <FlowRow
                         source={source}
                         group={group}
                         selected={selected && approvalKey === group.approvalKey}
-                        onClick={() => {
-                          toggle(source.key, true);
-                          closeMobile();
-                        }}
+                        onClick={choose}
                       />
                     </li>
                   ))}
@@ -246,24 +272,20 @@ function SourceRow({
   source,
   selected,
   expanded,
+  onToggle,
   onClick,
 }: {
   source: Source;
   selected: boolean;
   expanded: boolean;
+  /** In the drawer: the row only folds and unfolds its approvals. */
+  onToggle?: () => void;
   onClick: (event: MouseEvent) => void;
 }): ReactElement {
   const Icon = source.icon;
   const foldable = source.groups.length > 0;
-  return (
-    <Link
-      to={source.path}
-      aria-current={selected ? 'page' : undefined}
-      {...(foldable ? { 'aria-expanded': expanded } : {})}
-      className={cn(ROW, selected && SELECTED)}
-      data-box={source.key}
-      onClick={onClick}
-    >
+  const content = (
+    <>
       <Icon aria-hidden />
       <span className='min-w-0 flex-1 truncate'>{source.label}</span>
       <BoxCount {...source.totals} />
@@ -275,6 +297,31 @@ function SourceRow({
           !foldable && 'invisible',
         )}
       />
+    </>
+  );
+  if (onToggle)
+    return (
+      <button
+        type='button'
+        aria-expanded={expanded}
+        // Unfolded, the list or approval below it is marked instead.
+        className={cn(ROW, selected && !expanded && SELECTED)}
+        data-box={source.key}
+        onClick={onToggle}
+      >
+        {content}
+      </button>
+    );
+  return (
+    <Link
+      to={source.path}
+      aria-current={selected ? 'page' : undefined}
+      {...(foldable ? { 'aria-expanded': expanded } : {})}
+      className={cn(ROW, selected && SELECTED)}
+      data-box={source.key}
+      onClick={onClick}
+    >
+      {content}
     </Link>
   );
 }

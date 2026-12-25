@@ -49,7 +49,6 @@ const centerFrFR: LocaleResource<typeof center> = {
     finished: 'Terminées',
     draft: 'Brouillons',
     all: 'Toutes',
-    overdue: 'En retard',
     returned: 'Renvoyées',
   },
   count: {

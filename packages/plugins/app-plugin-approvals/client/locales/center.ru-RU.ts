@@ -49,7 +49,6 @@ const centerRuRU: LocaleResource<typeof center> = {
     finished: 'Завершённые',
     draft: 'Черновики',
     all: 'Все',
-    overdue: 'Просрочено',
     returned: 'Возвращено',
   },
   count: {

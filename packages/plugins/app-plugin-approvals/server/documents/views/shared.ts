@@ -201,8 +201,6 @@ export interface ApprovalViewsOptions {
     ids: readonly string[],
   ) => Promise<ReadonlyMap<string, readonly string[]>>;
   readonly extensions?: import('../../spi.js').ApprovalExtensionRegistry;
-  /** How long a task may wait for its assignee before the center marks it overdue. */
-  readonly overdueAfterHours?: number;
 }
 
 /** A person found by a people lookup. */

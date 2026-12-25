@@ -230,8 +230,6 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         definitions: container.resolve(approvalDefinitionsServiceToken),
         rolesOf: (ids) => this.rolesOf(ids),
         extensions,
-        overdueAfterHours:
-          container.resolve(approvalsConfigToken).overdueAfterHours,
         ...(extensions?.uiCode?.service
           ? { uiCode: extensions.uiCode.service() }
           : {}),

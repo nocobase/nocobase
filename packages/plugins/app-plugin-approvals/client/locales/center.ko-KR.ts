@@ -49,7 +49,6 @@ const centerKoKR: LocaleResource<typeof center> = {
     finished: '종료',
     draft: '임시 저장',
     all: '전체',
-    overdue: '기한 초과',
     returned: '반려됨',
   },
   count: {

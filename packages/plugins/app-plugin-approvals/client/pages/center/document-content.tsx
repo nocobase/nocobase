@@ -22,8 +22,8 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleSlash,
-  Copy,
   CornerUpLeft,
+  Link2,
   Mail,
   Undo2,
   MoreHorizontal,
@@ -996,11 +996,18 @@ function DocumentView({
   const returned =
     document.status === 'returned' ? returnedBy(document) : undefined;
 
-  const unassigned = (document.run?.nodes ?? []).some((node) =>
-    node.tasks.some((item) => item.status === 'unassigned'),
-  );
   const nodes = document.run?.nodes ?? [];
   const currentNode = nodes.find((node) => node.status === 'active');
+  const unassigned = nodes.some((node) =>
+    node.tasks.some((item) => item.status === 'unassigned'),
+  );
+  // The viewer's own task, or for everyone else the one that has been open longest at the current step.
+  const waitingSince = task
+    ? (task.workStartedAt ?? task.createdAt)
+    : currentNode?.tasks
+        .filter((item) => ['pending', 'unassigned'].includes(item.status))
+        .map((item) => item.workStartedAt ?? item.createdAt)
+        .sort()[0];
   const activeIndex = currentNode ? nodes.indexOf(currentNode) : -1;
   const nextNode =
     activeIndex >= 0
@@ -1249,11 +1256,6 @@ function DocumentView({
             <ApprovalMark name={document.name} icon={document.icon} size='sm' />
             <span className='truncate'>{document.name}</span>
             <span className='font-mono text-xs'>#{document.id}</span>
-            <StatusBadge
-              status={documentStatusKey(document)}
-              nodeName={currentNode?.name ?? null}
-              unassigned={unassigned}
-            />
           </div>
           <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
             {copy ? (
@@ -1301,7 +1303,7 @@ function DocumentView({
                 });
               }}
             >
-              <Copy aria-hidden />
+              <Link2 aria-hidden />
             </Button>
             {(!mobile && tuckedButtons.length) ||
             (document.run &&
@@ -1350,7 +1352,12 @@ function DocumentView({
             ) : null}
           </div>
         </div>
-        <h1 className='text-lg font-semibold break-words'>{document.title}</h1>
+        <div className='flex items-start gap-2'>
+          <h1 className='min-w-0 text-lg font-semibold break-words'>
+            {document.title}
+          </h1>
+          <StatusBadge status={documentStatusKey(document)} className='mt-1' />
+        </div>
         <p className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
           {document.initiator ? (
             <span className='flex items-center gap-1.5 text-foreground'>
@@ -1365,10 +1372,23 @@ function DocumentView({
               })}
             </span>
           ) : null}
-          {task ? (
+          {currentNode ? (
+            <span>
+              {t('center.list.field', {
+                label: t('center.info.current'),
+                value: currentNode.name,
+              })}
+              {unassigned ? (
+                <span className='text-(--status-warning)'>
+                  {t('center.flow.separator') + t('center.status.unassigned')}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {waitingSince ? (
             <span className='text-(--status-warning)'>
               {t('center.wait.label', {
-                duration: formatWaited(t, task.workStartedAt ?? task.createdAt),
+                duration: formatWaited(t, waitingSince),
               })}
             </span>
           ) : null}

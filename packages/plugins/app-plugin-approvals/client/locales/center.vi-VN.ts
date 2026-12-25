@@ -48,7 +48,6 @@ const centerViVN: LocaleResource<typeof center> = {
     finished: 'Đã kết thúc',
     draft: 'Bản nháp',
     all: 'Tất cả',
-    overdue: 'Quá hạn',
     returned: 'Bị trả lại',
   },
   count: {

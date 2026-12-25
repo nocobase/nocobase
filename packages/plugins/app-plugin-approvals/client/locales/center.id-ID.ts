@@ -48,7 +48,6 @@ const centerIdID: LocaleResource<typeof center> = {
     finished: 'Selesai',
     draft: 'Draf',
     all: 'Semua',
-    overdue: 'Terlambat',
     returned: 'Dikembalikan',
   },
   count: {

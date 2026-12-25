@@ -108,7 +108,6 @@ export interface ApprovalApi {
     approvalKey?: string;
     q?: string;
     read?: boolean;
-    overdue?: boolean;
     result?: TaskResult;
     status?: string;
     page?: number;

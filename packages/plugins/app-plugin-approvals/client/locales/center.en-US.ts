@@ -45,7 +45,6 @@ const messages = {
     finished: 'Finished',
     draft: 'Drafts',
     all: 'All',
-    overdue: 'Overdue',
     returned: 'Returned',
   },
   count: {

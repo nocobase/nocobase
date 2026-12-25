@@ -49,7 +49,6 @@ const centerPtBR: LocaleResource<typeof center> = {
     finished: 'Finalizadas',
     draft: 'Rascunhos',
     all: 'Todas',
-    overdue: 'Atrasadas',
     returned: 'Devolvidas',
   },
   count: {

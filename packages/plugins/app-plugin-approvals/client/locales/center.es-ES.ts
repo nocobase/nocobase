@@ -50,7 +50,6 @@ const centerEsES: LocaleResource<typeof center> = {
     finished: 'Concluidas',
     draft: 'Borradores',
     all: 'Todas',
-    overdue: 'Vencidas',
     returned: 'Devueltas',
   },
   count: {

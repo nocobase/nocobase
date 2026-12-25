@@ -46,7 +46,6 @@ const centerZhCN: typeof center = {
     finished: '已结束',
     draft: '草稿',
     all: '全部',
-    overdue: '已逾期',
     returned: '已退回',
   },
   count: {
