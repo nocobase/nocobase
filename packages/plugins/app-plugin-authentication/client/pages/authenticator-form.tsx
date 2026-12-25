@@ -336,7 +336,15 @@ export function AuthenticatorForm({
     }
   };
 
-  const change = (next: AuthenticatorValues): void => setValues(next);
+  const change = (next: AuthenticatorValues): void => {
+    setValues(next);
+    // A name that was emptied is suggested again for the provider chosen now; a typed one stays.
+    if (
+      typedName?.trim() === '' &&
+      valueAt(next, 'provider') !== valueAt(values, 'provider')
+    )
+      setTypedName(undefined);
+  };
   const settingField = (field: AuthenticatorFieldView): ReactElement => (
     <SettingField
       key={field.path}

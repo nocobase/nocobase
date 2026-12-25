@@ -664,10 +664,10 @@ describe('managing authenticators', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
-      'Email & passwordemail-passwordOn',
-      'Command line sign-indeviceOn',
-      'ContosocorpSingle sign-onOn',
-      'oldoldSingle sign-onOff',
+      'Email & passwordOn',
+      'Command line sign-inOn',
+      'ContosoOn',
+      'oldOff',
     ]);
     expect(await pane('Email & password')).toBeVisible();
     expect(screen.queryByText(/passkey|two-factor/iu)).toBeNull();
@@ -832,6 +832,38 @@ describe('managing authenticators', () => {
     );
   });
 
+  it('calls a social sign-in by the name it was given, not by its provider', async () => {
+    types.push({
+      ...social,
+      fields: [
+        {
+          ...field,
+          path: 'provider',
+          type: 'select',
+          label: 'Provider',
+          options: [{ value: 'gitlab', label: 'GitLab' }],
+        },
+      ],
+    });
+    await open({
+      items: [
+        ...deviceItems,
+        { ...entra, name: 'staff', values: { provider: 'gitlab' } },
+        { ...corp, values: { ...corp.values, label: 'Contoso' } },
+      ],
+      at: 'item=authenticator:staff',
+    });
+    expect(sidebar().getByRole('link', { name: /^staff/u })).toBeVisible();
+    // The name stands once above the settings when it is the title, and beside a title that differs.
+    expect(within(await pane('staff')).getAllByText('staff')).toHaveLength(1);
+    choose(/^Contoso/u);
+    expect(within(await pane('Contoso')).getByText('corp')).toBeVisible();
+    choose(/^Command line/u);
+    expect(
+      within(await pane('Command line sign-in')).getByText('device'),
+    ).toBeVisible();
+  });
+
   it('leaves alone a tenant another provider never used until something is saved, and one the deployment sets', async () => {
     types.push(social);
     const { writes } = await open({
@@ -855,9 +887,10 @@ describe('managing authenticators', () => {
     );
   });
 
-  it('adds a social sign-in without the tenant typed for Microsoft before', async () => {
+  /** The form that adds a social sign-in. */
+  const addSocial = async () => {
     types.push(social);
-    const { writes } = await open({ at: 'item=new' });
+    const opened = await open({ at: 'item=new' });
     fireEvent.click(await screen.findByRole('combobox', { name: 'Type' }));
     const option = await screen.findByRole('option', {
       name: 'Social sign-in',
@@ -867,6 +900,28 @@ describe('managing authenticators', () => {
     fireEvent.click(option);
     const form = await pane('Add an authenticator');
     const provider = await within(form).findByLabelText(/^Provider/u);
+    return { ...opened, form, provider };
+  };
+
+  it('names a new social sign-in after its provider until a name is typed', async () => {
+    const { form, provider } = await addSocial();
+    const name = within(form).getByLabelText(/^Name/u);
+    fill(provider, 'github');
+    expect(name).toHaveValue('github');
+    fill(provider, 'gitlab');
+    expect(name).toHaveValue('gitlab');
+    // An emptied name is not a chosen one.
+    fill(name, '');
+    expect(name).toHaveValue('');
+    fill(provider, 'discord');
+    expect(name).toHaveValue('discord');
+    fill(name, 'staff');
+    fill(provider, 'github');
+    expect(name).toHaveValue('staff');
+  });
+
+  it('adds a social sign-in without the tenant typed for Microsoft before', async () => {
+    const { writes, form, provider } = await addSocial();
     expect(within(form).queryByLabelText('Tenant ID')).toBeNull();
     fill(provider, 'microsoft');
     fill(within(form).getByLabelText('Tenant ID'), 'contoso');

@@ -171,23 +171,20 @@ export function AuthenticatorsTab({
       authenticator,
       meta?.authenticatorTypes.find(({ type }) => type === authenticator.type),
     );
-  /** What tells items of one title apart: the authenticator's name, or what configures it. */
-  const identifierOf = (item: AuthenticatorItem): string =>
-    item.kind === 'password'
-      ? 'email-password'
-      : item.kind === 'provider'
-        ? item.provider.id
-        : item.kind === 'commandLine'
-          ? (item.authenticator?.name ?? 'device')
-          : item.kind === 'method'
-            ? (item.authenticator?.name ?? item.method.id)
-            : item.authenticator.name;
-  /** The type in the list, where the title is not the type already. */
-  const typeOf = (item: AuthenticatorItem): string | undefined =>
-    item.kind === 'authenticator' &&
-    titleOf(item) !== item.authenticator.typeLabel
-      ? item.authenticator.typeLabel
-      : undefined;
+  /** The name of an authenticator, or what configures it, beside a title that does not say it already. */
+  const identifierOf = (item: AuthenticatorItem): string | undefined => {
+    const identifier =
+      item.kind === 'password'
+        ? 'email-password'
+        : item.kind === 'provider'
+          ? item.provider.id
+          : item.kind === 'commandLine'
+            ? (item.authenticator?.name ?? 'device')
+            : item.kind === 'method'
+              ? (item.authenticator?.name ?? item.method.id)
+              : item.authenticator.name;
+    return identifier === titleOf(item) ? undefined : identifier;
+  };
 
   const reload = (): void => {
     list.refetch();
@@ -590,7 +587,6 @@ export function AuthenticatorsTab({
           <nav className='hidden flex-col gap-0.5 overflow-y-auto lg:flex lg:max-h-[calc(100svh-14rem)]'>
             {items.map((item) => {
               const current = selectedKey === item.key;
-              const type = typeOf(item);
               return (
                 <div
                   key={item.key}
@@ -616,26 +612,11 @@ export function AuthenticatorsTab({
                       title={t(`settings.status.${STATUS_TEXTS[item.status]}`)}
                     />
                     <ItemIcon item={item} className='size-4 shrink-0' />
-                    <span className='grid min-w-0 flex-1 gap-0.5'>
-                      <span className='block truncate' title={titleOf(item)}>
-                        {titleOf(item)}
-                      </span>
-                      <span className='flex min-w-0 items-center gap-2 text-xs font-normal text-muted-foreground'>
-                        <span
-                          className={cn(
-                            'truncate font-mono',
-                            type ? 'max-w-2/3 shrink-0' : 'min-w-0',
-                          )}
-                          title={identifierOf(item)}
-                        >
-                          {identifierOf(item)}
-                        </span>
-                        {type ? (
-                          <span className='min-w-0 truncate' title={type}>
-                            {type}
-                          </span>
-                        ) : null}
-                      </span>
+                    <span
+                      className='min-w-0 flex-1 truncate'
+                      title={titleOf(item)}
+                    >
+                      {titleOf(item)}
                     </span>
                     <span className='sr-only'>
                       {t(`settings.status.${STATUS_TEXTS[item.status]}`)}

@@ -187,7 +187,7 @@ export function providerOf({
     : name;
 }
 
-/** What people know an authenticator by: its type when there is one of it, else its own label, provider or name. */
+/** What people know an authenticator by: its type when there is one of it, else its own label or the name given to it. */
 export function authenticatorTitle(
   authenticator: Pick<AuthenticatorView, 'name' | 'typeLabel' | 'values'>,
   type: AuthenticatorTypeView | undefined,
@@ -196,9 +196,5 @@ export function authenticatorTitle(
   if (type && !type.multiple) return typeLabel;
   if (typeof values.label === 'string' && values.label.trim())
     return values.label.trim();
-  return (
-    type?.fields
-      .find(({ path }) => path === 'provider')
-      ?.options?.find(({ value }) => value === values.provider)?.label ?? name
-  );
+  return name;
 }
