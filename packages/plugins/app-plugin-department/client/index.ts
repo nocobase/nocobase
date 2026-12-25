@@ -37,9 +37,10 @@ export type {
   DepartmentEditorResult,
   DepartmentEditorSession,
   DepartmentEditorTarget,
+  DepartmentHighlight,
   DepartmentWorkspace,
 } from './lib/workspace.js';
-export type { DepartmentApi } from './lib/api.js';
+export { createDepartmentApi, type DepartmentApi } from './lib/api.js';
 export {
   OverlayScopeProvider,
   type OverlayScopeProviderProps,

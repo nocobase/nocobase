@@ -41,6 +41,7 @@ import { Switch } from '../../components/ui/switch.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useRowHighlight } from '../../hooks/use-row-highlight.js';
 import {
   readTableUrlState,
   useTableUrlState,
@@ -131,13 +132,14 @@ export function MembersView(): ReactElement {
   // The page's own route path: drawers return here, also under a business menu path such as /hr/departments.
   const listPath = useResolvedPath('.').pathname;
   const mobile = useIsMobile();
-  const { createButton } = useDepartmentWorkspace();
+  const { createButton, revision, highlight } = useDepartmentWorkspace();
   const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
   const [query, setQuery] = useState('');
   const [sheet, setSheet] = useState(false);
   const tree = useLoad(() => api.tree(), 'tree', {
     enabled: access.read,
+    revision,
   });
   // The last tree that arrived, kept while a reload is on its way, so the page decides between the empty box and the
   // list from known data instead of showing the list's toolbar before the first answer.
@@ -186,7 +188,11 @@ export function MembersView(): ReactElement {
               },
       ),
     membersKey,
-    { enabled: access.read },
+    { enabled: access.read, revision },
+  );
+  const listRef = useRowHighlight(
+    highlight?.kind === 'person' ? highlight : undefined,
+    members.data,
   );
   const table = useTableUrlState({
     ...TABLE_URL,
@@ -454,6 +460,7 @@ export function MembersView(): ReactElement {
       onSelect={select}
       canManage={access.manage}
       onAction={() => setSheet(false)}
+      highlight={highlight?.kind === 'department' ? highlight : undefined}
     />
   );
 
@@ -529,7 +536,11 @@ export function MembersView(): ReactElement {
             />
           </div>
         ) : (
-          <section aria-label={t('members.listLabel')} className='space-y-3'>
+          <section
+            ref={listRef}
+            aria-label={t('members.listLabel')}
+            className='space-y-3'
+          >
             <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
             {body}
           </section>
@@ -574,59 +585,63 @@ export function MembersView(): ReactElement {
     );
   } else {
     layout = (
-      <div className='grid items-start gap-4 lg:grid-cols-[22.5rem_minmax(0,1fr)]'>
-        <section
-          aria-label={t('tree.title')}
-          className='flex max-h-[calc(100dvh-12rem)] min-h-96 flex-col overflow-hidden rounded-xl border bg-card lg:sticky lg:top-4'
-        >
-          <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
-            <h2 className='font-semibold'>{t('tree.title')}</h2>
-            {access.manage ? (
-              <Button
-                variant={createButtonVariant(createButton, 'outline')}
-                size='sm'
-                onClick={addDepartment}
-              >
-                <PlusIcon />
-                {t('department.add')}
-              </Button>
-            ) : null}
-          </div>
-          <div className='p-3 pb-2'>
-            <DirectorySearchBox value={query} onChange={setQuery} />
-          </div>
-          <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
-            {query.trim() ? (
-              <DirectorySearchResults
-                query={query}
-                onSelect={select}
-                onClear={() => setQuery('')}
-              />
-            ) : (
-              treeBody
-            )}
-          </div>
-        </section>
-        {/* Laid out like the Users list: the toolbar above the table, its pagination below. */}
-        <section
-          aria-label={t('members.listLabel')}
-          className='flex min-w-0 flex-col gap-4'
-        >
-          {/* One toolbar row: the current scope, its filter, and the actions on the far side. */}
-          <div className='flex flex-wrap items-center justify-between gap-3'>
-            <div className='flex min-w-0 flex-wrap items-center gap-3'>
-              {scope}
-              {selection.kind === 'department' ? (
-                <span aria-hidden className='h-4 w-px bg-border' />
+      // The tree takes less of a page that shares the window with a panel of the host's.
+      <div className='@container'>
+        <div className='grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] @min-[56rem]:grid-cols-[22.5rem_minmax(0,1fr)]'>
+          <section
+            aria-label={t('tree.title')}
+            className='flex max-h-[calc(100dvh-12rem)] min-h-96 flex-col overflow-hidden rounded-xl border bg-card lg:sticky lg:top-4'
+          >
+            <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
+              <h2 className='font-semibold'>{t('tree.title')}</h2>
+              {access.manage ? (
+                <Button
+                  variant={createButtonVariant(createButton, 'outline')}
+                  size='sm'
+                  onClick={addDepartment}
+                >
+                  <PlusIcon />
+                  {t('department.add')}
+                </Button>
               ) : null}
-              {filter}
             </div>
-            <div className='flex flex-wrap items-center gap-2'>
-              {toolbarActions}
+            <div className='p-3 pb-2'>
+              <DirectorySearchBox value={query} onChange={setQuery} />
             </div>
-          </div>
-          {body}
-        </section>
+            <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
+              {query.trim() ? (
+                <DirectorySearchResults
+                  query={query}
+                  onSelect={select}
+                  onClear={() => setQuery('')}
+                />
+              ) : (
+                treeBody
+              )}
+            </div>
+          </section>
+          {/* Laid out like the Users list: the toolbar above the table, its pagination below. */}
+          <section
+            ref={listRef}
+            aria-label={t('members.listLabel')}
+            className='flex min-w-0 flex-col gap-4'
+          >
+            {/* One toolbar row: the current scope, its filter, and the actions on the far side. */}
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex min-w-0 flex-wrap items-center gap-3'>
+                {scope}
+                {selection.kind === 'department' ? (
+                  <span aria-hidden className='h-4 w-px bg-border' />
+                ) : null}
+                {filter}
+              </div>
+              <div className='flex flex-wrap items-center gap-2'>
+                {toolbarActions}
+              </div>
+            </div>
+            {body}
+          </section>
+        </div>
       </div>
     );
   }

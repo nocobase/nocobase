@@ -36,6 +36,7 @@ const koKR: DepartmentClientResource = {
     sort: '정렬',
     sortAscending: '오름차순',
     sortBy: '정렬 기준',
+    sortDefault: '기본 순서',
     sortDescending: '내림차순',
   },
   listFeedback: {

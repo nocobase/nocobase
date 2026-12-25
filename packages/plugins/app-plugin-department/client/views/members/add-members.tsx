@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { Label } from '../../components/ui/label.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useDepartmentApi } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { useDepartmentMemberIds } from '../../lib/membership.js';
@@ -39,6 +40,7 @@ export function AddMembers(): ReactElement {
   const api = useDepartmentApi();
   const toaster = useToaster();
   const context = useMembersContext();
+  const { editors } = useDepartmentWorkspace();
   const back = useBackToList();
   const mobile = useIsMobile();
   const [departmentId, setDepartmentId] = useState<string | null>(
@@ -100,7 +102,9 @@ export function AddMembers(): ReactElement {
       );
       toaster.show({
         type: 'success',
-        title: t('toast.membersAdded', { count: result.added }),
+        title:
+          editors?.addedMessage?.('members') ??
+          t('toast.membersAdded', { count: result.added }),
       });
       context.reload();
       back();

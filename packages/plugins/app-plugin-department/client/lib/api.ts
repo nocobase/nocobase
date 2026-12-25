@@ -270,7 +270,13 @@ function query(
   );
 }
 
-export function createDepartmentApi(api: ApiClient): DepartmentApi {
+/**
+ * The management calls of the pages over `api`. A workspace whose source answers the same requests under another path
+ * passes a client that rewrites the path, and replaces the calls that work differently there.
+ */
+export function createDepartmentApi(
+  api: Pick<ApiClient, 'request'>,
+): DepartmentApi {
   const data = async <T>(
     request: Parameters<ApiClient['request']>[0],
   ): Promise<T> => (await api.request<{ data: T }>(request)).data;
@@ -384,12 +390,16 @@ export interface Loaded<T> {
 
 /**
  * Loads `load()` whenever `key` changes or `reload()` runs. An answer for an older key or an earlier reload is dropped,
- * so a fast click sequence never shows a stale list; while a reload runs the previous answer stays on screen.
+ * so a fast click sequence never shows a stale list; while a reload runs the previous answer stays on screen. Another
+ * `revision` reloads the same way.
  */
 export function useLoad<T>(
   load: () => Promise<T>,
   key: string,
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    revision,
+  }: { enabled?: boolean; revision?: string | number } = {},
 ): Loaded<T> {
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
@@ -399,7 +409,7 @@ export function useLoad<T>(
     readonly error?: unknown;
   }>({ token: '', key: '' });
   const fetchLatest = useEffectEvent(() => load());
-  const token = `${key}#${tick}`;
+  const token = `${key}#${tick}#${revision ?? ''}`;
   useEffect(() => {
     if (!enabled) return;
     let active = true;

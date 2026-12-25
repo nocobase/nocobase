@@ -11,7 +11,13 @@ import {
   ServiceProvider,
   type ServiceContainer,
 } from '@nocobase/service-provider';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +31,7 @@ import {
   type DepartmentEditorResult,
   type DepartmentEditorSession,
   type DepartmentEditorTarget,
+  type DepartmentHighlight,
   type DepartmentWorkspace,
 } from '../../client/index.js';
 import { createDepartmentApi } from '../../client/lib/api.js';
@@ -227,6 +234,118 @@ describe('workspace', () => {
     await waitFor(() =>
       expect(jobTitles.mock.lastCall?.[0].orderBy).toBe('activeCount desc'),
     );
+  });
+
+  it('reads the lists again in place for a new revision and leaves an open form alone', async () => {
+    const { directory, workspace } = archive();
+    let read!: (value: number) => void;
+    function Host({ pages }: { readonly pages: ReactElement }) {
+      const [revision, setRevision] = useState(1);
+      read = setRevision;
+      return (
+        <DepartmentWorkspaceProvider value={{ ...workspace, revision }}>
+          {pages}
+        </DepartmentWorkspaceProvider>
+      );
+    }
+    const wrap = (pages: ReactElement) => <Host pages={pages} />;
+    const { rendered } = await renderDepartmentPage(OFFICE, { wrap });
+    await userEvent.type(
+      await screen.findByDisplayValue('People Archive'),
+      ' 2',
+    );
+    directory.updateDepartment('d-exec', { name: 'Moved Archive' });
+    act(() => read(2));
+    expect(
+      await screen.findByRole('treeitem', {
+        name: 'Moved Archive',
+        hidden: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue('People Archive 2')).toBeTruthy();
+    rendered.unmount();
+
+    // A job title leaving the page behind its dialog neither closes the dialog nor changes what it compares against.
+    const page = directory.jobTitlesList({ page: 1, pageSize: 10 });
+    const [title, ...others] = page.data;
+    await renderDepartmentPage(`${JOB_TITLES}/${title!.id}`, { wrap });
+    const input = await screen.findByDisplayValue(title!.name);
+    await userEvent.type(input, ' 2');
+    vi.spyOn(directory, 'jobTitlesList').mockReturnValue({
+      ...page,
+      data: others,
+    });
+    act(() => read(3));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: title!.name, hidden: true }),
+      ).toBe(null),
+    );
+    expect(screen.getByDisplayValue(`${title!.name} 2`)).toBe(input);
+  });
+
+  it('opens the tree down to the department to point out, and points out a row once', async () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    try {
+      const { directory, workspace } = archive();
+      const child = directory
+        .tree()
+        .departments.find((department) => department.parentId)!;
+      const parent = directory.department(child.parentId!);
+      let point!: (value: DepartmentHighlight) => void;
+      function Host({ pages }: { readonly pages: ReactElement }) {
+        const [highlight, setHighlight] = useState<DepartmentHighlight>();
+        point = setHighlight;
+        return (
+          <DepartmentWorkspaceProvider value={{ ...workspace, highlight }}>
+            {pages}
+          </DepartmentWorkspaceProvider>
+        );
+      }
+      await renderDepartmentPage(MEMBERS, {
+        wrap: (pages) => <Host pages={pages} />,
+      });
+      await userEvent.click(
+        await screen.findByRole('button', { name: `Collapse ${parent.name}` }),
+      );
+      const row = () =>
+        document.querySelector(`[data-department-id="${child.id}"]`);
+      expect(row()).toBeNull();
+      act(() => point({ kind: 'department', id: child.id }));
+      expect(row()).toBeTruthy();
+      expect(animate.mock.contexts).toEqual([row()]);
+
+      const [person] = directory.members({ page: 1, pageSize: 1 }).data;
+      act(() => point({ kind: 'person', id: person!.user.id }));
+      expect(animate.mock.contexts[1]).toBe(
+        screen.getByText(person!.user.username).closest('tr'),
+      );
+      expect(animate).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it('words the message after something was added', async () => {
+    const addedMessage = vi.fn(() => 'Filed');
+    const { wrap } = archive({
+      editors: { open: () => undefined, addedMessage },
+    });
+    const { rendered } = await renderDepartmentPage(`${JOB_TITLES}/new`, {
+      wrap,
+    });
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: /Job title$/ }),
+      'Archivist',
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^(Add|Save)/,
+      }),
+    );
+    await waitFor(() => expect(titles(rendered)).toEqual(['Filed']));
+    expect(addedMessage).toHaveBeenCalledExactlyOnceWith('jobTitle');
   });
 
   it('offers a manager nothing to change when read-only, while search still works', async () => {

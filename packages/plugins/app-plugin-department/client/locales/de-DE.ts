@@ -46,6 +46,7 @@ const deDE: DepartmentClientResource = {
     sort: 'Sortieren',
     sortAscending: 'Aufst.',
     sortBy: 'Sortieren nach',
+    sortDefault: 'Standardreihenfolge',
     sortDescending: 'Abst.',
   },
   listFeedback: {

@@ -45,6 +45,7 @@ const zhCN: DepartmentClientResource = {
     sort: '排序',
     sortAscending: '升序',
     sortBy: '排序方式',
+    sortDefault: '默认排序',
     sortDescending: '降序',
   },
   listFeedback: {

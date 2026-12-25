@@ -46,6 +46,7 @@ const viVN: DepartmentClientResource = {
     sort: 'Sắp xếp',
     sortAscending: 'Tăng dần',
     sortBy: 'Sắp xếp theo',
+    sortDefault: 'Thứ tự mặc định',
     sortDescending: 'Giảm dần',
   },
   listFeedback: {

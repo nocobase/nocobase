@@ -9,7 +9,10 @@ import { DepartmentField, PeopleField } from '../../components/fields.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
-import { useEditorSession } from '../../hooks/use-department-workspace.js';
+import {
+  useDepartmentWorkspace,
+  useEditorSession,
+} from '../../hooks/use-department-workspace.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
   useDepartmentApi,
@@ -83,6 +86,7 @@ function DepartmentEditor({
   const toaster = useToaster();
   const back = useBackToList();
   const context = useMembersContext();
+  const { editors } = useDepartmentWorkspace();
   const readOnly = !manage;
   const session = useEditorSession(
     detail && {
@@ -168,7 +172,11 @@ function DepartmentEditor({
           name: name.trim(),
           parentId,
         });
-        toaster.show({ type: 'success', title: t('toast.departmentAdded') });
+        toaster.show({
+          type: 'success',
+          title:
+            editors?.addedMessage?.('department') ?? t('toast.departmentAdded'),
+        });
         context.reload();
         back({
           department: created.id,

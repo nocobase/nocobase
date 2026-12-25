@@ -21,6 +21,17 @@ export {
   type JobTitle,
   type JobTitleOrder,
 } from './lib/api.js';
+/** The parts of the list pages, for a list of another plugin that stands beside them. */
+export {
+  DataTable,
+  DataTableColumnHeader,
+  DataTableSearch,
+} from './components/data-table/index.js';
+export { RecordLink } from './components/record-link.js';
+export { RowActions, type RowAction } from './components/row-actions.js';
+export { useTableUrlState } from './hooks/use-table-url-state.js';
+/** The question before unsaved input is lost, the same in every window of the pages. */
+export { useDiscardGuard } from './components/confirm.js';
 /** The frames of the drawers and dialogs, for windows of another plugin that open beside them. */
 export {
   RouteDialog,
