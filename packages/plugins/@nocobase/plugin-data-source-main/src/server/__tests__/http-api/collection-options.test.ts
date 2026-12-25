@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { snakeCase } from '@nocobase/database';
 import { isPg, type MockServer } from '@nocobase/test';
 import { uid } from '@nocobase/utils';
 import { createApp } from '..';
@@ -83,6 +84,14 @@ describe('collection metadata identifier values', () => {
     }
   });
 
+  it('checks the stored name of a field index independently of its other options', () => {
+    const index = { name: 'SKU @Shop' };
+    const validate = (value: object) => check('fields', 'update', { index: value }, { index });
+    expect(validate(index)).toBeUndefined();
+    expect(validate({ name: 'New @Shop' })).toBe('values.index.name');
+    expect(validate({ ...index, using: invalid })).toBe('values.index.using');
+  });
+
   it('leaves application paths and display options to their owners', () => {
     const values = {
       fieldSort: ['-createdAt'],
@@ -146,18 +155,24 @@ describe('collection metadata identifier values', () => {
 
   it('accepts physical names and leaves SQL, defaults and plugin metadata untouched', () => {
     const values = {
-      tableName: 'R&D Items',
+      tableName: 'R&D Items #1',
       schema: '销售',
       viewName: 'Totals (archive)',
       databaseView: 'public@Totals (archive)',
-      remoteTableName: 'public.R&D Orders',
-      remoteTableInfo: { schema: 'public', tableName: 'R&D Orders' },
-      indexes: [{ name: 'by_id', fields: ['id', { name: 'tenant', order: 'DESC' }] }],
+      remoteTableName: 'public.R&D Orders #1',
+      remoteTableInfo: { schema: 'public', tableName: 'R&D Orders #1' },
+      indexes: [{ name: 'Retail #SKU', fields: ['id', { name: 'tenant', order: 'DESC' }] }],
       fields: [{ name: 'price', field: 'Price %', defaultValue: invalid, uiSchema: { name: invalid } }],
       sql: 'select 1 as total',
       settings: { options: { pluginOptions: { tableName: invalid } } },
     };
     expect(check('collections', 'apply', values)).toBeUndefined();
+    for (const schemaDelimiter of ['', '.', '_', '__']) {
+      expect(check('collections', 'create', { schemaDelimiter })).toBeUndefined();
+    }
+    for (const token of ['a#b', 'a+b']) {
+      expect(check('collections', 'create', { engine: token })).toBe('values.engine');
+    }
     expect(check('collections', 'create', { schema: '', view: false, sortable: false })).toBeUndefined();
     expect(check('collections', 'create', { schema: null, template: 'general' })).toBeUndefined();
     expect(check('orders', 'create', { tableName: invalid })).toBeUndefined();
@@ -194,7 +209,8 @@ describe('collection metadata identifier values', () => {
       expect(created.status).toBe(200);
       const row = await app.db.getRepository('collections').findOne({ filterByTk: name });
       expect(row.get('tableName')).toBe('Order Book');
-      expect(app.db.getCollection(name).tableName()).toBe('Order Book');
+      const collection = app.db.getCollection(name);
+      expect(collection.tableName()).toBe(collection.underscored ? snakeCase('Order Book') : 'Order Book');
       expect(row.get('customLabel')).toBe('x;y');
       expect(row.get('description')).toBe('字;句');
       const api = app.agent().resource('collections');
@@ -225,8 +241,8 @@ describe('collection metadata identifier values', () => {
 
     it.each([false, true])('preserves legacy mappings after reloading (replace options: %s)', async (replace) => {
       const name = 'oldCatalog';
-      const tableName = 'Catalog #1';
-      const field = 'Price #1';
+      const tableName = 'Catalog @1';
+      const field = 'Price @1';
       const repo = app.db.getRepository<CollectionRepository>('collections');
       const row = await repo.create({
         values: { name, tableName, title: 'Original', fields: [{ name: 'label', type: 'string', field }] },
@@ -259,10 +275,43 @@ describe('collection metadata identifier values', () => {
       expect(read.body.data[0].label).toBe('Green');
     });
 
+    it('keeps unchanged index names and delimiters when editing a title', async () => {
+      const name = 'legacyShop';
+      const indexes = [{ name: 'Retail @SKU', fields: ['sku'] }];
+      const values = { name, schemaDelimiter: '~', indexes, fields: [{ type: 'string', name: 'sku' }] };
+      const row = await app.db.getRepository('collections').create({ values, context: {} });
+      const api = app.agent().resource('collections');
+      const edit = { filterByTk: name, values: { title: 'Shop', schemaDelimiter: '~', indexes } };
+      expect((await api.update(edit)).status).toBe(200);
+      const changed = [{ name: 'Other @SKU', fields: ['sku'] }];
+      expect((await api.update({ filterByTk: name, values: { indexes: changed } })).status).toBe(400);
+      await row.reload();
+      expect(row.get()).toMatchObject(edit.values);
+    });
+
+    it('matches an unchanged table mapping by unique name or primary key only', async () => {
+      const name = 'legacyOrders';
+      const tableName = 'Orders @West';
+      const row = await app.db.getRepository('collections').create({ values: { name, tableName }, context: {} });
+      const api = app.agent().resource('collections');
+      const key = row.get('key');
+      const params = { filterKeys: ['key'], values: { key, name, tableName, title: 'Updated' } };
+      expect((await api.update({ filter: { name }, values: { tableName, title: 'Edited' } })).status).toBe(200);
+      expect((await api.update({ filter: { key }, values: { tableName, title: 'Edited' } })).status).toBe(200);
+      expect((await api.firstOrCreate(params)).status).toBe(200);
+      await row.reload();
+      expect(row.get('title')).toBe('Edited');
+      expect((await api.updateOrCreate(params)).status).toBe(200);
+      expect((await api.update({ filter: { title: 'Updated' }, values: { tableName } })).status).toBe(400);
+      expect((await api.updateOrCreate({ ...params, values: { ...params.values, key: uid() } })).status).toBe(400);
+      await row.reload();
+      expect(row.get()).toMatchObject(params.values);
+    });
+
     it('accepts only the same stored mapping through wrappers, apply and field sync', async () => {
       const name = 'legacyInventory';
-      const tableName = 'Inventory #1';
-      const field = { name: 'qty', type: 'integer', interface: 'integer', field: 'Quantity #1' };
+      const tableName = 'Inventory @1';
+      const field = { name: 'qty', type: 'integer', interface: 'integer', field: 'Quantity @1' };
       await app.db.getRepository('collections').create({ values: { name, tableName, fields: [field] }, context: {} });
       const api = app.agent().resource('collections');
       for (const values of [{ options: { tableName } }, { 'options.tableName': tableName }]) {
@@ -280,8 +329,8 @@ describe('collection metadata identifier values', () => {
         api.setFields({ filterByTk: name, values: { fields } });
       expect((await sync([{ ...field, description: 'Total' }])).status).toBe(200);
       expect((await sync([field, { ...field, name: 'other' }])).status).toBe(400);
-      expect((await sync([{ ...field, field: 'Quantity #2' }])).status).toBe(400);
-      expect((await api.update({ filterByTk: name, values: { options: { tableName: 'Inventory #2' } } })).status).toBe(
+      expect((await sync([{ ...field, field: 'Quantity @2' }])).status).toBe(400);
+      expect((await api.update({ filterByTk: name, values: { options: { tableName: 'Inventory @2' } } })).status).toBe(
         400,
       );
       expect((await api.create({ values: { name: 'anotherInventory', tableName } })).status).toBe(400);
@@ -293,7 +342,7 @@ describe('collection metadata identifier values', () => {
 
     it.runIf(isPg())('uses an existing schema and view with spaces and punctuation', async () => {
       const schema = 'Sales ' + uid(6);
-      const viewName = 'R&D Totals (archive)';
+      const viewName = 'R&D Totals (profit+loss)';
       const db = app.db.sequelize;
       await db.createSchema(schema, {});
       try {

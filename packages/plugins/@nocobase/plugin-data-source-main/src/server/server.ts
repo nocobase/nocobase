@@ -419,12 +419,17 @@ export class PluginDataSourceMainServer extends Plugin {
       if (path && actionName !== 'create' && !Array.isArray(values) && isMappingPath(path)) {
         const resource = resourceName === 'sqlCollection' ? 'collections' : resourceName;
         const input = actionName === 'apply' ? { ...values.settings, ...values } : values;
+        let target = resource === 'fields' ? 'key' : 'name';
         let key = params.filterByTk;
         if (actionName === 'apply') {
           key = resource === 'fields' ? input.name : input.name || key;
         } else if (actionName === 'updateOrCreate' || actionName === 'firstOrCreate') {
-          const target = resource === 'fields' ? 'key' : 'name';
-          key = lodash.isEqual(params.filterKeys, [target]) ? input[target] : undefined;
+          const keys = params.filterKeys;
+          if (lodash.isEqual(keys, ['key'])) target = 'key';
+          key = lodash.isEqual(keys, [target]) ? input[target] : undefined;
+        } else if (actionName === 'update' && key == null && params.filter) {
+          if (typeof params.filter.key === 'string') target = 'key';
+          key = params.filter[target];
         }
         if (typeof key === 'string' && key) {
           const repository = ctx.db.getRepository(resource, sourceId);
@@ -433,7 +438,7 @@ export class PluginDataSourceMainServer extends Plugin {
               ? typeof input.collectionName === 'string' &&
                 (await repository.findOne({ filter: { name: key, collectionName: input.collectionName } }))
               : await repository.findOne({
-                  filterByTk: key,
+                  filter: { [target]: key },
                   appends: resource === 'collections' && Array.isArray(input.fields) ? ['fields'] : [],
                 });
           if (stored) path = validateOptions(resourceName, actionName, values, stored.toJSON());

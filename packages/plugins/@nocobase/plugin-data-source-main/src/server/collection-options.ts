@@ -12,11 +12,21 @@ import { isPlainObject, keyBy, omitBy } from 'lodash';
 type Options = Record<string, unknown>;
 type Rule = (value: unknown, path: string, stored?: unknown) => string | undefined;
 const writes = new Set(['create', 'update', 'apply', 'firstOrCreate', 'updateOrCreate']);
-const physicalName = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$ &%()-]*$/u;
-const mappings = new Set(['tableName', 'schema', 'viewName', 'databaseView', 'remoteTableName', 'field', 'columnName']);
+const physicalName = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$ &%()#+-]*$/u;
+const mappings = new Set([
+  'tableName',
+  'schema',
+  'viewName',
+  'databaseView',
+  'remoteTableName',
+  'field',
+  'columnName',
+  'schemaDelimiter',
+  'delimiter',
+]);
 
 export function isMappingPath(path: string) {
-  return mappings.has(path.slice(path.lastIndexOf('.') + 1));
+  return mappings.has(path.slice(path.lastIndexOf('.') + 1)) || /\.index(?:es\[\d+\])?\.name$/.test(path);
 }
 
 function isOptions(value: unknown): value is Options {
@@ -30,11 +40,11 @@ function text(valid: (value: string) => boolean): Rule {
 function list(check: Rule): Rule {
   return (value, path, stored) => {
     if (!Array.isArray(value)) return path;
-    // Field editors can reorder rows. Match the persisted field by identity, never by position.
-    const fields = Array.isArray(stored) ? keyBy(stored, 'name') : undefined;
+    // Editors can reorder fields and indexes. Match by identity, never by position.
+    const byName = Array.isArray(stored) ? keyBy(stored, 'name') : undefined;
     for (const [i, item] of value.entries()) {
-      const field = item?.name && fields?.[item.name];
-      const previous = field && (!item.key || field.key === item.key) ? field : undefined;
+      const match = item?.name && byName?.[item.name];
+      const previous = match && (!item.key || match.key === item.key) ? match : undefined;
       const error = check(item, `${path}[${i}]`, previous);
       if (error) return error;
     }
@@ -60,20 +70,21 @@ function object(rules: Record<string, Rule>): Rule {
         input = omitBy(input, (_, k) => Object.prototype.hasOwnProperty.call(value, k));
       }
       const previous = isOptions(stored) ? stored[name] : undefined;
-      if (mappings.has(name) && typeof input === 'string' && input === previous) continue;
+      const optionPath = path + '.' + name;
+      if (typeof input === 'string' && input === previous && isMappingPath(optionPath)) continue;
       const current = name === 'options' || name === 'settings' ? stored : previous;
-      const error = rules[name](input, path + '.' + name, current);
+      const error = rules[name](input, optionPath, current);
       if (error) return error;
     }
   };
 }
 
 function stringOr(check: Rule, other: Rule): Rule {
-  return (value, path) => (typeof value === 'string' ? check : other)(value, path);
+  return (value, path, stored) => (typeof value === 'string' ? check : other)(value, path, stored);
 }
 
 function booleanOr(check: Rule): Rule {
-  return (value, path) => (typeof value === 'boolean' ? undefined : check(value, path));
+  return (value, path, stored) => (typeof value === 'boolean' ? undefined : check(value, path, stored));
 }
 
 // Only apply actions merge settings into the definition. Other actions store it as custom metadata.
@@ -93,7 +104,7 @@ export function createCollectionOptionValidator(dialect: string) {
     isIdentifier(name) && !(dialect === 'postgres' && /^(pg_|information_schema$)/i.test(name));
   const identifier = text(isIdentifier);
   // Keep unquoted option tokens separate from quoted table and column names.
-  const token = (name: string) => !/[ &%()]/.test(name) && isIdentifier(name);
+  const token = (name: string) => !/[ &%()#+]/.test(name) && isIdentifier(name);
   const qualifiedToken = text((name) => name.split('.').every(token));
   const schema = text((name) => name === '' || isSchema(name));
   const qualified = text((name) => name.split('.').every(isIdentifier));
@@ -104,7 +115,7 @@ export function createCollectionOptionValidator(dialect: string) {
         ? isIdentifier(name)
         : parts.length === 2 && isSchema(parts[0]) && isIdentifier(parts[1]);
     });
-  const delimiter = text((value) => value === '.');
+  const delimiter = text((value) => /^[._-]*$/.test(value) && !value.includes('--'));
   const table = object({ schema, tableName: identifier, name: identifier, delimiter, schemaDelimiter: delimiter });
   const tableRef = stringOr(tableName('.'), table);
   const references = object({ model: tableRef, table: tableRef, key: identifier });
