@@ -13,8 +13,24 @@ function: Demo access
   {
     "key": "demo-mode.sign-in",
     "title": "A visitor uses an enabled demo identity",
-    "expected": "Automatic sign-in and account selection preserve the chosen identity’s business permissions. The demo data card shows View only, and attempts to import, clear, reset, or change configuration require password sign-in. The data and settings stay unchanged.",
+    "expected": "Automatic sign-in and account selection preserve the chosen identity’s business permissions. Without the reset passphrase, visitors cannot reset, import, clear, or configure the demo. The data and settings stay unchanged.",
     "permission": true
+  },
+  {
+    "key": "demo-mode.guest-entry",
+    "title": "A visitor opens a sign-in or registration link",
+    "expected": "The visitor enters the requested return page or the home page without seeing a sign-in form. When automatic entry is disabled or fails, the sign-in page stays usable without repeated redirects."
+  },
+  {
+    "key": "demo-mode.reset",
+    "title": "A viewer restores the original demo data",
+    "expected": "After confirming with the deployment passphrase, the viewer sees progress followed by the original sample records or a failure reason. A second reset is unavailable during the operation. Without a configured passphrase the button is absent and the data stays unchanged.",
+    "permission": true
+  },
+  {
+    "key": "demo-mode.lock",
+    "title": "A visitor retries an incorrect reset passphrase",
+    "expected": "An incorrect entry shows an error. After five consecutive mistakes, visitors see a 15-minute lock even in a new session and the data stays unchanged."
   },
   {
     "key": "demo-mode.phone-switch",

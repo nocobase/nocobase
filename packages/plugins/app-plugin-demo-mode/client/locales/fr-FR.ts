@@ -53,6 +53,15 @@ const resource: DemoModeResource = {
         'Vous n’avez pas l’autorisation de consulter les paramètres de démonstration.',
     },
     data: {
+      reset: 'Réinitialiser les données de démo',
+      warning:
+        'Toutes les données de démo seront remplacées par les données initiales.',
+      passphrase: 'Phrase secrète',
+      confirm: 'Confirmer la réinitialisation',
+      cancel: 'Annuler',
+      invalid: 'Phrase secrète incorrecte.',
+      locked:
+        'Trop de tentatives. La réinitialisation par phrase secrète est bloquée sur tout le site pendant 15 minutes.',
       viewOnly: 'Lecture seule',
       title: 'Données de démonstration',
       state: {

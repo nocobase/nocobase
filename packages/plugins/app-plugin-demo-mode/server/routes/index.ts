@@ -13,6 +13,7 @@ import demoModeConfigurechat from './configuration/configure-chat.js';
 import demoModeGetData from './data/get.js';
 import demoModeImportData from './data/import.js';
 import demoModeClearData from './data/clear.js';
+import demoModeResetWithPassphrase from './data/reset-with-passphrase.js';
 import demoModeResetData from './data/reset.js';
 import demoModeListModels from './models/list.js';
 import demoModeCreateChatCompletion from './models/create-chat-completion.js';
@@ -30,6 +31,7 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   demoModeGetData,
   demoModeImportData,
   demoModeClearData,
+  demoModeResetWithPassphrase,
   demoModeResetData,
   demoModeListModels,
   demoModeCreateChatCompletion,

@@ -30,6 +30,7 @@ const Account = z.object({
 export const DemoDataStatusSchema: z.ZodType<DemoDataStatus> = z
   .object({
     canManage: z.boolean().optional(),
+    canResetWithPassphrase: z.boolean().optional(),
     available: z.boolean().meta({
       description: 'Whether the application provides demo data at all.',
     }),
@@ -134,3 +135,13 @@ export async function dataView(
     ),
   };
 }
+
+export {
+  hasResetPassphrase,
+  verifyResetPassphrase,
+} from '../reset-passphrase.js';
+export const PassphraseInput: z.ZodObject<{ password: z.ZodString }> = z
+  .object({
+    password: z.string().min(1).meta({ format: 'password', writeOnly: true }),
+  })
+  .strict();
