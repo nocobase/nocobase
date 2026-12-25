@@ -76,7 +76,7 @@ export default function SystemKeysPage(): ReactElement {
       }
       after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
     >
-      {empty ? null : (
+      {empty || (error && unread) ? null : (
         <div className='flex flex-wrap items-center gap-2'>
           <InputGroup className='w-full sm:w-72'>
             <InputGroupAddon>

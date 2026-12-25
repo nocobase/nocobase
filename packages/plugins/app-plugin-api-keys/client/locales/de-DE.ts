@@ -47,6 +47,11 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Laden fehlgeschlagen. Versuchen Sie es erneut.',
     retry: 'Erneut versuchen',
     notFound: 'Dieser Schlüssel existiert nicht oder gehört Ihnen nicht.',
+    signedOut: 'Sitzung abgelaufen',
+    signedOutHint: 'Melden Sie sich erneut an, um diese Schlüssel zu sehen.',
+    forbidden: 'Zugriff verweigert',
+    forbiddenHint:
+      'Sie haben keine Berechtigung, diese Schlüssel anzuzeigen. Wenden Sie sich an einen Administrator.',
   },
   personal: {
     title: 'Persönliche API-Schlüssel',

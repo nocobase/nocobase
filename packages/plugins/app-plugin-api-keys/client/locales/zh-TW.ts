@@ -45,6 +45,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadFailed: '無法載入，請再試一次。',
     retry: '重試',
     notFound: '此金鑰不存在，或不屬於您。',
+    signedOut: '登入已過期',
+    signedOutHint: '請重新登入後查看金鑰。',
+    forbidden: '沒有存取權限',
+    forbiddenHint: '你沒有查看這些金鑰的權限，請聯絡管理員。',
   },
   personal: {
     title: '個人 API 金鑰',

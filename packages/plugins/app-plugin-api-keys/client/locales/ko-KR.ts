@@ -45,6 +45,10 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: '불러오지 못했습니다. 다시 시도해 주세요.',
     retry: '다시 시도',
     notFound: '키가 없거나 본인의 키가 아닙니다.',
+    signedOut: '세션이 만료되었습니다',
+    signedOutHint: '키를 보려면 다시 로그인하세요.',
+    forbidden: '접근 권한이 없습니다',
+    forbiddenHint: '이 키를 볼 권한이 없습니다. 관리자에게 문의하세요.',
   },
   personal: {
     title: '개인 API 키',

@@ -45,6 +45,10 @@ const zhCN: LocaleResource<typeof enUS> = {
     loadFailed: '加载失败，请重试。',
     retry: '重试',
     notFound: '密钥不存在，或不属于你。',
+    signedOut: '会话已过期',
+    signedOutHint: '请重新登录后查看密钥。',
+    forbidden: '无权访问',
+    forbiddenHint: '你没有查看这些密钥的权限，请联系管理员。',
   },
   personal: {
     title: '个人 API 密钥',

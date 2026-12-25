@@ -45,6 +45,11 @@ const resource: LocaleResource<typeof enUS> = {
     loadFailed: 'Gagal memuat. Coba lagi.',
     retry: 'Coba lagi',
     notFound: 'Kunci ini tidak ada atau bukan milik Anda.',
+    signedOut: 'Sesi berakhir',
+    signedOutHint: 'Masuk lagi untuk melihat kunci ini.',
+    forbidden: 'Akses ditolak',
+    forbiddenHint:
+      'Anda tidak memiliki izin untuk melihat kunci ini. Hubungi administrator.',
   },
   personal: {
     title: 'Kunci API pribadi',

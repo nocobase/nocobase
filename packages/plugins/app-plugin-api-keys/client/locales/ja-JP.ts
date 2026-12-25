@@ -46,6 +46,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: '読み込めませんでした。もう一度お試しください。',
     retry: '再試行',
     notFound: 'このキーは存在しないか、自分のキーではありません。',
+    signedOut: 'セッションの有効期限が切れました',
+    signedOutHint: 'キーを表示するには、もう一度サインインしてください。',
+    forbidden: 'アクセス権限がありません',
+    forbiddenHint:
+      'これらのキーを表示する権限がありません。管理者に連絡してください。',
   },
   personal: {
     title: '個人 API キー',

@@ -48,10 +48,13 @@ const mocks = vi.hoisted(() => ({
   ownKeys: [] as { id: string; name: string }[],
   /** Answers every list with 503 while set. */
   listsDown: false,
+  /** What every list answers with instead while set. */
+  listError: undefined as unknown,
   answerList: async <T extends { readonly name: string }>(
     keys: readonly T[],
     search = '',
   ): Promise<{ data: T[]; total: number }> => {
+    if (mocks.listError) throw mocks.listError;
     if (mocks.listsDown) throw new Error('503');
     const data = keys.filter((key) => key.name.includes(search));
     return { data, total: data.length };
@@ -412,6 +415,7 @@ afterEach(() => {
   mocks.memberKeys = [];
   mocks.ownKeys = [];
   mocks.listsDown = false;
+  mocks.listError = undefined;
 });
 
 describe('@nocobase/app-plugin-api-keys client UI', () => {
@@ -522,6 +526,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       await renderUi(page(), ['/settings/api-keys']);
       const retry = await screen.findByRole('button', { name: 'Retry' });
       expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
       if (createLabel)
         expect(screen.queryByLabelText(createLabel)).not.toBeInTheDocument();
       mocks.listsDown = false;
@@ -546,10 +551,45 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     const search = screen.getByRole('textbox', {
       name: 'Search keys or members',
     });
+    expect(
+      screen.queryByRole('button', { name: enUS.members.reset }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Laptop script')).toBeVisible();
     expect(search).toHaveFocus();
   });
+
+  it.each([
+    [
+      401,
+      'UNAUTHENTICATED',
+      'Session expired',
+      'Sign in again to see these keys.',
+    ],
+    [
+      403,
+      'PERMISSION_DENIED',
+      'Access denied',
+      'You do not have permission to view these keys. Ask an administrator for access.',
+    ],
+  ] as const)(
+    'says why a key list refused with %i is not shown, without a retry',
+    async (status, reason, title, description) => {
+      mocks.listError = new ApiClientError(reason, {
+        status,
+        reason,
+        method: 'GET',
+        url: '/api/apiKeys',
+      });
+      await renderUi(<PersonalKeysPage />, ['/me/api-keys']);
+      expect(await screen.findByText(title)).toBeVisible();
+      expect(screen.getByText(description)).toBeVisible();
+      expect(screen.queryByText(/network/u)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Retry' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it('picks a duration among segmented choices by click and arrow keys, skipping ruled-out ones', async () => {
     const user = userEvent.setup();

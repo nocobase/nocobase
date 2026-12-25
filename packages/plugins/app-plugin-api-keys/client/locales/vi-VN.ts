@@ -46,6 +46,11 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không tải được. Hãy thử lại.',
     retry: 'Thử lại',
     notFound: 'Khóa này không tồn tại hoặc không phải của bạn.',
+    signedOut: 'Phiên đăng nhập đã hết hạn',
+    signedOutHint: 'Hãy đăng nhập lại để xem các khóa này.',
+    forbidden: 'Không có quyền truy cập',
+    forbiddenHint:
+      'Bạn không có quyền xem các khóa này. Hãy liên hệ quản trị viên.',
   },
   personal: {
     title: 'Khóa API cá nhân',

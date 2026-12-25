@@ -52,6 +52,11 @@ const resource: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar. Tente novamente.',
     retry: 'Tentar novamente',
     notFound: 'Esta chave não existe ou não é sua.',
+    signedOut: 'Sessão expirada',
+    signedOutHint: 'Entre novamente para ver estas chaves.',
+    forbidden: 'Acesso negado',
+    forbiddenHint:
+      'Você não tem permissão para ver estas chaves. Fale com um administrador.',
   },
   personal: {
     title: 'Chaves de API pessoais',

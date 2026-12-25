@@ -52,6 +52,11 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: 'Chargement impossible. Réessayez.',
     retry: 'Réessayer',
     notFound: 'Cette clé n’existe pas ou ne vous appartient pas.',
+    signedOut: 'Session expirée',
+    signedOutHint: 'Reconnectez-vous pour voir ces clés.',
+    forbidden: 'Accès refusé',
+    forbiddenHint:
+      'Vous n’avez pas l’autorisation de voir ces clés. Contactez un administrateur.',
   },
   personal: {
     title: 'Clés API personnelles',

@@ -41,6 +41,11 @@ const messages = {
     loadFailed: 'Could not load. Try again.',
     retry: 'Try again',
     notFound: 'This key does not exist, or it is not yours.',
+    signedOut: 'Session expired',
+    signedOutHint: 'Sign in again to see these keys.',
+    forbidden: 'Access denied',
+    forbiddenHint:
+      'You do not have permission to view these keys. Ask an administrator for access.',
   },
   personal: {
     title: 'Personal API keys',
