@@ -57,7 +57,9 @@ import {
   type DepartmentTree,
   type TreeDepartment,
 } from '../../lib/api.js';
+import { pointOut } from '../../lib/point-out.js';
 import type { DepartmentIndex } from '../../lib/tree.js';
+import type { DepartmentHighlight } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 
 /** What the tree selects: everyone, one department, or one person found by searching. */
@@ -456,6 +458,7 @@ export function DepartmentTreeView({
   onSelect,
   canManage,
   onAction,
+  highlight,
 }: {
   readonly tree: DepartmentTree;
   readonly index: DepartmentIndex;
@@ -464,6 +467,8 @@ export function DepartmentTreeView({
   readonly canManage: boolean;
   /** Called when a department's Edit or Delete opens its panel. */
   readonly onAction?: () => void;
+  /** A department to open the tree down to and point out. */
+  readonly highlight?: DepartmentHighlight;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const mobile = useIsMobile();
@@ -537,6 +542,29 @@ export function DepartmentTreeView({
       ?.querySelector(`[data-department-id="${CSS.escape(selectedId)}"]`)
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [selectedId, index, complete]);
+  // The branches above the department to point out open first; the effect below runs once its row is there.
+  const [revealed, setRevealed] = useState<DepartmentHighlight>();
+  if (highlight && highlight !== revealed && index.byId.has(highlight.id)) {
+    setRevealed(highlight);
+    const next = new Set(collapsed);
+    for (
+      let parent = index.byId.get(highlight.id)?.parentId;
+      parent;
+      parent = index.byId.get(parent)?.parentId
+    )
+      next.delete(parent);
+    setCollapsed(next);
+  }
+  const pointedOut = useRef<DepartmentHighlight>(undefined);
+  useEffect(() => {
+    if (!highlight || pointedOut.current === highlight) return;
+    const row = treeRef.current?.querySelector(
+      `[data-department-id="${CSS.escape(highlight.id)}"]`,
+    );
+    if (!row) return;
+    pointedOut.current = highlight;
+    pointOut(row);
+  }, [highlight, index, collapsed, complete]);
   return (
     <>
       {/* ui-component-exception: the department tree (role tree); the UI Library has no tree primitive */}

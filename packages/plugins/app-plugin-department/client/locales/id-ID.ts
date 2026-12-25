@@ -46,6 +46,7 @@ const idID: DepartmentClientResource = {
     sort: 'Urutkan',
     sortAscending: 'Naik',
     sortBy: 'Urutkan menurut',
+    sortDefault: 'Urutan bawaan',
     sortDescending: 'Turun',
   },
   listFeedback: {

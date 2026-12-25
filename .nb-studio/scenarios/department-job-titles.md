@@ -28,7 +28,7 @@ function: Department job titles
   {
     "key": "department-job-titles.sort",
     "title": "A department manager sorts job titles on more than one page",
-    "expected": "Job title, Current holders and Departments each sort ascending and descending over all results, not only the shown page, and job titles with the same count stay in name order. Both number columns are aligned right. Changing pages, refreshing the page, and opening and closing a job title keep the search, filter and sort; the phone offers the same choices in its Sort menu."
+    "expected": "Job title, Current holders and Departments each sort ascending and descending over all results, not only the shown page, and job titles with the same count stay in name order. Both number columns are aligned right. Changing pages, refreshing the page, and opening and closing a job title keep the search, filter and sort. Default order, offered in the menu of the sorted column, returns the list to name order; the phone offers the same choices in its Sort menu."
   },
   {
     "key": "department-job-titles.read-only",

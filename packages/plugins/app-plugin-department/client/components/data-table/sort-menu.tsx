@@ -33,7 +33,7 @@ export interface DataTableSortMenuProps<TData> {
 }
 
 /**
- * A "Sort" menu offering every sortable column in both directions, for the
+ * A "Sort" menu offering the default order and every sortable column in both directions, for the
  * card list `DataTable` shows on phones, where there are no column headers.
  * It drives the table's own sorting state, so a controlled `onSortingChange`
  * (and the URL it writes) behaves exactly as a header click does. A column is
@@ -95,6 +95,10 @@ export function DataTableSortMenu<TData>({
           <DropdownMenuRadioGroup
             value={value}
             onValueChange={(next: string) => {
+              if (!next) {
+                table.setSorting([]);
+                return;
+              }
               const separator = next.indexOf(':');
               table.setSorting([
                 {
@@ -104,6 +108,9 @@ export function DataTableSortMenu<TData>({
               ]);
             }}
           >
+            <DropdownMenuRadioItem value=''>
+              {t('dataTable.sortDefault', { defaultValue: 'Default order' })}
+            </DropdownMenuRadioItem>
             {columns.flatMap((column) => {
               const label = getColumnLabel(column);
               return (['asc', 'desc'] as const).map((direction) => (

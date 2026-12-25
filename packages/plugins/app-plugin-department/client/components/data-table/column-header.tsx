@@ -6,6 +6,7 @@ import {
   ArrowUpIcon,
   ChevronsUpDownIcon,
   EyeOffIcon,
+  RotateCcwIcon,
 } from 'lucide-react';
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from 'react';
 
@@ -38,7 +39,8 @@ function SortIcon({
 }
 
 /**
- * A column header that opens a menu for sorting and hiding the column. Use it
+ * A column header that opens a menu for sorting and hiding the column; while it is sorted, the menu also returns the
+ * list to its default order. Use it
  * as the `header` of a column definition:
  * `header: ({ column }) => <DataTableColumnHeader column={column} title='Email' />`.
  */
@@ -76,6 +78,12 @@ export function DataTableColumnHeader<TData, TValue>({
             <ArrowDownIcon />
             {t('dataTable.sortDescending', { defaultValue: 'Desc' })}
           </DropdownMenuItem>
+          {column.getIsSorted() ? (
+            <DropdownMenuItem onClick={() => column.clearSorting()}>
+              <RotateCcwIcon />
+              {t('dataTable.sortDefault', { defaultValue: 'Default order' })}
+            </DropdownMenuItem>
+          ) : null}
           {column.getCanHide() ? (
             <>
               <DropdownMenuSeparator />

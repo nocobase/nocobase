@@ -12,7 +12,7 @@ function: Departments and members
   {
     "key": "department-members.sort",
     "title": "A department manager sorts members by name on more than one page",
-    "expected": "Name sorts ascending and descending over all matching people, not only the shown page. Changing pages, refreshing the page, changing the filter, and opening and closing a member keep the sort. Without a sort, members are listed by primary department and then name. On a phone the Sort menu offers the same choices."
+    "expected": "Name sorts ascending and descending over all matching people, not only the shown page. Changing pages, refreshing the page, changing the filter, and opening and closing a member keep the sort. Default order, offered in the Name menu while it is sorted, removes the sort; without one, members are listed by primary department and then name. On a phone the Sort menu offers the same choices, Default order included."
   },
   {
     "key": "department-members.several-departments",

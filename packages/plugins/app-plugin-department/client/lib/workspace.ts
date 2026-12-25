@@ -25,8 +25,24 @@ export interface DepartmentWorkspace {
    * With either value Add members is an outline button, so a page shows at most one primary button.
    */
   readonly createButton?: 'primary' | 'outline';
+  /**
+   * Which state of the source the lists show. Another value reads the department tree, the members and the job titles
+   * again while what is on screen stays; an open dialog or drawer keeps what was entered.
+   */
+  readonly revision?: string | number;
+  /** The row to point out after the host sent the viewer to it; see `DepartmentHighlight`. */
+  readonly highlight?: DepartmentHighlight;
   /** Takes over saving in the dialogs and drawers; left out, they save through `api` and report it as usual. */
   readonly editors?: DepartmentEditorExtension;
+}
+
+/**
+ * A department of the tree, or a row of the members or the job titles list. The page scrolls to it and tints it once
+ * for each new object, as soon as it is on screen; it does not select or search for it, which the page's URL does.
+ */
+export interface DepartmentHighlight {
+  readonly kind: 'department' | 'person' | 'jobTitle';
+  readonly id: string;
 }
 
 export interface DepartmentEditorExtension {
@@ -36,6 +52,13 @@ export interface DepartmentEditorExtension {
    * in development.
    */
   open(target: DepartmentEditorTarget): DepartmentEditorSession | undefined;
+  /**
+   * The success message after `api` added a department, members or a job title, which no session saves; asked once the
+   * call has resolved, and left out for the usual message.
+   */
+  addedMessage?(
+    kind: 'department' | 'members' | 'jobTitle',
+  ): string | undefined;
 }
 
 export interface DepartmentEditorTarget {

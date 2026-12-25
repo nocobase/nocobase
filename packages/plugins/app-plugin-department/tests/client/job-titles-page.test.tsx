@@ -153,7 +153,9 @@ describe('Job titles', () => {
         name: 'Search job titles',
       }) as HTMLInputElement;
     try {
-      await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`);
+      const { history } = await renderDepartmentPage(
+        `${JOB_TITLES}?pageSize=50`,
+      );
       await userEvent.type(
         await screen.findByRole('searchbox', { name: 'Search job titles' }),
         'Nonexistent ABC',
@@ -168,6 +170,20 @@ describe('Job titles', () => {
       );
       expect(await rowOf('Department Manager')).toBeTruthy();
       expect(searchBox().value).toBe('');
+
+      // The phone's Sort menu clears a sort set there.
+      setPhone(true);
+      await userEvent.click(screen.getByRole('button', { name: 'Sort' }));
+      const choose = async (name: RegExp | string) =>
+        userEvent.click(await screen.findByRole('menuitemradio', { name }));
+      const sorted = () =>
+        new URLSearchParams(history.path().split('?')[1]).get('orderBy');
+      await choose(/^Job title.*Desc$/);
+      await waitFor(() => expect(sorted()).toBe('name desc'));
+      await choose('Default order');
+      await waitFor(() => expect(sorted()).toBeNull());
+      await userEvent.keyboard('{Escape}');
+      setPhone(false);
 
       // Wide to phone: the status filter and the search stay shown and clear the same way.
       await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));

@@ -10,7 +10,10 @@ import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
 import { Switch } from '../../components/ui/switch.js';
-import { useEditorSession } from '../../hooks/use-department-workspace.js';
+import {
+  useDepartmentWorkspace,
+  useEditorSession,
+} from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
@@ -54,17 +57,22 @@ export function JobTitleForm(): ReactElement {
   const api = useDepartmentApi();
   const context = useJobTitlesContext();
   const known = context.rows.find((jobTitle) => jobTitle.id === jobTitleId);
+  const [opened, setOpened] = useState<JobTitle>();
   const loaded = useLoad(
     () => findJobTitle(api, jobTitleId!),
     `jobTitle#${jobTitleId}`,
     {
-      enabled: !!jobTitleId && !known,
+      enabled: !!jobTitleId && !known && opened?.id !== jobTitleId,
     },
   );
   const access = useDepartmentAccess();
   if (!jobTitleId && !access.loading)
     return <JobTitleEditor key='$new' manage={access.manage} />;
-  const jobTitle = known ?? loaded.data;
+  // The dialog edits the job title it opened with: a list read again behind it neither replaces the values the form
+  // compares against nor closes the form when the job title moved to another page.
+  const current = opened?.id === jobTitleId ? opened : undefined;
+  const jobTitle = current ?? known ?? loaded.data;
+  if (jobTitle && !current) setOpened(jobTitle);
   if (!jobTitle || access.loading)
     return (
       <RouteDialog
@@ -107,6 +115,7 @@ function JobTitleEditor({
   const location = useLocation();
   const mobile = useIsMobile();
   const context = useJobTitlesContext();
+  const { editors } = useDepartmentWorkspace();
   const readOnly = !manage;
   const session = useEditorSession(
     jobTitle && {
@@ -163,7 +172,9 @@ function JobTitleEditor({
         await api.createJobTitle(trimmed);
         toaster.show({
           type: 'success',
-          title: t('jobTitle.added', { name: trimmed }),
+          title:
+            editors?.addedMessage?.('jobTitle') ??
+            t('jobTitle.added', { name: trimmed }),
         });
       }
       context.reload();

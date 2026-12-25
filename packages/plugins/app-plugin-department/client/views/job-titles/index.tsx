@@ -27,6 +27,7 @@ import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { Button } from '../../components/ui/button.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useRowHighlight } from '../../hooks/use-row-highlight.js';
 import {
   readTableUrlState,
   useTableUrlState,
@@ -64,7 +65,7 @@ export function JobTitlesView(): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const mobile = useIsMobile();
-  const { createButton } = useDepartmentWorkspace();
+  const { createButton, revision, highlight } = useDepartmentWorkspace();
   const [params, setParams] = useSearchParams();
   const statusParam = params.get('status');
   const status = STATUSES.includes(statusParam as (typeof STATUSES)[number])
@@ -104,7 +105,11 @@ export function JobTitlesView(): ReactElement {
         orderBy,
       }),
     queryKey,
-    { enabled: access.read },
+    { enabled: access.read, revision },
+  );
+  const listRef = useRowHighlight(
+    highlight?.kind === 'jobTitle' ? highlight : undefined,
+    list.data,
   );
   const table = useTableUrlState({
     ...TABLE_URL,
@@ -183,7 +188,7 @@ export function JobTitlesView(): ReactElement {
     );
   else
     layout = (
-      <section aria-label={t('tabs.jobTitles')}>
+      <section ref={listRef} aria-label={t('tabs.jobTitles')}>
         <DataTable
           {...table}
           columns={columns}

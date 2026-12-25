@@ -212,6 +212,19 @@ describe('Departments & members', () => {
         page: '1',
       }),
     );
+
+    // Clearing the sort brings back the list's own order, and with it the menu loses the choice to clear.
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Default order' }),
+    );
+    await waitFor(() => expect(lastQuery()).not.toHaveProperty('orderBy'));
+    expect(history.path()).not.toContain('orderBy');
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await screen.findByRole('menuitem', { name: 'Asc' });
+    expect(screen.queryByRole('menuitem', { name: 'Default order' })).toBe(
+      null,
+    );
   });
 
   it('shows a department and its job title on one line each, and a dash for a person without a department', async () => {
