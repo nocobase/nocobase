@@ -1,6 +1,7 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { KeyRoundIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { useRef, type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -15,6 +16,7 @@ import {
   ApiKeysSettingsFrame,
   ErrorAlert,
   KeyExpiry,
+  KeyListError,
   KeyScopeSummary,
   LastUsed,
   RefreshButton,
@@ -36,6 +38,9 @@ export default function SystemKeysPage(): ReactElement {
     search,
     setSearch,
     keys,
+    unread,
+    filtered,
+    clearFilters,
     page,
     setPage,
     error,
@@ -44,12 +49,14 @@ export default function SystemKeysPage(): ReactElement {
     pages,
     shown,
   } = useSystemKeys();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const empty = !unread && !error && shown.length === 0 && !filtered;
   return (
     <ApiKeysSettingsFrame
       tab='system'
       actions={
         <>
-          {mayManage ? (
+          {mayManage && !unread ? (
             <Button
               className={PHONE_ICON}
               nativeButton={false}
@@ -69,51 +76,59 @@ export default function SystemKeysPage(): ReactElement {
       }
       after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
     >
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:w-72'>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            placeholder={t('system.search')}
-            aria-label={t('system.search')}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-          {search ? (
-            <InputGroupAddon align='inline-end'>
-              <InputGroupButton
-                size='icon-xs'
-                aria-label={t('system.clearSearch')}
-                onClick={() => {
-                  setSearch('');
-                  setPage(1);
-                }}
-              >
-                <XIcon aria-hidden />
-              </InputGroupButton>
+      {empty ? null : (
+        <div className='flex flex-wrap items-center gap-2'>
+          <InputGroup className='w-full sm:w-72'>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-      </div>
-      <section className='min-w-0 rounded-xl border'>
-        {error ? (
-          <div className='p-4'>
-            <ErrorAlert error={error} onRetry={reload} />
-          </div>
-        ) : !keys ? (
-          <div className='grid gap-2 p-4'>
-            <Skeleton className='h-12 w-full' />
-            <Skeleton className='h-12 w-full' />
-          </div>
-        ) : shown.length === 0 ? (
-          <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
-            {search.trim() ? t('members.empty') : t('system.empty')}
-          </p>
-        ) : (
+            <InputGroupInput
+              ref={searchRef}
+              value={search}
+              placeholder={t('system.search')}
+              aria-label={t('system.search')}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            {search ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  size='icon-xs'
+                  aria-label={t('system.clearSearch')}
+                  onClick={clearFilters}
+                >
+                  <XIcon aria-hidden />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+        </div>
+      )}
+      {error && !unread ? <ErrorAlert error={error} onRetry={reload} /> : null}
+      {error && unread ? (
+        <KeyListError error={error} onRetry={reload} retrying={loading} />
+      ) : !keys ? (
+        <div className='grid gap-2' aria-busy>
+          <Skeleton className='h-12 w-full' />
+          <Skeleton className='h-12 w-full' />
+        </div>
+      ) : shown.length === 0 && filtered ? (
+        <ListNoResults
+          onClear={() => {
+            clearFilters();
+            searchRef.current?.focus();
+          }}
+        />
+      ) : shown.length === 0 ? (
+        <ListEmpty
+          icon={<KeyRoundIcon />}
+          title={t('system.empty')}
+          description={t('system.emptyHint')}
+        />
+      ) : (
+        <section className='min-w-0 rounded-xl border'>
           <div role='table' className='min-w-0'>
             <div
               role='row'
@@ -209,8 +224,8 @@ export default function SystemKeysPage(): ReactElement {
               </div>
             ) : null}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </ApiKeysSettingsFrame>
   );
 }

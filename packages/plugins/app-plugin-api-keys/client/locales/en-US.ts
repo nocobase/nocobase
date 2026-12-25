@@ -50,9 +50,8 @@ const messages = {
     count_one: '{{count}} key',
     count_other: '{{count}} keys',
     newKey: 'New personal key',
-    empty: 'You have no API keys yet.',
-    emptyCannotCreate:
-      'You have no API keys, and your role does not let you create one.',
+    empty: 'You have no API keys yet',
+    emptyCannotCreate: 'Your role does not let you create one.',
     cannotCreate:
       'Your role does not let you create keys. You can still view and revoke the ones you have.',
     columns: {
@@ -78,6 +77,7 @@ const messages = {
       'The old value stops working at once. The name and permissions stay the same. The lifetime starts over and may be shorter if the current limit applies.',
     rotateFailed: 'Could not rotate the key.',
     rotated: 'New value for “{{name}}”',
+    emptyHint: 'Create one to call the API as yourself from a script or tool.',
   },
   system: {
     title: 'API keys',
@@ -96,7 +96,7 @@ const messages = {
     newKey: 'New system key',
     search: 'Search keys',
     clearSearch: 'Clear search',
-    empty: 'No system keys yet.',
+    empty: 'No system keys yet',
     columns: {
       status: 'Status',
     },
@@ -186,6 +186,8 @@ const messages = {
       rotatedPrefix: 'New key prefix:',
       disabledIdle: 'Disabled automatically after {{days}} idle days',
     },
+    emptyHint:
+      'Create one so an integration can call the API without a person’s account.',
   },
   members: {
     hint: "View permission summaries and last-used times for all members' personal keys. Users with management permissions can revoke keys. Key secrets are hidden and permissions cannot be modified.",
@@ -201,13 +203,14 @@ const messages = {
     columns: {
       member: 'Member',
     },
-    empty: 'No keys match.',
+    empty: 'No member keys yet',
     previous: 'Previous',
     next: 'Next',
     revokeTitle: 'Revoke “{{name}}” of {{member}}?',
     revokeDescription:
       'Whatever uses this key stops working at once, and {{member}} cannot bring it back. This cannot be undone.',
     revoked: 'Key revoked',
+    emptyHint: 'Personal keys that members create appear here for review.',
   },
   rules: {
     newKeysOnly:

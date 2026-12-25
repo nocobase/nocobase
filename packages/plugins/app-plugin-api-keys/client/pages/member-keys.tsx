@@ -1,6 +1,7 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement } from 'react';
-import { SearchIcon, XIcon } from 'lucide-react';
+import { useRef, type ReactElement } from 'react';
+import { KeyRoundIcon, SearchIcon, XIcon } from 'lucide-react';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -16,6 +17,7 @@ import {
   ConfirmDialog,
   ErrorAlert,
   KeyExpiry,
+  KeyListError,
   KeyScopeSummary,
   LastUsed,
   MobileFilterSheet,
@@ -37,6 +39,9 @@ export default function MemberKeysPage(): ReactElement {
     page,
     setPage,
     found,
+    unread,
+    filtered,
+    clearFilters,
     error,
     loading,
     reload,
@@ -46,12 +51,15 @@ export default function MemberKeysPage(): ReactElement {
     revokeKey,
     idleDays,
   } = useMemberKeys(t);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const empty = !unread && !error && found?.data.length === 0 && !filtered;
   const searchInput = (className: string) => (
     <InputGroup className={className}>
       <InputGroupAddon>
         <SearchIcon aria-hidden />
       </InputGroupAddon>
       <InputGroupInput
+        ref={searchRef}
         value={search}
         placeholder={t('members.search')}
         aria-label={t('members.search')}
@@ -104,18 +112,14 @@ export default function MemberKeysPage(): ReactElement {
       }
     >
       <p className='text-sm text-muted-foreground'>{t('members.hint')}</p>
-      {isPhone ? (
+      {empty ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           {searchInput('min-w-0 flex-1')}
           <MobileFilterSheet
             title={t('members.filter')}
             count={filter !== 'all' ? 1 : 0}
             clearLabel={t('members.reset')}
-            onClear={() => {
-              setSearch('');
-              setFilter('all');
-              setPage(1);
-            }}
+            onClear={clearFilters}
           >
             <div
               role='group'
@@ -166,36 +170,36 @@ export default function MemberKeysPage(): ReactElement {
             </div>
           </Tabs>
           {filter !== 'all' || search.trim() !== '' ? (
-            <Button
-              type='button'
-              variant='ghost'
-              onClick={() => {
-                setSearch('');
-                setFilter('all');
-                setPage(1);
-              }}
-            >
+            <Button type='button' variant='ghost' onClick={clearFilters}>
               {t('members.reset')}
               <XIcon data-icon='inline-end' aria-hidden='true' />
             </Button>
           ) : null}
         </div>
       )}
-      <section className='min-w-0 rounded-xl border'>
-        {error ? (
-          <div className='p-4'>
-            <ErrorAlert error={error} onRetry={reload} />
-          </div>
-        ) : !found ? (
-          <div className='grid gap-2 p-4'>
-            <Skeleton className='h-12 w-full' />
-            <Skeleton className='h-12 w-full' />
-          </div>
-        ) : found.data.length === 0 ? (
-          <p className='px-4 py-8 text-center text-sm text-muted-foreground'>
-            {t('members.empty')}
-          </p>
-        ) : (
+      {error && !unread ? <ErrorAlert error={error} onRetry={reload} /> : null}
+      {error && unread ? (
+        <KeyListError error={error} onRetry={reload} retrying={loading} />
+      ) : !found ? (
+        <div className='grid gap-2' aria-busy>
+          <Skeleton className='h-12 w-full' />
+          <Skeleton className='h-12 w-full' />
+        </div>
+      ) : found.data.length === 0 && filtered ? (
+        <ListNoResults
+          onClear={() => {
+            clearFilters();
+            searchRef.current?.focus();
+          }}
+        />
+      ) : found.data.length === 0 ? (
+        <ListEmpty
+          icon={<KeyRoundIcon />}
+          title={t('members.empty')}
+          description={t('members.emptyHint')}
+        />
+      ) : (
+        <section className='min-w-0 rounded-xl border'>
           <div role='table' className='min-w-0'>
             <div
               role='row'
@@ -283,8 +287,8 @@ export default function MemberKeysPage(): ReactElement {
               </div>
             ) : null}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </ApiKeysSettingsFrame>
   );
 }

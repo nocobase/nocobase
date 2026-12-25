@@ -1,5 +1,5 @@
 /** The pieces the API keys pages share: a key's scope, expiry and last use, confirmations and errors. */
-import { ApiClientError } from '@nocobase/app-client';
+import { ApiClientError, ListError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
@@ -128,6 +128,23 @@ export function ErrorAlert({
         ) : null}
       </AlertDescription>
     </Alert>
+  );
+}
+
+/** A list of keys that could not be read, in place of the list. An answer the retry cannot change offers none. */
+export function KeyListError({
+  error,
+  onRetry,
+  retrying,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly retrying: boolean;
+}): ReactElement {
+  const refused =
+    error instanceof ApiClientError && [401, 403].includes(error.status);
+  return (
+    <ListError onRetry={refused ? undefined : onRetry} retrying={retrying} />
   );
 }
 

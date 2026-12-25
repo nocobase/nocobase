@@ -43,6 +43,19 @@ const mocks = vi.hoisted(() => ({
   }[],
   requests: [] as { path: string; query?: Record<string, string> }[],
   systemKeyQueries: [] as { page: number; search?: string }[],
+  systemKeys: [] as { identityId: string; name: string }[],
+  memberKeys: [] as { id: string; name: string }[],
+  ownKeys: [] as { id: string; name: string }[],
+  /** Answers every list with 503 while set. */
+  listsDown: false,
+  answerList: async <T extends { readonly name: string }>(
+    keys: readonly T[],
+    search = '',
+  ): Promise<{ data: T[]; total: number }> => {
+    if (mocks.listsDown) throw new Error('503');
+    const data = keys.filter((key) => key.name.includes(search));
+    return { data, total: data.length };
+  },
 }));
 
 // The signed-in person and the user directory the owner picker of a new system key reads.
@@ -104,8 +117,10 @@ const adminApi = vi.hoisted(() => ({
   createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
   systemKeys: async (query: { page: number; search?: string }) => {
     mocks.systemKeyQueries.push(query);
-    return { data: [], total: 0 };
+    return mocks.answerList(mocks.systemKeys, query.search);
   },
+  memberKeys: async (query: { search?: string; idleDays?: number }) =>
+    mocks.answerList(query.idleDays ? [] : mocks.memberKeys, query.search),
 }));
 vi.mock('../client/lib/admin-api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../client/lib/admin-api.js')>()),
@@ -138,6 +153,10 @@ vi.mock('../client/lib/api.js', () => {
   const api = {
     grantable: async () => grantable,
     create: mocks.create,
+    list: async () => ({
+      ...(await mocks.answerList(mocks.ownKeys)),
+      meta: { mayCreate: true },
+    }),
   };
   return { useApiKeysApi: () => api };
 });
@@ -217,7 +236,11 @@ vi.mock('../client/components/record-picker.js', () => ({
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ApiClientError } from '@nocobase/app-client';
+import {
+  APP_CLIENT_NAMESPACE,
+  ApiClientError,
+  appClientLocales,
+} from '@nocobase/app-client';
 import {
   useKeyRules,
   type KeyRulesForm,
@@ -229,6 +252,8 @@ import type {
   KeyRules,
 } from '../client/lib/admin-api.js';
 import { KeyRulesContent } from '../client/pages/key-rules-content.js';
+import MemberKeysPage from '../client/pages/member-keys.js';
+import PersonalKeysPage from '../client/pages/personal-keys.js';
 import SystemKeysPage from '../client/pages/system-keys.js';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
 import { SegmentedChoices } from '../client/components/segmented-choices.js';
@@ -251,7 +276,10 @@ async function renderUi(
 ) {
   const runtime = await createTestI18nRuntime({
     locale,
-    namespaces: { [API_KEYS_NAMESPACE]: locales },
+    namespaces: {
+      [API_KEYS_NAMESPACE]: locales,
+      [APP_CLIENT_NAMESPACE]: appClientLocales,
+    },
   });
   return render(
     <TestI18nProvider runtime={runtime} namespace={API_KEYS_NAMESPACE}>
@@ -346,6 +374,26 @@ function rulesForm({
   };
 }
 
+const systemKey = {
+  identityId: 's1',
+  name: 'ERP sync',
+  permissions: null,
+  enabled: true,
+  expiresAt: null,
+  lastUsedAt: null,
+  owner: null,
+  managedBy: null,
+  start: 'nb_1',
+};
+const memberKey = {
+  id: 'm1',
+  name: 'Laptop script',
+  member: { id: 'u1', name: 'Alan', disabled: false },
+  permissions: null,
+  expiresAt: null,
+  lastUsedAt: null,
+};
+
 afterEach(() => {
   cleanup();
   mocks.create.mockReset();
@@ -360,6 +408,10 @@ afterEach(() => {
   mocks.toasts = [];
   mocks.requests = [];
   mocks.systemKeyQueries = [];
+  mocks.systemKeys = [];
+  mocks.memberKeys = [];
+  mocks.ownKeys = [];
+  mocks.listsDown = false;
 });
 
 describe('@nocobase/app-plugin-api-keys client UI', () => {
@@ -420,8 +472,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
   it('clears the system key search in one click and lists every key again', async () => {
     const user = userEvent.setup();
+    mocks.systemKeys = [systemKey];
     await renderUi(<SystemKeysPage />, ['/settings/api-keys']);
-    const search = screen.getByRole('textbox', { name: 'Search keys' });
+    const search = await screen.findByRole('textbox', { name: 'Search keys' });
     expect(
       screen.queryByRole('button', { name: 'Clear search' }),
     ).not.toBeInTheDocument();
@@ -440,7 +493,62 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     await waitFor(() =>
       expect(mocks.systemKeyQueries.at(-1)).toEqual({ page: 1 }),
     );
-    expect(await screen.findByText('No system keys yet.')).toBeVisible();
+    expect(await screen.findByText('ERP sync')).toBeVisible();
+  });
+
+  it.each([
+    [
+      'system',
+      () => <SystemKeysPage />,
+      'No system keys yet',
+      'New system key',
+    ],
+    ['member', () => <MemberKeysPage />, 'No member keys yet', undefined],
+    [
+      'personal',
+      () => <PersonalKeysPage />,
+      'You have no API keys yet',
+      'New personal key',
+    ],
+  ] as const)(
+    'tells a failed %s key list from an empty one and recovers on Retry',
+    async (_, page, emptyTitle, createLabel) => {
+      const user = userEvent.setup();
+      mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+        can: true,
+        isPending: false,
+      });
+      mocks.listsDown = true;
+      await renderUi(page(), ['/settings/api-keys']);
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument();
+      if (createLabel)
+        expect(screen.queryByLabelText(createLabel)).not.toBeInTheDocument();
+      mocks.listsDown = false;
+      await user.click(retry);
+      expect(await screen.findByText(emptyTitle)).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Retry' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      if (createLabel)
+        expect(screen.getAllByLabelText(createLabel)).toHaveLength(1);
+    },
+  );
+
+  it('keeps the search and filter over member keys that match nothing, and Clear filters lists them again', async () => {
+    const user = userEvent.setup();
+    mocks.memberKeys = [memberKey];
+    await renderUi(<MemberKeysPage />, ['/settings/api-keys/members']);
+    expect(await screen.findByText('Laptop script')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Unused for 90 days' }));
+    await screen.findByText('No matching results');
+    const search = screen.getByRole('textbox', {
+      name: 'Search keys or members',
+    });
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Laptop script')).toBeVisible();
+    expect(search).toHaveFocus();
   });
 
   it('picks a duration among segmented choices by click and arrow keys, skipping ruled-out ones', async () => {

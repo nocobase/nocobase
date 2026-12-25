@@ -63,8 +63,7 @@ const resource: LocaleResource<typeof enUS> = {
     count_other: '{{count}} chaves',
     newKey: 'Nova chave pessoal',
     empty: 'Você ainda não tem chaves de API',
-    emptyCannotCreate:
-      'Você não tem chaves de API, e seu papel não permite criá-las.',
+    emptyCannotCreate: 'Seu papel não permite criá-las.',
     cannotCreate:
       'Seu papel não permite criar chaves. Você ainda pode ver e revogar as que já tem.',
     columns: {
@@ -90,6 +89,8 @@ const resource: LocaleResource<typeof enUS> = {
       'O valor anterior deixa de funcionar na hora. O nome e as permissões são mantidos. A validade recomeça do zero e pode ficar menor devido ao limite atual.',
     rotateFailed: 'Não foi possível rotacionar a chave.',
     rotated: 'Novo valor de “{{name}}”',
+    emptyHint:
+      'Crie uma para chamar a API em seu nome a partir de um script ou ferramenta.',
   },
   system: {
     title: 'Chaves de API',
@@ -200,6 +201,8 @@ const resource: LocaleResource<typeof enUS> = {
       disabledIdle:
         'Desativada automaticamente após {{days}} dias de inatividade',
     },
+    emptyHint:
+      'Crie uma para que uma integração chame a API sem a conta de uma pessoa.',
   },
   members: {
     hint: 'Veja o resumo de permissões e o último uso das chaves pessoais de todos os membros. Quem tem permissão de gerenciamento pode revogá-las. Os segredos não são exibidos e as permissões não podem ser alteradas.',
@@ -215,13 +218,15 @@ const resource: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Membro',
     },
-    empty: 'Nenhuma chave encontrada',
+    empty: 'Ainda não há chaves de membros',
     previous: 'Anterior',
     next: 'Próxima',
     revokeTitle: 'Revogar “{{name}}” de {{member}}?',
     revokeDescription:
       'Tudo o que usa esta chave deixa de funcionar na hora, e {{member}} não poderá recuperá-la. Esta ação não pode ser desfeita.',
     revoked: 'Chave revogada',
+    emptyHint:
+      'As chaves pessoais criadas pelos membros aparecem aqui para revisão.',
   },
   rules: {
     newKeysOnly:
