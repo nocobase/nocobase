@@ -21,6 +21,11 @@ export default function PluginsPage(): ReactElement {
     filter,
     filters,
     counts,
+    attentionCount,
+    source,
+    sources,
+    sourceCounts,
+    setSource,
     search,
     setSearch,
     setFilter,
@@ -50,9 +55,9 @@ export default function PluginsPage(): ReactElement {
       {query.data?.meta.deployed ? (
         <Notice tone='info'>{t('page.deployed')}</Notice>
       ) : null}
-      {counts.attention > 0 ? (
+      {attentionCount > 0 ? (
         <Notice tone='warning'>
-          {t('page.attention', { count: counts.attention })}
+          {t('page.attention', { count: attentionCount })}
         </Notice>
       ) : null}
 
@@ -64,6 +69,10 @@ export default function PluginsPage(): ReactElement {
               filter,
               filters,
               counts,
+              source,
+              sources,
+              sourceCounts,
+              setSource,
               search,
               setFilter,
               setSearch,
@@ -107,6 +116,7 @@ export default function PluginsPage(): ReactElement {
         open={open}
         rows={rows}
         packageManager={query.data?.meta.packageManager}
+        deployed={query.data?.meta.deployed}
         onClose={() => setOpen(undefined)}
       />
     </PageContainer>

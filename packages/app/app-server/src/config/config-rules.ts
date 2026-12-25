@@ -1,5 +1,6 @@
 import type { NormalizedConfigVariant } from './config-variants.js';
 import type { ConfigMap } from '@nocobase/config';
+import { isSecretPath } from '@nocobase/config/providers/env';
 
 export type ConfigApplyMode = 'live' | 'restart' | 'restart-all';
 export type ConfigApplyPolicy = Readonly<Record<string, ConfigApplyMode>>;
@@ -20,6 +21,12 @@ export interface ConfigDynamicEntryRule {
   readonly reserved?: readonly string[];
   /** Built-in entries that cannot be replaced or removed. */
   readonly protected?: readonly string[];
+  /**
+   * The owner of the section leaves an entry that breaks a rule out and runs without it. Such an error is still
+   * reported by `config check` and refuses the change that would introduce it, but an entry that is already broken
+   * neither stops the application nor blocks changes to other settings; it is reported as a warning.
+   */
+  readonly isolated?: boolean;
 }
 
 export interface ConfigRuleDeclarations {
@@ -365,6 +372,7 @@ export interface DynamicEntry {
   readonly variant: ConfigVariantRule;
   readonly valid: boolean;
   readonly protected: boolean;
+  readonly isolated: boolean;
 }
 
 /** Resolve both an entry and a descendant without consulting the deployment or the store. */
@@ -388,9 +396,26 @@ export function dynamicEntryOf(
       variant,
       valid: new RegExp(rule.keyPattern, 'u').test(name),
       protected: rule.protected?.includes(name) ?? false,
+      isolated: rule.isolated ?? false,
     };
   }
   return undefined;
+}
+
+/**
+ * Whether a full path reads as a secret by its last segment, as `isSecretPath` judges it. Whoever adds a dynamic entry
+ * chooses its name, so a name such as `corp-token` says nothing about the settings below it: the entry's own fields
+ * decide. A bare value in an entry's place is still judged by its name, because it may be a credential.
+ */
+export function isSecretName(
+  rules: ConfigRules | undefined,
+  key: string,
+  holdsSettings: boolean,
+): boolean {
+  if (!isSecretPath(key)) return false;
+  if (!rules || !holdsSettings) return true;
+  const entry = dynamicEntryOf(rules, key.split('.').slice(1).join('.'));
+  return !entry?.valid || entry.field !== '';
 }
 
 export function isFixedPath(path: string): boolean {

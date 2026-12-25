@@ -63,20 +63,34 @@ export function NotificationSettingsPage(): ReactElement {
         actions={
           <>
             {tab !== 'channels' ? null : canAddChannel(data) ? (
-              <Button onClick={() => setAdding(true)}>
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('channels.add')}
+                onClick={() => setAdding(true)}
+              >
                 <PlusIcon aria-hidden />
-                {t('channels.add')}
+                <span className='max-sm:sr-only'>{t('channels.add')}</span>
               </Button>
             ) : offersChannelGuide(data) ? (
-              <Button onClick={() => openGuide('')}>
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('channels.guideTitle')}
+                onClick={() => openGuide('')}
+              >
                 <FileTextIcon aria-hidden />
-                {t('channels.guideTitle')}
+                <span className='max-sm:sr-only'>
+                  {t('channels.guideTitle')}
+                </span>
               </Button>
             ) : null}
             {tab === 'kinds' ? (
-              <Button onClick={() => setTemplateGuide(true)}>
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('templates.add')}
+                onClick={() => setTemplateGuide(true)}
+              >
                 <PlusIcon aria-hidden />
-                {t('templates.add')}
+                <span className='max-sm:sr-only'>{t('templates.add')}</span>
               </Button>
             ) : null}
             <RefreshButton
@@ -100,19 +114,18 @@ export function NotificationSettingsPage(): ReactElement {
         onValueChange={(value) =>
           openTab(value as (typeof NOTIFICATION_SETTINGS_TABS)[number])
         }
-        className='min-w-0'
+        className='min-w-0 gap-6'
       >
-        <TabsList
-          variant='line'
-          className='h-auto w-full justify-start overflow-x-auto border-b'
-        >
-          {NOTIFICATION_SETTINGS_TABS.map((value) => (
-            <TabsTrigger key={value} value={value} className='flex-none'>
-              {t(`settings.tabs.${value}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value='channels' className='pt-4'>
+        <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+          <TabsList variant='line' aria-label={t('settings.title')}>
+            {NOTIFICATION_SETTINGS_TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`settings.tabs.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value='channels'>
           <ChannelsTab
             onShowTest={(channel, q) =>
               openTab('deliveries', { channel, q, range: '24h' })
@@ -132,7 +145,7 @@ export function NotificationSettingsPage(): ReactElement {
             }
           />
         </TabsContent>
-        <TabsContent value='kinds' className='pt-4'>
+        <TabsContent value='kinds'>
           <NotificationKinds
             selectedId={selectedKind}
             onSelect={selectKind}
@@ -141,7 +154,7 @@ export function NotificationSettingsPage(): ReactElement {
             channels={channels}
           />
         </TabsContent>
-        <TabsContent value='deliveries' className='pt-4'>
+        <TabsContent value='deliveries'>
           <DeliveriesTab
             filter={filter}
             onFilterChange={changeFilter}
@@ -154,7 +167,7 @@ export function NotificationSettingsPage(): ReactElement {
             onLoadingChange={onTabLoadingChange.deliveries}
           />
         </TabsContent>
-        <TabsContent value='runtime' className='pt-4'>
+        <TabsContent value='runtime'>
           <RuntimeTab
             revision={revision}
             onGuide={() => openGuide('retry')}

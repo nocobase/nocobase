@@ -84,15 +84,12 @@ export function describeMailRoute(
         ? apiErrorResponse(status)
         : apiErrorResponse(status, description);
   }
-  const interactive =
-    access === 'session' ||
-    access === MAIL_ACCESS.settingsManage ||
-    access === MAIL_ACCESS.settingsConfigure;
+  const interactive = access === 'session';
   // A personal route acts on the caller's own mailboxes, which the Mail workspace permission guards.
   const requirement =
     typeof access === 'string'
       ? `Requires the \`${mailAccessKey(MAIL_ACCESS.workspace)}\` permission${interactive ? ' and a sign-in session' : ''} for the current user.`
-      : `Requires the \`${mailAccessKey(access)}\` permission.${interactive ? ' Requires a sign-in session.' : ''}`;
+      : `Requires the \`${mailAccessKey(access)}\` permission.`;
   return describeRoute({
     tags: ['Mail'],
     security: interactive
@@ -213,6 +210,29 @@ export function logPage<T>(
         ? { latestUpdatedAt: page.latestUpdatedAt }
         : {}),
     },
+  };
+}
+
+/** The filter of a caller's message list, from its query. */
+export function messageFilter(query: {
+  readonly accountId?: string;
+  readonly folderId?: string;
+  readonly labelId?: string;
+  readonly conversationId?: string;
+  readonly q?: string;
+  readonly participant?: string;
+  readonly unread?: boolean;
+  readonly starred?: boolean;
+}): import('../shared/mail.js').MailMessageFilter {
+  return {
+    accountIds: query.accountId ? [query.accountId] : undefined,
+    folderIds: query.folderId ? [query.folderId] : undefined,
+    labelIds: query.labelId ? [query.labelId] : undefined,
+    conversationId: query.conversationId,
+    query: query.q,
+    participant: query.participant,
+    unread: query.unread,
+    starred: query.starred,
   };
 }
 
@@ -632,6 +652,7 @@ export { MAIL_ACCESS } from '../shared/access.js';
 export { mailAssemblyInfoToken, mailServiceToken } from './tokens.js';
 /** Configuration and public URL resolution used for Mail OAuth. */
 export {
+  resolveMailConfig,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   type MailConfig,

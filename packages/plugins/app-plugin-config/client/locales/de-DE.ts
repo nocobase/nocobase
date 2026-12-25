@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const deDE: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Oberfläche und Erscheinungsbild' },
+    settings: { appearance: 'Erscheinungsbild' },
     actions: { read: 'Ansehen', manage: 'Ändern' },
   },
   common: { loading: 'Wird geladen' },
@@ -46,7 +46,7 @@ const deDE: ConfigClientResource = {
   },
   sections: {
     client: {
-      title: 'Oberfläche und Erscheinungsbild',
+      title: 'Erscheinungsbild',
       description:
         'Legen Sie Anwendungsname, Markenbilder, Standarddarstellung und Navigationslayout fest.',
     },
@@ -72,9 +72,9 @@ const deDE: ConfigClientResource = {
       watermarkNone: 'Leer: kein Wasserzeichen',
       watermarkHide: 'Wasserzeichen ausblenden',
       fallbacks: {
-        dark: 'Nicht gesetzt: verwendet das helle Logo',
-        mark: 'Nicht gesetzt: verwendet das helle Logo',
-        markDark: 'Nicht gesetzt: verwendet das helle Zeichen',
+        dark: 'Logo des hellen Modus',
+        mark: 'Logo des hellen Modus',
+        markDark: 'Zeichen des hellen Modus',
       },
       image: {
         upload: 'Hochladen',

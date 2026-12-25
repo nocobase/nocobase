@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelError } from '../gateway.js';
+import { ModelError } from '../model-error.js';
 import {
   baseUrlOf,
   headersOf,

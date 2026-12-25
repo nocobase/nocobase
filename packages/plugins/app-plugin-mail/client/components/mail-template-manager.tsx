@@ -1,12 +1,14 @@
 import { useToaster } from '@nocobase/app-client';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
-import { FileText } from 'lucide-react';
+import { FileText, PenLine } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
+import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
+import { FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 import { plainTextToMailHtml } from '../lib/mail-template.js';
 import { mailErrorMessage, type MailTemplate } from '../mail-client.js';
@@ -46,10 +48,16 @@ const EMPTY_TEMPLATE: TemplateDraft = {
 export interface MailTemplateManagerProps {
   /** Told whether the form holds changes that are not saved, such as to ask before the page moves on. */
   readonly onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * Offers Use now on each saved template, which writes a message from it, as Mail settings in the Mail workspace does
+   * with the shared composer. Without it, the templates are only managed here.
+   */
+  readonly onUse?: (template: MailTemplate) => void;
 }
 
 export function MailTemplateManager({
   onDirtyChange,
+  onUse,
 }: MailTemplateManagerProps = {}): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -211,6 +219,17 @@ export function MailTemplateManager({
                   }}
                   selected={draft.id === template.id}
                   actions={[
+                    ...(onUse
+                      ? [
+                          {
+                            key: 'use',
+                            label: t('templates.useNow', {
+                              defaultValue: 'Use now',
+                            }),
+                            onClick: () => onUse(template),
+                          },
+                        ]
+                      : []),
                     {
                       key: 'delete',
                       label: t('templates.delete', {
@@ -242,21 +261,34 @@ export function MailTemplateManager({
         </section>
         <section className='flex min-h-0 min-w-0 flex-col border-t lg:border-t-0 lg:border-l'>
           <div className='min-h-0 flex-1 space-y-5 overflow-y-auto p-4'>
-            <h2 className='text-base font-semibold'>
-              {t(draft.id ? 'templates.edit' : 'templates.new', {
-                defaultValue: draft.id ? 'Edit template' : 'New template',
-              })}
-            </h2>
+            <div className='flex items-center justify-between gap-2'>
+              <h2 className='text-base font-semibold'>
+                {t(draft.id ? 'templates.edit' : 'templates.new', {
+                  defaultValue: draft.id ? 'Edit template' : 'New template',
+                })}
+              </h2>
+              {onUse && saved ? (
+                // What is written is the saved template, so unsaved changes are saved first.
+                <Button
+                  disabled={busy || dirty}
+                  onClick={() => onUse(saved)}
+                  size='sm'
+                  type='button'
+                  variant='outline'
+                >
+                  <PenLine aria-hidden='true' />
+                  {t('templates.useNow', { defaultValue: 'Use now' })}
+                </Button>
+              ) : null}
+            </div>
             <MailFormError message={error} />
 
             <div className='grid gap-2'>
-              <label
-                className='text-sm font-medium'
-                htmlFor='mail-template-name'
-              >
+              <FieldLabel htmlFor='mail-template-name' required>
                 {t('templates.name', { defaultValue: 'Template name' })}
-              </label>
+              </FieldLabel>
               <Input
+                aria-required='true'
                 disabled={busy}
                 id='mail-template-name'
                 onChange={(event) =>

@@ -8,7 +8,7 @@ import { SettingsPage } from './settings-page.js';
 import { appearanceTitleKey } from './titles.js';
 import { useSettingsEditor } from './use-settings-editor.js';
 
-/** System settings › Application & appearance › Interface and appearance. */
+/** System settings › Application & appearance › Appearance. */
 export default function AppearancePage(): ReactElement {
   const { t } = useConfigTranslation();
   const editor = useSettingsEditor({

@@ -348,9 +348,9 @@ it('reviews every change before saving and marks high-risk permissions', async (
     name: words.review.title,
   });
   expect(within(dialog).getByText(crmTitle)).toBeVisible();
-  expect(within(dialog).getByText('Customers · View customers')).toBeVisible();
+  expect(within(dialog).getByText('Customers: View customers')).toBeVisible();
   const risky = within(dialog)
-    .getByText(/· Change roles$/)
+    .getByText(/: Change roles$/)
     .closest('li');
   expect(risky).toHaveAttribute('data-risk', 'high');
   expect(within(dialog).getByRole('alert')).toHaveTextContent(

@@ -2,6 +2,208 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-24.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.2)
+
+### 🎉 新特性
+
+- **[创建应用]** 使用 `--template tenant` 创建企业版租户应用，或使用 `--template tenant+multi-portal` 同时启用多门户。 ([#12555](https://github.com/nocobase/nocobase/pull/12555))
+
+### 🐛 修复
+
+- **[界面]**
+  - 优化独立侧栏顶部返回标题的字号与边距，避免 Personal settings 等标题截断，并支持跨审批、系统设置与个人设置等独立侧栏逐层返回，页面刷新后仍保留返回来源。 ([#12557](https://github.com/nocobase/nocobase/pull/12557))
+  - 修复编辑模型价格、添加运行时等部分弹框底部操作按钮比其他弹框偏矮的问题。 ([#12558](https://github.com/nocobase/nocobase/pull/12558))
+
+## [nocobase-v3-beta/2026-12-24.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-24.1)
+
+### 🎉 新特性
+
+- **[Agent]** 在「系统设置 › AI › CLI」中新增 CLI 访问配置页，支持管理员按需启用外部 CLI 访问（默认关闭）、开启只读模式、在线自定义命令名与显示名称，以及按模块管理开放范围。 ([#12537](https://github.com/nocobase/nocobase/pull/12537))
+
+### 🚀 优化
+
+- **[界面]**
+  - 统一各设置列表的表头样式；通知模板改用带提示的警示图标标出未配置的渠道；插件列表不再在表格内重复显示启用数量。 ([#12543](https://github.com/nocobase/nocobase/pull/12543))
+  - 部门、模型价格、密码、显示名称、邮件模板和邮件标签表单的必填字段，统一在标签文字右侧显示星号。 ([#12544](https://github.com/nocobase/nocobase/pull/12544))
+  - 统一添加 Agent、编辑成员和查看定时任务执行详情等右侧抽屉的宽度与标题字号，并让执行时间线与抽屉内容对齐。 ([#12550](https://github.com/nocobase/nocobase/pull/12550))
+- **[邮箱]** 邮件较多的邮箱打开和翻页更快，收件箱、草稿和未读数量也更快显示。 ([#12545](https://github.com/nocobase/nocobase/pull/12545))
+- **[文件]** 文件存储设置改用标准表格，检查操作统一放到页头和行菜单，磁盘详情页更清晰。 ([#12548](https://github.com/nocobase/nocobase/pull/12548))
+
+### 🐛 修复
+
+- **[通知]** 修改通知渠道的 SMTP 主机、端口或 TLS 设置时，需重新填写已保存的密码。 ([#12514](https://github.com/nocobase/nocobase/pull/12514))
+- **[审批]** 发布人员仍可在审批管理中启用版本和开关审批提交，Agent、受限密钥和远程 CLI 不再支持这两项操作。 ([#12536](https://github.com/nocobase/nocobase/pull/12536))
+- **[邮箱]** 邮箱筛选和用户角色的下拉面板与选择框等宽。 ([#12546](https://github.com/nocobase/nocobase/pull/12546))
+
+## [nocobase-v3-beta/2026-12-23.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.2)
+
+### 🎉 新特性
+
+- **[认证]** 可在“身份认证”设置页开启、关闭和修改用户名登录、命令行登录和 API 密钥；已配置的登录方式会自动显示在登录页，无需改代码；通知新增企业微信群机器人。 ([#12440](https://github.com/nocobase/nocobase/pull/12440))
+- **[审批]**
+  - 审批人可以选择发起人所在部门或其上若干级部门的负责人、成员，预览会说明每个人是怎么找到的。 ([#12461](https://github.com/nocobase/nocobase/pull/12461))
+  - 插件可以添加等待处理结果的审批节点，并在审批中心显示处理进度。 ([#12466](https://github.com/nocobase/nocobase/pull/12466))
+- **[应用模板]** 使用默认模板创建的应用支持日语界面，导航、系统设置、登录页、首页和数据库页面均已翻译。 ([#12468](https://github.com/nocobase/nocobase/pull/12468))
+- **[邮箱]** 添加邮件服务商时可直接选择 Gmail、iCloud、QQ 邮箱等常用邮箱预设，服务商名称随界面语言显示，连接邮箱时提示应填写哪种密码。 ([#12471](https://github.com/nocobase/nocobase/pull/12471))
+- **[Agent]** 应用可以自带技能并在升级时自动更新；你改过的技能保持不变，有新版本时可对比后再更新。 ([#12473](https://github.com/nocobase/nocobase/pull/12473))
+
+### 🚀 优化
+
+- **[多语言]** 全部内置插件的页面和设置、插件列表以及账号邮件补齐 12 种语言的译文，日语、韩语、俄语表达更自然；API 密钥提醒按接收人的语言发送。 ([#12418](https://github.com/nocobase/nocobase/pull/12418))
+- **[认证]** 社交账号登录和单点登录的开启指引改为按当前的认证器配置生成提示词，并为飞书、钉钉和企业微信提供可用的代码。 ([#12472](https://github.com/nocobase/nocobase/pull/12472))
+- **[审批]**
+  - 审批检查不再导入候选版本，可通过远程命令 approvals versions enable 启用已审核的版本。 ([#12478](https://github.com/nocobase/nocobase/pull/12478))
+  - 撤回审批后可在原单据上修改并重新提交，也可以彻底撤销；已撤回和被退回的审批会显示在“待我处理”的“待修改”中。 ([#12490](https://github.com/nocobase/nocobase/pull/12490))
+  - 审批扩展现在可以按任务检查和筛选人员，并为各环境单独保存多份名单。 ([#12495](https://github.com/nocobase/nocobase/pull/12495))
+  - 将待申请人修改的审批状态缩短为“已撤回”和“已退回”。 ([#12508](https://github.com/nocobase/nocobase/pull/12508))
+- **[应用模板]**
+  - 手机顶栏更宽松：收件箱和“更多”按钮去掉边框，头像缩小，演示模式按钮改用短文字。 ([#12481](https://github.com/nocobase/nocobase/pull/12481))
+  - 将设置与独立业务侧栏的返回入口移至顶部标题左侧（移动端目录页移至页面标题左侧），主操作按钮与无边框浅底设置搜索框全宽居中展示，顶部分隔线仅在列表滚动时显示。 ([#12500](https://github.com/nocobase/nocobase/pull/12500))
+- **[客户端]** 页面打开更快：插件的编辑器和对话组件在用到时才下载，语言包只下载当前语言。 ([#12485](https://github.com/nocobase/nocobase/pull/12485))
+- **[知识库]** 使用智能体或知识库的应用在保留 PPTX 文字提取功能的同时减小了部署包体积。 ([#12487](https://github.com/nocobase/nocobase/pull/12487))
+
+### 🐛 修复
+
+- **[审批]**
+  - 审批中心列表可一键清除审批筛选和搜索，卡片金额与详情页格式一致，链接中的审批显示名称而非内部标识，从详情返回时保留列表位置；审批标题可正确显示申请人姓名。 ([#12380](https://github.com/nocobase/nocobase/pull/12380))
+  - 统一繁体中文的顺序审批和审批单用词，并在法语状态中明确标注申请已退回修改。 ([#12458](https://github.com/nocobase/nocobase/pull/12458))
+  - 审批的「单据」页签默认列出所有版本的单据，手机端显示每条单据的版本号，未设置分类时标题与图标居中对齐。 ([#12465](https://github.com/nocobase/nocobase/pull/12465))
+  - 角色编辑中的审批权限现在只在「系统设置」中展示，保存前的检查不再重复统计修改数和高危权限数。 ([#12477](https://github.com/nocobase/nocobase/pull/12477))
+  - 简体中文审批通知和站内信的操作与结果用词已和审批页面统一。 ([#12496](https://github.com/nocobase/nocobase/pull/12496))
+  - 审批大列表加载更高效，待办搜索按字面匹配 % 和 _，钩子卡住时详情页会停止自动刷新。 ([#12502](https://github.com/nocobase/nocobase/pull/12502))
+  - 配置大量审批流程时，审批中心的筛选器和可发起列表加载更快。 ([#12532](https://github.com/nocobase/nocobase/pull/12532))
+- **[多语言]** 语言菜单显示“简体中文”“繁體中文”“Bahasa Indonesia”等完整名称，不再带地区名或显示成国家名。 ([#12483](https://github.com/nocobase/nocobase/pull/12483))
+- **[界面]** 修复多个设置页面中弹窗含义不清、新建按钮重复和报错不明确的问题，放弃已填写内容前会先询问，并清楚说明数据规则适用于哪些人。 ([#12484](https://github.com/nocobase/nocobase/pull/12484))
+- **[定时任务]** 修复了定时任务插件从 1.x 升级后旧规则反复报找不到处理程序的问题。 ([#12486](https://github.com/nocobase/nocobase/pull/12486))
+- **[权限]** 修改角色或 API 密钥的查看范围不再放大其他操作的范围，保存角色前的确认框会列出每一处范围变化。 ([#12491](https://github.com/nocobase/nocobase/pull/12491))
+- **[认证]** 「账号与安全」页面将第三方账号移到登录过的设备上方，并显示各登录方式的本地化名称和专属图标。 ([#12492](https://github.com/nocobase/nocobase/pull/12492))
+- **[演示模式]** 修复了快速登录的访客可以导入、清空、重置演示数据和修改演示配置的问题。 ([#12493](https://github.com/nocobase/nocobase/pull/12493))
+- **[Agent]** Agent 回复期间未能发出的消息及其附件在刷新页面后仍会保留，可重新发送或丢弃。 ([#12494](https://github.com/nocobase/nocobase/pull/12494))
+
+## [nocobase-v3-beta/2026-12-23.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-23.1)
+
+### 🎉 新特性
+
+- **[Agent 运行器]** Agent 执行机在任务首次需要而本机缺少代码托管平台官方 CLI（gh、glab、gt 或 gitee）时自动安装，向应用上报各 CLI 的状态，并新增 `nocobase-runner host-tools install` 命令用于提前安装。 ([#12391](https://github.com/nocobase/nocobase/pull/12391))
+- **[模板打印]** 服务端插件可以检查 Word 模板并生成带有日期、金额格式和循环明细行的 DOCX 文件。 ([#12402](https://github.com/nocobase/nocobase/pull/12402))
+- **[通知]** 通知投递日志可以显示通知对应的业务记录名称（如订单号），点击打开该记录，并支持按名称查找投递。 ([#12405](https://github.com/nocobase/nocobase/pull/12405))
+- **[应用模板]** 首页会向管理员显示已预装但未启用的插件能力，例如知识库、邮箱和审批，标为「未启用」，点击可查看启用命令；卡片的顺序和名称与系统设置保持一致，AI 和外观卡片改为引导管理员进入系统设置。 ([#12409](https://github.com/nocobase/nocobase/pull/12409))
+- **[审批]** 审批函数可声明调用方式，并限制每次调用的等待时间。 ([#12414](https://github.com/nocobase/nocobase/pull/12414))
+- **[认证]** 支持在应用配置中开启或关闭登录方式、添加社交登录和 OIDC 提供方，无需重启应用。 ([#12434](https://github.com/nocobase/nocobase/pull/12434))
+- **[命令行]** 执行 `plugin register` 启用插件时一并注册插件的配置，启用邮箱后应用不再无法启动。 ([#12435](https://github.com/nocobase/nocobase/pull/12435))
+- **[应用基础]** 插件页会标出项目自定义插件和第三方插件，并支持按来源筛选。 ([#12449](https://github.com/nocobase/nocobase/pull/12449))
+
+### 🚀 优化
+
+- **[审批]**
+  - 社区版部署包更小，重启后可直接复用审批版本保存的脚本。 ([#12379](https://github.com/nocobase/nocobase/pull/12379))
+  - 优化审批插件中英文界面文案并统一审批术语表述。 ([#12392](https://github.com/nocobase/nocobase/pull/12392))
+  - 插件可以在审批单据标题旁添加按钮。 ([#12412](https://github.com/nocobase/nocobase/pull/12412))
+  - 审批中选择版本统一称为“使用此版本”，发起过审批单的版本由“已冻结”改为显示“已使用”。选人器的“添加条件”改为“添加人员”。 ([#12457](https://github.com/nocobase/nocobase/pull/12457))
+- **[邮箱]**
+  - 新建应用改为默认预装但不启用邮箱插件，需要双向邮箱同步或团队邮箱时可按需注册启用。 ([#12388](https://github.com/nocobase/nocobase/pull/12388))
+  - 邮箱列表中的每封邮件压缩为三行，同屏可显示约两倍的邮件；已发送的邮件显示收件人，“全部账号”视图中用颜色标出每封邮件所属的账号。 ([#12394](https://github.com/nocobase/nocobase/pull/12394))
+  - 邮箱页面改到 `/mailboxes`、`/mailboxes/team` 和 `/mailboxes/accounts`；旧的 `/mail`、`/mail/team`、`/mail/accounts` 链接（包括 OAuth 回跳地址）会带着查询参数和锚点自动跳转到新页面，邮件 API、OAuth 回调和服务商 Webhook 地址保持不变。 ([#12398](https://github.com/nocobase/nocobase/pull/12398))
+  - 邮箱侧栏的「返回」和「写邮件」合并为一行，仅在发送时提示缺少收件人，未改动的新邮件不再显示有未保存的更改，仅连接多个邮箱时才在列表中显示所属邮箱。 ([#12463](https://github.com/nocobase/nocobase/pull/12463))
+- **[部门]** 部门页面改用与其他系统设置页一致的标签栏，手机上的按钮、输入框等控件也恢复标准尺寸，默认主题和紧凑主题下都是如此。 ([#12396](https://github.com/nocobase/nocobase/pull/12396))
+- **[应用模板]**
+  - 首页、登录页品牌面板和收起的侧栏页脚改用 NocoBase 宣传语“用 AI 开发业务系统，从 NocoBase 开始。”，品牌面板卡片改为介绍 NocoBase 提供的能力。 ([#12400](https://github.com/nocobase/nocobase/pull/12400))
+  - 默认模板现在可在隔离的本地实例中生成可重复使用的测试账号和大批量数据。 ([#12429](https://github.com/nocobase/nocobase/pull/12429))
+  - 系统设置菜单上方的「返回」和「搜索设置」合并为一行，桌面和手机上都能显示更多菜单项。 ([#12441](https://github.com/nocobase/nocobase/pull/12441))
+- **[Agent]**
+  - Agent 对话中所有“新对话”按钮统一显示为加号，侧边面板对话列表中的该按钮在悬停时显示“新对话”。 ([#12407](https://github.com/nocobase/nocobase/pull/12407))
+  - 对话列表的搜索和筛选收进标题旁的图标，并在标签上显示需要你处理和进行中的对话数量。 ([#12408](https://github.com/nocobase/nocobase/pull/12408))
+  - 在电脑上进入「我的对话」时，自动打开最近一条需要你处理的对话，没有则打开最近的一条。 ([#12444](https://github.com/nocobase/nocobase/pull/12444))
+- **[界面]**
+  - 统一核心插件系统设置页面的顶部布局、刷新按钮与移动端筛选抽屉交互。 ([#12416](https://github.com/nocobase/nocobase/pull/12416))
+  - 统一移动端筛选面板为支持下拉关闭的底部抽屉，居中显示标题并常驻「清除筛选」与「完成」操作栏。 ([#12417](https://github.com/nocobase/nocobase/pull/12417))
+- **[表格设置]** 表格设置自动保存后以提示消息反馈结果，保存失败时可重试，并去掉了容易让人误以为需要手动保存的「完成」按钮。 ([#12447](https://github.com/nocobase/nocobase/pull/12447))
+- **[通知]** 从顶栏或链接打开站内信时自动标为已读，站内信列表更紧凑，滚动时自动加载更多消息。 ([#12448](https://github.com/nocobase/nocobase/pull/12448))
+- **[知识库]** 会话清理不再阻塞请求，知识提议、文档版本、技能历史和长对话加载更快。 ([#12450](https://github.com/nocobase/nocobase/pull/12450))
+- **[权限]**
+  - API 密钥和 Agent 可以授予原先仅限真人的操作，例如管理角色、账号和审批流程。有风险的操作标注为“敏感”或“高危”，不会被自动选中，使用模板时也不会；勾选高危操作时需要确认。 ([#12455](https://github.com/nocobase/nocobase/pull/12455))
+  - 界面语言为日语时，「角色与权限」和「API 密钥」页面显示日语。 ([#12464](https://github.com/nocobase/nocobase/pull/12464))
+
+### 🐛 修复
+
+- **[客户端]** 打开审批中心时直接显示「待我处理」，不再出现空白页，浏览器后退也不会回到空白页。 ([#12374](https://github.com/nocobase/nocobase/pull/12374))
+- **[审批]**
+  - 审批版本在各语言中统一用「使用此版本」切换；多个标签页同时上传时不再误报审批正在被修改；过期未保存的附件不再占用 50 个上传名额。 ([#12384](https://github.com/nocobase/nocobase/pull/12384))
+  - 审批流程图显示部门负责人等审批人类型的名称，预览用户时提示需要查看用户的权限。 ([#12415](https://github.com/nocobase/nocobase/pull/12415))
+- **[界面]** 系统设置：登录页预览标题改为「登录页展示内容」，系统密钥和 MCP 模块搜索可一键清空，「恢复默认」无需悬停即可识别，部门的每页条数菜单与用户列表一致。 ([#12385](https://github.com/nocobase/nocobase/pull/12385))
+- **[部门]**
+  - 还没有部门或职位时，「部门与成员」和「职位管理」不再先闪现列表和操作按钮再显示空状态。 ([#12390](https://github.com/nocobase/nocobase/pull/12390))
+  - 职位管理在宽屏下也提供搜索、启停状态筛选和覆盖部门数；搜索或筛选无结果时，在任意窗口宽度下都可清除条件。 ([#12393](https://github.com/nocobase/nocobase/pull/12393))
+  - 部门与成员页面在列表工具栏显示当前部门，搜索无结果时保持当前范围并提供单一的“清空搜索”提示，且只有在编辑中移除全部部门时才提示将变为未分配。 ([#12397](https://github.com/nocobase/nocobase/pull/12397))
+  - 部门成员列表的列宽随内容分配，负责人和停用标签与姓名保持同一行。 ([#12454](https://github.com/nocobase/nocobase/pull/12454))
+- **[数据库]**
+  - 修复了使用 TypeScript 7.1.2 编译数据库关联查询时出现的类型错误。 ([#12403](https://github.com/nocobase/nocobase/pull/12403))
+  - Oracle 筛选和 SQL Server 外键现在会遵循配置，升级前也会检查实际使用的数据库和 Linux 兼容性。 ([#12427](https://github.com/nocobase/nocobase/pull/12427))
+- **[命令行]**
+  - 修复了 dev-local 应用在 `packages/*` 下添加本地插件后生产构建失败的问题。 ([#12404](https://github.com/nocobase/nocobase/pull/12404))
+  - 本次安全更新后，未启用 TLS 的 MySQL 8 首次连接或重启后可能无法连接或备份，请启用 TLS 验证，或仅在可信网络中设置 `driverOptions.allowPublicKeyRetrieval: true`。 ([#12419](https://github.com/nocobase/nocobase/pull/12419))
+- **[应用基础]**
+  - “系统设置 › 插件”和 `plugin inspect` 不再把定时任务误报为只启用了一部分，重新登记插件时也不会再写回它已废弃的命令入口。 ([#12406](https://github.com/nocobase/nocobase/pull/12406))
+  - 模型服务无法连接时给出网络排查提示，不再误标 API 密钥；单点登录、社交账号指南和密码找回设置更清晰；知识库搜索不再等待索引写入。 ([#12438](https://github.com/nocobase/nocobase/pull/12438))
+- **[Agent]**
+  - 修复无法将 Chat Agent 设为自己的默认 Agent 的问题；只有查看权限的成员可以从用户列表打开用户详情；个人设置中可以修改显示名称。 ([#12422](https://github.com/nocobase/nocobase/pull/12422))
+  - Agent 会话和知识库索引重建可从临时故障中恢复，后台任务也能更可靠地报告错误。 ([#12424](https://github.com/nocobase/nocobase/pull/12424))
+- **[API 密钥]** 通过自定义请求头发送的 API 密钥不再被当作登录会话，也不能读取权限目录；编辑密钥后闲置自动停用规则继续生效；会话不再意外丢失或延长；格式错误的 LDAP 名称不再被误判为匹配。 ([#12423](https://github.com/nocobase/nocobase/pull/12423))
+- **[Agent 运行器]** Codex 会话和任务现在可以同时使用执行机上的个人技能和应用提供的线上技能。 ([#12425](https://github.com/nocobase/nocobase/pull/12425))
+- **[服务端]** 修复了权限预览不准确、接口错误格式不一致、后台任务停滞和安装失败的问题。 ([#12436](https://github.com/nocobase/nocobase/pull/12436))
+- **[应用模板]**
+  - 隔离测试数据现在可以导入到插件会在启动时写入自有数据的应用。 ([#12439](https://github.com/nocobase/nocobase/pull/12439))
+  - 侧边栏各级菜单的计数和展开箭头统一靠右对齐，并为子菜单中的名称留出更多空间。 ([#12445](https://github.com/nocobase/nocobase/pull/12445))
+- **[表格设置]**
+  - 切换列表时，「表格设置」按钮保持显示，不再先消失再出现。 ([#12442](https://github.com/nocobase/nocobase/pull/12442))
+  - 修复连续修改多项表格设置时偶尔丢失其中一项改动的问题。 ([#12460](https://github.com/nocobase/nocobase/pull/12460))
+- **[通知]** 修复通知设置页的渠道、通知模板和发送记录表格中文字、图标和标签没有垂直居中对齐的问题。 ([#12443](https://github.com/nocobase/nocobase/pull/12443))
+- **[配置]** 外观页的水印缩略图、实时预览和色彩模式小图改为显示当前主题的主色。 ([#12446](https://github.com/nocobase/nocobase/pull/12446))
+- **[权限]** 修复全选业务操作或勾选「Agent 和技能」权限后，创建或保存系统密钥报错的问题。 ([#12452](https://github.com/nocobase/nocobase/pull/12452))
+- **[定时任务]** 在定时任务页面切换界面语言后，任务名称和说明立即显示为新语言，无需刷新页面。 ([#12456](https://github.com/nocobase/nocobase/pull/12456))
+
+## [nocobase-v3-beta/2026-12-20.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-20.1)
+
+### 🎉 新特性
+
+- **[定时任务]** 定时任务页面现在列出插件向管理员展示的所有定时任务，不允许重叠的任务在多实例间同一时间只运行一次，记录每次运行的触发方式与耗时，按可配置的上限保留历史，并允许管理员立即运行或重试代码允许的任务。 ([#12326](https://github.com/nocobase/nocobase/pull/12326))
+- **[客户端]**
+  - 在 `@nocobase/app-client` 中提供统一的侧边栏菜单编排原语，支持自由编排主应用侧边栏、按需引入内置工作台页面，并将系统设置页面提升至主侧边栏。 ([#12329](https://github.com/nocobase/nocobase/pull/12329))
+  - 应用可以用纯 JSON 配置重新排列、分组、分隔和隐藏顶栏按钮与头像菜单中的条目，并添加自己的头像菜单条目。 ([#12332](https://github.com/nocobase/nocobase/pull/12332))
+  - 业务模块可以在路由上声明独立的左侧边栏，带返回上一页、主操作和底部快捷入口，无需在页面内再嵌一层侧边栏。 ([#12334](https://github.com/nocobase/nocobase/pull/12334))
+  - 拥有独立侧边栏的模块现在可以用自身数据生成的导航（如文件夹、标签或对话历史）填充侧边栏，同时保留返回、主操作和底部快捷入口。 ([#12337](https://github.com/nocobase/nocobase/pull/12337))
+- **[审批]** 注册预装的审批插件后，可创建带版本的申请表单，并在审批中心处理申请。 ([#12331](https://github.com/nocobase/nocobase/pull/12331))
+- **[邮箱]** 邮箱改为独立侧边栏工作区：侧栏提供写邮件、账户、文件夹和标签，底部可进入团队邮箱、邮箱设置和邮箱管理；「我的邮箱」从个人设置迁入邮箱设置，顶栏新增带未读数的邮箱按钮。 ([#12344](https://github.com/nocobase/nocobase/pull/12344))
+- **[部门]** 新建的默认应用将部门管理紧排在用户管理下方，内置成员和职位管理，并将部门树菜单中的操作显示为「编辑」。 ([#12346](https://github.com/nocobase/nocobase/pull/12346))
+
+### 🚀 优化
+
+- **[界面]**
+  - 优化邀请用户、账号与安全、通知和我的邮箱的中文说明，「前往偏好设置」和「查看运行记录」链接悬停时显示手形光标。 ([#12300](https://github.com/nocobase/nocobase/pull/12300))
+  - 审批（原「审批中心」）和邮箱默认在主菜单中显示，右上角快捷图标按钮改为可选配置。 ([#12360](https://github.com/nocobase/nocobase/pull/12360))
+  - 统一主菜单中内置协作工作区的默认排序（审批、邮箱、知识库），位于业务菜单和平台入口之后。 ([#12361](https://github.com/nocobase/nocobase/pull/12361))
+- **[权限]**
+  - 用户、角色成员、数据规则适用对象和 API 密钥选择器每次显示 20 条，可点击「加载更多」继续浏览；新建系统密钥时负责人显示姓名而不再显示用户 ID。 ([#12302](https://github.com/nocobase/nocobase/pull/12302))
+  - 角色权限编辑器按系统设置菜单的顺序列出各页面，并显示所属上级菜单。操作项改为自动换行，不再被截断。 ([#12354](https://github.com/nocobase/nocobase/pull/12354))
+- **[API 密钥]** API 密钥规则可在 config.yml 或环境变量中设置并通过 `nocobase config` 管理；密钥规则页面显示每条规则的来源，并可恢复默认值。 ([#12308](https://github.com/nocobase/nocobase/pull/12308))
+- **[审计]** 支持设置和锁定审计日志默认保留天数，未单独设置保留期的文件目标会在启动时继承该值。 ([#12310](https://github.com/nocobase/nocobase/pull/12310))
+- **[后台任务]** 开发者可以单次触发定时任务而不改变原排程，任务默认跳过重叠执行。 ([#12324](https://github.com/nocobase/nocobase/pull/12324))
+- **[定时任务]** 管理员可以在默认应用中查看内置维护任务并调整运行历史保留上限。 ([#12330](https://github.com/nocobase/nocobase/pull/12330))
+- **[审批]**
+  - 审批中心使用独立侧边栏并显示数量，各列表在一行内按审批类型筛选和按标题搜索，「我发起的」新增草稿标签，打开的审批会保持所在列表的选中状态。 ([#12338](https://github.com/nocobase/nocobase/pull/12338))
+  - 启用审批的应用部署后可节省约 12 MB 磁盘空间。 ([#12373](https://github.com/nocobase/nocobase/pull/12373))
+  - 审批详情页的「终止」改为仅在展开「更多」菜单后显示，桌面端和移动端均如此，避免审批管理员误点。 ([#12378](https://github.com/nocobase/nocobase/pull/12378))
+- **[组织]** 将 `@nocobase/app-plugin-organization` 标记为废弃，不再推荐新应用启用，并引导新应用使用 `@nocobase/app-plugin-department`。 ([#12359](https://github.com/nocobase/nocobase/pull/12359))
+- **[部门]** 部门接口、页面和扩展入口中的职位统一使用 Job Title 命名，例如 `/api/departments/job-titles` 和 `jobTitleId`；页面地址改为 `…/department/job-titles`。 ([#12368](https://github.com/nocobase/nocobase/pull/12368))
+
+### 🐛 修复
+
+- **[API 密钥]** 新建个人或系统 API 密钥时，校验错误改为显示在对应字段下方，并自动聚焦第一个出错字段，不再堆在页面底部。 ([#12298](https://github.com/nocobase/nocobase/pull/12298))
+- **[命令行]**
+  - 首次注册已弃用插件时需显式指定 --allow-deprecated，已注册的插件可继续使用。 ([#12327](https://github.com/nocobase/nocobase/pull/12327))
+  - 修复了依赖覆写指向本地工作区包或目录时，部署包安装依赖失败的问题。 ([#12348](https://github.com/nocobase/nocobase/pull/12348))
+- **[配置]** 将系统设置中外观页面的英文及其他语言名称统一由「Interface and appearance」缩短为「Appearance」。 ([#12345](https://github.com/nocobase/nocobase/pull/12345))
+
 ## [nocobase-v3-beta/2026-12-19.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-19.1)
 
 ### 🎉 新特性

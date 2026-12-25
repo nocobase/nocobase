@@ -13,9 +13,11 @@ export interface AccessLocale {
         readonly skills: string;
         readonly prices: string;
         readonly mcp: string;
+        readonly cliAccess: string;
       };
     };
     readonly mcpSettings: { readonly read: string; readonly manage: string };
+    readonly cliSettings: { readonly read: string; readonly manage: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -47,11 +49,6 @@ export interface AccessLocale {
       };
     };
     /** Why an action is a person's only, as the permission editor shows it for an API key. */
-    readonly humanOnly: {
-      readonly servicesManage: string;
-      readonly cliUse: string;
-      readonly mcpManage: string;
-    };
     readonly keyScopes: {
       readonly [K in 'agents' | 'runners' | 'prices' | 'services']: {
         readonly title: string;
@@ -91,7 +88,7 @@ const accessEnUS: AccessLocale = {
             title: 'Use in external agents',
             description:
               'Download the application CLI and sign in from external coding agents.',
-            all: 'Use application CLI',
+            all: 'Use in external agents',
           },
         },
       },
@@ -116,18 +113,12 @@ const accessEnUS: AccessLocale = {
         skills: 'Skills',
         prices: 'Usage',
         mcp: 'MCP access',
+        cliAccess: 'CLI access',
       },
     },
     mcpSettings: { read: 'View settings', manage: 'Manage settings' },
+    cliSettings: { read: 'View settings', manage: 'Manage settings' },
     actions: { read: 'View', manage: 'Manage' },
-    humanOnly: {
-      servicesManage:
-        'Managing model services writes provider keys; only a person may do it.',
-      cliUse:
-        'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
-      mcpManage:
-        'Changing what MCP access exposes requires a signed-in person; API keys cannot do it.',
-    },
     keyScopes: {
       agents: {
         title: 'Agents',

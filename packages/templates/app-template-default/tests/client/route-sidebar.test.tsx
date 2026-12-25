@@ -15,14 +15,21 @@ import {
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
+  type AppClientRouteSidebar,
   type AppClientRouteSidebarContentLoader,
   type AppClientRouteSidebarContentProps,
 } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FolderKanban, Home, Inbox, List, Plus, Users } from 'lucide-react';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import {
   Route,
   Routes,
@@ -38,6 +45,7 @@ import {
 } from '../../client/layouts/use-sidebar-preference.js';
 import enUS from '../../client/locales/en-US.js';
 import settingsShellRoutes from '../../client/pages/settings/shell-routes.js';
+import { usePageLeave } from '../../client/routing/route-leave-boundary.js';
 import { withSettingsShell } from '../../client/routing/settings-shell.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -100,6 +108,10 @@ interface RouteOptions {
   readonly demoWithoutNavigation?: boolean;
   /** Let the Demo sidebar draw its own content (`sidebar.contentLoader`) in place of the menu of its children. */
   readonly demoContent?: AppClientRouteSidebarContentLoader;
+  /** Replaces the Demo sidebar's primary action, the link to its New demo page. */
+  readonly demoAction?: AppClientRouteSidebar['primaryAction'];
+  /** Custom back label declared on `sidebar.backLabel`. */
+  readonly demoBackLabel?: AppClientRouteSidebar['backLabel'];
 }
 
 function buildRoutes(
@@ -138,8 +150,11 @@ function buildRoutes(
               : { navigation: { title: 'Demo', icon: FolderKanban } }),
             breadcrumb: { title: 'Demo' },
             sidebar: {
-              primaryAction: { routeId: 'demo-new' },
+              primaryAction: options.demoAction ?? { routeId: 'demo-new' },
               footerItems: [{ routeId: 'demo-admin' }],
+              ...(options.demoBackLabel !== undefined
+                ? { backLabel: options.demoBackLabel }
+                : {}),
               ...(options.demoContent
                 ? { contentLoader: options.demoContent }
                 : {}),
@@ -312,6 +327,16 @@ function ActiveSidebar(): ReactElement {
   );
 }
 
+function DraftPage(): ReactElement {
+  const leave = usePageLeave(true, false);
+  return (
+    <>
+      <h1>Unsaved draft</h1>
+      {leave.dialog}
+    </>
+  );
+}
+
 function DemoDetail(): ReactElement {
   useNavigationSelection('demo-a');
   return <h1>Demo detail</h1>;
@@ -347,6 +372,7 @@ async function renderShell(
           <Route path='/demo/admin' element={<h1>Demo admin page</h1>} />
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
           <Route path='/demo/admin-detail' element={<AdminDetail />} />
+          <Route path='/demo/draft' element={<DraftPage />} />
           <Route path='/demo/:id' element={<DemoDetail />} />
           <Route path='/settings/users' element={<h1>Users settings</h1>} />
           <Route path='/me/profile' element={<h1>Profile page</h1>} />
@@ -388,10 +414,9 @@ describe('route sidebar', () => {
       name: 'Application navigation',
     });
     expect(nav).toHaveAttribute('data-navigation', 'app');
-    expect(within(nav).getByRole('link', { name: 'Demo' })).toHaveAttribute(
-      'href',
-      '/demo',
-    );
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo' }),
+    ).toHaveAttribute('href', '/demo');
     expect(within(nav).queryByRole('link', { name: /Demo A/ })).toBeNull();
     expect(activeSidebar()).toBe('none');
     expect(document.querySelector('[data-workspace-sidebar]')).toBeNull();
@@ -405,7 +430,7 @@ describe('route sidebar', () => {
     expect(
       document.querySelector(`[data-workspace-sidebar="${DEMO}"]`),
     ).not.toBeNull();
-    expect(within(nav).getByText('Lists')).toBeVisible();
+    expect(await within(nav).findByText('Lists')).toBeVisible();
     expect(
       within(nav).getByRole('link', { name: 'Demo A · 2' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -476,9 +501,7 @@ describe('route sidebar', () => {
     });
     const nav = await workspaceNav();
     expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
+      (await within(nav).findAllByRole('link')).map((link) => link.textContent),
     ).toEqual(['Pro page', 'Second']);
   });
 
@@ -487,12 +510,14 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(activeSidebar()).toBe('none');
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
   });
 
-  it('returns to the page the viewer left, across settings, without looping', async () => {
+  it('returns one sidebar area at a time across settings without looping', async () => {
     await renderShell('/orders?tab=open');
     await go('/demo/a');
     await go('/demo/b');
@@ -504,13 +529,31 @@ describe('route sidebar', () => {
     expect(
       await screen.findByRole('navigation', { name: 'Settings navigation' }),
     ).toBeVisible();
+    // Leaving system settings returns to the workspace page left behind, not straight past it.
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/demo/b',
+    );
+    // Returning to the workspace area truncates the stack so Back still leads to the app page without looping.
+    await go('/demo/a');
+    expect(await workspaceNav()).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders?tab=open',
     );
+  });
+
+  it('strips the personal settings overlay param without altering unrelated query parameters', async () => {
+    await renderShell('/orders?q=hello%20world&flag');
     await go('/demo/a');
-    expect(await workspaceNav()).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders?q=hello%20world&flag',
+    );
+    await go('/orders?tab=open');
+    await go('/orders?tab=open&personalSettings=profile');
+    await go('/demo/a');
+    expect(await screen.findByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders?tab=open',
     );
@@ -561,6 +604,203 @@ describe('route sidebar', () => {
     ).not.toBeNull();
   });
 
+  /** The row the expanded sidebar gives the primary action, when it shows one. */
+  const topRow = () =>
+    document.querySelector<HTMLElement>('[data-slot="route-sidebar-top"]');
+
+  it('places Back with the workspace title and compact brand mark in the header, giving the primary action full width', async () => {
+    const user = userEvent.setup();
+    await renderShell('/demo/a');
+    await screen.findByRole('link', { name: 'New demo' });
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Demo');
+    const compactBrand = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-header-brand-mark"]',
+    );
+    expect(compactBrand).not.toBeNull();
+    expect(compactBrand).toHaveAttribute('href', '/');
+    expect(back.parentElement).toContainElement(compactBrand);
+    expect(
+      within(topRow()!)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('aria-label') ?? link.textContent),
+    ).toEqual(['New demo']);
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    expect(topRow()).toBeNull();
+    expect(
+      document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveTextContent('');
+    expect(screen.getByRole('link', { name: 'New demo' })).toHaveAttribute(
+      'data-sidebar',
+      'menu-button',
+    );
+  });
+
+  it('names Back in a tooltip on hover and keyboard focus only while the sidebar is collapsed', async () => {
+    const user = userEvent.setup();
+    await renderShell('/demo/a', {
+      demoBackLabel: { 'en-US': 'Return to workspace' },
+    });
+    const back = () =>
+      screen.getByRole('link', { name: 'Return to workspace' });
+    const home = screen.getByRole('link', { name: 'NocoBase home' });
+    for (const link of [back(), home]) {
+      await user.hover(link);
+      act(() => link.focus());
+      // Long enough for a tooltip without delay to open.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      await user.unhover(link);
+    }
+
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    await user.hover(back());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Return to workspace',
+    );
+    await user.unhover(back());
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.tab();
+    expect(back()).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Return to workspace',
+    );
+  });
+
+  it.each([
+    ['Back', '/orders'],
+    ['NocoBase home', '/'],
+  ])(
+    'asks before %s in the sidebar header leaves a page with unsaved changes',
+    async (name, destination) => {
+      const user = userEvent.setup();
+      await renderShell('/orders');
+      await go('/demo/draft');
+      await screen.findByRole('heading', { name: 'Unsaved draft' });
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', destination);
+
+      await user.click(link);
+      let question = await screen.findByRole('alertdialog');
+      await user.click(
+        within(question).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(
+        screen.getByRole('heading', { name: 'Unsaved draft' }),
+      ).toBeVisible();
+
+      await user.click(screen.getByRole('link', { name }));
+      question = await screen.findByRole('alertdialog');
+      await user.click(
+        within(question).getByRole('button', { name: 'Confirm' }),
+      );
+      await waitFor(() => expect(activeSidebar()).toBe('none'));
+      expect(
+        screen.queryByRole('heading', { name: 'Unsaved draft' }),
+      ).toBeNull();
+    },
+  );
+
+  it('keeps Back in the header and omits the top action row while no primary action shows', async () => {
+    authorization.client.can = () => new Promise<boolean>(() => {});
+    await renderShell('/demo/a', {
+      demoBackLabel: { 'en-US': 'Return to workspace' },
+    });
+    expect(topRow()).toBeNull();
+    const topSection = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-top-section"]',
+    );
+    expect(topSection).not.toBeNull();
+    expect(topSection).toHaveAttribute('data-sidebar', 'header');
+    // jsdom loads no styles: `:empty` matches only without any child node, and `empty:hidden` then drops the section's
+    // padding and border.
+    expect(topSection).toBeEmptyDOMElement();
+    expect(topSection).toHaveClass('empty:hidden');
+    const back = screen.getByRole('link', { name: 'Return to workspace' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Demo');
+  });
+
+  it('draws the top section divider only while the sidebar menu is scrolled', async () => {
+    await renderShell('/demo/a');
+    const topSection = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-top-section"]',
+    );
+    const sidebarContent = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-content"]',
+    );
+    expect(topSection).not.toBeNull();
+    expect(sidebarContent).not.toBeNull();
+    expect(topSection).toHaveClass('border-transparent');
+    expect(topSection).not.toHaveClass('border-sidebar-border');
+
+    sidebarContent!.scrollTop = 24;
+    fireEvent.scroll(sidebarContent!);
+    expect(topSection).toHaveClass('border-sidebar-border');
+    expect(topSection).not.toHaveClass('border-transparent');
+
+    sidebarContent!.scrollTop = 0;
+    fireEvent.scroll(sidebarContent!);
+    expect(topSection).toHaveClass('border-transparent');
+    expect(topSection).not.toHaveClass('border-sidebar-border');
+  });
+
+  it('runs a primary action in place, following what its hook answers', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    let show: (state: 'hidden' | 'disabled' | 'ready') => void;
+    function useAction() {
+      const [state, setState] = useState<'hidden' | 'disabled' | 'ready'>(
+        'hidden',
+      );
+      useEffect(() => {
+        show = setState;
+      }, []);
+      return state === 'hidden'
+        ? undefined
+        : { onSelect, disabled: state === 'disabled' };
+    }
+    await renderShell('/demo/a', {
+      demoAction: { title: 'New demo', useAction },
+    });
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Demo' });
+    expect(topRow()).toBeNull();
+    expect(within(sheet).getByRole('link', { name: 'Back' })).toBeVisible();
+
+    act(() => show('disabled'));
+    const action = within(topRow()!).getByRole('button', { name: 'New demo' });
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    action.focus();
+    await user.keyboard('{Enter}');
+    expect(onSelect).not.toHaveBeenCalled();
+    // A finger's target in the phone sheet header, without the compact desktop brand mark, leaving the primary action full width.
+    const sheetBack = within(sheet).getByRole('link', { name: 'Back' });
+    expect(sheetBack).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(sheetBack).toHaveClass('min-h-[44px]');
+    expect(topRow()!).not.toContainElement(sheetBack);
+    expect(
+      sheet.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+
+    act(() => show('ready'));
+    await user.click(within(sheet).getByRole('button', { name: 'New demo' }));
+    expect(onSelect).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Demo' })).toBeNull(),
+    );
+  });
+
   it('closes the phone sheet when the primary action, an entry, a footer item or Back is chosen', async () => {
     vi.stubGlobal('innerWidth', 390);
     const user = userEvent.setup();
@@ -573,7 +813,7 @@ describe('route sidebar', () => {
     ] as const) {
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
       const sheet = await screen.findByRole('dialog', { name: 'Demo' });
-      await user.click(within(sheet).getByRole('link', { name }));
+      await user.click(await within(sheet).findByRole('link', { name }));
       expect(
         await screen.findByRole('heading', { name: heading }),
       ).toBeVisible();
@@ -603,7 +843,11 @@ describe('route sidebar', () => {
       await screen.findByRole('heading', { name: 'Profile page' }),
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
-    // Personal settings keep the business page the viewer left before the route sidebar.
+    // Personal settings step back to the workspace left behind, which in turn steps back to the business page.
+    const personalBack = screen.getByRole('link', { name: 'Back' });
+    expect(personalBack).toHaveAttribute('href', '/demo/a');
+    fireEvent.click(personalBack);
+    expect(await workspaceNav()).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
       'href',
       '/orders',
@@ -656,13 +900,17 @@ describe('route sidebar', () => {
 
     await renderShell('/', { demoWithoutNavigation: true });
     const nav = await mainNav();
-    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Orders' }),
+    ).toBeVisible();
     expect(within(nav).queryByRole('link', { name: sidebarPages })).toBeNull();
     expect(within(nav).queryByText('Pro')).toBeNull();
     // Its own sidebar still lists them.
     await go('/demo/a');
     expect(
-      within(await workspaceNav()).getByRole('link', { name: 'Demo A · 2' }),
+      await within(await workspaceNav()).findByRole('link', {
+        name: 'Demo A · 2',
+      }),
     ).toBeVisible();
   });
 
@@ -674,7 +922,9 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Orders' }),
+    ).toBeVisible();
     expect(
       within(nav).queryByRole('link', { name: /Demo A|Demo B|Pro page/ }),
     ).toBeNull();
@@ -688,7 +938,9 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Pro page' })).toBeVisible();
   });
 });
@@ -796,7 +1048,9 @@ describe('route sidebar content', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(activeSidebar()).toBe('none');
     expect(document.querySelector('[data-route-sidebar-content]')).toBeNull();
     expect(demo.stats.loads).toBe(0);

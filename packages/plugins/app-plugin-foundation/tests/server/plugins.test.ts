@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -60,7 +60,11 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: false, packageManager: 'pnpm' });
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: false,
+      packageManager: 'pnpm',
+    });
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
     expect(byName.mail).toMatchObject({
       packageName: MAIL,
@@ -189,8 +193,12 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({ deployed: true, packageManager: 'pnpm' });
-    expect(data.map(({ packageName }) => packageName)).toEqual([MAIL]);
+    expect(meta).toEqual({
+      total: data.length,
+      deployed: true,
+      packageManager: 'pnpm',
+    });
+    expect(data).toMatchObject([{ packageName: MAIL, source: 'unknown' }]);
   });
 
   it('lists development plugins from the build without installing them, including transitive production packages', async () => {
@@ -209,6 +217,7 @@ describe('FoundationPluginCatalog', () => {
           },
           [portal]: { version: '1.0.0', exports: {} },
         },
+        pluginSources: { [MAIL]: 'official', [PUSH]: 'custom' },
         cli: { deployed: true },
       },
       [MAIL],
@@ -218,6 +227,7 @@ describe('FoundationPluginCatalog', () => {
     expect(data.filter((plugin) => !plugin.enabled)).toMatchObject([
       {
         packageName: portal,
+        source: 'unknown',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         skillsOnly: true,
@@ -225,6 +235,7 @@ describe('FoundationPluginCatalog', () => {
       },
       {
         packageName: PUSH,
+        source: 'custom',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         version: '2.0.0',
@@ -431,6 +442,46 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     );
   });
 
+  it('tells the application’s own plugins from installed ones, enabled or not', async () => {
+    const acme = '@acme/app-plugin-reports';
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL, AGENTS],
+        devDependencies: [PUSH, acme],
+        installed: [{ name: MAIL }, { name: acme }],
+      },
+      [MAIL, AGENTS],
+      async (rootDir) => {
+        for (const name of [AGENTS, PUSH]) {
+          const directory = path.join(rootDir, 'packages', path.basename(name));
+          await mkdir(directory, { recursive: true });
+          await writeFile(
+            path.join(directory, 'package.json'),
+            JSON.stringify({ name, version: '1.0.0' }),
+          );
+          await symlink(
+            directory,
+            path.join(rootDir, 'node_modules', name),
+            'dir',
+          );
+        }
+      },
+    );
+
+    const { data } = await plugins.list();
+
+    expect(
+      Object.fromEntries(
+        data.map(({ packageName, source }) => [packageName, source]),
+      ),
+    ).toEqual({
+      [MAIL]: 'official',
+      [AGENTS]: 'custom',
+      [PUSH]: 'custom',
+      [acme]: 'third-party',
+    });
+  });
+
   it('lists a third-party plugin with the name and description it declares', async () => {
     const plugin = '@acme/app-plugin-orders';
     const plugins = await catalog(
@@ -565,6 +616,35 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     expect((await legacy.list([tools])).data).toMatchObject([
       { state: 'registered', issues: [], unregisteredEntries: [] },
     ]);
+  });
+
+  it('does not require an entry the plugin declares deprecated, whether or not the application still registers it', async () => {
+    const scheduler = '@nocobase/app-plugin-scheduler';
+    const installed = [
+      {
+        name: scheduler,
+        entries: ['client', 'server', 'cli'] as const,
+        nocobase: { deprecatedEntries: ['cli'] },
+      },
+    ];
+    for (const cli of [
+      { plugins: [] },
+      { plugins: [scheduler] },
+      { deployed: true, plugins: [] },
+    ]) {
+      const plugins = await catalog(
+        { dependencies: [scheduler], installed, cli },
+        [scheduler],
+      );
+      expect((await plugins.list([scheduler])).data).toMatchObject([
+        {
+          enabled: true,
+          state: 'registered',
+          issues: [],
+          unregisteredEntries: [],
+        },
+      ]);
+    }
   });
 
   it('lists the application files that would still import a plugin once its registration is removed', async () => {

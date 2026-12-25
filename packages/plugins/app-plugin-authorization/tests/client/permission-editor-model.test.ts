@@ -265,7 +265,13 @@ describe('permission editor rules', () => {
     expect(changes).toEqual([
       { tab: 'menus', kind: 'added', label: 'CRM' },
       { tab: 'menus', kind: 'removed', label: 'Reports' },
-      { tab: 'objects', kind: 'scope', label: 'View', owner: 'Customers' },
+      {
+        tab: 'objects',
+        kind: 'scope',
+        label: 'View',
+        owner: 'Customers',
+        scopes: [{ before: 'Own', after: 'All' }],
+      },
       {
         tab: 'objects',
         kind: 'added',
@@ -280,6 +286,37 @@ describe('permission editor rules', () => {
         owner: 'Roles & permissions',
       },
     ]);
+  });
+});
+
+describe('an action two places list', () => {
+  it('is one change, where it is listed first, with its risk counted once', () => {
+    const purge: PermissionObject = {
+      id: 'archive',
+      label: 'Archive',
+      actions: [{ id: 'archive.purge', label: 'Purge', risk: 'high' }],
+    };
+    const shared = { ...page, objects: [purge, ...page.objects] };
+    const after = {
+      menus: [],
+      grants: { 'archive.purge': {}, 'roles.read': {} },
+    };
+    const none = { menus: [], grants: {} };
+    expect(
+      permissionChanges(none, after, [], [purge], [shared, shared]),
+    ).toEqual([
+      {
+        tab: 'objects',
+        kind: 'added',
+        label: 'Purge',
+        owner: 'Archive',
+        risk: 'high',
+      },
+      expect.objectContaining({ tab: 'settings', kind: 'added' }),
+    ]);
+    expect(
+      permissionChanges(after, none, [], [purge], [shared, shared]),
+    ).toHaveLength(2);
   });
 });
 

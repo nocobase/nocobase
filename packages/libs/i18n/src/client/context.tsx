@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useSyncExternalStore,
   type ComponentType,
   type PropsWithChildren,
   type ReactElement,
@@ -131,6 +132,22 @@ export function withNamespace<TProps extends object>(
 
 export type { UseTranslationOptions, UseTranslationResponse };
 
+const subscribeToNothing = (): (() => void) => () => undefined;
+const noRevision = (): number => 0;
+
+/**
+ * Renders the component again when fallback resources arrive, including those that arrive between its render and its
+ * subscription, for which react-i18next's own event listener is registered too late.
+ */
+function useFallbackRevision(runtime: I18nRuntime | undefined): number {
+  const getRevision = runtime?.getFallbackRevision ?? noRevision;
+  return useSyncExternalStore(
+    runtime?.onFallbackLoaded ?? subscribeToNothing,
+    getRevision,
+    getRevision,
+  );
+}
+
 type DynamicTranslation = (
   key: unknown,
   optionsOrDefaultValue?: unknown,
@@ -200,6 +217,7 @@ export function useTranslation<KPrefix = undefined>(
     () => (runtime && ns ? resolveNamespaces(runtime, ns) : ns),
     [runtime, ns],
   );
+  const fallbackRevision = useFallbackRevision(runtime);
   const response = useI18nextTranslation(
     resolvedNamespaces as never,
     options as never,
@@ -226,7 +244,8 @@ export function useTranslation<KPrefix = undefined>(
         resolveTranslationOptions(runtime, optionsOrDefaultValue),
       );
     }) as unknown as ScopedTranslationResponse<KPrefix>['t'],
-    [runtime, underlyingT],
+    // The revision gives `t` a new identity, so text a caller memoized on it is computed again.
+    [runtime, underlyingT, fallbackRevision],
   );
 
   return useMemo(

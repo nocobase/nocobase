@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { FeedbackForm } from '../../../client/components/feedback-form.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { defineAppRoutes } from '@nocobase/app-client/plugins';
 import { screen, waitFor } from '@testing-library/react';
@@ -219,4 +220,25 @@ it('preserves the role draft on a conditional save conflict and submits the orig
       }),
     }),
   );
+});
+
+it('explains native validation in the interface language', async () => {
+  await renderWithApp(
+    <FeedbackForm>
+      <input aria-label='Name' name='name' required />
+      <input
+        aria-label='Email'
+        name='email'
+        type='email'
+        defaultValue='invalid'
+      />
+      <button type='submit'>Save</button>
+    </FeedbackForm>,
+    { locale: 'zh-CN', namespaces: appNamespaces },
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+  expect((await screen.findAllByText('请填写此字段。')).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
 });

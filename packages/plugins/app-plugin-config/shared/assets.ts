@@ -1,4 +1,4 @@
-/** Brand images uploaded on Interface and appearance: what is accepted, and where they are served. */
+/** Brand images uploaded on Appearance: what is accepted, and where they are served. */
 
 /**
  * The route below `/api` that stores an image (`POST`) and, followed by its name, serves it (`GET`). Saved settings hold

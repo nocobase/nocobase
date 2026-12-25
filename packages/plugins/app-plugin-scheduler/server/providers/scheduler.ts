@@ -14,7 +14,11 @@ import type {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { readSchedulerSettings, type SchedulerConfig } from '../config.js';
-import { SchedulerGovernor, type OrphanSchedule } from '../governor.js';
+import {
+  SchedulerGovernor,
+  SCHEDULER_SCOPE,
+  type OrphanSchedule,
+} from '../governor.js';
 import { describeSchedulerJobs } from '../jobs-info.js';
 import {
   LegacySchedulerService,
@@ -28,8 +32,7 @@ import {
 } from '../service.js';
 import { ScheduleStore } from '../store.js';
 
-/** This plugin's scope on the application's jobs service. */
-export const SCHEDULER_SCOPE: string = '@nocobase/app-plugin-scheduler';
+export { SCHEDULER_SCOPE };
 
 /**
  * Attaches the Scheduler's control plane to the application's jobs service while providers register, so it sees every
@@ -72,6 +75,7 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
       database,
       appName: this.app.appName,
       logger,
+      autoPrune: () => readSchedulerSettings(this.app.config).autoPrune,
       findExecutor: (scope) => this.jobs()?.findScheduleExecutor(scope),
       registeredNames: (scope) =>
         (this.jobs()?.listRegisteredSchedules() ?? [])

@@ -2,7 +2,7 @@
  * Small plumbing shared by the OpenCode adapter's modules: an async event
  * queue, event text caps and the policy decision shape.
  */
-import { MAX_EVENT_TEXT_BYTES } from '../types.ts';
+
 import type { PermissionDecision } from '../types.ts';
 
 /** An unbounded async queue that one consumer iterates. */
@@ -58,31 +58,7 @@ export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms).unref());
 }
 
-export function capText(text: string): { text: string; truncated: boolean } {
-  if (Buffer.byteLength(text, 'utf8') <= MAX_EVENT_TEXT_BYTES)
-    return { text, truncated: false };
-  return {
-    text: Buffer.from(text, 'utf8')
-      .subarray(0, MAX_EVENT_TEXT_BYTES)
-      .toString('utf8'),
-    truncated: true,
-  };
-}
-
-export function capInput(input: unknown): {
-  input: unknown;
-  truncated: boolean;
-} {
-  let json: string;
-  try {
-    json = JSON.stringify(input) ?? '';
-  } catch {
-    return { input: String(input), truncated: false };
-  }
-  if (Buffer.byteLength(json, 'utf8') <= MAX_EVENT_TEXT_BYTES)
-    return { input, truncated: false };
-  return { input: { preview: capText(json).text }, truncated: true };
-}
+export { capText, capInput } from '../event-preview.ts';
 
 export interface Decision {
   allow: boolean;

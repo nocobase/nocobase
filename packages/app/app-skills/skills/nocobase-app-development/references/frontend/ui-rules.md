@@ -25,7 +25,7 @@ A failed Must fails the delivery. "Lint" and "checker" are checked by `pnpm lint
 | T1.9  | A list shows its loading, empty, no-results and failed states (`DataTable`'s `listState`, `ListFeedback`)                                                                               | browser          | `list.tsx`                                  |
 | T1.11 | Table text too long for its cell ends in an ellipsis and shows in full on hover                                                                                                         | browser          | `list.tsx` (`truncate` + `title`)           |
 | T2.4  | An empty field value shows a muted "—"                                                                                                                                                  | browser          | `fields.tsx`                                |
-| T3.2  | Labels sit above inputs; a required field has a `*` after its label                                                                                                                     | browser          | `form-dialog.tsx`                           |
+| T3.2  | Labels sit above inputs; a required field has a `*` after its label, drawn by `<FieldLabel required>` or `RequiredMark`, never by hand                                                  | browser          | `form-dialog.tsx`                           |
 | T3.6  | Field errors, the server's included, show under their fields; other failures show above the form, which stays open with the input kept                                                  | browser          | `form-dialog.tsx` (`FeedbackForm`)          |
 | T3.9  | Leaving a form with unsaved changes asks first, by every way out (Cancel, ×, Esc, backdrop, back, links)                                                                                | browser          | `form-dialog.tsx` (`values`, `savedValues`) |
 | I2    | Deleting, disabling, revoking and other destructive actions ask in an `AlertDialog` first                                                                                               | browser          | `status-flow.tsx`                           |
@@ -38,7 +38,7 @@ A failed Must fails the delivery. "Lint" and "checker" are checked by `pnpm lint
 | M3.2  | Everything the desktop page does works on a phone by touch: search, filters, sort, paging, create, edit, row and status actions; nothing needs hover, double-click, right-click or drag | browser          | `list.tsx` (header sort, Filters sheet)     |
 | M6.5  | A form can be filled and submitted on a phone: its submit button stays reachable and the keyboard covers neither the current field nor the footer                                       | browser          | `form-dialog.tsx` (`RouteDialog` footer)    |
 
-N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order).
+N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order). A module page's tabs, for example, are the standard line tabs: `<Tabs>` with `<TabsList variant='line'>` and `<TabsTrigger>`, inside `<div className='-mx-1 max-w-full overflow-x-auto px-1'>` so they scroll sideways on a phone, never a hand-made link bar with `border-b-2 border-primary`.
 
 Also enforced by the checker, without being Must rules: no arbitrary font size, spacing, radius or shadow values such as `text-[13px]`, `p-[7px]` or `rounded-[5px]` (F2, F3, F4).
 
@@ -62,14 +62,14 @@ A failed Should is reported as a suggestion, not a failure.
 - **S7** Loading, failure, retry and route changes do not shift the layout, drop navigation or lose input.
 - **A6** When the focused element goes away, focus moves to a sensible place.
 - **A7** Text inputs handle input methods (Chinese IME), typing character by character and editing in the middle.
-- **M1.1** On a phone the first screen shows the start of the main content.
+- **M1.1** On a phone the first screen shows the start of the main content. `PageHeader` keeps page actions on the right of the title on every viewport (with the description full-width underneath below `sm`); header action buttons collapse to 32×32 icon-only buttons (`max-sm:sr-only` label) below `sm` so they never wrap beneath the description.
 - **M1.3** One vertical scroll per view on a phone.
-- **M1.6** Text keeps its size; long words, emails and URLs wrap.
+- **M1.6** Text keeps its size; long words, emails and URLs wrap. A narrow screen changes the layout, not the type: buttons, list items, tree nodes, menus and picker triggers stay `text-sm`, with no `text-base`, `max-md:text-base` or `max-sm:text-base` on them (the `Input` and `Textarea` primitives already use `text-base md:text-sm` against iOS zoom).
 - **M1.8** Rotating or resizing keeps the route, scroll, selection, open overlay and input.
 - **M2.4** Returning from a detail restores the list's scroll position.
 - **M6.2** Inputs ask for the right keyboard (`type='email'`, `inputMode='decimal'`, …).
 - **M6.3** After a failed submit the first invalid field is focused and in view above the keyboard.
-- **M8.1** Tap targets are at least 24×24 px with room around them (WCAG 2.5.8).
+- **M8.1** Tap targets are at least 24×24 px with room around them (WCAG 2.5.8). The standard controls already meet it at their default sizes, in the default and the compact theme: do not enlarge `Button`, `Input`, `InputGroup`, `ToggleGroup` or a pager to `h-10`, `h-11` or `h-14` (or `size-11`, `min-h-11`) on a phone; give list rows `min-h-8` or `min-h-9`. Only the close button the `Dialog` and `Sheet` primitives draw keeps its larger phone size.
 - **M8.3** Gestures do not fight page scrolling or the browser's back gesture.
 - **M8.6** Chinese and English copy both fit without cutting words.
 
@@ -79,11 +79,11 @@ A failed Should is reported as a suggestion, not a failure.
 - **L8** A count beside a menu entry is what waits on the viewer, never a total.
 - **T1.1** The search box's placeholder says which fields it searches.
 - **T1.8** Date, number and name columns can be sorted.
-- **T1.13** Phone lists keep the `DataTable`, scrolling sideways inside its own frame, with search and filters on one row; pass `renderCard` only when the business explicitly needs a card layout.
+- **T1.13** Phone lists (`< 768px`) keep search and filters on one single row: the search input (or primary time-range selector when there is no search) fills the remaining width (`min-w-0 flex-1`), followed by one outline icon Filters button (`size='icon'`, `FilterIcon` with a circular primary badge showing the active filter count) that opens a bottom `Sheet`/`Drawer` holding labeled full-width filter controls and the Clear filters button inside the sheet (never wrapping filter controls or an inline Clear button onto extra toolbar rows while results show). Keep the `DataTable` scrolling sideways inside its own frame; pass `renderCard` only when the business explicitly needs a card layout.
 - **T2.5** A record's particulars can be edited in place.
 - **T3.3** Validate on submit, not while typing; after a failed submit, re-check as fields change.
 - **I5** Search runs as typing pauses (about 300 ms), without Enter.
-- **R4** No page Refresh button whose only effect is reading again.
+- **R4** Application business pages omit a pure re-read Refresh button; non-form System settings pages (lists, directories, logs, dashboards and diagnostics) place one standard outline icon Refresh button (`size='icon'`, `RefreshCw`, `TooltipContent side='bottom'`, `focusableWhenDisabled`) at the far right of `PageHeader` actions, never in a filter toolbar or on unsaved-draft configuration forms.
 - **C2** One word for one concept across the application.
 - **C3** Button labels are short verbs naming what happens ("Save", "Delete customer").
 - **C5** A description is one sentence; a toast is about 12 English words (20 Chinese characters) besides the record name.

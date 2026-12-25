@@ -1,0 +1,78 @@
+import type { DirectoryResource } from './en-US.js';
+
+const zhCN: DirectoryResource = {
+  Departments: '部门',
+  Read: '查看',
+  Manage: '管理',
+
+  recordAccess: {
+    myDepartment: '本部门',
+    myDepartmentHint: '所属部门是本人任职的任一部门的记录。',
+    myDepartmentAndBelow: '本部门及以下',
+    myDepartmentAndBelowHint:
+      '所属部门是本人任职的任一部门或其下级部门的记录。',
+  },
+  userScopes: {
+    members: '部门成员',
+    leaders: '部门负责人',
+    subjectLeaders: '主部门负责人',
+    subjectSuperiors: '上级',
+    fixedLeaders: '指定部门的负责人',
+    fixedMembers: '指定部门的成员',
+    edit: {
+      department: '{{subject}}的部门',
+      own: '所在部门',
+      up: '上 {{up}} 级部门',
+      onVacant: '负责人空缺时',
+      ascend: '向上一级部门找',
+      stop: '按空岗处理',
+      ledBySubject:
+        '如果{{subject}}本人就是该部门的负责人，则由上一级部门的负责人处理。',
+      superior: '{{subject}}的上级',
+      directSuperior: '直接上级',
+      superiorLevel: '上 {{level}} 级',
+      otherLevel: '其他层级…',
+      level: '层级',
+      levelRange: '请输入 1 到 {{max}} 之间的整数。',
+      levelMinimum: '请输入不小于 1 的整数。',
+      findBy: '查找方式',
+      byDepartment: '按部门关系',
+      direct: '优先按直属关系',
+      primaryOnly: '只取{{subject}}主部门的负责人，空缺时不再向上找。',
+    },
+    describe: {
+      leadersOwn: '{{subject}}所在部门的负责人',
+      leadersUp: '{{subject}}上 {{up}} 级部门的负责人',
+      leadersPrimary: '{{subject}}主部门的负责人',
+      membersOwn: '{{subject}}所在部门的成员',
+      membersUp: '{{subject}}上 {{up}} 级部门的成员',
+      below: '{{people}}（包含下级部门）',
+      stop: '{{people}}（空缺时按空岗处理）',
+      superior: '{{subject}}的直接上级',
+      superiorLevel: '{{subject}}的上 {{level}} 级上级',
+      direct: '{{people}}（优先按直属关系）',
+      fixedLeaders: '{{departments}}的负责人',
+      fixedMembers: '{{departments}}的成员',
+      separator: '、',
+    },
+  },
+  peopleTrace: {
+    up: '上 {{up}} 级：{{department}}',
+    level: '上 {{level}} 级',
+    directSuperior: '直接上级',
+    vacant: '负责人空缺',
+    self: '本人是负责人',
+    below: '包含下级部门',
+    noPrimary: '没有主部门',
+    beyondRoot: '没有上 {{up}} 级部门',
+    noSuperior: '没有上级',
+    byDepartment: '未设置直属上级，按部门关系查找',
+  },
+  choose: '选择部门',
+  noDepartmentOptions: '没有找到部门',
+  missing: '部门不存在（{{id}}）',
+  loadError: '部门加载失败。',
+  below: '包含下级部门',
+};
+
+export default zhCN;

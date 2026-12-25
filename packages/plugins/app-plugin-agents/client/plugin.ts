@@ -44,6 +44,7 @@ import {
   resolveAgentsOptions,
   type AgentsClientOptions,
 } from './shell/options.js';
+import { UnsentMessagesCleanup } from './shell/unsent-cleanup.js';
 import { agentsUi, type AgentsUi } from './ui-registry.js';
 
 export type { AgentsClientOptions } from './shell/options.js';
@@ -79,6 +80,11 @@ const preferencesRoutes = definePersonalSettingsRoutes([
 const factory = defineClientPlugin<AgentsClientOptions>({
   packageName: '@nocobase/app-plugin-agents',
   locales,
+  reactProviders: [
+    // Under authentication's provider, because applications register that plugin first. No `after`: it would refuse an
+    // application, or a test of one, that registers no authentication.
+    { name: 'unsentMessages', component: UnsentMessagesCleanup },
+  ],
   routes: (options) => {
     const { chatPath } = resolveAgentsOptions(options);
     return [

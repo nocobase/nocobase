@@ -27,6 +27,7 @@ import {
   type SettingsMenuNode,
 } from '@nocobase/app-client';
 import { systemSettingsMenu } from '../../client/config/settings-menu.js';
+import { permissionPageCatalog } from '../../client/pages/settings/permission-catalog.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -517,6 +518,7 @@ describe('The default System settings menu', () => {
     '@nocobase/app-plugin-authz-restriction-rules',
     '@nocobase/app-plugin-database-explorer',
     '@nocobase/app-plugin-users',
+    '@nocobase/app-plugin-department',
     '@nocobase/app-plugin-api-keys',
     '@nocobase/app-plugin-i18n',
     '@nocobase/audit',
@@ -526,7 +528,6 @@ describe('The default System settings menu', () => {
     '@nocobase/app-plugin-file',
     '@nocobase/app-plugin-config',
     '@nocobase/app-plugin-scheduler',
-    '@nocobase/app-plugin-mail',
     '@nocobase/app-plugin-agents',
     '@nocobase/app-plugin-foundation',
   ];
@@ -567,7 +568,7 @@ describe('The default System settings menu', () => {
     );
   const ai = [
     'systemSettings.ai',
-    ['agents', 'models', 'runtimes', 'skills', 'mcp', 'usage'],
+    ['agents', 'models', 'runtimes', 'skills', 'mcp', 'cli', 'usage'],
   ];
   // Applications composed from this template, such as the commercial editions, register more plugins whose pages join
   // the menu by their navigation.order. There the Default pages keep this order; in the template itself the menu has
@@ -583,18 +584,18 @@ describe('The default System settings menu', () => {
     return actual.filter((node) => keys.has(key(node)));
   };
 
-  it('orders the default menu without dividers and opens User management first', () => {
+  it('opens User management first and places Departments immediately after it', () => {
     const routes = resolveAppClientContributions(contributions()).routes;
     const nodes = menu(routes);
     const expected = [
       'settingsUsers',
+      'members',
       // Roles and permissions, opening on its first tab.
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
       ai,
       'notificationSettings',
-      'mailSettings',
       'schedules',
       'fileStorage',
       'databaseExplorer',
@@ -604,13 +605,65 @@ describe('The default System settings menu', () => {
     expect(outline(nodes)).not.toContain('|');
     expect(defaultEntries(outline(nodes), expected)).toEqual(expected);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
-    // MCP access keeps its address and page grant inside AI.
+    const departmentPages = ['members', 'jobTitles'].map((name) =>
+      find(routes, name),
+    );
+    expect(departmentPages.map(({ path, authz }) => [path, authz])).toEqual(
+      ['/settings/department/members', '/settings/department/job-titles'].map(
+        (path) => [
+          path,
+          {
+            resource: { type: 'page', id: 'settings.department' },
+            action: 'access',
+          },
+        ],
+      ),
+    );
+    expect(
+      outline(menu(routes, new Set(departmentPages.map(routeKey)))),
+    ).not.toContain('members');
+    // MCP and CLI access keep their addresses and page grants inside AI.
     const mcp = find(routes, 'mcp');
     expect(mcp.path).toBe('/settings/mcp');
     expect(mcp.authz).toEqual({
       resource: { type: 'page', id: 'settings.mcp' },
       action: 'access',
     });
+    const cli = find(routes, 'cli');
+    expect(cli.path).toBe('/settings/cli');
+    expect(cli.authz).toEqual({
+      resource: { type: 'page', id: 'settings.cli' },
+      action: 'access',
+    });
+  });
+
+  it('lists System settings in the role editor in this menu’s order, the AI pages under AI', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const leaves = (
+      nodes: readonly SettingsMenuNode[],
+    ): AppClientRegisteredRoute[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.moduleRoute ?? node.item.route]
+          : node.kind === 'divider'
+            ? []
+            : leaves(node.children),
+      );
+    const entries = permissionPageCatalog(routes).settingsMenu ?? [];
+    expect(entries.map(({ route }) => route.id)).toEqual(
+      leaves(menu(routes)).map((route) => route.id),
+    );
+    const titled = (name: string) =>
+      entries
+        .find(({ route }) => route.name === name)
+        ?.parents?.map(({ title }) => title);
+    expect(titled('mcp')).toEqual([
+      find(routes, 'systemSettings.ai').navigation?.title,
+    ]);
+    expect(titled('cli')).toEqual([
+      find(routes, 'systemSettings.ai').navigation?.title,
+    ]);
+    expect(titled('settingsUsers')).toBeUndefined();
   });
 
   it('orders optional and custom categories by navigation.order without dividers', () => {
@@ -686,13 +739,13 @@ describe('The default System settings menu', () => {
     const top = outline(menu(routes)).map(key);
     const expected = [
       'settingsUsers',
+      'members',
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
       'systemSettings.organization',
       'systemSettings.ai',
       'notificationSettings',
-      'mailSettings',
       'schedules',
       'crmSettings',
       'fileStorage',

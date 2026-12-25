@@ -13,7 +13,7 @@ import type {
 } from '../../shared/indexing.js';
 import { conflict, invalid } from '../errors.js';
 import { findDoc } from '../services/store.js';
-import { gatesOf } from '../services/permissions.js';
+import { accessGate, gatesOf } from '../services/permissions.js';
 import type { KnowledgeSearchSpace } from '../services/search.js';
 import { parseIndexingInstances } from './config.js';
 import {
@@ -88,6 +88,22 @@ const requestHash = (value: unknown): string =>
   sha256(canonicalJson(z.json().parse(value)));
 const requireAction = (context: AuthorizationContext, action: string) =>
   context.require(actionAccess('kb.indexing', action));
+/** Spaces per query of a search's capture, within every database's limit on listed values. */
+const CAPTURE_BATCH = 100;
+const spaceRows = z.array(z.object({ spaceId: z.string() }));
+const fenceRows = z.array(
+  z.object({
+    spaceId: z.string(),
+    fence: z.union([z.string(), z.number(), z.bigint()]),
+  }),
+);
+const textRows = z.array(
+  z.object({
+    spaceId: z.string(),
+    docSpaceId: z.string(),
+    aclKey: z.string().nullable(),
+  }),
+);
 const cleanupAt = (now: Date) =>
   new Date(now.getTime() + 86400000).toISOString();
 
@@ -102,7 +118,7 @@ export function createKnowledgeIndexing(
     deps.database.transaction(async (conn) =>
       fn(conn, await lockSettings(conn, deps.newId())),
     );
-  // Status reads use the stored settings without updating the writer's lock nonce.
+  // Status and search reads use the stored settings without updating the writer's lock nonce.
   const read = <T>(
     fn: (conn: DatabaseConnection, settings: SettingsRow) => Promise<T>,
   ) =>
@@ -309,12 +325,18 @@ export function createKnowledgeIndexing(
       values: { activeGenerationId: generation.id, buildingGenerationId: null },
     });
   }
+  function canScan(g: GenerationRow): boolean {
+    return (
+      !g.scanComplete &&
+      !(g.state === 'failed' && targetOf(g).lifecycle.errorRetryable === false)
+    );
+  }
   async function dispatchGeneration(id: string): Promise<void> {
     if (!ready || stopping || !executors) return;
     const dispatchId = deps.newId();
     const accepted = await tx(async (conn, settings) => {
       const g = await current(conn, settings, id);
-      if (!g || g.scanComplete || g.state === 'failed') return false;
+      if (!g || !canScan(g)) return false;
       const data = targetOf(g);
       if (
         data.lifecycle.lastDispatchedAt &&
@@ -424,7 +446,7 @@ export function createKnowledgeIndexing(
       const generations: string[] = [];
       if (settings.buildingGenerationId) {
         const g = await current(conn, settings, settings.buildingGenerationId);
-        if (g && !g.scanComplete && g.state !== 'failed') {
+        if (g && canScan(g)) {
           const life = targetOf(g).lifecycle;
           if (
             !life.lastDispatchedAt ||
@@ -470,13 +492,7 @@ export function createKnowledgeIndexing(
       context.signal.throwIfAborted();
       const page = await tx(async (conn, settings) => {
         const g = await current(conn, settings, payload.generationId);
-        if (
-          !g ||
-          g.scanComplete ||
-          (g.state === 'failed' &&
-            targetOf(g).lifecycle.errorRetryable === false)
-        )
-          return null;
+        if (!g || !canScan(g)) return null;
         let query = conn.query
           .selectFrom('kbDocs')
           .select('id')
@@ -793,9 +809,21 @@ export function createKnowledgeIndexing(
           },
         });
         const data = targetOf(g);
+        // Older workers also marked the entire generation failed on a transient document error.
+        const recovered =
+          done &&
+          settings.buildingGenerationId === g.id &&
+          g.state === 'failed' &&
+          data.lifecycle.errorRetryable === null &&
+          !(await workRepo(conn).findOne({
+            filter: { generationId: g.id, state: 'failed' },
+          }));
         await generationsRepo(conn).updateMany({
           filter: { id: g.id },
           values: {
+            ...(recovered
+              ? { state: 'building', errorReason: null, errorMessage: null }
+              : {}),
             target: { ...data, resource: { initialized: true } },
             updatedAt: now(),
           },
@@ -830,7 +858,7 @@ export function createKnowledgeIndexing(
             updatedAt: now(),
           },
         });
-        if (settings.buildingGenerationId === g.id)
+        if (!failure.retryable && settings.buildingGenerationId === g.id)
           await generationsRepo(conn).updateMany({
             filter: { id: g.id },
             values: {
@@ -903,8 +931,14 @@ export function createKnowledgeIndexing(
       return result;
     });
   }
+  /**
+   * What a search may ask the active index for: the spaces whose every source is indexed at its current revision, the
+   * reader's gates in each, and a fence per space that moves with any change to its sources. Read without the writers'
+   * lock, so searching never waits for indexing or holds it up; the search captures again after ranking and drops a
+   * ranking whose fences moved. A fixed number of queries per batch of spaces, however many documents they hold.
+   */
   async function capture(spaces: readonly KnowledgeSearchSpace[]) {
-    return tx(async (conn, settings) => {
+    return read(async (conn, settings) => {
       if (!settings.activeGenerationId) return null;
       const generation = await current(
         conn,
@@ -912,47 +946,81 @@ export function createKnowledgeIndexing(
         settings.activeGenerationId,
       );
       if (!generation) return null;
+      const readable = spaces
+        .map((space) => ({ id: space.id, gates: gatesOf([space.gates]) }))
+        .filter((space) => space.gates.length > 0);
+      const fenceOf = new Map<string, string>();
+      const unfinished = new Set<string>();
+      const gatesWithText = new Map<string, Set<string>>();
+      for (let at = 0; at < readable.length; at += CAPTURE_BATCH) {
+        const ids = readable
+          .slice(at, at + CAPTURE_BATCH)
+          .map((space) => space.id);
+        // The fences come first: a change committed between these queries then either shows as unfinished work or
+        // differs from the fence the search captures after ranking.
+        const fences = await conn.query
+          .selectFrom('kbIndexSources as source')
+          .select((eb) => [
+            'source.spaceId',
+            eb.fn.max('source.revision').as('fence'),
+          ])
+          .where('source.spaceId', 'in', ids)
+          .groupBy('source.spaceId')
+          .execute();
+        for (const row of fenceRows.parse(fences))
+          fenceOf.set(row.spaceId, revisionOf(row.fence));
+        const outstanding = await conn.query
+          .selectFrom('kbIndexSources as source')
+          .leftJoin('kbIndexWork as work', (join) =>
+            join
+              .onRef('work.docId', '=', 'source.docId')
+              .on('work.generationId', '=', generation.id),
+          )
+          .select('source.spaceId')
+          .distinct()
+          .where('source.spaceId', 'in', ids)
+          .where((eb) =>
+            eb.or([
+              eb('work.id', 'is', null),
+              eb('work.state', '!=', 'done'),
+              eb('work.appliedRevision', '!=', eb.ref('source.revision')),
+            ]),
+          )
+          .execute();
+        for (const row of spaceRows.parse(outstanding))
+          unfinished.add(row.spaceId);
+        const withText = await conn.query
+          .selectFrom('kbIndexSources as source')
+          .innerJoin('kbDocs as doc', 'doc.id', 'source.docId')
+          .select(['source.spaceId', 'doc.spaceId as docSpaceId', 'doc.aclKey'])
+          .distinct()
+          .where('source.spaceId', 'in', ids)
+          .where('doc.archivedAt', 'is', null)
+          .where('doc.kind', '!=', 'folder')
+          .where((eb) =>
+            eb.exists(
+              eb
+                .selectFrom('kbChunks as chunk')
+                .select('chunk.id')
+                .whereRef('chunk.docId', '=', 'doc.id')
+                .whereRef('chunk.version', '=', 'doc.currentVersion'),
+            ),
+          )
+          .execute();
+        for (const row of textRows.parse(withText)) {
+          const gates = gatesWithText.get(row.spaceId) ?? new Set<string>();
+          gates.add(accessGate(row.docSpaceId, row.aclKey));
+          gatesWithText.set(row.spaceId, gates);
+        }
+      }
       const scopes = [];
       const fences: Record<string, string> = {};
       let nonempty = false;
-      for (const space of spaces) {
-        const gates = gatesOf([space.gates]);
-        if (!gates.length) continue;
-        const sources = await sourcesRepo(conn).findMany({
-          filter: { spaceId: space.id },
-        });
-        let safe = true;
-        let fence = 0n;
-        let chunks = false;
-        for (const source of sources) {
-          fence =
-            BigInt(revisionOf(source.revision)) > fence
-              ? BigInt(revisionOf(source.revision))
-              : fence;
-          const work = await workRepo(conn).findOne({
-            filter: { generationId: generation.id, docId: source.docId },
-          });
-          if (
-            !work ||
-            work.state !== 'done' ||
-            revisionOf(work.appliedRevision) !== revisionOf(source.revision)
-          ) {
-            safe = false;
-            break;
-          }
-          const content = await deps.knowledge.chunksOf(conn, source.docId);
-          if (
-            content.doc &&
-            gates.includes(content.doc.gate) &&
-            content.chunks.length
-          )
-            chunks = true;
-        }
-        if (safe) {
-          scopes.push({ spaceId: space.id, gates });
-          fences[space.id] = String(fence);
-          nonempty ||= chunks;
-        }
+      for (const { id, gates } of readable) {
+        if (unfinished.has(id)) continue;
+        scopes.push({ spaceId: id, gates });
+        fences[id] = fenceOf.get(id) ?? '0';
+        nonempty ||= gates.some((gate) => gatesWithText.get(id)?.has(gate));
       }
       return { settings, generation, scopes, fences, nonempty };
     });
@@ -1413,6 +1481,15 @@ export function createKnowledgeIndexing(
       prepared: groups.reduce((sum, group) => sum + group.prepared, 0),
       committed: groups.find((group) => group.state === 'done')?.chunks ?? 0,
     };
+    const reason =
+      row.errorReason ??
+      (counts.failed
+        ? (
+            await workRepo(conn).findOne({
+              filter: { generationId: id, state: 'failed' },
+            })
+          )?.errorReason
+        : null);
     return {
       id,
       configRevision: revisionOf(row.configRevision),
@@ -1433,9 +1510,7 @@ export function createKnowledgeIndexing(
         committed: counts.committed,
       },
       retryPolicy: 'hostJobs',
-      error: row.errorReason
-        ? { reason: row.errorReason, message: 'Knowledge indexing failed.' }
-        : null,
+      error: reason ? { reason, message: 'Knowledge indexing failed.' } : null,
       createdAt: row.createdAt,
       publishedAt: row.publishedAt,
       cleanupAfter: row.cleanupAfter,
@@ -1646,7 +1721,7 @@ export function createKnowledgeIndexing(
             : !ready || dependencyReason !== null
               ? 'unavailable'
               : !serving
-                ? desired?.state === 'failed'
+                ? desired?.state === 'failed' || desired?.documents.failed
                   ? 'unavailable'
                   : 'building'
                 : serving.documents.pending ||

@@ -1,5 +1,8 @@
 import { cleanOrphanAttachments } from '../documents/attachments.js';
-import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import {
+  userScopeServiceToken,
+  userRoleScopeRegistryToken,
+} from '@nocobase/app-plugin-users/server/tokens';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { VERSION_TOPIC, type VersionChange } from '../../shared/names.js';
 import { driveManagerToken } from '@nocobase/app-server/drive';
@@ -150,7 +153,9 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         ? container.resolve(approvalExtensionsToken)
         : undefined;
       const outbox = extensions?.hookAdapter?.();
-      const outboxEffect = outbox?.effect();
+      const outboxEffect = outbox?.effect(
+        container.resolve(approvalFunctionsToken).deliveryHandler(container),
+      );
       const dispatch = async (id: string): Promise<void> => {
         const jobs = this.effectJobs();
         if (jobs) await jobs.dispatch(id, { runAfter: null });
@@ -190,6 +195,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         ? container.resolve(approvalExtensionsToken)
         : undefined;
       return new ApprovalEngine({
+        roleScopes: container.resolve(userRoleScopeRegistryToken),
         extensions,
         actions: container.resolve(approvalActionsToken),
         database,
@@ -271,6 +277,9 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
               }))
             : [],
         engine: () => container.resolve(approvalEngineToken),
+        deleteAttachment: (file) =>
+          container.resolve(driveManagerToken).use(file.disk).delete(file.key),
+        logger: this.logger(),
         config: {
           mode: config.mode,
           agent: config.agent,
@@ -400,6 +409,12 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
                 .resolve(driveManagerToken)
                 .use(file.disk)
                 .delete(file.key),
+            new Date(),
+            (file, error) =>
+              this.logger()?.warn(
+                'Could not remove an expired approval attachment; the next sweep retries it.',
+                { error, fileId: file.id, disk: file.disk, key: file.key },
+              ),
           ),
       });
     }
@@ -549,15 +564,19 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
     this.directory = createPeopleDirectory({
       connection: () => database.connection(),
       scopes: container.resolve(userScopeServiceToken),
-      resolveScope: (conditions, subjectId) =>
-        container
-          .resolve(userScopeServiceToken)
-          .resolve(conditions, { ...(subjectId ? { subjectId } : {}) }),
-      roleMembers: async (role) => {
+      resolveScope: (conditions, subjectId, _nodeKey, connection) =>
+        container.resolve(userScopeServiceToken).resolve(conditions, {
+          ...(subjectId ? { subjectId } : {}),
+          ...(connection ? { connection } : {}),
+        }),
+      roleMembers: async (role, connection) => {
         if (!container.has(authorizationToken)) return [];
-        const assignments = await container
-          .resolve(authorizationToken)
-          .permissionSets.listAssignments(role);
+        const { permissionSets } = container.resolve(authorizationToken);
+        const assignments = await (
+          connection
+            ? permissionSets.withTransaction(connection)
+            : permissionSets
+        ).listAssignments(role);
         return assignments
           .filter((assignment) => assignment.subject.type === 'user')
           .map((assignment) => assignment.subject.id);

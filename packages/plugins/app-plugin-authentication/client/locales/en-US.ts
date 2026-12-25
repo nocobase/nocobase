@@ -57,16 +57,17 @@ const messages = {
     status: {
       enabled: 'On',
       incomplete: 'Incomplete',
+      disabled: 'Off',
+      error: 'Not in use',
       notConfigured: 'Not configured',
     },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
-      addProvider: 'Add a provider',
       missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
-      noteRedeploy:
-        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration.',
+      noteMigration:
+        'Methods that need new tables (two-factor authentication, passkeys) need a database migration.',
       noteUsers:
         'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
@@ -102,7 +103,7 @@ const messages = {
       },
     },
     signInPage: {
-      title: 'What the sign-in page shows',
+      title: 'Sign-in page contents',
       password: 'Email or username and password',
       signUp: 'No account? Register',
       forgotPassword: 'Forgot password',
@@ -286,47 +287,60 @@ const messages = {
       '(the OIDC discovery URL {{name}} publishes, ending in /.well-known/openid-configuration)',
     sso: {
       intro:
-        'Turn on single sign-on with {{name}} in this NocoBase application (Better Auth genericOAuth, OIDC).',
-      add: 'In server/config/auth.ts, add genericOAuth from better-auth/plugins to the plugins, keeping the plugins already there, with providerId {{id}} and discoveryUrl {{discovery}}. Read clientId and clientSecret from the environment variables {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET; never write them into code. The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+        'Turn on single sign-on with {{name}} in this NocoBase application (auth.authenticators, type: oidc).',
+      add: 'In server/config/auth.ts, add {{id}} with type: oidc and discoveryUrl {{discovery}} to authenticators, keeping the entries already there.',
     },
     application: 'The application is {{appName}}, reached at {{origin}}.',
     oauth: {
       intro:
-        'Turn on sign-in with {{name}} in this NocoBase application. {{name}} is not one of Better Auth’s built-in social providers, so connect it with the generic OAuth plugin (genericOAuth, OAuth 2.0 or OIDC) instead of socialProviders, which only accepts the built-in ids.',
-      add: 'In server/config/auth.ts, add genericOAuth from better-auth/plugins to the plugins, keeping the plugins already there, with providerId {{id}}. If {{name}} publishes OIDC discovery, set its discoveryUrl and no accountSubject: Better Auth takes the account id from the sub claim. Otherwise set the authorizationUrl, tokenUrl and userInfoUrl from {{name}}’s documentation: Better Auth then reads the account id from the user info’s id field, and only when {{name}} names its stable account id differently, such as user_id, add accountSubject reading that field, for example ({ profile }) => String(profile.user_id). Use mapProfileToUser only for profile data such as email, name and image. Read clientId and clientSecret from the environment variables {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET; never write them into code. The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+        'Turn on sign-in with {{name}} in this NocoBase application. type: social does not cover {{name}}, so connect it under auth.authenticators with type: oidc, which also takes the endpoints of an OAuth 2.0 provider.',
+      add: 'In server/config/auth.ts, add {{id}} with type: oidc to authenticators, keeping the entries already there. If {{name}} publishes OIDC discovery, set its discoveryUrl. Otherwise set authorizationUrl, tokenUrl and userInfoUrl from {{name}}’s documentation; the user info then has to return the account id as sub or id, and an email. If {{name}} works differently, register an authenticator type for it as “Provide a type from the application” in the Skill’s authenticators reference describes.',
     },
     social: {
       intro:
-        'Turn on sign-in with {{name}} in this NocoBase application (Better Auth socialProviders.{{id}}).',
-      add: 'In server/config/auth.ts, add {{id}} to socialProviders. Read clientId and clientSecret from the environment variables {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET; never write them into code.',
+        'Turn on sign-in with {{name}} in this NocoBase application (auth.authenticators, type: social).',
+      add: 'In server/config/auth.ts, add {{id}} with type: social and provider: {{id}} to authenticators, keeping the entries already there.',
     },
+    custom: {
+      intro:
+        'Turn on single sign-on with {{name}} in this NocoBase application. The sign-in of {{name}} does not follow the OIDC standard, so type: oidc cannot connect it: register an authenticator type for it and configure it under auth.authenticators.',
+      add: 'As “Provide a type from the application” in the Skill’s authenticators reference describes, register the type {{type}} through authenticatorTypesToken in server/providers/{{id}}-sign-in.ts and add that provider to server/providers/index.ts. Then add {{id}} with this type to authenticators in server/config/auth.ts, keeping the entries already there.',
+      feishu:
+        'The client ID is the App ID and the client secret the App Secret; accounts are identified by union_id. To receive email addresses, enable the permission contact:user.email:readonly in the Feishu app and request it in scopes.',
+      dingtalk:
+        'The client ID and client secret are those of the DingTalk app, which needs the permission Contact.User.Read; accounts are identified by unionId. To admit only your own organization, request the scopes openid and corpid and refuse a token with another corpId.',
+      wecom:
+        'The client ID is the corporation’s CorpID, the client secret the app’s Secret, and agentId the app’s AgentId; accounts are identified by userid. In the WeCom admin console, set the domain of {{origin}} as the app’s callback domain for web sign-in and add the server’s outbound IP address to the trusted IPs.',
+    },
+    credentials:
+      'Map clientId and clientSecret in env from the environment variables {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET; never write them into code.',
     firstSignIn: {
       create:
-        'First sign-in: create an account automatically, with the same roles as self-registration (disableSignUp: false).',
+        'First sign-in: create an account automatically, with the same roles as self-registration (signUp: create).',
       existing:
-        'First sign-in: existing accounts only (disableSignUp: true). People are invited in Users first and link {{name}} in Account and security before signing in with it.',
+        'First sign-in: existing accounts only (signUp: existing). People are invited in Users first and link {{name}} in Account and security before signing in with it.',
     },
     matching:
-      'Match accounts by the provider’s identity (issuer + subject) and never merge them into an existing user by email: set account.accountLinking.disableImplicitLinking: true.',
+      'Authenticators match accounts by the provider’s identity and never merge them into an existing user by email, so leave account.accountLinking as it is.',
     callback:
       'The callback URL is {{callback}}. Make sure app.publicOrigin is {{origin}}.',
     checkProvider:
-      'Check that the sign-in page shows “Sign in with {{name}}” (also name the provider in authentication({ signInButtons })) and that Account and security can link and unlink {{name}}.',
+      'Check that the sign-in page shows “Sign in with {{name}}” and that Account and security can link and unlink {{name}}. Both list authenticators by themselves, so client/plugins.ts stays as it is; only a sign-in page that does not call useAuthenticatorSignInButtons() yet has to add it.',
     testsProvider:
       'Add a sign-in flow test and run lint, typecheck, test and build. No database migration is needed.',
     configIntro: 'Configuration to start from:',
     config: {
-      noImplicitLinking: 'never link a sign-in to an existing user by email',
-      chooseOne: 'Use one of the two.',
-      discovery:
-        'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
-      plainOauth:
-        "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
-      accountSubject:
-        'Only when the provider names its stable account id differently, such as user_id:',
-      profileOnly: 'Profile data only: the account id never comes from here.',
-      noClientPlugin:
-        'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+      merge:
+        'merge into the existing defineAuthConfig() and keep the entries already there',
+      discovery: 'A. The provider publishes OIDC discovery.',
+      endpoints:
+        'B. Plain OAuth 2.0: use this entry instead. The user info has to return sub or id, and email.',
+      placeholderEmail:
+        'Better Auth requires an email address; one ending in .invalid never receives mail.',
+      authCode:
+        'DingTalk sends the code back as authCode; Better Auth reads code.',
+      corpToken:
+        'Never return the corporation’s access token: Better Auth would store it as this person’s own.',
     },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
@@ -370,7 +384,7 @@ const messages = {
     other: 'Other',
     id: 'Identifier',
     idLocked:
-      'Better Auth’s own id for {{name}}, which socialProviders requires. For another provider, choose Other.',
+      'The id of {{name}}, which is part of the callback URL. For another provider, choose Other.',
     idHint:
       'Part of the callback URL. Do not change it after deployment, or linked accounts stop working.',
     createApp: '1. Create the application in {{name}}',
@@ -396,6 +410,69 @@ const messages = {
     back: 'Back',
   },
 
+  authenticatorUi: {
+    listFailed: 'Could not load the authenticators.',
+    loadFailed: 'This part of the page could not be loaded.',
+    edit: 'Edit',
+    editNamed: 'Edit {{name}}',
+    view: 'View',
+    viewNamed: 'View {{name}}',
+    close: 'Close',
+    copy: 'Copy {{name}}',
+    copied: 'Copied',
+    copyFailed: 'Could not copy. Select the text and copy it yourself.',
+    columns: {
+      name: 'Name',
+      type: 'Type',
+    },
+    signIn: {
+      failed: 'Could not sign in. Please try again.',
+      notLinked:
+        'This account is not linked to a user yet. Sign in another way, then link it in Account & security.',
+      signUpDisabled:
+        'No user belongs to this account. Ask an administrator for access.',
+      cancelled: 'The sign-in was cancelled.',
+    },
+    form: {
+      addTitle: 'Add an authenticator',
+      editTitle: 'Edit {{name}}',
+      addDescription: 'It is used as soon as it is saved, without a restart.',
+      nameHint:
+        'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
+      enabled: 'Turned on',
+      usernameHint:
+        'When off, people can only sign in with their email and password.',
+      callbackUrl: 'Callback URL',
+      callbackHint: 'Register this address with the identity provider.',
+      locked: 'The deployment sets this, so it cannot be changed here.',
+      onePerLine: 'Enter one per line.',
+      choose: 'Choose',
+      keepSecret: 'Saved. Leave empty to keep it.',
+      test: 'Test connection',
+      testPassed: 'The connection works.',
+      testFailed: 'The connection could not be tested. Please try again.',
+      saved: '{{name}} was saved',
+      saveFailed: 'Could not save the authenticator. Please try again.',
+      errors: {
+        required: 'Fill in this field.',
+        name: 'Use up to 32 lowercase letters, digits and hyphens, starting with a letter.',
+        nameTaken: 'This name is taken.',
+      },
+    },
+    restore: {
+      title: 'Restore {{name}}?',
+      description:
+        'The settings saved here are removed, and those of the deployment are used again.',
+      action: 'Restore the deployed settings',
+      done: '{{name}} was restored',
+    },
+    identityChange: {
+      title: 'Change how accounts are recognized?',
+      description:
+        'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
+      action: 'Change anyway',
+    },
+  },
   account: {
     title: 'Account & security',
     navigationDescription: 'Your sign-in details, password and devices.',
@@ -405,6 +482,12 @@ const messages = {
     save: 'Save',
     failed: 'Something went wrong. Please try again.',
     loadFailed: 'Could not load your sign-in accounts.',
+    profile: {
+      title: 'Profile',
+      name: 'Display name',
+      change: 'Change display name',
+      changed: 'Display name changed',
+    },
     signIn: {
       title: 'Sign-in details',
       username: 'Username',

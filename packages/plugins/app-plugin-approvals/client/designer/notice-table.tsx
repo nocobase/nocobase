@@ -45,12 +45,15 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useIsMobile } from '../hooks/use-mobile.js';
 import { errorStatus } from '../lib/errors.js';
 import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
+import locales from '../locales/index.js';
+import type { ApprovalFlowsResource } from '../locales/en-US.js';
 import {
   localeFile,
   localeMessages,
@@ -103,6 +106,17 @@ export type NoticePart = 'enabled' | 'title' | 'body';
 type TemplatePart = 'title' | 'body';
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
+type SampleWord = 'sample' | 'samplePerson' | 'sampleComment';
+
+/** The preview's sample words in a language, which the application itself may not offer. */
+async function sampleWordsIn(
+  language: string,
+): Promise<Partial<Record<SampleWord, string>>> {
+  const loaded = (await locales[language]?.()) as
+    { default: ApprovalFlowsResource } | undefined;
+  return loaded?.default.admin.notice ?? {};
+}
+
 const noSeatFields = (): readonly string[] => [];
 const defaultRule: NoticeResolver = (_config, event, _overrides, context) =>
   defaultNoticeRule(context ?? event);
@@ -115,6 +129,7 @@ function NoticePreview({
   preview,
   samplePerson,
   sampleNodeName,
+  loading,
 }: {
   eventName: string;
   recipientRole: string;
@@ -123,6 +138,8 @@ function NoticePreview({
   preview: { title: string; body: string };
   samplePerson: string;
   sampleNodeName?: string;
+  /** The sample words are still loading: the texts holding them are left out rather than shown in two languages. */
+  loading: boolean;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const body =
@@ -150,6 +167,7 @@ function NoticePreview({
 
       <div
         data-preview-channel={channel}
+        aria-busy={loading}
         className='overflow-hidden rounded-lg border bg-background'
       >
         <div
@@ -159,37 +177,51 @@ function NoticePreview({
           )}
         >
           <div className='flex items-baseline justify-between gap-2'>
-            <strong className='min-w-0 text-sm leading-5 font-semibold break-words'>
-              {preview.title}
-            </strong>
+            {loading ? (
+              <Skeleton className='my-0.5 h-4 w-48 max-w-full' />
+            ) : (
+              <strong className='min-w-0 text-sm leading-5 font-semibold break-words'>
+                {preview.title}
+              </strong>
+            )}
             <span className='shrink-0 text-xs leading-4 text-muted-foreground'>
               {channel === 'in-app' ? t('admin.notice.justNow') : language}
             </span>
           </div>
-          <p className='truncate text-xs leading-4 text-muted-foreground'>
+          <div className='truncate text-xs leading-4 text-muted-foreground'>
             {channel !== 'email' ? (
               <>
                 {eventName}
                 {sampleNodeName
-                  ? `, ${t('admin.notice.sampleNode', { node: sampleNodeName })}`
+                  ? `${t('center.flow.separator')}${t('admin.notice.sampleNode', { node: sampleNodeName })}`
                   : ''}
               </>
             ) : (
               <>
                 <span>{t('admin.notice.recipient')}: </span>
-                <span className='text-foreground/85'>
-                  {`${samplePerson} <alex@example.test>`}
-                </span>
+                {loading ? (
+                  <Skeleton className='inline-block h-3 w-32 align-middle' />
+                ) : (
+                  <span className='text-foreground/85'>
+                    {`${samplePerson} <alex@example.test>`}
+                  </span>
+                )}
                 <span> ({recipientRole})</span>
               </>
             )}
-          </p>
+          </div>
         </div>
 
         <div className='px-3.5 py-3'>
-          <p className='max-h-48 min-h-12 overflow-y-auto text-sm leading-6 break-words whitespace-pre-wrap'>
-            {body}
-          </p>
+          {loading ? (
+            <div className='min-h-12 pt-1'>
+              <Skeleton className='h-4 w-3/4' />
+            </div>
+          ) : (
+            <p className='max-h-48 min-h-12 overflow-y-auto text-sm leading-6 break-words whitespace-pre-wrap'>
+              {body}
+            </p>
+          )}
         </div>
 
         {(channel === 'in-app' || channel === 'email') && (
@@ -378,6 +410,25 @@ export function NoticeTable({
   const language =
     languages.find((lang) => lang === search.get('language')) ?? language0;
   const languageFile = localeFile(language);
+  // The preview reads as its recipient does: the sample words are in the template's language, not the interface's.
+  // Placeholder data counts as loading, as the application's queries keep the data of the key before: another language's words.
+  const sampleLanguage = noticeLocale(noticeLocales, language, fallback);
+  const {
+    data: sampleWords,
+    isPending,
+    isPlaceholderData,
+  } = useQuery({
+    queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
+    queryFn: () => sampleWordsIn(sampleLanguage),
+    enabled: sampleLanguage !== language0,
+    staleTime: Infinity,
+  });
+  const sampleLoading =
+    sampleLanguage !== language0 && (isPending || isPlaceholderData);
+  // A word the language lacks, or whose load failed, is in the interface's language.
+  const sampleText = (key: SampleWord): string =>
+    (sampleLanguage !== language0 && sampleWords?.[key]) ||
+    t(`admin.notice.${key}`);
   const invalidLocale = !readLocaleObject(files[languageFile]);
   const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
   // Without its own rules the engine reads neither the version's file nor the steps' settings.
@@ -637,11 +688,11 @@ export function NoticeTable({
                 ? 1234.5
                 : f.type === 'date' || f.type === 'datetime'
                   ? '2026-01-15'
-                  : t('admin.notice.sample')),
+                  : sampleText('sample')),
         ]),
     );
     const person = {
-      nickname: t('admin.notice.samplePerson'),
+      nickname: sampleText('samplePerson'),
       username: 'alex',
     };
     const templates = options?.noticeTemplates;
@@ -669,7 +720,7 @@ export function NoticeTable({
               options?.noticeDocumentUrl ??
               'https://app.example.test/approvals/123',
             refKey: 'A-123',
-            title: t('admin.notice.sample'),
+            title: sampleText('sample'),
             status: isNodeEvent(basis) ? 'running' : basis,
           },
           approval: {
@@ -688,7 +739,7 @@ export function NoticeTable({
           actor: { nickname: person.nickname },
           action: {
             type: extension?.event ?? sampleNoticeAction[basis],
-            comment: t('admin.notice.sampleComment'),
+            comment: sampleText('sampleComment'),
           },
           values: sample,
         },
@@ -813,7 +864,7 @@ export function NoticeTable({
                     size='xs'
                     className='gap-1.5 text-muted-foreground hover:text-foreground'
                     aria-label={t('admin.notice.language')}
-                    title={`${t('admin.notice.language')}, ${language}`}
+                    title={`${t('admin.notice.language')}: ${language}`}
                   />
                 }
               >
@@ -1127,6 +1178,7 @@ export function NoticeTable({
               language={language}
               preview={preview}
               samplePerson={person.nickname}
+              loading={sampleLoading}
               sampleNodeName={sampleNodeName}
             />
             {channel === 'email' && !options?.noticeDocumentUrl && (
@@ -1304,7 +1356,9 @@ export function NoticeTable({
     types.length ? (
       <div
         role='group'
-        aria-label={row.name + ', ' + t('admin.notice.channels')}
+        aria-label={
+          row.name + t('center.flow.separator') + t('admin.notice.channels')
+        }
         className='flex flex-wrap gap-x-4 gap-y-2'
       >
         {types.map((type) => (

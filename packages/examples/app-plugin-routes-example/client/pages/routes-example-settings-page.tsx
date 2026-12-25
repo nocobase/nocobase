@@ -6,7 +6,7 @@ export default function RoutesExampleSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-routes-example');
   return (
     <section className='flex w-full flex-col gap-2 p-4 sm:p-6 md:p-8'>
-      <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
+      <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] max-md:py-0.5 max-md:text-xl'>
         {t('settingsTitle', { defaultValue: 'Routes example settings' })}
       </h1>
       <p className='max-w-2xl text-sm leading-6 text-muted-foreground'>

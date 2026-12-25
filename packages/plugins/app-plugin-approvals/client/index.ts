@@ -92,6 +92,9 @@ export {
 export { DefaultForm, FormField } from './components/default-form.js';
 export { default } from './plugin.js';
 export { ApprovalForm } from './components/approval-form.js';
+export { StatusBadge } from './components/status-badge.js';
+export { FieldHistoryValue } from './components/field-history-value.js';
+export { DOCUMENT_QUERY_KEY } from './pages/center/shared.js';
 export { ApprovalMark } from './components/approval-mark.js';
 export { PathPreview } from './components/path-preview.js';
 export { ApprovalInboxOutlet } from './extensions/inbox.js';
@@ -157,6 +160,7 @@ export {
   stepCounts,
   userConditions,
 } from './lib/flow-describe.js';
+export { useFlowDescribers } from './hooks/use-flow-describers.js';
 export {
   isLocaleKey,
   localeFile,
@@ -166,3 +170,15 @@ export {
   readLocaleObject,
   type PackageText,
 } from './lib/package-text.js';
+// The page grant that opens approval management, for an application's seed or checks.
+export {
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+} from '../shared/access.js';
+
+export type {
+  ApprovalClientNodeType,
+  DocumentBanner,
+  NodeTimelineEntry,
+} from './extensions/slots.js';
+export type { Flow, FlowNode, PluginNode } from '../shared/definition/types.js';

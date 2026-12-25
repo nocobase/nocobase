@@ -186,17 +186,27 @@ export const channelSchema: z.ZodType = z
             description: 'The channel cannot send a test until it is fixed.',
           }),
           link: z
-            .object({
-              text: z.string(),
-              tab: z.enum(['channels', 'kinds', 'deliveries', 'runtime']),
-              field: z.string().optional().meta({
-                description: 'The setting to scroll to and focus on that tab.',
+            .union([
+              z.object({
+                text: z.string(),
+                tab: z.enum(['channels', 'kinds', 'deliveries', 'runtime']),
+                field: z.string().optional().meta({
+                  description:
+                    'The setting to scroll to and focus on that tab.',
+                }),
               }),
-            })
+              z.object({
+                text: z.string(),
+                path: z.string().meta({
+                  description:
+                    'Another page of the application: its route path, without the deployment prefix.',
+                }),
+              }),
+            ])
             .optional()
             .meta({
               description:
-                'The place on the settings page that fixes it, in the request language.',
+                'The place that fixes it, a tab of the settings page or another page, in the request language.',
             }),
         }),
       )
@@ -275,6 +285,14 @@ const deliveryLogEntryShape = {
   kind: z.string().optional(),
   sourceType: z.string(),
   sourceReferenceId: z.string().optional(),
+  sourceLabel: z.string().optional().meta({
+    description:
+      'What people call the record the send is about, such as an order number, when the sender gave one.',
+  }),
+  sourcePath: z.string().optional().meta({
+    description:
+      "The record's route path in this application, without the deployment prefix, when the sender gave one.",
+  }),
   idempotencyKey: z.string().optional(),
 };
 

@@ -59,6 +59,7 @@ const server = vi.hoisted(() => {
     loseResponse: false,
     onTransfer: undefined as (() => Promise<void> | void) | undefined,
     stores: [] as string[],
+    onSelect: undefined as ((path: string) => void) | undefined,
     onList: undefined as (() => void) | undefined,
     onFlag: undefined as (() => void) | undefined,
     onSearch: undefined as (() => number[] | false | undefined) | undefined,
@@ -90,6 +91,7 @@ const server = vi.hoisted(() => {
       this.loseResponse = false;
       this.onTransfer = undefined;
       this.stores.length = 0;
+      this.onSelect = undefined;
       this.onList = undefined;
       this.onFlag = undefined;
       this.onSearch = undefined;
@@ -208,6 +210,7 @@ vi.mock('imapflow', () => {
       options?: { readOnly?: boolean },
     ): Promise<unknown> {
       await this.exec('SELECT', []);
+      server.onSelect?.(path);
       const folder = server.folders.get(path);
       if (!folder)
         throw Object.assign(new Error('Mailbox does not exist'), {
@@ -508,9 +511,9 @@ vi.mock('imapflow', () => {
 });
 
 import {
-  createMailTestDatabase,
-  destroyMailTestDatabase,
-} from '../helpers/database.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@nocobase/app-testing/server';
 import { createDatabaseMailStore } from '../../server/store.js';
 import { createImapLocationPersistence } from '../../server/store/sync.js';
 import { DefaultMailService } from '../../server/service.js';
@@ -538,14 +541,20 @@ const config: ImapSmtpMailProviderConfig = {
   imap: { host: 'imap.example.com', port: 993, secure: true },
   smtp: { host: 'smtp.example.com', port: 465, secure: true },
 };
+let fixture: TestDatabase;
 let database: DatabaseManager;
 let store: MailStore;
 let batchSize: number;
 
-beforeEach(async () => {
-  server.reset();
-  batchSize = 100;
-  database = await createMailTestDatabase();
+const migrations = [
+  {
+    directory: resolve(import.meta.dirname, '../../database/migrations'),
+    packageName: '@nocobase/app-plugin-mail',
+  },
+];
+async function initializeMailbox() {
+  fixture = await createTestDatabase({ template: true, migrations });
+  database = fixture.database;
   store = createDatabaseMailStore(database);
   await store.saveAccount({
     id: accountId,
@@ -557,10 +566,16 @@ beforeEach(async () => {
     scopes: [],
     initialSyncReceivedAfter: '2026-01-01T00:00:00.000Z',
   });
+}
+
+beforeEach(async () => {
+  server.reset();
+  batchSize = 100;
+  await initializeMailbox();
 });
 afterEach(async () => {
   vi.useRealTimers();
-  await destroyMailTestDatabase(database);
+  await fixture.destroy();
 });
 
 function folder(path: string, uidValidity = 1n): void {
@@ -886,19 +901,8 @@ describe('IMAP message identity', () => {
       { providerMessageId: '18446744073709551615', imapIdSource: 'x-gm-msgid' },
     ]);
 
-    await destroyMailTestDatabase(database);
-    database = await createMailTestDatabase();
-    store = createDatabaseMailStore(database);
-    await store.saveAccount({
-      id: accountId,
-      userId: 'owner',
-      address: 'owner@example.com',
-      status: 'active',
-      provider: { type: 'imap-smtp', name: 'imap' },
-      credentialReference: 'credential',
-      scopes: [],
-      initialSyncReceivedAfter: '2026-01-01T00:00:00.000Z',
-    });
+    await fixture.destroy();
+    await initializeMailbox();
     server.capabilities.clear();
     // Without OBJECTID or X-GM-EXT-1 the ID is not the server's own identity.
     await sync();
@@ -1015,6 +1019,81 @@ describe('IMAP message identity', () => {
 });
 
 describe('IMAP verification and orphans', () => {
+  it('checks only selectable folders in LIST order and repeats SEARCH before accepting a snapshot', async () => {
+    server.capabilities.add('OBJECTID');
+    folder('INBOX');
+    folder('Group');
+    server.nonselectable.add('Group');
+    folder('Group/Archive', 3n);
+    deliver('INBOX', { raw: raw('<seen@example.com>'), emailId: 'SEEN' });
+    await sync();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const commands: string[] = [];
+    server.onList = () => commands.push('LIST');
+    server.onSelect = (path) => commands.push('SELECT ' + path);
+    server.onSearch = () => {
+      commands.push('SEARCH');
+      return undefined;
+    };
+    server.onFetchAll = () => commands.push('FETCH');
+    const adapter = await adapters.resolve(
+      (await store.getAccount(accountId))!,
+    );
+    try {
+      const page = await adapter.listChanges!({
+        cursor: await store.getSyncCursor(accountId),
+        limit: 100,
+      });
+      if (!page.ok) throw new Error(page.error.message);
+      expect(parseSyncCursor(page.value.nextCursor).verify?.folders).toEqual({
+        INBOX: { uidValidity: '1', uidNext: 2, uids: '1' },
+        'Group/Archive': { uidValidity: '3', uidNext: 1, uids: '' },
+      });
+      expect(commands).toEqual([
+        'LIST',
+        'SELECT INBOX',
+        'SEARCH',
+        'FETCH',
+        'SELECT Group/Archive',
+        'SEARCH',
+        'LIST',
+        'SELECT INBOX',
+        'SEARCH',
+        'SELECT Group/Archive',
+        'SEARCH',
+        'LIST',
+      ]);
+    } finally {
+      await adapter.close?.();
+    }
+  });
+
+  it('stops at an incomplete first SEARCH and reports a retryable failure', async () => {
+    folder('INBOX');
+    folder('Archive');
+    await sync();
+    const selected: string[] = [];
+    server.onSelect = (path) => selected.push(path);
+    server.onSearch = () => false;
+    const adapter = await adapters.resolve(
+      (await store.getAccount(accountId))!,
+    );
+    try {
+      expect(
+        await adapter.listChanges!({
+          cursor: await store.getSyncCursor(accountId),
+          limit: 100,
+        }),
+      ).toMatchObject({
+        ok: false,
+        error: { message: 'IMAP SEARCH did not complete.', retryable: true },
+      });
+      expect(selected).toEqual(['INBOX']);
+    } finally {
+      await adapter.close?.();
+    }
+  });
+
   it.each([1, 47])(
     'batches verification of %i copies per folder without per-copy flag reads',
     async (count) => {
@@ -2570,15 +2649,11 @@ describe('IMAP production writes and draft protection', () => {
   });
 
   it('boots upgraded legacy data and preserves locator UUIDs through details, attachments, flags, sync and scheduled cleanup', async () => {
-    await destroyMailTestDatabase(database);
-    database = await createMailTestDatabase({ migrate: false });
+    await fixture.destroy();
+    fixture = await createTestDatabase();
+    database = fixture.database;
     const migrator = database.createMigrator({
-      sources: [
-        {
-          directory: resolve(import.meta.dirname, '../../database/migrations'),
-          packageName: '@nocobase/app-plugin-mail',
-        },
-      ],
+      sources: migrations,
     });
     await migrator.upTo('202610090001_mail_create_message_participants');
     const query = database.query();

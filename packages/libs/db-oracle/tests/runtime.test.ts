@@ -30,6 +30,38 @@ function createRuntime() {
 }
 
 describe('oracle runtime strategy', () => {
+  it.each(['text', 'char'] as const)(
+    'folds both operands for insensitive %s comparisons',
+    (type) => {
+      const { client, runtime } = createRuntime();
+      for (const operator of ['$eq', '$ne'] as const) {
+        const query = client('records');
+        runtime.repository!.compileFilterCondition!({
+          query,
+          client,
+          collection: { name: 'records' },
+          name: 'label',
+          boolean: 'and',
+          field: { name: 'label', type },
+          node: {
+            kind: 'condition',
+            path: ['label'],
+            operator,
+            value: 'AbC',
+            mode: 'insensitive',
+          },
+        });
+        const op = operator === '$eq' ? '=' : '<>';
+        expect(query.toSQL().sql).toContain(
+          type === 'text'
+            ? `dbms_lob.compare(lower("label"), lower(to_clob(?))) ${op} 0`
+            : `lower(rtrim("label")) ${op} lower(rtrim(?))`,
+        );
+        expect(query.toSQL().bindings).toEqual(['AbC']);
+      }
+    },
+  );
+
   it('keeps large membership lists grouped within the Oracle expression limit', () => {
     const { client, runtime } = createRuntime();
     const query = client('records').where('status', 'open');

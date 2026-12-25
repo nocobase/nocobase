@@ -1,5 +1,69 @@
 # @nocobase/app-plugin-notification-providers
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- f04a12b: Send notifications to WeCom groups through a group bot, and name Feishu, DingTalk and WeCom group bots as such in every language. The WeCom group bot takes only a webhook address: remove `secret` from an existing `wecom-webhook` provider. A channel type can now limit the entries an option offers with `optionsWhere`, and a channel's reported problem can link to another page of the application.
+
+### Patch Changes
+
+- f04a12b: Stop sending invitations and email notifications to placeholder addresses ending in `.invalid`, which accounts created by an authenticator without an email address carry.
+- 41becc5: Translate the Roles & permissions, API keys and Notifications pages in full into all twelve languages, including the inbox, browser push and channel setup, and revise the Japanese, Korean and Russian wording. The dialog for rotating a personal key now says that its lifetime starts over and may be shorter, and the hint of the bulk permission buttons says that sensitive and app-managed operations are left as they are. Delivery errors and the reasons in Permission check are shown in the reader's language. The reason a stored grant no longer applies is translated too: the core adds `explainGrant` and a `problem` with a code and the names involved, next to the unchanged English text. So is the reason a stored write grant no longer applies, such as a field that cannot be written: `writePolicyProblems` in `@nocobase/db` returns the same kind of `problem` beside each `message`. The role editor's hint now says that permission changes take effect after saving, and the browser push summary no longer counts a paused device as one that is on. Reminders about idle and expiring API keys now arrive in the recipient's own language. The breadcrumbs of the data rule pages now match the names of their tabs. The plugin development Skill gains a translation guide with a glossary and tone rules for each language.
+
+  Approvals and its task center are translated in full into all twelve languages too, now including Korean and Russian: every page, dialog, error and validation message, the default notification templates, and the sample shown in their preview. A shortened list of people now counts only those it leaves out: "A, B and 2 more" for four people, not "and 4 more". The summary fields of an approval flow name their type exactly as Form fields does, the preview of a notification template shows its sample words in the template's language, and filters and summary cards no longer cut off longer wording.
+
+- 41becc5: Rewrite the Japanese, Korean and Russian text of Users, sign-in and account security, LDAP, Knowledge, Scheduled tasks, File storage, Plugins, table views, Demo mode, the database explorer and audit operations, and correct wrong wording in the other languages; in Knowledge, words such as "Propose", "Slug" and "Space actions" had been translated with an unrelated meaning in seven languages. The built-in password reset and email verification messages are now written in the language of the page they were requested from, in any of the twelve languages, instead of English and Chinese together; `AuthRequestOptions` takes an optional `locale` for this, and a custom `auth.passwordReset.template` is unaffected. Knowledge explains more refusals in the interface language, and Demo mode shows its dates, counts and the reason an operation failed in that language. The Plugins page shows the name and description of every built-in plugin in the twelve languages, and the table settings drawer names its close button in the interface language instead of the application's. Knowledge and Scheduled tasks no longer show the server's English message for a refusal they do not recognise, and explain missing records and missing permissions in the interface language. The LDAP connection test now says that the service account's credentials are used and that the selected user's own password is not sent, and the notices on restricted Knowledge name the space's managers.
+- Updated dependencies [0059b6b]
+- Updated dependencies [c599f41]
+- Updated dependencies [021b633]
+- Updated dependencies [f04a12b]
+- Updated dependencies [c8b02a5]
+- Updated dependencies [062ab88]
+- Updated dependencies [f04a12b]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+- Updated dependencies [41becc5]
+  - @nocobase/app-plugin-authentication@3.0.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/app-plugin-notification@3.0.0-beta.4
+  - @nocobase/i18n@3.0.0-beta.2
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [98e3163]
+- Updated dependencies [9e91683]
+- Updated dependencies [4ba202d]
+- Updated dependencies [eac8722]
+- Updated dependencies [35873b0]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [fc6a48b]
+- Updated dependencies [45c135f]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [c377b0f]
+- Updated dependencies [16ec355]
+- Updated dependencies [9e91683]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-plugin-authentication@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.2
+  - @nocobase/app-plugin-notification@3.0.0-beta.3
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.1
 
 ### Minor Changes

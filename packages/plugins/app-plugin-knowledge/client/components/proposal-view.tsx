@@ -543,7 +543,7 @@ export function ProposalDetail({
         </Button>
       </div>
       <header className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-        <h1 className='font-heading text-2xl font-semibold tracking-tight wrap-anywhere'>
+        <h1 className='font-heading text-2xl font-semibold tracking-tight wrap-anywhere max-md:py-0.5 max-md:text-xl'>
           {item.docTitle || item.title}
         </h1>
         {item.docId ? (

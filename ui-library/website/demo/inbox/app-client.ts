@@ -1,3 +1,4 @@
+export { RequiredMark } from '../../../../packages/app/app-client/src/required-mark.js';
 export { NavigationGuardProvider } from '../../../../packages/app/app-client/src/navigation-guard-provider.js';
 export { useOverlayBackDismiss } from '../../../../packages/app/app-client/src/overlay-back-stack.js';
 export { apiClientToken } from '../../../../packages/app/app-client/src/application.js';

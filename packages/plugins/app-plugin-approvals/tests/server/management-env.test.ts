@@ -1,9 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
-
-import { bindAppCommand, runAppCommand } from '@nocobase/app-testing/cli';
-
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
@@ -12,7 +7,6 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
-import { SetEnv } from '../../cli/inspect.ts';
 import { approvalDefinitionsServiceToken } from '../../server/tokens.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
@@ -187,45 +181,15 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
       { activate: false },
     );
   expect(importedV2).toMatchObject({ versionNo: 2, activated: false });
-  // Run the local command against the same Community versions as the HTTP requests.
-  const patchFile = path.join(testApp.config.directory, 'people.json');
-  await writeFile(
-    patchFile,
-    JSON.stringify({
-      revision: 0,
-      nodes: { fin: { users: [envsecond.id] } },
-    }),
+  await data(
+    await admin.fetch(
+      '/approvalFlows/env/versions/2/env',
+      request(
+        { revision: 0, nodes: { fin: { users: [envsecond.id] } } },
+        { method: 'PATCH' },
+      ),
+    ),
   );
-  const setEnv = async (no: number, nodeEnv = 'development') => {
-    const command = bindAppCommand(SetEnv, {
-      id: 'approvals:versions:env:set',
-      rootDir: testApp.config.directory,
-      loadRuntime: async () =>
-        ({ env: {}, scope: { destroy: async () => undefined } }) as never,
-      createApp: () =>
-        ({
-          container: app.container,
-          config: app.config,
-          nodeEnv,
-          registerProviders() {},
-          async start() {},
-          async shutdown() {},
-        }) as never,
-    });
-    const run = await runAppCommand(command, [
-      'env',
-      String(no),
-      '--file',
-      patchFile,
-      '--json',
-    ]);
-    return run.json();
-  };
-  expect(await setEnv(2, 'production')).toMatchObject({
-    error: { code: 'NOT_DEVELOPMENT' },
-  });
-  expect(await setEnv(1)).toMatchObject({ error: { code: 'VERSION_FROZEN' } });
-  expect(await setEnv(2)).toMatchObject({ ok: true });
   const updated = await data(await get(admin, '/approvalFlows/env/versions/2'));
   expect(updated.env.nodes.fin.users).toMatchObject([{ id: envsecond.id }]);
 
@@ -287,7 +251,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
   ).toHaveLength(1);
   const missing = await failure(
     await admin.fetch(
-      '/approvalFlows/env/versions/2/activate',
+      '/approvalFlows/env/versions/2/enable',
       request({ revision: draft.revision }),
     ),
     400,
@@ -312,7 +276,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
   });
   const version = await data(
     await admin.fetch(
-      '/approvalFlows/env/versions/2/activate',
+      '/approvalFlows/env/versions/2/enable',
       request({ revision: draft.revision }),
     ),
   );
@@ -350,7 +314,7 @@ test('env.edit env.readonly: copy a frozen version and reassign a candidate; onl
   ).toMatchObject({ current: true, inFlight: 1 });
   await data(
     await admin.fetch(
-      '/approvalFlows/env/versions/3/activate',
+      '/approvalFlows/env/versions/3/enable',
       request({ revision: 0 }),
     ),
   );

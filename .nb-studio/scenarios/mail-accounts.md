@@ -7,18 +7,18 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
-    "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. If refreshing the account list fails, the error is shown and Refresh works again. A member without Mail access sees no My mailboxes entry in Personal settings.",
+    "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. If refreshing the account list fails, the error is shown and Refresh works again. A member without Mail access sees no Mail settings link in the Mail sidebar, and Personal settings never lists My mailboxes.",
     "permission": true
   },
   {
     "key": "mail-accounts.activity",
     "title": "A user reviews the sends and synchronizations of their mail accounts",
-    "expected": "My mailboxes › Activity shows Sends and Synchronizations as two views of one card whose Refresh icon button, with a \"Refresh\" tooltip, reloads only the view shown; while it reloads, the icon spins and further presses do nothing, and after a failure the view shows the error and Refresh works again."
+    "expected": "Mail settings › Activity shows Sends and Synchronizations as two views of one card whose Refresh icon button, with a \"Refresh\" tooltip, reloads only the view shown; while it reloads, the icon spins and further presses do nothing, and after a failure the view shows the error and Refresh works again."
   },
   {
     "key": "mail-accounts.connect",
     "title": "A user connects a disposable mail account",
-    "expected": "The signed-in user sees the new account in Personal settings. Other users cannot see or change that connection in their personal settings.",
+    "expected": "The signed-in user sees the new account in Mail settings and in the Mail sidebar's account picker. Other users cannot see or change that connection in their Mail settings.",
     "permission": true,
     "requires": ["mail"]
   },
@@ -31,6 +31,11 @@ function: Connected mail accounts
     "key": "mail-accounts.connect-internal-host",
     "title": "A user tries to connect an IMAP/SMTP account whose server is an internal or loopback address",
     "expected": "The connection is refused with one message saying the server address is not allowed, and no account is added."
+  },
+  {
+    "key": "mail-accounts.connect-password-hint",
+    "title": "A user looks up which password an IMAP/SMTP mail service expects",
+    "expected": "Account type lists preset services by their name in the display language, and the text below Password asks for an app password for Gmail, iCloud, Yahoo or Fastmail, for an authorization code or client-specific password for QQ Mail, Tencent Exmail or Alibaba Mail, and for either one for other services."
   },
   {
     "key": "mail-accounts.unsaved-changes",
@@ -70,7 +75,7 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.authorize-foreign-link",
     "title": "A user follows a mailbox authorization link that another user started",
-    "expected": "No mailbox is connected to either user, and the browser returns to My mailboxes with an authorization failure notice.",
+    "expected": "No mailbox is connected to either user, and the browser returns to Mail settings with an authorization failure notice.",
     "permission": true,
     "requires": ["mail"]
   },
@@ -105,6 +110,28 @@ function: Connected mail accounts
     "title": "A member whose role may not use mailboxes tries to connect or synchronize a mailbox",
     "expected": "The member cannot open mailboxes, and connecting, authorizing or synchronizing an account is refused without adding or syncing anything.",
     "permission": true
+  },
+  {
+    "key": "mail-accounts.legacy-address",
+    "title": "A user opens the former My mailboxes address from an old link or OAuth return",
+    "expected": "/me/mail with either mailAuthorization=success&mailAccountId=… or an older link's status=success&accountId=… opens Mail settings at /mailboxes/accounts with the other query parameters and the hash kept, without a full page reload, and shows that the account was connected.",
+    "permission": true
+  },
+  {
+    "key": "mail-accounts.reauthorization-mark",
+    "title": "A user whose mail account must be reconnected opens Mail",
+    "expected": "Mail settings in the Mail sidebar's footer carries a red count, the reconnect notice above the list opens Mail settings without reloading the page, and the count disappears once the account is reconnected.",
+    "permission": true
+  },
+  {
+    "key": "mail-accounts.sidebar-follows-changes",
+    "title": "A user changes accounts or labels in Mail settings",
+    "expected": "After connecting, reconnecting or removing an account, or creating, renaming or deleting a label, the Mail sidebar beside the page shows the change at once."
+  },
+  {
+    "key": "mail-accounts.template-use-now",
+    "title": "A user writes a message from a saved template on Mail settings",
+    "expected": "Use now on the template opens the composer with the template's subject and body and the default signature, without leaving Mail settings."
   }
 ]
 ```

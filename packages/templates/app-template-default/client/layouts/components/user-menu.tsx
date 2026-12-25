@@ -5,6 +5,7 @@ import {
   resolveMenuTitle,
   resolveUserMenu,
   useClientApplication,
+  useHiddenUserMenuItems,
   usePersonalSettingsNavigation,
   useToaster,
   useUserMenuItems,
@@ -201,6 +202,7 @@ export function UserMenu({
   const { t, i18n } = useTranslation();
   const { runtime } = useClientApplication();
   const registered = useUserMenuItems();
+  const hiddenItems = useHiddenUserMenuItems();
   const allowedPages = useAllowedPageIds();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
@@ -216,10 +218,10 @@ export function UserMenu({
           LANGUAGE_ITEM,
           THEME_ITEM,
           SIGN_OUT_ITEM,
-        ],
+        ].filter(({ name }) => !hiddenItems.has(name)),
         menu,
       ),
-    [allowedPages, hasPersonalSettings, menu, registered],
+    [allowedPages, hasPersonalSettings, hiddenItems, menu, registered],
   );
   const overlays = useMemo(
     () => collectUserMenuItems(nodes).filter(({ overlay }) => overlay),
@@ -275,7 +277,7 @@ export function UserMenu({
           aria-label={t('account.openMenu', {
             defaultValue: 'Open account menu',
           })}
-          className='flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+          className='flex size-10 max-md:size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
         >
           {identity?.avatar ? (
             <img

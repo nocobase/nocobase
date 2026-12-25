@@ -1,3 +1,4 @@
+import { useApprovalSlots } from '#extensions/slots';
 /**
  * The start form (ui.md 4.2), for a new approval (`/approvals/new/:key`) and for a saved draft, which its
  * document page opens here. The fields are the approval's own `steps/start.tsx` when it has one, otherwise the default
@@ -15,7 +16,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  Children,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
@@ -45,6 +53,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { canonical } from '../../../shared/definition/canonical.js';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
 import {
   errorMessage,
@@ -71,7 +80,11 @@ import {
   startPath,
   tasksPath,
 } from '../../paths.js';
-import { DOCUMENT_QUERY_KEY, MINE_QUERY_KEY } from './shared.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+} from './shared.js';
 
 const FINAL_START_ERRORS = new Set([
   'APPROVAL_DISABLED',
@@ -94,6 +107,7 @@ function usePathPreview(
   language: string,
   versionId: string,
   revision: number,
+  draftId?: string,
 ) {
   const api = useApprovalApi();
   const [steps, setSteps] = useState<readonly ApprovalPathStepView[]>();
@@ -114,7 +128,7 @@ function usePathPreview(
           JSON.parse(serialized) as FormValues,
           controller.signal,
           language,
-          { versionId, revision },
+          { versionId, revision, ...(draftId ? { draftId } : {}) },
         )
         .then(
           (next) => {
@@ -140,7 +154,7 @@ function usePathPreview(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, approvalKey, language, serialized, versionId, revision]);
+  }, [api, approvalKey, language, serialized, versionId, revision, draftId]);
   return {
     steps,
     loading,
@@ -163,15 +177,25 @@ export function StartForm({
   const api = useApprovalApi();
   const navigate = useNavigate();
   const form = useQuery({
-    queryKey: ['approvalFlows', 'startForm', approvalKey, i18n.language],
+    queryKey: [
+      'approvalFlows',
+      'startForm',
+      approvalKey,
+      i18n.language,
+      draft?.id,
+    ],
     placeholderData: keepPreviousData,
-    queryFn: () => api.startForm(approvalKey, i18n.language),
+    queryFn: () =>
+      api.startForm(approvalKey, i18n.language, undefined, draft?.id),
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
   usePageBreadcrumb([
-    { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
+    {
+      label: t('nav.center'),
+      to: tasksPath(draft && !draft.pluginDraft ? 'mine' : 'pending'),
+    },
     ...(draft ? [] : [{ label: t('center.start.title'), to: startPath() }]),
     { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
   ]);
@@ -269,6 +293,8 @@ function StartFormBody({
   const submission = useSubmission({ scope });
   const original = useRef<StartIntent | undefined>(undefined);
   const [intent, setIntent] = useState(() => readPending(scope));
+  // An unconfirmed request restored after a reload, whose original values stayed only in the memory of the old page.
+  const [reloaded, setReloaded] = useState(() => intent !== undefined);
   const [confirmed, setConfirmed] = useState<ApprovalDocument>();
   const pending = submission.pending ? intent : undefined;
   const target = confirmed ?? draft;
@@ -317,12 +343,18 @@ function StartFormBody({
       recoveryRef.current?.scrollIntoView?.({ block: 'center' });
   }, [pending, confirmed, busy]);
   const guard = useLeaveGuard(dirty || Boolean(confirmed));
+  const { documentBanners: banners, confirmations } = useApprovalSlots();
+  // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
+  const requested = draft?.pluginDraft === true;
+  // The list that shows this draft.
+  const draftsPath = tasksPath(requested ? 'pending' : 'mine');
   const preview = usePathPreview(
     form.key,
     values,
     i18n.language,
     form.versionId,
     form.revision,
+    draft?.id,
   );
   const formStale = stale || preview.stale || definitionChanged;
   const formRef = useRef<HTMLDivElement | null>(null);
@@ -374,6 +406,8 @@ function StartFormBody({
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY }),
+      // A draft a plugin asked for is listed under «Waiting for me».
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
     ]);
   };
@@ -381,7 +415,12 @@ function StartFormBody({
   const refreshForm = async () => {
     setBusy('refresh');
     try {
-      const next = await api.startForm(form.key, i18n.language);
+      const next = await api.startForm(
+        form.key,
+        i18n.language,
+        undefined,
+        draft?.id,
+      );
       setValues((previous) =>
         Object.fromEntries(
           next.fields.flatMap((field) => {
@@ -420,7 +459,7 @@ function StartFormBody({
         ),
       );
       queryClient.setQueryData(
-        ['approvalFlows', 'startForm', form.key, i18n.language],
+        ['approvalFlows', 'startForm', form.key, i18n.language, draft?.id],
         next,
       );
       setPinned(next);
@@ -465,14 +504,14 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(tasksPath('mine'));
+      void navigate(draftsPath);
     } else {
       toaster.show({
         type: 'success',
         title:
           result.status === 'running'
             ? t('center.form.submitted')
-            : t(`center.status.${result.status}`),
+            : t(`center.status.${documentStatusKey(result)}`),
       });
       openDocument(result, Boolean(target));
     }
@@ -551,6 +590,7 @@ function StartFormBody({
         input,
         async (requestId, signal, sent) => {
           original.current = sent;
+          setReloaded(false);
           const { documentId, submit, ...body } = sent;
           remember({ requestId, documentId, submit });
           try {
@@ -609,8 +649,13 @@ function StartFormBody({
       guard.release();
       setConfirmDelete(false);
       await refresh();
-      toaster.show({ type: 'success', title: t('center.form.draftDeleted') });
-      void navigate(tasksPath('mine'), { replace: true });
+      toaster.show({
+        type: 'success',
+        title: t(
+          requested ? 'center.form.discarded' : 'center.form.draftDeleted',
+        ),
+      });
+      void navigate(draftsPath, { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);
@@ -644,7 +689,7 @@ function StartFormBody({
           disabled={busy !== null || submission.pending || closed}
           onClick={() => setConfirmDelete(true)}
         >
-          {t('center.form.deleteDraft')}
+          {t(requested ? 'center.form.discard' : 'center.form.deleteDraft')}
         </Button>
       ) : null}
       {form.draftAllowed ? (
@@ -668,13 +713,19 @@ function StartFormBody({
   );
   return (
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+      {draft &&
+        banners.map(({ component: Banner, key }) => (
+          <Banner key={key} document={draft} />
+        ))}
       <div className='flex items-start gap-3'>
         <ApprovalMark name={form.name} icon={form.icon} />
         <div className='min-w-0 flex-1'>
           <div className='flex flex-wrap items-center gap-2'>
             <h1 className='text-xl font-semibold'>{form.name}</h1>
             {draft ? (
-              <Badge variant='secondary'>{t('center.status.draft')}</Badge>
+              <Badge variant='secondary'>
+                {t(requested ? 'center.list.toSubmit' : 'center.status.draft')}
+              </Badge>
             ) : null}
           </div>
           {form.description ? (
@@ -709,7 +760,13 @@ function StartFormBody({
       {pending && !busy ? (
         <Alert ref={recoveryRef}>
           <AlertDescription>
-            {t('center.form.uncertain')}
+            {/* The original values live only in memory, never in storage that outlasts the page, so a reload loses
+            them; the page says so rather than offering a retry that looks as if it kept them. */}
+            {t(
+              reloaded
+                ? 'center.form.uncertainReloaded'
+                : 'center.form.uncertain',
+            )}
             <div className='mt-2 flex flex-wrap gap-2'>
               <Button variant='outline' onClick={() => void check()}>
                 {t('center.form.check')}
@@ -740,7 +797,7 @@ function StartFormBody({
           <AlertDescription>
             {t('center.form.confirmed', {
               id: confirmed.id,
-              status: t(`center.status.${confirmed.status}`),
+              status: t(`center.status.${documentStatusKey(confirmed)}`),
             })}
             <Button
               variant='link'
@@ -829,11 +886,28 @@ function StartFormBody({
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('center.form.deleteDraft')}</DialogTitle>
+            <DialogTitle>
+              {t(
+                requested
+                  ? 'center.form.discardTitle'
+                  : 'center.form.deleteDraft',
+              )}
+            </DialogTitle>
             <DialogDescription>
-              {t('center.form.deleteDraftConfirm')}
+              {t(
+                requested
+                  ? 'center.form.discardConfirm'
+                  : 'center.form.deleteDraftConfirm',
+              )}
             </DialogDescription>
           </DialogHeader>
+          {requested
+            ? Children.toArray(
+                confirmations.map((confirmation) =>
+                  confirmation({ kind: 'discardDraft' }, draft),
+                ),
+              )
+            : null}
           <DialogFooter>
             <Button variant='outline' onClick={() => setConfirmDelete(false)}>
               {t('center.dialog.cancel')}
@@ -844,7 +918,7 @@ function StartFormBody({
               onClick={() => void remove()}
             >
               {busy === 'delete' ? <Spinner /> : null}
-              {t('center.form.deleteDraft')}
+              {t(requested ? 'center.form.discard' : 'center.form.deleteDraft')}
             </Button>
           </DialogFooter>
         </DialogContent>

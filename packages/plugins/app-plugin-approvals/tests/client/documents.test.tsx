@@ -218,6 +218,33 @@ describe('documents management', () => {
     expect(screen.queryByRole('columnheader', { name: 'Waiting' })).toBeNull();
   });
 
+  it('names the version on each card on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await open(DOCUMENTS_PATH, (call) => {
+        if (call.path === 'authorization/permissions') return grants(['view']);
+        if (call.path === 'approvalFlows') return flowList;
+        if (call.path === 'approvalFlows/documents')
+          return {
+            data: [summary()],
+            meta: { total: 1, page: 1, pageSize: 20, counts: COUNTS },
+          };
+        return Response.json({}, { status: 404 });
+      });
+      const card = await screen.findByRole('button', {
+        name: /Trip to Berlin/,
+      });
+      expect(within(card).getByText('V2')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('lists approvals for whoever may view approvals but not flows, without the filters that read flows', async () => {
     const calls: ApiCall[] = [];
     await open(`${DOCUMENTS_PATH}?approval=trip`, (call) => {
@@ -311,7 +338,11 @@ describe('an administrator on a document', () => {
         return { data: document({ status: 'terminated' }) };
       return Response.json({}, { status: 404 });
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Terminate' }));
+    // Terminate is never shown directly: it waits behind the header's More actions.
+    await screen.findByText('#7');
+    expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Terminate' }));
     expect(screen.queryByRole('button', { name: /Transfer/ })).toBeNull();
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', {

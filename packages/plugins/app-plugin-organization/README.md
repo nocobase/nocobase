@@ -1,12 +1,14 @@
 # Organization
 
-Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: install and register `@nocobase/app-plugin-organization` on demand when an application needs departments, members or department-based access control. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
+> **Deprecated:** This plugin (along with `@nocobase/app-plugin-organization-pro`) is deprecated (`nocobase.pluginPolicy: "deprecated"`). Existing applications that already depend on it can continue using and maintaining it, but it is not recommended for new applications. Use `@nocobase/app-plugin-department` (enabled by default in the Default template) for new applications.
+
+Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it; new applications should use `@nocobase/app-plugin-department` instead. Once registered in a legacy application, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
 
 ## Adding it to an application
 
-Install and register the plugin once from the application root:
+For an existing application or an explicit legacy installation, install and register the plugin once from the application root (first-time registration of a deprecated plugin requires `--allow-deprecated`):
 
-1. Run `pnpm nocobase plugin register @nocobase/app-plugin-organization`, or install it with `pnpm add @nocobase/app-plugin-organization` and wire the composition roots below.
+1. Run `pnpm nocobase plugin register @nocobase/app-plugin-organization --allow-deprecated`, or install it with `pnpm add @nocobase/app-plugin-organization` and wire the composition roots below.
 2. Ensure `@nocobase/app-plugin-organization/client` is registered once in `client/plugins.ts`, after `users()`.
 3. Ensure `@nocobase/app-plugin-organization/server` is registered once in `server/plugins.ts`, after `authentication`, `authorization` and `users`.
 4. Start the application, or run `pnpm nocobase db apply`. The migrations create the organization tables; existing accounts appear as people without a department, and existing roles and grants stay as they were.

@@ -32,7 +32,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     refresh: '重新整理',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
-      forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
+      forbidden: '您已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
       unauthenticated:
         '登入已過期，請重新登入後再重新整理。目前顯示上次載入的資料。',
     },
@@ -55,13 +55,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       usages: '使用方',
       status: '狀態',
       feature: '功能',
-      collection: '檔案表',
+      collection: '檔案資料表',
       disk: '存到',
       download: '下載',
       files: '檔案',
-      setting: '設定',
-      value: '目前值',
-      source: '來源',
       actions: '操作',
     },
     default: '預設',
@@ -122,7 +119,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     defaultSubtitle: '新上傳的檔案預設存到這裡。',
     notDefaultSubtitle: '只被指定它的功能使用。',
     notFound: '未設定磁碟 {{disk}}。',
-    howToChange: '如何修改',
+    configuration: '基本設定',
+    rowActions: '{{disk}} 的操作',
+    viewDetails: '檢視設定與診斷',
+    howToChange: '如何修改設定',
+    howToChangeIntro:
+      '在 `config.yml` 中設定 `drive.disks.{{disk}}`，然後重新部署應用程式。',
     howToChangeNote:
       '也支援阿里雲 OSS（`oss`）和自訂驅動。修改後需要重新部署，並把反向代理的請求本文上限調到不低於單檔上限。',
     snippet: {
@@ -141,12 +143,9 @@ const zhTW: LocaleResource<typeof enUS> = {
         '也可改用 provider: aliyun-ecs-ram-role，兩者不可同時使用',
     },
     check: {
-      title: '檢查',
-      run: '檢查',
-      rerun: '重新檢查',
+      title: '讀寫檢查',
+      run: '檢查磁碟',
       all: '檢查全部磁碟',
-      allRunning: '正在檢查磁碟…',
-      runDisk: '檢查 {{disk}}',
       announce: '{{disk}}：{{result}}',
       announceAll: '全部磁碟已檢查。正常：{{ok}}；失敗或未能執行：{{failed}}。',
       leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
@@ -185,7 +184,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         unknown: '失敗',
       },
     },
-    usedBy: '使用這個磁碟的功能',
+    usedBy: '使用此磁碟的功能',
     noUsagesOnDisk: '沒有功能在這個磁碟上存檔案。',
     download: {
       authenticated: '需登入與權限',
@@ -202,9 +201,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     empty: {
       title: '還沒有功能在存檔案',
       description:
-        '檔案表由外掛或應用程式碼建立。安裝帶附件的外掛（如專案、知識庫或智慧代理）後，它會自動出現在這裡，無需額外設定。',
+        '檔案資料表由外掛或應用程式程式碼建立。安裝帶附件的外掛（如專案、知識庫或 Agent）後，它會自動出現在這裡，無須額外設定。',
       defaultDisk:
-        '儲存設定依然生效：之後新增的檔案表預設把檔案存到 {{disk}}。',
+        '儲存設定依然生效：之後新增的檔案資料表預設把檔案存到 {{disk}}。',
     },
     notes: {
       changeDefault: '變更預設儲存空間只會影響之後上傳的檔案。',
@@ -213,7 +212,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '公開連結無需登入，任何知道連結的人都能開啟。敏感檔案應透過外掛自己的驗證路由提供。',
       noBrowser: '沒有全域檔案瀏覽器：檔案屬於各自的功能，依各功能的權限檢視。',
       readOnly:
-        '使用方由外掛或應用程式碼宣告（檔案表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案表。',
+        '使用方由外掛或應用程式程式碼宣告（檔案資料表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案資料表。',
     },
   },
   'files.ooxmlLoadFailed': '無法呈現此 Office Open XML 檔案。',

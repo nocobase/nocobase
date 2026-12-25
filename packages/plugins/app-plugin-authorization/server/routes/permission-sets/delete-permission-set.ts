@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -19,6 +20,7 @@ import {
 import { describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -49,10 +51,12 @@ const authorizationDeletePermissionSet: AppApiRouteContribution<AppPluginApplica
       }),
       roleGuard('delete'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/delete' }),
         tags,
         summary: 'Delete a Permission Set',
         operationId: 'authorizationDeletePermissionSet',
-        description: `${protectedDescription} Requires \`resource:authorization.roles\` \`delete\` and a signed-in session; API keys are refused.`,
+        description: `${protectedDescription} Requires \`resource:authorization.roles\` \`delete\`.`,
         responses: {
           204: emptyResponse('The Permission Set was deleted.'),
           ...apiErrorResponses,

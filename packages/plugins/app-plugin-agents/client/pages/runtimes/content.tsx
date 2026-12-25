@@ -34,7 +34,12 @@ import {
 } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { ListPagination } from '../../components/list-pagination.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
 import { useClientPage } from '../../hooks/use-client-page.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -95,6 +100,8 @@ interface Confirming {
 }
 
 const ALL = '__all';
+const PHONE_ICON =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 const STATUS_FILTERS = ['online', 'offline', 'upgrade_required'] as const;
 const TRUST_FILTERS = ['team', 'ownerOnly'] as const;
 
@@ -109,6 +116,7 @@ function toolsOf(runner: RunnerListItem): readonly AgentTool[] {
 }
 
 import type { PageLayoutComponent } from '../page-layout.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 
 /** Load and manage the runtimes displayed in the route layout. */
 export function RuntimesContent({
@@ -167,8 +175,13 @@ export function RuntimesContent({
     onError: (error) => notify.error(error),
     onSettled: settled,
   });
+  const isPhone = useIsPhone();
   const confirmPending = revoke.isPending || remove.isPending;
   const needle = search.trim().toLowerCase();
+  const filterCount =
+    (statusFilter !== ALL ? 1 : 0) +
+    (trustFilter !== ALL ? 1 : 0) +
+    (toolFilter !== ALL ? 1 : 0);
   const filtered =
     needle !== '' ||
     statusFilter !== ALL ||
@@ -222,13 +235,6 @@ export function RuntimesContent({
     setToolFilter(ALL);
   };
 
-  const addButton = (
-    <Button nativeButton={false} render={<Link to='connect' />}>
-      <PlusIcon data-icon='inline-start' />
-      {t('runtimes.add')}
-    </Button>
-  );
-
   let content: ReactElement;
   if (runners.isError && !runners.data)
     content = (
@@ -245,7 +251,6 @@ export function RuntimesContent({
         icon={<MonitorIcon />}
         title={t('runtimes.emptyTitle')}
         description={t('runtimes.emptyDescription')}
-        action={addButton}
       />
     );
   else {
@@ -263,6 +268,7 @@ export function RuntimesContent({
       items: readonly { readonly value: string; readonly label: string }[],
       value: string,
       onChange: (value: string) => void,
+      triggerClass = 'h-9 min-w-0 flex-1 sm:w-fit sm:max-w-64 sm:min-w-40 sm:flex-none',
     ) => (
       <Select
         items={items}
@@ -270,7 +276,7 @@ export function RuntimesContent({
         onValueChange={(next: string | null) => onChange(next ?? ALL)}
       >
         <SelectTrigger
-          className='h-9 min-w-0 flex-1 sm:w-40 sm:flex-none'
+          className={triggerClass}
           aria-label={label}
           data-testid={testId}
         >
@@ -287,41 +293,99 @@ export function RuntimesContent({
     );
     content = (
       <div className='space-y-3'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <InputGroup className='h-9 w-full sm:w-64'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('runtimes.search')}
-              aria-label={t('runtimes.search')}
-              data-testid='runtimes-search'
-            />
-          </InputGroup>
-          {filter(
-            t('runtimes.filters.status'),
-            'runtimes-status-filter',
-            statusItems,
-            statusFilter,
-            setStatusFilter,
-          )}
-          {filter(
-            t('runtimes.filters.sharing'),
-            'runtimes-trust-filter',
-            trustItems,
-            trustFilter,
-            setTrustFilter,
-          )}
-          {filter(
-            t('runtimes.filters.tool'),
-            'runtimes-tool-filter',
-            toolItems,
-            toolFilter,
-            setToolFilter,
-          )}
-        </div>
+        {isPhone ? (
+          <div className='flex items-center gap-2'>
+            <InputGroup className='h-9 min-w-0 flex-1'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('runtimes.search')}
+                aria-label={t('runtimes.search')}
+                data-testid='runtimes-search'
+              />
+            </InputGroup>
+            <MobileFilterSheet
+              title={t('common.filters')}
+              count={filterCount}
+              clearLabel={t('runtimes.filters.clear')}
+              onClear={() => {
+                setStatusFilter(ALL);
+                setTrustFilter(ALL);
+                setToolFilter(ALL);
+              }}
+            >
+              <MobileFilterField label={t('runtimes.filters.status')}>
+                {filter(
+                  t('runtimes.filters.status'),
+                  'runtimes-status-filter',
+                  statusItems,
+                  statusFilter,
+                  setStatusFilter,
+                  'h-9 w-full',
+                )}
+              </MobileFilterField>
+              <MobileFilterField label={t('runtimes.filters.sharing')}>
+                {filter(
+                  t('runtimes.filters.sharing'),
+                  'runtimes-trust-filter',
+                  trustItems,
+                  trustFilter,
+                  setTrustFilter,
+                  'h-9 w-full',
+                )}
+              </MobileFilterField>
+              <MobileFilterField label={t('runtimes.filters.tool')}>
+                {filter(
+                  t('runtimes.filters.tool'),
+                  'runtimes-tool-filter',
+                  toolItems,
+                  toolFilter,
+                  setToolFilter,
+                  'h-9 w-full',
+                )}
+              </MobileFilterField>
+            </MobileFilterSheet>
+          </div>
+        ) : (
+          <div className='flex flex-wrap items-center gap-2'>
+            <InputGroup className='h-9 w-full sm:w-80'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('runtimes.search')}
+                aria-label={t('runtimes.search')}
+                data-testid='runtimes-search'
+              />
+            </InputGroup>
+            {filter(
+              t('runtimes.filters.status'),
+              'runtimes-status-filter',
+              statusItems,
+              statusFilter,
+              setStatusFilter,
+            )}
+            {filter(
+              t('runtimes.filters.sharing'),
+              'runtimes-trust-filter',
+              trustItems,
+              trustFilter,
+              setTrustFilter,
+            )}
+            {filter(
+              t('runtimes.filters.tool'),
+              'runtimes-tool-filter',
+              toolItems,
+              toolFilter,
+              setToolFilter,
+            )}
+          </div>
+        )}
         {current.length > 0 ? (
           <>
             {table(page.rows)}
@@ -373,7 +437,23 @@ export function RuntimesContent({
   const opened = runners.data?.find((runner) => runner.id === openId) ?? null;
   return (
     <Layout
-      actions={runners.data && runners.data.length > 0 ? addButton : null}
+      actions={
+        <>
+          <Button
+            className={PHONE_ICON}
+            aria-label={t('runtimes.add')}
+            nativeButton={false}
+            render={<Link to='connect' />}
+          >
+            <PlusIcon data-icon='inline-start' />
+            <span className='max-sm:sr-only'>{t('runtimes.add')}</span>
+          </Button>
+          <RefreshButton
+            refreshing={runners.isFetching}
+            onRefresh={() => runners.refetch()}
+          />
+        </>
+      }
     >
       {content}
       <RunnerSheet runner={opened} onClose={() => setOpenId(null)} />

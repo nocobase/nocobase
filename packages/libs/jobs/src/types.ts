@@ -3,6 +3,7 @@ import type { ResolvedJobsConfig } from './config.js';
 import type { CreateWorker } from './create-worker.js';
 import type { JobExecutor } from './job/types.js';
 import type {
+  JobScheduler,
   ScheduleExecutor,
   ScheduleJob,
   ScheduleTriggerKind,
@@ -73,6 +74,13 @@ export interface RegisteredScheduleDescriptor {
   readonly backendName: string;
   readonly job: ScheduleJob;
 }
+/** Direct access to the open backend only while onScopeReady runs, before consumption starts. */
+export interface ScheduleSetupContext {
+  hasHandler(name: string): boolean;
+  listRules(start: number, end: number): Promise<JobScheduler[]>;
+  removeRule(name: string): Promise<boolean>;
+}
+
 export interface ScheduleGovernor {
   onBeforeWrite(
     descriptor: RegisteredScheduleDescriptor,
@@ -80,6 +88,7 @@ export interface ScheduleGovernor {
   onScopeReady?(
     scope: string,
     activeJobNames: readonly string[],
+    context?: ScheduleSetupContext,
   ): Promise<void>;
   onBeforeRun?(input: {
     readonly scope: string;

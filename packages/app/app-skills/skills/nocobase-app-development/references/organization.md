@@ -1,12 +1,12 @@
 # Build an organisation dimension
 
-## Use the Organization plugin first
+## Use the registered directory
 
-The Default template does not preinstall or enable `@nocobase/app-plugin-organization`. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. When an application needs departments, memberships, heads, department role assignments or the **My departments** and **My departments and sub-departments** record scopes, install and register it on demand with `pnpm nocobase plugin register @nocobase/app-plugin-organization` (and synchronize Skills if needed), then follow the installed `nocobase-app-plugin-organization` Skill to give business records an `ownerId` and a `departmentId`, enforce their operations and read the live organization through `organizationQueryServiceToken`. The same Skill's pages reference puts the Departments and Members pages in the application's business menu, such as under `/hr`; never copy them or redirect to `/settings`.
+New Default applications enable `@nocobase/app-plugin-department`. Follow its installed `nocobase-app-plugin-department` Skill for the Departments and members and Job titles pages, department-aware people pickers, reporting queries and department record scopes. Use its public query and selection services when adapting business records.
 
-Never build a separate department or membership table next to it. Two trees drift apart, role assignments land on the wrong one and record scopes stop matching. When adopting the plugin in an existing application, follow [Organization first install](../../nocobase-app-upgrade/references/organization-upgrade.md). Model a position or another dimension that roles are assigned to as its own subject on top of the plugin's departments, as [subjects, sync and seeds](organization/subjects.md#positions-and-roles) describes, and read department IDs and memberships from the query service.
+Existing applications using the deprecated `@nocobase/app-plugin-organization` (and `@nocobase/app-plugin-organization-pro`) can keep that directory and its department role assignments, but these plugins are not recommended for new applications. Follow the installed Organization Skill for its public queries and business-menu integration, and see [Organization legacy maintenance and cutover](../../nocobase-app-upgrade/references/organization-upgrade.md) for upgrade guidance. Use one directory per application. Any switch requires an explicit data and permissions cutover.
 
-The walkthrough below applies only to an application that deliberately does not register the plugin. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
+The walkthrough below is for an application that deliberately owns its directory model. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
 
 ## When to use it, and its scope
 

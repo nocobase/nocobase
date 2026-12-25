@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const ptBR: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Interface e aparência' },
+    settings: { appearance: 'Aparência' },
     actions: { read: 'Ver', manage: 'Alterar' },
   },
   common: { loading: 'Carregando' },
@@ -45,7 +45,7 @@ const ptBR: ConfigClientResource = {
   },
   sections: {
     client: {
-      title: 'Interface e aparência',
+      title: 'Aparência',
       description:
         'Defina o nome do aplicativo, as imagens da marca, a aparência padrão e o layout de navegação.',
     },
@@ -71,9 +71,9 @@ const ptBR: ConfigClientResource = {
       watermarkNone: 'Vazio: sem marca d’água',
       watermarkHide: 'Ocultar a marca d’água',
       fallbacks: {
-        dark: 'Não definido: usa o logotipo claro',
-        mark: 'Não definido: usa o logotipo claro',
-        markDark: 'Não definido: usa a marca clara',
+        dark: 'Logo do modo claro',
+        mark: 'Logo do modo claro',
+        markDark: 'Símbolo do modo claro',
       },
       image: {
         upload: 'Enviar',

@@ -1,3 +1,9 @@
+import type {
+  SubjectAdministration,
+  SubjectOption,
+  SubjectSelectionContext,
+} from './subjects.js';
+import { describeCollection } from './database/collections.js';
 import { every } from 'hono/combine';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { databaseManagerToken } from '@nocobase/db';
@@ -262,7 +268,10 @@ export async function validateWriteGrants(
     reason: 'INVALID_AUTHORIZATION_INPUT',
     domain: AUTHORIZATION_ERROR_DOMAIN,
     message: `A create or update grant names fields or relations a write cannot use: ${violations[0].description}`,
-    fieldViolations: violations,
+    fieldViolations: violations.map(({ field, description }) => ({
+      field,
+      description,
+    })),
   });
 }
 
@@ -349,6 +358,8 @@ export async function reachedRecords(
   if (decision.effect === 'deny' || !policy || typeof policy !== 'object')
     return [];
   try {
+    const primaryKey =
+      (await describeCollection(connection, target.id))?.primaryKey ?? 'id';
     const rows = await (
       connection as unknown as {
         repository(name: string): {
@@ -364,14 +375,14 @@ export async function reachedRecords(
       .withPolicy(policy)
       .findMany({
         select: (select: { fields(...names: string[]): unknown }) =>
-          select.fields('id'),
+          select.fields(primaryKey),
         filter: (f: {
           or(nodes: readonly unknown[]): unknown;
           string(field: string): { eq(value: string): unknown };
-        }) => f.or(input.ids.map((id) => f.string('id').eq(id))),
+        }) => f.or(input.ids.map((id) => f.string(primaryKey).eq(id))),
         limit: input.ids.length,
       });
-    return rows.map((row) => String(row.id));
+    return rows.map((row) => String(row[primaryKey]));
   } catch (error) {
     // A policy that lets no record or not even its id be read reaches none; any other failure is an error to show.
     const code: unknown =
@@ -447,26 +458,60 @@ export function inspectorQueries(host: AppAuthorization): {
   return { subjectsOf, resolved, contextFor };
 }
 
-/** A selected subject directory, or the API’s unknown-type error. */
-export function subjectDirectory(
-  host: Pick<AuthorizationExtensionHost, 'subjects'>,
-  type: string,
-): Extract<
-  NonNullable<
-    NonNullable<
-      ReturnType<AuthorizationExtensionHost['subjects']['get']>
-    >['administration']
-  >['selection'],
+type DirectoryHost = Pick<AuthorizationExtensionHost, 'subjects'>;
+type Directory = Extract<
+  SubjectAdministration['selection'],
   { type: 'collection' }
-> {
+>;
+interface SubjectQueries {
+  list(query: {
+    q?: string | undefined;
+    page: number;
+    pageSize: number;
+  }): Promise<{
+    data: readonly SubjectOption[];
+    meta: { page: number; pageSize: number; total: number };
+  }>;
+  resolve(ids: readonly string[]): Promise<{ data: readonly SubjectOption[] }>;
+}
+
+/** Bind the caller to the directory and translate between HTTP and selection options. */
+export function subjectDirectory(
+  host: DirectoryHost,
+  type: string,
+  context: SubjectSelectionContext,
+): SubjectQueries;
+/** A selected subject directory, or the API’s unknown-type error. */
+export function subjectDirectory(host: DirectoryHost, type: string): Directory;
+export function subjectDirectory(
+  host: DirectoryHost,
+  type: string,
+  context?: SubjectSelectionContext,
+): Directory | SubjectQueries {
   const selection = host.subjects.get(type)?.administration?.selection;
-  if (selection?.type === 'collection') return selection;
-  throw new ApiError({
-    status: 'NOT_FOUND',
-    reason: 'UNKNOWN_SUBJECT_TYPE',
-    domain: AUTHORIZATION_ERROR_DOMAIN,
-    message: `No subject directory is registered for subject type ${type}.`,
-  });
+  if (selection?.type !== 'collection')
+    throw new ApiError({
+      status: 'NOT_FOUND',
+      reason: 'UNKNOWN_SUBJECT_TYPE',
+      domain: AUTHORIZATION_ERROR_DOMAIN,
+      message: `No subject directory is registered for subject type ${type}.`,
+    });
+  if (!context) return selection;
+  return {
+    async list({ q, page, pageSize }) {
+      const result = await selection.list(
+        { ...(q === undefined ? {} : { search: q }), page, pageSize },
+        context,
+      );
+      return {
+        data: result.items,
+        meta: { page, pageSize, total: result.total },
+      };
+    },
+    async resolve(ids) {
+      return { data: await selection.resolve(ids, context) };
+    },
+  } satisfies SubjectQueries;
 }
 
 /** Lists the records shown by a rule editor's record picker. */
@@ -530,14 +575,14 @@ export function requireAuthorization(
 }
 
 /**
- * The first middleware of a role administration route: a signed-in person, never an API key, since every role action
- * is for people only. Then the caller's authorization context.
+ * The first middleware of a role administration route: a person, or a credential, which `roleGuard()` then lets through
+ * only with the role action it was given. Then the caller's authorization context.
  */
 export function requireRoleAuthorization(
   container: ServiceContainer,
 ): MiddlewareHandler<AuthorizationEnv> {
   return every(
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
   );
 }
@@ -552,7 +597,7 @@ export function roleGuard(
   };
 }
 
-// Scoped credentials stop at authentication. The human-only resource check also rejects unscoped keys.
+/** A person, or a credential given the rule action: changing rules is high-risk, so one following its person has none. */
 export function requireRuleAccess(
   container: ServiceContainer,
   id: string,
@@ -563,7 +608,7 @@ export function requireRuleAccess(
     await next();
   };
   return every(
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     guard,
   );

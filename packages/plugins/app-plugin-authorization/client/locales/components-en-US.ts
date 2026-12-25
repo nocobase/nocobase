@@ -2,6 +2,7 @@
 const components = {
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     noResults: 'No results',
@@ -10,7 +11,7 @@ const components = {
     sort: 'Sort',
     sortBy: 'Sort by',
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     selectPage: 'Select all on this page',
     hideColumn: 'Hide',
     view: 'View',
@@ -24,6 +25,8 @@ const components = {
     lastPage: 'Go to last page',
   },
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     field: 'This value was rejected. Check it and try again.',
     invalid: 'Check the highlighted fields and try again.',
     failed: 'Unable to save. Your input has been kept. Try again.',

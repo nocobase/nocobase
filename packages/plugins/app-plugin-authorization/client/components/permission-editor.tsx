@@ -81,6 +81,7 @@ import {
   configurationLocked,
   dependentsOf,
   effectiveScopeValue,
+  permissionChanges,
   blockedLeaderObject,
   followedObject,
   filterObjects,
@@ -98,10 +99,12 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
+  settingsPageMissing,
   settingsPageObject,
   slotOptions,
   viewActionOf,
   viewScopeLabel,
+  viewScopeReady,
   viewScopeValue,
   type PermissionAction,
   type PermissionChange,
@@ -265,8 +268,7 @@ export interface PermissionEditorLabels {
   readonly undo: string;
   /** Shows internal page and resource ids beside their titles. */
   readonly showIds: string;
-  /** The heading of settings capabilities without a page of their own, and their Page access cell. */
-  readonly noSettingsPage: string;
+  /** The Enter page cell of a settings capability without a page of its own, on a narrow list. */
   readonly noSettingsPageEntry: string;
   /** A settings module whose actions are on while its page is not open. */
   readonly pageNotOpen: string;
@@ -399,10 +401,10 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   selectObject: (object) => `All operations on ${object}`,
   selectGroup: (group) => `All operations in ${group}`,
   selectAll: 'All operations',
-  quickAllHint: 'Turns on every operation except high-risk ones',
+  quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
-    'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+    'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope and changes with it.',
   onlyEnabled: 'Only show enabled',
   sameAsView: (scope) => `Same as view (${scope})`,
   sameAsObjectView: (object, scope) => `Same as ${object} view (${scope})`,
@@ -452,7 +454,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   pageClosed: 'This role cannot open this page',
   notice: (notice) =>
     notice.kind === 'scope-reset'
-      ? `${list(notice.actions)} now ${notice.actions.length === 1 ? 'follows' : 'follow'} the view scope (${notice.view}) again.`
+      ? `${list(notice.actions)} ${notice.actions.length === 1 ? 'is' : 'are'} now limited to the view scope (${notice.view}) and will not widen when view does.`
       : notice.kind === 'auto-enabled'
         ? `Also turned on ${list(notice.actions)}, which this needs.`
         : notice.kind === 'missing-requirement'
@@ -477,7 +479,6 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   searchTab: 'Search this tab',
   undo: 'Undo',
   showIds: 'Show permission IDs',
-  noSettingsPage: 'Capabilities without a settings page',
   noSettingsPageEntry: 'No page of its own',
   pageNotOpen: 'Actions are on, but this role cannot open the page.',
   openPage: 'Open the page',
@@ -607,41 +608,43 @@ function ScopeControl({
   if (slot.followsView && viewValue !== undefined) {
     const viewLabel =
       viewScopeLabel(object, grants, slot, objects) ?? viewValue;
-    const narrower = narrowerOptions(object, grants, slot, objects);
     const other = followedObject(object, slot, objects, grants);
     const same = other
       ? labels.sameAsObjectView(other.label, viewLabel)
       : labels.sameAsView(viewLabel);
+    // The scope View has now, as a value of its own that stays when View changes; then the narrower ones.
+    const offered = [
+      ...(viewScopeReady(object, grants, slot, objects)
+        ? [
+            {
+              value: viewValue,
+              label: viewLabel,
+              disabled: options.find((option) => option.value === viewValue)
+                ?.disabled,
+            },
+          ]
+        : []),
+      ...narrowerOptions(object, grants, slot, objects),
+    ];
     // Opening a role shows what it stores: a value wider than View, or one View does not list, stays visible as itself
     // until an administrator changes it or changes View.
     const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own)
-        ? {
-            value: own,
-            label: options.find((option) => option.value === own)?.label ?? own,
-          }
-        : undefined;
-    if (!narrower.length && !stored)
-      return (
-        <span className='flex min-h-7 items-center text-xs text-muted-foreground'>
-          {same}
-        </span>
-      );
-    const picked =
-      stored?.value ??
-      (narrower.some((option) => option.value === own) ? own : undefined);
+      own !== undefined && !offered.some((option) => option.value === own)
+        ? [
+            {
+              value: own,
+              label:
+                options.find((option) => option.value === own)?.label ??
+                (own === viewValue ? viewLabel : own),
+            },
+          ]
+        : [];
     return (
       <ScopeSelect
         label={accessibleName}
-        options={[
-          { value: FOLLOW, label: same },
-          ...narrower,
-          ...(stored ? [stored] : []),
-        ]}
-        value={picked ?? FOLLOW}
-        following={picked === undefined}
+        options={[{ value: FOLLOW, label: same }, ...offered, ...stored]}
+        value={own ?? FOLLOW}
+        following={own === undefined}
         disabled={disabled}
         onChange={(next) =>
           onScope(slot.id, next === FOLLOW ? undefined : next)
@@ -695,13 +698,12 @@ const OBJECT_ROW =
  * module, page and actions, once its list is wide.
  */
 const SETTINGS_ROW =
-  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[8rem_3.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[11rem_4rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
+  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[9rem_5.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[10rem_5.5rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
 /**
- * The operations of a business or settings module: four aligned columns from a list as wide as a tablet, three-column
- * rows included, two on a phone.
+ * The operations of a business or settings module: each as wide as its name and tags, wrapping to the next line when
+ * the row is full, so a long name or a risk tag never breaks inside a narrow column.
  */
-const OPERATION_GRID =
-  'grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/list:grid-cols-4';
+const OPERATION_LIST = 'flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2';
 /** The cell under or beside a module: its operations and the lines about them, aligned with the module's title. */
 const ROW_BODY =
   'col-span-full grid min-w-0 content-start gap-2 pl-6.5 @min-[40rem]/list:col-span-1 @min-[40rem]/list:pl-0';
@@ -713,6 +715,12 @@ const COLUMN_HEAD =
  * and without a fill, so the group bars below read as the next level.
  */
 const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
+/** The column titles of a flat list: shown, filled, only once the columns are. */
+const COLUMN_HEAD_WIDE = 'hidden @min-[40rem]/list:grid';
+/**
+ * The first row of a list whose head is hidden while the list is narrow: the frame already draws the line above it.
+ */
+const FIRST_ROW_UNDER_HIDDEN_HEAD = 'border-t-0 @min-[40rem]/list:border-t';
 /**
  * The boxes of the editor. One that can be changed is white even on a grey group bar; one that cannot is grey and fully
  * opaque, so a locked checked box never looks like a lighter checked or partly selected one.
@@ -755,28 +763,18 @@ function slotSummary(
     };
   const viewValue = viewScopeValue(object, grants, slot, objects);
   if (slot.followsView && viewValue !== undefined) {
-    const narrower = narrowerOptions(object, grants, slot, objects);
-    const stored =
-      own !== undefined &&
-      own !== viewValue &&
-      !narrower.some((option) => option.value === own);
-    const picked =
-      stored || narrower.some((option) => option.value === own)
-        ? own
-        : undefined;
-    return picked === undefined
-      ? {
-          text: labels.sameAsViewShort,
-          following: true,
-          blocked: false,
-          choosable: narrower.length > 0 || configurable,
-        }
-      : {
-          text: labelOf(picked),
-          following: false,
-          blocked: false,
-          choosable: true,
-        };
+    // Following View reads apart from a scope of its own that happens to be the same.
+    return {
+      text:
+        own === undefined
+          ? labels.sameAsViewShort
+          : own === viewValue && !options.some((option) => option.value === own)
+            ? (viewScopeLabel(object, grants, slot, objects) ?? own)
+            : labelOf(own),
+      following: own === undefined,
+      blocked: false,
+      choosable: true,
+    };
   }
   if (!options.length) return undefined;
   const current = effectiveScopeValue(object, grants, action, slot, objects);
@@ -790,7 +788,7 @@ function slotSummary(
 
 /**
  * An enabled action's data scope as a small tag beside it. A tag with something to pick opens the scope's controls in
- * a popover; a dashed tag follows View. A follower with nothing narrower to pick shows no tag.
+ * a popover; a dashed tag follows View and a solid one is a scope of its own.
  */
 function ScopeTag({
   object,
@@ -816,8 +814,7 @@ function ScopeTag({
   const choosable = parts.some((part) => part.choosable);
   const following = parts.every((part) => part.following);
   const blocked = parts.some((part) => part.blocked);
-  // Nothing to say: a follower that can only be the same as View.
-  if (!parts.length || (following && !choosable)) return null;
+  if (!parts.length) return null;
   // Several scopes show the first one and how many more the popover holds; the accessible name lists them all.
   const text =
     parts.length > 1
@@ -977,7 +974,7 @@ function OperationItem({
         {action.lapsed && (
           <span
             data-slot='permission-lapsed'
-            className='inline-flex rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'
+            className='inline-flex shrink-0 rounded bg-amber-500/10 px-1.5 text-xs leading-5 whitespace-nowrap text-amber-800 dark:text-amber-300'
           >
             {labels.lapsed}
           </span>
@@ -986,7 +983,7 @@ function OperationItem({
           <span
             data-slot='permission-risk'
             className={cn(
-              'inline-flex rounded px-1.5 text-[11px] leading-[1.125rem] font-medium',
+              'inline-flex shrink-0 rounded px-1.5 text-[11px] leading-[1.125rem] font-medium whitespace-nowrap',
               action.risk === 'high'
                 ? 'bg-destructive/10 text-destructive'
                 : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
@@ -1142,17 +1139,6 @@ function GroupHeader({
       </h2>
     </div>
   );
-}
-
-/**
- * An action whose name would not fit one column of the four-column operations grid takes two: five or more CJK
- * characters, or more than sixteen Latin ones. A risk tag wraps under a short name rather than widening it.
- */
-function wideAction(action: PermissionAction): boolean {
-  let cjk = 0;
-  for (const char of action.label)
-    if ((char.codePointAt(0) ?? 0) >= 0x2e80) cjk += 1;
-  return cjk >= 5 || action.label.length - cjk > 16;
 }
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
@@ -1611,9 +1597,10 @@ export function PermissionEditor({
   }>({ value, expected: undefined });
   if (shown.value !== value) {
     setShown({ value, expected: undefined });
+    // A host that stores the draft and reads it back may return the same permissions in another form.
     if (
       !shown.expected ||
-      JSON.stringify(shown.expected) !== JSON.stringify(value)
+      permissionChanges(shown.expected, value, menus, objects, settings).length
     ) {
       setToast(undefined);
       setPending(undefined);
@@ -1773,7 +1760,10 @@ export function PermissionEditor({
     ];
     const changedOthers =
       extra.length > 0 ||
-      changeNotices.some((notice) => notice.kind === 'auto-enabled');
+      changeNotices.some(
+        (notice) =>
+          notice.kind === 'auto-enabled' || notice.kind === 'scope-reset',
+      );
     setShown({ value, expected: next });
     setToast(
       messages.length
@@ -1837,12 +1827,14 @@ export function PermissionEditor({
         true,
       );
       // Opening a settings page turns on what its resources declare for it (`defaultFor`); Undo takes back only those.
+      // A page that already has something to show opens as it is, so no unrelated permission is added.
       const page = settings.find(
         (item) => !item.standalone && entryOf(item)?.id === action.id,
       );
-      const linked = page?.defaults?.length
-        ? enableDefaults(allObjects, change.grants, page.defaults)
-        : undefined;
+      const linked =
+        page?.defaults && settingsPageMissing(page, change.grants).length
+          ? enableDefaults(allObjects, change.grants, page.defaults)
+          : undefined;
       if (linked?.added.length) {
         commitValue(
           { menus: value.menus, grants: linked.grants },
@@ -2395,16 +2387,9 @@ export function PermissionEditor({
         </div>
         <div className={ROW_BODY}>
           {actions.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {actions.map((action) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2452,7 +2437,7 @@ export function PermissionEditor({
     if (!entry) return undefined;
     if (value.grants[entry.id])
       // The page opens, but what it lists cannot be viewed: it opens empty.
-      return page.defaults?.some((id) => !value.grants[id])
+      return settingsPageMissing(page, value.grants).length
         ? 'missing'
         : undefined;
     const on = page.objects.filter((object) =>
@@ -2473,7 +2458,7 @@ export function PermissionEditor({
     page.objects.some((object) => warnedObject(object.id));
   const shownSettings = settings.filter(
     (page) =>
-      (matches(page.label, page.code) ||
+      (matches(page.label, page.code, ...(page.parentPath ?? [])) ||
         page.objects.some((object) =>
           object.actions.some((action) => matches(action.label)),
         )) &&
@@ -2500,7 +2485,10 @@ export function PermissionEditor({
     });
   const isFolded = (key: string): boolean =>
     !filtering && collapsedGroups.has(key);
-  const settingsRow = (page: PermissionSettingsPage): ReactElement => {
+  const settingsRow = (
+    page: PermissionSettingsPage,
+    first = false,
+  ): ReactElement => {
     const titleId = `${id}-settings-${page.id}`;
     const entry = entryOf(page);
     const entryObject = page.objects[0];
@@ -2544,14 +2532,17 @@ export function PermissionEditor({
         ? { ...action, label: `${object.label} · ${action.label}` }
         : action,
     }));
-    const missing = (page.defaults ?? []).filter((id) => !value.grants[id]);
+    const missing = settingsPageMissing(page, value.grants);
     return (
       <section
         key={page.id}
         aria-labelledby={titleId}
         data-slot='permission-settings-page'
         data-state={status.state}
-        className={settingsRowClass}
+        className={cn(
+          settingsRowClass,
+          first && !settingsGrouped && FIRST_ROW_UNDER_HIDDEN_HEAD,
+        )}
       >
         <div className='flex min-w-0 items-start gap-2.5'>
           <Checkbox
@@ -2570,6 +2561,14 @@ export function PermissionEditor({
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
+            {page.parentPath?.length ? (
+              <p
+                data-slot='permission-settings-parent'
+                className='text-xs leading-4 break-words text-muted-foreground'
+              >
+                {page.parentPath.join(' › ')}
+              </p>
+            ) : null}
             <h3
               id={titleId}
               title={page.description}
@@ -2630,16 +2629,9 @@ export function PermissionEditor({
         )}
         <div className={ROW_BODY}>
           {named.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {named.map(({ object, action }) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2720,11 +2712,16 @@ export function PermissionEditor({
         <div data-slot='permission-settings-table' className={LIST_FRAME}>
           <div
             aria-hidden
-            className={cn(settingsRowClass, COLUMN_HEAD, COLUMN_HEAD_PLAIN)}
+            className={cn(
+              settingsRowClass,
+              COLUMN_HEAD,
+              // Group bars read as the next level under a plain head; a flat list keeps the head's fill.
+              settingsGrouped ? COLUMN_HEAD_PLAIN : COLUMN_HEAD_WIDE,
+            )}
           >
             <span className='pl-6.5'>{words.settingsPageColumn}</span>
             {!credential && (
-              <span className='hidden text-center @min-[40rem]/list:inline'>
+              <span className='hidden text-center whitespace-nowrap @min-[40rem]/list:inline'>
                 {words.settingsEntryColumn}
               </span>
             )}
@@ -2777,7 +2774,12 @@ export function PermissionEditor({
                 {!folded &&
                   shownSettings
                     .filter((page) => (page.group ?? '') === group)
-                    .map(settingsRow)}
+                    .map((page, index) =>
+                      settingsRow(
+                        page,
+                        index === 0 && group === settingsGroups[0],
+                      ),
+                    )}
               </div>
             );
           })}

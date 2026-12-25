@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const frFR: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Interface et apparence' },
+    settings: { appearance: 'Apparence' },
     actions: { read: 'Consulter', manage: 'Modifier' },
   },
   common: { loading: 'Chargement' },
@@ -46,7 +46,7 @@ const frFR: ConfigClientResource = {
   },
   sections: {
     client: {
-      title: 'Interface et apparence',
+      title: 'Apparence',
       description:
         'Définissez le nom de l’application, les images de marque, l’apparence par défaut et la disposition de la navigation.',
     },
@@ -72,9 +72,9 @@ const frFR: ConfigClientResource = {
       watermarkNone: 'Vide : aucun filigrane',
       watermarkHide: 'Masquer le filigrane',
       fallbacks: {
-        dark: 'Non défini : utilise le logo clair',
-        mark: 'Non défini : utilise le logo clair',
-        markDark: 'Non défini : utilise l’emblème clair',
+        dark: 'Logo du mode clair',
+        mark: 'Logo du mode clair',
+        markDark: 'Symbole du mode clair',
       },
       image: {
         upload: 'Importer',

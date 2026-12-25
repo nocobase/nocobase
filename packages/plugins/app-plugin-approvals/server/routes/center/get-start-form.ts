@@ -54,6 +54,7 @@ const approvalFlowsGetStartForm: AppApiRouteContribution<AppPluginApplication> =
             c.req.valid('param').key,
             await viewerOf(c, app, c.req.valid('query').locale),
             c.req.valid('query').requestId,
+            c.req.valid('query').draftId,
           ),
         }),
     );

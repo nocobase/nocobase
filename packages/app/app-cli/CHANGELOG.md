@@ -1,5 +1,72 @@
 # @nocobase/app-cli
 
+## 3.0.0-beta.5
+
+### Patch Changes
+
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+- Updated dependencies [2632174]
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/db@3.0.0-beta.4
+
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+- f04a12b: A named configuration entry whose name ends in a word such as `key`, `token`, `secret` or `password`, for example the authenticator `api-key` or `corp-token`, is no longer treated as a secret as a whole. Its settings are listed, changed and deleted like those of any other entry, and only its secret fields are masked and sealed.
+- Updated dependencies [f04a12b]
+- Updated dependencies [f04a12b]
+- Updated dependencies [41becc5]
+  - @nocobase/app-server@5.0.0-beta.27
+  - @nocobase/db@3.0.0-beta.3
+
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 23d57bf: Tell a project's own plugins from official and third-party ones: the plugins page marks and filters them, `GET /api/foundation/plugins` and `plugin inspect` return `source`, and `pnpm build` records it for deployments.
+
+### Patch Changes
+
+- e15894b: Let a plugin list exported entries it has deprecated in `nocobase.deprecatedEntries`. The plugins page and `plugin inspect` no longer report such an entry as missing, `plugin register` no longer writes it, and applications that still register it keep working. The Scheduled jobs plugin declares its `./cli` entry deprecated, so new applications no longer see it reported as only partly enabled.
+- e3fd0f2: Fix production builds of dev-local applications that use both local packages and framework dependencies from the enclosing workspace.
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [eac8722]
+- Updated dependencies [3900b4a]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [c3c9b2a]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/dev-config@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/backup@3.0.0-beta.2
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 9f3a395: Create versioned approval forms, route requests to reviewers in sequence or in parallel, and track progress in the approval center. Reviewers receive notifications when a request needs their attention.
+- dacd417: Mark `@nocobase/app-plugin-organization` as `deprecated` (`nocobase.pluginPolicy: "deprecated"`) in its package manifest, README, and Agent Skill, update application development and upgrade Skills to recommend `@nocobase/app-plugin-department` for new applications, and add a Department replacement hint when `nocobase plugin register` rejects first-time registration of `@nocobase/app-plugin-organization` or `@nocobase/app-plugin-organization-pro`.
+- 1ae63e1: Exclude local link: and workspace: overrides from standalone deployments so dependencies can install outside the source workspace.
+- 3dac135: Require --allow-deprecated to register a deprecated plugin for the first time and suggest a supported replacement.
+- Updated dependencies [98d78bc]
+- Updated dependencies [f45dcee]
+  - @nocobase/app-server@5.0.0-beta.25
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

@@ -2,6 +2,7 @@ import {
   ApprovalFunctions,
   defineApprovalFunction,
 } from '../../server/code/functions.js';
+import { ApprovalExtensionRegistry } from '../../server/spi.js';
 import { z } from 'zod';
 // The package test runner (docs/approval/spec/agent-and-dev.md section 5): JSON cases run on a throwaway engine each,
 // and the report says per case what happened. The check reports what is wrong with the test files.
@@ -13,6 +14,143 @@ import { hasErrors } from '../../shared/definition/problems.js';
 import { expensePackage } from '../fixtures/expense-package.js';
 
 vi.setConfig({ testTimeout: 60_000 });
+
+test('a package can supply a plugin result without invoking the live node', async () => {
+  const runtime = new ApprovalExtensionRegistry();
+  const live = vi.fn(async () => {
+    throw new Error('live callback');
+  });
+  runtime.nodeTypes.set('audit', {
+    type: 'audit',
+    schema: { type: 'object' },
+    outcomes: ['ok'],
+    compile: () => null,
+    enter: live,
+    leave: live,
+  });
+  runtime.onDocumentEnd.add(live);
+  const flow = JSON.parse(expensePackage().files.get('flow.json')!);
+  flow.nodes.unshift({
+    key: 'audit',
+    type: 'audit',
+    name: 'Audit',
+    config: {},
+  });
+  const report = await runPackageTests(
+    expensePackage({
+      'flow.json': flow,
+      'tests/plugin.test.json': {
+        title: 'Plugin',
+        steps: [
+          { action: 'submit', valuesFrom: 'small' },
+          {
+            action: 'resumeNode',
+            node: 'audit',
+            result: {
+              kind: 'complete',
+              outcome: 'ok',
+              save: { title: 'Checked' },
+            },
+          },
+          { expect: 'document', status: 'running', data: { title: 'Checked' } },
+        ],
+      },
+    }),
+    { only: 'plugin', extensions: [{ runtime }] },
+  );
+  expect(report.problems).toEqual([]);
+  expect(report.cases).toMatchObject([{ status: 'passed' }]);
+  expect(live).not.toHaveBeenCalled();
+});
+
+test('assertions report the first mismatch after a matching expectation', async () => {
+  const submit = { action: 'submit', valuesFrom: 'small' };
+  const path = { expect: 'path', valuesFrom: 'small', nodes: ['mgr', 'fin'] };
+  const precheck = { expect: 'precheck', event: 'start' };
+  const writes = { expect: 'writes', collection: 'ledger' };
+  const cases = {
+    path: {
+      steps: [path, { ...path, nodes: ['gm'] }],
+      message: 'The path differs.',
+      expected: ['gm'],
+      actual: ['mgr', 'fin'],
+    },
+    calls: {
+      steps: [
+        { expect: 'calls', calls: [] },
+        { expect: 'calls', calls: [{ name: 'book.post' }] },
+      ],
+      message: 'The approval function calls differ.',
+      expected: [{ name: 'book.post' }],
+      actual: [],
+    },
+    rows: {
+      steps: [
+        { ...writes, rows: [] },
+        { ...writes, rows: [{ amount: 1 }] },
+      ],
+      message: 'The final collection rows differ.',
+      expected: [{ amount: 1 }],
+      actual: [],
+    },
+    delta: {
+      steps: [
+        { ...writes, delta: { amount: 0 } },
+        { ...writes, delta: { amount: 2 } },
+      ],
+      message: 'The collection changes differ.',
+      expected: { amount: 2 },
+      actual: { amount: 0 },
+    },
+    precheck: {
+      steps: [
+        { action: 'save', valuesFrom: 'small' },
+        { ...precheck, result: { ok: true } },
+        { ...precheck, result: { ok: false } },
+      ],
+      message: 'The precheck result differs.',
+      expected: { ok: false },
+      actual: { ok: true },
+    },
+    tasks: {
+      steps: [
+        submit,
+        { expect: 'pendingExactly', tasks: { mgr: ['mike'] } },
+        { expect: 'pendingExactly', tasks: {} },
+      ],
+      message: 'The open tasks differ.',
+      expected: {},
+      actual: { mgr: ['mike'] },
+    },
+    document: {
+      steps: [
+        submit,
+        { expect: 'document', status: 'running' },
+        { expect: 'document', status: 'draft', title: 'wrong' },
+      ],
+      message: "The document's status differs.",
+      expected: 'draft',
+      actual: 'running',
+    },
+  };
+  const files: Record<string, unknown> = {
+    'tests/fixtures/records.json': {
+      collections: { ledger: { fields: { amount: 'integer' } } },
+    },
+  };
+  for (const [id, { steps }] of Object.entries(cases))
+    files[`tests/${id}.test.json`] = { title: id, steps, tags: ['mismatch'] };
+  const report = await runPackageTests(expensePackage(files), {
+    tag: 'mismatch',
+  });
+  expect(report.cases).toHaveLength(Object.keys(cases).length);
+  for (const [id, { steps, ...failure }] of Object.entries(cases))
+    expect(report.cases.find((entry) => entry.id === id)).toMatchObject({
+      status: 'failed',
+      failedStep: steps.length,
+      ...failure,
+    });
+});
 
 test('test.run: the cases pass; a changed condition fails the case at the step, with the branch condition behind it', async () => {
   const passing = await runPackageTests(expensePackage());
@@ -386,7 +524,8 @@ test('copies, notices and participant detail assertions observe the running docu
     [
       { expect: 'copies', actor: 'grace', count: 1, read: false },
       { expect: 'copies', actor: 'grace', count: 1, read: true },
-    ],
+      'The copy records differ.',
+    ] as const,
     [
       {
         expect: 'notices',
@@ -396,7 +535,8 @@ test('copies, notices and participant detail assertions observe the running docu
         expect: 'notices',
         items: [{ type: 'todo', to: 'grace', channel: 'in-app' }],
       },
-    ],
+      'The notifications differ.',
+    ] as const,
     [
       {
         expect: 'notices',
@@ -407,7 +547,8 @@ test('copies, notices and participant detail assertions observe the running docu
         exact: true,
         items: [{ type: 'todo', to: 'mike', channel: 'in-app' }],
       },
-    ],
+      'The notifications differ.',
+    ] as const,
     [
       {
         expect: 'visible',
@@ -416,7 +557,8 @@ test('copies, notices and participant detail assertions observe the running docu
         hidden: ['financeNote'],
       },
       { expect: 'visible', as: 'alice', fields: ['financeNote'] },
-    ],
+      'financeNote is not visible at alice.',
+    ] as const,
   ];
   const permissions = JSON.parse(
     expensePackage().files.get('permissions.json')!,
@@ -440,12 +582,13 @@ test('copies, notices and participant detail assertions observe the running docu
     { tag: 'observe' },
   );
   expect(results.cases).toHaveLength(cases.length * 2);
-  for (const entry of results.cases) {
-    expect(entry).toMatchObject(
-      entry.id.endsWith('-pass')
-        ? { status: 'passed' }
-        : { status: 'failed', failedStep: 2 },
-    );
+  for (const [index, [, , message]] of cases.entries()) {
+    expect(
+      results.cases.find((entry) => entry.id === `observe/${index}-pass`),
+    ).toMatchObject({ status: 'passed' });
+    expect(
+      results.cases.find((entry) => entry.id === `observe/${index}-fail`),
+    ).toMatchObject({ status: 'failed', failedStep: 2, message });
   }
 });
 

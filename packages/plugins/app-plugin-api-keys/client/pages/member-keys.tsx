@@ -1,9 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement } from 'react';
-import { X } from 'lucide-react';
+import { SearchIcon, XIcon } from 'lucide-react';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
@@ -13,12 +18,16 @@ import {
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
+  MobileFilterSheet,
+  RefreshButton,
+  useIsPhone,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import { useMemberKeys } from '@nocobase/app-plugin-api-keys/client/page-parts/member-keys';
 
 export default function MemberKeysPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const isPhone = useIsPhone();
   const {
     mayManage,
     search,
@@ -29,6 +38,7 @@ export default function MemberKeysPage(): ReactElement {
     setPage,
     found,
     error,
+    loading,
     reload,
     revoking,
     setRevoking,
@@ -36,9 +46,46 @@ export default function MemberKeysPage(): ReactElement {
     revokeKey,
     idleDays,
   } = useMemberKeys(t);
+  const searchInput = (className: string) => (
+    <InputGroup className={className}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        value={search}
+        placeholder={t('members.search')}
+        aria-label={t('members.search')}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
+      />
+      {search ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('system.clearSearch')}
+            onClick={() => {
+              setSearch('');
+              setPage(1);
+            }}
+          >
+            <XIcon aria-hidden />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
+  );
   return (
     <ApiKeysSettingsFrame
       tab='members'
+      actions={
+        <RefreshButton
+          label={t('system.refresh')}
+          refreshing={loading}
+          onRefresh={reload}
+        />
+      }
       after={
         <ConfirmDialog
           open={revoking !== undefined}
@@ -57,18 +104,45 @@ export default function MemberKeysPage(): ReactElement {
       }
     >
       <p className='text-sm text-muted-foreground'>{t('members.hint')}</p>
-      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
-        <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
-          <Input
-            value={search}
-            placeholder={t('members.search')}
-            aria-label={t('members.search')}
-            className='w-full sm:w-64'
-            onChange={(event) => {
-              setSearch(event.target.value);
+      {isPhone ? (
+        <div className='flex items-center gap-2'>
+          {searchInput('min-w-0 flex-1')}
+          <MobileFilterSheet
+            title={t('members.filter')}
+            count={filter !== 'all' ? 1 : 0}
+            clearLabel={t('members.reset')}
+            onClear={() => {
+              setSearch('');
+              setFilter('all');
               setPage(1);
             }}
-          />
+          >
+            <div
+              role='group'
+              aria-label={t('members.filter')}
+              className='flex flex-col gap-1.5'
+            >
+              {(['all', 'sameAsMember', 'idle'] as const).map((value) => (
+                <Button
+                  key={value}
+                  type='button'
+                  variant={filter === value ? 'default' : 'outline'}
+                  aria-pressed={filter === value}
+                  className='w-full justify-start'
+                  onClick={() => {
+                    setFilter(value);
+                    setPage(1);
+                  }}
+                >
+                  {t(`members.filters.${value}`, { count: idleDays })}
+                </Button>
+              ))}
+            </div>
+          </MobileFilterSheet>
+        </div>
+      ) : (
+        <div className='flex flex-wrap items-center gap-2'>
+          {searchInput('w-full sm:w-72')}
           <Tabs
             className='min-w-0 max-w-full'
             value={filter}
@@ -102,10 +176,12 @@ export default function MemberKeysPage(): ReactElement {
               }}
             >
               {t('members.reset')}
-              <X data-icon='inline-end' aria-hidden='true' />
+              <XIcon data-icon='inline-end' aria-hidden='true' />
             </Button>
           ) : null}
         </div>
+      )}
+      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
         {error ? (
           <div className='p-4'>
             <ErrorAlert error={error} onRetry={reload} />

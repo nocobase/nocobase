@@ -30,6 +30,7 @@ import { BrandMark } from './brand-mark.js';
 import { ImageField, type Uploads } from './image-field.js';
 import { Preview } from './preview.js';
 import { FieldHeader } from './setting-field.js';
+import { useThemeColors } from './theme-colors.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
 /** The logos meant for the dark scheme, drawn on a dark ground. */
@@ -89,6 +90,9 @@ export function AppearanceForm({
   // What the Default template's shell uses while a setting is empty: the first preset the server allows, and each logo
   // falling back as the shell's do.
   const defaultTheme = themes[0] ?? 'default';
+  const shownTheme = text(theme.value) || defaultTheme;
+  // Without themes to choose from, the pictures keep the theme the page is in.
+  const themeColors = useThemeColors(themes.length ? shownTheme : undefined);
   const logoShorthand = field('app.logo');
   const single = imageUrl(logoShorthand.value);
   const logo = resolveLogo(
@@ -112,6 +116,7 @@ export function AppearanceForm({
   return (
     <div
       data-client-panel
+      ref={themeColors}
       className={
         'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-6'
       }
@@ -122,7 +127,7 @@ export function AppearanceForm({
           title={text(title.value)}
           favicon={imageUrl(favicon.value)}
           scheme={text(scheme.value) || 'system'}
-          theme={text(theme.value) || defaultTheme}
+          theme={shownTheme}
           sidebar={text(sidebar.value) || 'sidebar'}
           entry={text(entry.value) || 'sidebar'}
           footerTitle={text(footerTitle.value).trim()}
@@ -198,7 +203,7 @@ export function AppearanceForm({
                   ? t('clientPanel.brand.watermarkBuiltin')
                   : t('clientPanel.brand.watermarkNone')
               }
-              builtin={<BrandMark className='size-full text-[#002ad1]' />}
+              builtin={<BrandMark className='size-full text-primary' />}
               clearLabel={t('clientPanel.brand.watermarkHide')}
               uploads={uploads}
               t={t}

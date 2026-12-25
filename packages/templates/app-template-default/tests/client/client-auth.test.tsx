@@ -44,7 +44,17 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   usePasswordResetRequest: () => passwordResetRequest,
 }));
 
+const authenticators = vi.hoisted(() => ({
+  buttons: [] as { id: string; label: string; onClick: () => void }[],
+  methods: [] as { id: string; label: string; content: string }[],
+}));
+
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthenticatorSignInButtons: () => authenticators.buttons,
+  useAuthenticatorSignInMethods: (methods: readonly unknown[]) => [
+    ...methods,
+    ...authenticators.methods,
+  ],
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
@@ -97,19 +107,47 @@ describe('application authentication pages', () => {
     ).toHaveAttribute('href', '/forgot-password');
   });
 
+  it('shows the forms and buttons of enabled authenticators beside the password form', () => {
+    const onClick = vi.fn();
+    authenticators.buttons = [{ id: 'corp', label: 'Acme SSO', onClick }];
+    authenticators.methods = [
+      { id: 'ldap', label: 'Directory', content: 'Directory form' },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Password',
+        'Directory',
+      ]);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      );
+      expect(onClick).toHaveBeenCalledOnce();
+    } finally {
+      authenticators.buttons = [];
+      authenticators.methods = [];
+    }
+  });
+
   it('puts the brand panel beside the form on wide screens', () => {
     renderAt('/', <LoginPage />);
     const panel = screen.getByRole('complementary', {
       name: 'About this application',
     });
     expect(panel).toHaveClass('hidden', 'xl:block');
-    expect(panel).toHaveTextContent('AI-native application platform');
+    expect(panel).toHaveTextContent('NocoBase 3');
     expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent(
-      /^AI \+ NocoBase\s*Build reliable business systems$/,
+      /^Build with AI\.\s*Build on NocoBase\.$/,
     );
-    expect(panel).toHaveTextContent('AI-native frontend');
-    expect(panel).toHaveTextContent('NocoBase foundation');
-    expect(panel).toHaveTextContent('Freedom above. Confidence below.');
+    expect(panel).toHaveTextContent(
+      'The open-source foundation for building business software with AI.',
+    );
+    expect(panel).toHaveTextContent('Ready out of the box');
+    expect(panel).toHaveTextContent('Agent-friendly');
+    expect(panel).toHaveTextContent('Extensible');
+    expect(panel).toHaveTextContent(
+      "AI writes code fast. Reliable business software shouldn't be built from scratch every time.",
+    );
   });
 
   it('shows the action error', () => {

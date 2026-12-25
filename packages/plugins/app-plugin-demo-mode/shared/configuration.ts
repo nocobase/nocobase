@@ -30,6 +30,8 @@ export interface DemoConfiguration {
   chat: DemoChatConfiguration;
 }
 export interface DemoConfigurationView extends DemoConfiguration {
+  /** The current request may manage demo configuration. */
+  readonly canManage?: boolean;
   busy: boolean;
   enabled: boolean;
   fixedCollections: readonly string[];

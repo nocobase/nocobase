@@ -1,3 +1,4 @@
+import { FeedbackForm } from '../../client/components/feedback-form.js';
 import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -361,13 +362,13 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   const confirm = await screen.findByRole('alertdialog');
   await user.click(
-    within(confirm).getByRole('button', { name: 'Cancel', exact: true }),
+    within(confirm).getByRole('button', { name: 'Keep editing', exact: true }),
   );
   expect(name).toHaveValue('Alice draft');
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );
@@ -377,26 +378,30 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 
-it('keeps names as plain text and hides account actions for read-only users', async () => {
+it('opens the user read-only from the list for a viewer who may only see users', async () => {
+  const user = userEvent.setup();
   await renderUsers('/users', '', false, true, ['view']);
-  expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
+  await user.click(await screen.findByRole('link', { name: 'Alice' }));
+  const panel = await screen.findByRole('dialog', { name: 'User details' });
+  const name = await within(panel).findByRole('textbox', { name: 'Name' });
+  expect(name).toHaveValue('Alice');
+  expect(name).toBeDisabled();
   expect(
-    screen.queryByRole('link', { name: 'Alice', exact: true }),
-  ).not.toBeInTheDocument();
-  for (const name of ['Disable', 'Enable', 'Revoke sessions'])
-    expect(
-      screen.queryByRole('button', { name, exact: true }),
-    ).not.toBeInTheDocument();
-});
-
-it('keeps the editor read-only without management permission', async () => {
-  await renderUsers('/users', '/alice/edit', false, true);
-  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
-  expect(
-    await screen.findByRole('combobox', { name: 'Application', exact: true }),
+    await within(panel).findByRole('combobox', { name: 'Application' }),
   ).toBeDisabled();
   expect(
-    screen.queryByRole('button', { name: 'Save', exact: true }),
+    within(panel).queryByRole('button', { name: 'Save' }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(panel)
+      .getAllByRole('button', { name: 'Close' })
+      .find((button) => button.closest('[data-slot="route-overlay-footer"]'))!,
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Actions for Alice' }),
   ).not.toBeInTheDocument();
 });
 
@@ -411,7 +416,12 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     exact: true,
   });
   // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
-  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alice',
+      expanded: false,
+    }),
+  );
   expect(
     (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
   ).toEqual(['Edit']);
@@ -653,13 +663,14 @@ async function fillNewUser(
 ) {
   await user.type(await screen.findByRole('textbox', { name: 'Name' }), '张三');
   await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email' }),
-    'zhang@example.test',
-  );
-  await user.type(
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    target: { value: 'zhang@example.test' },
+  });
+  fireEvent.change(
     screen.getByLabelText(enUS.management.password, { exact: false }),
-    'long-enough-password',
+    {
+      target: { value: 'long-enough-password' },
+    },
   );
 }
 
@@ -993,7 +1004,7 @@ it('asks to check the list when the form reopens after a save with an unknown re
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard changes',
       exact: true,
     }),
   );
@@ -1179,3 +1190,24 @@ it.each([
       );
   },
 );
+
+it('explains native validation in the interface language', async () => {
+  await renderWithApp(
+    <FeedbackForm>
+      <input aria-label='Name' name='name' required />
+      <input
+        aria-label='Email'
+        name='email'
+        type='email'
+        defaultValue='invalid'
+      />
+      <button type='submit'>Save</button>
+    </FeedbackForm>,
+    { locale: 'zh-CN', namespace, namespaces },
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findAllByText('请填写此字段。')).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
+});

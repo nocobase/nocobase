@@ -4,9 +4,10 @@ const pagesZhCN: MailPagesResource = {
   navigation: {
     mail: '邮箱',
     mailTeam: '团队邮箱',
-    mailAccounts: '我的邮箱',
+    mailAccounts: '邮箱设置',
     mailAccountsDescription: '连接你的邮箱，管理签名、模板和标签。',
     mailSettings: '邮箱',
+    mailAdministration: '邮箱管理',
     mailSettingsDescription: '邮件服务商、各账号状态、同步日志和发送日志。',
   },
   access: {
@@ -18,14 +19,13 @@ const pagesZhCN: MailPagesResource = {
     section: '邮箱',
     team: {
       title: '团队邮箱',
-      description: '成员已同步的邮件，只读。',
+      description: '成员已同步的邮件，不含未发送的草稿。',
       actions: {
         view: '查看',
-        process: '处理（标记已读、星标、归档）',
+        process: '处理（标记已读或未读、星标、归档，以及通过 API 移动或删除）',
       },
     },
     settings: {
-      sessionRequired: '管理邮件任务需要本人登录。',
       title: '邮箱',
       actions: {
         read: '查看',
@@ -33,7 +33,6 @@ const pagesZhCN: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: '修改邮箱配置需要本人登录。',
       title: '邮箱配置',
       actions: {
         manage: '修改服务商和运行配置',
@@ -48,13 +47,13 @@ const pagesZhCN: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新连接，在此之前不会同步或发送邮件。',
-      reauthorize: '前往我的邮箱重新连接',
+      reauthorize: '前往邮箱设置重新连接',
       needsReauthorization: '需要重新授权',
     },
     accounts: {
-      title: '我的邮箱',
+      title: '邮箱设置',
       description:
-        '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你的邮件；拥有处理权限的成员还可以将其标记已读、星标或归档。',
+        '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你已同步的邮件，未发送的草稿除外。拥有处理权限的成员还可以更改已读状态和星标、归档邮件，并可通过 API 移动或删除邮件。',
       reauthorizationNotice:
         '{{addresses}} 的授权已失效，在你使用同一服务商重新连接之前，不会同步或发送邮件。',
       reauthorize: '重新连接',
@@ -112,8 +111,7 @@ const pagesZhCN: MailPagesResource = {
       clearSelection: '取消选择',
       confirmArchive_one: '归档 {{count}} 封邮件？',
       confirmArchive_other: '归档 {{count}} 封邮件？',
-      confirmDescription:
-        '这会更改成员自己的邮箱，并在下次同步时同步到其邮件服务商。',
+      confirmDescription: '这会更改成员自己的邮箱，并立即提交给其邮件服务商。',
       confirmMarkRead_one: '将 {{count}} 封邮件标为已读？',
       confirmMarkRead_other: '将 {{count}} 封邮件标为已读？',
       download: '下载 {{name}}',
@@ -189,6 +187,18 @@ const pagesZhCN: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo 邮箱',
+        'icloud-mail': 'iCloud 邮箱',
+        'zoho-mail': 'Zoho 邮箱',
+        fastmail: 'Fastmail',
+        'tencent-exmail': '腾讯企业邮',
+        'aliyun-qiye': '阿里企业邮',
+        'qq-mail': 'QQ 邮箱',
+      },
+      outlookNote:
+        'Outlook.com / Hotmail 已停用基本密码认证，如需连接，请将类型切换为「Microsoft 365（OAuth）」。',
       alerts: {
         reauthorization_one:
           '{{count}} 个账号需要重新授权，成员重新连接前不会同步或发送',
@@ -296,7 +306,7 @@ const pagesZhCN: MailPagesResource = {
           step2:
             '按下方示例在 config.yml 的 mail.providers 下新增实例，重启应用。',
           step3:
-            '成员在 个人设置 › 我的邮箱 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
+            '成员在 邮箱 › 邮箱设置 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
           prompt:
             '在这个 NocoBase 3 应用中接入 IMAP / SMTP 邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例，type: imap-smtp\n- 按我们邮件服务的实际情况填写 imap、smtp 的 host、port、secure，保持证书校验开启\n- 如果 SMTP 服务器不保存已发送邮件，设置 sentCopyMode: client 和 sentFolder\n改完后检查配置能通过启动校验。',
         },
@@ -356,7 +366,7 @@ const pagesZhCN: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日志',
         noMatches: '没有符合筛选条件的账号。',
         empty: '还没有成员连接账号。',
-        note: '管理员无法授权或移除成员的账号。成员需在 个人设置 › 我的邮箱 中自行重新连接。',
+        note: '管理员无法授权或移除成员的账号。成员需在 邮箱 › 邮箱设置 中自行重新连接。',
       },
       logs: {
         accountFilter: '账号：{{address}}',
@@ -443,6 +453,26 @@ const pagesZhCN: MailPagesResource = {
         keepSecret: '保持不变',
         conflict:
           '配置刚被其他人修改过，已重新加载；请再次保存以应用你的修改。',
+        preset: '预设模板',
+        presetCustom: '自定义',
+        presetHints: {
+          'gmail-imap':
+            '成员需开启两步验证，并使用应用专用密码连接。团队或 Google Workspace 建议优先改选「Gmail（OAuth）」类型。',
+          'yahoo-mail':
+            '成员需在 Yahoo 账号安全设置中生成应用密码，并用它连接。',
+          'icloud-mail':
+            'SMTP 仅支持 587 端口的 STARTTLS，已自动填好。成员需使用 Apple 应用专用密码连接。',
+          'zoho-mail':
+            '默认填写美区（.com）服务器。欧盟、印度、中国等区域的账号，请将主机后缀改为 .eu、.in 或 .com.cn。',
+          fastmail: '成员需在 Fastmail 设置中创建第三方应用密码，并用它连接。',
+          'tencent-exmail':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          'aliyun-qiye':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          'qq-mail':
+            '成员需先在网页邮箱开启 IMAP/SMTP 服务，再使用授权码或客户端专用密码连接。',
+          custom: '填写邮件服务提供的服务器地址、端口和加密方式。',
+        },
         typeFixed: '添加后不能更改类型。',
         advanced: '高级',
         port: '端口',
@@ -461,7 +491,7 @@ const pagesZhCN: MailPagesResource = {
           positiveInteger: '请输入大于 0 的整数。',
           range: '请输入 {{min}} 到 {{max}} 的整数。',
           https: '请输入以 https:// 开头的公网地址。',
-          returnPage: '请输入路径，如 /main/me/mail，或完整地址。',
+          returnPage: '请输入路径，如 /main/mailboxes/accounts，或完整地址。',
           tooLong: '最多输入 {{max}} 个字符。',
           secretMissing: '尚未保存 Client Secret，成员无法连接。请填写。',
         },

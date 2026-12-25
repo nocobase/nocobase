@@ -33,6 +33,7 @@ import mailUploadAttachment from './attachments/upload-attachment.js';
 import mailDownloadAttachment from './attachments/download-attachment.js';
 import mailListMessages from './messages/list-messages.js';
 import mailListConversations from './messages/list-conversations.js';
+import mailCountMessages from './messages/count-messages.js';
 import mailCountUnreadMessages from './messages/count-unread-messages.js';
 import mailSendMessage from './messages/send-message.js';
 import mailSendBulkMessages from './messages/send-bulk-messages.js';
@@ -102,6 +103,7 @@ export const mailApiRoutes: readonly AppApiRouteContribution<AppPluginApplicatio
     mailDownloadAttachment,
     mailListMessages,
     mailListConversations,
+    mailCountMessages,
     mailCountUnreadMessages,
     mailSendMessage,
     mailSendBulkMessages,

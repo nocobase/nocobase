@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: '关闭',
+    done: '完成',
   },
   dataTable: {
     noResults: '无结果',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: '排序',
     sortBy: '排序方式',
     filters: '筛选',
-    filtersApplied: '筛选 · {{count}}',
+    filtersApplied: '筛选 ({{count}})',
     selectPage: '全选本页',
     hideColumn: '隐藏',
     view: '视图',
@@ -27,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: '最后一页',
   },
   formFeedback: {
+    required: '请填写此字段。',
+    invalidValue: '请检查此值。',
     field: '此字段的值未通过校验，请检查并修改后重试。',
     invalid: '请检查标记的字段后重试。',
     failed: '保存失败，已保留您的输入，请重试。',

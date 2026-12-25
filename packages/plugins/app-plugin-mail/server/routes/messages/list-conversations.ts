@@ -16,6 +16,7 @@ import {
   MailConversationSchema,
   describeMailRoute,
   requireMailAccess,
+  messageFilter,
   operationContext,
   cursorMeta,
   handleMailApiError,
@@ -42,7 +43,7 @@ const mailListConversations: AppApiRouteContribution<AppPluginApplication> =
         },
         {
           description:
-            'The rows of the Mail list: one per conversation with a message matching the filters, and one per matching draft or message outside a conversation, newest first. Takes the filters of `mailListMessages`; each conversation carries all of its matching messages, so it appears on one page only. Paged by `pageToken`.',
+            'The rows of the Mail list: one per conversation with a message matching the filters, and one per matching draft or message outside a conversation, newest first. Takes the filters of `mailListMessages`; each conversation carries all of its matching messages, so it appears on one page only. Paged by `pageToken`; `meta.total` comes with the first page only.',
           errors: {
             400: '`pageToken` is not a token this list answered (`INVALID_MAIL_REQUEST`).',
           },
@@ -52,17 +53,11 @@ const mailListConversations: AppApiRouteContribution<AppPluginApplication> =
       async (context) => {
         const query = context.req.valid('query');
         const page = await mail.listConversations(operationContext(context), {
-          accountIds: query.accountId ? [query.accountId] : undefined,
-          folderIds: query.folderId ? [query.folderId] : undefined,
-          labelIds: query.labelId ? [query.labelId] : undefined,
-          conversationId: query.conversationId,
-          query: query.q,
-          participant: query.participant,
+          ...messageFilter(query),
           cursor: query.pageToken,
           limit: query.pageSize,
-          withTotal: true,
-          unread: query.unread,
-          starred: query.starred,
+          // Counting reads every matching message; a later page belongs to a list whose first page answered the total.
+          withTotal: query.pageToken === undefined,
         });
         return context.json({ data: page.items, meta: cursorMeta(page) });
       },

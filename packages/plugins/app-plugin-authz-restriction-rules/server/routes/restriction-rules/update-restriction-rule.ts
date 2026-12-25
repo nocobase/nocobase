@@ -1,3 +1,6 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
+import { z } from 'zod';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -11,6 +14,7 @@ import {
 } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -19,6 +23,7 @@ import {
   defineApiRoutes,
 } from '@nocobase/app-server/router';
 import {
+  submitSettingsMutation,
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
   validateRuleFields,
@@ -30,6 +35,7 @@ import { Hono } from 'hono';
 import {
   authorizationToken,
   requireRuleAccess,
+  settingsSubmission,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -44,6 +50,7 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
       '/authorization/restrictionRules/:key',
       requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'edit'),
 
+      settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('updateRule'),
         action: 'update',
@@ -65,11 +72,13 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
         },
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${RESTRICTION_RULES_SETTINGS}/edit` }),
         tags,
         summary: 'Update a restriction rule',
         operationId: 'authorizationUpdateRestrictionRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.restrictionRules` `edit`.',
+          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.restrictionRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,
@@ -87,22 +96,35 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
           ),
         },
       }),
+      apiValidator(
+        'header',
+        z.object({ 'idempotency-key': z.string().optional() }),
+      ),
       apiValidator('param', RuleParams),
       apiValidator('json', SubjectRulePatchBody),
       async (context) => {
         const { key } = context.req.valid('param');
-        const rule = checkRule(host, {
-          ...(await requireExisting(api, key)),
-          ...context.req.valid('json'),
-        });
-        await validateRuleFields(host, rule);
-        // A changed `key` renames the rule, and the new key must be free.
-        await assertRuleKeyAvailable((next) => api.get(next), rule.key, key);
-        return context.json({
-          data: await api
-            .update(key, rule)
-            .catch(rethrowRuleConflict(rule.key)),
-        });
+        const changes = context.req.valid('json');
+        const data = await submitSettingsMutation(
+          changes,
+          async (transaction) => {
+            const bound = transaction ? api.withTransaction(transaction) : api;
+            const previous = await requireExisting(bound, key);
+            const rule = checkRule(host, { ...previous, ...changes });
+            await validateRuleFields(host, rule);
+            await assertRuleKeyAvailable(
+              (next) => bound.get(next),
+              rule.key,
+              key,
+            );
+            return bound.update(key, rule).catch(rethrowRuleConflict(rule.key));
+          },
+          () =>
+            context.var.authz.require(
+              actionAccess(RESTRICTION_RULES_SETTINGS, 'view'),
+            ),
+        );
+        return context.json({ data });
       },
     );
   });

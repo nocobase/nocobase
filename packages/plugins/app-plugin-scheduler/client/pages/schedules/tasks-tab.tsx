@@ -15,6 +15,10 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -42,6 +46,7 @@ import type {
   ScheduleView,
   ScheduleVisibility,
 } from '../../lib/api.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { useCronDescriber } from '../../lib/cron.js';
 import {
   describeRule,
@@ -96,6 +101,7 @@ export function TasksTab({
 }: TasksTabProps): ReactElement {
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
+  const isPhone = useIsPhone();
   const [visibility, setVisibility] = useState<VisibilityFilter>('all');
   const [state, setState] = useState<StateFilter>('all');
   const [search, setSearch] = useState('');
@@ -109,6 +115,29 @@ export function TasksTab({
       matchesSearch(schedule, search),
   );
   const filtered = visibility !== 'all' || state !== 'all' || search !== '';
+  const filterCount =
+    (visibility !== 'all' ? 1 : 0) + (state !== 'all' ? 1 : 0);
+  const visibilityOptions = [
+    {
+      value: 'all' as const,
+      label: t('tasks.segments.all'),
+      count: counts.all,
+    },
+    {
+      value: 'business' as const,
+      label: t('tasks.segments.business'),
+      count: counts.business,
+    },
+    {
+      value: 'system' as const,
+      label: t('tasks.segments.system'),
+      count: counts.system,
+    },
+  ];
+  const stateItems = STATE_FILTERS.map((value) => ({
+    value,
+    label: t(`tasks.state.${value}`),
+  }));
   return (
     <div className='space-y-4'>
       {failing.length > 0 ? (
@@ -156,70 +185,113 @@ export function TasksTab({
           sub={next?.title ?? ''}
         />
       </div>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Segments
-          label={t('tasks.segments.label')}
-          value={visibility}
-          onChange={setVisibility}
-          options={[
-            { value: 'all', label: t('tasks.segments.all'), count: counts.all },
-            {
-              value: 'business',
-              label: t('tasks.segments.business'),
-              count: counts.business,
-            },
-            {
-              value: 'system',
-              label: t('tasks.segments.system'),
-              count: counts.system,
-            },
-          ]}
-        />
-        <Select
-          items={STATE_FILTERS.map((value) => ({
-            value,
-            label: t(`tasks.state.${value}`),
-          }))}
-          value={state}
-          onValueChange={(value) => {
-            if (value) setState(value);
-          }}
-        >
-          <SelectTrigger
-            aria-label={t('tasks.state.label')}
-            className='font-normal'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATE_FILTERS.map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(`tasks.state.${value}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtered ? (
-          <ResetButton
-            onClick={() => {
+      {isPhone ? (
+        <div className='flex items-center gap-2'>
+          <div className='relative min-w-0 flex-1'>
+            <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+            <Input
+              type='search'
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('tasks.search')}
+              aria-label={t('tasks.search')}
+              className='pl-8'
+            />
+          </div>
+          <MobileFilterSheet
+            title={t('page.filters')}
+            count={filterCount}
+            clearLabel={t('page.reset')}
+            onClear={() => {
               setVisibility('all');
               setState('all');
               setSearch('');
             }}
-          />
-        ) : null}
-        <div className='relative w-full sm:ml-auto sm:w-72'>
-          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            type='search'
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('tasks.search')}
-            aria-label={t('tasks.search')}
-            className='pl-8'
-          />
+          >
+            <MobileFilterField label={t('tasks.segments.label')}>
+              <Segments
+                label={t('tasks.segments.label')}
+                value={visibility}
+                onChange={setVisibility}
+                options={visibilityOptions}
+              />
+            </MobileFilterField>
+            <MobileFilterField label={t('tasks.state.label')}>
+              <Select
+                items={stateItems}
+                value={state}
+                onValueChange={(value) => {
+                  if (value) setState(value);
+                }}
+              >
+                <SelectTrigger
+                  aria-label={t('tasks.state.label')}
+                  className='w-full font-normal'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATE_FILTERS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`tasks.state.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </MobileFilterField>
+          </MobileFilterSheet>
         </div>
-      </div>
+      ) : (
+        <div className='flex flex-wrap items-center gap-2'>
+          <Segments
+            label={t('tasks.segments.label')}
+            value={visibility}
+            onChange={setVisibility}
+            options={visibilityOptions}
+          />
+          <Select
+            items={stateItems}
+            value={state}
+            onValueChange={(value) => {
+              if (value) setState(value);
+            }}
+          >
+            <SelectTrigger
+              aria-label={t('tasks.state.label')}
+              className='font-normal'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STATE_FILTERS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`tasks.state.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {filtered ? (
+            <ResetButton
+              onClick={() => {
+                setVisibility('all');
+                setState('all');
+                setSearch('');
+              }}
+            />
+          ) : null}
+          <div className='relative w-full sm:ml-auto sm:w-72'>
+            <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+            <Input
+              type='search'
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('tasks.search')}
+              aria-label={t('tasks.search')}
+              className='pl-8'
+            />
+          </div>
+        </div>
+      )}
       <TaskTable
         schedules={shown}
         now={now}

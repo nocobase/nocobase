@@ -218,6 +218,239 @@ const inferredInterfaces: Partial<Record<ScalarType, FieldInterface>> = {
   json: 'json',
 };
 
+type ImportBasis = NonNullable<ImportedFields['sourceFields']>[string]['basis'];
+type Note = (code: ImportNotice['code']) => void;
+
+function mapScalar(
+  column: Column,
+  name: string,
+  note: Note,
+): { field: DocumentField; basis: ImportBasis } | undefined {
+  let basis: ImportBasis = 'type';
+  let field: DocumentField;
+  const type = scalarType(column);
+  const values = 'values' in column ? column.values : undefined;
+  if (!type || (type === 'enum' && !values?.length)) {
+    if (column.type !== 'native') {
+      note(column.type === 'blob' ? 'useFile' : 'unsupportedType');
+      return undefined;
+    }
+    note('nativeReadOnly');
+    field = { name, type: 'text', interface: 'textarea', readOnly: true };
+  } else {
+    const words = column.name
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .toLowerCase()
+      .split(/[^a-z]+/);
+    const inferred = nameRules[type]?.find(({ aliases }) =>
+      aliases.some((alias) => words.includes(alias)),
+    )?.kind;
+    if (inferred) {
+      basis = 'name';
+      note('nameInferred');
+    }
+    if (type === 'enum') {
+      basis = 'schema';
+      note('optionLabels');
+    }
+    field = {
+      name,
+      type,
+      // UUIDs have a built-in string widget and retain their storage validation.
+      ...(inferred || inferredInterfaces[type]
+        ? { interface: inferred ?? inferredInterfaces[type] }
+        : {}),
+      ...(column.length && (type === 'char' || type === 'string')
+        ? { length: column.length }
+        : {}),
+      ...(type === 'decimal'
+        ? {
+            ...(column.precision !== undefined
+              ? { precision: column.precision }
+              : {}),
+            ...(column.scale !== undefined ? { scale: column.scale } : {}),
+          }
+        : {}),
+      ...(type === 'enum' && values ? { values } : {}),
+    };
+  }
+
+  return { field, basis };
+}
+
+async function inferRelation(
+  reference: { collection: string; fields?: readonly string[] } | undefined,
+  loadTarget: Lookup,
+) {
+  const inferredTarget = reference && relationTarget(reference.collection);
+  const inferredDefinition =
+    inferredTarget && importable(inferredTarget)
+      ? await loadTarget(inferredTarget)
+      : undefined;
+  const inferredKey = inferredDefinition && keyOptions(inferredDefinition);
+  const confirmedKey = reference?.fields?.[0] ?? inferredKey?.key;
+  return { inferredTarget, inferredDefinition, inferredKey, confirmedKey };
+}
+
+interface RelationContext {
+  definition: CollectionDefinition;
+  loadTarget: Lookup;
+  loadFileTarget: Lookup;
+  targets: ImportedFields['targets'][number][];
+}
+
+async function mapRelation(
+  column: Extract<Column, { target: string }>,
+  name: string,
+  { definition, loadTarget, loadFileTarget, targets }: RelationContext,
+  note: Note,
+): Promise<{ field: DocumentField; fileCollection?: boolean } | undefined> {
+  let field: DocumentField;
+  const type = column.type;
+  const many = toMany(type);
+  const collection = relationTarget(column.target);
+  const target = collection === USER_COLLECTION ? 'users' : collection;
+  if (target === 'users' || target === 'files') {
+    field = {
+      name,
+      type,
+      target,
+      interface: target === 'users' ? 'user' : 'file',
+    };
+  } else {
+    if (!target || !importable(target)) {
+      note('unavailableTarget');
+      return undefined;
+    }
+    const shape = await loadFileTarget(target);
+    const targetFields = new Set(shape?.fields?.map(({ name }) => name));
+    if (FILE_COLUMNS.every((column) => targetFields.has(column))) {
+      return {
+        fileCollection: true,
+        field: {
+          name,
+          type,
+          target: 'files',
+          interface: 'file',
+          ...(definition.name
+            ? {
+                source: {
+                  collection: definition.name,
+                  column: column.name,
+                  target,
+                },
+              }
+            : {}),
+        },
+      };
+    }
+    const targetDef = await loadTarget(target);
+    if (!targetDef) {
+      note('unavailableTarget');
+      return undefined;
+    }
+    const metadata = keyOptions(targetDef);
+    if (metadata.composite || !metadata.keys.length) note('unsupportedKey');
+    const targetKey = metadata.composite
+      ? undefined
+      : column.targetKey && metadata.keys.includes(column.targetKey)
+        ? column.targetKey
+        : metadata.key;
+    if (!targetKey && !metadata.composite && metadata.keys.length)
+      note('chooseKey');
+    note('confirmSnapshot');
+    const columns = await snapshotColumns(targetDef, loadFileTarget);
+    if (!targets.some((entry) => entry.collection === target))
+      targets.push({
+        collection: target,
+        keys: metadata.composite ? [] : metadata.keys,
+        columns,
+      });
+    field = {
+      name,
+      type,
+      target,
+      interface: many ? 'subtable' : 'record',
+      ...(targetKey ? { targetKey } : {}),
+    };
+  }
+
+  return { field };
+}
+
+function applyColumnDefaults(
+  column: Column,
+  field: DocumentField,
+  note: Note,
+): DocumentField {
+  if (
+    !field.readOnly &&
+    column.nullable === false &&
+    column.defaultValue === undefined
+  )
+    field = { ...field, nullable: false };
+  if (column.defaultValue !== undefined) {
+    const value = column.defaultValue;
+    if (
+      !field.target &&
+      !field.readOnly &&
+      valueValidator(compileField(field))(value)
+    )
+      field = { ...field, defaultValue: value };
+    else note('defaultOmitted');
+  }
+
+  return field;
+}
+
+async function withSource(
+  field: DocumentField,
+  column: Column,
+  definition: CollectionDefinition,
+  inferredTarget: string | undefined,
+  loadTarget: Lookup,
+): Promise<DocumentField> {
+  const relation = 'target' in column && typeof column.target === 'string';
+  const inverse =
+    relation && (column.type === 'hasMany' || column.type === 'hasOne');
+  const target = relation ? relationTarget(column.target) : inferredTarget;
+  const foreignKey =
+    inverse && 'foreignKey' in column && typeof column.foreignKey === 'string'
+      ? column.foreignKey
+      : undefined;
+  const sourceForeignKey =
+    foreignKey && target && field.target !== 'files'
+      ? (await loadTarget(target))?.fields?.find(
+          ({ name }) => name === foreignKey,
+        )
+      : undefined;
+  const foreignKeyType = sourceForeignKey && scalarType(sourceForeignKey);
+  const inverseSnapshot =
+    sourceForeignKey && foreignKeyType && FIELD_NAME.test(sourceForeignKey.name)
+      ? {
+          name: sourceForeignKey.name,
+          type: foreignKeyType,
+          nullable: sourceForeignKey.nullable,
+        }
+      : undefined;
+
+  return {
+    ...field,
+    ...(inverseSnapshot && inverseSnapshot.name !== field.targetKey
+      ? { snapshot: [inverseSnapshot] }
+      : {}),
+    ...(definition.name
+      ? {
+          source: {
+            collection: definition.name,
+            column: column.name,
+            ...(target ? { target } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /** Map metadata only. The result carries the exact relation cardinality and the columns a designer may choose. */
 export async function mapImportCollection(
   definition: CollectionDefinition,
@@ -243,6 +476,7 @@ export async function mapImportCollection(
     }
     return promise;
   };
+  const context = { definition, loadTarget, loadFileTarget, targets };
   const relationKeys = new Set(
     (definition.fields ?? []).flatMap((column) =>
       column.type === 'belongsTo' && column.foreignKey
@@ -297,90 +531,27 @@ export async function mapImportCollection(
           : {}),
       });
     let field: DocumentField;
-    let basis: 'schema' | 'name' | 'type' | 'foreignKey' = 'type';
-    const inferredTarget = reference && relationTarget(reference.collection);
-    const inferredDefinition =
-      inferredTarget && importable(inferredTarget)
-        ? await loadTarget(inferredTarget)
-        : undefined;
-    const inferredKey = inferredDefinition && keyOptions(inferredDefinition);
-    const confirmedKey = reference?.fields?.[0] ?? inferredKey?.key;
+    let basis: ImportBasis;
+    const { inferredTarget, inferredDefinition, inferredKey, confirmedKey } =
+      await inferRelation(reference, loadTarget);
     if (
       column.target &&
       (RELATION_TYPES as readonly string[]).includes(column.type)
     ) {
       basis = 'schema';
-      const type = column.type;
-      const many = toMany(type);
-      const collection = relationTarget(column.target);
-      const target = collection === USER_COLLECTION ? 'users' : collection;
-      if (target === 'users' || target === 'files') {
-        field = {
-          name,
-          type,
-          target,
-          interface: target === 'users' ? 'user' : 'file',
-        };
-      } else {
-        if (!target || !importable(target)) {
-          note('unavailableTarget');
-          continue;
-        }
-        const shape = await loadFileTarget(target);
-        const targetFields = new Set(shape?.fields?.map(({ name }) => name));
-        if (FILE_COLUMNS.every((column) => targetFields.has(column))) {
-          fields.push({
-            name,
-            type,
-            target: 'files',
-            interface: 'file',
-            ...(definition.name
-              ? {
-                  source: {
-                    collection: definition.name,
-                    column: column.name,
-                    target,
-                  },
-                }
-              : {}),
-          });
-          names.add(name);
-          sourceFields[name] = { name: column.name, type, basis };
-          if (column.title) messages[fieldTitleKey(name)] = column.title;
-          if (column.description)
-            messages[fieldHelpKey(name)] = column.description;
-          if (name !== column.name) note('renamed');
-          continue;
-        }
-        const targetDef = await loadTarget(target);
-        if (!targetDef) {
-          note('unavailableTarget');
-          continue;
-        }
-        const metadata = keyOptions(targetDef);
-        if (metadata.composite || !metadata.keys.length) note('unsupportedKey');
-        const targetKey = metadata.composite
-          ? undefined
-          : column.targetKey && metadata.keys.includes(column.targetKey)
-            ? column.targetKey
-            : metadata.key;
-        if (!targetKey && !metadata.composite && metadata.keys.length)
-          note('chooseKey');
-        note('confirmSnapshot');
-        const columns = await snapshotColumns(targetDef, loadFileTarget);
-        if (!targets.some((entry) => entry.collection === target))
-          targets.push({
-            collection: target,
-            keys: metadata.composite ? [] : metadata.keys,
-            columns,
-          });
-        field = {
-          name,
-          type,
-          target,
-          interface: many ? 'subtable' : 'record',
-          ...(targetKey ? { targetKey } : {}),
-        };
+
+      const mapped = await mapRelation(column, name, context, note);
+      if (!mapped) continue;
+      field = mapped.field;
+      if (mapped.fileCollection) {
+        fields.push(field);
+        names.add(name);
+        sourceFields[name] = { name: column.name, type: column.type, basis };
+        if (column.title) messages[fieldTitleKey(name)] = column.title;
+        if (column.description)
+          messages[fieldHelpKey(name)] = column.description;
+        if (name !== column.name) note('renamed');
+        continue;
       }
     } else if (
       inferredTarget &&
@@ -406,113 +577,20 @@ export async function mapImportCollection(
         targetKey: confirmedKey,
       };
     } else {
-      const type = scalarType(column);
-      const values = 'values' in column ? column.values : undefined;
-      if (!type || (type === 'enum' && !values?.length)) {
-        if (column.type !== 'native') {
-          note(column.type === 'blob' ? 'useFile' : 'unsupportedType');
-          continue;
-        }
-        note('nativeReadOnly');
-        field = { name, type: 'text', interface: 'textarea', readOnly: true };
-      } else {
-        const words = column.name
-          .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-          .toLowerCase()
-          .split(/[^a-z]+/);
-        const inferred = nameRules[type]?.find(({ aliases }) =>
-          aliases.some((alias) => words.includes(alias)),
-        )?.kind;
-        if (inferred) {
-          basis = 'name';
-          note('nameInferred');
-        }
-        if (type === 'enum') {
-          basis = 'schema';
-          note('optionLabels');
-        }
-        field = {
-          name,
-          type,
-          // UUIDs have a built-in string widget and retain their storage validation.
-          ...(inferred || inferredInterfaces[type]
-            ? { interface: inferred ?? inferredInterfaces[type] }
-            : {}),
-          ...(column.length && (type === 'char' || type === 'string')
-            ? { length: column.length }
-            : {}),
-          ...(type === 'decimal'
-            ? {
-                ...(column.precision !== undefined
-                  ? { precision: column.precision }
-                  : {}),
-                ...(column.scale !== undefined ? { scale: column.scale } : {}),
-              }
-            : {}),
-          ...(type === 'enum' && values ? { values } : {}),
-        };
-      }
+      const mapped = mapScalar(column, name, note);
+      if (!mapped) continue;
+      ({ field, basis } = mapped);
     }
     if (name !== column.name) note('renamed');
-    if (
-      !field.readOnly &&
-      column.nullable === false &&
-      column.defaultValue === undefined
-    )
-      field = { ...field, nullable: false };
-    if (column.defaultValue !== undefined) {
-      const value = column.defaultValue;
-      if (
-        !field.target &&
-        !field.readOnly &&
-        valueValidator(compileField(field))(value)
-      )
-        field = { ...field, defaultValue: value };
-      else note('defaultOmitted');
-    }
+
+    field = applyColumnDefaults(column, field, note);
     const title = column.title || column.db?.comment;
     if (title) messages[fieldTitleKey(name)] = title;
     if (column.description) messages[fieldHelpKey(name)] = column.description;
-    const relation = 'target' in column && typeof column.target === 'string';
-    const inverse =
-      relation && (column.type === 'hasMany' || column.type === 'hasOne');
-    const target = relation ? relationTarget(column.target) : inferredTarget;
-    const foreignKey =
-      inverse && 'foreignKey' in column && typeof column.foreignKey === 'string'
-        ? column.foreignKey
-        : undefined;
-    const sourceForeignKey =
-      foreignKey && target && field.target !== 'files'
-        ? (await loadTarget(target))?.fields?.find(
-            ({ name }) => name === foreignKey,
-          )
-        : undefined;
-    const foreignKeyType = sourceForeignKey && scalarType(sourceForeignKey);
-    const inverseSnapshot =
-      sourceForeignKey &&
-      foreignKeyType &&
-      FIELD_NAME.test(sourceForeignKey.name)
-        ? {
-            name: sourceForeignKey.name,
-            type: foreignKeyType,
-            nullable: sourceForeignKey.nullable,
-          }
-        : undefined;
-    fields.push({
-      ...field,
-      ...(inverseSnapshot && inverseSnapshot.name !== field.targetKey
-        ? { snapshot: [inverseSnapshot] }
-        : {}),
-      ...(definition.name
-        ? {
-            source: {
-              collection: definition.name,
-              column: column.name,
-              ...(target ? { target } : {}),
-            },
-          }
-        : {}),
-    });
+
+    fields.push(
+      await withSource(field, column, definition, inferredTarget, loadTarget),
+    );
     names.add(name);
     sourceFields[name] = {
       name: column.name,

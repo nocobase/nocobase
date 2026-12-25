@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthentication } from '../auth-provider.js';
+import type { AuthenticatedUser } from '../authenticators.js';
 import type { AuthClient } from '../auth-client.js';
 
 export interface DeviceSession {
@@ -119,17 +120,13 @@ interface AccountSecurityState {
   client: AuthClient;
   sessions: ListQuery<DeviceSession>;
   accounts: ListQuery<LinkedAccount>;
-  user:
-    | {
-        readonly email?: string;
-        readonly username?: string | null;
-        readonly name?: string;
-      }
-    | undefined;
+  user: AuthenticatedUser | undefined;
   currentToken: string | undefined;
   /** This device's session was replaced and has not been read since: which device is this one is not settled yet. */
   syncing: boolean;
   credential: LinkedAccount | undefined;
+  /** Reads the session again after a profile change, so the page and the account menu show it. Never rejects. */
+  profileChanged: () => Promise<void>;
   passwordChanged: (token: string | undefined) => void;
 }
 
@@ -161,13 +158,7 @@ export function useAccountSecurity(): AccountSecurityState {
     client,
     personId,
   );
-  const user = session?.user as
-    | {
-        readonly email?: string;
-        readonly username?: string | null;
-        readonly name?: string;
-      }
-    | undefined;
+  const user = session?.user;
   // Changing the password with "Sign out of other devices" replaces this device's session. Until the provider has read
   // the new one, the token the change answered identifies this device; the provider keeps it, so it survives leaving
   // and coming back to this page.
@@ -177,6 +168,8 @@ export function useAccountSecurity(): AccountSecurityState {
     (account) => account.providerId === 'credential',
   );
 
+  // A failed read keeps the session shown before; the change itself is saved, and the next read shows it.
+  const profileChanged = () => refresh().catch(() => undefined);
   const passwordChanged = (token: string | undefined) => {
     // Take the new session in place, so the realtime connection follows it and nothing on the page unmounts; then read
     // the lists, which the new session answers. A failed read leaves the provider reading it again until it succeeds.
@@ -197,6 +190,7 @@ export function useAccountSecurity(): AccountSecurityState {
     currentToken,
     syncing: pendingSessionToken !== undefined,
     credential,
+    profileChanged,
     passwordChanged,
   };
 }

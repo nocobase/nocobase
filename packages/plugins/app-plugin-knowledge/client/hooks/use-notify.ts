@@ -8,7 +8,7 @@ import { ACCESS_NAMESPACE } from '../../shared/access.js';
 
 export interface Notify {
   success(title: string): void;
-  /** A failed request, in words: a 403 as "not allowed", a known reason by its translation (`errors.<REASON>`). */
+  /** A failed request, in words: a 403 as "not allowed", a known reason by its translation (`errors.<REASON>`), any other by the fallback. */
   error(error: unknown, fallback?: string): void;
 }
 
@@ -22,9 +22,7 @@ export function errorText(
   if (!(error instanceof ApiClientError)) return fallback;
   if (error.status === 403) return t('common.forbidden');
   if (error.reason)
-    return t(`errors.${error.reason}`, {
-      defaultValue: error.message || fallback,
-    });
+    return t(`errors.${error.reason}`, { defaultValue: fallback });
   return fallback;
 }
 

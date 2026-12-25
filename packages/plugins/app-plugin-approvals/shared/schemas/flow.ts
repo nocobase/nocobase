@@ -15,6 +15,7 @@ export interface DefinitionFields {
 }
 
 export interface FlowSchemaOptions extends DefinitionFields {
+  readonly nodes?: Properties;
   readonly policies?: Properties;
   readonly people?: readonly string[];
   readonly empty?: readonly string[];
@@ -119,10 +120,31 @@ export function createFlowSchema(fields: FlowSchemaOptions = {}): JsonSchema {
         required: ['type'],
         properties: {
           type: {
-            enum: ['approve', 'handle', 'branch', 'cc'],
+            enum: [
+              'approve',
+              'handle',
+              'branch',
+              'cc',
+              ...Object.keys(fields.nodes ?? {}),
+            ],
           },
         },
         allOf: [
+          ...Object.entries(fields.nodes ?? {}).map(([type, config]) => ({
+            if: { properties: { type: { const: type } } },
+            then: {
+              type: 'object',
+              required: ['key', 'config'],
+              additionalProperties: false,
+              properties: {
+                type: { const: type },
+                key: { $ref: '#/$defs/key' },
+                name: { $ref: '#/$defs/name' },
+                description: { $ref: '#/$defs/description' },
+                config,
+              },
+            },
+          })),
           {
             if: {
               properties: {
@@ -412,7 +434,7 @@ export function createFlowSchema(fields: FlowSchemaOptions = {}): JsonSchema {
                   type: 'string',
                   minLength: 1,
                   description:
-                    'Condition evaluated on arrival using values.<field>, applicant.<field> and steps.<key>.outcome.',
+                    'Condition evaluated on arrival using values.<field>, applicant.<field> and upstream steps.<key>.outcome or steps.<key>.values.<field>.',
                 },
                 else: {
                   const: true,

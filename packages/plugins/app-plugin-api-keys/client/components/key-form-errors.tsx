@@ -1,4 +1,5 @@
 /** Field-level and form-level errors of the key creation forms, and moving focus to the first one. */
+import { RequiredMark } from '@nocobase/app-client';
 import { CircleAlert } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -24,22 +25,16 @@ export function KeyFormField({
   readonly children: ReactElement;
 }): ReactElement {
   const describes = errorFor ?? htmlFor;
-  const mark = required ? (
-    <span aria-hidden='true' className='text-destructive'>
-      *
-    </span>
-  ) : null;
   return (
     <Field data-invalid={error ? true : undefined} className='min-w-0 gap-1.5'>
       {htmlFor ? (
-        <FieldLabel htmlFor={htmlFor} className='gap-0.5'>
+        <FieldLabel htmlFor={htmlFor} required={required}>
           {label}
-          {mark}
         </FieldLabel>
       ) : (
-        <span className='flex w-fit gap-0.5 text-sm leading-snug font-medium'>
+        <span className='flex w-fit items-center gap-1 text-sm leading-snug font-medium'>
           {label}
-          {mark}
+          {required ? <RequiredMark /> : null}
         </span>
       )}
       <div className='min-w-0 text-foreground'>{children}</div>

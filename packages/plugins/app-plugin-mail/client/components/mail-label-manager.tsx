@@ -9,6 +9,7 @@ import {
   type MailLabel,
   type MailLabelColor,
 } from '../mail-client.js';
+import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MAIL_LABEL_COLORS, mailLabelColorSwatch } from '../lib/mail-label.js';
@@ -29,6 +30,7 @@ import { useReportDirty } from '../hooks/use-report-dirty.js';
 import { cn } from '../lib/utils.js';
 import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
+import { FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 const DEFAULT_LABEL_COLOR: MailLabelColor = 'blue';
@@ -131,6 +133,7 @@ export function MailLabelManager({
             compareLabels,
           ),
         );
+        notifyMailNavigationChanged();
         // The saved label stays open, ready for another change.
         setEditingId(label.id);
         setDraft({ name: label.name, color: label.color });
@@ -152,6 +155,7 @@ export function MailLabelManager({
       .deleteLabel(label.id)
       .then(() => {
         setLabels((current) => current.filter((item) => item.id !== label.id));
+        notifyMailNavigationChanged();
         if (editingId === label.id) resetDraft();
         setLabelToDelete(undefined);
       })
@@ -259,10 +263,11 @@ export function MailLabelManager({
             <MailFormError message={error} />
 
             <div className='grid gap-2'>
-              <label className='text-sm font-medium' htmlFor='mail-label-name'>
+              <FieldLabel htmlFor='mail-label-name' required>
                 {t('labels.name', { defaultValue: 'Label name' })}
-              </label>
+              </FieldLabel>
               <Input
+                aria-required='true'
                 disabled={busy}
                 id='mail-label-name'
                 onChange={(event) =>
@@ -296,7 +301,7 @@ export function MailLabelManager({
                       })}
                       aria-pressed={selected}
                       className={cn(
-                        'w-28 justify-start font-normal',
+                        'min-w-28 justify-start font-normal',
                         selected &&
                           'border-primary bg-primary/5 dark:border-primary',
                       )}

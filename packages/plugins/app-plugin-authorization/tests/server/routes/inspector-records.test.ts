@@ -15,17 +15,17 @@ describe('the records a subject reaches, for the permission inspector', () => {
       await database
         .connection()
         .builder.createCollection('quotes', (collection) => {
-          collection.string('id', { length: 64 }).notNull();
+          collection.string('quoteKey', { length: 64 }).notNull();
           collection.string('title', { length: 120 }).nullable();
-          collection.primary('id', { name: 'pk_quotes' });
+          collection.primary('quoteKey', { name: 'pk_quotes' });
         });
       await database
         .connection()
         .query.insertInto('quotes')
         .values([
-          { id: 'q1', title: 'One' },
-          { id: 'q2', title: 'Two' },
-          { id: 'q3', title: 'Three' },
+          { quoteKey: 'q1', title: 'One' },
+          { quoteKey: 'q2', title: 'Two' },
+          { quoteKey: 'q3', title: 'Three' },
         ])
         .execute();
       const restriction: AccessConstraint = {
@@ -69,7 +69,7 @@ describe('the records a subject reaches, for the permission inspector', () => {
                   {
                     action: 'read',
                     scopeKey: 'quote',
-                    policy: { type: 'database', fields: ['id', 'title'] },
+                    policy: { type: 'database', fields: ['quoteKey', 'title'] },
                   },
                 ],
               },

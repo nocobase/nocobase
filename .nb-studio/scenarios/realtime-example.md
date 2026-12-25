@@ -23,6 +23,11 @@ function: Realtime examples
     "key": "realtime-example.export",
     "title": "A user exports the tasks they can see",
     "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user."
+  },
+  {
+    "key": "realtime-example.task-discard",
+    "title": "A user leaves a new task they have started to fill in",
+    "expected": "Escape, Cancel, the close button and the browser's Back ask Discard changes?; Keep editing leaves the input as typed and Discard changes closes the dialog. An untouched form closes without asking, and creating the task closes it without asking."
   }
 ]
 ```

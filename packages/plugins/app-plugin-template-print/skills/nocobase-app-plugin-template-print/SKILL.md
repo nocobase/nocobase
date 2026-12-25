@@ -15,12 +15,12 @@ Implement or debug an App-owned NocoBase 3 template-printing workflow that produ
 
 # Scope
 
-This package provides implementation guidance only. It exports no rendering service, route, database collection, or Client/Server plugin. The App or business plugin owns the feature you implement. There is no pre-existing template-print API to call after installing this package.
+Use `inspect` and `render` from `@nocobase/app-plugin-template-print/server` for DOCX. Rendering depends on carbone under the [Carbone Community License](https://github.com/carboneio/carbone/blob/master/LICENSE.md). Never offer a general rendering endpoint. The business plugin owns its trusted templates, data authorization and delivery.
 
 # Non-Goals
 
 - Do not implement ordinary browser page printing or silent physical-printer access.
-- Do not assume this package installs a renderer, creates a route or collection, or supplies Client/Server runtime registration.
+- Keep PDF conversion and other Office formats outside the DOCX service.
 - Use only the installed App's v3 contracts and the selected renderer's documented public APIs.
 - Do not add an undocumented renderer adapter or claim format support that has not been verified.
 
@@ -54,7 +54,7 @@ Read [implementation.md](references/implementation.md) before adding an endpoint
 
 # Workflow
 
-1. Read [rendering.md](references/rendering.md) for dependency choices, the Renderer interface, the minimal public-API adapter, the data contract, and the format-specific processing pipeline. Choose documented public APIs first; stop and record unsupported branches when the selected renderer cannot provide a required capability.
+1. Read [rendering.md](references/rendering.md) for dependency choices, the server imports, inspection diagnostics, formatting options and data contract. Choose documented public APIs first; stop and record unsupported branches when the selected renderer cannot provide a required capability.
 2. When the template includes images, attachments, QR codes, XLSX cell images, or a PDF spacing defect, read [office-processing.md](references/office-processing.md). Plain text rendering does not provide custom image handling automatically.
 3. Implement in the target App or owning business plugin using explicit v3 composition. Keep authentication and authorization at the server boundary, data loading separate from rendering, and heavy render/conversion work on the server. Register only actual runtime contributions you add.
 4. Follow [verification.md](references/verification.md) for the implemented branches. Verify document contents and layout with a real template, permissions with different principals, and deployed dependencies for the selected output.
@@ -65,7 +65,7 @@ Read [implementation.md](references/implementation.md) before adding an endpoint
 | Reference                                               | Load when                                                                    | Purpose                                                                               |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | [implementation.md](references/implementation.md)       | adding an endpoint, query, template store, or download flow                  | v3 ownership, authorization, data contract, uploads, and deployment boundaries        |
-| [rendering.md](references/rendering.md)                 | selecting dependencies, Carbone APIs, tags, or renderer adapters             | renderer contract, data examples, and format-specific processing boundaries           |
+| [rendering.md](references/rendering.md)                 | calling the DOCX service, inspecting tags or defining formatters             | renderer contract, data examples, and format-specific processing boundaries           |
 | [office-processing.md](references/office-processing.md) | implementing images, attachments, QR codes, XLSX cell images, or PDF spacing | authorized image resolution, Office package processing, and conversion cleanup        |
 | [verification.md](references/verification.md)           | verifying an implemented branch                                              | fixture matrix, permission cases, deployment checks, and structural/visual inspection |
 

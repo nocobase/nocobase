@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authz-restriction-rules",
   "displayName": "Authz Restriction Rules App Plugin",
   "description": "Restriction Rules authorization rules and administration UI.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Restriction rules",
-      "zh-CN": "限制规则"
+      "zh-CN": "限制规则",
+      "zh-TW": "限制規則",
+      "ja-JP": "制限ルール",
+      "ko-KR": "제한 규칙",
+      "ru-RU": "Правила ограничения",
+      "de-DE": "Einschränkungsregeln",
+      "es-ES": "Reglas de restricción",
+      "fr-FR": "Règles de restriction",
+      "pt-BR": "Regras de restrição",
+      "id-ID": "Aturan pembatasan",
+      "vi-VN": "Quy tắc hạn chế"
     },
     "description": {
       "en-US": "Limit what records people can see by conditions",
-      "zh-CN": "按条件限制可见范围"
+      "zh-CN": "按条件限制可见范围",
+      "zh-TW": "依條件限制可見的記錄",
+      "ja-JP": "条件に応じて閲覧できるレコードを制限",
+      "ko-KR": "조건에 따라 볼 수 있는 레코드 제한",
+      "ru-RU": "Ограничение видимых записей по условиям",
+      "de-DE": "Sichtbare Datensätze anhand von Bedingungen einschränken",
+      "es-ES": "Limita con condiciones los registros que se pueden ver",
+      "fr-FR": "Limiter les enregistrements visibles selon des conditions",
+      "pt-BR": "Limite por condições os registros que as pessoas podem ver",
+      "id-ID": "Batasi data yang dapat dilihat berdasarkan kondisi",
+      "vi-VN": "Giới hạn bản ghi được xem theo điều kiện"
     },
     "ejectable": {
       "client": {
@@ -107,7 +127,8 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
-    "lucide-react": "catalog:"
+    "lucide-react": "catalog:",
+    "@nocobase/authorization": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -125,7 +146,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@nocobase/authorization": "workspace:^",
     "zod": "catalog:",
     "hono": "catalog:"
   }

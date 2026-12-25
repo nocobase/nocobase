@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
+  dynamicEntryOf,
   isSecret,
   isVisibleConfigLeaf,
   resolveConfigStoreType,
@@ -38,6 +39,7 @@ import {
 } from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
+import { isMapping, valueAt } from './config-value.ts';
 import { inspectConfigStore } from './config-store.ts';
 import {
   ConfigInitError,
@@ -350,23 +352,7 @@ function snapshot(
   };
 }
 
-export function isMapping(value: unknown): value is ConfigMap {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    (Object.getPrototypeOf(value) === Object.prototype ||
-      Object.getPrototypeOf(value) === null)
-  );
-}
-
-export function valueAt(root: ConfigMap, key: string): ConfigValue {
-  let value: ConfigValue = root;
-  for (const part of key.split('.')) {
-    if (!isMapping(value) || !Object.hasOwn(value, part)) return undefined;
-    value = value[part];
-  }
-  return value;
-}
+export { isMapping, valueAt };
 
 const SENSITIVE =
   /(secret|password|passwd|pass|token|apikey|api_key|credential)$/iu;
@@ -393,8 +379,15 @@ export function sensitivePath(
     isVisibleConfigLeaf(rules, relative, sectionValue)
   )
     return false;
+  // Whoever adds a named entry chooses its name, such as `corp-token`; the fields below it decide what is a secret.
+  const entry = rules && dynamicEntryOf(rules, relative);
+  const entryName =
+    entry?.valid && (entry.field || isMapping(value))
+      ? entry.path.split('.').length
+      : undefined;
   return [section, ...parts].some(
-    (part) => SENSITIVE.test(part) || isSecretPath(part),
+    (part, index) =>
+      index !== entryName && (SENSITIVE.test(part) || isSecretPath(part)),
   );
 }
 

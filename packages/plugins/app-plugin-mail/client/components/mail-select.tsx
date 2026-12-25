@@ -40,6 +40,7 @@ export interface MailSelectProps {
   readonly className?: string;
   readonly 'aria-label'?: string;
   readonly 'aria-labelledby'?: string;
+  readonly 'aria-describedby'?: string;
   readonly title?: string;
   /** Told when the list opens and closes, such as to keep an editor's selection while it is open. */
   readonly onOpenChange?: (open: boolean) => void;
@@ -168,7 +169,16 @@ function MailSearchableSelect({
     >
       <ComboboxInput
         {...labelling}
-        className={cn('w-full', className)}
+        className={cn(
+          // Closed, it is a list to open; opened, a field to type in. The text and the space around the buttons follow.
+          'w-full [&_[data-slot=input-group-addon]]:[cursor:inherit] [&_input]:[cursor:inherit]',
+          disabled
+            ? 'cursor-default'
+            : search === undefined
+              ? 'cursor-pointer'
+              : 'cursor-text',
+          className,
+        )}
         placeholder={
           chosenText ||
           (typeof placeholder === 'string' ? placeholder : undefined)
@@ -176,8 +186,8 @@ function MailSearchableSelect({
         showClear={Boolean(reset && value !== reset.value)}
         title={title}
       />
-      {/* As wide as the field, and wider for long options such as addresses, which neither wrap nor lose their end. */}
-      <ComboboxContent className='w-max min-w-(--anchor-width) max-w-[min(var(--available-width),24rem)]'>
+      {/* At least as wide as the whole field: the standard minimum adds the buttons beside the input it is anchored to. Wider for long options such as addresses, which neither wrap nor lose their end. */}
+      <ComboboxContent className='w-max max-w-[min(var(--available-width),24rem)]'>
         <ComboboxEmpty className='px-3 py-2 text-left text-sm text-muted-foreground'>
           {emptyText}
         </ComboboxEmpty>

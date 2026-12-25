@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { useLocation } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { format, parseISO } from 'date-fns';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MailAccountsSettingsView,
@@ -84,6 +85,7 @@ const mail = vi.hoisted(() => ({
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
 
 import MailAccountsPage from '../../client/pages/mail-accounts-page.js';
+import MailAccountsLegacyPage from '../../client/pages/mail-accounts-legacy-page.js';
 
 describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   beforeEach(() => {
@@ -545,7 +547,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
   it('asks before another tab drops unsaved template changes', async () => {
     await renderPage(<SettingsPage />, '/?tab=templates');
-    fireEvent.change(await screen.findByLabelText('Template name'), {
+    fireEvent.change(await screen.findByLabelText('Template name*'), {
       target: { value: 'Draft' },
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
@@ -562,7 +564,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByLabelText('Template name')).toHaveValue('Draft');
+    expect(screen.getByLabelText('Template name*')).toHaveValue('Draft');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
     fireEvent.click(
@@ -709,6 +711,51 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+  });
+
+  it('names preset Providers and says which password each expects', async () => {
+    const user = userEvent.setup();
+    const capabilities = {
+      receive: true,
+      send: true,
+      incrementalSync: true,
+      pushNotifications: false,
+      folders: true,
+      labels: false,
+      drafts: false,
+      moveMessage: false,
+      aliases: false,
+    };
+    mail.listProviders.mockResolvedValue(
+      ['qq-mail', 'icloud-mail', 'company'].map((name) => ({
+        type: 'imap-smtp',
+        name,
+        label: 'IMAP / SMTP',
+        connection: 'credentials',
+        capabilities,
+      })),
+    );
+    await renderPage(<MailAccountsPage embedded />);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Connect a mailbox',
+    });
+    for (const [option, hint] of [
+      ['IMAP / SMTP · QQ Mail', /^Enter an authorization code/],
+      ['IMAP / SMTP · iCloud Mail', /^Enter an app password/],
+      ['IMAP / SMTP · company', /^If the mailbox uses two-step/],
+    ] as const) {
+      await user.click(
+        within(drawer).getByRole('combobox', { name: 'Account type' }),
+      );
+      await user.click(await screen.findByRole('option', { name: option }));
+      await waitFor(() =>
+        expect(
+          within(drawer).getByLabelText('Password'),
+        ).toHaveAccessibleDescription(hint),
+      );
+    }
   });
 
   it('gives a registered connection form the chosen first day as YYYY-MM-DD', async () => {
@@ -864,7 +911,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(templateDialog).toBeVisible();
     expect(templateDialog).toHaveAttribute('data-side', 'right');
     expect(
-      within(templateDialog).getByLabelText('Template name'),
+      within(templateDialog).getByLabelText('Template name*'),
     ).toBeVisible();
   });
 
@@ -890,7 +937,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       within(labelDialog).getByRole('region', { name: 'Labels' }),
     ).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
-    fireEvent.change(within(labelDialog).getByLabelText('Label name'), {
+    fireEvent.change(within(labelDialog).getByLabelText('Label name*'), {
       target: { value: 'Customers' },
     });
     fireEvent.click(
@@ -927,7 +974,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       within(labelDialog).getByRole('button', { name: 'Edit Support' }),
     ).toHaveAttribute('aria-current', 'true');
-    fireEvent.change(within(labelDialog).getByLabelText('Label name'), {
+    fireEvent.change(within(labelDialog).getByLabelText('Label name*'), {
       target: { value: 'Support updated' },
     });
     fireEvent.click(
@@ -1816,16 +1863,27 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         <>
           <MailAccountsSettingsView t={t} state={state} />
           <output data-testid='search'>{location.search}</output>
+          <output data-testid='hash'>{location.hash}</output>
         </>
       );
     }
+    // An older link to the former address, with its own names for the result, reaches Mail settings.
     await renderPage(
-      <AccountsSettingsWithAddress />,
-      '/?source=link&mailAuthorization=success&mailAccountId=account-b',
+      <Routes>
+        <Route element={<MailAccountsLegacyPage />} path='/me/mail' />
+        <Route
+          element={<AccountsSettingsWithAddress />}
+          path='/mailboxes/accounts'
+        />
+      </Routes>,
+      '/me/mail?source=link&status=success&accountId=account-b#activity',
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
+    expect(
+      screen.getByText(/^Account connected\. Choose the folders to sync/),
+    ).toBeVisible();
     expect(within(dialog).getByText('b@example.com')).toBeVisible();
     await waitFor(() =>
       expect(mail.listFolderChoices).toHaveBeenCalledWith('account-b'),
@@ -1835,6 +1893,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/),
     );
+    expect(screen.getByTestId('hash')).toHaveTextContent('#activity');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -1963,7 +2022,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   });
 });
 
-/** The personal My mailboxes page as an application composes it. */
+/** The Mail settings page as an application composes it. */
 function SettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-mail');
   const state = useMailAccountsSettings();

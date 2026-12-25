@@ -1,3 +1,10 @@
+import {
+  compiledHooks,
+  versionMap,
+  restoreHooks,
+  legacyHooks,
+  isHookFile,
+} from '../code/hooks.js';
 import type { UsesScope } from '../../shared/user-scope.js';
 import { scopeLookup } from '../engine/assignees.js';
 import { randomUUID } from 'node:crypto';
@@ -82,6 +89,7 @@ interface StoredVersionRow extends Omit<VersionRow, 'files'> {
 }
 
 export interface VersionRow {
+  readonly compiledHooks?: string | null;
   readonly publishTest?: ApprovalTestSummary | null;
   readonly origin?: Readonly<Record<string, unknown>> | null;
   readonly uiBroken?: unknown;
@@ -108,6 +116,7 @@ export interface VersionRow {
 
 /** What a new version is made of. */
 export interface NewVersion {
+  readonly compiledHooks?: string | null;
   readonly fileMeta?: FileMeta;
   readonly key: string;
   readonly files: Record<string, string>;
@@ -166,6 +175,7 @@ export interface DefinitionsServiceOptions {
   readonly compiler: FlowCompiler;
   /** Isolated simulations use schema extensions without the application's version stores. */
   readonly usesScope?: UsesScope;
+  readonly nodeTypes?: import('../node-types.js').ApprovalNodeTypes | undefined;
   readonly lock: LockRunner;
   /** The check context for the given collections (`loadCheckContext`). */
   readonly checkContext: () => Promise<ApprovalCheckContext>;
@@ -262,8 +272,16 @@ function inheritEnv(
   return referencedEnv(
     flow,
     {
-      start: current.start ?? file.start ?? {},
-      nodes: { ...file.nodes, ...current.nodes },
+      start: { ...file.start, ...current.start },
+      nodes: {
+        ...file.nodes,
+        ...Object.fromEntries(
+          Object.entries(current.nodes ?? {}).map(([key, lists]) => [
+            key,
+            { ...file.nodes?.[key], ...lists },
+          ]),
+        ),
+      },
       scopes: { ...file.scopes, ...current.scopes },
     },
     usesScope,
@@ -415,6 +433,7 @@ export class ApprovalDefinitionsService {
       problems.push(
         ...((await this.options.uiProblems?.(pkg.key, files)) ?? []),
       );
+      const artifact = compiledHooks(pkg.files);
       const hash = definitionHash(files);
       const flow = JSON.parse(files['flow.json']) as Flow;
       const stored = await this.readEnv(pkg, flow);
@@ -443,6 +462,18 @@ export class ApprovalDefinitionsService {
         const current = flowRow?.currentVersionId
           ? await this.version(flowRow.currentVersionId, tx)
           : undefined;
+        if (
+          artifact &&
+          (!repeatedStartup || current?.compiledHooks !== artifact)
+        ) {
+          // Also refresh unchanged deliveries after upgrading or changing the registered signatures.
+          await tx
+            .repository<StoredVersionRow>(COLLECTIONS.versions)
+            .updateMany({
+              filter: { key: pkg.key, hash },
+              values: { compiledHooks: artifact },
+            });
+        }
         const currentEnv = current ? versionEnv(current, this.usesScope) : {};
         const env = inheritEnv(flow, currentEnv, stored.env, this.usesScope);
         if (env.scopes && this.options.resolveScope) {
@@ -553,6 +584,7 @@ export class ApprovalDefinitionsService {
         const version = await this.insertVersion(tx, {
           key: pkg.key,
           files,
+          compiledHooks: artifact,
           hash,
           env,
           source: options.source ?? 'import',
@@ -598,7 +630,7 @@ export class ApprovalDefinitionsService {
           { key, versionId: String(versionId) },
         );
       const problems = await checkApprovalPackageFully(
-        { key, files: new Map(Object.entries(version.files)) },
+        { key, files: versionMap(version.files, version.compiledHooks) },
         await this.options.checkContext(),
       );
       problems.push(
@@ -673,7 +705,7 @@ export class ApprovalDefinitionsService {
     if (version.legacyConflicts)
       throw new ApprovalFlowsError(
         'DRAFT_HAS_CONFLICTS',
-        'Review the migrated conflicts before activation.',
+        'Review the migrated conflicts before using this version.',
       );
     const flows = tx.repository<FlowRow>(COLLECTIONS.flows);
     await lockFlow(tx, key);
@@ -723,7 +755,7 @@ export class ApprovalDefinitionsService {
     if (activated.updatedCount !== 1)
       throw new ApprovalFlowsError(
         'DRAFT_CHANGED',
-        'Version changed before activation.',
+        'The version changed before it could be used.',
         { key },
       );
   }
@@ -801,7 +833,10 @@ export class ApprovalDefinitionsService {
     });
     await versions.updateMany({
       filter: { id: record.id },
-      values: { files: JSON.stringify(input.files) },
+      values: {
+        files: JSON.stringify(input.files),
+        compiledHooks: input.compiledHooks ?? null,
+      },
     });
     const bindingId = this.options.extensions?.versionMeta
       ? randomUUID()
@@ -817,6 +852,7 @@ export class ApprovalDefinitionsService {
       ...values,
       id: record.id,
       files: input.files,
+      compiledHooks: input.compiledHooks ?? null,
       ...(bindingId ? { bindingId } : {}),
       ...(input.viaAgent !== undefined ? { viaAgent: input.viaAgent } : {}),
       ...(input.fileMeta !== undefined ? { fileMeta: input.fileMeta } : {}),
@@ -897,7 +933,7 @@ export class ApprovalDefinitionsService {
         `There is no approval version ${String(versionId)}.`,
         { versionId: String(versionId) },
       );
-    return this.compileVersion(version);
+    return this.compileVersion(version, connection);
   }
 
   /** Read the frozen versions needed by one page or reference lookup in a single batch. */
@@ -915,10 +951,13 @@ export class ApprovalDefinitionsService {
     for (const row of rows)
       result.set(
         String(row.id),
-        this.compileVersion({
-          ...row,
-          files: JSON.parse(row.files) as Record<string, string>,
-        }),
+        await this.compileVersion(
+          {
+            ...row,
+            files: JSON.parse(row.files) as Record<string, string>,
+          },
+          connection,
+        ),
       );
     return result;
   }
@@ -962,11 +1001,28 @@ export class ApprovalDefinitionsService {
     return hidden;
   }
 
-  private compileVersion(version: VersionRow): FlowModel {
-    return {
-      ...this.options.compiler.compile(version, this.usesScope),
-      frozen: Boolean(version.firstUsedAt),
-    };
+  private async compileVersion(
+    version: VersionRow,
+    connection = this.connection(),
+  ): Promise<FlowModel> {
+    const model = this.options.compiler.compile(
+      version,
+      this.usesScope,
+      this.options.extensions?.nodeTypes ?? this.options.nodeTypes,
+    );
+    if (
+      [...model.files.keys()].some(isHookFile) &&
+      !restoreHooks(model.files, version.compiledHooks)
+    ) {
+      const artifact = await legacyHooks(model.files);
+      await connection
+        .repository<StoredVersionRow>(COLLECTIONS.versions)
+        .updateMany({
+          filter: { id: version.id, revision: version.revision },
+          values: { compiledHooks: artifact },
+        });
+    }
+    return { ...model, frozen: Boolean(version.firstUsedAt) };
   }
 
   /**

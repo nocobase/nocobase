@@ -1889,13 +1889,17 @@ describe('@nocobase/app-plugin-users API routes', () => {
       (action) => action.command.operationId,
     );
     expect(eligible).toEqual(expect.arrayContaining(directory));
-    expect(eligible.filter((id) => management.includes(id))).toEqual([]);
+    expect(eligible).toEqual(expect.arrayContaining(management));
     for (const command of manifest.commands.filter((c) =>
       management.includes(c.operationId),
     )) {
       const operation =
         document.paths?.[command.path]?.[command.method.toLowerCase()];
-      expect(operation?.security).toEqual([{ cookieAuth: [] }]);
+      expect(operation?.security).toEqual([
+        { cookieAuth: [] },
+        { apiKeyAuth: [] },
+        { runToken: [] },
+      ]);
     }
     // Every user command sits under `user`, so the CLI and the MCP Server list them in one group.
     expect(

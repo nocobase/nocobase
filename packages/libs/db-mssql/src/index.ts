@@ -1,5 +1,9 @@
 import { createRequire } from 'node:module';
 import { RepositoryError } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
@@ -79,14 +83,10 @@ export const mssqlDriver: DatabaseDriverDefinition<
           onDelete(action: string): unknown;
           onUpdate(action: string): unknown;
         };
-        if (constraint.onDelete)
-          builder.onDelete(
-            constraint.onDelete === 'restrict'
-              ? 'NO ACTION'
-              : constraint.onDelete.toUpperCase(),
-          );
-        if (constraint.onUpdate)
-          builder.onUpdate(constraint.onUpdate.toUpperCase());
+        const action = (value: string) =>
+          value === 'restrict' ? 'NO ACTION' : value.toUpperCase();
+        if (constraint.onDelete) builder.onDelete(action(constraint.onDelete));
+        if (constraint.onUpdate) builder.onUpdate(action(constraint.onUpdate));
       },
       buildPredicate: ({ client, predicate }) => {
         const query = client.queryBuilder();
@@ -439,29 +439,6 @@ export default mssql;
 
 function quoteMssql(identifier: string): string {
   return `[${identifier.replaceAll(']', ']]')}]`;
-}
-
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 function mssqlPredicate(

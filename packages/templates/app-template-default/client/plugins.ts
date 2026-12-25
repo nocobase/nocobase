@@ -16,6 +16,7 @@ import { pagePermissionTitles } from './pages/settings/page-permission-titles.js
 import { permissionPageCatalog } from './pages/settings/permission-catalog.js';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/client';
 import users from '@nocobase/app-plugin-users/client';
+import department from '@nocobase/app-plugin-department/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
@@ -25,7 +26,6 @@ import webPush, {
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import config from '@nocobase/app-plugin-config/client';
-import mail from '@nocobase/app-plugin-mail/client';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -35,10 +35,9 @@ const auditLabels = defineClientPlugin({
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
 const clientPlugins: AppClientPlugins = defineClientPlugins([
-  // What client/pages/auth/login.tsx renders besides the password form, which System settings › Authentication
-  // reports: single sign-on and social buttons by provider id, and the entries of sign-in methods other plugins add,
-  // such as the LDAP tab, by method id. Name each one here when you add it to the sign-in page.
-  authentication({ signInButtons: [], signInMethods: [] }),
+  // client/pages/auth/login.tsx shows every authenticator in use, so nothing is declared here. Once the page renders
+  // fixed entries instead, name them with `signInButtons` and `signInMethods` for System settings › Authentication.
+  authentication(),
   // The Roles and permissions pages list this application's pages and business objects.
   authorization({
     pageCatalog: permissionPageCatalog,
@@ -49,6 +48,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   restrictionRules(),
   databaseExplorer(),
   users(),
+  department(),
   apiKeys(),
   i18n(),
   auditLabels(),
@@ -58,11 +58,9 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // Browser push devices under Personal settings › Notifications; push stays off until VAPID keys are set.
   webPush(),
   file(),
-  // System settings › Interface and appearance.
+  // System settings › Appearance.
   config(),
   scheduler(),
-  // Mail and Team mailboxes stay optional until included in `client/config/app-menu.ts`.
-  mail(),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),

@@ -95,13 +95,13 @@ function: Mail settings and operations
   {
     "key": "mail.settings-access",
     "title": "Mail settings show providers and logs to readers, retries to managers and changes to those who may configure",
-    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a signed-in manager can retry or cancel jobs, and only a signed-in person with the Mailbox configuration permission can change Providers and runtime settings. Page access alone reveals no account data.",
+    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a manager can retry or cancel jobs, and only someone with the Mailbox configuration permission can change Providers and runtime settings; an API key does either only when it was given that action. Page access alone reveals no account data.",
     "permission": true
   },
   {
     "key": "mail-settings.legacy-key",
     "title": "An administrator imports mail permissions from a legacy API key",
-    "expected": "The imported key retains the selected Team mailboxes actions and read access to Mail settings. The administrator sees that managing mail jobs requires a signed-in person if the import includes that permission.",
+    "expected": "The imported key retains the selected Team mailboxes actions and read access to Mail settings. If the import includes managing mail jobs, the key keeps that permission, labeled Sensitive.",
     "permission": true
   },
   {
@@ -148,7 +148,12 @@ function: Mail settings and operations
   {
     "key": "mail-settings.empty-providers",
     "title": "An administrator adds the first mail Provider",
-    "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Personal settings › My mailboxes without a restart. A name in use and missing fields are refused below their field."
+    "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Mailboxes › Mail settings without a restart. A name in use and missing fields are refused below their field."
+  },
+  {
+    "key": "mail-settings.provider-preset",
+    "title": "An administrator adds a common mail service from a preset",
+    "expected": "For IMAP / SMTP, Add Provider offers Gmail (IMAP), Yahoo Mail, iCloud Mail, Zoho Mail, Fastmail, Tencent Exmail, Alibaba Mail, QQ Mail and Custom. A preset fills in the servers, ports and encryption, which stay editable, and the note below it gives only that service's requirements. With Custom chosen, the note asks for the mail service's own servers and says that Outlook.com and Hotmail take the Microsoft 365 (OAuth) type. The saved Provider has the preset's key, such as qq-mail, or a numbered one when it is taken. Unless it was renamed or its key is numbered, its name follows the display language."
   },
   {
     "key": "mail-settings.filter-accounts",

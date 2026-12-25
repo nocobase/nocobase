@@ -540,6 +540,39 @@ it.each([
   },
 );
 
+it.each([
+  [undefined, false],
+  [false, false],
+  ['false', false],
+  [true, true],
+  ['true', true],
+] as const)(
+  'maps only explicit MySQL public key retrieval opt-ins (%s)',
+  async (value, expected) => {
+    const { app } = await application();
+    app.config.mergeDefaults({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'mysql',
+            database: 'example',
+            username: 'exporter',
+            driverOptions: {
+              allowPublicKeyRetrieval: value,
+              multipleStatements: true,
+            },
+          },
+        },
+      },
+    });
+    const { connections } = await resolveAppBackupTarget(app);
+    expect(connections[0]).toMatchObject({ allowPublicKeyRetrieval: expected });
+    expect(connections[0]).not.toHaveProperty('driverOptions');
+    expect(connections[0]).not.toHaveProperty('multipleStatements');
+  },
+);
+
 it('keeps explicit backup TLS and executable overrides for a database', async () => {
   const { app, paths } = await application();
   app.config.mergeDefaults({

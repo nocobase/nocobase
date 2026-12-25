@@ -55,8 +55,8 @@ async function records(home: string, input = request()) {
   return data;
 }
 
-describe('执行机诊断与清理', () => {
-  it('GC 删除已结束运行的空崩溃文件，保留非空和存活运行的空文件', async () => {
+describe('Runner diagnostics and cleanup', () => {
+  it('removes empty crash files for finished runs but keeps nonempty files and empty files for active runs', async () => {
     const paths = runnerPaths(path.join(root, 'empty-stderr'));
     const ended = runRawLogPath(paths, 'ended');
     const active = runRawLogPath(paths, 'active');
@@ -79,7 +79,7 @@ describe('执行机诊断与清理', () => {
     expect((await stat(active)).size).toBe(0);
     expect(await readFile(useful, 'utf8')).toBe('native failure');
   });
-  it('存活运行的过期空崩溃文件仍按时间清理，不受新鲜空文件保护影响', async () => {
+  it('expires old empty crash files even for active runs', async () => {
     const paths = runnerPaths(path.join(root, 'expired-stderr'));
     const expired = runRawLogPath(paths, 'active');
     await mkdir(path.dirname(expired), { recursive: true });
@@ -98,7 +98,7 @@ describe('执行机诊断与清理', () => {
     expect(await stat(expired).catch(() => null)).toBeNull();
     expect(await stat(path.dirname(expired)).catch(() => null)).toBeNull();
   });
-  it('运行日志默认在 50 MiB 停止并标注截断，新鲜文件不受总大小预算清理', async () => {
+  it('marks logs truncated at 50 MiB by default and protects fresh files from size-based cleanup', async () => {
     const paths = runnerPaths(path.join(root, 'fifty-mib'));
     const file = runLogPath(paths, 'capped');
     await mkdir(path.dirname(file), { recursive: true });
@@ -137,7 +137,7 @@ describe('执行机诊断与清理', () => {
     });
     expect((await stat(large)).size).toBe(501 * 1024 ** 2);
   });
-  it('删除空日期目录但保留正在运行的日志、非日期目录及符号链接', async () => {
+  it('removes empty date directories but keeps active logs, other directories and symlinks', async () => {
     const paths = runnerPaths(path.join(root, 'empty-dates'));
     const runs = path.join(paths.logsDir, 'runs');
     for (const date of ['2019-01-01', '2020-01-01', '2021-01-01', 'other'])
@@ -171,7 +171,7 @@ describe('执行机诊断与清理', () => {
     expect(await stat(active)).toBeDefined();
     expect(await stat(path.join(outside, 'keep.log'))).toBeDefined();
   });
-  it('同一日志对象跨 UTC 午夜继续滚动，读取时覆盖全部日期和分段', async () => {
+  it('rolls over at UTC midnight and reads all dates and segments through the same logger', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date('2026-11-01T23:59:59Z'));
@@ -194,7 +194,7 @@ describe('执行机诊断与清理', () => {
       vi.useRealTimers();
     }
   });
-  it('只收集相交 UTC 日期文件，排除日期外的指定运行和符号链接', async () => {
+  it('collects only overlapping UTC dates and excludes out-of-range runs and symlinks', async () => {
     const home = path.join(root, 'dates');
     const paths = runnerPaths(home, home);
     await mkdir(paths.logsDir, { recursive: true });
@@ -227,7 +227,7 @@ describe('执行机诊断与清理', () => {
       ),
     ).toBe(false);
   });
-  it('按日期倒序，同日主日志先于运行日志使用容量预算', async () => {
+  it('budgets newer dates first and main logs before run logs on the same day', async () => {
     const home = path.join(root, 'main-before-runs');
     const paths = runnerPaths(home, home);
     await mkdir(paths.logsDir, { recursive: true });
@@ -250,7 +250,7 @@ describe('执行机诊断与清理', () => {
     ]);
     expect(Buffer.byteLength(output)).toBeLessThanOrEqual(request().maxBytes);
   });
-  it('工具探测输出再长也不突破环境记录协议上限', async () => {
+  it('bounds tool probe output to the environment record limit', async () => {
     let first = '';
     for await (const line of diagnosticsRecords(
       runnerPaths(path.join(root, 'environment')),
@@ -268,7 +268,7 @@ describe('执行机诊断与清理', () => {
     expect(environment.tools[0].tool).toHaveLength(50);
     expect(environment.tools[0].version).toHaveLength(100);
   });
-  it('超长单行和大源文件有界截断，秘密和后缀不会混入后续记录', async () => {
+  it('truncates long lines and large files without leaking secrets or trailing text into later records', async () => {
     const home = path.join(root, 'large');
     const paths = runnerPaths(home, home);
     await mkdir(paths.logsDir, { recursive: true });
@@ -285,7 +285,7 @@ describe('执行机诊断与清理', () => {
     expect(output).not.toContain('secret-tail');
     expect(JSON.parse(output.trim().split('\n').at(-1)!).truncated).toBe(true);
   });
-  it('最低级别不会丢失失败请求的关联 ID', async () => {
+  it('keeps correlation IDs for failed requests at the minimum log level', async () => {
     const home = path.join(root, 'request-id');
     const paths = runnerPaths(home, home);
     await mkdir(paths.logsDir, { recursive: true });
@@ -307,7 +307,7 @@ describe('执行机诊断与清理', () => {
     expect(output).toContain('request-fixture');
     expect(output).not.toContain('ordinary-info');
   });
-  it('日期与运行编号取交集，未传与空列表不同，不再限制为 64 份', async () => {
+  it('intersects dates with run IDs, distinguishes omitted and empty lists and accepts more than 64 runs', async () => {
     const home = path.join(root, 'intersection');
     const paths = runnerPaths(home, home);
     for (let index = 0; index < 70; index++) {
@@ -330,7 +330,7 @@ describe('执行机诊断与清理', () => {
       JSON.parse((await records(home, input)).trim().split('\n').at(-1)!).files,
     ).toHaveLength(70);
   });
-  it('选中大文件与原始崩溃输出在大小上限内保留故障末尾，并明确说明截断', async () => {
+  it('preserves failure tails within size limits and marks truncated files and raw crash output', async () => {
     const home = path.join(root, 'tail');
     const paths = runnerPaths(home, home);
     const file = runLogPath(paths, 'selected', '2026-11-01');
@@ -366,7 +366,7 @@ describe('执行机诊断与清理', () => {
     expect(short.stdout.trim().split('\n')).toHaveLength(2);
     expect(short.stdout).toContain('stack-final-frame');
   });
-  it('GC 只按修改时间清理，不再为活动进程保留过期的历史日期', async () => {
+  it('expires historical logs by modification time even for active processes', async () => {
     const home = path.join(root, 'gc');
     const paths = runnerPaths(home, home);
     for (const id of ['active', 'ended']) {
@@ -432,7 +432,7 @@ describe('执行机诊断与清理', () => {
       ).catch(() => null),
     ).toBeNull();
   });
-  it('原始堆栈逐行包装为 JSON，跨行私钥正文被脱敏', async () => {
+  it('wraps raw stack lines as JSON and redacts multiline private keys', async () => {
     const paths = runnerPaths(path.join(root, 'raw'));
     const writer = new RunnerJournal(paths.logsDir);
     writer.write(
@@ -448,7 +448,7 @@ describe('执行机诊断与清理', () => {
     expect(lines.at(-1).level).toBe('error');
     expect(JSON.stringify(lines)).not.toContain('private-fixture');
   });
-  it('原生命令只保留天数配置，并拒绝已移除的总大小设置', async () => {
+  it('accepts retention days and rejects the removed total size option', async () => {
     const home = path.join(root, 'config');
     const env = cliEnv(home);
     expect(

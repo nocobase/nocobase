@@ -17,7 +17,7 @@ import {
   userDepartments,
   type OrganizationRouteKit,
   type OrganizationRouteEnv,
-} from '@nocobase/app-plugin-organization/server/route-kit';
+} from '@nocobase/app-plugin-organization/server/route-kit/core';
 import { OrganizationIndex } from '@nocobase/app-plugin-organization/shared';
 
 export function listUserDepartmentsRoute(

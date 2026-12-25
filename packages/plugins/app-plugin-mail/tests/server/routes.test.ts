@@ -1322,41 +1322,54 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     expect(listSubmissionsPage).toHaveBeenCalledTimes(1);
   });
 
-  it('starts OAuth with the configured public callback URL and binds it to the browser', async () => {
-    const startAuthorization = vi.fn<MailService['startAuthorization']>(
-      async () => ({
-        authorizationUrl: 'https://accounts.example.com/authorize',
-        state: 'state-1',
-      }),
-    );
-    const router = await createRouter(true, service({ startAuthorization }));
-    const response = await router.request('/api/me/mail/authorizations', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        type: 'gmail',
-        name: 'google',
-        initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
-      }),
-    });
+  it.each([
+    ['the public origin', undefined],
+    ['no mail section registered', null],
+  ])(
+    'starts OAuth at the default callback with %s and binds it to the browser',
+    async (_name, oauthCallbackUrl) => {
+      const startAuthorization = vi.fn<MailService['startAuthorization']>(
+        async () => ({
+          authorizationUrl: 'https://accounts.example.com/authorize',
+          state: 'state-1',
+        }),
+      );
+      const router = await createRouter(
+        true,
+        service({ startAuthorization }),
+        true,
+        oauthCallbackUrl,
+      );
+      const response = await router.request('/api/me/mail/authorizations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'gmail',
+          name: 'google',
+          initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+        }),
+      });
 
-    expect(response.status).toBe(201);
-    expect(startAuthorization).toHaveBeenCalledWith(
-      expect.objectContaining({ actorId: 'user-1' }),
-      {
-        provider: { type: 'gmail', name: 'google' },
-        redirectUri: 'https://mail.example.com/test/mail/oauth/callback',
-        initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
-        browserBinding: expect.stringMatching(/^[\w-]{43}$/u),
-      },
-    );
-    const { browserBinding } = startAuthorization.mock.calls[0][1];
-    // The token reaches the browser only as an HttpOnly cookie for the callback path, never in the body.
-    expect(response.headers.get('set-cookie')).toBe(
-      `${mailOAuthBrowserBindingCookieName('state-1')}=${browserBinding}; Max-Age=600; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
-    );
-    expect(JSON.stringify(await response.json())).not.toContain(browserBinding);
-  });
+      expect(response.status).toBe(201);
+      expect(startAuthorization).toHaveBeenCalledWith(
+        expect.objectContaining({ actorId: 'user-1' }),
+        {
+          provider: { type: 'gmail', name: 'google' },
+          redirectUri: 'https://mail.example.com/test/mail/oauth/callback',
+          initialSyncReceivedAfter: '2026-02-01T00:00:00.000Z',
+          browserBinding: expect.stringMatching(/^[\w-]{43}$/u),
+        },
+      );
+      const { browserBinding } = startAuthorization.mock.calls[0][1];
+      // The token reaches the browser only as an HttpOnly cookie for the callback path, never in the body.
+      expect(response.headers.get('set-cookie')).toBe(
+        `${mailOAuthBrowserBindingCookieName('state-1')}=${browserBinding}; Max-Age=600; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
+      );
+      expect(JSON.stringify(await response.json())).not.toContain(
+        browserBinding,
+      );
+    },
+  );
 
   it('uses a Mail-configured OAuth callback URL', async () => {
     const startAuthorization = vi.fn<MailService['startAuthorization']>(
@@ -1474,18 +1487,33 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
     const listMessages = vi.fn<MailService['listMessages']>(async () => ({
       items: [],
     }));
+    const listConversations = vi.fn<MailService['listConversations']>(
+      async () => ({ items: [] }),
+    );
+    const countMessages = vi.fn<MailService['countMessages']>(async () => 5);
     const listConversationMessages = vi.fn<
       MailService['listConversationMessages']
     >(async () => ({ items: [] }));
     const router = await createRouter(
       true,
-      service({ listFolders, listMessages, listConversationMessages }),
+      service({
+        listFolders,
+        listMessages,
+        listConversations,
+        countMessages,
+        listConversationMessages,
+      }),
     );
 
     await router.request('/api/me/mail/accounts/account-1/folders');
-    await router.request(
-      '/api/mail/messages?accountId=account-1&folderId=inbox&labelId=label-1&conversationId=thread-1&unread=true&pageToken=token-1&pageSize=25',
-    );
+    const filters =
+      '?accountId=account-1&folderId=inbox&labelId=label-1&conversationId=thread-1&unread=true&starred=false&q=term&participant=a%40example.com';
+    const paging = '&pageToken=token-1&pageSize=25';
+    await router.request('/api/mail/messages' + filters + paging);
+    await router.request('/api/mail/conversations' + filters + paging);
+    await router.request('/api/mail/messages');
+    await router.request('/api/mail/conversations');
+    const count = await router.request('/api/mail/messages/count' + filters);
     await router.request(
       '/api/mail/accounts/account-1/conversations/thread-1/messages?pageToken=25&pageSize=25',
     );
@@ -1494,20 +1522,32 @@ describe('[API][SEC] mail API routes and permission boundaries', () => {
       expect.objectContaining({ actorId: 'user-1' }),
       'account-1',
     );
-    expect(listMessages).toHaveBeenCalledWith(
+    const filter = {
+      accountIds: ['account-1'],
+      folderIds: ['inbox'],
+      labelIds: ['label-1'],
+      conversationId: 'thread-1',
+      query: 'term',
+      participant: 'a@example.com',
+      unread: true,
+      starred: false,
+    };
+    for (const list of [listMessages, listConversations]) {
+      expect(list).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ actorId: 'user-1' }),
+        { ...filter, cursor: 'token-1', withTotal: false, limit: 25 },
+      );
+      expect(list).toHaveBeenNthCalledWith(
+        2,
+        expect.anything(),
+        expect.objectContaining({ withTotal: true }),
+      );
+    }
+    expect(await count.json()).toEqual({ data: 5 });
+    expect(countMessages).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'user-1' }),
-      {
-        accountIds: ['account-1'],
-        folderIds: ['inbox'],
-        labelIds: ['label-1'],
-        conversationId: 'thread-1',
-        query: undefined,
-        cursor: 'token-1',
-        withTotal: true,
-        limit: 25,
-        unread: true,
-        starred: undefined,
-      },
+      filter,
     );
     expect(listConversationMessages).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'user-1' }),
@@ -2421,7 +2461,8 @@ async function createRouter(
   authenticated: boolean,
   mail: MailService,
   allowed: boolean | ((resource: string, action: string) => boolean) = true,
-  oauthCallbackUrl?: string,
+  /** `null` leaves the `mail` section unregistered. */
+  oauthCallbackUrl?: string | null,
   publicOrigin = 'https://mail.example.com',
   contribution = mailApiRoutes,
 ): Promise<Hono> {
@@ -2460,12 +2501,15 @@ async function createRouter(
     appName: 'test',
     publicBasePath: '/test',
     config: {
-      get: () => ({
-        name: 'test',
-        publicBasePath: '/test',
-        publicOrigin,
-        oauthCallbackUrl,
-      }),
+      get: (key: string) =>
+        key === 'mail' && oauthCallbackUrl === null
+          ? undefined
+          : {
+              name: 'test',
+              publicBasePath: '/test',
+              publicOrigin,
+              ...(oauthCallbackUrl ? { oauthCallbackUrl } : {}),
+            },
     },
     paths: createAppPaths({ rootDir: '/missing' }),
     router: new Hono(),
@@ -2569,6 +2613,7 @@ function service(overrides: Partial<MailService> = {}): MailService {
     deleteLabel: async () => {},
     updateMessageLabels: async () => messageView(),
     getUnreadCount: async () => 0,
+    countMessages: async () => 0,
     startSync: async (_context, input) => syncRun(input.accountId, 'user-1'),
     getSyncRun: async () => undefined,
     listSyncRuns: async () => [],

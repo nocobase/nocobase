@@ -5,11 +5,11 @@ import type enUS from './en-US.js';
 const ruRU: LocaleResource<typeof enUS> = {
   audit: {
     operations: {
-      createPermissionSet: 'Создать набор разрешений',
-      assignPermissionSet: 'Назначить набор разрешений',
-      unassignPermissionSet: 'Отменить назначение набора разрешений',
-      updatePermissionSet: 'Изменить набор разрешений',
-      deletePermissionSet: 'Удалить набор разрешений',
+      createPermissionSet: 'Создать набор прав',
+      assignPermissionSet: 'Назначить набор прав',
+      unassignPermissionSet: 'Отменить назначение набора прав',
+      updatePermissionSet: 'Изменить набор прав',
+      deletePermissionSet: 'Удалить набор прав',
     },
   },
   sections: {
@@ -21,19 +21,17 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   options: {
     roles: {
-      title: 'Роли и разрешения',
+      title: 'Роли и права',
       view: 'Просмотр',
       create: 'Создание',
       edit: 'Изменение',
       delete: 'Удаление',
       assign: 'Назначение участников',
-      humanOnly:
-        'Изменение роли меняет то, что могут делать её участники, поэтому это может сделать только вошедший пользователь.',
     },
     defaultAndSharing: 'Использовать область данных по умолчанию',
     actions: {
-      assign: 'Управлять назначениями',
-      configure: 'Настроить',
+      assign: 'Управление назначениями',
+      configure: 'Настройка',
       read: 'Чтение',
       create: 'Создание',
       update: 'Изменение',
@@ -41,7 +39,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       access: 'Доступ',
     },
     settingsModules: {
-      authorization: 'Авторизация',
+      authorization: 'Права доступа',
     },
     pages: {
       all: 'Все страницы',
@@ -53,17 +51,17 @@ const ruRU: LocaleResource<typeof enUS> = {
       'authentication-settings': 'Вход и аутентификация',
     },
     subjectTypes: {
-      authenticated: 'Все вошедшие пользователи',
+      authenticated: 'Все пользователи, выполнившие вход',
       authenticatedDescription:
         'Применяется ко всем пользователям с действующим сеансом входа.',
       user: 'Пользователи',
     },
     recordAccessPolicies: {
       allRecords: 'Все записи',
-      recordsIOwn: 'Мои записи',
-      recordsICreated: 'Созданные мной записи',
-      customFilter: 'Пользовательский фильтр',
-      customFilterHint: 'Выберите записи по пользовательскому условию фильтра.',
+      recordsIOwn: 'Записи, которыми я владею',
+      recordsICreated: 'Записи, созданные мной',
+      customFilter: 'Свой фильтр',
+      customFilterHint: 'Отбор записей по заданным вами условиям.',
     },
   },
 };

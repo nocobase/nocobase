@@ -20,6 +20,7 @@ import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useProviderTypeTitle } from './hooks.js';
 import {
   guideTabs,
+  OUTLOOK_NOTE,
   RUNTIME_ENVIRONMENT_VARIABLES,
   RUNTIME_GUIDE_TAB,
   type MailGuideTab,
@@ -77,7 +78,7 @@ const YAML: Readonly<Record<string, string>> = {
   syncBatchSize: 100
   logRetentionDays: 90
   # oauthCallbackUrl: /mail/oauth/callback
-  # oauthReturnUrl: /me/mail
+  # oauthReturnUrl: /mailboxes/accounts
   # pushEnabled: true
   # pushWebhookUrl: https://app.example.com/main/mail/webhooks
   # pushWebhookSecret: set MAIL_PUSH_WEBHOOK_SECRET instead
@@ -90,7 +91,7 @@ const ENV: Readonly<Record<string, string>> = {
 ${RUNTIME_ENVIRONMENT_VARIABLES.syncBatchSize}=100
 ${RUNTIME_ENVIRONMENT_VARIABLES.logRetentionDays}=90
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthCallbackUrl}=/mail/oauth/callback
-${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/me/mail
+${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/mailboxes/accounts
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushEnabled}=true
 ${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/main/mail/webhooks
 # 32 to 128 letters, digits, _ or -: replace with a random string
@@ -209,6 +210,13 @@ export function MailGuideDialog({
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
+                ) : null}
+                {key === 'imap-smtp' ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t('pages.settings.outlookNote', {
+                      defaultValue: OUTLOOK_NOTE,
+                    })}
+                  </p>
                 ) : null}
                 {guide.oauth && callbackUrl ? (
                   <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>

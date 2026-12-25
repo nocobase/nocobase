@@ -66,6 +66,18 @@ const OPTIONAL_SYSTEM_SETTINGS_HEADER_ACTION: AppClientRegisteredHeaderAction =
 const PHONE_INLINE_ACTIONS = 2;
 
 /**
+ * On a phone the ordinary actions in the bar are drawn as bare icons, without the border and ground their buttons have
+ * on a wider screen. An open button keeps its tint, the current page's its border too. Set here,
+ * around the button, so that every plugin's action follows; actions placed `beforeAccount` and those inside More keep
+ * their own look. A bare icon carries its count on its own corner, the button's corner being out of sight. The bare
+ * buttons stand side by side and are a little narrower, so a count is kept short of the next icon and drawn above the next button's ground.
+ */
+const PHONE_BARE_BADGE =
+  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:right-auto max-md:[&_[data-slot=header-action-badge]]:left-5 max-md:[&_[data-slot=header-action-badge]]:px-0.5 max-md:[&_[data-slot=header-action-badge]]:z-10';
+const PHONE_BARE_ACTION =
+  'max-md:[&_:is(a,button).size-10]:w-9 max-md:[&_:is(a,button):not([aria-current],[data-active])]:border-transparent max-md:[&_:is(a,button):not([aria-current],[aria-expanded=true],[data-active])]:bg-transparent';
+
+/**
  * The header's right-hand actions: the buttons the application and its plugins register (`headerActions`) that the
  * viewer may see, composed by `headerActionsMenu` (`client/config/header-menu.ts`), then the account menu, always last.
  * `systemSettings` adds the built-in System settings entry for a viewer who may open a settings page: `default` (or
@@ -220,6 +232,11 @@ export function HeaderActionBar({
         name={action.name}
         host={hostOf(action.name)}
         badge={badges[action.name]}
+        className={
+          action.placement === 'beforeAccount'
+            ? undefined
+            : cn(PHONE_BARE_ACTION, PHONE_BARE_BADGE)
+        }
         onFocusedDetach={onFocusedDetach}
       />,
     );
@@ -236,6 +253,8 @@ export function HeaderActionBar({
         triggerRef={moreRef}
       />,
     );
+  // On a phone the bare buttons stand side by side; those with a border of their own keep their distance.
+  const ordinaryCount = bar.length;
   pinned.forEach(renderSlot);
   return (
     <TooltipProvider>
@@ -261,7 +280,15 @@ export function HeaderActionBar({
             />
           ) : null,
         )}
-        {bar}
+        {ordinaryCount > 0 ? (
+          <div
+            data-slot='header-actions-ordinary'
+            className='flex items-center gap-2 max-md:gap-0'
+          >
+            {bar.slice(0, ordinaryCount)}
+          </div>
+        ) : null}
+        {bar.slice(ordinaryCount)}
         {children}
       </div>
     </TooltipProvider>
@@ -300,11 +327,17 @@ function MoreActions({
     (sum, action) => sum + badgeCount(badges[action.name]),
     0,
   );
-  const attention = actions.some(
-    (action) =>
-      badgeCount(badges[action.name]) > 0 &&
-      badges[action.name]?.tone === 'attention',
+  const tones = new Set(
+    actions
+      .filter((action) => badgeCount(badges[action.name]) > 0)
+      .map((action) => badges[action.name]?.tone),
   );
+  // The most urgent tone among the actions it holds.
+  const tone = tones.has('danger')
+    ? 'danger'
+    : tones.has('attention')
+      ? 'attention'
+      : 'default';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -313,14 +346,17 @@ function MoreActions({
             ref={triggerRef}
             variant='outline'
             size='icon'
-            className='relative size-10 rounded-xl border-border bg-background/60 text-foreground dark:border-border'
+            className={cn(
+              'relative size-10 max-md:w-9 rounded-xl border-border bg-background/60 text-foreground max-md:border-transparent max-md:not-aria-expanded:bg-transparent dark:border-border max-md:dark:border-transparent max-md:dark:not-aria-expanded:bg-transparent',
+              PHONE_BARE_BADGE,
+            )}
             aria-label={t('navigation.moreActions')}
             data-testid='header-actions-more'
           />
         }
       >
         <Ellipsis />
-        {count > 0 ? <CornerBadge count={count} attention={attention} /> : null}
+        {count > 0 ? <CornerBadge count={count} tone={tone} /> : null}
       </PopoverTrigger>
       <PopoverContent
         align='end'
@@ -392,11 +428,13 @@ function HeaderActionSlot({
   name,
   host,
   badge,
+  className,
   onFocusedDetach,
 }: {
   readonly name: string;
   readonly host: HTMLElement;
   readonly badge: AppClientBadge | undefined;
+  readonly className?: string;
   /** Called when the slot goes away while its action holds focus. */
   readonly onFocusedDetach?: () => void;
 }): ReactElement {
@@ -413,10 +451,13 @@ function HeaderActionSlot({
   }, [host, onFocusedDetach]);
   const count = badgeCount(badge);
   return (
-    <div className='relative flex shrink-0' data-header-action={name}>
+    <div
+      className={cn('relative flex shrink-0', className)}
+      data-header-action={name}
+    >
       <div ref={anchorRef} className='contents' />
       {count > 0 ? (
-        <CornerBadge count={count} attention={badge?.tone === 'attention'} />
+        <CornerBadge count={count} tone={badge?.tone ?? 'default'} />
       ) : null}
     </div>
   );
@@ -428,22 +469,24 @@ function HeaderActionSlot({
  */
 function CornerBadge({
   count,
-  attention,
+  tone,
 }: {
   readonly count: number;
-  readonly attention: boolean;
+  readonly tone: NonNullable<AppClientBadge['tone']>;
 }): ReactElement {
   return (
     // ui-component-exception: an 11 px count badge on an icon button; text-xs would overflow its 18 px circle
     <span
       aria-hidden
       data-slot='header-action-badge'
-      data-tone={attention ? 'attention' : 'default'}
+      data-tone={tone}
       className={cn(
         'pointer-events-none absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
-        attention
-          ? 'bg-primary text-primary-foreground'
-          : 'bg-muted-foreground text-background',
+        tone === 'danger'
+          ? 'bg-destructive text-background'
+          : tone === 'attention'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted-foreground text-background',
       )}
     >
       {count > 99 ? '99+' : count}

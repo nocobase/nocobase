@@ -20,11 +20,11 @@ import {
   mailEnvironmentMappings,
   resolveMailConfig,
 } from '../../server/config.js';
-import packageMetadata from '../../package.json' with { type: 'json' };
+import { MAIL_PROVIDER_PRESETS } from '../../server/index.js';
 
 const environment = {
   MAIL_OAUTH_CALLBACK_URL: '/mail/oauth/callback',
-  MAIL_OAUTH_RETURN_URL: '/mail/accounts',
+  MAIL_OAUTH_RETURN_URL: '/mailboxes/accounts',
   MAIL_AUTOMATIC_SYNC_INTERVAL_MS: '120000',
   MAIL_SYNC_BATCH_SIZE: '150',
   MAIL_PUSH_ENABLED: 'false',
@@ -108,6 +108,7 @@ describe('Mail section environment integration', () => {
       },
       { type: 'microsoft', ...oauth, tenant: 'common' },
       { type: 'imap-smtp', imap: endpoint, smtp: { ...endpoint, port: 465 } },
+      ...MAIL_PROVIDER_PRESETS.map((preset) => preset.config),
     ]) {
       await expect(preview(entry)).resolves.toMatchObject({
         takesEffect: 'now',
@@ -236,9 +237,6 @@ describe('Mail section environment integration', () => {
       },
     });
     expect(config.get('mail.mail')).toBeUndefined();
-    expect(Object.keys(mailVariables(config)).sort()).toEqual(
-      [...packageMetadata.nocobase.appConfig.environmentVariables].sort(),
-    );
     expect(mailVariables(config)).toEqual(
       Object.fromEntries(
         Object.entries(mailEnvironmentMappings).map(([name, mapping]) => [
@@ -311,6 +309,7 @@ describe('Mail section environment integration', () => {
     expect((await configuration({ MAIL_JOBS: undefined })).get('mail')).toEqual(
       DEFAULT_MAIL_CONFIG,
     );
+    expect(DEFAULT_MAIL_CONFIG.providers).toEqual({});
   });
   it('describes optional deployment variables without exposing private values', async () => {
     const config = await configuration(environment);
@@ -392,7 +391,7 @@ describe('Mail section environment integration', () => {
       custom,
     );
     expect(result.get('mail.syncBatchSize')).toBe(25);
-    expect(result.get('mail.oauthReturnUrl')).toBe('/mail/accounts');
+    expect(result.get('mail.oauthReturnUrl')).toBe('/mailboxes/accounts');
   });
   it('does not inherit section rules merely by calling the default-value function', async () => {
     const wrapper = defineAppConfig((runtime) => mailConfig(runtime));

@@ -18,11 +18,49 @@ Publish the factory through a documented package export, such as `@example/app-p
 
 For application-owned Concurrency, Jobs and Queue sections, follow the [strict backend configuration and migration guide](backends-configuration.md). Named entries belong under `backends`; validation must inspect the merged user configuration, not only new factory defaults.
 
+## Let `plugin register` add the section
+
+Declare the section in the plugin's `package.json` and ship a template of the application's file, so `pnpm nocobase plugin register` registers the factory and `plugin unregister` removes it again:
+
+```json
+{
+  "files": ["dist", "templates"],
+  "nocobase": {
+    "appConfig": {
+      "namespace": "readingList",
+      "configFile": "server/config/reading-list.ts"
+    }
+  }
+}
+```
+
+`namespace` is the section's name, and `configFile` the file the command creates in the application, directly under `server/config/`. The template lives at the same path below `templates/`, here `templates/server/config/reading-list.ts`:
+
+```ts
+import {
+  defineReadingListConfig,
+  type ReadingListConfig,
+} from '@example/app-plugin-reading-list/config';
+import type { AppConfigFactory } from '@nocobase/app-server/config';
+
+// Set values in config.yml (readingList).
+const readingList: AppConfigFactory<ReadingListConfig> =
+  defineReadingListConfig();
+
+export default readingList;
+```
+
+Keep it this thin: it exports the plugin's own factory by default, called without arguments, with a comment of a line or two at most. Defaults, validation, field metadata and environment mappings stay in the factory, because an application keeps its copy when the plugin is updated. A file that still equals the template apart from formatting, or that only passes on the factory without a comment, is deleted when the plugin is unregistered; anything else belongs to the application and is kept. Add a `tsconfig.templates.json` that extends the package's `tsconfig.json` with `noEmit` and includes `templates/**/*.ts`, and run it in the `typecheck` script; do not add the directory to the build.
+
+A plugin that extends a section another plugin declares, such as a commercial edition whose factory adds fields, declares the same `namespace` with `"replaces": "<package>"`. Registering it puts its template in place of the other plugin's unchanged file, and unregistering it gives that file back while the other plugin stays registered. A file the application changed is kept and reported instead.
+
+Still resolve the section defensively in the plugin, with defaults for a section that is absent: an application may not have registered it yet. In the source repository `pnpm plugins:check` validates the declaration and the template, and requires a declaration for every `requiredConfigSections` entry the Default template does not register.
+
 ## Register the factory in the application
 
-Declare `requiredConfigSections: ['readingList']` on `defineServerPlugin()` when the plugin needs its factory. A ServiceProvider class can also declare `static readonly requiredConfigSections = ['readingList']`. Run `pnpm nocobase config check --json` to find missing registrations before startup. A `config-section-missing` finding names the plugin and section. Register the factory in `server/config/index.ts` even if the deployment already supplies values for that section.
+Declare `requiredConfigSections: ['readingList']` on `defineServerPlugin()` when the plugin needs its factory. A ServiceProvider class can also declare `static readonly requiredConfigSections = ['readingList']`. Run `pnpm nocobase config check --json` to find missing registrations before startup. A `config-section-missing` finding names the plugin and section. When the plugin declares `nocobase.appConfig`, the finding suggests running `plugin register` again, which adds the section. Register the factory even if the deployment already supplies values for that section.
 
-Add the section to the application's existing `defaultAppConfigs()` map and register the Server plugin separately. The complete fixture's [runtime](../assets/testing-example/tests/fixtures/app/server/runtime.ts) shows both steps together with authentication, authorization and database prerequisites. In a generated application, preserve its other sections and its normal configuration-file loading:
+`plugin register` adds a section the plugin declares. For any other, add it to the application's existing `defaultAppConfigs()` map and register the Server plugin separately. The complete fixture's [runtime](../assets/testing-example/tests/fixtures/app/server/runtime.ts) shows both steps together with authentication, authorization and database prerequisites. In a generated application, preserve its other sections and its normal configuration-file loading:
 
 ```ts
 // App server/config/reading-list.ts
@@ -96,7 +134,7 @@ The @nocobase/app-plugin-concurrency plugin owns its service contract, original 
 
 ## Runtime writes and effective configuration
 
-Only the `client` and default language settings have a shared page, System settings › Interface and appearance from `@nocobase/app-plugin-config`. A plugin whose settings an administrator changes at runtime serves its own settings routes, page and permission, and calls `app.config.update()` from them. Map `toApiError(error)` into the route's `onError` and use `requestRestart()` for settings that wait for a restart. Follow `references/settings-routes.md` in the `nocobase-app-plugin-config` Skill.
+Only the `client` and default language settings have a shared page, System settings › Appearance from `@nocobase/app-plugin-config`. A plugin whose settings an administrator changes at runtime serves its own settings routes, page and permission, and calls `app.config.update()` from them. Map `toApiError(error)` into the route's `onError` and use `requestRestart()` for settings that wait for a restart. Follow `references/settings-routes.md` in the `nocobase-app-plugin-config` Skill.
 
 Call `app.config.status()` to read the store revision. Pass that revision as `expectedRevision` to `app.config.update([{ op: 'set', path: 'logging.level', value: 'debug' }], { expectedRevision })`. The runtime accepts existing writable leaves. To support a first write without a default, list the exact scalar path in `writable`, declare its editor type in `fields` and validate the merged value. A write keeps the type the current value has (`CONFIG_TYPE_MISMATCH` otherwise); a field whose value changed type between versions, such as a switch that became an image address, lists every scalar type it accepts in `types` (`{ type: 'string', types: ['string', 'boolean'] }`) so a store write can replace a `config.yml` value of the other type. An unset item appears with a null value. Wildcards grant no right to create new entries. A deployment can further lock paths or own them through environment variables. Use `dryRun: true` to validate and see the proposed apply modes, and `{ op: 'unset', path }` to remove an override and reveal the deployment value or default. Refresh the revision before retrying a conflict. Configuration output uses `[redacted]` for secrets and treats that value as a request to leave a setting alone.
 
@@ -167,7 +205,7 @@ Use the full path the application registers the section under. `renameConfigStor
 
 ## Move a plugin table's settings into the store
 
-When settings a plugin kept in its own table become writable configuration, its migration copies the saved values into the store with `seedConfigStoreEntries(context, entries, { overwrite })` from `@nocobase/app-plugin-config/server`, so they keep applying above `config.yml` as if an administrator had saved them from the settings page. Each entry is `{ path, value, updatedBy? }` with the full application path and a plain, non-`null` value; convert a value the table stored as `null` into the configuration's own meaning first, such as `0` for "no limit". A path that already holds a value keeps it unless `overwrite: true` is passed, so a rerun, or a value someone saved meanwhile, is left alone. The helper answers `seeded`, `skipped` (every path was already stored) or `missing` (no store tables), locks and raises the store revision once like the other helpers, and needs the migration's default transaction. It cannot seal values, so never seed a path declared secret. Keep the old table for a release so the change can be rolled back, and cover the migration with a test that seeds an empty store, a store that already holds one of the paths, and an empty source table.
+When settings a plugin kept in its own table become writable configuration, its migration copies the saved values into the store with `seedConfigStoreEntries(context, entries, { overwrite })` from `@nocobase/app-plugin-config/server`, so they keep applying above `config.yml` as if an administrator had saved them from the settings page. Each entry is `{ path, value, updatedBy? }` with the full application path and a non-`null` value; convert a value the table stored as `null` into the configuration's own meaning first, such as `0` for "no limit". A path that already holds a value keeps it unless `overwrite: true` is passed, so a rerun, or a value someone saved meanwhile, is left alone. The helper answers `seeded`, `skipped` (every path was already stored) or `missing` (no store tables), locks and raises the store revision once like the other helpers, and needs the migration's default transaction. Mark each secret entry with `secret: true` to seal its value with the application secrets keys and its full path. Use the migration transaction and let sealing errors abort it. Keep the old table for a release so the change can be rolled back, and cover the migration with a test that seeds an empty store, a store that already holds one of the paths, and an empty source table.
 
 A sealed value that the configured keys cannot open, for example after restoring the database into an environment with other secrets keys, or plain text stored at a secret path, does not stop the application: startup leaves that path at the value below the store, logs `CONFIG_STORE_UNSEALABLE` with the path and the reason only (`keyMismatch`, `corrupted` or `plaintext`), and `config check` lists it. Setting the path again or `config unset <path> --target store` replaces the entry without opening it.
 
@@ -204,6 +242,12 @@ export default defineServerPlugin({
 
 Register this plugin in the application's Server composition. The runtime collects variants before loading section environment mappings or opening the store. Never call `defineSections()` from `register()` or `boot()`. A missing optional section is skipped. Use `requiredConfigSections` when the plugin cannot work without it. Missing groups, discriminator redefinitions and conflicting variants fail configuration validation.
 
+By default an invalid entry stops the application from starting and blocks every other write to the store. A host whose entries stand alone sets `isolated: true` on the group in `dynamicEntries`: an error inside one entry is then a warning at startup and on reload, and the host must leave that entry out itself. `config check` still reports it as an error, and saving a newly invalid entry is still refused.
+
 Use exact entry-relative field paths. Keep display text and controls in the owning settings UI. A field's `default` documents the contract and does not change deployment defaults. Explicit section secrets, read-only rules and deployment locks take precedence. Runtime writes require a dynamic group with a writable discriminator and a writable field. Use `unset` to restore a lower layer or an explicit boolean to disable an entry. Never write `""` to hide a value from `config.yml`.
+
+### Add a way to sign in
+
+`auth.authenticators.*` is such a group, isolated, with `type` as its discriminator. A plugin that provides a sign-in method declares its fields with `defineAuthenticatorVariant()`, which wraps `defineConfigVariant()` and adds `enabled` and the conflict checks, in `configVariants`, and registers how an entry becomes Better Auth options on `authenticatorTypesToken` in its server provider's `boot()`; both come from `@nocobase/app-plugin-authentication/server`. When the method has a Better Auth client plugin, register it on `clientAuthenticatorTypesToken` from `@nocobase/app-plugin-authentication/client` in the client provider's `boot()`. Declare the authentication plugin as a peer dependency. Do not ask applications to edit `server/config/auth.ts` or `client/config/auth.ts`. The `nocobase-app-plugin-authentication` Skill's `references/authenticators.md` has the full contract and an example.
 
 Inspect `sections.delivery.namedEntries` with `pnpm nocobase config manifest --section delivery --json`. Before creating a provider, run `pnpm nocobase config get delivery.providers.work --explain --json`. Read `result.data.namedEntries` for the write target, name pattern, discriminator, variants and lock state, and `result.data.revisions.store` for the revision of an active store. Run `pnpm nocobase config check` after editing.

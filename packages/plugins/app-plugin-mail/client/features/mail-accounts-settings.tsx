@@ -53,8 +53,11 @@ import {
   type MailAccountView,
   type MailSubmissionLogView,
   type MailSyncRunView,
+  type MailTemplate,
 } from '../mail-client.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { useMailWorkspaceState } from '../hooks/use-mail-workspace.js';
+import { EMPTY_COMPOSER } from '../lib/mail-composer-state.js';
 import { useMailClient } from '../runtime.js';
 import MailAccountsPage from '../pages/mail-accounts-page.js';
 
@@ -74,19 +77,33 @@ export function MailAccountsSettingsView<TExtra extends string>({
   // Signatures, templates and labels report unsaved changes; another tab or page asks before it drops them.
   const [dirty, setDirty] = useState(false);
   const leaveDialog = useMailLeaveGuard(dirty);
+  // Inside the Mail workspace, Use now writes a message from a template in the composer the Mail pages share.
+  const navigation = useMailWorkspaceState();
+  const writeFromTemplate =
+    navigation && navigation.canSend
+      ? (template: MailTemplate) =>
+          navigation.openComposer(
+            EMPTY_COMPOSER,
+            [],
+            undefined,
+            undefined,
+            template,
+          )
+      : undefined;
 
   return (
-    <PageContainer>
+    // The description says who can read the user's mail, so a phone shows all of it instead of PageHeader's two lines.
+    <PageContainer className='h-full overflow-y-auto [&>header>p]:line-clamp-none'>
       <PageHeader
         actions={headerActions}
-        title={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
+        title={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         description={t('pages.accounts.description', {
           defaultValue:
-            'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
+            'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
         })}
       />
       <MailPageTabs
-        label={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
+        label={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         onChange={setTab}
         tabs={[
           ...MAIL_ACCOUNTS_TABS.filter(
@@ -107,7 +124,10 @@ export function MailAccountsSettingsView<TExtra extends string>({
         />
       ) : null}
       {activeTab === 'templates' ? (
-        <MailTemplateManager onDirtyChange={setDirty} />
+        <MailTemplateManager
+          onDirtyChange={setDirty}
+          onUse={writeFromTemplate}
+        />
       ) : null}
       {activeTab === 'labels' ? (
         <MailLabelManager onDirtyChange={setDirty} />

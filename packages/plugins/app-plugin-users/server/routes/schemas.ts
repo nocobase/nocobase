@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { UserScopeText } from '../../shared/user-scope.js';
+
 import {
   MAX_USER_PREFERENCES,
   type UserPreferences,
@@ -664,17 +666,78 @@ export const ResolveUserScopeInput: z.ZodObject<
   }),
 });
 
+export interface UserScopeTraceView {
+  /** The position of the condition the trace belongs to. */
+  readonly condition: number;
+  readonly steps: readonly {
+    readonly label: UserScopeText;
+    readonly note?: UserScopeText;
+    readonly users?: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly total: number;
+  readonly users: readonly { readonly id: string; readonly name: string }[];
+  readonly withheld?: boolean;
+}
+
 export interface ResolvedUserScopeView {
   readonly userIds: readonly string[];
   readonly total: number;
   readonly users: readonly UserScopeUserView[];
+  readonly subject: { readonly id: string; readonly name: string } | null;
+  readonly traces: readonly UserScopeTraceView[];
 }
+
+const UserScopeTextSchema: z.ZodType<UserScopeText> = z
+  .object({
+    text: z.string().meta({ description: 'The readable English text.' }),
+    i18nKey: z.string().optional(),
+    i18nNs: z.string().optional(),
+    values: z
+      .record(z.string(), z.union([z.string(), z.number()]))
+      .optional()
+      .meta({ description: 'What fills the placeholders of the text.' }),
+  })
+  .meta({ ref: 'UsersScopeText' });
+
+const UserScopeTracePerson = z.object({ id: z.string(), name: z.string() });
+
+export const UserScopeTraceSchema: z.ZodType<UserScopeTraceView> = z
+  .object({
+    condition: z.number().int().meta({
+      description: 'The position of the condition the trace belongs to.',
+    }),
+    steps: z
+      .array(
+        z.object({
+          label: UserScopeTextSchema,
+          note: UserScopeTextSchema.optional(),
+          users: z.array(UserScopeTracePerson).optional(),
+        }),
+      )
+      .meta({
+        description:
+          'How the condition got from the person it was resolved for to its people, in order.',
+      }),
+    total: z.number().int(),
+    users: z.array(UserScopeTracePerson).meta({
+      description: 'The first `previewSize` people of the condition.',
+    }),
+    withheld: z.boolean().optional().meta({
+      description:
+        'The signed-in user may not view everyone and can view nobody this condition names, so its steps are left out: they could tell that someone hidden exists.',
+    }),
+  })
+  .meta({ ref: 'UsersScopeTrace' });
 
 export const ResolvedUserScopeSchema: z.ZodObject<
   {
     userIds: z.ZodArray<z.ZodString>;
     total: z.ZodNumber;
     users: z.ZodArray<typeof UserScopeUserSchema>;
+    subject: z.ZodNullable<
+      z.ZodObject<{ id: z.ZodString; name: z.ZodString }, z.core.$strip>
+    >;
+    traces: z.ZodArray<z.ZodType<UserScopeTraceView>>;
   },
   z.core.$strip
 > = z
@@ -686,6 +749,14 @@ export const ResolvedUserScopeSchema: z.ZodObject<
     total: z.number().int(),
     users: z.array(UserScopeUserSchema).meta({
       description: 'The first `previewSize` people of `userIds`, with names.',
+    }),
+    subject: UserScopeTracePerson.nullable().meta({
+      description:
+        'The person the scope was resolved for, when the signed-in user may view them.',
+    }),
+    traces: z.array(UserScopeTraceSchema).meta({
+      description:
+        'How the conditions that work their people out in steps, such as a department leader, found them.',
     }),
   })
   .meta({ ref: 'UsersResolvedScope' });

@@ -1,5 +1,18 @@
 # @nocobase/app-installer
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- e1b1e1c: Reduce deployment sizes for applications using Agents or Knowledge by extracting PPTX slide text without installing OCR or a second PDF engine.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+- c3c9b2a: Fix Oracle comparisons, SQL Server foreign keys, PostgreSQL backup errors, installer checks, shared package scaffolding and authorization plugin peer dependencies.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

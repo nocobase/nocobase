@@ -1,8 +1,8 @@
 /**
  * How a key's stored permissions become the `KeyScope` the authorization core enforces, and the deprecated format-`1`
  * registry: the permission groups and presets an application assembles from its plugins and how each `AccessRef` maps
- * to an authorization resource and action. Plugins now declare templates, record sources and human-only actions with
- * the authorization plugin (`authz.credentials`, `humanOnly`); groups still registered here keep working and convert
+ * to an authorization resource and action. Plugins now declare templates, record sources and the risk of actions with
+ * the authorization plugin (`authz.credentials`, `risk`); groups still registered here keep working and convert
  * to format `2`.
  */
 import type {
@@ -115,7 +115,7 @@ export interface ApiKeyScopes {
   validate(input: unknown): KeyScopeInput;
   /** The `KeyScope` of a stored scope. Groups no longer registered grant nothing, so a removed group only narrows. */
   compile(keyId: string, scope: KeyScopeInput): KeyScope;
-  /** A key following its owner's permissions, except for actions that require an explicit grant. */
+  /** A key following its owner's permissions: every action the owner may take, whatever its risk, except page access. */
   unbounded(keyId: string): KeyScope;
   /**
    * A format-`1` scope as format-`2` permissions, exactly what `compile` enforces today; `complete` is false when it
@@ -388,15 +388,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
     unbounded(keyId) {
       return {
         keyId,
-        // Existing keys that follow their owner have no explicit directory grant.
-        allows: (resource, action) =>
-          resource.type !== 'page' &&
-          (resource.type !== 'user' || action !== 'read') &&
-          !(
-            resource.type === 'resource' &&
-            resource.id === 'users' &&
-            action === 'view'
-          ),
+        allows: (resource) => resource.type !== 'page',
         objects: () => 'all',
         permissions: null,
       };

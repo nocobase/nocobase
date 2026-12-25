@@ -4,7 +4,6 @@ import { Ellipsis, History, Loader, Tag, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -154,6 +153,7 @@ function CommunityVersionViewer({
   const [activating, setActivating] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const DeleteDialog = useApprovalSlots().deleteDialog ?? DeleteApprovalDialog;
   const historyOpen = drawerOpen || tabParam === 'versions';
 
   const version = versionQuery.data;
@@ -244,7 +244,7 @@ function CommunityVersionViewer({
       await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
       toaster.show({
         type: 'success',
-        title: t('admin.versionPage.versions.activated'),
+        title: t('admin.versionPage.versions.activated', { no: target.no }),
       });
     } catch (error) {
       toaster.show({ type: 'error', title: errorMessage(t, error) });
@@ -390,17 +390,6 @@ function CommunityVersionViewer({
           {tabs.map((item) => (
             <TabsTrigger key={item} value={item} className='px-0'>
               {t(`admin.tabs.${item}`)}
-              {item === 'items' && overview.inFlight ? (
-                <Badge
-                  variant='secondary'
-                  title={t('admin.designer.inFlight', {
-                    count: overview.inFlight,
-                  })}
-                  className='h-5 min-w-5 justify-center px-1.5 tabular-nums'
-                >
-                  {overview.inFlight}
-                </Badge>
-              ) : null}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -441,7 +430,7 @@ function CommunityVersionViewer({
             text={text}
           />
         ) : access.documents ? (
-          <DocumentsTable approvalKey={flowKey} defaultVersionNo={version.no} />
+          <DocumentsTable approvalKey={flowKey} />
         ) : null}
       </div>
       <VersionHistoryDrawer
@@ -462,7 +451,7 @@ function CommunityVersionViewer({
         onActivate={handleActivate}
       />
       {access.remove ? (
-        <DeleteApprovalDialog
+        <DeleteDialog
           flowKey={flowKey}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}

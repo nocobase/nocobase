@@ -12,6 +12,13 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono, type Context } from 'hono';
 const SAFE_SERVER = /^https?:\/\/[A-Za-z0-9.:[\]_-]+(?:\/[A-Za-z0-9._~/-]*)?$/u;
+const SAFE_ENV_PREFIX = /^[A-Z][A-Z0-9_]{0,63}$/u;
+
+/** Wraps arbitrary text in a POSIX single-quoted literal, stripping control characters. */
+function shellSingleQuote(value: string): string {
+  const clean = value.replaceAll(/[\r\n\0]/gu, ' ').trim();
+  return `'${clean.replaceAll("'", "'\\''")}'`;
+}
 /** Trusted host-authored shell fragments; never derive these from requests or configuration. */
 export interface InstallScriptExtensions {
   readonly intro?: string;
@@ -37,6 +44,12 @@ export interface InstallScriptExtensions {
 }
 export interface InstallScriptOptions {
   readonly cli: string;
+  /** Distribution product served by `/resolve/:product/:target`; defaults to `cli`. */
+  readonly product?: string;
+  /** Optional display name written into `<prefix>/brand.json`. */
+  readonly displayName?: string;
+  /** Optional environment variable prefix (e.g. `ACME`) written into `<prefix>/brand.json`. */
+  readonly envPrefix?: string;
   readonly server?: string;
   readonly distBase?: string;
   readonly extensions?: InstallScriptExtensions;
@@ -47,28 +60,46 @@ export function installScript(options: InstallScriptOptions): string {
     options.cli === 'nocobase-runner'
   )
     throw new Error(`Not a CLI command name: ${options.cli}`);
+  const product = options.product ?? options.cli;
+  if (!DIST_PRODUCT_PATTERN.test(product) || product === 'nocobase-runner')
+    throw new Error(`Not a CLI product name: ${product}`);
+  const envPrefix =
+    options.envPrefix && SAFE_ENV_PREFIX.test(options.envPrefix)
+      ? options.envPrefix
+      : '';
+  const displayName = options.displayName?.trim() ?? '';
   const server = options.server ?? '';
   const fallback = SAFE_SERVER.test(server) ? server.replace(/\/+$/u, '') : '';
   const extensions = { ...DEFAULT_EXTENSIONS, ...options.extensions };
   const routes = distRoutes(options.distBase);
+  const values: Readonly<Record<string, string>> = {
+    CLI: options.cli,
+    CLI_PRODUCT: product,
+    CLI_DISPLAY_NAME: shellSingleQuote(displayName),
+    CLI_ENV_PREFIX: shellSingleQuote(envPrefix),
+    DEFAULT_SERVER: fallback,
+    DIST_INSTALL_SCRIPT: routes.installScript,
+    DIST_RESOLVE: routes.resolve
+      .replace(':product', () => '$product')
+      .replace(':target', () => '$target'),
+  };
+  // Values go in through functions, in one pass: a replacement string would interpret `$'` and `$&`, and a later pass
+  // would read a marker inside a value, either of which could end the shell quoting.
   return INSTALL_SCRIPT_TEMPLATE.replace(
     /@([A-Za-z]+)@/gu,
     (marker, key: string) =>
-      key in extensions
+      Object.hasOwn(extensions, key)
         ? (extensions[key as keyof InstallScriptExtensions] ?? '')
         : marker,
-  )
-    .replaceAll('@CLI@', options.cli)
-    .replace('@DEFAULT_SERVER@', fallback)
-    .replace('@DIST_INSTALL_SCRIPT@', routes.installScript)
-    .replace('@DIST_RESOLVE@', () =>
-      routes.resolve
-        .replace(':product', '$product')
-        .replace(':target', '$target'),
-    );
+  ).replace(/@([A-Z_]+)@/gu, (marker, key: string) =>
+    Object.hasOwn(values, key) ? values[key] : marker,
+  );
 }
 export interface InstallRoutesOptions {
   readonly cli: () => string;
+  readonly product?: () => string | undefined;
+  readonly displayName?: () => string | undefined;
+  readonly envPrefix?: () => string | undefined;
   readonly distBase?: string;
   readonly publicOrigin?: () => string | undefined;
   readonly publicBasePath?: string;
@@ -126,7 +157,7 @@ const DEFAULT_EXTENSIONS: Required<InstallScriptExtensions> = {
   name: ``,
   prefix: ``,
   variables: ``,
-  parseServer: `    --server) server="\${2:-}"; shift 2 ;;`,
+  parseServer: `    --server) require_value "$@"; server="\${2:-}"; shift 2 ;;`,
   parseRunner: ``,
   parsePrefix: ``,
   parseService: ``,
@@ -136,8 +167,8 @@ const DEFAULT_EXTENSIONS: Required<InstallScriptExtensions> = {
 `,
   pnpm: ``,
   registered: ``,
-  resolveFailure: `  if [ "$status" = 401 ] && [ -x "$dir/current/bin/$product" ]; then
-    say "The token was not accepted (used up or expired), but $product is installed in $dir already; run \\"$product update\\" to update it."
+  resolveFailure: `  if [ "$status" = 401 ] && [ -x "$dir/current/bin/$cmd" ]; then
+    say "The token was not accepted (used up or expired), but $cmd is installed in $dir already; run \\"$cmd update\\" to update it."
     installed=kept
     return 0
   elif [ "$status" != 200 ]; then
@@ -161,6 +192,9 @@ USAGE
 }
 
 cli=@CLI@
+cli_product=@CLI_PRODUCT@
+cli_display_name=@CLI_DISPLAY_NAME@
+cli_env_prefix=@CLI_ENV_PREFIX@
 @command@
 server="@DEFAULT_SERVER@"
 server_explicit=0
@@ -171,14 +205,17 @@ prefix="\${NOCOBASE_CLI_INSTALL_DIR:-}"
 bin_dir="\${NOCOBASE_CLI_BIN_DIR:-}"
 @variables@
 dry_run=0
+require_value() {
+  [ $# -ge 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
+}
 while [ $# -gt 0 ]; do
   case "$1" in
 @parseServer@
-    --token) token="\${2:-}"; shift 2 ;;
+    --token) require_value "$@"; token="\${2:-}"; shift 2 ;;
 @parseRunner@
-    --prefix) prefix="\${2:-}"; shift 2 ;;
+    --prefix) require_value "$@"; prefix="\${2:-}"; shift 2 ;;
 @parsePrefix@
-    --bin-dir) bin_dir="\${2:-}"; shift 2 ;;
+    --bin-dir) require_value "$@"; bin_dir="\${2:-}"; shift 2 ;;
 @parseService@
     --dry-run) dry_run=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -194,6 +231,16 @@ server="\${server%/}"
 prefix="\${prefix:-$HOME/.local/share/$cli}"
 @defaultPrefix@
 bin_dir="\${bin_dir:-$HOME/.local/bin}"
+
+# Escape control bytes, quotes and backslashes even for a standalone package without Node.
+json_string() {
+  printf '%s' "$1" | LC_ALL=C od -An -v -tu1 | LC_ALL=C awk '{
+    for (i=1; i<=NF; i++) {
+      if ($i < 32 || $i == 34 || $i == 92) printf "%cu%04x", 92, $i
+      else printf "%c", $i
+    }
+  }'
+}
 
 say() { printf '%s\\n' "$*"; }
 fail() { printf '%s install: %s\\n' "$cli" "$*" >&2; exit 1; }
@@ -304,13 +351,14 @@ ${npmLauncherScript()}LAUNCHER
   product="$1"
   dir="$2"
   mode="$3"
+  cmd="\${4:-$product}"
   installed=new
   status="$(get_product "$server@DIST_RESOLVE@?format=env&accept=npm" "$tmp/resolve" -sS)" || exit 1
 @resolveFailure@
   kind="$(field kind)"
   version="$(field version)"
   case "$version" in
-    ''|*[!0-9A-Za-z.+-]*) fail "The server named an unexpected version: $version" ;;
+    ''|.|..|*[!0-9A-Za-z.+-]*) fail "The server named an unexpected version: $version" ;;
   esac
   universal=""
   if [ "$kind" = npm ]; then
@@ -318,9 +366,9 @@ ${npmLauncherScript()}LAUNCHER
     case "$package" in
       ''|*[!0-9a-z@/._~-]*) fail "The server named an unexpected npm package: $package" ;;
     esac
-    require_node "$product"
-    require_npm "$product"
-    say "$product $version comes from npm ($package@$version) and runs on this machine's Node.js $node_version ($node_bin)."
+    require_node "$cmd"
+    require_npm "$cmd"
+    say "$cmd $version comes from npm ($package@$version) and runs on this machine's Node.js $node_version ($node_bin)."
   else
     url="$(field url)"
     checksum="$(field sha256)"
@@ -333,14 +381,14 @@ ${npmLauncherScript()}LAUNCHER
     esac
     universal="$(field universal)"
     if [ "$universal" = true ]; then
-      require_node "$product"
-      say "$product $version runs on this machine's Node.js $node_version ($node_bin)."
+      require_node "$cmd"
+      say "$cmd $version runs on this machine's Node.js $node_version ($node_bin)."
     fi
   fi
 
   dest="$dir/versions/$version"
-  if [ -x "$dest/bin/$product" ]; then
-    say "$product $version for $target is already installed in $dest."
+  if [ -x "$dest/bin/$cmd" ] || [ -x "$dest/bin/$product" ]; then
+    say "$cmd $version for $target is already installed in $dest."
   elif [ "$kind" = npm ]; then
     say "Installing $package@$version with npm ..."
     run rm -rf "$dest.partial"
@@ -353,9 +401,10 @@ ${npmLauncherScript()}LAUNCHER
       write_npm_launcher >"$dest.partial/bin/$product"
       chmod 755 "$dest.partial/bin/$product"
     fi
+    run rm -rf "$dest"
     run mv "$dest.partial" "$dest"
   else
-    say "Downloading $product $version for $target from $server ..."
+    say "Downloading $cmd $version for $target from $server ..."
     if [ "$dry_run" = 1 ]; then
       say "+ download $server$url"
     else
@@ -368,7 +417,13 @@ ${npmLauncherScript()}LAUNCHER
     run rm -rf "$dest.partial"
     run mkdir -p "$dest.partial"
     run tar -xzf "$tmp/$product.tar.gz" -C "$dest.partial" --strip-components=1
+    run rm -rf "$dest"
     run mv "$dest.partial" "$dest"
+  fi
+  # The package carries the product's command; the name it is installed as is a link to it, also in a version that was
+  # installed under another name before.
+  if [ "$dry_run" = 0 ] && [ "$cmd" != "$product" ] && [ -x "$dest/bin/$product" ] && [ ! -e "$dest/bin/$cmd" ]; then
+    ln -sfn "$product" "$dest/bin/$cmd"
   fi
   run ln -sfn "versions/$version" "$dir/current"
   if [ "$universal" = true ] || [ "$kind" = npm ]; then
@@ -376,15 +431,30 @@ ${npmLauncherScript()}LAUNCHER
     run ln -sfn "$node_bin" "$dir/node"
   fi
   run mkdir -p "$bin_dir"
-  run ln -sfn "$dir/current/bin/$product" "$bin_dir/$product"
+  run ln -sfn "$dir/current/bin/$cmd" "$bin_dir/$cmd"
   if [ "$dry_run" = 0 ]; then
-    printf '{\\n  "prefix": "%s",\\n  "binLink": "%s",\\n  "mode": "%s"\\n}\\n' "$dir" "$bin_dir/$product" "$mode" >"$dir/install.json"
+    printf '{\\n  "prefix": "%s",\\n  "binLink": "%s",\\n  "mode": "%s"\\n}\\n' "$(json_string "$dir")" "$(json_string "$bin_dir/$cmd")" "$mode" >"$dir/install.json"
+    if [ "$mode" = cli ] && { [ "$cmd" != "$product" ] || [ -n "$cli_display_name" ] || [ -n "$cli_env_prefix" ]; }; then
+      {
+        printf '{\\n  "bin": "%s",\\n  "product": "%s"' "$(json_string "$cmd")" "$(json_string "$product")"
+        if [ -n "$cli_display_name" ]; then
+          printf ',\\n  "displayName": "%s"' "$(json_string "$cli_display_name")"
+        fi
+        if [ -n "$cli_env_prefix" ]; then
+          printf ',\\n  "envPrefix": "%s"' "$(json_string "$cli_env_prefix")"
+        fi
+        printf '\\n}\\n'
+      } >"$dir/brand.json"
+    elif [ "$mode" = cli ]; then
+      # Installed as the packaged command: an earlier name must not keep renaming it.
+      rm -f "$dir/brand.json"
+    fi
   fi
 }
 
 # 1. The CLI.
 previous_cli="$(readlink "$prefix/current" 2>/dev/null || true)"
-install_product "$cli" "$prefix" cli
+install_product "$cli_product" "$prefix" cli "$cli"
 # Reuse the saved ACP service definitions after switching current, including every profile.
 if [ "$installed" = new ] && [ "$previous_cli" != "$(readlink "$prefix/current" 2>/dev/null || true)" ]; then
   run "$prefix/current/bin/$cli" acp service restart || say "Could not restart background connections. Run $cli acp service restart to retry."
@@ -420,6 +490,11 @@ export function createInstallRoutes(options: InstallRoutesOptions): Hono {
       context.body(
         installScript({
           cli: options.cli(),
+          ...(options.product?.() ? { product: options.product() } : {}),
+          ...(options.displayName?.()
+            ? { displayName: options.displayName() }
+            : {}),
+          ...(options.envPrefix?.() ? { envPrefix: options.envPrefix() } : {}),
           server: requestedServer(context, options),
           ...(options.distBase === undefined
             ? {}

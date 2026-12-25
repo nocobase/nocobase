@@ -17,8 +17,11 @@ export {
 } from './routes/http.js';
 export {
   approvalRouteMiddleware,
+  communityRouteMetadata,
   jsonLimit,
   noStore,
+  OPERATION_ACTIONS,
+  OPERATION_ALTERNATIVES,
 } from './routes/middleware.js';
 export * from './routes/center-support.js';
 export {
@@ -36,7 +39,11 @@ export {
 } from './routes/management-support.js';
 import { COLLECTIONS } from '../shared/names.js';
 export const ATTACHMENT_COLLECTION: string = COLLECTIONS.attachments;
-export { attachmentRef, type AttachmentRow } from './documents/attachments.js';
+export {
+  attachmentRef,
+  orphanAttachmentCutoff,
+  type AttachmentRow,
+} from './documents/attachments.js';
 export { ApprovalFlowsError } from './errors.js';
 
 import type { Readable } from 'node:stream';

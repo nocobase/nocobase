@@ -6,8 +6,8 @@ export {
   InboxButton,
   type InboxButtonOptions,
 } from './components/inbox-button.js';
+export { createInboxButton } from './components/inbox-header.js';
 export {
-  createInboxButton,
   createInboxBadge,
   useInboxBadge,
   usePendingTotal,

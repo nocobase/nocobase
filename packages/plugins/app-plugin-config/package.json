@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-config",
   "displayName": "Application configuration",
   "description": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -121,11 +121,31 @@
   "nocobase": {
     "title": {
       "en-US": "Application configuration",
-      "zh-CN": "应用配置"
+      "zh-CN": "应用配置",
+      "zh-TW": "應用程式設定",
+      "ja-JP": "アプリケーション設定",
+      "ko-KR": "애플리케이션 구성",
+      "ru-RU": "Конфигурация приложения",
+      "de-DE": "Anwendungskonfiguration",
+      "es-ES": "Configuración de la aplicación",
+      "fr-FR": "Configuration de l’application",
+      "pt-BR": "Configuração do aplicativo",
+      "id-ID": "Konfigurasi aplikasi",
+      "vi-VN": "Cấu hình ứng dụng"
     },
     "description": {
       "en-US": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
-      "zh-CN": "将应用的运行时配置保存到默认数据库，让各插件在运行时修改自己的配置，并让各实例保持一致。"
+      "zh-CN": "将应用的运行时配置保存到默认数据库，让各插件在运行时修改自己的配置，并让各实例保持一致。",
+      "zh-TW": "將應用程式的執行階段設定儲存至預設資料庫，讓外掛在執行時修改自己的設定，並讓各執行個體保持一致",
+      "ja-JP": "実行時の設定を既定のデータベースに保存し、プラグインによる実行中の設定変更とインスタンス間の同期に対応",
+      "ko-KR": "런타임 구성을 기본 데이터베이스에 저장하고, 실행 중 플러그인의 설정 변경 및 인스턴스 간 구성 동기화 지원",
+      "ru-RU": "Хранит конфигурацию приложения в базе данных по умолчанию, позволяет плагинам менять свои настройки во время работы и синхронизирует экземпляры",
+      "de-DE": "Speichert die Laufzeitkonfiguration in der Standarddatenbank, lässt Plugins ihre Einstellungen im Betrieb ändern und hält alle Instanzen synchron",
+      "es-ES": "Guarda la configuración de ejecución en la base de datos predeterminada, permite que los plugins cambien sus ajustes en marcha y mantiene sincronizadas las instancias",
+      "fr-FR": "Enregistre la configuration d’exécution dans la base de données par défaut, laisse les plugins modifier leurs réglages en cours d’exécution et garde les instances synchronisées",
+      "pt-BR": "Salva a configuração de execução no banco de dados padrão, permite que os plugins alterem suas configurações em execução e mantém as instâncias sincronizadas",
+      "id-ID": "Menyimpan konfigurasi aplikasi di database bawaan, memungkinkan plugin mengubah pengaturannya saat berjalan, dan menjaga semua instans tetap selaras",
+      "vi-VN": "Lưu cấu hình ứng dụng vào cơ sở dữ liệu mặc định, cho phép plugin thay đổi cài đặt khi đang chạy và giữ các phiên bản chạy đồng bộ"
     },
     "pluginPolicy": "preinstall-and-enable"
   },

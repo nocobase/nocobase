@@ -1,13 +1,24 @@
 /**
- * What this plugin offers to be granted (`docs/approval/spec/api.md` section 2): its two pages and the business
- * actions of its two businesses, each registered with the authorization plugin as a resource
+ * What this plugin offers to be granted (`docs/approval/spec/api.md` section 2): the approval management page and the
+ * actions of its two businesses, each registered with the authorization plugin as a System settings resource
  * (`server/providers/authorization.ts`), which is also how the agents plugin lists them as agent actions. In the first phase every action is held or not: there is no `related` level.
  * Starting, handling and reading one's own documents need no business action; the initiators and the task assignments
  * of an approval decide them (section 2.3).
  */
-import { PACKAGE_NAME, PAGES, type Page } from './names.js';
+import {
+  PACKAGE_NAME,
+  PAGES,
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+  type Page,
+} from './names.js';
 
-export { PAGES, type Page };
+export {
+  PAGES,
+  SETTINGS_APPROVALS_PAGE,
+  SETTINGS_APPROVALS_PAGE_ID,
+  type Page,
+};
 
 /** The namespace of every title below, in the plugin's locales. */
 export const ACCESS_NAMESPACE: typeof PACKAGE_NAME = PACKAGE_NAME;
@@ -21,7 +32,7 @@ export const RESOURCE_TYPE = 'approvalFlows';
 /**
  * | Business                  | Action      | Allows                                                                    |
  * | ------------------------- | ----------- | ------------------------------------------------------------------------- |
- * | `approvalFlows.flows`     | `view`      | open approval management; read approvals, versions, drafts, settings      |
+ * | `approvalFlows.flows`     | `view`      | read approvals, versions, drafts, settings                                |
  * |                           | `manage`    | create and design approvals, write their code, run tests, enable a        |
  * |                           |             | version, switch submissions, import                                       |
  * |                           | `configure` | change the people of this environment                                     |
@@ -91,24 +102,9 @@ export const BUSINESS_KEYS: readonly {
 );
 
 /**
- * No credential holds these: scoped API keys and agents are refused them, so deleting and administering documents stay
- * with people.
+ * How much harm an action can do: the permission editor marks it and never turns it on by itself. An agent that
+ * follows its person never takes a `high` one; it must be given by name.
  */
-export const HUMAN_ONLY_KEYS: readonly string[] = [
-  'approvalFlows.flows/delete',
-  'approvalFlows.documents/manage',
-];
-
-/**
- * Agents may take these but a scoped API key may not. An agent's routes keep activation, the enable switch and imports
- * with people (`identities: ['person']`); a scoped key has no such limit, so it never holds `manage`.
- */
-export const KEY_EXCLUDED_KEYS: readonly string[] = [
-  'approvalFlows.flows/manage',
-  'approvalFlows.flows/configure',
-];
-
-/** How much harm an action can do: the role editor marks it and never turns it on by itself. */
 export const ACTION_RISKS: Readonly<
   Partial<Record<string, 'sensitive' | 'high'>>
 > = {
@@ -192,7 +188,7 @@ export function businessText(
 /** A business action's title (`access.businesses.flows.actions.view.title`). */
 export function actionText(
   key: string,
-  part: 'title' | 'humanOnly' | 'description',
+  part: 'title' | 'description',
   namespace: string = ACCESS_NAMESPACE,
 ): { readonly key: string; readonly ns: string } {
   const [business = '', action = ''] = key.split('/');

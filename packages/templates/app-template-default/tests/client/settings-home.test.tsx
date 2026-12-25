@@ -245,13 +245,25 @@ it('lists the system settings pages on a phone, with search and a way back', asy
   onPhone();
   const user = userEvent.setup();
   await mount();
+  const heading = await screen.findByRole('heading', {
+    name: 'System settings',
+  });
+  expect(heading).toBeVisible();
+  const back = screen.getByRole('link', { name: 'Back' });
+  expect(back).toHaveAttribute('href', '/main');
+  // The arrow sits to the left of the page title, leaving search full width below.
+  expect(back).toHaveTextContent('');
+  const header = back.closest('[data-slot="settings-directory-header"]');
+  expect(header).not.toBeNull();
+  expect(header).toContainElement(heading);
   expect(
-    await screen.findByRole('heading', { name: 'System settings' }),
-  ).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
-    'href',
-    '/main',
+    back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const search = screen.getByRole('searchbox');
+  expect(search.closest('[data-slot="settings-top"]')).not.toContainElement(
+    back,
   );
+  expect(document.querySelector('[data-slot="sidebar-separator"]')).toBeNull();
   const menu = screen.getByRole('navigation', { name: 'Settings navigation' });
   expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
   const roles = () =>

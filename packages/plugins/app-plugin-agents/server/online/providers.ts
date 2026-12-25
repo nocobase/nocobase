@@ -36,6 +36,7 @@ import {
   providerOf,
   type ModelProviderName,
 } from '../../shared/models.js';
+import { CheckFailedError } from './check-failure.js';
 import { modelProviderOf, registeredClient } from './provider-registry.js';
 
 import { openAISearchCall, type OpenAISearchCall } from './search/openai.js';
@@ -287,8 +288,9 @@ export function embeddingModel(
       // Keep chat on Alibaba's SDK; embeddings use the service's compatible endpoint unchanged.
       const baseURL = baseUrlOf(connection);
       if (!baseURL)
-        throw new Error(
+        throw new CheckFailedError(
           'Alibaba embedding requires an OpenAI-compatible base URL.',
+          { reason: 'baseUrlRequired' },
         );
       return {
         model: wrapEmbeddingModel({
@@ -554,6 +556,10 @@ function listRequest(connection: ModelConnection): ListRequest {
   }
 }
 
+/** What a failed request says when the provider said nothing. */
+export const httpStatusText = (status: number): string =>
+  `The provider answered HTTP ${status}.`;
+
 /** The provider's answer to a failed request, in its words when it gave them. */
 function failureText(status: number, text: string): string {
   try {
@@ -564,7 +570,7 @@ function failureText(status: number, text: string): string {
   } catch {
     // Not JSON: the status says it.
   }
-  return `The provider answered HTTP ${status}.`;
+  return httpStatusText(status);
 }
 
 /** The model ids the provider lists over the connection, sorted; throws with the provider's reason when it will not. */
@@ -582,23 +588,33 @@ export async function listModels(
       ),
     ].sort((a, b) => a.localeCompare(b));
   const base = baseUrlOf(connection);
-  if (!base) throw new Error('Set the base URL of the provider’s API.');
+  if (!base)
+    throw new CheckFailedError('Set the base URL of the provider’s API.', {
+      reason: 'baseUrlRequired',
+    });
   const request = listRequest(connection);
   const root = base.replace(/\/+$/u, '');
-  const response = await modelFetch(
-    `${request.base ? request.base(root) : root}${request.path}`,
-    {
-      headers: { ...headersOf(connection), ...request.headers },
-      signal,
-    },
-  );
+  const url = `${request.base ? request.base(root) : root}${request.path}`;
+  const response = await modelFetch(url, {
+    headers: { ...headersOf(connection), ...request.headers },
+    signal,
+  });
   const text = await response.text();
-  if (!response.ok) throw new Error(failureText(response.status, text));
+  if (!response.ok)
+    throw new APICallError({
+      message: failureText(response.status, text),
+      url,
+      requestBodyValues: {},
+      statusCode: response.status,
+      responseBody: text,
+    });
   let body: unknown;
   try {
     body = JSON.parse(text) as unknown;
   } catch {
-    throw new Error('The provider’s model list is not JSON.');
+    throw new CheckFailedError('The provider’s model list is not JSON.', {
+      reason: 'invalidModelList',
+    });
   }
   const ids = new Set(
     request

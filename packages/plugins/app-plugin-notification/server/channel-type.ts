@@ -8,6 +8,7 @@ import type {
   NotificationProviderSendInput,
   ProviderSendResult,
 } from './types.js';
+import type { NotificationSource } from './source.js';
 
 export interface ChannelConfig {
   readonly type: string;
@@ -58,7 +59,7 @@ export interface NotificationContent extends NotificationTemplateContent {
   /** Where opening the notification leads. */
   readonly target?: NotificationTarget;
   /** The record the notification is about. */
-  readonly source?: { readonly type: string; readonly referenceId?: string };
+  readonly source?: NotificationSource;
   /** The logical send's idempotency key, for a channel that deduplicates on its own (a push `dedupeKey`). */
   readonly key: string;
 }
@@ -126,8 +127,8 @@ export interface ChannelIssue {
   readonly message: string | NotificationI18nText;
   /** The channel cannot send a test until it is fixed. */
   readonly blocksTest?: boolean;
-  /** The place on the settings page that fixes it, linked in the message. */
-  readonly link?: NotificationSettingsLink;
+  /** The place that fixes it, linked in the message. */
+  readonly link?: NotificationSettingsLink | NotificationAppLink;
 }
 
 /** A place on the notification settings page: a tab, and the setting to focus there. */
@@ -137,6 +138,14 @@ export interface NotificationSettingsLink {
   readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
   /** The key of the setting to scroll to and focus, such as `push.contact`. */
   readonly field?: string;
+}
+
+/** Another page of the application. */
+export interface NotificationAppLink {
+  /** The link's text. */
+  readonly text: string | NotificationI18nText;
+  /** A path without the deployment prefix, such as `/settings/authentication`. Another site is not linked. */
+  readonly path: string;
 }
 
 /**
@@ -162,6 +171,11 @@ export interface NotificationSettingField {
   }[];
   /** The options are the entry names under this configuration path, such as `mailers` or `jobs.backends`. */
   readonly optionsFrom?: string;
+  /**
+   * Keeps only the entries of `optionsFrom` whose `field` is `equals`, such as the authenticators of one type:
+   * `{ field: 'type', equals: 'feishu' }`.
+   */
+  readonly optionsWhere?: { readonly field: string; readonly equals: string };
   /** Shown under the form's Advanced section. */
   readonly advanced?: boolean;
   /** Shown only while the form's `field` has this value. */

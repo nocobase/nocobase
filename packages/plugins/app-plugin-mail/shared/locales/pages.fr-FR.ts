@@ -4,10 +4,11 @@ const pagesFrFR: MailPagesResource = {
   navigation: {
     mail: 'Boîtes mail',
     mailTeam: "Boîtes mail de l'équipe",
-    mailAccounts: 'Mes boîtes mail',
+    mailAccounts: 'Paramètres de messagerie',
     mailAccountsDescription:
       'Connectez vos boîtes aux lettres et gérez signatures, modèles et étiquettes.',
     mailSettings: 'Boîtes mail',
+    mailAdministration: 'Administration de la messagerie',
     mailSettingsDescription:
       "Fournisseurs de messagerie, état de chaque compte, journaux de synchronisation et d'envoi.",
   },
@@ -20,15 +21,15 @@ const pagesFrFR: MailPagesResource = {
     section: 'Boîtes mail',
     team: {
       title: "Boîtes mail de l'équipe",
-      description: 'Courrier synchronisé des membres, en lecture seule.',
+      description:
+        'Messages synchronisés des membres, hors brouillons non envoyés.',
       actions: {
         view: 'Afficher',
-        process: 'Traiter (marquer comme lu, suivre, archiver)',
+        process:
+          'Traiter (marquer comme lu ou non lu, suivre, archiver ; déplacer ou supprimer via l’API)',
       },
     },
     settings: {
-      sessionRequired:
-        'La gestion des tâches de messagerie nécessite une session ouverte.',
       title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
@@ -37,8 +38,6 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'La modification de la configuration des boîtes mail nécessite une session ouverte.',
       title: 'Configuration des boîtes mail',
       actions: {
         manage: "Modifier les fournisseurs et les paramètres d'exécution",
@@ -53,13 +52,13 @@ const pagesFrFR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
-      reauthorize: 'Reconnecter dans Mes boîtes mail',
+      reauthorize: 'Reconnecter dans Paramètres de messagerie',
       needsReauthorization: 'Réautorisation requise',
     },
     accounts: {
-      title: 'Mes boîtes mail',
+      title: 'Paramètres de messagerie',
       description:
-        "Connectez vos boîtes mail pour envoyer et recevoir des messages. Vous seul voyez votre courrier ; les personnes ayant accès aux Boîtes mail de l'équipe peuvent le lire sans le modifier.",
+        'Connectez vos boîtes mail pour envoyer et recevoir des messages. Les membres autorisés à afficher les Boîtes mail de l’équipe peuvent lire vos messages synchronisés, hors brouillons non envoyés. Ceux qui peuvent les traiter peuvent aussi modifier leur statut de lecture et leur suivi, les archiver et, via l’API, les déplacer ou les supprimer.',
       reauthorizationNotice:
         "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
       reauthorize: 'Reconnecter',
@@ -120,7 +119,7 @@ const pagesFrFR: MailPagesResource = {
       confirmArchive_other: 'Archiver {{count}} messages ?',
       confirmArchive_many: 'Archiver {{count}} messages ?',
       confirmDescription:
-        'Cela modifie les boîtes des membres et, à la prochaine synchronisation, leurs fournisseurs de messagerie.',
+        'Cela modifie les boîtes mail des membres. Les changements sont envoyés immédiatement à leurs fournisseurs de messagerie.',
       confirmMarkRead_one: 'Marquer {{count}} message comme lu ?',
       confirmMarkRead_other: 'Marquer {{count}} messages comme lus ?',
       confirmMarkRead_many: 'Marquer {{count}} messages comme lus ?',
@@ -199,6 +198,18 @@ const pagesFrFR: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com et Hotmail n’acceptent plus les mots de passe via IMAP/SMTP. Pour les connecter, choisissez le type Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           "{{count}} compte doit être réautorisé et ne se synchronisera ni n'enverra tant que son membre ne l'aura pas reconnecté",
@@ -336,7 +347,7 @@ const pagesFrFR: MailPagesResource = {
           step2:
             "Ajoutez une instance sous mail.providers dans config.yml comme ci-dessous, puis redémarrez l'application.",
           step3:
-            "Les membres se connectent avec leur propre adresse et mot de passe dans Paramètres personnels › Mes boîtes mail ; aucun secret partagé n'est stocké ici.",
+            "Les membres se connectent avec leur propre adresse et mot de passe dans Boîtes mail › Paramètres de messagerie ; aucun secret partagé n'est stocké ici.",
           prompt:
             'Ajoute un fournisseur de messagerie IMAP / SMTP à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: imap-smtp\n- Renseigne host, port et secure pour imap et smtp selon notre service de messagerie, et laisse la vérification des certificats activée\n- Si le serveur SMTP ne conserve pas les messages envoyés, définis sentCopyMode: client et sentFolder\nVérifie ensuite que la configuration passe la validation au démarrage.',
         },
@@ -401,7 +412,7 @@ const pagesFrFR: MailPagesResource = {
         showRunsOf: 'Journaux de synchronisation de {{address}}',
         noMatches: 'Aucun compte ne correspond à ces filtres.',
         empty: "Aucun membre n'a encore connecté de compte.",
-        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Paramètres personnels › Mes boîtes mail.',
+        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Boîtes mail › Paramètres de messagerie.',
       },
       logs: {
         accountFilter: 'Compte : {{address}}',
@@ -500,6 +511,28 @@ const pagesFrFR: MailPagesResource = {
         keepSecret: 'Inchangé',
         conflict:
           "Quelqu'un d'autre a modifié la configuration avant vous. Elle a été rechargée ; enregistrez de nouveau pour appliquer vos modifications.",
+        preset: 'Modèle',
+        presetCustom: 'Personnalisé',
+        presetHints: {
+          'gmail-imap':
+            'Les membres activent la validation en deux étapes et se connectent avec un mot de passe d’application. Pour une équipe ou Google Workspace, préférez le type Gmail (OAuth).',
+          'yahoo-mail':
+            'Les membres se connectent avec un mot de passe d’application généré dans les paramètres de sécurité de leur compte Yahoo.',
+          'icloud-mail':
+            'SMTP fonctionne uniquement sur le port 587 avec STARTTLS, déjà renseigné. Les membres se connectent avec un mot de passe pour application Apple.',
+          'zoho-mail':
+            'Ce sont les serveurs des comptes américains (.com). Pour les comptes de l’UE, d’Inde ou de Chine, remplacez le suffixe de l’hôte par .eu, .in ou .com.cn.',
+          fastmail:
+            'Les membres se connectent avec un mot de passe d’application créé pour les applications tierces dans les paramètres Fastmail.',
+          'tencent-exmail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'aliyun-qiye':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          'qq-mail':
+            'Les membres activent d’abord IMAP/SMTP dans leur webmail, puis se connectent avec un code d’autorisation ou un mot de passe propre au client.',
+          custom:
+            'Saisissez les adresses, les ports et le chiffrement indiqués par votre service de messagerie.',
+        },
         typeFixed: "Le type ne peut plus être modifié après l'ajout.",
         advanced: 'Avancé',
         port: 'Port',
@@ -519,7 +552,7 @@ const pagesFrFR: MailPagesResource = {
           range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
           https: 'Saisissez une adresse publique commençant par https://.',
           returnPage:
-            'Saisissez un chemin tel que /main/me/mail ou une adresse complète.',
+            'Saisissez un chemin tel que /main/mailboxes/accounts ou une adresse complète.',
           tooLong: 'Saisissez au plus {{max}} caractères.',
           secretMissing:
             "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",

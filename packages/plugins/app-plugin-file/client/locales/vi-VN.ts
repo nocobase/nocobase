@@ -60,9 +60,6 @@ const viVN: LocaleResource<typeof enUS> = {
       disk: 'Lưu trên',
       download: 'Tải xuống',
       files: 'Tệp',
-      setting: 'Thiết lập',
-      value: 'Giá trị hiện tại',
-      source: 'Nguồn',
       actions: 'Thao tác',
     },
     default: 'Mặc định',
@@ -78,7 +75,7 @@ const viVN: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (trong thư mục ứng dụng)',
       outsideApp: 'Ngoài thư mục ứng dụng',
       bucketMissing: 'chưa đặt bucket',
-      endpoint: 'endpoint {{host}}',
+      endpoint: 'điểm cuối {{host}}',
       domain: 'tên miền {{host}}',
       unknown: 'Đặt trong mã',
     },
@@ -124,7 +121,12 @@ const viVN: LocaleResource<typeof enUS> = {
     defaultSubtitle: 'Các tệp mới tải lên được lưu ở đây theo mặc định.',
     notDefaultSubtitle: 'Chỉ được dùng bởi các tính năng chỉ định nó.',
     notFound: 'Đĩa {{disk}} chưa được cấu hình.',
+    configuration: 'Cấu hình cơ bản',
+    rowActions: 'Thao tác với {{disk}}',
+    viewDetails: 'Xem cấu hình và chẩn đoán',
     howToChange: 'Cách thay đổi',
+    howToChangeIntro:
+      'Đặt `drive.disks.{{disk}}` trong `config.yml`, rồi triển khai lại ứng dụng.',
     howToChangeNote:
       'Cũng hỗ trợ Alibaba Cloud OSS (`oss`) và driver tùy chỉnh. Triển khai lại sau khi thay đổi, và nâng giới hạn kích thước nội dung yêu cầu của reverse proxy lên ít nhất bằng kích thước tệp tối đa.',
     snippet: {
@@ -144,12 +146,9 @@ const viVN: LocaleResource<typeof enUS> = {
         'hoặc dùng provider: aliyun-ecs-ram-role thay cho khóa, không dùng cả hai',
     },
     check: {
-      title: 'Kiểm tra',
-      run: 'Kiểm tra',
-      rerun: 'Kiểm tra lại',
+      title: 'Kiểm tra đọc ghi',
+      run: 'Kiểm tra ổ đĩa',
       all: 'Kiểm tra tất cả ổ đĩa',
-      allRunning: 'Đang kiểm tra ổ đĩa…',
-      runDisk: 'Kiểm tra {{disk}}',
       announce: '{{disk}}: {{result}}',
       announceAll:
         'Đã kiểm tra tất cả ổ đĩa. Đạt: {{ok}}. Không đạt hoặc không chạy được: {{failed}}.',

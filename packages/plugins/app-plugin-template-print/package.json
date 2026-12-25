@@ -1,17 +1,37 @@
 {
   "name": "@nocobase/app-plugin-template-print",
   "displayName": "Template Print",
-  "description": "Agent Skill for implementing template printing in NocoBase 3 applications.",
-  "version": "3.0.0-beta.1",
+  "description": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
+  "version": "3.0.0-beta.3",
   "nocobase": {
-    "pluginPolicy": "preinstall-only",
+    "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Template printing",
-      "zh-CN": "模板打印"
+      "zh-CN": "模板打印",
+      "zh-TW": "範本列印",
+      "ja-JP": "テンプレート印刷",
+      "ko-KR": "템플릿 인쇄",
+      "ru-RU": "Печать по шаблону",
+      "de-DE": "Vorlagendruck",
+      "es-ES": "Impresión con plantillas",
+      "fr-FR": "Impression par modèle",
+      "pt-BR": "Impressão com modelos",
+      "id-ID": "Pencetakan templat",
+      "vi-VN": "In theo mẫu"
     },
     "description": {
-      "en-US": "An Agent Skill that prints records with templates",
-      "zh-CN": "用模板打印记录的 Agent Skill"
+      "en-US": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
+      "zh-CN": "为服务端插件提供 DOCX 模板渲染和检查服务。",
+      "zh-TW": "為 NocoBase 外掛提供伺服器端 DOCX 文件產生和範本檢查功能",
+      "ja-JP": "NocoBase プラグイン向けのサーバー側 DOCX 文書生成とテンプレート検査",
+      "ko-KR": "NocoBase 플러그인용 서버 측 DOCX 문서 생성 및 템플릿 검사",
+      "ru-RU": "Формирование документов DOCX на сервере и проверка шаблонов для плагинов NocoBase",
+      "de-DE": "Serverseitige DOCX-Ausgabe und Vorlagenprüfung für NocoBase-Plugins",
+      "es-ES": "Generación de DOCX en el servidor y revisión de plantillas para plugins de NocoBase.",
+      "fr-FR": "Génération de DOCX côté serveur et vérification des modèles pour les plugins NocoBase.",
+      "pt-BR": "Geração de DOCX no servidor e verificação de modelos para plugins do NocoBase.",
+      "id-ID": "Pembuatan DOCX di server dan pemeriksaan templat untuk plugin NocoBase",
+      "vi-VN": "Tạo DOCX phía máy chủ và kiểm tra mẫu cho plugin NocoBase"
     }
   },
   "type": "module",
@@ -23,21 +43,59 @@
   },
   "prettier": "@nocobase/dev-config/prettier",
   "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "files": [
-    "skills"
+    "skills",
+    "dist",
+    "README.md"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./package.json": "./package.json"
+    }
   },
   "scripts": {
+    "clean": "node ./scripts/clean-dist.mjs",
+    "build": "pnpm clean && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "pnpm format:check"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
   },
   "devDependencies": {
+    "@nocobase/app-server": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
-    "prettier": "catalog:"
+    "@types/carbone": "3.2.5",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "carbone": "3.8.2",
+    "fflate": "0.8.3",
+    "saxes": "6.0.0"
+  },
+  "peerDependencies": {
+    "@nocobase/app-server": "workspace:^"
   }
 }

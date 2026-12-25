@@ -35,16 +35,17 @@ const viVN: LocaleResource<typeof enUS> = {
     page: 'Trang {{page}} · {{pageSize}} mỗi trang',
   },
   nav: {
-    myAccounts: 'Hộp thư của tôi',
+    myAccounts: 'Cài đặt thư',
     mail: 'Hộp thư',
     unread_one: '{{count}} thư chưa đọc',
     unread_other: '{{count}} thư chưa đọc',
     syncLogs: 'Nhật ký đồng bộ hóa',
     sendLogs: 'Gửi nhật ký',
-    devAccounts: 'Hộp thư của tôi',
+    devAccounts: 'Cài đặt thư',
   },
   actions: {
     refresh: 'Làm mới',
+    done: 'Xong',
   },
   workspace: {
     pagination: 'Trang cuộc hội thoại',
@@ -52,6 +53,10 @@ const viVN: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} của {{total}}',
     noResults: '0 kết quả',
     accountOfMessage: 'Tài khoản',
+    receivedInAccount: 'Nhận tại',
+    sentFromAccount: 'Gửi từ',
+    toRecipients: 'Đến {{recipients}}',
+    noRecipients: 'Không có người nhận',
     clearSearch: 'Xóa tìm kiếm',
     filter: 'Bộ lọc',
     loadingConversation: 'Đang tải cuộc hội thoại…',
@@ -160,8 +165,7 @@ const viVN: LocaleResource<typeof enUS> = {
       updates: 'Cập nhật',
       forums: 'Diễn đàn',
     },
-    noAccounts:
-      'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
+    noAccounts: 'Kết nối hộp thư trong Cài đặt thư để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
     emptyFolder: 'Không có thư nào trong thư mục này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
@@ -309,6 +313,7 @@ const viVN: LocaleResource<typeof enUS> = {
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
     name: 'Tên mẫu',
+    useNow: 'Dùng ngay',
     delete: 'Xóa mẫu',
     deleteTitle: 'Xóa mẫu?',
     deleteDescription:
@@ -449,6 +454,13 @@ const viVN: LocaleResource<typeof enUS> = {
         'Trước tiên hãy yêu cầu quản trị viên định cấu hình nhà cung cấp thư này',
       emailAddress: 'Địa chỉ email',
       username: 'Tên người dùng (tùy chọn)',
+      passwordHints: {
+        appPassword: 'Nhập mật khẩu ứng dụng, không phải mật khẩu tài khoản.',
+        authorizationCode:
+          'Nhập mã ủy quyền hoặc mật khẩu dành riêng cho ứng dụng thư, không phải mật khẩu đăng nhập.',
+        generic:
+          'Nếu hộp thư dùng xác minh hai bước hoặc đăng nhập an toàn, hãy nhập mật khẩu ứng dụng hoặc mã ủy quyền.',
+      },
       usernameDescription:
         'Thông thường là địa chỉ email của bạn. Để trống để sử dụng địa chỉ email bạn đã nhập.',
       password: 'Mật khẩu',
@@ -611,7 +623,7 @@ const viVN: LocaleResource<typeof enUS> = {
     authentication:
       'Ủy quyền tài khoản thư không hợp lệ hoặc đã hết hạn. Hãy kết nối lại tài khoản và thử lại.',
     configuration:
-      'Cấu hình nhà cung cấp thư không đầy đủ hoặc không hợp lệ. Yêu cầu quản trị viên thư kiểm tra cài đặt tài khoản.',
+      'Cấu hình nhà cung cấp thư không đầy đủ hoặc không hợp lệ. Yêu cầu quản trị viên thư kiểm tra cài đặt nhà cung cấp.',
     recipient:
       'Nhà cung cấp thư đã từ chối một hoặc nhiều người nhận. Kiểm tra địa chỉ và chính sách người nhận.',
     content:

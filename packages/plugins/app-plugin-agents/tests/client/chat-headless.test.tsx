@@ -41,7 +41,10 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
 const chat = await import('../../client/chat.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 const { CHAT_PANEL_STORAGE_KEY } = chat;
-const { ChatClientProvider } = await import('../../client/chat/controller.js');
+const { useDefaultConversation } =
+  await import('../../client/pages/chat/default-conversation.js');
+const { ChatClientProvider } =
+  await import('../../client/chat/controller-host.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
 const catalog: ModelService[] = ['first', 'second'].map((name) => ({
@@ -576,6 +579,49 @@ describe('headless chat hooks', () => {
       archived: 'false',
       pageToken: 'next',
     });
+  });
+});
+
+describe('the conversation opened by default', () => {
+  const waiting = (id: string): ConversationSummary => ({
+    ...summary(id),
+    needsYou: { reason: 'reply', seq: 1, text: null },
+  });
+  const open = () => renderHook(() => useDefaultConversation(true));
+
+  it('finds one that needs the viewer on an older page, when the server counts one', async () => {
+    Object.assign(api.routes, {
+      'agents/conversationAttention': () => ({ unread: 1, needsYou: 1 }),
+      'agents/conversations': ({
+        query,
+      }: {
+        query: { pageToken?: unknown };
+      }) =>
+        query.pageToken
+          ? { data: [waiting('c3'), waiting('c4')], meta: {} }
+          : { data: [summary('c1')], meta: { nextPageToken: 'next' } },
+    });
+    const { result } = open();
+    expect(result.current).toBeUndefined();
+    await waitFor(() => expect(result.current).toEqual({ id: 'c3' }));
+  });
+
+  it('reads no older page when none needs the viewer', async () => {
+    api.routes['agents/conversationAttention'] = () => ({
+      unread: 0,
+      needsYou: 0,
+    });
+    const { result } = open();
+    await waitFor(() => expect(result.current).toEqual({ id: 'c1' }));
+    expect(callsTo('GET', 'agents/conversations')).toHaveLength(1);
+  });
+
+  it('chooses nothing when the conversations cannot be read', async () => {
+    api.routes['agents/conversations'] = () => {
+      throw new Error('offline');
+    };
+    const { result } = open();
+    await waitFor(() => expect(result.current).toBeNull());
   });
 });
 

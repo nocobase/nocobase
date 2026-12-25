@@ -27,10 +27,10 @@ const zhCN: TaskCenterUiLocale = {
       closed: '{{time}}结束',
     },
     selection: {
-      select: '选择“{{name}}”',
-      lockedTask: '“{{name}}”不可选：已选择{{type}}，只能同时选择同类事项',
-      otherType: '已选择{{type}}，只能同时选择同类事项',
-      unsupportedTask: '“{{name}}”不支持批量处理',
+      select: '选择「{{name}}」',
+      lockedTask: '「{{name}}」不可选：已选择 {{type}}，仅支持同时选择同类事项',
+      otherType: '已选择 {{type}}，仅支持同时选择同类事项',
+      unsupportedTask: '「{{name}}」不支持批量处理',
       unsupported: '此类事项需逐项处理',
     },
     bulk: {
@@ -42,16 +42,16 @@ const zhCN: TaskCenterUiLocale = {
     },
     empty: {
       pending: {
-        title: '都处理完了',
-        description: '这里没有等你处理的事项。',
+        title: '暂无待办事项',
+        description: '当前没有需要你处理的事项。',
       },
       closed: {
-        title: '还没有已结事项',
-        description: '处理完成或被取消的事项会出现在这里。',
+        title: '暂无已结事项',
+        description: '处理完成或已取消的事项会显示在这里。',
       },
       all: {
         title: '暂无事项',
-        description: '此类事项到达后会出现在这里。',
+        description: '此类事项到达后会显示在这里。',
       },
       showAll: '查看全部',
     },

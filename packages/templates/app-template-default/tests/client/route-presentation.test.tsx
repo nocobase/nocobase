@@ -1,7 +1,9 @@
-import type {
-  AppClientRegisteredRoute,
-  AppClientRouteComponentModule,
+import {
+  resolveAppClientContributions,
+  type AppClientRegisteredRoute,
+  type AppClientRouteComponentModule,
 } from '@nocobase/app-client/plugins';
+import approvals from '@nocobase/app-plugin-approvals/client';
 import { apiClientToken } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -19,9 +21,11 @@ import {
   createMemoryRouter,
   Link,
   Outlet,
+  Route,
   RouterProvider,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -288,6 +292,45 @@ describe('route presentations', () => {
     ).toBeVisible();
     expect(screen.queryByText(/internal-page-name/u)).toBeNull();
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'its presentation title',
+      { presentation: { kind: 'dialog', title: 'settings.newUser' } as const },
+      'You do not have permission to access New user.',
+    ],
+    [
+      'no name when it has no title',
+      { presentation: { kind: 'child-page' } as const },
+      'You do not have permission to access this page.',
+    ],
+  ])('names a denied page without navigation by %s', async (_, extra, text) => {
+    const user = await renderItems(
+      [
+        page(
+          'internal-page-name',
+          '/items/pages',
+          async () => ({ default: CreateForm }),
+          {
+            authz: {
+              resource: { type: 'page', id: 'items.pages' },
+              action: 'access',
+            },
+            ...extra,
+          },
+        ),
+      ],
+      answerApi(({ path }) =>
+        path === 'authorization/permissions'
+          ? { data: { unrestricted: false, permissions: [] } }
+          : null,
+      ),
+    );
+    await user.click(screen.getByRole('link', { name: 'Open child page' }));
+
+    expect(await screen.findByText(text, {}, LOAD)).toBeVisible();
+    expect(screen.queryByText(/internal-page-name/u)).toBeNull();
   });
 
   it('retries a failed module inside its dialog without remounting the parent page', async () => {
@@ -590,5 +633,101 @@ describe('route overlay host', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Secret record' }),
     ).toBeVisible();
+  });
+});
+
+/**
+ * The approval center's registered route tree, its pages replaced by stubs naming themselves above their outlet and
+ * moved into this application's namespace, whose translations the page states read.
+ */
+function approvalCenterRoutes(): readonly AppClientRegisteredRoute[] {
+  const stub = (
+    nodes: readonly AppClientRegisteredRoute[],
+  ): readonly AppClientRegisteredRoute[] =>
+    nodes.map((route) => ({
+      ...route,
+      packageName: packageMetadata.name,
+      ...(route.componentLoader
+        ? {
+            componentLoader: async () => ({
+              default: () => (
+                <section>
+                  <h1>{route.name}</h1>
+                  <Outlet />
+                </section>
+              ),
+            }),
+          }
+        : {}),
+      ...(route.children ? { children: stub(route.children) } : {}),
+    }));
+  const plugin = approvals();
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: plugin.packageName,
+      source: 'plugin',
+      routes: plugin.routes ?? [],
+    },
+  ]);
+  return stub(routes.filter((route) => route.path === '/approvals'));
+}
+
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => void navigate(-1)}>
+      Back
+    </button>
+  );
+}
+
+describe('route tree addresses', () => {
+  it('opens the declared default child in place of the parent address, so Back skips it', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(
+      <>
+        <Routes>
+          <Route path='/' element={<Link to='/approvals'>Open center</Link>} />
+          {renderRouteTree(approvalCenterRoutes())}
+        </Routes>
+        <Location />
+        <Back />
+      </>,
+      { ...options, route: '/' },
+    );
+    await user.click(await screen.findByRole('link', { name: 'Open center' }));
+    // The headings nest: the center's layout above the list. A pathless group in between renders nothing of its own.
+    expect(
+      await screen.findByRole('heading', { name: 'approvals-pending' }, LOAD),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'approvals' })).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/approvals\/pending$/,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open center' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+  });
+
+  it('keeps a child address without redirecting it', async () => {
+    await renderWithApp(
+      <>
+        <Routes>{renderRouteTree(approvalCenterRoutes())}</Routes>
+        <Location />
+      </>,
+      { ...options, route: '/approvals/mine' },
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'approvals-mine' }, LOAD),
+    ).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/approvals\/mine$/,
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'approvals-pending' }),
+    ).toBeNull();
   });
 });

@@ -104,7 +104,7 @@ The centralized configuration page and routes have been removed. Delete links, e
 
 Replace `GET /api/config` and the remote `config items` command with local `pnpm nocobase config list` or `config get <path> --explain`. Replace `GET /api/config/status` and remote `config nodes` with local `pnpm nocobase config status`. Use `config set` or `config unset` with `--target store` for runtime overrides. Move browser reads and former `PATCH /api/config` or `POST /api/config/restart` calls to the owning plugin's settings routes. Authenticate and authorize each action, restrict writes to the plugin's fields and use `app.config.update()`, `toApiError()` and `requestRestart()` on the server.
 
-A later release of `@nocobase/app-plugin-config` adds Interface and appearance (`/settings/appearance`) in Application & appearance, a new first category of System settings, so the System settings entry opens there for an administrator. Only unrestricted administrators see the page until a role is granted `settings.appearance` with `config.appearance`. Remove a page of the application's own at that address, and a settings category of its own named `application`. To apply a new default language without a restart, change `apply` from `'restart'` to `'live'` in `server/config/i18n.ts`.
+A later release of `@nocobase/app-plugin-config` adds Appearance (`/settings/appearance`) in Application & appearance, a new first category of System settings, so the System settings entry opens there for an administrator. Only unrestricted administrators see the page until a role is granted `settings.appearance` with `config.appearance`. Remove a page of the application's own at that address, and a settings category of its own named `application`. To apply a new default language without a restart, change `apply` from `'restart'` to `'live'` in `server/config/i18n.ts`.
 
 A copy ejected from the file storage or notification settings page no longer compiles where it imports `FileStorageConfigLink` or `NotificationConfigLink`. Remove the import and the element; the page they led to is read-only.
 
@@ -181,6 +181,16 @@ A release whose Default template has `testDir: './tests/playwright'` in `playwri
 ### The template's copy moved to `client/locales/system/`
 
 A release whose template has `client/locales/system/en-US.ts` keeps the template's own copy there — the shell, the sign-in pages, shared components and the homepage — and `client/locales/en-US.ts` and `zh-CN.ts` spread it before the application's own groups. Earlier releases kept everything in one file per language. Take the template's `client/locales/system/` as it is, then reduce each application locale file to `...systemEnUS` (or `...systemZhCN`) followed by the groups the application added itself: compare each group with the template's previous locale file, drop the ones the application never changed, and keep a reworded template key after the spread. A shared group the application extended, such as `navigation`, becomes `navigation: { ...systemEnUS.navigation, <the application's entries> }`. Run `pnpm exec tsc -p tsconfig.json --noEmit` and `tests/client/app-locale-coverage.test.ts` afterward. From then on, an upgrade replaces `client/locales/system/` and leaves the application's locale files alone.
+
+### The template offers Japanese
+
+A release whose template has `client/locales/system/ja-JP.ts` adds Japanese to the language picker. Copy in every `ja-JP.ts` the target adds under `client/` and `server/`, and add the `ja-JP` loader entry to `client/locales/index.ts` and `server/locales/index.ts`, keeping the languages the application added itself. Leave the application's `en-US.ts` and `zh-CN.ts` alone: `ja-JP.ts` is typed as `PartialLocaleResource`, so the application's own groups need no Japanese for type checking and show in the default language until someone writes it.
+
+- **The application already has `ja-JP.ts`**: keep its file, spread `systemJaJP` and then `fileUi` first, and keep every key the application wrote after them.
+- **The application reworded a template key**, for example under `home` or `auth.*` in `en-US.ts`: Japanese readers would see the template's wording instead. List these keys for the user and add the Japanese wording after the spread in `ja-JP.ts`. For a key inside a group such as `home` or `navigation`, spread that group, and every nested group on the way to the key, first, as in `home: { ...systemJaJP.home, title: '<the wording>' }`: a group written there replaces the template's, so without the spread the group's other texts fall back to the default language, and type checking does not report it.
+- **The application should not offer Japanese**: leave out both loader entries, `client/locales/ja-JP.ts` and `server/locales/ja-JP.ts`.
+
+Run `pnpm exec tsc -p tsconfig.json --noEmit` and `pnpm nocobase locales check`, then switch the language in the account menu and check the shell, System settings and one page of the application.
 
 ## Where the user's code lives
 
@@ -313,7 +323,7 @@ Verify the rendered directory/detail/history pages and parameter read/save behav
 
 ## Page permission label upgrades
 
-Merge the application's route-name mappings in `client/pages/settings/page-permission-titles.ts` and the navigation adapter in `client/pages/settings/permission-catalog.ts`. Preserve the `pageTitles` and `pageCatalog` options passed to the authorization plugin in `client/plugins.ts`. The plugin resolves labels for the role editor. Keep custom fallback labels for pages without navigation or breadcrumb titles, including overlays. Add missing English and Chinese translations under the existing keys. Keep route names, page IDs, grants and policies unchanged.
+Merge the application's route-name mappings in `client/pages/settings/page-permission-titles.ts` and the navigation adapter in `client/pages/settings/permission-catalog.ts`, including its `settingsMenu`, which keeps the role editor's System settings in the order and submenus of `client/config/settings-menu.ts`. Preserve the `pageTitles` and `pageCatalog` options passed to the authorization plugin in `client/plugins.ts`. The plugin resolves labels for the role editor. Keep custom fallback labels for pages without navigation or breadcrumb titles, including overlays. Add missing English and Chinese translations under the existing keys. Keep route names, page IDs, grants and policies unchanged.
 
 Reconcile `tests/client/page-permission-titles.test.ts` and check the application's resolved routes in both languages. Verify the role editor shows the intended labels and Permission check reports no untitled pages. Follow [the authorization upgrade](authorization-upgrade.md#3-preserve-editor-customizations) for action descriptions and scope labels.
 

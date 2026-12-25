@@ -2,7 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   access: {
-    settings: { appearance: 'Interface and appearance' },
+    settings: { appearance: 'Appearance' },
     actions: { read: 'View', manage: 'Change' },
   },
   common: { loading: 'Loading' },
@@ -39,7 +39,7 @@ const enUS = {
   save: { saving: 'Saving…', failed: 'The changes could not be saved.' },
   sections: {
     client: {
-      title: 'Interface and appearance',
+      title: 'Appearance',
       description:
         'Set the application name, brand images, default appearance and navigation layout.',
     },

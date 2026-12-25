@@ -1,4 +1,7 @@
-import { mailProviderLabel } from '../lib/mail-provider-label.js';
+import {
+  mailProviderLabel,
+  mailProviderName,
+} from '../lib/mail-provider-label.js';
 import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
 import { PageContainer } from '../components/page-container.js';
@@ -12,7 +15,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -43,6 +46,7 @@ import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import { useMailPageHref } from '../hooks/use-mail-accounts-href.js';
+import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import {
   Sheet,
@@ -80,7 +84,7 @@ export interface MailAccountsPageProps {
   >;
   /**
    * Renders the accounts inside a page that has its own title and its own tabs for templates, signatures and labels,
-   * such as the plugin's personal My mailboxes page: no page title and no buttons opening those managers.
+   * such as the plugin's Mail settings page: no page title and no buttons opening those managers.
    */
   readonly embedded?: boolean;
 }
@@ -134,27 +138,27 @@ export function MailAccountsView({
   const [connectFooter, setConnectFooter] = useState<HTMLElement | null>(null);
   // What an OAuth Provider's return address says, read once: the address is cleaned at once, so a reload or a shared
   // link does not tell of the connection again.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [authorizationReturn] = useState(() =>
-    readAuthorizationReturn(searchParams),
+    readAuthorizationReturn(new URLSearchParams(location.search)),
   );
   const [authorizationNotice, setAuthorizationNotice] = useState(
     authorizationReturn.notice,
   );
-  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back.
-  const returnedFromAuthorization = authorizationReturn.present;
+  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back. The
+  // other parameters and the hash stay.
   useEffect(() => {
-    if (!returnedFromAuthorization) return;
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const name of AUTHORIZATION_RETURN_PARAMS) next.delete(name);
-        return next;
-      },
+    const current = new URLSearchParams(location.search);
+    if (!AUTHORIZATION_RETURN_PARAMS.some((name) => current.has(name))) return;
+    for (const name of AUTHORIZATION_RETURN_PARAMS) current.delete(name);
+    const search = current.toString();
+    void navigate(
+      { search: search ? `?${search}` : '', hash: location.hash },
       { replace: true },
     );
-  }, [returnedFromAuthorization, setSearchParams]);
+  }, [location.hash, location.search, navigate]);
   const mailHref = useMailPageHref('mail');
   const settingsHref = useMailPageHref('mailSettings');
   const { can: canReadSettings } = useCan(MAIL_ACCESS.settingsRead);
@@ -191,6 +195,11 @@ export function MailAccountsView({
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
+  // A connected, changed or removed account also changes the Mail navigation beside this page.
+  const refreshAndNotify = (): void => {
+    refresh();
+    notifyMailNavigationChanged();
+  };
 
   // Returning from an OAuth Provider: continue with the folder selection of the account it connected.
   const [offerFolderSelection, setOfferFolderSelection] = useState(
@@ -299,11 +308,11 @@ export function MailAccountsView({
           (provider) =>
             [
               providerKey(provider),
-              mailProviderLabel(provider, provider.label),
+              mailProviderLabel(provider, provider.label, t),
             ] as const,
         ),
       ),
-    [providers],
+    [providers, t],
   );
   const connect = (provider: MailProviderView): void => {
     setAuthorizationNotice(undefined);
@@ -353,7 +362,7 @@ export function MailAccountsView({
         setConnectingProviderName(undefined);
         setShowConnector(false);
         setFolderAccount(account);
-        refresh();
+        refreshAndNotify();
       })
       .catch((cause: unknown) => {
         setConnectError(
@@ -387,7 +396,7 @@ export function MailAccountsView({
       .then(
         () => {
           setAccountToDeactivate(undefined);
-          refresh();
+          refreshAndNotify();
         },
         (cause: unknown) => {
           setError(
@@ -429,7 +438,7 @@ export function MailAccountsView({
           return next;
         });
         setSyncing((current) => (current === account.id ? undefined : current));
-        refresh();
+        refreshAndNotify();
       },
       (cause: unknown) => {
         setRemovingAccountId(undefined);
@@ -535,7 +544,7 @@ export function MailAccountsView({
             defaultValue:
               'Connect and manage your mail accounts and choose when to start synchronizing messages.',
           })}
-          title={t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
+          title={t('nav.devAccounts', { defaultValue: 'Mail settings' })}
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
@@ -660,7 +669,7 @@ export function MailAccountsView({
                 cell: (account) => (
                   <>
                     {providerLabels.get(providerKey(account.provider)) ??
-                      account.provider.name}
+                      mailProviderName(account.provider, t)}
                   </>
                 ),
               },
@@ -921,7 +930,7 @@ export function MailAccountsView({
                 onConnectCredentials={connectWithCredentials}
                 onConnected={() => {
                   setShowConnector(false);
-                  refresh();
+                  refreshAndNotify();
                 }}
                 receivedAfter={toSyncDay(policy.receivedAfter)}
                 providers={providers}
@@ -1065,7 +1074,7 @@ export function MailAccountsView({
           setAccounts((current) =>
             current.map((item) => (item.id === account.id ? account : item)),
           );
-          refresh();
+          refreshAndNotify();
         }}
       />
 
@@ -1321,13 +1330,11 @@ const AUTHORIZATION_RETURN_PARAMS = ['mailAuthorization', 'mailAccountId'];
 
 /** Whether the OAuth Provider connected an account, and which one, as its return address tells. */
 function readAuthorizationReturn(params: URLSearchParams): {
-  readonly present: boolean;
   readonly notice?: 'success' | 'failure';
   readonly accountId?: string;
 } {
   const value = params.get('mailAuthorization');
   return {
-    present: AUTHORIZATION_RETURN_PARAMS.some((name) => params.has(name)),
     notice: value === 'success' || value === 'failure' ? value : undefined,
     accountId: params.get('mailAccountId') ?? undefined,
   };

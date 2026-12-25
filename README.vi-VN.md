@@ -21,52 +21,65 @@
   <a href="./README.md">English</a> | <a href="./README.es-ES.md">Español</a> | <a href="./README.fr-FR.md">Français</a> | <a href="./README.de-DE.md">Deutsch</a> | <a href="./README.pt-BR.md">Português</a> | <a href="./README.ru-RU.md">Русский</a> | <a href="./README.id-ID.md">Bahasa Indonesia</a> | Tiếng Việt | <a href="./README.zh-CN.md">简体中文</a> | <a href="./README.zh-TW.md">繁體中文</a> | <a href="./README.ja-JP.md">日本語</a> | <a href="./README.ko-KR.md">한국어</a>
 </p>
 
-**AI + NocoBase. Xây dựng hệ thống nghiệp vụ đáng tin cậy.**
+**Phát triển với AI. Dựa trên NocoBase.**
 
-NocoBase là nền tảng mã nguồn mở giúp doanh nghiệp xây dựng và vận hành hệ thống nghiệp vụ cùng AI. Con người xác định yêu cầu và ra quyết định; agent viết code và thực thi; NocoBase giữ cho hệ thống ổn định và quy trình trong tầm kiểm soát.
+NocoBase là nền móng mã nguồn mở để xây dựng phần mềm doanh nghiệp với AI. Tích hợp sẵn hơn 30 tính năng doanh nghiệp như xác thực, phân quyền, cơ cấu tổ chức và phê duyệt, giúp coding agent phát triển trực tiếp trên các mô-đun đã được kiểm chứng để bàn giao nhanh hơn và vận hành đáng tin cậy hơn.
 
-Kho mã này chứa mã nguồn của **NocoBase Core**, nền móng ứng dụng mã nguồn mở được thiết kế cho phát triển bằng AI. Mỗi ứng dụng mới khởi tạo đều có sẵn hơn 30 khối chức năng nền tảng, một kiến trúc thống nhất và năng lực AI tích hợp, giúp coding agent tập trung vào logic nghiệp vụ của bạn và hệ thống sau khi phát hành chạy độc lập.
+https://github.com/user-attachments/assets/7b83afd9-d397-4628-b7e2-31cab8fcfc0d
 
-https://github.com/user-attachments/assets/2db83c71-e6e1-4ca4-a8b4-3afe746e4dc9
+[Trang chủ](https://www.nocobase.com/vi-VN/) · [Tính năng](https://www.nocobase.com/vi-VN/features/) · [Tài liệu](https://docs.nocobase.com/) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [NocoBase Studio](https://www.nocobase.com/vi-VN/studio/) · [Ứng dụng mã nguồn mở](https://www.nocobase.com/vi-VN/solutions/) · [Phiên bản & Giá](https://www.nocobase.com/vi-VN/pricing/) · [Cộng đồng](https://forum.nocobase.com/)
 
-[Trang web](https://www.nocobase.com/vi-VN/) · [Tổng quan Core](https://www.nocobase.com/vi-VN/core/) · [Tài liệu](https://docs.nocobase.com/) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [Studio](https://www.nocobase.com/vi-VN/studio/) · [Ứng dụng mã nguồn mở](https://www.nocobase.com/vi-VN/solutions/) · [Cộng đồng](https://forum.nocobase.com/)
+> Bạn đang tìm nền tảng no-code NocoBase 2? Hãy xem [nhánh `2.0`](https://github.com/nocobase/nocobase/tree/2.0) và [nocode.nocobase.com](https://nocode.nocobase.com/).
 
-> Bạn đang tìm nền tảng no-code NocoBase 2? Xem [nhánh `2.0`](https://github.com/nocobase/nocobase/tree/2.0) và [nocode.nocobase.com](https://nocode.nocobase.com/).
+## Vì sao bắt đầu với NocoBase
 
-## Vì sao cần NocoBase Core
+**AI viết mã rất nhanh. Vì sao phải xây lại nền móng mỗi lần?**
 
-**AI viết code rất nhanh. Xây dựng hệ thống nghiệp vụ đáng tin cậy vẫn không hề dễ.**
+- **Khó xây dựng các chức năng chung từ đầu**
 
-Ngay cả khi đội ngũ của bạn đã dùng Claude Code, Codex, Cursor, OpenCode hay Antigravity, việc biến tốc độ sinh code thành hệ thống nghiệp vụ chạy thật trong production vẫn vấp phải ba vấn đề kỹ thuật lặp đi lặp lại:
+  Xác thực, phân quyền chi tiết, phê duyệt và cơ cấu tổ chức chứa rất nhiều trường hợp biên. Để AI viết lại từ đầu cùng giao diện quản trị và kiểm chứng hết các lỗ hổng ẩn là điều rất tốn kém. NocoBase cung cấp sẵn những mô-đun này như một nền móng mã nguồn mở được bảo trì liên tục để coding agent tập trung vào logic nghiệp vụ của bạn.
 
-- **Xây lại các mô-đun nền tảng từ đầu**
+- **Kiến trúc thay đổi theo người và mô hình**
 
-  Phân quyền, xác thực, workflow engine, phê duyệt và lưu trữ tệp tin đều phức tạp, nhiều trường hợp biên và tốn kém để kiểm chứng nếu AI phải tạo lại từ đầu cho mỗi dự án. **NocoBase Core** cung cấp và duy trì sẵn hơn 30 khối chức năng đã qua kiểm chứng, để coding agent chỉ viết logic nghiệp vụ của bạn và việc kiểm thử tập trung vào tính năng riêng.
+  Mỗi lập trình viên và mỗi mô hình AI lại viết theo một kiểu khác nhau. Sau vài vòng chỉnh sửa, mã nguồn mất tính nhất quán, khó kiểm thử hồi quy và khó bàn giao. NocoBase chuẩn hóa cấu trúc dự án, quy ước trong `AGENTS.md` và bộ Skills đồng bộ theo từng phiên bản để giữ kiến trúc đồng nhất dài lâu.
 
-- **Kiến trúc trôi dạt mất kiểm soát**
+- **Kiến trúc tạm thời khó mở rộng**
 
-  Đổi lập trình viên, đổi model, thậm chí chỉ đổi phiên làm việc là AI lại tự ứng biến theo cách khác, khiến mã nguồn ngày càng khó bảo trì theo thời gian. **NocoBase Core** đi kèm một cấu trúc dự án thống nhất, quy tắc kiến trúc trong `AGENTS.md` và bộ kỹ năng phát triển được quản lý phiên bản đồng bộ theo mỗi lần nâng cấp, giữ hệ thống nhất quán suốt nhiều năm.
+  Khi một ứng dụng đơn lẻ phát triển sang nhiều phòng ban, nhiều ứng dụng hoặc bàn giao cho nhiều khách hàng, kiến trúc chắp vá ban đầu thường buộc phải viết lại từ đầu. NocoBase hỗ trợ tách mã nguồn cục bộ theo từng trang hoặc API (`eject`), cùng đa cổng, đa ứng dụng, đa khách thuê và tính sẵn sàng cao để hệ thống mở rộng tự nhiên.
 
-- **Trợ lý AI phổ thông đứng ngoài hệ thống nghiệp vụ**
+Toàn bộ mã nguồn nghiệp vụ nằm trong kho Git của riêng bạn. Khi đã triển khai, ứng dụng chạy độc lập và không phụ thuộc vào công cụ lập trình AI hay Studio.
 
-  Trợ lý AI tách rời không thể đọc dữ liệu nghiệp vụ trực tiếp một cách an toàn, thiếu phạm vi phân quyền và nhật ký kiểm toán, nên chỉ trả lời câu hỏi thay vì xử lý công việc vận hành. **NocoBase Core** tích hợp sẵn dịch vụ model, điều phối business agent và kho tri thức AI có quản lý phiên bản, cho phép business agent làm việc ngay trong ứng dụng 24/7 theo quyền của chủ sở hữu và xin xác nhận của con người ở các thao tác quan trọng.
+## Hơn 30 tính năng doanh nghiệp sẵn dùng
 
-Mã nguồn nghiệp vụ nằm trọn trong kho Git của bạn, và ứng dụng sau khi phát hành chạy độc lập không phụ thuộc vào nền tảng.
+| Nhóm | Tính năng tích hợp sẵn |
+| --- | --- |
+| **Danh tính & Phân quyền** | [Xác thực](https://www.nocobase.com/vi-VN/features/authentication/) (OIDC, đăng nhập mạng xã hội, LDAP, 2FA, passkey, khóa API), [Phân quyền](https://www.nocobase.com/vi-VN/features/permissions/) (theo trang, thao tác, dòng và trường), [Cơ cấu tổ chức](https://www.nocobase.com/vi-VN/features/organization/), [Nhật ký kiểm toán](https://www.nocobase.com/vi-VN/features/audit/) |
+| **Quy trình & Cộng tác** | [Phê duyệt](https://www.nocobase.com/vi-VN/features/approvals/) (định nghĩa bằng mã nguồn và trình thiết kế trực quan, biểu quyết, ủy quyền, agent rà soát trước), [Vòng đời bản ghi](https://www.nocobase.com/vi-VN/features/lifecycles/), [Thông báo](https://www.nocobase.com/vi-VN/features/notifications/) (trong ứng dụng, email, SMS, Feishu, DingTalk, Web Push), [Email](https://www.nocobase.com/vi-VN/features/mail/) |
+| **Dữ liệu & Tệp tin** | [Cơ sở dữ liệu](https://www.nocobase.com/vi-VN/features/database/) (đa kết nối, migration có phiên bản và hoàn tác), [Lưu trữ tệp tin](https://www.nocobase.com/vi-VN/features/storage/) (cục bộ và S3/OSS, xem trước trên trình duyệt, phân quyền theo bản ghi), [In theo mẫu](https://www.nocobase.com/vi-VN/features/printing/) (Word / Excel / PowerPoint) |
+| **AI** | [Agent nghiệp vụ](https://www.nocobase.com/vi-VN/features/agents/) (mô hình đám mây và cục bộ, kế thừa quyền, xác nhận thủ công), [Kho tri thức](https://www.nocobase.com/vi-VN/features/knowledge/) (phiên bản và duyệt sửa, tìm kiếm toàn văn & ngữ nghĩa, trích dẫn nguồn) |
+| **Phát triển & Mở rộng** | [Mã nguồn sẵn sàng cho agent](https://www.nocobase.com/vi-VN/features/agent-ready/) (cấu trúc thống nhất, quy ước, Skills và CLI), [Plugin & Tách mã nguồn](https://www.nocobase.com/vi-VN/features/plugins/) (`eject` theo trang hoặc API), [Tác vụ & Truyền tin](https://www.nocobase.com/vi-VN/features/jobs/) (tác vụ định kỳ, hàng đợi bền vững, truyền tin theo giao dịch) |
+| **Đa ứng dụng & Vận hành** | [Triển khai & Nâng cấp](https://www.nocobase.com/vi-VN/features/deployment/) (nâng cấp chuẩn hóa và tự động hoàn tác), [Đa cổng & Đa ứng dụng](https://www.nocobase.com/vi-VN/features/multi-app/), [Đa khách thuê](https://www.nocobase.com/vi-VN/features/multi-tenant/), [Tính sẵn sàng cao](https://www.nocobase.com/vi-VN/features/high-availability/) |
+
+**Không bị ràng buộc vào công cụ lập trình, model hay cơ sở dữ liệu:**
+
+- **Coding agent**: Claude Code, Codex, OpenCode, Cursor và hơn 20 công cụ khác
+- **Mô hình**: Claude, GPT, Gemini, DeepSeek, Qwen, Kimi, GLM, Ollama (cục bộ) và mọi API tương thích OpenAI
+- **Cơ sở dữ liệu**: PostgreSQL, MySQL, SQL Server, Oracle, SQLite, cùng Dameng, KingbaseES và OceanBase
 
 ## Bắt đầu nhanh
 
-Yêu cầu Node.js 24+ và pnpm 11. Người dùng Windows hãy sử dụng WSL. Các bước bên dưới dùng SQLite theo mặc định nên không cần cài máy chủ cơ sở dữ liệu riêng.
+Yêu cầu **Node.js 24+**, **pnpm 11.11+** và Git. Người dùng Windows nên dùng WSL (Ubuntu). Các bước dưới đây chạy mặc định với SQLite nên không cần cài đặt máy chủ cơ sở dữ liệu riêng.
 
 ### 1. Tạo và khởi chạy ứng dụng
 
-**Dùng coding agent (khuyến nghị):** Mở Claude Code, Codex, Cursor, OpenCode, Antigravity hoặc bất kỳ coding agent nào trong một thư mục trống rồi gửi:
+**Dùng coding agent (khuyên dùng):** Mở Claude Code, Codex, Cursor, OpenCode hoặc bất kỳ coding agent nào trong một thư mục trống rồi gửi:
 
 ```text
-Đọc https://docs.nocobase.com/getting-started/develop-your-first-app/ và tạo một ứng dụng NocoBase 3 chạy cục bộ trong thư mục trống này bằng mẫu mặc định và SQLite. Khởi chạy ứng dụng rồi gửi cho tôi URL cục bộ cùng thông tin đăng nhập ban đầu.
+Read https://docs.nocobase.com/manual/start/create-and-start/ and create a local NocoBase 3 app in this empty directory using the default template and SQLite. Start it and share the local URL and initial sign-in credentials.
 ```
 
 <details>
-<summary>Hoặc tạo thủ công từ terminal</summary>
+<summary>Hoặc tạo thủ công bằng dòng lệnh</summary>
 
 ```bash
 PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
@@ -78,133 +91,75 @@ pnpm dev
 
 </details>
 
-### 2. Đăng nhập
+### 2. Đăng nhập và xây dựng tính năng nghiệp vụ đầu tiên
 
-Mở URL `Local:` do coding agent trả về hoặc do `pnpm dev` in ra (ví dụ `http://127.0.0.1:13000/main/`) và đăng nhập bằng tài khoản quản trị mặc định: tên đăng nhập `nocobase`, mật khẩu `admin123`.
+Mở đường dẫn do agent hoặc `pnpm dev` in ra (ví dụ `http://127.0.0.1:13000/main/`, giữ nguyên phần `/main/` ở cuối) và đăng nhập bằng tài khoản quản trị mặc định: tên đăng nhập `nocobase`, mật khẩu `admin123`.
 
-Sau khi đăng nhập, trang chủ liệt kê các khối chức năng có sẵn của Core kèm các prompt mẫu có thể sao chép ngay:
-
-![Trang chủ NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
-
-Mở **System settings** (Cài đặt hệ thống) ở thanh bên góc dưới bên trái để xem các tính năng nền tảng có sẵn ngay khi khởi tạo, gồm người dùng và phân quyền vai trò, phương thức đăng nhập, workflow, thông báo, dịch vụ AI model, lưu trữ tệp tin, trình duyệt cơ sở dữ liệu và plugin:
-
-<table>
-  <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Vai trò và phân quyền"><br>
-      <sub><b>Vai trò &amp; phân quyền</b>: quy tắc truy cập trang, thao tác và dữ liệu</sub>
-    </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Xác thực"><br>
-      <sub><b>Xác thực</b>: mật khẩu, đăng nhập CLI, API key, OIDC SSO, 2FA, passkey</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Dịch vụ model"><br>
-      <sub><b>Dịch vụ model</b>: kết nối model đám mây và model tự triển khai qua một giao diện thống nhất</sub>
-    </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugin"><br>
-      <sub><b>Plugin</b>: các năng lực dạng mô-đun bật và quản lý qua CLI</sub>
-    </td>
-  </tr>
-</table>
-
-### 3. Xây dựng tính năng nghiệp vụ đầu tiên
-
-Tại thư mục gốc của ứng dụng, gửi một yêu cầu nghiệp vụ cho coding agent:
+Tiếp theo, tại thư mục gốc của dự án, gửi yêu cầu nghiệp vụ cho coding agent:
 
 ```text
-Xây dựng tính năng quản lý khách hàng. Mỗi khách hàng có tên, thông tin liên hệ, ghi chú, nhân viên kinh doanh phụ trách, ngày chăm sóc tiếp theo và trạng thái (tiềm năng, đang theo dõi, hoặc đã chốt).
-Người dùng có thể tạo, xem, sửa, xóa khách hàng, tìm theo tên và lọc theo trạng thái.
-Trưởng nhóm kinh doanh quản lý toàn bộ khách hàng; nhân viên kinh doanh chỉ xem được khách hàng mình phụ trách và cập nhật trạng thái; người dùng chỉ đọc xem được toàn bộ khách hàng nhưng không được chỉnh sửa.
+Hãy xây dựng tính năng quản lý khách hàng. Mỗi khách hàng có tên, thông tin liên hệ, ghi chú, nhân viên kinh doanh phụ trách, ngày chăm sóc tiếp theo và trạng thái (tiềm năng, đang trao đổi, đã chốt).
+Người dùng có thể thêm, xem, sửa, xóa khách hàng, tìm theo tên và lọc theo trạng thái.
+Trưởng nhóm kinh doanh quản lý toàn bộ khách hàng; nhân viên kinh doanh chỉ xem được khách hàng mình phụ trách và cập nhật trạng thái; người dùng chỉ đọc xem được tất cả khách hàng nhưng không thể chỉnh sửa.
 ```
 
-Bạn chỉ cần mô tả quy tắc nghiệp vụ. Coding agent dùng các Skill đồng bộ của Core để xây dựng migration cơ sở dữ liệu, API route, phân quyền theo vai trò, giao diện trang, đa ngôn ngữ và kiểm thử trên một kiến trúc thống nhất.
+Bạn chỉ cần mô tả quy tắc nghiệp vụ. Coding agent sẽ dùng bộ Skills tích hợp sẵn để tạo migration cơ sở dữ liệu, API, phân quyền, giao diện và kiểm thử trên cùng một kiến trúc. Xem [hướng dẫn bắt đầu nhanh](https://docs.nocobase.com/manual/start/create-and-start/) để dùng cơ sở dữ liệu khác và triển khai production (Docker / PM2).
 
-Xem [hướng dẫn Bắt đầu nhanh](https://docs.nocobase.com/getting-started/develop-your-first-app/) để cấu hình PostgreSQL, MySQL, SQL Server, Oracle và triển khai production bằng Docker hoặc PM2.
+## Công nghệ và cấu trúc dự án
 
-## So sánh NocoBase Core
+NocoBase sử dụng stack TypeScript full-stack phổ biến, không dùng ngôn ngữ độc quyền hay metadata đóng:
 
-| Tiêu chí                       | Chỉ dùng công cụ lập trình (vibe coding)                                          | Nền tảng low-code truyền thống                                                        | NocoBase Core + công cụ lập trình                                                         |
-| ------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Mô-đun nền tảng**            | AI phải xây lại phân quyền, xác thực, workflow và phê duyệt từ đầu cho từng dự án | Có mô-đun dựng sẵn nhưng gắn chặt với cấu hình runtime độc quyền                      | Hơn 30 khối chức năng mã nguồn mở đã kiểm chứng, dùng được ngay và liên tục bảo trì       |
-| **Kiến trúc theo thời gian**   | Cấu trúc trôi dạt khi đổi lập trình viên, model hoặc phiên làm việc               | Bị giới hạn bởi schema dựng sẵn và trần mở rộng                                       | Một cấu trúc dự án thống nhất, chuẩn `AGENTS.md` và bộ Skills theo phiên bản đi cùng Core |
-| **Trần năng lực**              | Cao, nhưng chi phí kỹ thuật tăng nhanh với hệ thống phức tạp                      | Phải dùng cách vòng khi gặp quy tắc nghiệp vụ phức tạp, UI tùy biến hoặc tích hợp sâu | Mã nguồn TypeScript tiêu chuẩn, không bị giới hạn bởi khung độc quyền                     |
-| **Quyền sở hữu mã & vận hành** | Bạn sở hữu mã nguồn                                                               | Phụ thuộc vào metadata độc quyền và runtime của nền tảng                              | Mã nguồn nghiệp vụ nằm trong kho Git của bạn và chạy độc lập sau phát hành                |
-| **Vận hành AI hằng ngày**      | Phải tự xây tích hợp model, phân quyền agent và nhật ký kiểm toán                 | Tạo ra phần mềm truyền thống vẫn phải vận hành thủ công bởi con người                 | Tích hợp sẵn dịch vụ model, business agent chạy theo quyền chủ sở hữu và kho tri thức AI  |
+- **Backend**: Node.js 24+, TypeScript, Hono, Better Auth, `@nocobase/db` (tầng dữ liệu trên nền Knex và migration có phiên bản)
+- **Frontend**: React, Vite, Tailwind CSS, Base UI / shadcn (`ui-library`), TanStack Table / Query, React Router, React Hook Form, ECharts, TipTap, React Flow
+- **Chất lượng & triển khai**: Vitest, Playwright, Oxlint, Prettier, Docker, PM2, `@nocobase/app-installer`
 
-## Core bao gồm những gì
-
-Mỗi ứng dụng khởi tạo đều đi kèm các khối chức năng dùng được ngay, được cung cấp bởi các gói và plugin dạng mô-đun trong kho mã này:
-
-| Nhóm                                       | Các khối chức năng có sẵn                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Người dùng và truy cập**                 | Đăng nhập và phiên làm việc (mật khẩu, đặt lại mật khẩu, OIDC, SSO doanh nghiệp, 2FA, passkey, đăng nhập thiết bị CLI qua Better Auth), quản lý người dùng, phân quyền RBAC cho trang và thao tác, quy tắc truy cập dữ liệu (phạm vi mặc định, quy tắc chia sẻ, quy tắc hạn chế), API key và mã xác minh dùng một lần |
-| **Dữ liệu và tệp tin**                     | Mô hình dữ liệu và migration (`@nocobase/db`) trên SQLite, PostgreSQL, MySQL, SQL Server và Oracle, trình duyệt cơ sở dữ liệu chỉ đọc, lưu trữ tệp tin hỗ trợ tải lên/xem trước/ACL, in theo mẫu Office, trích xuất văn bản tài liệu cục bộ, sao lưu và khôi phục cơ sở dữ liệu/tệp tin                               |
-| **Workflow và tự động hóa**                | Vòng đời bản ghi dạng khai báo và phê duyệt nhiều bước kèm lịch sử kiểm toán đầy đủ, tác vụ theo lịch, hàng đợi bền vững và tác vụ định kỳ (in-process hoặc BullMQ), message broker có giao dịch (outbox/inbox) và khóa đồng thời                                                                                     |
-| **Nhắn tin và thời gian thực**             | Runtime thông báo kèm nhật ký gửi, hộp thư trong ứng dụng có xác thực, kênh tích hợp sẵn (SMTP, Resend, Feishu, DingTalk), Web Push trình duyệt, đồng bộ và gửi hộp thư có hỗ trợ tiếp tục khi gián đoạn, và các chủ đề WebSocket thời gian thực có kiểm tra quyền                                                    |
-| **AI tích hợp sẵn**                        | Dịch vụ model thống nhất cho model đám mây hoặc tự triển khai, điều phối business agent và lịch sử chạy theo quyền chủ sở hữu, kho tri thức AI Markdown có quản lý phiên bản kèm tìm kiếm và đề xuất chỉnh sửa, và phiên làm việc Agent Client Protocol (ACP)                                                         |
-| **UI, vận hành và trải nghiệm phát triển** | Khung trang tái sử dụng và thư viện thành phần UI (bảng dữ liệu, sơ đồ luồng, trình soạn thảo văn bản phong phú, biểu đồ, giao diện sáng/tối), đa ngôn ngữ i18n, mã hóa và xoay vòng bí mật AES-256-GCM có phiên bản, nhật ký kiểm toán yêu cầu, bộ nhớ đệm, chế độ demo, cùng CLI để build/triển khai/rollback       |
-
-<details>
-<summary>Khám phá cấu trúc kho mã</summary>
-
-| Thư mục               | Nội dung                                                                                                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/app/`       | Runtime ứng dụng (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                     |
-| `packages/plugins/`   | Các plugin tính năng sản phẩm (xác thực, phân quyền, người dùng, tệp tin, thông báo, thư điện tử, bộ lập lịch, agent, tri thức, phát hành, v.v.)                                        |
-| `packages/libs/`      | Các thư viện độc lập (`db` + 5 dialect SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, v.v.) |
-| `packages/templates/` | Mẫu ứng dụng khởi đầu chạy được do `create-app` tạo (`app-template-default`)                                                                                                            |
-| `packages/examples/`  | Các plugin tham khảo dễ đọc minh họa từng khối chức năng của Core                                                                                                                       |
-| `packages/tools/`     | Công cụ khởi tạo, kiểm thử, triển khai và build (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                           |
-| `ui-library/`         | Thư viện thành phần React UI dùng chung xây dựng trên Tailwind CSS và Base UI / shadcn                                                                                                  |
-| `skills/`             | Các agent skill toàn cục (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`)                                                                           |
-
-</details>
-
-## Kiến trúc và công nghệ
-
-Core xây dựng trên nền tảng TypeScript chuẩn, phổ biến rộng rãi, hoàn toàn không khóa chặt vào ngôn ngữ hay metadata độc quyền:
-
-- **Backend**: Node.js 24+, TypeScript, Hono, Better Auth, `@nocobase/db` (tầng truy vấn và migration dựa trên Knex cho SQLite, PostgreSQL, MySQL, SQL Server và Oracle)
-- **Frontend**: React, Vite, Tailwind CSS, Base UI / shadcn (`ui-library`), TanStack Table và Query, React Router, React Hook Form, ECharts, TipTap, React Flow
-- **Chất lượng và triển khai**: Vitest, Playwright, Oxlint, Prettier, Docker, PM2 và `@nocobase/app-installer`
-
-Mỗi ứng dụng tạo ra đều bắt đầu với một bố cục gọn gàng để cả con người lẫn coding agent có thể đọc hiểu ngay:
+Mỗi ứng dụng tạo mới đều có bố cục rõ ràng để cả lập trình viên lẫn coding agent nắm bắt ngay:
 
 ```text
 my-app/
-├── AGENTS.md                 # Quy tắc kiến trúc dự án được coding agent tự động đọc
-├── .agents/skills/           # Các skill phát triển, plugin, nâng cấp và triển khai theo phiên bản Core
-├── client/                   # Trang React, thành phần giao diện, bản dịch và giao diện
-├── server/                   # Hono API route, logic nghiệp vụ và plugin
+├── AGENTS.md                 # Quy tắc kiến trúc và phát triển mà coding agent tự động nạp
+├── .agents/skills/           # Bộ Skills đồng bộ theo phiên bản cho phát triển, plugin, nâng cấp và triển khai
+├── client/                   # Trang React, component, đa ngôn ngữ và giao diện
+├── server/                   # Định tuyến API Hono, logic nghiệp vụ và plugin
 ├── database/                 # Migration lược đồ và dữ liệu khởi tạo (lịch sử bất biến)
 ├── cli/                      # Lệnh CLI riêng của ứng dụng
 └── tests/                    # Kiểm thử đơn vị, kiểm thử phân quyền API và kiểm thử trình duyệt Playwright
 ```
 
-Khi Core có phiên bản mới, lệnh `pnpm nocobase skills sync` cập nhật các skill đi kèm và skill `nocobase-app-upgrade` hợp nhất thay đổi của mẫu ứng dụng mà không ghi đè mã nghiệp vụ hay các migration đã chạy của bạn.
+Khi có phiên bản mới, `pnpm nocobase skills sync` cập nhật Skills đi kèm và hợp nhất thay đổi từ mẫu mà không ghi đè mã nghiệp vụ hay các migration đã chạy.
 
-## Đi xa hơn cùng NocoBase
+<details>
+<summary>Khám phá cấu trúc kho mã nguồn</summary>
 
-Bạn có thể bắt đầu ngay với Core và vận hành độc lập các ứng dụng nghiệp vụ trên production. Khi cần mở rộng cho nhiều đội nhóm hoặc bắt đầu từ một ứng dụng hoàn chỉnh, các phần còn lại của nền tảng NocoBase kết nối liền mạch:
+| Thư mục | Nội dung |
+| --- | --- |
+| `packages/app/` | Runtime ứng dụng (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`) |
+| `packages/plugins/` | Các plugin tính năng (xác thực, phân quyền, tổ chức, phê duyệt, tệp tin, thông báo, email, lập lịch, agent, kho tri thức, phát hành, v.v.) |
+| `packages/libs/` | Thư viện độc lập (`db` và các dialect SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup`, v.v.) |
+| `packages/templates/` | Mẫu khởi tạo ứng dụng cho `create-app` (`app-template-default`) |
+| `packages/examples/` | Các plugin tham chiếu minh họa từng tính năng tích hợp |
+| `packages/tools/` | Công cụ khởi tạo, kiểm thử, cài đặt và đóng gói (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`) |
+| `ui-library/` | Thư viện component React UI dùng chung trên nền Tailwind CSS và Base UI / shadcn |
+| `skills/` | Skills toàn cục cho agent (`nocobase-create-app`, `nocobase-app-installer`, `nocobase-app-plugin-development`) |
 
-- **[NocoBase Studio](https://www.nocobase.com/vi-VN/studio/)** (bàn làm việc phát triển theo nhóm)
+</details>
 
-  Khi số lượng dự án tăng lên và bạn cần cộng tác nhóm, quản trị và cổng kiểm soát chất lượng tự động, Studio gom Claude Code, Codex, OpenCode và các công cụ lập trình khác trên máy cá nhân và máy chủ nhóm thành một đội agent làm việc 24/7. Người dùng nghiệp vụ và trưởng nhóm kỹ thuật gửi yêu cầu, kiểm tra môi trường thử nghiệm trực tiếp và phê duyệt phát hành trên máy tính hoặc điện thoại. Studio Community Edition miễn phí để bắt đầu, và ứng dụng Core sau khi phát hành vẫn chạy độc lập không đi qua Studio trong luồng yêu cầu.
+## NocoBase Studio và ứng dụng mã nguồn mở
 
-- **[NocoBase Solution](https://www.nocobase.com/vi-VN/solutions/)** (ứng dụng nghiệp vụ mã nguồn mở)
+Bạn hoàn toàn có thể xây dựng, triển khai và vận hành hệ thống production độc lập chỉ với NocoBase. Khi cần mở rộng quy mô, NocoBase kết hợp liền mạch với:
 
-  Dòng ứng dụng doanh nghiệp mã nguồn mở miễn phí xây dựng trên Core, gồm NocoCRM, NocoITAM và NocoReach. Business agent xử lý phần thực thi thường nhật còn con người đưa ra quyết định then chốt. Cài đặt và dùng ngay, hoặc tùy biến bằng công cụ lập trình của bạn hay trong Studio.
+- **[NocoBase Studio](https://www.nocobase.com/vi-VN/studio/)** — Nền tảng phát triển và bàn giao ứng dụng AI triển khai tập trung cho doanh nghiệp (hoàn toàn tùy chọn). Bộ phận IT chỉ cần thiết lập một lần về môi trường, phân quyền, tiêu chuẩn chất lượng và quy trình phát hành để mọi phòng ban gửi yêu cầu bằng ngôn ngữ thường ngày trên máy tính hoặc điện thoại, nghiệm thu trực tiếp và tự động đưa lên production. Các công cụ lập trình chạy song song 24/7 kèm kiểm thử tự động và rà soát chéo mô hình; ngay cả khi tắt Studio, các ứng dụng đã triển khai vẫn vận hành độc lập. Xem [cài đặt Studio](https://docs.nocobase.com/studio/setup/).
+- **[NocoBase Apps](https://www.nocobase.com/vi-VN/solutions/)** — Các ứng dụng doanh nghiệp mã nguồn mở tích hợp AI, sẵn sàng sử dụng và có thể tùy chỉnh tiếp bằng công cụ lập trình hoặc Studio:
+  - [NocoCRM](https://www.nocobase.com/vi-VN/solution-crm/) (bán hàng và khách hàng)
+  - [NocoITAM](https://www.nocobase.com/vi-VN/solution-itam/) (quản lý tài sản CNTT)
+  - [NocoSupport](https://www.nocobase.com/vi-VN/solution-support/) (hỗ trợ khách hàng và ticket)
+  - [NocoReach](https://www.nocobase.com/solution-reach/) (nội dung và tăng trưởng)
 
-## Cộng đồng, đóng góp và giấy phép
+## Phiên bản, cộng đồng và giấy phép
 
-- Đặt câu hỏi và chia sẻ kinh nghiệm trên [diễn đàn cộng đồng](https://forum.nocobase.com/).
-- Báo lỗi có thể tái hiện và đề xuất cải tiến tại [GitHub Issues](https://github.com/nocobase/nocobase/issues).
-- Đọc [tài liệu](https://docs.nocobase.com/) để xem hướng dẫn cài đặt, tham chiếu tính năng và bài hướng dẫn.
+NocoBase Community miễn phí và mã nguồn mở theo [Thỏa thuận Giấy phép NocoBase](./LICENSE.txt), không giới hạn người dùng hay số ứng dụng — sẵn sàng cho hệ thống nội bộ chạy production và bàn giao cho khách hàng. Khi cần phê duyệt trực quan, đăng nhập doanh nghiệp, đa khách thuê, tính sẵn sàng cao hoặc hỗ trợ chính thức, Professional và Enterprise cung cấp giấy phép vĩnh viễn mua một lần. Xem [Phiên bản & Giá](https://www.nocobase.com/vi-VN/pricing/) và [Giấy phép](https://www.nocobase.com/license/).
 
-Chúng tôi hoan nghênh mọi đóng góp. Trước khi chỉnh sửa kho mã này, hãy đọc [AGENTS.md](./AGENTS.md) và hướng dẫn phát triển liên quan đến thay đổi của bạn.
-
-NocoBase Core miễn phí và mã nguồn mở theo [Thỏa thuận Giấy phép NocoBase](./LICENSE.txt), sẵn sàng cho môi trường production và bàn giao cho khách hàng. Xem [Phiên bản & Bảng giá](https://www.nocobase.com/vi-VN/pricing/) và [Giấy phép](https://www.nocobase.com/vi-VN/license/) để biết chi tiết về các phiên bản Community, Professional và Enterprise.
+- **Tài liệu**: [docs.nocobase.com](https://docs.nocobase.com/)
+- **Diễn đàn cộng đồng**: [forum.nocobase.com](https://forum.nocobase.com/)
+- **Báo lỗi & đề xuất**: [GitHub Issues](https://github.com/nocobase/nocobase/issues)
+- **Đóng góp**: Vui lòng đọc [AGENTS.md](./AGENTS.md) trước khi chỉnh sửa kho mã nguồn này

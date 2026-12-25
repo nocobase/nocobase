@@ -21,6 +21,7 @@ import type {
   Flow,
   FlowNode,
 } from '../../shared/definition.js';
+import type { PluginNode } from '../../shared/definition/types.js';
 import type { ApprovalProblem } from '../../shared/definition.js';
 import {
   parseExpression,
@@ -69,7 +70,7 @@ export function findNode(flow: Flow, key: string): PlacedNode | undefined {
 export function columnNodes(flow: Flow): FlowNode[] {
   return [...placedNodes(flow.nodes)]
     .map((placed) => placed.node)
-    .filter((node) => node.type !== 'branch');
+    .filter((node) => ['approve', 'handle', 'cc'].includes(node.type));
 }
 
 export function precedingOutcomes(flow: Flow, key: string): FlowNode[] {
@@ -151,15 +152,16 @@ export function newNode(
   }
 }
 
-/** Inserts `node` into the list at `list` (indexes to a branch, or none), before position `at`. */
+/** Inserts `node`, a plugin's included, into the list at `list` (indexes to a branch, or none), before position `at`. */
 export function insertNode(
   flow: Flow,
   list: NodePath,
   at: number,
-  node: FlowNode,
+  node: FlowNode<PluginNode>,
 ): Flow {
   const next = clone(flow);
-  listAt(next.nodes, list).splice(at, 0, node);
+  const nodes: FlowNode<PluginNode>[] = listAt(next.nodes, list);
+  nodes.splice(at, 0, node);
   return next;
 }
 
@@ -226,14 +228,15 @@ export function moveNode(
 export function updateNode(
   flow: Flow,
   key: string,
-  update: (node: FlowNode) => FlowNode,
+  update: (node: FlowNode) => FlowNode<PluginNode>,
 ): Flow {
   const placed = findNode(flow, key);
   if (!placed) return flow;
   const next = clone(flow);
   const list = listAt(next.nodes, placed.path.slice(0, -1));
+  const written: FlowNode<PluginNode>[] = list;
   const index = placed.path.at(-1)!;
-  list[index] = update(list[index]);
+  written[index] = update(list[index]);
   return next;
 }
 
@@ -350,7 +353,9 @@ function rowOf(node: ExpressionNode): ConditionRow | undefined {
   if (
     node.left.kind !== 'field' ||
     node.left.scope === 'applicant' ||
-    (node.left.scope === 'steps' && node.left.name !== 'outcome')
+    (node.left.scope === 'steps' &&
+      node.left.name !== 'outcome' &&
+      !node.left.name.startsWith('values.'))
   )
     return undefined;
   const value = literalText(node.right);
@@ -358,7 +363,7 @@ function rowOf(node: ExpressionNode): ConditionRow | undefined {
   return {
     field:
       node.left.scope === 'steps'
-        ? `steps.${node.left.step}.outcome`
+        ? `steps.${node.left.step}.${node.left.name}`
         : node.left.name,
     op: node.op as ConditionOperator,
     value,

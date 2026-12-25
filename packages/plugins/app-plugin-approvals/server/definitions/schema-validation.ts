@@ -179,5 +179,5 @@ export function validateAgainstSchema(
 }
 
 export function unavailableMessage(feature: string): string {
-  return 'The installed plugins do not provide "' + feature + '".';
+  return `"${feature}" is unknown or not provided by the installed plugins.`;
 }

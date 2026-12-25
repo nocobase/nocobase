@@ -173,6 +173,10 @@ describe('header actions', () => {
     const moreBadge = more.querySelector('[data-slot="header-action-badge"]');
     expect(moreBadge).toHaveTextContent('5');
     expect(moreBadge).toHaveAttribute('data-tone', 'attention');
+    // An action that needs the viewer to act before it works again turns the count red.
+    act(() => mail.set({ count: 2, tone: 'danger' }));
+    expect(moreBadge).toHaveAttribute('data-tone', 'danger');
+    expect(moreBadge).toHaveClass('bg-destructive');
 
     await user.click(more);
     const popup = await screen.findByRole('dialog', { name: 'More actions' });
@@ -484,7 +488,14 @@ describe('signed-in state', () => {
 
 /** The bar's visible sequence: action names, `|` for a divider, `More` and the account button. */
 function barSequence(): string[] {
-  return [...screen.getByTestId('header-actions').children].map((child) =>
+  // The ordinary actions and More share a row of their own.
+  const items = [...screen.getByTestId('header-actions').children].flatMap(
+    (child) =>
+      child.getAttribute('data-slot') === 'header-actions-ordinary'
+        ? [...child.children]
+        : [child],
+  );
+  return items.map((child) =>
     child.getAttribute('data-slot') === 'header-action-divider'
       ? '|'
       : (child.getAttribute('data-header-action') ??

@@ -57,21 +57,22 @@ Ordinary internal workspace packages can share code without plugin registration.
 
 NocoBase packages may publish Skills under `.agents/skills/`. Current application templates run `pnpm nocobase skills sync` automatically through `postinstall`; run it manually if install scripts were disabled or that directory is missing or stale. Confirm that the package is a direct `@nocobase/*` dependency or a registered plugin before relying on its Skill. The common capability mappings are:
 
-| The requirement sounds like                                    | Read the Skill for                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------- |
-| Email, SMS, IM, or in-app messages                             | `@nocobase/app-plugin-notification`                     |
-| Setting up built-in channels: email, SMS, Feishu, DingTalk     | `@nocobase/app-plugin-notification-providers`           |
-| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install on demand) |
-| Knowledge bases, document spaces, search and document review   | `@nocobase/app-plugin-knowledge`                        |
-| Roles, permissions, per-user or per-record access              | `@nocobase/app-plugin-authorization`                    |
-| Sign-in, registration, account policy, sessions                | `@nocobase/app-plugin-authentication`                   |
-| File upload and metadata through Repository                    | `@nocobase/app-plugin-file`                             |
-| File storage, disk configuration, or custom drivers            | `@nocobase/drive`                                       |
-| Translated text and language switching                         | `@nocobase/app-plugin-i18n`                             |
-| User administration and application-owned role assignment      | `@nocobase/app-plugin-users`                            |
-| Departments, members, department roles and record scopes       | `@nocobase/app-plugin-organization` (install on demand) |
-| Live updates, snapshot recovery and replacing business polling | `@nocobase/realtime` (`nocobase-realtime`)              |
-| Reading or writing data, schema changes, migrations            | `@nocobase/db`                                          |
+| The requirement sounds like                                    | Read the Skill for                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Email, SMS, IM, or in-app messages                             | `@nocobase/app-plugin-notification`                            |
+| Setting up built-in channels: email, SMS, Feishu, DingTalk     | `@nocobase/app-plugin-notification-providers`                  |
+| Two-way mailboxes, Gmail/Microsoft 365/IMAP sync, team mail    | `@nocobase/app-plugin-mail` (preinstalled; register on demand) |
+| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install on demand)        |
+| Knowledge bases, document spaces, search and document review   | `@nocobase/app-plugin-knowledge`                               |
+| Roles, permissions, per-user or per-record access              | `@nocobase/app-plugin-authorization`                           |
+| Sign-in, registration, account policy, sessions                | `@nocobase/app-plugin-authentication`                          |
+| File upload and metadata through Repository                    | `@nocobase/app-plugin-file`                                    |
+| File storage, disk configuration, or custom drivers            | `@nocobase/drive`                                              |
+| Translated text and language switching                         | `@nocobase/app-plugin-i18n`                                    |
+| User administration and application-owned role assignment      | `@nocobase/app-plugin-users`                                   |
+| Departments, members, job titles and record scopes             | `@nocobase/app-plugin-department`                              |
+| Live updates, snapshot recovery and replacing business polling | `@nocobase/realtime` (`nocobase-realtime`)                     |
+| Reading or writing data, schema changes, migrations            | `@nocobase/db`                                                 |
 
 Read the relevant Skill before writing the feature, but treat this table as a map rather than an installed-package list. Implementing a permission system, a notification sender, or a scheduler by hand when a registered plugin provides one is the most expensive mistake available here.
 
@@ -79,7 +80,11 @@ For any required commercial NocoBase package, follow [commercial package access]
 
 For knowledge base requirements, check `@nocobase/app-plugin-knowledge` first and follow [knowledge package integration](references/plugins.md#knowledge-base-integration). Apply the same automatic pkg-v3 access workflow when installation or update is needed. Read its synchronized Skill when available, otherwise its installed README, docs and public exports; do not assume it ships a Skill or build a substitute because one is absent.
 
-`@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` are deprecated. Existing applications that already depend on them can continue using and maintaining them, but they are not recommended for new applications or features—do not proactively probe `pkg-v3`, recommend, or install them for new work. For new requests with their own forms, use the preinstalled `@nocobase/app-plugin-approvals` and the `nocobase-app-plugin-approvals` Skill. See [approval processes](references/lifecycle.md#approval-processes) for record lifecycles.
+`@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` are deprecated. Existing applications that already depend on them can continue using and maintaining them, but they are not recommended for new applications or features—do not proactively probe `pkg-v3`, recommend, or install them for new work.
+
+For new requests with approval forms, approvers, personal tasks or an approval center, follow the `nocobase-app-plugin-approvals` Skill. Default preinstalls `@nocobase/app-plugin-approvals`. Register it with `pnpm nocobase plugin register approvals`. If the requested capabilities require Pro, follow [commercial package access](references/plugins.md#commercial-package-access) to automatically probe pkg-v3 for `@nocobase/app-plugin-approvals-pro` when installation or update is needed, install a compatible authorized version and register `approvals-pro`. Follow the `nocobase-app-plugin-approvals-pro` Skill for Pro configuration.
+
+If either required plugin cannot be installed or registered, or access is denied, briefly explain why in the conversation, leave the affected approval work pending and continue independent work. Never substitute `@nocobase/lifecycle` or hand-built approval tables for the approval subsystem. See [approval processes](references/lifecycle.md#approval-processes) for record lifecycles.
 
 When the stages of a business record are fixed by developers rather than drawn by administrators — an expense report, a ticket, a contract, an order — build it with `@nocobase/lifecycle` as [record lifecycles](references/lifecycle.md) describes: the state stays in the record's own field and business actions use declared transitions. Declare `states` in forward business progression order and declare only required business paths with precise sources and destinations; the diagram expands every `from × to` pair rather than analyzing routing logic, and `LifecycleDiagram` defaults to `presentation="process"` so backward and self-transitions stay off the canvas as endpoint hover/focus notes. Pass `stateKind` for visual roles and pass `exitStates` explicitly for shared multi-stage early-termination final outcomes (such as `rejected`, `voided`, or `cancelled`) so their fan-in side wires stay off the canvas and appear in each stage's hover/focus notes. Follow [readable process graphs](references/lifecycle-ui.md#keep-process-graphs-readable) before rendering dense definitions.
 

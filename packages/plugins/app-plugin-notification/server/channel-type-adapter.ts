@@ -64,6 +64,7 @@ const historicalMessageTypes: ReadonlyMap<string, string> = new Map([
   ['resend', 'email'],
   ['feishu-webhook', 'im'],
   ['dingtalk-webhook', 'im'],
+  ['wecom-webhook', 'im'],
 ]);
 
 export function adaptChannelType<

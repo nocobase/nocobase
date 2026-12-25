@@ -32,16 +32,17 @@ const zhTW: LocaleResource<typeof enUS> = {
     page: '頁碼 {{page}} · 每頁 {{pageSize}}',
   },
   nav: {
-    myAccounts: '我的信箱',
+    myAccounts: '郵件設定',
     mail: '信箱',
     unread_one: '{{count}} 封未讀郵件',
     unread_other: '{{count}} 封未讀郵件',
     syncLogs: '同步日誌',
     sendLogs: '傳送日誌',
-    devAccounts: '我的信箱',
+    devAccounts: '郵件設定',
   },
   actions: {
     refresh: '重新整理',
+    done: '完成',
   },
   workspace: {
     pagination: '會話分頁',
@@ -49,6 +50,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} 之 {{total}}',
     noResults: '0 個結果',
     accountOfMessage: '帳戶',
+    receivedInAccount: '收件帳號',
+    sentFromAccount: '寄件帳號',
+    toRecipients: '致 {{recipients}}',
+    noRecipients: '無收件人',
     clearSearch: '清除搜尋',
     filter: '篩選',
     loadingConversation: '正在載入會話…',
@@ -148,7 +153,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       updates: '更新',
       forums: '論壇',
     },
-    noAccounts: '請先在「我的信箱」中連線信箱，再檢視已同步郵件。',
+    noAccounts: '請先在「郵件設定」中連線信箱，再檢視已同步郵件。',
     empty: '沒有郵件與此郵箱檢視相符。',
     emptyFolder: '此資料夾中沒有郵件。',
     selectMessage: '選擇一則訊息進行閱讀。',
@@ -295,6 +300,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     new: '新模板',
     edit: '編輯模板',
     name: '模板名稱',
+    useNow: '立即使用',
     delete: '刪除模板',
     deleteTitle: '刪除模板？',
     deleteDescription: '這將永久刪除模板。此操作無法撤銷。',
@@ -343,7 +349,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   personal: {
     discardTitle: '放棄未儲存的修改？',
-    discardDescription: '你的修改尚未儲存，繼續操作將遺失這些修改。',
+    discardDescription: '您的修改尚未儲存，繼續操作將遺失這些修改。',
     keepEditing: '繼續編輯',
     discard: '放棄修改',
     clearSearch: '清除搜尋',
@@ -394,7 +400,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       clearAll: '取消全選',
       emptySelection: '請至少選擇一個資料夾。',
       sentHint:
-        '未選擇「寄件備份」，對話中可能看不到你發出的回覆，但仍可正常寄送郵件。',
+        '未選擇「寄件備份」，對話中可能看不到您發出的回覆，但仍可正常寄送郵件。',
       removeTitle: '確認刪除範圍外的本機郵件？',
       removeDescription_one:
         '本次範圍變更將刪除 {{count}} 封本機郵件及其本機關聯資料。伺服器上的郵件不會刪除，仍屬於任一選取資料夾的郵件會保留。',
@@ -413,7 +419,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     providers: {
       title: '連線信箱',
       description:
-        '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。你可以在「同步記錄」中查看進度。',
+        '先選擇信箱帳號類型，再完成授權或填寫信箱憑證。連接後選擇要同步的資料夾，系統依首次同步起始日期匯入郵件。同步可能需要一些時間，取決於郵件數量與網路狀況。您可以在「同步記錄」中查看進度。',
       accountType: '郵件帳號型別',
       chooseAccountType: '選擇帳號型別',
       emptyTitle: '未配置郵件提供商',
@@ -424,6 +430,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       configurationRequired: '請管理員先設定此郵件提供者',
       emailAddress: '電子郵件地址',
       username: '使用者名稱（可選）',
+      passwordHints: {
+        appPassword: '請填寫應用程式密碼，而不是帳號密碼。',
+        authorizationCode: '請填寫授權碼或用戶端專用密碼，而不是登入密碼。',
+        generic:
+          '如信箱開啟了兩步驟驗證或安全登入，請填寫應用程式密碼或授權碼。',
+      },
       usernameDescription:
         '通常是您的電子郵件地址。留空以使用您輸入的電子郵件地址。',
       password: '密碼',
@@ -578,7 +590,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     gmailApiNotEnabled:
       '此 Google 專案未啟用 Gmail API。請求應用程式管理員啟用它。',
     authentication: '郵件帳號授權無效或已過期。重新連線帳號並重試。',
-    configuration: '郵件提供者配置不完整或無效。請郵件管理員檢查帳號設定。',
+    configuration: '郵件提供者配置不完整或無效。請郵件管理員檢查提供者設定。',
     recipient: '郵件提供者拒絕了一個或多個收件者。檢查地址和收件人策略。',
     content: '提供者拒絕了訊息內容。檢查郵件大小、格式和附件。',
     rateLimit: '郵件提供者暫時限制請求。重試前請等待；重新連線不會解決該限制。',

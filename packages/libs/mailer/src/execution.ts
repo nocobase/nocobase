@@ -76,8 +76,9 @@ export class MailExecutions {
       limit < 1 ||
       !Number.isInteger(this.queueSize) ||
       this.queueSize < 0 ||
-      !(timeoutMs >= 1) ||
-      !(this.queueTimeoutMs >= 1)
+      [timeoutMs, this.queueTimeoutMs].some(
+        (ms) => !Number.isInteger(ms) || ms < 1 || ms > 2147483647,
+      )
     )
       throw new Error('Invalid mail execution limits.');
   }

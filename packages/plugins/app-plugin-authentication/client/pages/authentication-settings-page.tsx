@@ -55,7 +55,10 @@ export default function AuthenticationSettingsPage(): ReactElement {
               </TabsList>
             </div>
             <TabsContent value='methods' className='mt-4 space-y-4'>
-              <MethodsTab settings={settings.data} />
+              <MethodsTab
+                settings={settings.data}
+                onReload={settings.refetch}
+              />
             </TabsContent>
             <TabsContent value='registration' className='mt-4 space-y-4'>
               <RegistrationTab settings={settings.data} {...editing} />

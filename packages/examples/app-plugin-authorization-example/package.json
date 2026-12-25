@@ -12,7 +12,7 @@
       "zh-CN": "了解角色、共享规则和限制规则如何控制销售记录的访问范围。"
     }
   },
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -76,8 +76,6 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
-    "@nocobase/authorization": "workspace:^",
-    "@nocobase/repository-input": "workspace:^",
     "better-auth": "catalog:",
     "hono": "catalog:",
     "zod": "catalog:"
@@ -98,7 +96,9 @@
     "@nocobase/app-plugin-authz-default-access": "workspace:^",
     "@nocobase/app-plugin-authz-sharing-rules": "workspace:^",
     "@nocobase/app-plugin-authz-restriction-rules": "workspace:^",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "@nocobase/authorization": "workspace:^",
+    "@nocobase/repository-input": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@nocobase/app-plugin-authz-default-access": {

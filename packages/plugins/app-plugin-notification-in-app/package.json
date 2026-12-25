@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification-in-app",
   "displayName": "In-app Notification App Plugin",
   "description": "Provides the authenticated in-app inbox, its notification Channel, the inbox page and the header inbox button.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "In-app messages",
-      "zh-CN": "站内信"
+      "zh-CN": "站内信",
+      "zh-TW": "站內通知",
+      "ja-JP": "アプリ内通知",
+      "ko-KR": "앱 내 알림",
+      "ru-RU": "Уведомления в приложении",
+      "de-DE": "In-App-Nachrichten",
+      "es-ES": "Mensajes en la aplicación",
+      "fr-FR": "Messages dans l’application",
+      "pt-BR": "Mensagens no aplicativo",
+      "id-ID": "Pesan dalam aplikasi",
+      "vi-VN": "Thông báo trong ứng dụng"
     },
     "description": {
       "en-US": "Messages in the top bar",
-      "zh-CN": "顶栏的站内消息"
+      "zh-CN": "顶栏的站内消息",
+      "zh-TW": "頂端列中的站內通知",
+      "ja-JP": "画面上部のバーに表示される通知",
+      "ko-KR": "상단 표시줄에 표시되는 알림",
+      "ru-RU": "Уведомления на верхней панели",
+      "de-DE": "Nachrichten in der oberen Leiste",
+      "es-ES": "Mensajes en la barra superior",
+      "fr-FR": "Messages dans la barre supérieure",
+      "pt-BR": "Mensagens na barra superior",
+      "id-ID": "Pesan di bilah atas",
+      "vi-VN": "Thông báo trên thanh trên cùng"
     },
     "ejectable": {
       "client": {

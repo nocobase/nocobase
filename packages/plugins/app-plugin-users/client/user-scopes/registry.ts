@@ -1,4 +1,4 @@
-import { ClientApplicationContext } from '@nocobase/app-client';
+import { ClientApplicationContext, type ApiClient } from '@nocobase/app-client';
 import {
   createServiceToken,
   type ServiceToken,
@@ -10,9 +10,31 @@ import type {
   UserScopeNeeds,
 } from '../../shared/user-scope.js';
 
+/**
+ * The kinds of choice the Add people menu tells apart: relative to the person the scope is resolved for, read from
+ * the record at hand, and everything else.
+ */
+export type UserScopeGroupKey = 'subject' | 'fixed' | 'variables';
+
+export interface UserScopeGroup {
+  readonly key: UserScopeGroupKey;
+  /** Already translated. */
+  readonly title: string;
+}
+
 export interface UserScopeScene {
   readonly subject: boolean;
+  /**
+   * What the host calls the person conditions are relative to, already translated and as it reads inside a sentence,
+   * such as "applicant". A general word is used without it.
+   */
+  readonly subjectLabel?: string;
   readonly variables: boolean;
+  /**
+   * The groups of the Add people menu, in order. A group without choices is not shown, and choices of a group left out
+   * are not offered, though saved ones still show and can be edited. Without it the menu is one plain list.
+   */
+  readonly groups?: readonly UserScopeGroup[];
   readonly types?: readonly string[];
   readonly fields: readonly {
     readonly path: string;
@@ -36,8 +58,37 @@ export interface UserScopeParamsEditorProps<TParams = unknown> {
   readonly error?: string;
   /** The id of the message the picker shows while there is an `error`. */
   readonly errorId?: string;
-  /** The accessible name of the condition, such as "Condition 2: Users with a role". */
+  /** The accessible name of the condition, such as "2. Users with a role". */
   readonly label: string;
+}
+
+/** What a type's `describe` can read besides its parameters. */
+export interface UserScopeDescribeContext {
+  /** Translates a key, `ns` included, with `defaultValue` as the fallback. */
+  readonly t: (key: string, options: Record<string, unknown>) => string;
+  /** What the host calls the person the condition is relative to. */
+  readonly subject: string;
+  /** The name of a record the parameters refer to by id, through `loadNames`; `undefined` until it is known. */
+  readonly name: (id: string) => string | undefined;
+}
+
+/**
+ * One way the Add people menu offers a type. A type whose parameters have several shapes, such as "this department"
+ * and "the applicant's department", offers one per shape, each with its own title, group and first parameters.
+ */
+export interface UserScopeChoice<TParams = unknown> {
+  /** Unique within the type. */
+  readonly key: string;
+  readonly title: string;
+  readonly titleI18nKey?: string;
+  readonly titleI18nNs?: string;
+  /** Context this choice needs besides the type's own; it also decides the choice's group. */
+  readonly requires?: UserScopeCapabilities;
+  /** Defaults to the type's. */
+  readonly order?: number;
+  readonly defaultParams: () => TParams;
+  /** Whether valid saved parameters are of this choice's shape, so their card takes its title. */
+  readonly matches: (params: TParams) => boolean;
 }
 
 /**
@@ -64,11 +115,28 @@ export interface UserScopeTypeDefinition<TParams = unknown> {
   readonly explicitOnly?: boolean;
   readonly needs?: (params: TParams) => UserScopeNeeds;
   readonly key: string;
+  /** The ways the menu offers this type; without them it offers the type itself, once. */
+  readonly choices?: readonly UserScopeChoice<TParams>[];
+  /** Kept for saved conditions only: they show and can be edited, but the menu never offers the type. */
+  readonly retired?: boolean;
+  /**
+   * Says whom the condition names in full, such as "Leaders of the applicant's department", where a configuration is
+   * shown rather than edited. Without it the title is shown.
+   */
+  readonly describe?: (
+    params: TParams,
+    context: UserScopeDescribeContext,
+  ) => string;
+  /** Reads the names `describe` asks for, in one request where the source allows it. */
+  readonly loadNames?: (
+    api: ApiClient,
+    ids: readonly string[],
+  ) => Promise<Iterable<readonly [id: string, name: string]>>;
   /** The readable English fallback for the title. */
   readonly title: string;
   readonly titleI18nKey?: string;
   readonly titleI18nNs?: string;
-  /** Lower first in the Add condition menu; defaults to 0. The built-in types use -20 and -10. */
+  /** Lower first in the Add people menu; defaults to 0. The built-in types use -20 and -10. */
   readonly order?: number;
   /** The parameters of a newly added condition. */
   readonly defaultParams: () => TParams;
@@ -83,6 +151,7 @@ export interface UserScopeTypeDefinition<TParams = unknown> {
    * condition, so the picker marks it and previews nothing until it is completed or removed.
    */
   readonly isComplete?: (params: TParams) => boolean;
+  /** Give a `lazy()` component to keep the editor out of the application's first download; the picker waits for it. */
   readonly Editor: ComponentType<UserScopeParamsEditorProps<TParams>>;
 }
 

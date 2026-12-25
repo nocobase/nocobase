@@ -220,16 +220,14 @@ export interface MailFolderSections {
   readonly other: readonly MailFolder[];
 }
 
-/** Creates the account-independent standard folders shown in the all-accounts view. */
+/**
+ * Creates the account-independent standard folders shown in the all-accounts view: Inbox, Sent, Drafts, Archive, Spam
+ * and Trash, each listing that folder of every account.
+ */
 export function getVirtualMailFolders(
   names: MailDefaultFolderNames,
 ): readonly MailFolder[] {
-  return DEFAULT_FOLDER_DEFINITIONS.filter(
-    (definition) =>
-      definition.type === 'inbox' ||
-      definition.type === 'sent' ||
-      definition.type === 'drafts',
-  ).map((definition) => ({
+  return DEFAULT_FOLDER_DEFINITIONS.map((definition) => ({
     id: `__all__:${definition.virtualProviderFolderId}`,
     accountId: '__all__',
     providerFolderId: definition.virtualProviderFolderId,

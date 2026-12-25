@@ -37,17 +37,18 @@ const ptBR: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} · {{pageSize}} por página',
   },
   nav: {
-    myAccounts: 'Minhas caixas de correio',
+    myAccounts: 'Configurações de e-mail',
     mail: 'Caixas de correio',
     unread_one: '{{count}} mensagem não lida',
     unread_other: '{{count}} mensagens não lidas',
     unread_many: '{{count}} mensagens não lidas',
     syncLogs: 'Sincronizar registros',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Minhas caixas de correio',
+    devAccounts: 'Configurações de e-mail',
   },
   actions: {
     refresh: 'Atualizar',
+    done: 'Concluir',
   },
   workspace: {
     pagination: 'Páginas de conversas',
@@ -55,6 +56,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 resultados',
     accountOfMessage: 'Conta',
+    receivedInAccount: 'Recebido em',
+    sentFromAccount: 'Enviado de',
+    toRecipients: 'Para {{recipients}}',
+    noRecipients: 'Sem destinatários',
     clearSearch: 'Limpar pesquisa',
     filter: 'Filtro',
     loadingConversation: 'Carregando conversa…',
@@ -166,7 +171,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       forums: 'Fóruns',
     },
     noAccounts:
-      'Conecte uma caixa em Minhas caixas de correio para ver as mensagens sincronizadas.',
+      'Conecte uma caixa em Configurações de e-mail para ver as mensagens sincronizadas.',
     empty:
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
     emptyFolder: 'Não há mensagens nesta pasta.',
@@ -318,6 +323,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     new: 'Novo modelo',
     edit: 'Editar modelo',
     name: 'Nome do modelo',
+    useNow: 'Usar agora',
     delete: 'Excluir modelo',
     deleteTitle: 'Excluir modelo?',
     deleteDescription:
@@ -463,6 +469,13 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Peça a um administrador para configurar este provedor de e-mail primeiro',
       emailAddress: 'Endereço de e-mail',
       username: 'Nome de usuário (opcional)',
+      passwordHints: {
+        appPassword: 'Informe uma senha de app, não a senha da sua conta.',
+        authorizationCode:
+          'Informe um código de autorização ou uma senha específica do cliente, não a sua senha de login.',
+        generic:
+          'Se a caixa de correio usa verificação em duas etapas ou login seguro, informe uma senha de app ou um código de autorização.',
+      },
       usernameDescription:
         'Geralmente seu endereço de e-mail. Deixe em branco para usar o endereço de e-mail que você digitou.',
       password: 'Senha',
@@ -627,7 +640,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     authentication:
       'A autorização da conta de e-mail é inválida ou expirou. Reconecte a conta e tente novamente.',
     configuration:
-      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações da conta.',
+      'A configuração do provedor de e-mail está incompleta ou inválida. Peça ao administrador de e-mail para verificar as configurações do provedor.',
     recipient:
       'O provedor de correio rejeitou um ou mais destinatários. Verifique os endereços e a política de destinatários.',
     content:

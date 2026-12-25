@@ -51,10 +51,9 @@ const shellZhCN: typeof shellEnUS = {
       filterLabel: '按类型筛选',
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
-      chatHint:
-        '直接调用模型服务回答。适合问答、查数据，并在你的权限内办理业务。不需要运行环境。',
+      chatHint: '适合问答、查数据和在你的权限内办理业务，无需运行环境。',
       codingHint:
-        '在运行环境里用 Codex、Claude Code 等编码工具干活，能读写项目文件、执行命令和跑测试。需要先连接运行环境。',
+        '使用编码工具读写项目文件、执行命令和运行测试，需先连接运行环境。',
     },
     search: '搜索 Agent',
     pageDescription:
@@ -146,7 +145,7 @@ const shellZhCN: typeof shellEnUS = {
         empty: '请填写模型 ID。',
         added: '{{title}} 已有这个模型，已添加为 {{agent}}。',
         listed: '{{title}} 已有这个模型，已在列表里为你勾选。',
-        done: '已在 {{title}} 下加入 {{id}} 并勾选',
+        done: '已在 {{title}} 下选中 {{id}}，添加 Agent 时会一并加入该模型服务。',
         tag: '按 ID 添加',
         remove: '移除',
         onSubmit: '提交时加入 {{title}} 的模型并建 Agent',
@@ -174,7 +173,7 @@ const shellZhCN: typeof shellEnUS = {
         askOwner: '请运行环境的所有者重新检测。',
         keyPlaceholder: '粘贴 {{title}} 的 API 密钥',
         saveKey: '保存并连接',
-        connectFailed: '连接失败：{{message}}。没有保存。',
+        connectFailed: '连接失败：{{message}}。当前内容尚未保存。',
         enable: '启用这个服务',
         runOnRuntime: '在运行环境上运行下面的命令，然后重新检测：',
         recheck: '重新检测',
@@ -192,13 +191,18 @@ const shellZhCN: typeof shellEnUS = {
       firstStep: '先完成这一步',
       askAdminService: '还没有可用的模型服务，请联系管理员添加。',
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
+      unreachable: {
+        title: '无法连接到 {{title}}',
+        hint: '应用服务器没有收到响应，因此还没有验证 API 密钥。请检查服务器的网络、代理或 Base URL 后重试。当前内容尚未保存。',
+        detail: '详细信息：{{message}}',
+      },
       serviceForm: {
         addedById: '已添加模型服务 {{title}}，通过 {{id}} 连接，已在下面勾选',
         byIdLabel: '服务商不提供模型列表？用模型 ID 连接',
         connectById: '用这个模型连接',
         byIdHint: '用这个密钥向该模型发一个简短问题，回答成功才保存。',
         addedNoModels:
-          '已添加模型服务 {{title}}，没有获取到模型，可以按 ID 添加',
+          '已添加模型服务 {{title}}，没有找到对话模型，可以按 ID 添加。',
         intro:
           '还没有模型服务。选服务商、填 API 密钥，连上后它的对话模型会出现在下面。',
         provider: '服务商',
@@ -212,7 +216,7 @@ const shellZhCN: typeof shellEnUS = {
         connecting: '正在连接并获取模型…',
         savedAs:
           '保存为「{{title}}」，默认启用。名称和其余设置可在「模型服务」里改。',
-        failed: '连接失败：{{message}}。没有保存。',
+        failed: '连接失败：{{message}}。当前内容尚未保存。',
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },
       runtime: {
@@ -354,7 +358,7 @@ const shellZhCN: typeof shellEnUS = {
     teamDefault: {
       label: '团队默认 Agent',
       none: '不设置（自动取首个可用 Chat Agent）',
-      hint: '成员没有选择自己的默认 Agent 时，新对话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
+      hint: '新对话没有本次或上次的选择，也没有设置个人默认时，使用这个 Agent。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
       saved: '已保存团队默认 Agent',
       badge: '团队默认',
       stale: '已不符合条件',
@@ -425,10 +429,19 @@ const shellZhCN: typeof shellEnUS = {
     },
   },
   cli: {
-    menuLabel: '在 agent 中使用 {{appName}}',
-    dialogTitle: '在 agent 中使用 {{appName}}',
+    menuLabel: '在 Agent 中使用 {{appName}}',
+    dialogTitle: '在 Agent 中使用 {{appName}}',
     dialogDescription:
       '安装 {{bin}} 命令行工具，让本地 Coding Agent（Claude Code、Codex、T3 Code 等）在你的权限范围内操作 {{appName}}。',
+    readOnlyBadge: '仅允许只读调用',
+    disabledTitle: 'CLI 访问尚未启用',
+    disabledDescription:
+      '当前应用还未开启外部 CLI 访问，开启后成员即可在外部 Coding Agent 中安装并登录应用 CLI。',
+    later: '稍后再说',
+    enableNow: '立即开启 CLI 访问',
+    enabledToast: '已启用 CLI 访问',
+    usePermissionHint:
+      '你当前角色没有「在外部 Agent 中使用」权限，因此这里不生成临时下载凭证；如需通过浏览器设备码安装登录，请联系管理员授权，或使用下方的 API 密钥方式连接。',
     unavailableDescription: '当前实例尚未构建或挂载可分发的 {{bin}} CLI 包。',
     unavailableTitle: '尚未生成应用 CLI 分发包',
     unavailableHint:
@@ -443,9 +456,13 @@ const shellZhCN: typeof shellEnUS = {
     tabs: {
       agent: '发给 Agent',
       manual: '手动安装',
+      apiKey: 'API 密钥方式',
     },
     agentTabHint:
       '将以下提示词直接发送给 Claude Code、Codex 或 T3 Code，由它自动完成安装、导入 Skill 与登录引导：',
+    apiKeyTabHint:
+      '适用于无头服务器、CI 流水线或受限自动化脚本，可通过环境变量 {{prefix}}_SERVER 与 {{prefix}}_API_KEY 使用 API 密钥认证。',
+    manageKeys: '去管理 API 密钥',
     promptIntro:
       '请在这台机器上安装并配置 {{appName}} 的 CLI（`{{bin}}`），以连接 {{serverUrl}}。',
     promptSteps: {
@@ -467,8 +484,6 @@ const shellZhCN: typeof shellEnUS = {
     steps: {
       install: '安装 CLI',
       login: '浏览器设备码授权登录',
-      apiKeyHint:
-        '无头服务器或自动化脚本也可改用 API Key 环境变量（{{prefix}}_API_KEY）：',
       skills: '安装内置 Agent Skill',
       verify: '验证登录并查看可用命令',
     },

@@ -35,16 +35,17 @@ const idID: LocaleResource<typeof enUS> = {
     page: 'Halaman {{page}} · {{pageSize}} per halaman',
   },
   nav: {
-    myAccounts: 'Kotak surat saya',
+    myAccounts: 'Pengaturan email',
     mail: 'Kotak surat',
     unread_one: '{{count}} pesan belum dibaca',
     unread_other: '{{count}} pesan belum dibaca',
     syncLogs: 'Sinkronisasi log',
     sendLogs: 'Kirim log',
-    devAccounts: 'Kotak surat saya',
+    devAccounts: 'Pengaturan email',
   },
   actions: {
     refresh: 'Segarkan',
+    done: 'Selesai',
   },
   workspace: {
     pagination: 'Halaman percakapan',
@@ -52,6 +53,10 @@ const idID: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} dari {{total}}',
     noResults: '0 hasil',
     accountOfMessage: 'Akun',
+    receivedInAccount: 'Diterima di',
+    sentFromAccount: 'Dikirim dari',
+    toRecipients: 'Kepada {{recipients}}',
+    noRecipients: 'Tanpa penerima',
     clearSearch: 'Hapus pencarian',
     filter: 'Filter',
     loadingConversation: 'Memuat percakapan…',
@@ -162,7 +167,7 @@ const idID: LocaleResource<typeof enUS> = {
       forums: 'Forum',
     },
     noAccounts:
-      'Hubungkan kotak surat di Kotak surat saya untuk melihat pesan yang disinkronkan.',
+      'Hubungkan kotak surat di Pengaturan email untuk melihat pesan yang disinkronkan.',
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
     emptyFolder: 'Tidak ada pesan di folder ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',
@@ -310,6 +315,7 @@ const idID: LocaleResource<typeof enUS> = {
     new: 'Templat baru',
     edit: 'Edit templat',
     name: 'Nama templat',
+    useNow: 'Gunakan sekarang',
     delete: 'Hapus templat',
     deleteTitle: 'Hapus templat?',
     deleteDescription:
@@ -451,6 +457,13 @@ const idID: LocaleResource<typeof enUS> = {
         'Minta administrator untuk mengkonfigurasi penyedia email ini terlebih dahulu',
       emailAddress: 'Alamat email',
       username: 'Nama Pengguna (opsional)',
+      passwordHints: {
+        appPassword: 'Masukkan sandi aplikasi, bukan kata sandi akun Anda.',
+        authorizationCode:
+          'Masukkan kode otorisasi atau kata sandi khusus klien, bukan kata sandi masuk Anda.',
+        generic:
+          'Jika kotak surat memakai verifikasi dua langkah atau proses masuk aman, masukkan sandi aplikasi atau kode otorisasi.',
+      },
       usernameDescription:
         'Biasanya alamat email Anda. Biarkan kosong untuk menggunakan alamat email yang Anda masukkan.',
       password: 'Kata sandi',
@@ -494,7 +507,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan tanda tangan',
       name: 'Nama tanda tangan',
       add: 'Tambahkan tanda tangan',
-      default: 'Default',
+      default: 'Bawaan',
       clearDefault: 'Hapus default',
       makeDefault: 'Jadikan default',
       delete: 'Hapus tanda tangan',
@@ -614,7 +627,7 @@ const idID: LocaleResource<typeof enUS> = {
     authentication:
       'Otorisasi akun email tidak valid atau kedaluwarsa. Hubungkan kembali akun dan coba lagi.',
     configuration:
-      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan akun.',
+      'Konfigurasi penyedia email tidak lengkap atau tidak valid. Minta administrator email untuk memeriksa pengaturan penyedia.',
     recipient:
       'Penyedia email menolak satu atau lebih penerima. Periksa alamat dan kebijakan penerima.',
     content:

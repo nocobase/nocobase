@@ -10,12 +10,13 @@ Read this before registering, updating, customizing or removing a plugin, and be
 | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Email, SMS, IM, or in-app messages; notifying someone that something happened                | `@nocobase/app-plugin-notification`                                                           |
 | Built-in channel setup: email, SMS (Alibaba Cloud, Tencent Cloud), Feishu, DingTalk          | `@nocobase/app-plugin-notification-providers`                                                 |
+| Two-way mailboxes, Gmail/Microsoft 365/IMAP sync, team mail                                  | `@nocobase/app-plugin-mail` (preinstalled; register on demand with `plugin register mail`)    |
 | Verification codes, verified phone binding, step-up confirmation, and their browser hooks    | `@nocobase/app-plugin-verification` (not preinstalled; install it and sync Skills first)      |
 | Knowledge bases, document spaces, search and document review                                 | `@nocobase/app-plugin-knowledge`; follow [knowledge integration](#knowledge-base-integration) |
 | Roles, permissions, "user A may only see their own records", field-level or row-level access | `@nocobase/app-plugin-authorization`                                                          |
 | Sign-in, registration, sessions, password reset                                              | `@nocobase/app-plugin-authentication`                                                         |
 | User listing, account state, password reset, and application-owned role assignment           | `@nocobase/app-plugin-users`                                                                  |
-| Departments, members, department heads, department roles and My departments record scopes    | `@nocobase/app-plugin-organization` (not preinstalled; install it and sync Skills first)      |
+| Departments, members, job titles, department managers and department record scopes           | `@nocobase/app-plugin-department`                                                             |
 | File upload and metadata through Repository                                                  | `@nocobase/app-plugin-file`                                                                   |
 | Translated text and language switching                                                       | `@nocobase/app-plugin-i18n`                                                                   |
 
@@ -23,7 +24,7 @@ Run `pnpm nocobase skills sync` if `.agents/skills/` is missing or looks out of 
 
 Building a permission system, a notification sender, or a job scheduler by hand when a registered plugin already provides one is the most expensive mistake available here. Prefer the plugin; write your own only when you have read its Skill and confirmed it genuinely does not fit.
 
-**Deprecated plugins.** `plugin register` rejects a plugin with `nocobase.pluginPolicy: "deprecated"` unless the application already registers it. For new approval workflows, explicitly register the preinstalled `@nocobase/app-plugin-approvals` and follow its `nocobase-app-plugin-approvals` Skill. Do not proactively probe `pkg-v3`, recommend, or install `@nocobase/app-plugin-approval` or `@nocobase/app-plugin-task-center` for new applications. Use `--allow-deprecated` only when the user explicitly requests a legacy registration.
+**Deprecated plugins.** `plugin register` rejects a plugin with `nocobase.pluginPolicy: "deprecated"` unless the application already registers it. For new approval workflows, explicitly register the preinstalled `@nocobase/app-plugin-approvals` and follow its `nocobase-app-plugin-approvals` Skill. For departments, members and department record scopes in new applications, use `@nocobase/app-plugin-department` (enabled by default in the Default template) and follow its `nocobase-app-plugin-department` Skill. Do not proactively probe `pkg-v3`, recommend, or install `@nocobase/app-plugin-approval`, `@nocobase/app-plugin-task-center`, `@nocobase/app-plugin-organization`, or `@nocobase/app-plugin-organization-pro` for new applications. Use `--allow-deprecated` only when the user explicitly requests a legacy registration.
 
 `.agents/skills/` is generated output: gitignored, and every synchronized package-owned directory is replaced wholesale on the next sync, so never edit a file there. The same sync mirrors each synchronized directory into `.claude/skills/` as a symbolic link, because Claude Code discovers skills only there; that mirror is generated and gitignored too. Put application-specific guidance in the application's committed `.agents/rules/`, linked from its `AGENTS.md`.
 
@@ -40,6 +41,10 @@ Plugins are registered in `client/plugins.ts`, `server/plugins.ts`, and `cli/plu
 Skills synchronization reads direct `@nocobase/*` and `@scope/app-plugin-*` dependencies from the application manifest and retains compatibility with explicitly registered plugins. It does not make an unregistered runtime plugin active; the composition roots remain the authority for registration and contribution order.
 
 Let `pnpm nocobase plugin register` and `pnpm nocobase plugin unregister` add and remove entries. Edit these files by hand only to reorder entries or to pass a plugin its options.
+
+A plugin that reads a configuration section of its own declares it, and `plugin register` registers that too: it creates `server/config/<name>.ts`, a thin file that passes on the plugin's factory, and adds the section to `server/config/index.ts`. Set values in `config.yml`; change the file only to set other defaults in code or to pass the factory an option. An existing file is never overwritten, and a section the application already registers is left alone. Run `plugin register <name>` again when `pnpm nocobase config check` reports `config-section-missing` for a registered plugin.
+
+`plugin unregister` and `plugin remove` delete that file and its entry while the file still only passes on the factory and nothing else uses it. Otherwise they change nothing and fail with `PLUGIN_STILL_REFERENCED`, naming the file: review it with the user, delete it once it is no longer needed, then run the command again, which removes the entry. When `server/config/index.ts` is not in a form the command can edit, `plugin register` still registers the plugin and ends as `partial-success` with a `PLUGIN_CONFIG_NOT_REGISTERED` issue holding the code to add by hand.
 
 ## Creating an application-local plugin
 
@@ -69,7 +74,7 @@ To update a registered plugin, use `pnpm nocobase plugin update @nocobase/app-pl
 
 ## Commercial package access
 
-Apply this workflow to every required NocoBase Pro package, including Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated or deprecated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
+Apply this workflow to every required NocoBase Pro package, including `@nocobase/app-plugin-approvals-pro`, Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated or deprecated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
 
 Automatically request the required package's metadata from `https://pkg-v3.nocobase.com/` in the application directory using existing npm/pnpm credentials. Registry health, access to a public package or access to another commercial package does not establish authorization for this package. For example, replace `<package>` with the actual package name:
 

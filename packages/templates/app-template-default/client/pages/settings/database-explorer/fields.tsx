@@ -676,8 +676,7 @@ function FieldsPlaceholder(): ReactElement {
   );
 }
 
-const HEAD =
-  'h-10 px-3 text-left align-middle text-xs font-semibold text-foreground/80';
+const HEAD = 'h-12 px-3 text-left align-middle font-semibold text-foreground';
 const CELL = 'px-3 py-2.5 align-top';
 
 function FieldTable({
@@ -691,7 +690,8 @@ function FieldTable({
   const { t } = cell;
   // A plain table rather than the Table primitive, whose own horizontal scroll
   // container would keep the column headings from sticking to the scrolling
-  // panel, and whose shared cell padding would not line up with the panel's.
+  // panel. Its headings carry the primitive's slot, so they take the shared
+  // table heading style.
   return (
     <table
       aria-label={t('databaseExplorer.fieldsOf', { table })}
@@ -701,16 +701,24 @@ function FieldTable({
       {/* ui-component-exception: the sticky header draws its bottom border as an inset shadow in the border token, since a sticky row loses its border */}
       <thead className='sticky top-11 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)] lg:top-0'>
         <tr>
-          <th scope='col' className={cn(HEAD, 'w-[34%] pl-4')}>
+          <th
+            data-slot='table-head'
+            scope='col'
+            className={cn(HEAD, 'w-[34%]')}
+          >
             {t('databaseExplorer.column.field')}
           </th>
-          <th scope='col' className={cn(HEAD, 'w-[31%]')}>
+          <th
+            data-slot='table-head'
+            scope='col'
+            className={cn(HEAD, 'w-[31%]')}
+          >
             {t('databaseExplorer.column.type')}
           </th>
-          <th scope='col' className={cn(HEAD, 'w-28')}>
+          <th data-slot='table-head' scope='col' className={cn(HEAD, 'w-28')}>
             {t('databaseExplorer.column.nullable')}
           </th>
-          <th scope='col' className={cn(HEAD, 'pr-4')}>
+          <th data-slot='table-head' scope='col' className={HEAD}>
             {t('databaseExplorer.column.references')}
           </th>
         </tr>
@@ -721,7 +729,7 @@ function FieldTable({
             key={row.name}
             className='border-b last:border-b-0 hover:bg-muted/40'
           >
-            <td className={cn(CELL, 'pl-4')}>
+            <td className={CELL}>
               <FieldName row={row} {...cell} />
             </td>
             <td className={CELL}>
@@ -730,7 +738,7 @@ function FieldTable({
             <td className={CELL}>
               <FieldNullable row={row} {...cell} />
             </td>
-            <td className={cn(CELL, 'pr-4')}>
+            <td className={CELL}>
               <FieldReferences row={row} {...cell} />
             </td>
           </tr>

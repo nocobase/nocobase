@@ -246,7 +246,7 @@ export const EditVersionBody: z.ZodType<{
     }),
 });
 
-export const ActivateBody: z.ZodType<{
+export const EnableBody: z.ZodType<{
   revision: number;
   enableFlow?: boolean | undefined;
   reviewedTest?: string | undefined;
@@ -392,32 +392,36 @@ const TestSummarySchema = z
   })
   .meta({ ref: 'ApprovalFlowsTestSummary' });
 
+const versionFields = {
+  id: z.string(),
+  no: z.number().int(),
+  hash: z.string(),
+  revision: z.number().int(),
+  frozen: z.boolean(),
+  referenced: z.boolean(),
+  publishTest: TestSummarySchema.nullable().optional(),
+  firstUsedAt: z.string().nullable(),
+  source: z.enum([
+    'design',
+    'copy',
+    'publish',
+    'import',
+    'rollback',
+    'package',
+    'env',
+  ]),
+  state: z.enum(['ready', 'pendingActivation']),
+  current: z.boolean(),
+  author: UserRefSchema.nullable(),
+  viaAgent: z.boolean(),
+  message: z.string().nullable(),
+  origin: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.string(),
+};
+
 export const VersionSchema: z.ZodType<ApprovalVersionView> = z
   .object({
-    id: z.string(),
-    no: z.number().int(),
-    hash: z.string(),
-    revision: z.number().int(),
-    frozen: z.boolean(),
-    referenced: z.boolean(),
-    publishTest: TestSummarySchema.nullable().optional(),
-    firstUsedAt: z.string().nullable(),
-    source: z.enum([
-      'design',
-      'copy',
-      'publish',
-      'import',
-      'rollback',
-      'package',
-      'env',
-    ]),
-    state: z.enum(['ready', 'pendingActivation']),
-    current: z.boolean(),
-    author: UserRefSchema.nullable(),
-    viaAgent: z.boolean(),
-    message: z.string().nullable(),
-    origin: z.record(z.string(), z.unknown()).nullable(),
-    createdAt: z.string(),
+    ...versionFields,
     inFlight: z.number().int().meta({
       description: 'Running and returned documents locked to this version.',
     }),
@@ -428,30 +432,7 @@ const missing = z.array(z.object({ nodeKey: z.string(), field: z.string() }));
 
 export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
   .object({
-    id: z.string(),
-    no: z.number().int(),
-    hash: z.string(),
-    revision: z.number().int(),
-    frozen: z.boolean(),
-    referenced: z.boolean(),
-    publishTest: TestSummarySchema.nullable().optional(),
-    firstUsedAt: z.string().nullable(),
-    source: z.enum([
-      'design',
-      'copy',
-      'publish',
-      'import',
-      'rollback',
-      'package',
-      'env',
-    ]),
-    state: z.enum(['ready', 'pendingActivation']),
-    current: z.boolean(),
-    author: UserRefSchema.nullable(),
-    viaAgent: z.boolean(),
-    message: z.string().nullable(),
-    origin: z.record(z.string(), z.unknown()).nullable(),
-    createdAt: z.string(),
+    ...versionFields,
     inFlight: z.number().int(),
     files: z.record(z.string(), z.string()),
     env: EnvViewSchema,
@@ -465,6 +446,9 @@ export const VersionDetailSchema: z.ZodType<ApprovalVersionDetail> = z
   .meta({ ref: 'ApprovalFlowsVersionDetail' });
 
 const overviewObject = z.object({
+  settingsRevision: z.number().int().min(0).meta({
+    description: 'Pass this value as revision when updating flow settings.',
+  }),
   key: z.string(),
   name: z.string(),
   enabled: z.boolean(),

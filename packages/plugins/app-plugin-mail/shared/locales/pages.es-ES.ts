@@ -4,10 +4,11 @@ const pagesEsES: MailPagesResource = {
   navigation: {
     mail: 'Buzones',
     mailTeam: 'Buzones del equipo',
-    mailAccounts: 'Mis buzones',
+    mailAccounts: 'Configuración de correo',
     mailAccountsDescription:
       'Conecta tus buzones y gestiona firmas, plantillas y etiquetas.',
     mailSettings: 'Buzones',
+    mailAdministration: 'Administración de correo',
     mailSettingsDescription:
       'Proveedores de correo, el estado de cada cuenta y los registros de sincronización y envío.',
   },
@@ -20,15 +21,15 @@ const pagesEsES: MailPagesResource = {
     section: 'Buzones',
     team: {
       title: 'Buzones del equipo',
-      description: 'Correo sincronizado de los miembros, solo lectura.',
+      description:
+        'Correo sincronizado de los miembros, salvo los borradores sin enviar.',
       actions: {
         view: 'Ver',
-        process: 'Procesar (marcar como leído, destacar, archivar)',
+        process:
+          'Procesar (marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API)',
       },
     },
     settings: {
-      sessionRequired:
-        'Se requiere iniciar sesión para gestionar las tareas de correo.',
       title: 'Buzones',
       actions: {
         read: 'Ver',
@@ -37,8 +38,6 @@ const pagesEsES: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Se requiere iniciar sesión para cambiar la configuración de los buzones.',
       title: 'Configuración de buzones',
       actions: {
         manage: 'Cambiar proveedores y ajustes de ejecución',
@@ -53,13 +52,13 @@ const pagesEsES: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} debe volver a conectarse: hasta entonces no sincroniza ni envía.',
-      reauthorize: 'Volver a conectar en Mis buzones',
+      reauthorize: 'Volver a conectar en Configuración de correo',
       needsReauthorization: 'Requiere reautorización',
     },
     accounts: {
-      title: 'Mis buzones',
+      title: 'Configuración de correo',
       description:
-        'Conecta tus buzones para enviar y recibir correo. Solo tú puedes ver tu correo; las personas con acceso a Buzones del equipo pueden leerlo sin modificarlo.',
+        'Conecta tus buzones para enviar y recibir correo. Los miembros que pueden ver los Buzones del equipo pueden leer tus mensajes sincronizados, salvo los borradores sin enviar. Los que pueden procesarlos también pueden cambiar su estado de lectura, destacarlos o quitarles el destacado, archivarlos y, mediante la API, moverlos o eliminarlos.',
       reauthorizationNotice:
         'La autorización de {{addresses}} ya no se acepta: no sincroniza ni envía hasta que vuelvas a conectarla con el mismo proveedor.',
       reauthorize: 'Volver a conectar',
@@ -120,7 +119,7 @@ const pagesEsES: MailPagesResource = {
       confirmArchive_other: '¿Archivar {{count}} mensajes?',
       confirmArchive_many: '¿Archivar {{count}} mensajes?',
       confirmDescription:
-        'Esto cambia los buzones de los miembros y, en la próxima sincronización, sus proveedores de correo.',
+        'Esto cambia los buzones de los miembros. Los cambios se envían de inmediato a sus proveedores de correo.',
       confirmMarkRead_one: '¿Marcar {{count}} mensaje como leído?',
       confirmMarkRead_other: '¿Marcar {{count}} mensajes como leídos?',
       confirmMarkRead_many: '¿Marcar {{count}} mensajes como leídos?',
@@ -199,6 +198,18 @@ const pagesEsES: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com y Hotmail ya no aceptan contraseñas por IMAP/SMTP. Para conectarlos, elija el tipo Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} cuenta necesita volver a autorizarse y no sincronizará ni enviará hasta que su miembro la vuelva a conectar',
@@ -333,7 +344,7 @@ const pagesEsES: MailPagesResource = {
           step2:
             'Añade una instancia en mail.providers de config.yml como en el ejemplo y reinicia la aplicación.',
           step3:
-            'Los miembros se conectan con su propia dirección y contraseña en Configuración personal › Mis buzones; aquí no se guarda ningún secreto compartido.',
+            'Los miembros se conectan con su propia dirección y contraseña en Buzones › Configuración de correo; aquí no se guarda ningún secreto compartido.',
           prompt:
             'Añade un proveedor de correo IMAP / SMTP a esta aplicación de NocoBase 3:\n- Añade una instancia en mail.providers de config.yml con type: imap-smtp\n- Rellena host, port y secure de imap y smtp de nuestro servicio de correo y mantén activada la verificación de certificados\n- Si el servidor SMTP no guarda el correo enviado, configura sentCopyMode: client y sentFolder\nDespués comprueba que la configuración supera la validación de inicio.',
         },
@@ -397,7 +408,7 @@ const pagesEsES: MailPagesResource = {
         showRunsOf: 'Registros de sincronización de {{address}}',
         noMatches: 'Ninguna cuenta coincide con estos filtros.',
         empty: 'Ningún miembro ha conectado una cuenta todavía.',
-        note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Configuración personal › Mis buzones.',
+        note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Buzones › Configuración de correo.',
       },
       logs: {
         accountFilter: 'Cuenta: {{address}}',
@@ -496,6 +507,28 @@ const pagesEsES: MailPagesResource = {
         keepSecret: 'Sin cambios',
         conflict:
           'Otra persona cambió la configuración antes. Se ha vuelto a cargar; guarda de nuevo para aplicar tus cambios.',
+        preset: 'Plantilla',
+        presetCustom: 'Personalizado',
+        presetHints: {
+          'gmail-imap':
+            'Los miembros activan la verificación en dos pasos y se conectan con una contraseña de aplicación. Para un equipo o Google Workspace, es preferible el tipo Gmail (OAuth).',
+          'yahoo-mail':
+            'Los miembros se conectan con una contraseña de aplicación generada en la configuración de seguridad de su cuenta de Yahoo.',
+          'icloud-mail':
+            'SMTP solo funciona en el puerto 587 con STARTTLS, ya configurado. Los miembros se conectan con una contraseña específica de app de Apple.',
+          'zoho-mail':
+            'Estos son los servidores de las cuentas de EE. UU. (.com). Para cuentas de la UE, India o China, cambie el sufijo del host a .eu, .in o .com.cn.',
+          fastmail:
+            'Los miembros se conectan con una contraseña de aplicación creada para apps de terceros en la configuración de Fastmail.',
+          'tencent-exmail':
+            'Los miembros activan primero IMAP/SMTP en su correo web y se conectan con un código de autorización o una contraseña específica del cliente.',
+          'aliyun-qiye':
+            'Los miembros activan primero IMAP/SMTP en su correo web y se conectan con un código de autorización o una contraseña específica del cliente.',
+          'qq-mail':
+            'Los miembros activan primero IMAP/SMTP en su correo web y se conectan con un código de autorización o una contraseña específica del cliente.',
+          custom:
+            'Introduzca las direcciones, los puertos y el cifrado que indica su servicio de correo.',
+        },
         typeFixed: 'El tipo no se puede cambiar una vez añadido.',
         advanced: 'Avanzado',
         port: 'Puerto',
@@ -515,7 +548,7 @@ const pagesEsES: MailPagesResource = {
           range: 'Introduce un número entero de {{min}} a {{max}}.',
           https: 'Introduce una dirección pública que empiece por https://.',
           returnPage:
-            'Introduce una ruta como /main/me/mail o una dirección completa.',
+            'Introduce una ruta como /main/mailboxes/accounts o una dirección completa.',
           tooLong: 'Introduce como máximo {{max}} caracteres.',
           secretMissing:
             'No hay ningún secreto de cliente guardado, así que los miembros no pueden conectarse. Introduce uno.',

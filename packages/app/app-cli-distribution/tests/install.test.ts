@@ -30,11 +30,12 @@ it.each([
     const root = await mkdtemp(path.join(os.tmpdir(), 'cli-install-dry-run-'));
     const requests: string[] = [];
     const base = distBase ?? '/api/agents/dist';
+    let version = '1.0.0';
     const archive = `${base}/products/acme/versions/1.0.0/files/acme.tar.gz`;
     const server = createServer((req, res) => {
       requests.push(req.url!);
       res.end(
-        `version=1.0.0\nurl=${archive}\nsha256=${'0'.repeat(64)}\nuniversal=true\n`,
+        `version=${version}\nurl=${archive}\nsha256=${'0'.repeat(64)}\nuniversal=true\n`,
       );
     });
     try {
@@ -69,6 +70,17 @@ it.each([
         `/nested/main${base}/products/acme/targets/linux-x64?format=env&accept=npm`,
       ]);
       expect(stdout).toContain(`${app}${archive}`);
+      for (const option of ['--prefix', '--server', '--bin-dir', '--token'])
+        await expect(exec('sh', [file, option])).rejects.toMatchObject({
+          code: 2,
+        });
+      if (script === installScript)
+        for (version of ['.', '..'])
+          await expect(
+            exec('sh', [file, '--dry-run', '--token', 'test-token']),
+          ).rejects.toMatchObject({
+            stderr: expect.stringContaining('unexpected version'),
+          });
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -136,7 +148,7 @@ it.each([
       const args = [
         script,
         '--prefix',
-        path.join(root, 'installed'),
+        path.join(root, 'inst"all\\ed'),
         '--bin-dir',
         path.join(root, 'bin'),
       ];
@@ -154,14 +166,14 @@ it.each([
         expect(requests).toEqual([]);
       }
       await exec('sh', args);
-      expect(await readlink(path.join(root, 'installed/current'))).toBe(
+      expect(await readlink(path.join(root, 'inst"all\\ed/current'))).toBe(
         'versions/1.0.0',
       );
       expect(
         JSON.parse(
-          await readFile(path.join(root, 'installed/install.json'), 'utf8'),
-        ).mode,
-      ).toBe('cli');
+          await readFile(path.join(root, 'inst"all\\ed/install.json'), 'utf8'),
+        ).prefix,
+      ).toBe(args[2]);
       expect(requests).toHaveLength(policy.redirect ? 4 : 2);
       expect(
         requests.every((req) =>
@@ -270,3 +282,155 @@ it.each(['another origin', 'a loop'])(
     }
   },
 );
+
+it('installs a dynamically named CLI from a fixed runtime product tarball and writes brand.json', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cli-install-brand-'));
+  const requests: string[] = [];
+  const server = createServer();
+  try {
+    await mkdir(path.join(root, 'package/bin'), { recursive: true });
+    await writeFile(
+      path.join(root, 'package/bin/nocobase-app'),
+      '#!/bin/sh\necho "ran:$0"\n',
+    );
+    await chmod(path.join(root, 'package/bin/nocobase-app'), 0o755);
+    const archive = path.join(root, 'nocobase-app.tar.gz');
+    await exec('tar', ['-czf', archive, '-C', root, 'package']);
+    const bytes = await readFile(archive);
+    server.on('request', (req, res) => {
+      requests.push(req.url!);
+      if (
+        req.url?.startsWith(
+          '/main/api/agents/dist/products/nocobase-app/targets/',
+        )
+      ) {
+        res.end(
+          `version=2.0.0\nurl=/main/api/agents/dist/products/nocobase-app/versions/2.0.0/files/nocobase-app.tar.gz\nsha256=${createHash('sha256').update(bytes).digest('hex')}\nuniversal=true\n`,
+        );
+        return;
+      }
+      if (req.url?.endsWith('/files/nocobase-app.tar.gz')) {
+        res.end(bytes);
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as { port: number };
+    const scriptPath = path.join(root, 'install.sh');
+    await writeFile(
+      scriptPath,
+      installScript({
+        cli: 'acme',
+        product: 'nocobase-app',
+        displayName: "Acme 'Ops'",
+        envPrefix: 'ACME',
+        server: `http://127.0.0.1:${port}/main`,
+      }),
+    );
+    const prefix = path.join(root, 'prefix');
+    const binDir = path.join(root, 'bin');
+    await exec(
+      'sh',
+      [
+        scriptPath,
+        '--token',
+        'test-token',
+        '--prefix',
+        prefix,
+        '--bin-dir',
+        binDir,
+      ],
+      { env: { ...process.env, NOCOBASE_CLI_TARGET: 'linux-x64' } },
+    );
+
+    expect(requests[0]).toBe(
+      '/main/api/agents/dist/products/nocobase-app/targets/linux-x64?format=env&accept=npm',
+    );
+    expect(await readlink(path.join(binDir, 'acme'))).toBe(
+      path.join(prefix, 'current/bin/acme'),
+    );
+    expect(await readlink(path.join(prefix, 'versions/2.0.0/bin/acme'))).toBe(
+      'nocobase-app',
+    );
+    expect(
+      JSON.parse(await readFile(path.join(prefix, 'brand.json'), 'utf8')),
+    ).toEqual({
+      bin: 'acme',
+      product: 'nocobase-app',
+      displayName: "Acme 'Ops'",
+      envPrefix: 'ACME',
+    });
+    expect(
+      JSON.parse(await readFile(path.join(prefix, 'install.json'), 'utf8')),
+    ).toMatchObject({
+      prefix,
+      binLink: path.join(binDir, 'acme'),
+      mode: 'cli',
+    });
+
+    // Renamed again and installed into the same directory at the same version: the new command works, and so does the
+    // one before it. Then back to the packaged name, which leaves no brand behind.
+    for (const cli of ['northwind', 'nocobase-app']) {
+      await writeFile(
+        scriptPath,
+        installScript({
+          cli,
+          product: 'nocobase-app',
+          server: `http://127.0.0.1:${port}/main`,
+        }),
+      );
+      const { stdout } = await exec(
+        'sh',
+        [
+          scriptPath,
+          '--token',
+          'test-token',
+          '--prefix',
+          prefix,
+          '--bin-dir',
+          binDir,
+        ],
+        { env: { ...process.env, NOCOBASE_CLI_TARGET: 'linux-x64' } },
+      );
+      expect(stdout).toContain('already installed');
+      for (const name of [cli, 'acme'])
+        expect((await exec(path.join(binDir, name))).stdout).toContain('ran:');
+    }
+    await expect(
+      readFile(path.join(prefix, 'brand.json'), 'utf8'),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  "A $' B",
+  'A $` B',
+  'A $& B',
+  'A $$ B',
+  "$'; touch pwned; '",
+  '@DEFAULT_SERVER@ @CLI_ENV_PREFIX@',
+  'A "$(touch pwned)" `touch pwned` \\',
+])('writes the display name %s into the script as it is', async (name) => {
+  const script = installScript({ cli: 'acme', displayName: name });
+  const line = script
+    .split('\n')
+    .find((entry) => entry.startsWith('cli_display_name='))!;
+  const { stdout } = await exec('sh', [
+    '-c',
+    `${line}\nprintf %s "$cli_display_name"`,
+  ]);
+  expect(stdout).toBe(name);
+  expect(script.replace(line, '')).toBe(
+    installScript({ cli: 'acme', displayName: 'x' }).replace(
+      "cli_display_name='x'",
+      '',
+    ),
+  );
+});

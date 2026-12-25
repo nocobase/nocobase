@@ -25,6 +25,7 @@ import {
 import { checkTestFiles } from '../package-tests/cases.js';
 import { checkApprovalHooks } from './hooks.js';
 
+import { placedNodes } from '../../shared/definition/node-paths.js';
 export async function checkApprovalPackageFully(
   pkg: ApprovalPackage,
   context: ApprovalCheckContext = {},
@@ -36,10 +37,30 @@ export async function checkApprovalPackageFully(
     string,
     { condition: UserScopeCondition; path: string }
   >();
+  const checks: Promise<readonly ApprovalProblem[]>[] = [];
   const problems = [
     ...checkApprovalPackage(pkg, context, (flow) => {
+      for (const { node, pointer } of placedNodes(flow.nodes)) {
+        for (const { runtime } of context.extensions ?? []) {
+          const plugin = runtime.nodeTypes.get(node.type);
+          if (plugin?.check)
+            checks.push(
+              plugin.check(Reflect.get(node, 'config'), {
+                ...context,
+                path: pointer + '/config',
+                approvalKey: pkg.key,
+                nodeKey: node.key,
+                flow,
+                documentModel: document,
+              }),
+            );
+        }
+      }
       if (!service) return;
-      for (const { condition, path, position } of selections(flow)) {
+      for (const { condition, path, position } of selections(
+        flow,
+        context.extensions,
+      )) {
         if (!service.has(condition.type)) continue;
         const normalized = flowCondition(condition);
         try {
@@ -75,6 +96,7 @@ export async function checkApprovalPackageFully(
       }
     }),
   ];
+  for (const result of await Promise.all(checks)) problems.push(...result);
   problems.push(...errors);
   // The users service validates all parameters before resolving, then filters active accounts in batches.
   const entries = [...pending.values()];

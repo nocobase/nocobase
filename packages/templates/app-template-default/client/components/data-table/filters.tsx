@@ -74,20 +74,27 @@ export function DataTableInlineFilters({
 }
 
 /**
- * The phone's filter entry (mobile.md M4.2): an outline icon "Filters" button on the search row, named and badged with
- * the number of applied filters, opening a bottom sheet with every filter under its label. Each control writes the
- * URL as it changes, as on desktop, so the sheet has no Apply button.
+ * The phone's filter entry (ui-rules.md T1.13): an outline icon "Filters" button on the search row, named and badged with
+ * the number of applied filters, opening a bottom drawer with a drag handle, centered title, labeled filters, and a
+ * persistent footer of "Clear filters" (resetting in place) and "Done" (dismissing). Each control writes the URL as
+ * it changes, as on desktop, so there is no Apply button.
  */
 export function DataTableFilterSheet({
   count,
+  onClear,
+  showClear,
   children,
 }: {
   readonly count: number;
+  readonly onClear?: () => void;
+  readonly showClear?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const title = t('dataTable.filters', { defaultValue: 'Filters' });
+  const hasClear = Boolean(onClear);
+  const canClear = Boolean(onClear && (showClear ?? count > 0));
   return (
     <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
       <DrawerTrigger
@@ -100,7 +107,7 @@ export function DataTableFilterSheet({
               count > 0
                 ? t('dataTable.filtersApplied', {
                     count,
-                    defaultValue: 'Filters · {{count}}',
+                    defaultValue: 'Filters ({{count}})',
                   })
                 : title
             }
@@ -117,14 +124,46 @@ export function DataTableFilterSheet({
           </span>
         ) : null}
       </DrawerTrigger>
-      <DrawerContent side='bottom' className='max-h-[calc(100dvh-2rem)] gap-0'>
-        <DrawerHeader>
-          <DrawerTitle>{title}</DrawerTitle>
+      <DrawerContent
+        side='bottom'
+        showCloseButton={false}
+        className='max-h-[calc(100dvh-2rem)] gap-0 rounded-t-2xl'
+      >
+        <DrawerHeader className='items-center pt-3 pb-4 text-center'>
+          <DrawerTitle className='font-heading text-base font-semibold text-foreground'>
+            {title}
+          </DrawerTitle>
         </DrawerHeader>
-        <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-4'>
+        <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5'>
           <FilterPlacementContext.Provider value='sheet'>
             {children}
           </FilterPlacementContext.Provider>
+        </div>
+        <div
+          className={
+            hasClear
+              ? 'grid shrink-0 grid-cols-2 gap-3 px-4 pt-2 pb-4'
+              : 'flex shrink-0 px-4 pt-2 pb-4'
+          }
+        >
+          {hasClear ? (
+            <Button
+              type='button'
+              variant='outline'
+              className='w-full'
+              disabled={!canClear}
+              onClick={() => onClear?.()}
+            >
+              {t('listFeedback.clear', { defaultValue: 'Clear filters' })}
+            </Button>
+          ) : null}
+          <Button
+            type='button'
+            className='w-full'
+            onClick={() => setOpen(false)}
+          >
+            {t('actions.done', { defaultValue: 'Done' })}
+          </Button>
         </div>
       </DrawerContent>
     </Drawer>

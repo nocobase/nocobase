@@ -33,7 +33,7 @@ import type {
 } from '../authorization-client.js';
 import { useCan } from '../use-can.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
-import { useSubjectTitles } from './data-rule-subject-titles.js';
+import { subjectKey, useSubjectTitles } from './data-rule-subject-titles.js';
 import { RuleRecords } from './data-rule-records.js';
 import { RuleSubjects } from './data-rule-subjects.js';
 import {
@@ -152,11 +152,16 @@ export function DataRuleEditor({
   const dirty =
     draft !== undefined && JSON.stringify(draft) !== JSON.stringify(initial);
   const leave = useSettingsLeave(dirty, busy);
-  const subjectTitles = useSubjectTitles(
+  const loadedTitles = useSubjectTitles(
     kind.path,
     value.subjects ?? [],
     catalog,
   );
+  // The name a subject was picked under stands in until the directory answers, so its id never shows.
+  const [pickedTitles, setPickedTitles] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const subjectTitles = new Map([...pickedTitles, ...loadedTitles]);
   const text = (item: LocalizedText): string =>
     typeof item === 'string'
       ? item
@@ -665,7 +670,9 @@ export function DataRuleEditor({
                 chooseResource: t('settings.defaultAccess.chooseResource'),
                 action: t('settings.defaultAccess.action'),
                 scope: k('scope'),
-                noScopes: t('settings.defaultAccess.chooseResource'),
+                noScopes: value.resource.type
+                  ? ''
+                  : t('settings.defaultAccess.scopesAfterResource'),
               }}
               onKeyChange={(key) => {
                 // An emptied key follows the name again from its next change.
@@ -709,9 +716,11 @@ export function DataRuleEditor({
                 else setDraft(replaceRuleScope(value, scope, selection));
               }}
             />
-            <p className='-mt-3 text-xs text-muted-foreground'>
-              {k('scopeHint')}
-            </p>
+            {value.resource.type && (
+              <p className='-mt-3 text-xs text-muted-foreground'>
+                {k('scopeHint')}
+              </p>
+            )}
             {kind.subjects && (
               <RuleSubjects
                 kind={kind}
@@ -722,7 +731,14 @@ export function DataRuleEditor({
                 error={
                   submitted && noSubjects ? k('subjectsRequired') : undefined
                 }
-                onChange={(subjects) => setDraft({ ...value, subjects })}
+                onChange={(subjects, title) => {
+                  const added = subjects.at(-1);
+                  if (title !== undefined && added)
+                    setPickedTitles((old) =>
+                      new Map(old).set(subjectKey(added), title),
+                    );
+                  setDraft({ ...value, subjects });
+                }}
               />
             )}
             {kind.subjects && (

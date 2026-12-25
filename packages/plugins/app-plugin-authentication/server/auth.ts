@@ -1,3 +1,4 @@
+import { settleShutdown } from './shutdown.js';
 import {
   resolveMailSenderFactory,
   type MailSender,
@@ -54,6 +55,7 @@ import {
   guardSessionLookups,
   isInactiveUser,
 } from './account-state.js';
+import { managedLinkingPlugin } from './managed-linking.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -90,38 +92,21 @@ const trustedSessionPlugin = {
   },
 } satisfies BetterAuthPlugin;
 
-function settleShutdown(
-  operations: readonly (() => void | Promise<void>)[],
-  message: string,
-): Promise<void> {
-  const started = operations.map((operation) => {
-    try {
-      return Promise.resolve(operation());
-    } catch (error) {
-      return Promise.reject(asError(error));
-    }
-  });
-  return Promise.allSettled(started).then((results) => {
-    const failures: unknown[] = [];
-    for (const result of results)
-      if (result.status === 'rejected') failures.push(result.reason);
-    if (failures.length) throw new AggregateError(failures, message);
-  });
-}
-
-function asError(value: unknown): Error {
-  return value instanceof Error
-    ? value
-    : new Error('Authentication shutdown operation failed.', {
-        cause: value,
-      });
-}
-
 export interface AuthOptions extends Omit<BetterAuthOptions, 'database'> {
   connection: DatabaseConnection;
   email?: AuthEmailConfig;
   passwordReset?: PasswordResetConfig;
   passwordResetServices?: PasswordResetServices;
+  /**
+   * Whether signing in with a username is on when `plugins` holds no `username()`. On unless this is `false`, as when
+   * the configuration turns the `username` authenticator off.
+   */
+  defaultUsername?: boolean;
+  /**
+   * The providers `auth.authenticators` configures, rather than `socialProviders` or `plugins`. Their accounts are
+   * linked only when a signed-in person asks, whatever the email address.
+   */
+  managedProviderIds?: ReadonlySet<string>;
 }
 
 export interface CreateAuthenticationOptions extends Omit<
@@ -148,6 +133,33 @@ export interface IssuedCredential {
   readonly expiresAt?: Date;
   /** What the issuing plugin keeps with it, read back through the session. */
   readonly data?: unknown;
+  /**
+   * The actions it was given that its user holds, by `<resource id>/<action>`. A route that lets it pass permissions on,
+   * such as one issuing API keys, bounds them by these and refuses a credential that does not say.
+   */
+  readonly actions?: () => Promise<ReadonlySet<string>>;
+}
+
+/**
+ * The security requirements of a route a person, an API key or an agent may call: each is bounded by the action the
+ * route checks, which `cliRoute({ action })` names, and a key or an agent holds only the actions it was given.
+ */
+export const credentialRouteSecurity: Record<string, string[]>[] = [
+  { cookieAuth: [] },
+  { apiKeyAuth: [] },
+  { runToken: [] },
+];
+
+/**
+ * Whether the issued credential of a request, if any, was given an action (`<resource id>/<action>`). The route's
+ * declared action is checked before it runs; ask this for one that depends on the request, such as a field it changes.
+ */
+export async function credentialHolds(
+  auth: AuthSession | undefined,
+  action: string,
+): Promise<boolean> {
+  if (!auth?.credential) return true;
+  return (await auth.credential.actions?.())?.has(action) ?? false;
 }
 
 /**
@@ -206,6 +218,8 @@ export interface AuthMiddlewareOptions {
 export interface AuthRequestOptions {
   /** The transport's real connection peer, never a client-supplied header. */
   readonly clientAddress?: string;
+  /** The language of the request, for the emails it causes. */
+  readonly locale?: string;
   /** Observe the identity established by the native HTTP endpoint. */
   readonly onIdentity?: (identity: AuthHttpIdentity) => void;
 }
@@ -321,7 +335,18 @@ export class Auth {
    */
   reconfigure(options: Omit<AuthOptions, 'connection'>): void {
     const previous = [this.resetPolicy, this.verificationMail];
-    this.configure({ ...options, connection: this.connection });
+    const running = {
+      options: this.options,
+      resetPolicy: this.resetPolicy,
+      verificationMail: this.verificationMail,
+    };
+    try {
+      this.configure({ ...options, connection: this.connection });
+    } catch (error) {
+      // Options Better Auth refuses must not leave the instance half changed: it keeps serving with the previous ones.
+      Object.assign(this, running);
+      throw error;
+    }
     for (const replaced of previous) if (replaced) this.retire(replaced);
   }
 
@@ -344,6 +369,8 @@ export class Auth {
       email,
       passwordReset,
       passwordResetServices,
+      defaultUsername: _defaultUsername,
+      managedProviderIds: _managedProviderIds,
       ...config
     } = options;
     if (!config.secret?.trim() && !config.secrets?.length) {
@@ -380,9 +407,11 @@ export class Auth {
       resetServices,
       email,
     );
+    const { resetPolicy } = this;
     this.verificationMail = EmailVerificationMail.for(
       config,
       resetServices.sender,
+      () => resetPolicy.requestLocale(),
       resetServices.report,
     );
     this.auth = this.createBetterAuth(config, connection);
@@ -391,17 +420,38 @@ export class Auth {
   private createBetterAuth(
     config: Omit<
       AuthOptions,
-      'connection' | 'email' | 'passwordReset' | 'passwordResetServices'
+      | 'connection'
+      | 'email'
+      | 'passwordReset'
+      | 'passwordResetServices'
+      | 'defaultUsername'
+      | 'managedProviderIds'
     >,
     connection: DatabaseConnection,
   ) {
     // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
     const resetServices = this.options.passwordResetServices ?? {};
-    const plugins = (config.plugins ?? []).some(
+    const configuresUsername = (config.plugins ?? []).some(
       (plugin) => Reflect.get(plugin, 'id') === 'username',
-    )
-      ? config.plugins
-      : [username({ displayUsername: false }), ...(config.plugins ?? [])];
+    );
+    const hasUsername =
+      configuresUsername || this.options.defaultUsername !== false;
+    const plugins =
+      configuresUsername || !hasUsername
+        ? config.plugins
+        : [username({ displayUsername: false }), ...(config.plugins ?? [])];
+    // The `username()` plugin declares this field. Without the plugin nobody signs in with a username, but people keep
+    // theirs, and administrators still see and edit them. Typed as nothing, so the instance's own types stay the same.
+    const keptUsername: Record<never, never> = hasUsername
+      ? {}
+      : {
+          username: {
+            type: 'string',
+            required: false,
+            unique: true,
+            input: false,
+          },
+        };
     const configuredSessionCreate = config.databaseHooks?.session?.create;
     const configuredAccountCreate = config.databaseHooks?.account?.create;
     const configuredAccountUpdate = config.databaseHooks?.account?.update;
@@ -482,6 +532,7 @@ export class Auth {
           protectUsernameAvailability:
             config.emailAndPassword?.disableSignUp === true,
         }),
+        managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
       ],
       hooks: {
         ...config.hooks,
@@ -544,6 +595,7 @@ export class Auth {
       user: {
         ...config.user,
         additionalFields: {
+          ...keptUsername,
           ...config.user?.additionalFields,
           deletedAt: { type: 'date', required: false, input: false },
           deletedBy: { type: 'string', required: false, input: false },
@@ -709,7 +761,7 @@ export class Auth {
     if (options.onIdentity)
       this.httpObservers.set(anchored, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.handler(anchored),
       );
     } finally {
@@ -753,7 +805,7 @@ export class Auth {
   ): Promise<Response> {
     if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
     try {
-      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+      return await this.resetPolicy.runRequest(options, () =>
         this.auth.api.signInUser({
           body: { userId },
           headers: request.headers,
@@ -1101,22 +1153,31 @@ export class Auth {
     return false;
   }
 
+  private async prepareSession(
+    context: Context<AuthEnv>,
+    options: AuthMiddlewareOptions,
+  ): Promise<{ auth: AuthSession } | { response: Response } | { skip: true }> {
+    const originFailure = await this.checkCookieWriteOrigin(context);
+    if (originFailure) return { response: originFailure };
+    if (options.skip?.(context)) return { skip: true };
+    try {
+      return { auth: await this.getSession(context.req.raw.headers) };
+    } catch (error) {
+      if (error instanceof APIError)
+        return { response: rejectedCredential(context, error) };
+      throw error;
+    }
+  }
+
   optional(options: AuthMiddlewareOptions = {}): MiddlewareHandler<AuthEnv> {
     return async (context, next) => {
-      const originFailure = await this.checkCookieWriteOrigin(context);
-      if (originFailure) return originFailure;
-      if (options.skip?.(context)) {
+      const session = await this.prepareSession(context, options);
+      if ('response' in session) return session.response;
+      if ('skip' in session) {
         await next();
         return;
       }
-      let auth: AuthSession;
-      try {
-        auth = await this.getSession(context.req.raw.headers);
-      } catch (error) {
-        if (error instanceof APIError)
-          return rejectedCredential(context, error);
-        throw error;
-      }
+      const { auth } = session;
       context.set('auth', auth);
       const admission = auth?.credential
         ? await this.credentialRouteDecision(context, auth.credential)
@@ -1134,21 +1195,13 @@ export class Auth {
     options: RequiredAuthMiddlewareOptions = {},
   ): MiddlewareHandler<AuthEnv> {
     return async (context, next) => {
-      const originFailure = await this.checkCookieWriteOrigin(context);
-      if (originFailure) return originFailure;
-      if (options.skip?.(context)) {
+      const session = await this.prepareSession(context, options);
+      if ('response' in session) return session.response;
+      if ('skip' in session) {
         await next();
         return;
       }
-      let auth: AuthSession;
-      try {
-        auth = await this.getSession(context.req.raw.headers);
-        // A refused credential is Better Auth's APIError; answer with its status, and its code as the reason.
-      } catch (error) {
-        if (error instanceof APIError)
-          return rejectedCredential(context, error);
-        throw error;
-      }
+      const { auth } = session;
       if (!auth) {
         return apiErrorHandler(
           new ApiError({

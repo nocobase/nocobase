@@ -18,8 +18,8 @@ import {
   ArchiveRestoreIcon,
   ArrowLeftIcon,
   FullscreenIcon,
+  PlusIcon,
   Share2Icon,
-  SquarePenIcon,
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
@@ -330,6 +330,7 @@ export function NewConversationButton(): ReactElement {
       variant='ghost'
       size='icon-sm'
       aria-label={t('chat.newConversation')}
+      title={t('chat.newConversation')}
       onClick={() => {
         if (phone && nav) nav.openNewFromHistory();
         else {
@@ -338,7 +339,7 @@ export function NewConversationButton(): ReactElement {
         }
       }}
     >
-      <SquarePenIcon />
+      <PlusIcon />
     </Button>
   );
 }

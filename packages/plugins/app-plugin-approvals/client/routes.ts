@@ -1,6 +1,7 @@
 import {
   defineAppRoutes,
   defineSystemSettingsRoutes,
+  pageAccess,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
@@ -14,7 +15,10 @@ import {
   Stamp,
 } from 'lucide-react';
 
-import { businessResource } from '../shared/access.js';
+import {
+  businessResource,
+  SETTINGS_APPROVALS_PAGE_ID,
+} from '../shared/access.js';
 import {
   useApprovalTodoBadge,
   useCcUnreadBadge,
@@ -33,20 +37,24 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: 'skip',
     breadcrumb: { title: 'nav.center' },
-    // Optional: the main menu lists the center only where the application's `appMenu` names it; the header action is
-    // its usual entry.
+    // Shown in the main sidebar by default once registered; hide with `hide('@nocobase/app-plugin-approvals:approvals')`
+    // in `client/config/app-menu.ts`.
     navigation: {
       title: 'nav.center',
       icon: ClipboardCheck,
+      order: 100,
       badge: useApprovalTodoBadge,
-      visibility: 'optional',
     },
     // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
     // which shows only to people its `authz` admits.
     sidebar: {
       primaryAction: { routeId: 'approvals-new' },
-      footerItems: [{ routeId: 'approvals-admin' }],
+      footerItems: [
+        { routeId: 'approvals-admin', title: 'nav.administration' },
+      ],
     },
+    // `/approvals` opens "Waiting for me", replacing the address so Back does not return to it.
+    defaultChild: 'approvals-pending',
     componentLoader: () => import('./pages/center/layout.js'),
     // Fixed segments, so they rank before the approval's page at `/approvals/:id`.
     children: [
@@ -128,7 +136,7 @@ export const adminRoutes: AppClientRouteContribution =
       path: '/approvals',
       parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       auth: 'required',
-      authz: [view('approvalFlows.documents'), view('approvalFlows.flows')],
+      authz: pageAccess(SETTINGS_APPROVALS_PAGE_ID),
       navigation: {
         title: 'nav.admin',
         description: 'nav.adminDescription',

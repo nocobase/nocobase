@@ -244,13 +244,14 @@ function PriceForm({
           ) : null}
           {model === null ? (
             <Field data-invalid={(shown && patternMissing) || undefined}>
-              <FieldLabel htmlFor='ag-price-pattern'>
+              <FieldLabel htmlFor='ag-price-pattern' required>
                 {t('prices.tool.ruleModel')}
               </FieldLabel>
               <Input
                 id='ag-price-pattern'
                 className='font-mono'
                 value={pattern}
+                aria-required='true'
                 aria-invalid={(shown && patternMissing) || undefined}
                 onChange={(event) => setPattern(event.target.value)}
                 autoFocus
@@ -300,7 +301,9 @@ function PriceForm({
                   key={amount}
                   data-invalid={Boolean(problem) || undefined}
                 >
-                  <FieldLabel htmlFor={id}>{t(LABELS[amount])}</FieldLabel>
+                  <FieldLabel htmlFor={id} required>
+                    {t(LABELS[amount])}
+                  </FieldLabel>
                   <InputGroup>
                     <InputGroupAddon>
                       <InputGroupText>{symbol}</InputGroupText>
@@ -310,6 +313,7 @@ function PriceForm({
                       inputMode='decimal'
                       className='text-right tabular-nums'
                       value={draft[amount]}
+                      aria-required='true'
                       aria-invalid={Boolean(problem) || undefined}
                       onChange={(event) => {
                         if (
@@ -354,7 +358,7 @@ function PriceForm({
             />
           </Field>
         </FieldGroup>
-        <DialogFooter className='gap-2 sm:justify-between'>
+        <DialogFooter>
           {onRemove ? (
             <Button
               type='button'
@@ -365,22 +369,18 @@ function PriceForm({
             >
               {t('prices.price.unprice')}
             </Button>
-          ) : (
-            <span className='hidden sm:block' />
-          )}
-          <div className='flex flex-col-reverse gap-2 sm:flex-row'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
-            >
-              {t('actions.cancel')}
-            </Button>
-            <Button type='submit' disabled={saving || stale}>
-              {t('actions.save')}
-            </Button>
-          </div>
+          ) : null}
+          <Button
+            type='button'
+            variant='outline'
+            disabled={saving}
+            onClick={() => onOpenChange(false)}
+          >
+            {t('actions.cancel')}
+          </Button>
+          <Button type='submit' disabled={saving || stale}>
+            {t('actions.save')}
+          </Button>
         </DialogFooter>
       </form>
       <AlertDialog

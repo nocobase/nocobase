@@ -33,15 +33,18 @@ const viVN: LocaleResource<typeof enUS> = {
     attention: 'Cần chú ý',
     reset: 'Đặt lại',
   },
+  source: {
+    label: 'Nguồn',
+    all: 'Tất cả nguồn',
+    official: 'Chính thức',
+    custom: 'Tùy chỉnh',
+    'third-party': 'Bên thứ ba',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Phiên bản',
     status: 'Trạng thái',
     actions: 'Thao tác',
-  },
-  groups: {
-    enabled: 'Đã bật {{count}}',
-    disabled: 'Chưa bật {{count}}',
   },
   status: {
     enabled: 'Đã bật',
@@ -87,6 +90,7 @@ const viVN: LocaleResource<typeof enUS> = {
     enable: 'Cách bật',
     enableFor: 'Cách bật {{title}}',
     close: 'Đóng',
+    done: 'Xong',
   },
   commands: {
     title: 'Lệnh cho {{title}}',

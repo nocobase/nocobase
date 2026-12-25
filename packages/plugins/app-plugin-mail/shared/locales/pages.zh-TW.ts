@@ -4,13 +4,14 @@ const pagesZhTW: MailPagesResource = {
   navigation: {
     mail: '信箱',
     mailTeam: '團隊信箱',
-    mailAccounts: '我的信箱',
-    mailAccountsDescription: '連線你的信箱，管理簽名、模板和標籤。',
+    mailAccounts: '郵件設定',
+    mailAccountsDescription: '連結您的信箱，管理簽名、模板和標籤。',
     mailSettings: '信箱',
+    mailAdministration: '信箱管理',
     mailSettingsDescription: '郵件提供者、各帳號狀態、同步日誌和傳送日誌。',
   },
   access: {
-    denied: '你沒有查看這些郵件資料的權限。',
+    denied: '您沒有查看這些郵件資料的權限。',
     workspace: {
       title: '信箱',
       actions: { use: '使用信箱', send: '傳送郵件' },
@@ -18,14 +19,13 @@ const pagesZhTW: MailPagesResource = {
     section: '信箱',
     team: {
       title: '團隊信箱',
-      description: '成員已同步的郵件，唯讀。',
+      description: '成員已同步的郵件，不含未寄出的草稿。',
       actions: {
         view: '檢視',
-        process: '處理（標記已讀、加上星號、封存）',
+        process: '處理（標記已讀或未讀、星號、封存，以及透過 API 移動或刪除）',
       },
     },
     settings: {
-      sessionRequired: '管理郵件工作需要本人登入。',
       title: '信箱',
       actions: {
         read: '檢視',
@@ -33,7 +33,6 @@ const pagesZhTW: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: '修改信箱設定需要本人登入。',
       title: '信箱設定',
       actions: {
         manage: '修改提供者和執行設定',
@@ -48,15 +47,15 @@ const pagesZhTW: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新連線，在此之前不會同步或傳送郵件。',
-      reauthorize: '前往我的信箱重新連線',
+      reauthorize: '前往郵件設定重新連線',
       needsReauthorization: '需要重新授權',
     },
     accounts: {
-      title: '我的信箱',
+      title: '郵件設定',
       description:
-        '連線你的信箱，即可收發郵件。你的郵件只有你能看到；擁有團隊信箱權限的人可以閱讀，但無法變更。',
+        '連結您的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀您已同步的郵件，未寄出的草稿除外。擁有處理權限的成員還可以變更已讀狀態和星號、封存郵件，並可透過 API 移動或刪除郵件。',
       reauthorizationNotice:
-        '{{addresses}} 的授權已不再有效，在你以同一提供者重新連線之前，不會同步或傳送郵件。',
+        '{{addresses}} 的授權已不再有效，在您以同一提供者重新連線之前，不會同步或傳送郵件。',
       reauthorize: '重新連線',
       tabs: {
         accounts: '帳號',
@@ -112,8 +111,7 @@ const pagesZhTW: MailPagesResource = {
       clearSelection: '取消選取',
       confirmArchive_one: '封存 {{count}} 封郵件？',
       confirmArchive_other: '封存 {{count}} 封郵件？',
-      confirmDescription:
-        '這會變更成員自己的信箱，並在下次同步時同步到其郵件服務商。',
+      confirmDescription: '這會變更成員自己的信箱，並立即提交給其郵件服務商。',
       confirmMarkRead_one: '將 {{count}} 封郵件標為已讀？',
       confirmMarkRead_other: '將 {{count}} 封郵件標為已讀？',
       download: '下載 {{name}}',
@@ -190,6 +188,18 @@ const pagesZhTW: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo 信箱',
+        'icloud-mail': 'iCloud 信箱',
+        'zoho-mail': 'Zoho 信箱',
+        fastmail: 'Fastmail',
+        'tencent-exmail': '騰訊企業郵箱',
+        'aliyun-qiye': '阿里企業郵箱',
+        'qq-mail': 'QQ 信箱',
+      },
+      outlookNote:
+        'Outlook.com / Hotmail 已停用基本密碼驗證，如需連線，請將類型切換為「Microsoft 365（OAuth）」。',
       alerts: {
         reauthorization_one:
           '{{count}} 個帳號需要重新授權，成員重新連線前不會同步或傳送',
@@ -297,7 +307,7 @@ const pagesZhTW: MailPagesResource = {
           step2:
             '依下方範例在 config.yml 的 mail.providers 下新增執行個體，重新啟動應用程式。',
           step3:
-            '成員在 個人設定 › 我的信箱 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
+            '成員在 信箱 › 郵件設定 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
           prompt:
             '在這個 NocoBase 3 應用程式中接入 IMAP / SMTP 郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體，type: imap-smtp\n- 依我們郵件服務的實際情況填寫 imap、smtp 的 host、port、secure，保持憑證驗證開啟\n- 如果 SMTP 伺服器不保存寄件備份，設定 sentCopyMode: client 和 sentFolder\n修改後檢查設定能通過啟動驗證。',
         },
@@ -357,7 +367,7 @@ const pagesZhTW: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日誌',
         noMatches: '沒有符合篩選條件的帳號。',
         empty: '尚無成員連線帳號。',
-        note: '管理員無法授權或移除成員的帳號。成員需在 個人設定 › 我的信箱 中自行重新連線。',
+        note: '管理員無法授權或移除成員的帳號。成員需在 信箱 › 郵件設定 中自行重新連線。',
       },
       logs: {
         accountFilter: '帳號：{{address}}',
@@ -443,7 +453,28 @@ const pagesZhTW: MailPagesResource = {
         cancel: '取消',
         keepSecret: '保持不變',
         conflict:
-          '設定剛被其他人修改過，已重新載入；請再次儲存以套用你的修改。',
+          '設定剛被其他人修改過，已重新載入；請再次儲存以套用您的修改。',
+        preset: '預設範本',
+        presetCustom: '自訂',
+        presetHints: {
+          'gmail-imap':
+            '成員需開啟兩步驟驗證，並使用應用程式密碼連線。團隊或 Google Workspace 建議優先改選「Gmail（OAuth）」類型。',
+          'yahoo-mail':
+            '成員需在 Yahoo 帳號安全設定中產生應用程式密碼，並用它連線。',
+          'icloud-mail':
+            'SMTP 僅支援 587 連接埠的 STARTTLS，已自動填好。成員需使用 Apple 的 App 專用密碼連線。',
+          'zoho-mail':
+            '預設填入美國區（.com）伺服器。歐盟、印度、中國等地區的帳號，請將主機尾碼改為 .eu、.in 或 .com.cn。',
+          fastmail:
+            '成員需在 Fastmail 設定中建立第三方應用程式密碼，並用它連線。',
+          'tencent-exmail':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          'aliyun-qiye':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          'qq-mail':
+            '成員需先在網頁信箱開啟 IMAP/SMTP 服務，再使用授權碼或用戶端專用密碼連線。',
+          custom: '填寫郵件服務提供的伺服器位址、連接埠和加密方式。',
+        },
         typeFixed: '新增後無法變更類型。',
         advanced: '進階',
         port: '連接埠',
@@ -462,7 +493,7 @@ const pagesZhTW: MailPagesResource = {
           positiveInteger: '請輸入大於 0 的整數。',
           range: '請輸入 {{min}} 到 {{max}} 的整數。',
           https: '請輸入以 https:// 開頭的公開位址。',
-          returnPage: '請輸入路徑，如 /main/me/mail，或完整位址。',
+          returnPage: '請輸入路徑，如 /main/mailboxes/accounts，或完整位址。',
           tooLong: '最多輸入 {{max}} 個字元。',
           secretMissing: '尚未儲存 Client Secret，成員無法連線。請填寫。',
         },

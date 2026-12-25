@@ -1,6 +1,9 @@
 import type { AuditLocaleResource } from './en-US.js';
 
 const zhTW: AuditLocaleResource = {
+  authenticator: {
+    label: 'API 金鑰',
+  },
   audit: {
     operations: {
       createPersonalKey: '建立個人 API 金鑰',

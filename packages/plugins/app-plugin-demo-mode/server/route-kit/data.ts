@@ -1,3 +1,8 @@
+import {
+  type ManagementContext,
+  canManageDemo,
+  requireDemoRead,
+} from '../management.js';
 import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -24,6 +29,7 @@ const Account = z.object({
 /** Reusable DemoDataStatusSchema for this plugin's API routes. */
 export const DemoDataStatusSchema: z.ZodType<DemoDataStatus> = z
   .object({
+    canManage: z.boolean().optional(),
     available: z.boolean().meta({
       description: 'Whether the application provides demo data at all.',
     }),
@@ -67,7 +73,7 @@ export const LanguageInput: z.ZodObject<{
 
 /** Reusable description for this plugin's API routes. */
 export const description = (text: string): string =>
-  `${text} Requires the \`resource:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise).`;
+  `${text} Requires the \`resource:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise). Browser writes require password sign-in (DEMO_PASSWORD_REQUIRED).`;
 
 /** Reusable busy for this plugin's API routes. */
 export const busy: ReturnType<typeof apiErrorResponse> = apiErrorResponse(
@@ -82,9 +88,7 @@ export const requireDataAccess =
   ): MiddlewareHandler<AuthorizationEnv> =>
   async (context: Context<AuthorizationEnv>, next: () => Promise<void>) => {
     container.resolve(demoConfigurationToken).requireEnabled();
-    await context
-      .get('authz')
-      .require(actionAccess(DEMO_DATA_SETTINGS, 'read'));
+    await requireDemoRead(context, DEMO_DATA_SETTINGS, action);
     const allowed = await context
       .get('authz')
       .can(actionAccess(DEMO_DATA_SETTINGS, action));
@@ -108,3 +112,25 @@ export { demoDataToken } from '../tokens.js';
 
 /** Reusable demoWriteGuardToken for this plugin's API routes. */
 export { demoWriteGuardToken } from '../guard.js';
+
+/** Never disclose the dataset's passwords to visitors sharing an administrator account. */
+export async function dataView(
+  context: ManagementContext,
+  status: DemoDataStatus,
+): Promise<DemoDataStatus> {
+  const canManage = await canManageDemo(context, DEMO_DATA_SETTINGS);
+  if (canManage) return { ...status, canManage };
+  const redact = (accounts: DemoDataStatus['accounts']) =>
+    accounts.map((account) => ({ ...account, password: '' }));
+  return {
+    ...status,
+    canManage,
+    accounts: redact(status.accounts),
+    accountsByLanguage: Object.fromEntries(
+      Object.entries(status.accountsByLanguage).map(([language, accounts]) => [
+        language,
+        redact(accounts),
+      ]),
+    ),
+  };
+}

@@ -1,11 +1,14 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 const display = {
   status: {
     draft: 'Draft',
     running: 'In approval',
-    returned: 'Returned for changes',
+    returned: 'Returned',
     approved: 'Approved',
     rejected: 'Rejected',
-    withdrawn: 'Withdrawn',
+    withdrawnToRevise: 'Withdrawn',
+    withdrawn: 'Canceled',
     terminated: 'Terminated',
     unassigned: 'Needs an assignee',
   },
@@ -14,4 +17,8 @@ const display = {
     no: 'No',
   },
 };
+
+export type DisplayStatus = keyof typeof display.status;
+export type DocumentDisplay = LocaleResource<typeof display>;
+
 export default display;

@@ -4,8 +4,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { MailMessageSummary } from '../mail-client.js';
 import { cn } from '../lib/utils.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
-import { StatusBadge } from './status-badge.js';
-import { Badge } from './ui/badge.js';
 
 export function MailScheduledStatus({
   message,
@@ -37,85 +35,94 @@ export function MailScheduledStatus({
   const scheduledAt = delivery.scheduledAt
     ? new Date(delivery.scheduledAt)
     : undefined;
+  const fullTime = scheduledAt?.toLocaleString(i18n.language, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'long',
+  });
+  const shortTime = scheduledAt?.toLocaleString(i18n.language, {
+    year: scheduledAt.getFullYear() !== currentYear ? 'numeric' : undefined,
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const errorText = delivery.error
+    ? t(`errors.${delivery.error.code}`, {
+        defaultValue: delivery.error.code,
+      })
+    : undefined;
+  if (!banner)
+    // One line among a message row's others: positioned above the row's open control, so its title can be read.
+    return (
+      <span
+        className={cn(
+          'relative inline-flex min-w-0 shrink-0 items-center gap-1 font-medium',
+          pending
+            ? 'text-primary'
+            : failed
+              ? 'text-destructive'
+              : 'text-muted-foreground',
+        )}
+        role='status'
+        title={[label, fullTime, errorText].filter(Boolean).join(' · ')}
+      >
+        <Clock aria-hidden='true' className='size-3 shrink-0' />
+        <span className='truncate'>{label}</span>
+        {scheduledAt ? (
+          <time
+            className='shrink-0 tabular-nums'
+            dateTime={delivery.scheduledAt}
+          >
+            {shortTime}
+          </time>
+        ) : null}
+        {errorText ? <span className='sr-only'>{errorText}</span> : null}
+      </span>
+    );
   return (
     <div
       className={cn(
-        'relative flex flex-wrap items-center gap-x-3 gap-y-2',
-        banner
-          ? 'mb-4 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm'
-          : 'mt-2 text-xs',
-        banner && failed && 'border-destructive/20 bg-destructive/5',
+        'relative mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm',
+        failed && 'border-destructive/20 bg-destructive/5',
       )}
     >
       <div
         className='flex min-w-0 flex-1 flex-wrap items-center gap-2'
         role='status'
       >
-        {banner ? (
-          <span
-            className={cn(
-              'inline-flex shrink-0 items-center gap-2 font-medium',
-              pending
-                ? 'text-primary'
-                : failed
-                  ? 'text-destructive'
-                  : 'text-muted-foreground',
-            )}
-          >
-            <Clock aria-hidden='true' className='size-4' />
-            {label}
-          </span>
-        ) : failed ? (
-          <Badge variant='destructive'>
-            <Clock aria-hidden='true' />
-            {label}
-          </Badge>
-        ) : (
-          <StatusBadge tone={pending ? 'info' : 'neutral'}>
-            <Clock aria-hidden='true' />
-            {label}
-          </StatusBadge>
-        )}
+        <span
+          className={cn(
+            'inline-flex shrink-0 items-center gap-2 font-medium',
+            pending
+              ? 'text-primary'
+              : failed
+                ? 'text-destructive'
+                : 'text-muted-foreground',
+          )}
+        >
+          <Clock aria-hidden='true' className='size-4' />
+          {label}
+        </span>
         {scheduledAt ? (
           <time
-            className={
-              banner
-                ? 'font-semibold text-foreground'
-                : 'font-medium text-foreground'
-            }
+            className='font-semibold text-foreground'
             dateTime={delivery.scheduledAt}
-            title={scheduledAt.toLocaleString(i18n.language, {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-              timeZoneName: 'long',
-            })}
+            title={fullTime}
           >
-            {scheduledAt.toLocaleString(i18n.language, {
-              year:
-                scheduledAt.getFullYear() !== currentYear
-                  ? 'numeric'
-                  : undefined,
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false,
-            })}
+            {shortTime}
           </time>
         ) : null}
-        {delivery.error ? (
-          <span className='basis-full text-destructive'>
-            {t(`errors.${delivery.error.code}`, {
-              defaultValue: delivery.error.code,
-            })}
-          </span>
+        {errorText ? (
+          <span className='basis-full text-destructive'>{errorText}</span>
         ) : null}
       </div>
-      {banner ? action : null}
+      {action}
     </div>
   );
 }

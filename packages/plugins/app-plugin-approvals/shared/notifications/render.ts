@@ -5,8 +5,8 @@ import {
 } from '../definition/model.js';
 import { fieldDisplay } from '../field-display.js';
 import { formatShownValue } from '../value-format.js';
-import en from '../locales/document-display.en-US.js';
-import zh from '../locales/document-display.zh-CN.js';
+import type { DisplayStatus } from '../locales/document-display.en-US.js';
+import { documentDisplay } from '../locales/document-display.js';
 import {
   builtinTemplate,
   noticeTemplate,
@@ -26,7 +26,7 @@ export interface NoticeFact {
     url?: string | undefined;
     title: string;
     refKey: string | null;
-    status: keyof typeof en.status;
+    status: DisplayStatus;
   };
   readonly approval: { key: string; name: string };
   readonly node?: { key: string; name: string } | undefined;
@@ -58,7 +58,7 @@ export function createMessageRenderer(
   /** Defaults of the built-in events whose texts another package supplies. */
   builtins?: RegisteredNoticeDefaults,
 ): (rule: TemplateParts, channel: string) => Required<TemplateParts> {
-  const labels = locale === 'zh-CN' ? zh : en;
+  const labels = documentDisplay(locale);
   const text = (key: string) => translation(messages, key, locale, fallback);
   const name = (key: string) =>
     text(key) ?? (/^[\w-]+(?:\.[\w-]+)+$/.test(key) ? '' : key);
@@ -93,7 +93,12 @@ export function createMessageRenderer(
       text,
     );
     return formatShownValue(
-      (k) => (k === 'center.values.yes' ? labels.values.yes : labels.values.no),
+      (k) =>
+        k === 'center.people.separator'
+          ? ', '
+          : k === 'center.values.yes'
+            ? labels.values.yes
+            : labels.values.no,
       {
         interface: info.type,
         widget: display.widget,
@@ -132,6 +137,17 @@ export function createMessageRenderer(
         channel,
         builtins,
       );
+      // Node cancellations share the final notice channels, but do not imply an administrator intervened.
+      if (
+        event === 'terminated' &&
+        fact.document.status === 'withdrawn' &&
+        !extension
+      ) {
+        source =
+          part === 'title'
+            ? '{{approval.name}} {{document.title}} ({{document.status}})'
+            : '{{action.comment}} {{document.url}}';
+      }
       if (
         part === 'body' &&
         bodySuffix &&

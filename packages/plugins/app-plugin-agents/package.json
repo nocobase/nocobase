@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-agents",
   "displayName": "Agents",
   "description": "Agents for NocoBase applications: agents, the model services online agents call, their runs and conversations, and the runners people connect to run them (registration, the long-poll claim, slots, the sweeper, build jobs, and the runner and CLI tarballs the application serves).",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.6",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Agents",
-      "zh-CN": "Agents"
+      "zh-CN": "Agent",
+      "zh-TW": "Agent",
+      "ja-JP": "エージェント",
+      "ko-KR": "에이전트",
+      "ru-RU": "Агенты",
+      "de-DE": "Agenten",
+      "es-ES": "Agentes",
+      "fr-FR": "Agents",
+      "pt-BR": "Agentes",
+      "id-ID": "Agen",
+      "vi-VN": "Tác nhân"
     },
     "description": {
       "en-US": "Agents, model services, runtimes and sessions",
-      "zh-CN": "Agent、模型服务、运行环境和会话"
+      "zh-CN": "Agent、模型服务、运行环境和会话",
+      "zh-TW": "Agent、模型服務、執行環境和工作階段",
+      "ja-JP": "エージェント、モデルサービス、実行環境、セッション",
+      "ko-KR": "에이전트, 모델 서비스, 실행 환경, 세션",
+      "ru-RU": "Агенты, сервисы моделей, среды выполнения и сеансы",
+      "de-DE": "Agenten, Modelldienste, Laufzeitumgebungen und Sitzungen",
+      "es-ES": "Agentes, servicios de modelos, entornos de ejecución y sesiones",
+      "fr-FR": "Agents, services de modèles, environnements d’exécution et sessions",
+      "pt-BR": "Agentes, serviços de modelos, ambientes de execução e sessões",
+      "id-ID": "Agen, layanan model, runtime, dan sesi",
+      "vi-VN": "Tác nhân, dịch vụ mô hình, môi trường chạy và phiên"
     },
     "ejectable": {
       "server": {
@@ -159,6 +179,9 @@
         "agentsListSkillVersions": "server/routes/skills/get-versions.ts",
         "agentsGetSkillVersion": "server/routes/skills/get-versions-by-id.ts",
         "agentsRestoreSkillVersion": "server/routes/skills/post-versions-restore.ts",
+        "agentsGetSkillShippedUpdate": "server/routes/skills/get-shipped-update.ts",
+        "agentsApplySkillShippedUpdate": "server/routes/skills/post-apply-shipped-update.ts",
+        "agentsDismissSkillShippedUpdate": "server/routes/skills/post-dismiss-shipped-update.ts",
         "agentsUploadSkillFile": "server/routes/skills/post-uploads.ts",
         "agentsImportSkill": "server/routes/skills/post-import.ts",
         "agentsExportSkill": "server/routes/skills/get-archive.ts",
@@ -200,6 +223,8 @@
         "agentsUpdateAgent": "server/routes/agents/patch-by-id.ts",
         "agentsDeleteAgent": "server/routes/agents/delete-by-id.ts",
         "agentsPreviewAgentBrief": "server/routes/previewBrief/get.ts",
+        "agentsGetCliSettings": "server/routes/cli/settings-get.ts",
+        "agentsUpdateCliSettings": "server/routes/cli/settings-patch.ts",
         "agentsGetMcpInfo": "server/routes/mcp/info-get.ts",
         "agentsGetMcpSettings": "server/routes/mcp/settings-get.ts",
         "agentsUpdateMcpSettings": "server/routes/mcp/settings-patch.ts"
@@ -214,6 +239,7 @@
         "skillsDetail": "client/pages/skills/detail/index.tsx",
         "usage": "client/pages/usage/index.tsx",
         "mcp": "client/pages/mcp/index.tsx",
+        "cli": "client/pages/cli/index.tsx",
         "models": "client/pages/models/index.tsx",
         "agentChat": "client/pages/chat/index.tsx",
         "agentConversations": "client/pages/chat/sessions.tsx",
@@ -391,6 +417,10 @@
     "./client/page-kit/mcp": {
       "types": "./client/pages/mcp-kit.ts",
       "import": "./client/pages/mcp-kit.ts"
+    },
+    "./client/page-kit/cli": {
+      "types": "./client/pages/cli-kit.ts",
+      "import": "./client/pages/cli-kit.ts"
     },
     "./client/page-kit/agentChat": {
       "types": "./client/pages/agentChat-kit.ts",
@@ -589,6 +619,10 @@
       "./client/page-kit/mcp": {
         "types": "./dist/client/pages/mcp-kit.d.ts",
         "import": "./client/pages/mcp-kit.ts"
+      },
+      "./client/page-kit/cli": {
+        "types": "./dist/client/pages/cli-kit.d.ts",
+        "import": "./client/pages/cli-kit.ts"
       },
       "./client/page-kit/agentChat": {
         "types": "./dist/client/pages/agentChat-kit.d.ts",

@@ -73,6 +73,7 @@ export class ApprovalDocuments {
       authorization: viewer.authorization,
       timeZone: viewer.timeZone,
       ...(admin ? { admin: true } : {}),
+      ...(viewer.viaAgent ? { viaAgent: true } : {}),
       ...(viewer.locale ? { locale: viewer.locale } : {}),
     };
   }
@@ -251,7 +252,11 @@ export class ApprovalDocuments {
   public async terminate(
     documentId: string,
     viewer: Viewer,
-    input: { readonly requestId: string; readonly reason: string },
+    input: {
+      readonly requestId: string;
+      readonly reason: string;
+      readonly skipHooks?: boolean;
+    },
   ): Promise<ApprovalDocument> {
     return (await this.terminateWithReplay(documentId, viewer, input)).document;
   }
@@ -260,7 +265,11 @@ export class ApprovalDocuments {
   public async terminateWithReplay(
     documentId: string,
     viewer: Viewer,
-    input: { readonly requestId: string; readonly reason: string },
+    input: {
+      readonly requestId: string;
+      readonly reason: string;
+      readonly skipHooks?: boolean;
+    },
   ): Promise<{
     readonly document: ApprovalDocument;
     readonly replayed: boolean;

@@ -118,11 +118,11 @@ describe('production OAuth return warning', () => {
   );
 
   it.each([
-    '/mail/accounts',
-    '/mail/accounts?source=oauth&mailAuthorization=old',
+    '/mailboxes/accounts',
+    '/mailboxes/accounts?source=oauth&mailAuthorization=old',
     'https://mail.example.test/main/mail/accounts?token=private-query',
     '/custom/dev/mail/accounts',
-    '/mail/accounts/dev',
+    '/mailboxes/accounts/dev',
   ])(
     'does not guess whether a custom production route exists: %s',
     async (oauthReturnUrl) => {

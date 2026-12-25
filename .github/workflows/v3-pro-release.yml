@@ -173,6 +173,18 @@ jobs:
       matrix:
         part: [test, smoke]
     steps:
+      # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first.
+      - name: Check out workflow tooling
+        uses: actions/checkout@v4
+        with:
+          path: .workflow-tools
+          persist-credentials: false
+
+      - name: Copy release tooling outside the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/oss-tools"
+          cp .workflow-tools/scripts/check-package-versions.mjs "$RUNNER_TEMP/oss-tools/"
+
       - name: Create a read token for the Pro repository
         id: checkout_token
         uses: actions/create-github-app-token@v2
@@ -239,6 +251,10 @@ jobs:
           test -n "$CHANGED" || { echo '::error::Pro changesets changed no package versions'; exit 1; }
           echo "$CHANGED"
 
+      # Pro's packages are on the NocoBase 3 version line, 3.0.0 or above (3.0.0-beta.N counts), as V3 Release requires of every package it publishes. The private packages/examples/** are never published, so they are left out. A Pro package below 3.0.0 stops the release before anything is written; the log lists each one with the fix, made with a pull request against Pro develop. The rule comes from the workflow tooling, not the submodule.
+      - name: Check Pro package versions
+        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private
+
       # The index records the versioned tree this leg checks; testing never stages anything.
       - name: Stage the versioned Pro tree
         id: tree
@@ -282,7 +298,7 @@ jobs:
       - name: Copy release tooling outside the checkout
         run: |
           mkdir -p "$RUNNER_TEMP/oss-tools"
-          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/wait-for-pro-checks.mjs "$RUNNER_TEMP/oss-tools/"
+          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/wait-for-pro-checks.mjs .workflow-tools/scripts/check-package-versions.mjs "$RUNNER_TEMP/oss-tools/"
 
       - name: Create a read token for the Pro repository
         id: checkout_token
@@ -378,6 +394,10 @@ jobs:
           test -n "$CHANGED" || { echo '::error::Pro changesets changed no package versions'; exit 1; }
           echo "$CHANGED"
           echo "rows=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --released-rows "$RUNNER_TEMP/pro-versions-before.json")" >> "$GITHUB_OUTPUT"
+
+      # Pro's packages are on the NocoBase 3 version line, 3.0.0 or above (3.0.0-beta.N counts), as V3 Release requires of every package it publishes. The private packages/examples/** are never published, so they are left out. A Pro package below 3.0.0 stops the release before anything is written; the log lists each one with the fix, made with a pull request against Pro develop. The rule comes from the workflow tooling, not the submodule.
+      - name: Check Pro package versions
+        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private
 
       # The tree the check legs must have passed on. It is recorded before the changelog below, which no build or test reads, so the changelog files are the only part of the release commit the legs did not see.
       - name: Stage the versioned Pro tree

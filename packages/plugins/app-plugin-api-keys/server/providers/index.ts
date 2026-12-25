@@ -2,14 +2,18 @@ import { auditServiceToken } from '@nocobase/audit';
 import type { Context } from 'hono';
 import type { AuthEnv } from '@nocobase/app-plugin-authentication/server';
 import { isApiKeySession } from '../key-sessions.js';
-import { requestApiKeyHeaders, type ApiKeysPlugin } from '../api-keys.js';
+import { apiKey } from '../api-keys.js';
 import {
   authenticationToken,
+  authenticatorTypesToken,
   signInMethodsToken,
   userAdministrationServiceToken,
-  type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import {
+  notificationServiceToken,
+  notificationUserLocalesToken,
+} from '@nocobase/app-plugin-notification/server';
+import { i18nToken } from '@nocobase/app-server/i18n';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -20,6 +24,7 @@ import type {
 import { loggingToken } from '@nocobase/app-server/logging';
 import { apiDocsToken } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import type { Translator } from '@nocobase/i18n';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
@@ -27,6 +32,7 @@ import {
   createApiKeySecurityFragment,
 } from '../api-docs.js';
 import {
+  configuredKeyHeaders,
   connectOwnKeyPolicy,
   ScopedApiKeys,
   type ApiKeysConfig,
@@ -57,6 +63,11 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   private readonly releases: (() => void)[] = [];
   private executor?: ScheduleExecutor;
   private booted = false;
+  /**
+   * What the `api-key` authenticator adds to Better Auth: one plugin for every time Better Auth is built again, because
+   * the application's own-key policy is connected to it.
+   */
+  private readonly plugin = apiKey();
   private upgrade: Promise<void> | undefined;
 
   public override register(): void {
@@ -117,7 +128,13 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     const channel =
       this.app.config.get<ApiKeysConfig>('apiKeys')?.inboxChannel ??
       DEFAULT_INBOX_CHANNEL;
-    const name = reminder.keyName ?? 'API key';
+    const { t, locale } = await this.recipientTranslator(reminder.userId);
+    const name = reminder.keyName ?? t('reminders.unnamedKey');
+    // The day the sweep acts on, which it counts in UTC.
+    const date = new Intl.DateTimeFormat(locale, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(reminder.disableAt);
     const day = reminder.disableAt.toISOString().slice(0, 10);
     await container.resolve(notificationServiceToken).send({
       idempotencyKey: `api-keys:${reminder.kind}:${reminder.keyId}:${day}`,
@@ -125,14 +142,8 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
       messages: {
         [channel]: {
           to: [reminder.userId],
-          title:
-            reminder.kind === 'expiry'
-              ? `The API key “${name}” expires soon`
-              : `The API key “${name}” will be disabled`,
-          body:
-            reminder.kind === 'expiry'
-              ? `“${name}” expires on ${day}. Rotate it before then to keep it working.`
-              : `“${name}” has not been used for a while. Unless it is used, it is disabled on ${day}.`,
+          title: t(`reminders.${reminder.kind}.title`, { name }),
+          body: t(`reminders.${reminder.kind}.body`, { name, date }),
           target: {
             type: 'route',
             path: reminder.system
@@ -144,6 +155,24 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     });
   }
 
+  /** This plugin's messages in the language `userId` reads, or the application's default when they chose none. */
+  private async recipientTranslator(
+    userId: string,
+  ): Promise<{ readonly t: Translator; readonly locale: string }> {
+    const { container } = this.app;
+    const i18n = container.resolve(i18nToken);
+    const chosen = container.has(notificationUserLocalesToken)
+      ? (
+          await container
+            .resolve(notificationUserLocalesToken)
+            .resolve([userId])
+        ).get(userId)
+      : undefined;
+    const locale = i18n.resolveLocale(chosen);
+    await i18n.ensureLocaleLoaded(locale);
+    return { t: i18n.getFixedT(this.name, locale), locale };
+  }
+
   public override async boot(): Promise<void> {
     const { container } = this.app;
     if (
@@ -153,6 +182,18 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     )
       return;
     this.booted = true;
+    if (container.has(authenticatorTypesToken))
+      this.releases.push(
+        container.resolve(authenticatorTypesToken).register({
+          type: 'api-key',
+          label: {
+            key: 'authenticator.label',
+            ns: '@nocobase/app-plugin-api-keys',
+            defaultValue: 'API key',
+          },
+          build: () => ({ plugins: [this.plugin] }),
+        }),
+      );
     if (container.has(signInMethodsToken))
       this.releases.push(
         container.resolve(signInMethodsToken).add({
@@ -167,14 +208,14 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
             ns: '@nocobase/app-plugin-authentication',
             defaultValue: 'Programs call the API without the sign-in page',
           },
-          config: 'apiKey()',
+          config: 'auth.authenticators.api-key',
+          authenticatorType: 'api-key',
           signInEntry: false,
-          // Read each time the settings page asks, from the Better Auth plugins the application configures.
+          // Read each time the settings page asks, from the plugins Better Auth runs with, whether an authenticator or
+          // the application's code added them.
           describe: () =>
-            (this.app.config.get<AuthConfig>('auth')?.plugins ?? []).some(
-              (plugin) => plugin.id === 'api-key',
-            )
-              ? { status: 'enabled', configPath: 'auth.plugins' }
+            container.resolve(authenticationToken).plugin('api-key')
+              ? { status: 'enabled', configPath: 'auth.authenticators' }
               : { status: 'notConfigured' },
         }),
       );
@@ -188,14 +229,14 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     const keys = container.resolve(scopedApiKeysToken);
     const auth = container.resolve(authenticationToken);
     if (container.has(auditServiceToken)) {
-      const keyPlugin = auth.plugin<ApiKeysPlugin>('api-key');
-      const keyHeaders = keyPlugin?.options?.configurations
-        ? requestApiKeyHeaders(keyPlugin)
-        : undefined;
       container.resolve(auditServiceToken).registerActorResolver((context) => {
         const session = (context as Context<AuthEnv>).get('auth');
         return session &&
-          isApiKeySession(session, context.req.raw.headers, keyHeaders)
+          isApiKeySession(
+            session,
+            context.req.raw.headers,
+            configuredKeyHeaders(auth),
+          )
           ? {
               type: 'apiKey',
               userId: session.user.id,
@@ -204,7 +245,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           : undefined;
       });
     }
-    this.releases.push(await connectOwnKeyPolicy(auth, keys));
+    this.releases.push(await connectOwnKeyPolicy(auth, keys, this.plugin));
     this.releases.push(
       auth.addScopedCredentialCheck(
         async (session, request) =>
@@ -267,7 +308,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
         this.upgrade ??= this.upgradeLegacyScopes(keys);
         const session: unknown = request.http.get('auth' as never);
         if (session && typeof session === 'object' && 'session' in session) {
-          // Any key, with permissions or not, so that no key takes an action a person's only.
+          // Any key, with permissions or not, so that none takes an action a person's only.
           const scope = await keys.credentialScope(
             session as Parameters<typeof keys.resolve>[0],
             request.http.req.raw,

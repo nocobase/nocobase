@@ -5,7 +5,8 @@ import {
   systemApiKeysToken,
   access,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyAdministrationGuards,
+  keyManagementSecurity,
   SystemKeyViewSchema,
   tags,
   readAccess,
@@ -37,10 +38,15 @@ const apiKeysListSystemKeys: AppApiRouteContribution<AppPluginApplication> =
     const systemKeys = container.resolve(systemApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/systemApiKeys',
-      keyRouteGuards(container),
+      keyAdministrationGuards(container),
       access('read'),
       describeRoute({
-        ...cliRoute(false),
+        security: keyManagementSecurity,
+        ...cliRoute({
+          command: 'api-key system list',
+          action: 'apiKeys/read',
+          columns: ['identityId', 'name', 'start', 'enabled', 'expiresAt'],
+        }),
         tags,
         summary: 'List system keys',
         operationId: 'apiKeysListSystemKeys',

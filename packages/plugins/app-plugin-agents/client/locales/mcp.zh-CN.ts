@@ -30,7 +30,8 @@ const mcpZhCN: typeof mcpEnUS = {
       guide: '接入指引',
     },
     metaTools: '内置元工具：',
-    excludedNote: '仅限本人执行或禁止命令行调用的操作不会通过 MCP 开放。',
+    excludedNote:
+      '禁止命令行调用的操作不会通过 MCP 开放；高危操作仅在密钥中逐项勾选后可用。',
     modules: {
       title: '模块开放范围',
       description:
@@ -39,6 +40,7 @@ const mcpZhCN: typeof mcpEnUS = {
       readOnlyBanner:
         '当前已开启「仅允许只读操作」，下方每个模块的可用动作数已自动过滤掉写操作。',
       search: '搜索模块名称或标识…',
+      clearSearch: '清空搜索',
       business: '业务模块',
       system: '系统与管理模块',
       groupOpen: '已开放 {{open}} / {{total}}',
@@ -48,8 +50,8 @@ const mcpZhCN: typeof mcpEnUS = {
       hideActions: '收起动作',
       noMatch: '未找到匹配的模块',
       empty: '暂无提供动作的模块。',
-      read: 'READ',
-      write: 'WRITE',
+      read: '读取',
+      write: '写入',
     },
     securityHint:
       '安全提示：若需针对某外部客户端做更细粒度的动作限制（如仅允许查看工单、不允许修改），请在「API 密钥」中签发最小权限 Scoped API Key。',

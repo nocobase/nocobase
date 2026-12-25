@@ -52,7 +52,7 @@ function: Application setup and operations
   {
     "key": "application-tools.reject-deprecated-plugin",
     "title": "An operator avoids registering a retired plugin by mistake",
-    "expected": "First registration and retries leave dependency declarations unchanged and suggest a replacement and the override flag. A later Skills sync adds no Skills from the rejected installation. Legacy approval and task center both point to @nocobase/app-plugin-approvals."
+    "expected": "First registration and retries leave dependency declarations unchanged and suggest a replacement and the override flag. A later Skills sync adds no Skills from the rejected installation. Legacy approval and task center both point to @nocobase/app-plugin-approvals, and legacy organization and organization-pro both point to @nocobase/app-plugin-department."
   },
   {
     "key": "application-tools.allow-deprecated-plugin",
@@ -148,6 +148,16 @@ function: Application setup and operations
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."
+  },
+  {
+    "key": "application-tools.internal-package",
+    "title": "A developer creates a shared package in a Default application",
+    "expected": "The generated package passes lint with the application\u2019s installed Oxlint tooling."
+  },
+  {
+    "key": "application-tools.wal-error",
+    "title": "An operator diagnoses a PostgreSQL backup failure during WAL lookup",
+    "expected": "The backup reports the original database error when the WAL query aborts the transaction."
   }
 ]
 ```

@@ -1,12 +1,12 @@
+import { AppConfig } from '@nocobase/app-server/config';
 import { describe, expect, it } from 'vitest';
-
-import packageMetadata from '../../package.json' with { type: 'json' };
 
 import {
   DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
   DEFAULT_MAIL_OAUTH_RETURN_PATH,
   DEFAULT_MAIL_CONFIG,
   DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
+  mailConfig,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailAutomaticSyncIntervalMinutes,
   resolveMailConfig,
@@ -18,7 +18,7 @@ import {
 } from '../../server/config.js';
 
 describe('mail environment variables', () => {
-  it('are exported as app-level mappings and match what the package advertises', () => {
+  it('are exported as app-level mappings', () => {
     const declared = Object.keys(mailEnvironmentMappings).sort();
     expect(declared).toEqual([
       'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',
@@ -35,9 +35,6 @@ describe('mail environment variables', () => {
       'MAIL_PUSH_WEBHOOK_URL',
       'MAIL_SYNC_BATCH_SIZE',
     ]);
-    expect(
-      [...packageMetadata.nocobase.appConfig.environmentVariables].sort(),
-    ).toEqual(declared);
   });
 });
 
@@ -187,18 +184,18 @@ describe('mail OAuth callback configuration', () => {
         '/main',
         'success',
       ),
-    ).toBe('/main/me/mail?mailAuthorization=success');
+    ).toBe('/main/mailboxes/accounts?mailAuthorization=success');
   });
 
   it('resolves a configured return path and preserves its query parameters', () => {
     expect(
       resolveMailOAuthReturnUrl(
-        '/mail/accounts?source=oauth',
+        '/mailboxes/accounts?source=oauth',
         'https://mail.example.com',
         '/main',
         'failure',
       ),
-    ).toBe('/main/mail/accounts?source=oauth&mailAuthorization=failure');
+    ).toBe('/main/mailboxes/accounts?source=oauth&mailAuthorization=failure');
   });
 
   it('supports an absolute return URL without requiring the app base path', () => {
@@ -217,7 +214,7 @@ describe('mail OAuth callback configuration', () => {
   it('rejects return URL fragments and non-http protocols', () => {
     expect(() =>
       resolveMailOAuthReturnUrl(
-        '/mail/accounts#connected',
+        '/mailboxes/accounts#connected',
         'https://mail.example.com',
         '/main',
         'success',
@@ -255,5 +252,79 @@ describe('mail OAuth callback configuration', () => {
         '/customer',
       ),
     ).toThrow('must include application public base path');
+  });
+});
+
+describe('mailConfig rules and runtime store metadata', () => {
+  it('describes mail.providers fields and validates writable runtime settings', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { publicOrigin: 'https://app.example.com' },
+      mail: mailConfig({} as never),
+    });
+    config.defineSections(new Map([['mail', mailConfig.rules!]]));
+
+    expect(
+      config.namedEntries().find((group) => group.path === 'mail.providers'),
+    ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
+
+    await config.attachStore({
+      name: 'test',
+      shared: false,
+      read: async () => ({ revision: '0', entries: {} }),
+      write: async () => {
+        throw new Error('Unexpected store write during preview test.');
+      },
+    });
+
+    const providers = config
+      .namedEntries()
+      .find((group) => group.path === 'mail.providers');
+    expect(providers).toMatchObject({ writable: true, apply: 'live' });
+    expect(providers?.variants['imap-smtp']?.fields).toContainEqual({
+      path: 'imap.port',
+      type: 'number',
+      required: true,
+      default: 993,
+    });
+    expect(mailConfig.rules?.fields?.jobs).toEqual({
+      references: 'jobs.backends',
+    });
+
+    for (const path of ['mail.jobs', 'mail.oauthCallbackUrl']) {
+      expect(config.canWriteToStore(path)).toBe(false);
+    }
+
+    const preview = (values: Record<string, unknown>) =>
+      config.update(
+        Object.entries(values).map(([path, value]) => ({
+          op: 'set' as const,
+          path,
+          value,
+        })),
+        { dryRun: true, expectedRevision: '0' },
+      );
+
+    const live = {
+      'mail.automaticSyncIntervalMs': 60_000,
+      'mail.syncBatchSize': 200,
+      'mail.logRetentionDays': 0,
+      'mail.oauthReturnUrl': '/mail/connected',
+      'mail.pushEnabled': false,
+      'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
+    };
+    expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
+
+    for (const [path, value] of Object.entries({
+      'mail.syncBatchSize': 201,
+      'mail.automaticSyncIntervalMs': 59_999,
+      'mail.logRetentionDays': -1,
+      'mail.pushWebhookUrl': 'https://hooks.example.net/main/mail/webhooks',
+    })) {
+      await expect(preview({ [path]: value })).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    }
   });
 });

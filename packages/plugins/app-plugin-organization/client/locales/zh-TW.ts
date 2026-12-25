@@ -40,7 +40,7 @@ const zhTW: OrganizationClientResource = {
     description: '建立部門樹。在成員頁面將人員加入部門。',
     search: '搜尋部門',
     empty: {
-      title: '開始建立你的組織架構',
+      title: '開始建立您的組織架構',
       description: '建立根部門後，即可新增下級部門、安排成員和設定負責人。',
       readOnly: '尚未建立組織架構，請聯絡具有組織管理權限的管理員建立。',
     },
@@ -161,7 +161,7 @@ const zhTW: OrganizationClientResource = {
   },
   errors: {
     generic: '發生錯誤，請重試。',
-    AUTHORIZATION_DENIED: '你沒有執行此操作的權限。',
+    AUTHORIZATION_DENIED: '您沒有執行此操作的權限。',
     DEPARTMENT_NOT_FOUND: '此部門已不存在。請重新整理以查看最新的部門。',
     ROOT_DEPARTMENT_EXISTS: '組織已有根部門。',
     ROOT_DEPARTMENT_LOCKED: '根部門無法移動或刪除。',
@@ -221,7 +221,7 @@ const zhTW: OrganizationClientResource = {
     noMatches: '沒有符合的部門',
     failed: '部門載入失敗。',
     busy: '組織正在變更，請重試。',
-    forbidden: '你無權存取這些部門。',
+    forbidden: '您無權存取這些部門。',
     signedOut: '請重新登入後載入部門。',
     retry: '重試',
     loadMore: '載入更多（{{shown}} / {{total}}）',

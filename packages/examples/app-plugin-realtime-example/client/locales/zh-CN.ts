@@ -33,6 +33,12 @@ const zhCN: RealtimeExampleResource = {
       done: '标记完成',
       open: '重新打开',
     },
+    discard: {
+      title: '放弃更改？',
+      description: '填写的内容尚未保存，离开后将丢失。',
+      keep: '继续编辑',
+      confirm: '放弃更改',
+    },
     form: {
       help: '描述需要处理的工作，并指定负责人。',
       title: '任务标题',

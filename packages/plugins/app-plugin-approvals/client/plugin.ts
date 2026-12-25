@@ -11,11 +11,11 @@ import locales from './locales/index.js';
 import { CENTER_ROUTE_ID } from './paths.js';
 import routes from './routes.js';
 
-/** The header button's name: the application hides or replaces it by this name (`headerActionOverrides`). */
+/** The optional header button's name: add it via `headerAction('approval-flows-todo')` in `client/config/header-menu.ts` or customize it via `headerActionOverrides`. */
 export const APPROVAL_TODO_HEADER_ACTION = 'approval-flows-todo';
 
 /**
- * Registers the community plugin's locales, its pages (`client/routes.ts`) and the todo center's header button.
+ * Registers the community plugin's locales, its pages (`client/routes.ts`) and an optional todo center header button.
  * Does not depend on `@nocobase/app-plugin-agents`.
  */
 const approvals: AppClientPluginFactory = defineClientPlugin({
@@ -33,6 +33,7 @@ const approvals: AppClientPluginFactory = defineClientPlugin({
       routeId: CENTER_ROUTE_ID,
       component: ApprovalTodoHeaderAction,
       badge: useApprovalTodoBadge,
+      visibility: 'optional',
     },
   ]),
 });

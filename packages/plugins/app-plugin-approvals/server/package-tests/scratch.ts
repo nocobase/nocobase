@@ -264,12 +264,16 @@ export async function openScratch(options: {
         await runtime.runEffect(id);
       });
     runtime.register(
-      documentLifecycle(() => holder.engine?.hooks() ?? {}, outbox?.effect()),
+      documentLifecycle(
+        () => holder.engine?.hooks() ?? {},
+        outbox?.effect(functions.deliveryHandler(new ServiceContainer())),
+      ),
     );
     const definitions = new ApprovalDefinitionsService({
       database,
       compiler: new FlowCompiler(),
       usesScope: scopeLookup(options.extensions),
+      nodeTypes: options.extensions?.[0]?.runtime.nodeTypes,
       lock: (_name, work) => work(),
       checkContext: () =>
         Promise.resolve({
@@ -298,6 +302,7 @@ export async function openScratch(options: {
     });
     const notices: RecordedNotice[] = [];
     const engine = new ApprovalEngine({
+      simulateNodes: true,
       extensions: options.extensions?.find((e) => e.runtime)?.runtime,
       actions: options.actions,
       notifier: () => ({
@@ -451,6 +456,7 @@ export async function openModelScratch(options: {
           env,
         },
         usesScope,
+        options.extensions?.[0]?.runtime.nodeTypes,
       );
   }
   const directory: ApprovalPeopleDirectory = {
@@ -480,6 +486,7 @@ export async function openModelScratch(options: {
     }),
   };
   const engine = new ApprovalEngine({
+    simulateNodes: true,
     extensions: options.extensions?.find((e) => e.runtime)?.runtime,
     database: users as never,
     runtime: {

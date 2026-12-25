@@ -10,7 +10,7 @@ import enUS from '../client/locales/en-US.js';
 import locales from '../client/locales/index.js';
 import { MODEL_CATALOG } from '../shared/model-catalog.js';
 
-it('localizes every catalog suggestion in all ten languages, including provider-qualified aliases', async () => {
+it('localizes every catalog suggestion in every language, including provider-qualified aliases', async () => {
   const namespace = '@nocobase/app-plugin-agents';
   const runtime = await createTestI18nRuntime({
     namespaces: { [namespace]: locales },

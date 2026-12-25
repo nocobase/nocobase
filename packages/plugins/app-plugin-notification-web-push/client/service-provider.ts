@@ -9,10 +9,10 @@ import { BellIcon } from 'lucide-react';
 
 import { listenForNavigation } from './browser.js';
 import {
-  PushColumnNote,
-  PushMethodStatus,
-  PushPreferences,
-} from './components/preferences.js';
+  LazyPushColumnNote,
+  LazyPushMethodStatus,
+  LazyPushPreferences,
+} from './components/lazy-preferences.js';
 
 const NAMESPACE = '@nocobase/app-plugin-notification-web-push';
 
@@ -34,7 +34,7 @@ export class WebPushClientServiceProvider extends ServiceProvider<ClientApplicat
       container.resolve(notificationPreferenceSectionsToken).register({
         key: 'web-push.devices',
         order: 100,
-        component: PushPreferences,
+        component: LazyPushPreferences,
       });
     if (container.has(notificationChannelTypesToken))
       container.resolve(notificationChannelTypesToken).register({
@@ -45,8 +45,8 @@ export class WebPushClientServiceProvider extends ServiceProvider<ClientApplicat
           defaultValue: 'Browser push',
         },
         icon: BellIcon,
-        PreferenceStatus: PushMethodStatus,
-        PreferenceNote: PushColumnNote,
+        PreferenceStatus: LazyPushMethodStatus,
+        PreferenceNote: LazyPushColumnNote,
         testHint: {
           ns: NAMESPACE,
           key: 'channelType.testHint',

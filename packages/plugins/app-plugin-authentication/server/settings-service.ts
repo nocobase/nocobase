@@ -25,6 +25,7 @@ import {
   collectAuthenticationSettings,
   configuredProviders,
 } from './settings.js';
+import type { AuthenticatorCompileSnapshot } from './authenticators/compile.js';
 import type { SignInMethodRegistry } from './sign-in-methods.js';
 
 /** What `GET /api/authentication/settings` and `GET /api/authentication/providers` answer. */
@@ -42,6 +43,8 @@ export const authenticationSettingsServiceToken: ServiceToken<AuthenticationSett
   );
 
 export interface AuthenticationSettingsServiceOptions {
+  /** The authenticators the running Better Auth was built with. */
+  readonly authenticators?: () => AuthenticatorCompileSnapshot | undefined;
   readonly config: AppConfigAccessor;
   readonly authentication: () => Auth;
   readonly methods: SignInMethodRegistry;
@@ -78,6 +81,7 @@ export function createAuthenticationSettingsService(
         ...settingsEnvironment(options.config, options.environment),
         authentication: options.authentication(),
         methods: options.methods,
+        authenticators: options.authenticators?.(),
         resetSender:
           typeof options.resetSender === 'function'
             ? options.resetSender()
@@ -253,6 +257,23 @@ export async function countBlockedAccounts(
     count('service'),
   ]);
   return { disabledUsers, serviceAccounts };
+}
+
+/** How many accounts are linked under each provider id, in one query. */
+export async function countLinkedAccounts(
+  connection: DatabaseConnection,
+  providerIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (!providerIds.length) return new Map();
+  const rows = await connection.query
+    .selectFrom('account')
+    .where('providerId', 'in', [...providerIds])
+    .groupBy('providerId')
+    .select(({ fn }) => ['providerId', fn.countAll().as('count')])
+    .execute<{ providerId: string; count: number | string }>();
+  return new Map(
+    rows.map(({ providerId, count }) => [providerId, Number(count)]),
+  );
 }
 
 /** Invitation emails as the settings page shows them: the chosen mailer, and what sends them now and without it. */

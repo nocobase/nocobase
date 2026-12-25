@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-users",
   "displayName": "User Management",
   "description": "Reusable user administration APIs and pages for NocoBase applications.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Users",
-      "zh-CN": "用户"
+      "zh-CN": "用户",
+      "zh-TW": "使用者",
+      "ja-JP": "ユーザー",
+      "ko-KR": "사용자",
+      "ru-RU": "Пользователи",
+      "de-DE": "Benutzer",
+      "es-ES": "Usuarios",
+      "fr-FR": "Utilisateurs",
+      "pt-BR": "Usuários",
+      "id-ID": "Pengguna",
+      "vi-VN": "Người dùng"
     },
     "description": {
       "en-US": "Members, profiles and invitations",
-      "zh-CN": "成员、资料和邀请"
+      "zh-CN": "成员、资料和邀请",
+      "zh-TW": "成員、個人資料和邀請",
+      "ja-JP": "メンバー、プロフィール、招待",
+      "ko-KR": "구성원, 프로필, 초대",
+      "ru-RU": "Участники, профили и приглашения",
+      "de-DE": "Mitglieder, Profile und Einladungen",
+      "es-ES": "Miembros, perfiles e invitaciones",
+      "fr-FR": "Membres, profils et invitations",
+      "pt-BR": "Membros, perfis e convites",
+      "id-ID": "Anggota, profil, dan undangan",
+      "vi-VN": "Thành viên, hồ sơ và lời mời"
     },
     "ejectable": {
       "client": {

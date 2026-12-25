@@ -7,16 +7,16 @@ import { useState, type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
-import { SidebarSeparator } from '#components/ui/sidebar';
 
 import { SettingsBack } from './settings-back.js';
-import { SettingsNavigation, SettingsSearch } from './settings-navigation.js';
+import { SettingsNavigation } from './settings-navigation.js';
+import { SettingsTop } from './settings-top.js';
 
 /**
  * A settings area's home on a phone (`/settings`, `/me`), where the sidebar is a closed sheet: the area's menu as the
- * page, so a page's way back to the home lands on the list of pages rather than on the first of them. Like the sheet,
- * it starts with Back to the page the viewer left and, when `searchable`, the settings search, set off from the menu by
- * a line. A viewer who may open nothing in the area sees `empty` under Back instead.
+ * page, so a page's way back to the home lands on the list of pages rather than on the first of them. Back sits to
+ * the left of the page title; when `searchable` and pages are available, a full-width search box stays above the menu.
+ * A viewer who may open nothing in the area sees `empty` under the header instead.
  */
 export function SettingsDirectory({
   title,
@@ -40,24 +40,35 @@ export function SettingsDirectory({
   const hasPages = firstSettingsMenuPage(nodes) !== undefined;
   return (
     <PageContainer>
-      <PageHeader title={title} />
-      <div className='app-navigation -mx-2'>
-        <div className='flex flex-col gap-2 p-2'>
-          <SettingsBack />
-          {hasPages && searchable ? (
-            <SettingsSearch value={query} onChange={setQuery} />
-          ) : null}
+      <div className='flex items-center' data-slot='settings-directory-header'>
+        {/* The arrow and the title start where a menu row's icon and text do; the target reaches into the page's margin,
+            so it stays wide enough for a finger. */}
+        <SettingsBack
+          iconOnly
+          className='-my-1.5 -ms-3 w-auto ps-6.5 pe-1'
+          iconClassName='size-5'
+        />
+        <div className='min-w-0 flex-1'>
+          <PageHeader title={title} />
         </div>
-        {hasPages ? (
-          <>
-            <SidebarSeparator className='data-horizontal:w-auto' />
-            <SettingsNavigation
-              nodes={nodes}
-              label={label}
-              selectedKey={selectedKey}
+      </div>
+      <div className='app-navigation -mx-2'>
+        {hasPages && searchable ? (
+          <div className='flex flex-col gap-2 p-2'>
+            <SettingsTop
               query={query}
+              onQueryChange={setQuery}
+              showBack={false}
             />
-          </>
+          </div>
+        ) : null}
+        {hasPages ? (
+          <SettingsNavigation
+            nodes={nodes}
+            label={label}
+            selectedKey={selectedKey}
+            query={query}
+          />
         ) : (
           <Empty className='mx-2 border border-dashed'>
             <EmptyHeader>

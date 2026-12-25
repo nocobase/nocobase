@@ -67,6 +67,18 @@ function descriptorOf(path: string): Descriptor | undefined {
   );
 }
 
+/** A connection test of an authenticator: who ran it and for which one, never the settings tested or the result. */
+export const AUTHENTICATOR_TEST_AUDIT: AuditRouteOptions = {
+  action: 'authentication:testAuthenticator',
+  resource: 'authenticator',
+  operationName: operationName('testAuthenticator'),
+  captureBody: false,
+  target: (context) => ({
+    collection: 'authenticator',
+    key: context.req.param('name'),
+  }),
+};
+
 /**
  * How the audit records a Better Auth request, by its path below `/api/auth`. Writes are recorded; of reads, only an
  * OAuth provider's callback, which signs a person in.

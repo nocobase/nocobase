@@ -1,4 +1,4 @@
-import { useApprovalSlots } from '../../extensions/slots.js';
+import { useFlowDescribers } from '#hooks/use-flow-describers';
 /**
  * The basic tab of the community version page (ui.md 5.8–5.9): the same sections as the Approvals Pro designer, the
  * start entry, who can start and the approval display, with nothing to change.
@@ -16,6 +16,8 @@ import {
   ApprovalDisplay,
   BasicInformationLayout,
   documentFieldTitle,
+  fieldInterface,
+  type ApprovalDisplayField,
 } from '../../designer/index.js';
 import {
   readDocumentModel,
@@ -23,10 +25,7 @@ import {
   type FieldPermissions,
   type Flow,
 } from '../../../shared/definition.js';
-import type {
-  ApprovalCollectionField,
-  ApprovalVersionDetail,
-} from '../../../shared/management-views.js';
+import type { ApprovalVersionDetail } from '../../../shared/management-views.js';
 
 const LOCALE_FILE = /^locales\/([^/]+)\.json$/;
 
@@ -54,7 +53,7 @@ function Initiators({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const start = flow?.start;
   const all = start?.allUsers === true;
   const count = useQuery({
@@ -145,13 +144,14 @@ export function VersionBasicTab({
   const { t } = useApprovalFlowsTranslation();
   const { files } = version;
   const fields = useMemo(
-    (): ApprovalCollectionField[] =>
+    (): ApprovalDisplayField[] =>
       (readDocumentModel(files['model.json'])?.fields ?? [])
         .filter((field) => typeof field?.name === 'string')
         .map((field) => ({
           name: field.name,
           title: documentFieldTitle(text, field),
           type: field.type,
+          kind: fieldInterface(field),
           relation: field.type === 'json' || !!field.target,
           system: false,
         })),

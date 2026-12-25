@@ -1,5 +1,27 @@
 # @nocobase/lifecycle
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- ad12f2d: Separate lifecycle definition checks into ordered validation stages while preserving diagnostics.
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/db@3.0.0-beta.4
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Release resources after failed startup or delivery, validate persisted job ownership, and handle long timer delays safely.
+- 89c33e2: Avoid retaining completed HTTP requests, close aborted WebSocket upgrades safely, report scheduled transition failures after sweeping healthy records, describe the built-in concurrency backend and reject overflowing relay intervals.
+- Updated dependencies [eac8722]
+- Updated dependencies [3900b4a]
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/db@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

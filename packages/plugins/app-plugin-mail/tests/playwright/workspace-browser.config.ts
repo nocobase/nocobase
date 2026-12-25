@@ -33,7 +33,7 @@ const config: PlaywrightTestConfig = defineConfig({
     ? undefined
     : {
         command: `node "${path.join(fixture, 'build.mjs')}" && node "${path.join(fixture, 'server.mjs')}"`,
-        url: `http://127.0.0.1:${port}/main/mail`,
+        url: `http://127.0.0.1:${port}/main/mailboxes`,
         reuseExistingServer: false,
         timeout: 120_000,
       },

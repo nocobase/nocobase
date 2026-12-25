@@ -32,15 +32,18 @@ const zhTW: LocaleResource<typeof enUS> = {
     attention: '需要注意',
     reset: '重設',
   },
+  source: {
+    label: '來源',
+    all: '全部來源',
+    official: '官方',
+    custom: '自訂',
+    'third-party': '第三方',
+  },
   columns: {
     plugin: '外掛',
     version: '版本',
     status: '狀態',
     actions: '操作',
-  },
-  groups: {
-    enabled: '已啟用 {{count}}',
-    disabled: '未啟用 {{count}}',
   },
   status: {
     enabled: '已啟用',
@@ -85,6 +88,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     enable: '啟用方法',
     enableFor: '啟用 {{title}} 的方法',
     close: '關閉',
+    done: '完成',
   },
   commands: {
     title: '{{title}} 的命令',
@@ -142,7 +146,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     signIn: '登入',
     empty: '沒有外掛',
     noResults: '沒有符合條件的外掛',
-    forbidden: '你沒有檢視外掛的權限',
+    forbidden: '您沒有檢視外掛的權限',
     unauthenticated: '登入已過期，請重新登入',
     failed: '無法載入外掛',
   },

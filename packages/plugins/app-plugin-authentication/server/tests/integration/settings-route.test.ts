@@ -228,10 +228,15 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
         method,
       });
-      // The sign-in page reads capabilities while the visitor is still anonymous.
+      // The sign-in page reads these while the visitor is still anonymous.
       expect({ operationId, status: response.status }).toEqual({
         operationId,
-        status: operationId === 'authenticationGetCapabilities' ? 200 : 401,
+        status: [
+          'authenticationGetCapabilities',
+          'authenticationListSignIn',
+        ].includes(operationId)
+          ? 200
+          : 401,
       });
     }
   });
@@ -284,12 +289,19 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     const methods = Object.fromEntries(
       data.methods.map((method) => [method.id, method]),
     );
-    expect(methods.password?.status).toBe('enabled');
+    // Usernames are on without an authenticator that says so, and providers in code are named where they are set.
+    expect(methods.password).toMatchObject({
+      status: 'enabled',
+      config: 'auth.emailAndPassword · auth.authenticators.username',
+    });
+    expect(methods.device?.config).toBe('auth.authenticators.device');
     expect(methods.sso).toMatchObject({
+      config: 'auth.plugins',
       status: 'enabled',
       providers: ['acme-sso'],
     });
     expect(methods.social).toMatchObject({
+      config: 'auth.socialProviders',
       status: 'enabled',
       providers: ['github', 'google'],
       incompleteProviders: [{ id: 'google', missing: ['clientSecret'] }],
@@ -392,7 +404,7 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
         { id: 'acme-sso', name: 'acme-sso', type: 'oidc' },
         { id: 'github', name: 'GitHub', type: 'social' },
       ],
-      meta: { total: 2 },
+      meta: { total: 2, authenticators: [] },
     });
   });
 

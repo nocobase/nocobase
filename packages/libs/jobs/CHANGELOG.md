@@ -1,5 +1,23 @@
 # @nocobase/jobs
 
+## 3.0.0-beta.4
+
+### Patch Changes
+
+- f5a6c74: Remove obsolete Scheduler 1.x rules before consumption so missed schedules no longer log missing-handler errors after an upgrade.
+
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- eac8722: Release resources after failed startup or delivery, validate persisted job ownership, and handle long timer delays safely.
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- f45dcee: Support one-off schedule runs, overlap protection, queue counts and optional schedule management through the shared jobs service.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

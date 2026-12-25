@@ -83,7 +83,7 @@ export function RunSheet({
         if (!open) onClose();
       }}
     >
-      <SheetContent className='w-full overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg'>
+      <SheetContent className='w-full overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl'>
         {run ? (
           <RunContent
             run={run}
@@ -111,8 +111,9 @@ function RunContent({
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
   const { occurrence, schedule } = run;
+  // The run is kept as it was when opened; the task loads again when the language changes, so its title comes first.
   const title =
-    occurrence.scheduleTitle ?? schedule?.title ?? occurrence.scheduleId;
+    schedule?.title ?? occurrence.scheduleTitle ?? occurrence.scheduleId;
   const at = (iso: string | undefined) =>
     formatFullTime(iso, locale) ?? t('page.none');
   const reason = reasonText(t, occurrence.reason);
@@ -155,13 +156,13 @@ function RunContent({
   const duration = durationOf(occurrence, now, locale);
   return (
     <>
-      <SheetHeader className='border-b pr-12'>
+      <SheetHeader className='border-b pr-12 pl-6'>
         <SheetTitle>{title}</SheetTitle>
-        <SheetDescription className='font-mono text-xs'>
+        <SheetDescription className='font-mono'>
           {occurrence.id}
         </SheetDescription>
       </SheetHeader>
-      <div className='space-y-5 px-4 pb-6'>
+      <div className='space-y-5 px-6 pb-6'>
         <div className='flex flex-wrap items-center gap-2'>
           <StatusTag status={occurrence.status} />
           <TriggerTag occurrence={occurrence} />
@@ -173,13 +174,20 @@ function RunContent({
         </div>
         <section>
           <h3 className='sr-only'>{t('run.timeline')}</h3>
-          <ol className='relative space-y-4 border-l border-border pl-5'>
-            {steps.map((step) => (
-              <li key={step.key} className='relative'>
+          <ol>
+            {steps.map((step, position) => (
+              <li key={step.key} className='relative pb-4 pl-5 last:pb-0'>
+                {/* The dot starts at the text edge of the sheet; the line joins this dot's center to the next one's. */}
+                {position < steps.length - 1 ? (
+                  <span
+                    aria-hidden
+                    className='absolute top-2.75 left-1.25 h-full w-px -translate-x-1/2 bg-border'
+                  />
+                ) : null}
                 <span
                   aria-hidden
                   className={cn(
-                    'absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full ring-4 ring-background',
+                    'absolute top-1.5 left-0 size-2.5 rounded-full',
                     STEP_TONES[step.tone],
                   )}
                 />
@@ -224,7 +232,7 @@ function RunContent({
         ) : null}
       </div>
       {canRetry(occurrence, schedule, canManage) ? (
-        <SheetFooter className='border-t'>
+        <SheetFooter className='border-t px-6'>
           <RetryButton
             occurrence={occurrence}
             title={title}

@@ -1,5 +1,16 @@
 # @nocobase/app-host-docker
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+- Updated dependencies [2632174]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+  - @nocobase/app-server@5.0.0-beta.28
+  - @nocobase/app-host@3.0.0-beta.3
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

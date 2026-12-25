@@ -3,7 +3,7 @@
  * (the last 30 days by default), page by page by cursor. Tasks removed from code keep their history here. A row opens
  * the run's drawer.
  */
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 
 import {
   usePagedOccurrences,
@@ -26,6 +26,7 @@ export function RunsTab({
   revision,
   onOpen,
   onRetried,
+  onLoadingChange,
 }: {
   readonly schedules: readonly ScheduleView[];
   readonly settings?: SchedulerSettingsView;
@@ -35,6 +36,8 @@ export function RunsTab({
   readonly revision: number;
   readonly onOpen: (occurrence: OccurrenceView) => void;
   readonly onRetried: () => void;
+  /** Reports whether the run history is loading so the page header Refresh can reflect it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
   const api = useSchedulerApi();
@@ -43,6 +46,10 @@ export function RunsTab({
     (pageToken) => api.listOccurrences(filters.query, pageToken),
     JSON.stringify([filters.query, revision]),
   );
+  useEffect(() => {
+    onLoadingChange?.(runs.loading);
+    return () => onLoadingChange?.(false);
+  }, [runs.loading, onLoadingChange]);
   const retention = settings?.retentionDays.value;
   return (
     <div className='space-y-4'>

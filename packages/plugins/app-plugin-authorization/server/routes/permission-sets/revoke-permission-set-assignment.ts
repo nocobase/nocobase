@@ -1,3 +1,4 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -16,6 +17,7 @@ import {
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   ApiError,
   apiErrorResponse,
   apiErrorResponses,
@@ -52,10 +54,12 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
       }),
       roleGuard('assign'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/assign' }),
         tags,
         summary: 'Revoke an assignment of a Permission Set',
         operationId: 'authorizationRevokePermissionSetAssignment',
-        description: `Revoking the last assignment of a set the application must keep in use answers \`400 FAILED_PRECONDITION\` with reason \`LAST_ASSIGNMENT\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\` and a signed-in session; API keys are refused.`,
+        description: `Revoking the last assignment of a set the application must keep in use answers \`400 FAILED_PRECONDITION\` with reason \`LAST_ASSIGNMENT\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\`.`,
         responses: {
           204: emptyResponse('The assignment was revoked.'),
           ...apiErrorResponses,

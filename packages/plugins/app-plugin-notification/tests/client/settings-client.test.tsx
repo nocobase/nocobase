@@ -233,7 +233,11 @@ const failed = {
     recipientKey: 'alice@example.com',
     attemptCount: 3,
     status: 'failed',
-    lastError: { message: 'Mailbox unavailable' },
+    lastError: {
+      message: 'A sentence only the server words',
+      code: 'EENVELOPE',
+      category: 'recipient',
+    },
     createdAt: '2026-11-20T08:00:00.000Z',
     updatedAt: '2026-11-20T08:05:00.000Z',
   },
@@ -241,7 +245,11 @@ const failed = {
   sourceType: '@example/approvals',
 };
 
-function renderDeliveries(actions: readonly string[], calls: Call[]) {
+function renderDeliveries(
+  actions: readonly string[],
+  calls: Call[],
+  entry: Record<string, unknown> = failed,
+) {
   return render(
     <DeliveriesTab
       filter={{}}
@@ -271,9 +279,9 @@ function renderDeliveries(actions: readonly string[], calls: Call[]) {
         };
       if (path === 'notifications/kinds') return { data: [] };
       if (path === 'notifications/deliveries')
-        return { data: [failed], meta: { statusCounts: { failed: 1 } } };
+        return { data: [entry], meta: { statusCounts: { failed: 1 } } };
       if (path === 'notifications/deliveries/d1')
-        return { data: { ...failed, attempts: [], retryAudits: [] } };
+        return { data: { ...entry, attempts: [], retryAudits: [] } };
       if (path === 'notifications/deliveries/d1/retry' && method === 'POST')
         return { data: { ...failed.delivery, status: 'pending' } };
       return new Response(null, { status: 404 });
@@ -314,7 +322,7 @@ describe('delivery retry', () => {
     await renderDeliveries(['read'], calls);
     const drawer = await screen.findByRole('dialog');
     expect(
-      await within(drawer).findByText('Mailbox unavailable'),
+      await within(drawer).findByText('Recipient was rejected'),
     ).toBeVisible();
     await waitFor(() =>
       expect(
@@ -322,6 +330,65 @@ describe('delivery retry', () => {
       ).toBe(true),
     );
     expect(within(drawer).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('delivery source', () => {
+  it('shows the record name in the list and drawer, linked to its page', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourceLabel: 'PO-000005',
+      sourcePath: '/orders/order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    // The list row behind the open drawer and the drawer both link the order number to its page.
+    const links = await screen.findAllByRole('link', {
+      name: 'PO-000005',
+      hidden: true,
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/orders/order-5');
+    expect(
+      within(drawer).getByRole('link', { name: 'PO-000005' }),
+    ).toBeVisible();
+    expect(within(drawer).getByText('purchaseOrder · order-5')).toBeVisible();
+  });
+
+  it('links the type and id to the record when the send gave a page but no name', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourcePath: '/orders/order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    // Both the list row behind the drawer and the drawer open the record.
+    const links = await screen.findAllByRole('link', {
+      name: 'purchaseOrder · order-5',
+      hidden: true,
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/orders/order-5');
+    expect(
+      within(drawer).getByRole('link', { name: 'purchaseOrder · order-5' }),
+    ).toBeVisible();
+  });
+
+  it('shows the type and id of a send that named no record', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      await within(drawer).findByText('purchaseOrder · order-5'),
+    ).toBeVisible();
+    expect(screen.queryAllByRole('link', { hidden: true })).toEqual([]);
   });
 });
 
@@ -610,8 +677,10 @@ describe('notification settings page', () => {
       within(guide)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Email', 'Feishu group', 'Retry policy']);
-    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
+    ).toEqual(['Email', 'Feishu group bot', 'Retry policy']);
+    fireEvent.click(
+      within(guide).getByRole('tab', { name: 'Feishu group bot' }),
+    );
     expect(within(guide).getByText(/FEISHU_WEBHOOK_SECRET/u)).toBeVisible();
     expect(within(guide).getAllByRole('button', { name: 'Copy' })).toHaveLength(
       2,
@@ -688,7 +757,7 @@ describe('notification settings page', () => {
 
     // Following the banner dismisses it: not on the log, nor back on the channels.
     fireEvent.click(screen.getByRole('button', { name: show }));
-    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(await screen.findByText('Recipient was rejected')).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -852,6 +921,45 @@ describe('notification settings page', () => {
         path: 'notifications/channels/deploy',
         json: { revision: '4', restore: true },
       }),
+    );
+  });
+
+  it('links an issue to another page of the application, and names a type by its registered label', async () => {
+    const issue = (path: string) => ({
+      message: 'Sign-in is off. Turn it on under {{link}}.',
+      blocksTest: false,
+      link: { text: `Authentication ${path}`, path },
+    });
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          name: 'staff-chat',
+          type: 'contoso-chat',
+          channelType: 'contoso-chat',
+          typeLabel: 'Contoso Chat',
+          issues: [
+            issue('/settings/authentication'),
+            issue('//evil.example/phish'),
+          ],
+        }),
+      ],
+      [],
+    );
+    expect(await screen.findByText('Contoso Chat')).toBeVisible();
+    fireEvent.click(
+      within(await openMenu('staff-chat')).getByRole('menuitem', {
+        name: 'View',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/settings/authentication']);
+    expect(dialog).toHaveTextContent(
+      'Turn it on under Authentication //evil.example/phish.',
     );
   });
 
@@ -1327,6 +1435,16 @@ describe('notification settings page', () => {
       'placeholder',
       'Unchanged',
     );
+    const host = within(edit).getByLabelText(/SMTP host/u);
+    fireEvent.change(host, { target: { value: 'smtp.new.test' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(await within(edit).findByText('Required.')).toBeVisible();
+    expect(within(edit).getByLabelText(/Password/u)).not.toHaveAttribute(
+      'placeholder',
+      'Unchanged',
+    );
+    expect(answers).toHaveLength(1);
+    fireEvent.change(host, { target: { value: 'smtp.example.com' } });
     fireEvent.change(within(edit).getByLabelText(/Sender/u), {
       target: { value: 'team@example.com' },
     });
@@ -1507,6 +1625,7 @@ describe('notification settings page', () => {
                       input: 'number',
                       min: 1,
                       max: 20,
+                      unit: 'attempts',
                       value: 1,
                       source: 'default',
                       editable: true,
@@ -1569,6 +1688,8 @@ describe('notification settings page', () => {
     );
     const attempts = await screen.findByLabelText('Attempts per delivery');
     expect(screen.getByLabelText('Time between attempts')).toHaveValue('5');
+    // The unit agrees with the number typed before it.
+    expect(attempts.parentElement).toHaveTextContent(/attempt$/u);
     expect(screen.getByLabelText('Contact')).toBeDisabled();
     expect(
       screen.getByText('Set by the environment variable WEB_PUSH_CONTACT'),
@@ -1588,6 +1709,7 @@ describe('notification settings page', () => {
     );
     expect(saved).toBeUndefined();
     fireEvent.change(attempts, { target: { value: '30' } });
+    expect(attempts.parentElement).toHaveTextContent(/attempts$/u);
     expect(screen.getByText('Unsaved changes')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(

@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-message-broker",
   "displayName": "Message Broker App Plugin",
   "description": "Transactional outbox, inbox and outbox relay for the application message broker.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Message broker",
-      "zh-CN": "消息代理"
+      "zh-CN": "消息代理",
+      "zh-TW": "訊息代理",
+      "ja-JP": "メッセージブローカー",
+      "ko-KR": "메시지 브로커",
+      "ru-RU": "Брокер сообщений",
+      "de-DE": "Nachrichtenbroker",
+      "es-ES": "Intermediario de mensajes",
+      "fr-FR": "Courtier de messages",
+      "pt-BR": "Intermediador de mensagens",
+      "id-ID": "Perantara pesan",
+      "vi-VN": "Bộ trung chuyển thông điệp"
     },
     "description": {
       "en-US": "Transactional outbox and inbox for publishing business events and consuming messages idempotently",
-      "zh-CN": "用于事务内发布业务事件与幂等消费消息的发件箱与收件箱"
+      "zh-CN": "用于事务内发布业务事件与幂等消费消息的发件箱与收件箱",
+      "zh-TW": "在交易中發布業務事件，並以冪等方式取用訊息的寄件匣和收件匣",
+      "ja-JP": "業務イベントの発行とメッセージの冪等な処理に使うトランザクショナルアウトボックスとインボックス",
+      "ko-KR": "비즈니스 이벤트 발행과 메시지의 멱등 처리를 위한 트랜잭셔널 아웃박스 및 인박스",
+      "ru-RU": "Транзакционные очереди исходящих и входящих сообщений для публикации бизнес-событий и их идемпотентной обработки",
+      "de-DE": "Transaktionale Outbox und Inbox, um Geschäftsereignisse zu veröffentlichen und Nachrichten idempotent zu verarbeiten",
+      "es-ES": "Bandejas transaccionales de salida y entrada para publicar eventos de negocio y procesar mensajes de forma idempotente",
+      "fr-FR": "Boîtes d’envoi et de réception transactionnelles pour publier des événements métier et traiter les messages de façon idempotente",
+      "pt-BR": "Caixas de saída e entrada transacionais para publicar eventos de negócio e processar mensagens de forma idempotente",
+      "id-ID": "Outbox dan inbox transaksional untuk menerbitkan peristiwa bisnis dan memproses pesan secara idempoten",
+      "vi-VN": "Hộp thư đi và đến theo giao dịch để phát sự kiện nghiệp vụ và xử lý thông điệp theo cách lũy đẳng"
     }
   },
   "sideEffects": false,

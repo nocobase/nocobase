@@ -15,6 +15,7 @@ it.each([
   ['resend', 'email'],
   ['feishu-webhook', 'im'],
   ['dingtalk-webhook', 'im'],
+  ['wecom-webhook', 'im'],
   ['in-app', 'in-app'],
   ['web-push', 'web-push'],
 ])(

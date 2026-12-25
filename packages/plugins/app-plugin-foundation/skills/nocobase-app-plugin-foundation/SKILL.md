@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-foundation
-description: Use when an application should show which plugins it uses (System settings › System › Plugins), when someone asks why a plugin shows as not enabled, development only or needing attention there, when granting who may see that page, or when replacing it. Not for enabling a plugin itself, which is `pnpm nocobase plugin register`.
+description: Use when an application should show which plugins it uses (System settings › System › Plugins), when someone asks why a plugin shows as not enabled, development only or needing attention there or as custom or third-party, when granting who may see that page, or when replacing it. Not for enabling a plugin itself, which is `pnpm nocobase plugin register`.
 ---
 
 # Plugins page
@@ -50,6 +50,12 @@ The disable command is withheld, with the reason, while an enabled plugin still 
 
 A deployed application (its `package.json` records `nocobase.builtAt`) lists development plugins from the metadata recorded by the build in `nocobase.developmentPlugins`. To enable one, register it in the source project and redeploy. Older builds require a rebuild to list these plugins.
 
+## Where a plugin comes from
+
+A «Custom» badge marks a plugin whose source is in the application itself, usually under `packages/`, even when its name starts with `@nocobase/`: the project maintains and upgrades it. A «Third-party» badge marks a package from any other scope than `@nocobase`. An official plugin has no badge and follows the platform's upgrades. The source filter shows only when the application has a custom or third-party plugin, and combines with the state filter and the search.
+
+The API's `source` and `plugin.source` in `pnpm nocobase plugin inspect <name> --json` give the same answer (`official`, `custom`, `third-party` or `unknown`), decided by `resolvePluginSource` from `@nocobase/app-server/plugins`; a plugin declares nothing for it. `pnpm build` records it in `nocobase.pluginSources` of `dist/package.json`. `unknown` means the deployment's build predates that record: rebuild and redeploy.
+
 ## Name and description
 
 The page shows a plugin by the `title` and `description` its `package.json` declares under `nocobase`, one string or one per locale, falling back to the short package name. See the plugin development Skill's package contracts for the field.
@@ -57,6 +63,10 @@ The page shows a plugin by the `title` and `description` its `package.json` decl
 ## Replace the page
 
 Override the route id `@nocobase/app-plugin-foundation:plugins` with `routeComponentOverrides` in `client/runtime.ts`; `usePlugins()` from `@nocobase/app-plugin-foundation/client` reads the same data.
+
+## Use it on another page
+
+`usePluginRows({ enabled, staleTime })` and `CommandDialog` from `@nocobase/app-plugin-foundation/client/page-kit` give another page the page's rows, the package manager and whether the application is deployed, and the same enable and command dialogs, without the page's filters or its address parameters. Pass `enabled: false` to a viewer without «Plugins · View» so they never get a 403, and a `staleTime` when the page only needs the list in passing, since a source checkout reads every plugin's manifest and the application's source to answer. Give the dialog `deployed`: in a deployment it says the plugin is enabled in the source project and redeployed. The Default template's homepage uses them for the cards of plugins installed but not enabled.
 
 ## Ejecting pages and API routes
 

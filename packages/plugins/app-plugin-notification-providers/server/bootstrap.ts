@@ -1,6 +1,10 @@
 import type { NotificationExtensionRegistry } from '@nocobase/app-plugin-notification';
 import { SmtpChannel, ResendChannel, EmailChannel } from './email/index.js';
-import { FeishuWebhookChannel, DingTalkWebhookChannel } from './im/index.js';
+import {
+  FeishuWebhookChannel,
+  DingTalkWebhookChannel,
+  WeComWebhookChannel,
+} from './im/index.js';
 import { SmsChannel, type SmsProviderRegistry } from './sms/index.js';
 import { installLegacyMessageHandlers } from './compatibility.js';
 
@@ -16,6 +20,7 @@ export function registerBuiltInNotificationProviders(
     .registerChannelType(ResendChannel)
     .registerChannelType(FeishuWebhookChannel)
     .registerChannelType(DingTalkWebhookChannel)
+    .registerChannelType(WeComWebhookChannel)
     .registerChannelType(
       smsServices ? SmsChannel.forServices(smsServices) : SmsChannel,
     );

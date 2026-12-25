@@ -2,7 +2,10 @@
  * The model services (`agModelServices`): managed through the services and the admin routes behind `agents.services`,
  * keys sealed and never answered, with a local OpenAI-compatible server standing in for the provider.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createAgents } from '../server/composition.js';
@@ -225,7 +228,7 @@ describe('model services', () => {
         baseUrl: mock.url,
         apiKey: 'bad-key',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
     await services.create(local());
     // Saved: its key is used without being sent.
     expect(await services.models({ service: 'local' })).toMatchObject({
@@ -243,7 +246,134 @@ describe('model services', () => {
         apiKey: 'bad-key',
         model: 'mock-model',
       }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
+  });
+
+  it('says whether the provider refused the key or was never reached, and neither when it is unknown', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    // A server that answers what the case sets, then a port nothing listens on.
+    let answer = { status: 200, body: '{}' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status, {
+        'content-type': 'application/json',
+        // No kept-alive connection outlives the server, so the last requests are refused rather than cut off.
+        connection: 'close',
+      });
+      response.end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const { port } = server.address() as AddressInfo;
+    const connection = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      apiKey: 'any-key',
+    };
+    const ask = async (status: number, message: string, extra = {}) => {
+      answer = {
+        status,
+        body: JSON.stringify({ error: { message, ...extra } }),
+      };
+      return services.models(connection);
+    };
+    try {
+      expect(await ask(401, 'Wrong key.')).toEqual({
+        ok: false,
+        message: 'Wrong key.',
+        reason: 'auth',
+      });
+      expect(
+        await ask(400, 'API key not valid.', {
+          details: [{ reason: 'API_KEY_INVALID' }],
+        }),
+      ).toMatchObject({ reason: 'auth' });
+      for (const [status, message] of [
+        [403, 'Your region is not supported.'],
+        [404, 'No such path.'],
+        [503, 'Overloaded.'],
+      ] as const)
+        expect(await ask(status, message)).toEqual({ ok: false, message });
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await services.models(connection)).toEqual({
+      ok: false,
+      message: 'fetch failed (ECONNREFUSED)',
+      // What the page says in the reader's language, beside what stopped the request.
+      failure: { reason: 'unreachable' },
+      reason: 'network',
+    });
+    expect(
+      await services.check({ ...connection, model: 'any-model' }),
+    ).toMatchObject({ ok: false, reason: 'network' });
+  });
+
+  it('names why a check or a list failed when the provider gave no words for it', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    let answer: { status: number; body: string } = { status: 503, body: '' };
+    const server = createServer((_request, response) => {
+      response.writeHead(answer.status).end(answer.body);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const at = {
+      provider: 'openai-compatible',
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      apiKey: 'test-key',
+    };
+    const both = async () => [
+      ((await services.models(at)) as { failure?: unknown }).failure,
+      (await services.check({ ...at, model: 'm' })).failure,
+    ];
+    try {
+      const status = { reason: 'httpStatus', status: 503 };
+      expect(await both()).toEqual([status, status]);
+      answer = { status: 200, body: '<html>Sign in</html>' };
+      expect(await both()).toEqual([
+        { reason: 'invalidModelList' },
+        { reason: 'badResponse' },
+      ]);
+      // A timeout is one only when the time ran out.
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() =>
+          AbortSignal.abort(new DOMException('Timed out', 'TimeoutError')),
+        );
+      expect(await both()).toEqual([
+        { reason: 'timeout' },
+        { reason: 'timeout' },
+      ]);
+      timeout.mockRestore();
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(await both()).toEqual([
+      { reason: 'unreachable' },
+      { reason: 'unreachable' },
+    ]);
+    expect(
+      (await services.check({ provider: 'openai', apiKey: null, model: 'm' }))
+        .failure,
+    ).toEqual({ reason: 'noApiKey' });
+    expect(
+      await services.models({ provider: 'openai-compatible', apiKey: 'k' }),
+    ).toMatchObject({ failure: { reason: 'baseUrlRequired' } });
+    expect(
+      await services.check({
+        service: (await services.create(local())).name,
+        model: 'mock-embed',
+        kind: 'embedding',
+        dimensions: 6,
+        apiKey: 'test-key',
+        provider: 'anthropic',
+      }),
+    ).toMatchObject({
+      failure: { reason: 'kindUnsupported', provider: 'Anthropic' },
+    });
   });
 
   it('says a model looks like another kind when it answers as that kind instead', async () => {
@@ -271,7 +401,7 @@ describe('model services', () => {
     mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
     expect(
       await services.check({ service: 'local', model: 'mock-model' }),
-    ).toEqual({ ok: false, message: 'Incorrect API key.' });
+    ).toEqual({ ok: false, message: 'Incorrect API key.', reason: 'auth' });
   });
 
   it('makes the first chat model enabled the default chat model, and keeps the one set', async () => {

@@ -120,7 +120,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.channel-edit",
     "title": "An administrator changes a channel's settings",
-    "expected": "Editing a field and saving sends only that field; leaving a secret field empty keeps the stored secret, and closing the dialog with unsaved changes asks whether to discard them.",
+    "expected": "Saving sends only edited fields and preserves unchanged secrets. If the configuration fails to load, the mail server stays unchanged and the dialog directs the administrator to check the server logs and fix the configuration. After recovery, changing the SMTP host, port, or TLS setting requires reentering the password. Closing with unsaved changes prompts for confirmation.",
     "permission": true
   },
   {
@@ -130,7 +130,7 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
-    "key": "notifications.channel-conflict",
+    "key": "notifications.channel-edit-conflict",
     "title": "Two administrators change the same channel at the same time",
     "expected": "The second save is refused with a message that the settings changed meanwhile, the form loads the latest values while keeping the fields that administrator edited, and saving again succeeds."
   },
@@ -158,7 +158,7 @@ function: Notification delivery and inbox
   {
     "key": "notifications.kinds-columns",
     "title": "An administrator compares the channel policies of notification kinds",
-    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel as No channel set up, and a disabled channel adds no column of its own."
+    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel with a warning icon beside its one-line column name whose tooltip, on hover and keyboard focus, says that no channel is set up and points to the Channels tab, and a disabled channel adds no column of its own."
   },
   {
     "key": "notifications.preview",
@@ -251,20 +251,10 @@ function: Notification delivery and inbox
     "expected": "A message sent with Markdown formatting appears in the group as formatted text, with its title as the heading and its link clickable, rather than as raw Markdown characters."
   },
   {
-    "key": "notifications.retry-delivery",
-    "title": "An administrator retries a failed notification delivery",
-    "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failed delivery leaves the Failed filter of the delivery log.",
+    "key": "notifications.wecom-group",
+    "title": "An administrator adds a WeCom group bot and tests it",
+    "expected": "The channel types name the group channels Feishu group bot, DingTalk group bot and WeCom group bot. A WeCom group bot asks only for its webhook address, and the test message appears in its group.",
     "permission": true
-  },
-  {
-    "key": "notifications.deliveries-pages",
-    "title": "An administrator pages through the delivery log",
-    "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."
-  },
-  {
-    "key": "notifications.deliveries-recipient-masked",
-    "title": "An administrator looks up an email delivery in the delivery log",
-    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address."
   },
   {
     "key": "notifications.test-channel-rate-limited",

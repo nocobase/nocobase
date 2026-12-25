@@ -11,6 +11,7 @@ import {
 import {
   loadKeyPermissionParts,
   loadPermissionEditorLabels,
+  loadSettingsMenuSlots,
 } from '@nocobase/app-plugin-authorization/client/settings';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
@@ -30,6 +31,7 @@ import {
   applyAgentActionTemplate,
   buildAgentPermissionModel,
   permissionValueFromActions,
+  settingsMenuResources,
   type AgentActionTemplateId,
 } from './agent-action-model.js';
 
@@ -49,11 +51,13 @@ interface MatrixProps {
 }
 
 const SharedActionMatrix = lazy(async () => {
-  const [parts, labelsModule] = await Promise.all([
+  const [parts, labelsModule, menuModule] = await Promise.all([
     loadKeyPermissionParts(),
     loadPermissionEditorLabels(),
+    loadSettingsMenuSlots(),
   ]);
   const { KeyQuickBar } = parts;
+  const { useSettingsMenuSlots } = menuModule;
   const { usePermissionEditorLabels } = labelsModule;
 
   return {
@@ -66,12 +70,20 @@ const SharedActionMatrix = lazy(async () => {
       const { t } = useTranslation('@nocobase/app-plugin-agents');
       const text = useText();
       const labels = usePermissionEditorLabels();
+      // The role editor's System settings rows for every settings action the agent catalog lists, placed by the pages
+      // that use them rather than by what the signed-in person may grant, so settings follow the settings menu and are
+      // found by their parents.
+      const menuResources = useMemo(
+        () => settingsMenuResources(options),
+        [options],
+      );
+      const menu = useSettingsMenuSlots(menuResources);
       const [template, setTemplate] = useState<string>('');
       const [activePortal, setActivePortal] = useState<string>('');
 
       const model = useMemo(
-        () => buildAgentPermissionModel(options, text, labels.humanOnly),
-        [options, text, labels.humanOnly],
+        () => buildAgentPermissionModel(options, text, labels.humanOnly, menu),
+        [options, text, labels.humanOnly, menu],
       );
 
       const nonPortalActionKeys = useMemo(

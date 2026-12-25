@@ -21,8 +21,8 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   access: {
-    section: 'Équipe d’agents',
-    businessSection: 'Équipe d’agents',
+    section: 'IA',
+    businessSection: 'IA',
     businesses: {
       agents: {
         title: 'Agents et compétences',
@@ -34,7 +34,7 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             related:
-              "Agents de changement et compétences (Agents qu'ils possèdent et compétences qu'ils ont créées)",
+              'Modifier les agents et les compétences (agents que la personne possède et compétences qu’elle a créées)',
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
@@ -73,33 +73,27 @@ const frFR: LocaleResource<typeof enUS> = {
       agents: {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
-        prices: 'Tarifs des modèles',
-        services: 'Services modèles',
+        prices: 'Utilisation',
+        services: 'Services de modèles',
         skills: 'Compétences',
-        mcp: 'Serveur MCP',
+        mcp: 'Accès MCP',
+        cliAccess: 'Accès CLI',
       },
     },
     mcpSettings: {
       read: 'Voir les paramètres',
       manage: 'Gérer les paramètres',
     },
-    actions: {
-      read: 'Afficher',
-      manage: 'Gérer',
+    cliSettings: {
+      read: 'Voir les paramètres',
+      manage: 'Gérer les paramètres',
     },
-    humanOnly: {
-      servicesManage:
-        'Gérer les services de modèles écrit des clés de fournisseurs ; seule une personne peut le faire.',
-      cliUse:
-        'L’installation de la CLI de l’application nécessite une personne connectée ; les clés API ne peuvent pas émettre de jetons de téléchargement.',
-      mcpManage:
-        "Modifier ce qu'expose le serveur MCP nécessite une personne connectée ; les clés d'API ne le peuvent pas.",
-    },
+    actions: { read: 'Afficher', manage: 'Gérer' },
     keyScopes: {
       agents: {
         title: 'Agents',
         description:
-          "Voir Agents, compétences et courses ; changer d'Agent et de compétence, annuler et réessayer les exécutions.",
+          'Voir les agents, les compétences et les exécutions ; modifier les agents et les compétences, annuler et relancer des exécutions.',
       },
       runners: {
         title: 'Environnements d’exécution',
@@ -107,14 +101,14 @@ const frFR: LocaleResource<typeof enUS> = {
           "Voir environnements d’exécution et jetons d'inscription ; gérer les environnements d’exécution.",
       },
       prices: {
-        title: 'Tarifs des modèles',
+        title: 'Utilisation',
         description:
-          'Voir le modèle de prix à partir duquel les coûts sont estimés ; changez-les.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
-        title: 'Services modèles',
+        title: 'Services de modèles',
         description:
-          "Voir les services modèles et les modèles qu'ils proposent, jamais leurs clés.",
+          "Voir les services de modèles et les modèles qu'ils proposent, jamais leurs clés.",
       },
     },
   },

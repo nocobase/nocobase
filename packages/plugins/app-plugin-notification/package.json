@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification",
   "displayName": "Notification App Plugin",
   "description": "Provides the application notification runtime, storage, delivery, and logs.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Notifications",
-      "zh-CN": "通知"
+      "zh-CN": "通知",
+      "zh-TW": "通知",
+      "ja-JP": "通知",
+      "ko-KR": "알림",
+      "ru-RU": "Уведомления",
+      "de-DE": "Benachrichtigungen",
+      "es-ES": "Notificaciones",
+      "fr-FR": "Notifications",
+      "pt-BR": "Notificações",
+      "id-ID": "Notifikasi",
+      "vi-VN": "Thông báo"
     },
     "description": {
       "en-US": "Notification types and personal delivery settings",
-      "zh-CN": "通知类型和个人接收设置"
+      "zh-CN": "通知类型和个人接收设置",
+      "zh-TW": "通知類型和個人接收設定",
+      "ja-JP": "通知の種類と個人の受信設定",
+      "ko-KR": "알림 유형과 개인 수신 설정",
+      "ru-RU": "Типы уведомлений и личные настройки получения",
+      "de-DE": "Benachrichtigungstypen und persönliche Zustelleinstellungen",
+      "es-ES": "Tipos de notificación y preferencias personales de entrega",
+      "fr-FR": "Types de notification et réglages de réception personnels",
+      "pt-BR": "Tipos de notificação e preferências pessoais de recebimento",
+      "id-ID": "Jenis notifikasi dan pengaturan penerimaan pribadi",
+      "vi-VN": "Loại thông báo và cài đặt nhận cá nhân"
     },
     "ejectable": {
       "client": {

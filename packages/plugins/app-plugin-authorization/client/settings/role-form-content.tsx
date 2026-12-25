@@ -7,7 +7,7 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import type { useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import {
   type AuthorizationOptionsResponse,
@@ -19,6 +19,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -60,8 +61,11 @@ import { permissionWorkspace } from './permission-workspace.js';
 import { withPermissionFilters } from './permission-filters.js';
 import {
   applyFilter,
+  copyFollowed,
+  CUSTOM_FILTER,
   draftFromGrants,
   grantsFromDraft,
+  PRESERVED_SCOPE,
   sameGrants,
   unconfiguredFilter,
   filterKey,
@@ -87,6 +91,9 @@ export interface RolesOutletContext {
   /** Opens the New role dialog over the list, for the New role address. */
   readonly openCreate?: () => void;
 }
+
+// The filters each draft was left with, so Undo in the editor, which returns an earlier draft, brings them back too.
+const earlierFilters = new WeakMap<PermissionValue, PermissionFilters>();
 
 const NO_TAB_BADGES: Readonly<Record<string, number>> = Object.freeze({});
 
@@ -180,6 +187,7 @@ export function useRoleForm(
   { validate }: RoleFormOptions = {},
 ): RoleFormModel {
   const { key } = useParams();
+  const { i18n } = useTranslation();
   const app = useClientApplication();
   const authz = useAuthorizationClient();
   const toaster = useToaster();
@@ -237,6 +245,8 @@ export function useRoleForm(
   );
   const [draft, setDraft] = useState<PermissionValue>();
   const [filters, setFilters] = useState<PermissionFilters>();
+  // The message offering to undo what new filter conditions did; it no longer applies after the next change.
+  const undoToast = useId();
   const [editingFilter, setEditingFilter] = useState<string>();
   const { session } = useAuthentication();
   const submission = useSubmission({
@@ -295,13 +305,14 @@ export function useRoleForm(
                       defaultValue: value.defaultValue ?? value.key,
                     }),
               t: (key, values) => t(key, values),
+              language: i18n.language,
             },
             settings.workspace,
             'role',
             ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t, ownedSurface],
+    [options.data, app, settings, t, i18n.language, ownedSurface],
   );
   const loaded = useMemo(
     () => (workspace ? draftFromGrants(originalGrants, workspace) : undefined),
@@ -315,6 +326,27 @@ export function useRoleForm(
     () => filters ?? loaded?.filters ?? {},
     [filters, loaded],
   );
+  const closeUndo = (): void => toaster.close(undoToast);
+  const changeDraft: Dispatch<SetStateAction<PermissionValue | undefined>> = (
+    action,
+  ) => {
+    const next = typeof action === 'function' ? action(draft) : action;
+    closeUndo();
+    if (next && workspace) {
+      const nextFilters =
+        earlierFilters.get(next) ??
+        copyFollowed(
+          value.grants,
+          next.grants,
+          currentFilters,
+          workspace,
+          CUSTOM_FILTER,
+        );
+      earlierFilters.set(value, currentFilters);
+      if (nextFilters !== currentFilters) setFilters(nextFilters);
+    }
+    setDraft(next);
+  };
   // What role tabs declaring resource types changed, by tab key: saved with the rest of the draft.
   const [tabDrafts, setTabDrafts] = useState<
     ReadonlyMap<
@@ -405,15 +437,20 @@ export function useRoleForm(
             workspace.menus,
             workspace.objects,
             workspace.settings,
+            loaded?.filters,
+            currentFilters,
+            {
+              [PRESERVED_SCOPE]: t('settings.permissionEditor.savedScope'),
+            },
           )
         : [],
-    [workspace, loaded, value],
+    [workspace, loaded, value, currentFilters, t],
   );
   const notes = useMemo(() => {
     const list: string[] = [];
     for (const label of removedLapsedLabels)
       list.push(t('settings.review.lapsedRemoved', { name: label }));
-    // Record filters are edited inside a scope and are not listed one by one.
+    // A stored difference the review cannot name, such as a parameter of a saved scope.
     if (dirty && !changes.length && !list.length && !tabDrafts.size)
       list.push(t('settings.review.other'));
     return list;
@@ -634,6 +671,7 @@ export function useRoleForm(
     });
     setValidationError(validationError);
     if (validationError) return;
+    closeUndo();
     // Every save is reviewed first; the review's confirmation saves.
     setReviewing(true);
   };
@@ -670,6 +708,13 @@ export function useRoleForm(
     }
   };
 
+  // A scope may follow a View listed in another tab.
+  const allObjects = workspace
+    ? [
+        ...workspace.objects,
+        ...workspace.settings.flatMap((page) => page.objects),
+      ]
+    : [];
   const attachFilters = (items: Parameters<typeof withPermissionFilters>[0]) =>
     workspace
       ? withPermissionFilters(
@@ -682,27 +727,45 @@ export function useRoleForm(
           setEditingFilter,
           (actionId, slotId, filter) => {
             const applied = applyFilter(
-              items,
+              allObjects,
               value,
               currentFilters,
               actionId,
               slotId,
               filter,
+              workspace,
             );
+            closeUndo();
             setFilters(applied.filters);
             setEditingFilter(undefined);
             if (applied.value !== value) setDraft(applied.value);
             for (const notice of applied.notices)
-              toaster.show({ type: 'info', title: labels.notice(notice) });
+              toaster.show({
+                id: undoToast,
+                type: 'info',
+                title: labels.notice(notice),
+                action: {
+                  label: labels.undo,
+                  onClick: () => {
+                    closeUndo();
+                    setFilters(currentFilters);
+                    setDraft(value);
+                  },
+                },
+              });
           },
           readOnly,
           settings.workspace,
+          allObjects,
         )
       : [];
 
-  const discard = reset;
-  const reload = () => {
+  const discard = () => {
+    closeUndo();
     reset();
+  };
+  const reload = () => {
+    discard();
     setReloadConfirm(false);
     request.reload();
   };
@@ -739,7 +802,7 @@ export function useRoleForm(
     },
     objects: workspace ? attachFilters(workspace.objects) : [],
     value,
-    setDraft,
+    setDraft: changeDraft,
     labels,
     highRisk,
     changes,

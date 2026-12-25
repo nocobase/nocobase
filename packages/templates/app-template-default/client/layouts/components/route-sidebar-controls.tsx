@@ -6,6 +6,7 @@ import {
 import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
+  AppClientRouteSidebarAction,
   AppClientRouteSidebarContentLoader,
   AppClientRouteSidebarContentProps,
   AppClientRouteSidebarLink,
@@ -19,6 +20,7 @@ import {
   useMemo,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Link, matchPath, useLocation } from 'react-router';
@@ -45,6 +47,7 @@ import {
   selectedNavigationId,
 } from '../../routing/route-navigation.js';
 import { NavigationItem } from './navigation-menu.js';
+import { SettingsBack } from './settings-back.js';
 
 interface ResolvedLink {
   readonly link: AppClientRouteSidebarLink;
@@ -100,46 +103,187 @@ function LinkIcon({
 const NO_LINKS: readonly AppClientRouteSidebarLink[] = [];
 
 /**
- * The route sidebar's primary action below Back (`sidebar.primaryAction`): a full-width primary button, an icon button
- * with a tooltip in the desktop icon mode, and on a phone a button that closes the sheet as it navigates.
+ * What stays above a route sidebar's menu: the primary action (`sidebar.primaryAction`), and optionally Back on the
+ * same row when `showBack` is true. When the sidebar header already carries Back (`showBack={false}`), renders only
+ * the primary action (full width in expanded mode, centered icon in icon mode) or `null` when there is none.
  */
-export function RouteSidebarPrimaryAction({
+export function RouteSidebarTop({
   sidebarRoute,
+  backLabel,
+  showBack = true,
 }: {
   readonly sidebarRoute: AppClientRegisteredRoute;
+  /** Replaces the translated "Back" (`sidebar.backLabel`). */
+  readonly backLabel?: string | undefined;
+  /** Whether to include the back control on this row; false when the sidebar header already carries back navigation. */
+  readonly showBack?: boolean;
 }): ReactElement | null {
   const action = sidebarRoute.sidebar?.primaryAction;
-  const links = useMemo(() => (action ? [action] : NO_LINKS), [action]);
+  if (!action)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
+  return 'useAction' in action ? (
+    <ActionTop
+      action={action}
+      sidebarRoute={sidebarRoute}
+      backLabel={backLabel}
+      showBack={showBack}
+    />
+  ) : (
+    <LinkTop
+      link={action}
+      sidebarRoute={sidebarRoute}
+      backLabel={backLabel}
+      showBack={showBack}
+    />
+  );
+}
+
+/** The row with a primary action that leads to a page the viewer may open. */
+function LinkTop({
+  link,
+  sidebarRoute,
+  backLabel,
+  showBack,
+}: {
+  readonly link: AppClientRouteSidebarLink;
+  readonly sidebarRoute: AppClientRegisteredRoute;
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
+}): ReactElement | null {
+  const links = useMemo(() => [link], [link]);
   const [resolved] = useAllowedLinks(links);
   const labelOf = useLinkLabel(sidebarRoute);
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  if (!resolved) return null;
-  const label = labelOf(resolved);
-  const Icon =
-    resolveMenuIcon(resolved.link.icon, menuIcons) ??
-    resolved.target.navigation?.icon ??
-    Plus;
+  if (!resolved)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
+  const { target } = resolved;
   const current = Boolean(
-    matchPath({ path: resolved.target.path, end: false }, pathname),
+    matchPath({ path: target.path, end: false }, pathname),
   );
+  return (
+    <TopRow backLabel={backLabel} showBack={showBack}>
+      <PrimaryButton
+        label={labelOf(resolved)}
+        icon={
+          resolveMenuIcon(link.icon, menuIcons) ??
+          target.navigation?.icon ??
+          Plus
+        }
+        render={
+          <Link
+            to={target.path}
+            aria-current={current ? 'page' : undefined}
+            onClick={() => {
+              if (isMobile) setOpenMobile(false);
+            }}
+          />
+        }
+      />
+    </TopRow>
+  );
+}
+
+/** The row with a primary action in place, which its hook may hide or disable. */
+function ActionTop({
+  action,
+  sidebarRoute,
+  backLabel,
+  showBack,
+}: {
+  readonly action: AppClientRouteSidebarAction;
+  readonly sidebarRoute: AppClientRegisteredRoute;
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const { isMobile, setOpenMobile } = useSidebar();
+  // The declared hook stays the same while this is mounted: the layout keys the row by its route.
+  const state = action.useAction();
+  if (!state)
+    return showBack ? <SettingsBack active label={backLabel} /> : null;
+  return (
+    <TopRow backLabel={backLabel} showBack={showBack}>
+      <PrimaryButton
+        label={resolveMenuTitle(
+          action.title,
+          t,
+          i18n.language,
+          sidebarRoute.packageName,
+        )}
+        icon={resolveMenuIcon(action.icon, menuIcons) ?? Plus}
+        disabled={state.disabled}
+        onSelect={() => {
+          if (isMobile) setOpenMobile(false);
+          state.onSelect();
+        }}
+      />
+    </TopRow>
+  );
+}
+
+function TopRow({
+  backLabel,
+  showBack,
+  children,
+}: {
+  readonly backLabel?: string | undefined;
+  readonly showBack: boolean;
+  /** The primary button. */
+  readonly children: ReactNode;
+}): ReactElement {
+  const { isMobile, state } = useSidebar();
+  if (state === 'collapsed' && !isMobile)
+    return showBack ? (
+      <>
+        <SettingsBack active label={backLabel} />
+        {children}
+      </>
+    ) : (
+      <>{children}</>
+    );
+  if (!showBack)
+    return (
+      <div className='min-w-0' data-slot='route-sidebar-top'>
+        {children}
+      </div>
+    );
+  return (
+    <div className='flex items-center gap-1' data-slot='route-sidebar-top'>
+      <SettingsBack active iconOnly label={backLabel} />
+      <div className='min-w-0 flex-1'>{children}</div>
+    </div>
+  );
+}
+
+/** The primary button, an icon with its label in a tooltip while the desktop sidebar is collapsed. */
+function PrimaryButton({
+  label,
+  icon,
+  render,
+  disabled = false,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly icon: AppClientRouteIcon;
+  /** The link it draws; a button without one. */
+  readonly render?: ReactElement;
+  readonly disabled?: boolean;
+  readonly onSelect?: () => void;
+}): ReactElement {
   return (
     <SidebarMenu data-route-sidebar-primary-action=''>
       <SidebarMenuItem>
         <SidebarMenuButton
-          render={
-            <Link
-              to={resolved.target.path}
-              aria-current={current ? 'page' : undefined}
-              onClick={() => {
-                if (isMobile) setOpenMobile(false);
-              }}
-            />
-          }
+          render={render}
+          // Not `disabled`, which the button's tooltip keeps for its own use without disabling the button.
+          aria-disabled={disabled || undefined}
+          onClick={disabled ? undefined : onSelect}
           tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
-          className='justify-center bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-ring active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground group-data-[collapsible=icon]:justify-center'
+          // In the icon mode the padding centers the icon; centering would count the gap before the hidden label.
+          className='justify-center bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground focus-visible:ring-ring active:bg-primary/90 active:text-primary-foreground data-active:bg-primary data-active:text-primary-foreground group-data-[collapsible=icon]:justify-start'
         >
-          <LinkIcon icon={Icon} />
+          <LinkIcon icon={icon} />
           <span>{label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -354,6 +498,7 @@ export function RouteSidebarContent({
             routeId={sidebarRoute.id}
             collapsed={collapsed}
             closeMobile={closeMobile}
+            primaryActionShown
           />
         </Suspense>
       </ErrorBoundary>

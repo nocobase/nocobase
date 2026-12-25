@@ -36,17 +36,18 @@ const esES: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} · {{pageSize}} por página',
   },
   nav: {
-    myAccounts: 'Mis buzones',
+    myAccounts: 'Configuración de correo',
     mail: 'Buzones',
     unread_one: '{{count}} mensaje no leído',
     unread_other: '{{count}} mensajes no leídos',
     unread_many: '{{count}} mensajes no leídos',
     syncLogs: 'Registros de sincronización',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Mis buzones',
+    devAccounts: 'Configuración de correo',
   },
   actions: {
     refresh: 'Actualizar',
+    done: 'Listo',
   },
   workspace: {
     pagination: 'Páginas de conversaciones',
@@ -54,6 +55,10 @@ const esES: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 resultados',
     accountOfMessage: 'Cuenta',
+    receivedInAccount: 'Recibido en',
+    sentFromAccount: 'Enviado desde',
+    toRecipients: 'Para {{recipients}}',
+    noRecipients: 'Sin destinatarios',
     clearSearch: 'Borrar búsqueda',
     filter: 'Filtro',
     loadingConversation: 'Cargando conversación…',
@@ -166,7 +171,7 @@ const esES: LocaleResource<typeof enUS> = {
       forums: 'Foros',
     },
     noAccounts:
-      'Conecta un buzón en Mis buzones para ver los mensajes sincronizados.',
+      'Conecta un buzón en Configuración de correo para ver los mensajes sincronizados.',
     empty: 'Ningún mensaje coincide con esta vista de buzón.',
     emptyFolder: 'No hay mensajes en esta carpeta.',
     selectMessage: 'Seleccione un mensaje para leerlo.',
@@ -317,6 +322,7 @@ const esES: LocaleResource<typeof enUS> = {
     new: 'Nueva plantilla',
     edit: 'Editar plantilla',
     name: 'Nombre de la plantilla',
+    useNow: 'Usar ahora',
     delete: 'Eliminar plantilla',
     deleteTitle: '¿Eliminar plantilla?',
     deleteDescription:
@@ -462,6 +468,14 @@ const esES: LocaleResource<typeof enUS> = {
         'Solicite a un administrador que configure este proveedor de correo primero',
       emailAddress: 'Dirección de correo electrónico',
       username: 'Nombre de usuario (opcional)',
+      passwordHints: {
+        appPassword:
+          'Introduzca una contraseña de aplicación, no la contraseña de su cuenta.',
+        authorizationCode:
+          'Introduzca un código de autorización o una contraseña específica del cliente, no su contraseña de inicio de sesión.',
+        generic:
+          'Si el buzón usa la verificación en dos pasos o el inicio de sesión seguro, introduzca una contraseña de aplicación o un código de autorización.',
+      },
       usernameDescription:
         'Generalmente su dirección de correo electrónico. Déjelo en blanco para utilizar la dirección de correo electrónico que ingresó.',
       password: 'Contraseña',
@@ -627,7 +641,7 @@ const esES: LocaleResource<typeof enUS> = {
     authentication:
       'La autorización de la cuenta de correo no es válida o ha caducado. Vuelve a conectar la cuenta e inténtalo de nuevo.',
     configuration:
-      'La configuración del proveedor de correo está incompleta o no es válida. Pídale al administrador de correo que verifique la configuración de la cuenta.',
+      'La configuración del proveedor de correo está incompleta o no es válida. Pide al administrador de correo que revise la configuración del proveedor.',
     recipient:
       'El proveedor de correo rechazó uno o más destinatarios. Consulta las direcciones y política de destinatarios.',
     content:

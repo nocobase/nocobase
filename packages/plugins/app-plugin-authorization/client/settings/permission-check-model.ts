@@ -4,6 +4,8 @@ import {
   menuLeaves,
   menuWarnings,
   pageAccessGaps,
+  settingsPageMissing,
+  settingsPageNeedsAny,
   viewActionOf,
   type PermissionAction,
   type PermissionGrant,
@@ -423,7 +425,7 @@ export function consistencyIssues(
     ),
   ];
   // Settings pages: a page opens through its own entry; each object it links (`usedOn`, not `linkPage: false`) needs
-  // View there, and an object with operations on needs one of the pages linking it to open.
+  // View there, or one of them on a page of several with `defaultFor`, and an object with operations on needs one of the pages linking it to open.
   const isPage = (object: PermissionObject): boolean =>
     object.actions.some(
       (action) => workspace.bindings.get(action.id)?.resource.type === 'page',
@@ -455,12 +457,15 @@ export function consistencyIssues(
           target: target(action.id),
         });
       };
-      for (const object of linked) {
-        const view = viewActionOf(object);
-        if (view && !value.grants[view.id]) report(object, view);
-      }
-      for (const id of page.defaults ?? []) {
-        if (value.grants[id]) continue;
+      // Where any one of several Views fills the page, an empty one is a single problem, named by its default.
+      const any = settingsPageNeedsAny(page);
+      if (!any)
+        for (const object of linked) {
+          const view = viewActionOf(object);
+          if (view && !value.grants[view.id]) report(object, view);
+        }
+      const missing = settingsPageMissing(page, value.grants);
+      for (const id of any ? missing.slice(0, 1) : missing) {
         const found = findAction(page.objects, id);
         if (found && !isPage(found.object)) report(found.object, found.action);
       }

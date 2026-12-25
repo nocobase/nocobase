@@ -51,12 +51,11 @@ const viVN: TableViewsResource = {
       title: 'Cài đặt bảng',
       description:
         'Chỉ áp dụng cho bạn. Thay đổi có hiệu lực ngay và được lưu tự động.',
-      saving: 'Đang lưu…',
       saved: 'Đã lưu',
       tabs: {
         columns: 'Cột',
         sort: 'Sắp xếp',
-        filters: 'Bộ lọc mặc định',
+        filters: 'Bộ lọc',
         display: 'Hiển thị',
       },
       show: 'Hiện {{name}}',
@@ -94,7 +93,7 @@ const viVN: TableViewsResource = {
       },
       pageSize: 'Số hàng mỗi trang',
       reset: 'Khôi phục mặc định',
-      done: 'Xong',
+      close: 'Đóng',
       cancel: 'Hủy',
       setEveryoneDefault: 'Đặt làm mặc định cho mọi người',
       publishTitle: 'Đặt cài đặt này làm mặc định cho mọi người?',

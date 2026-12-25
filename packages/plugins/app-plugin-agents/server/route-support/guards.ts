@@ -1,8 +1,8 @@
 import {
-  HUMAN_ONLY_SETTINGS,
   MCP_USE_ACTION,
   type SettingsItem,
   type SettingsAction,
+  type Scope,
 } from '../../shared/access.js';
 import { actionAccess } from '@nocobase/authorization/core';
 import type { AdminAuditLogger } from './runner-admin.js';
@@ -26,6 +26,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { callerIdentityOf, runIdentityOf } from '../cli/run-credential.js';
 import { ONLINE_AGENT_CREDENTIAL } from '../cli/online-credential.js';
 import { forbidden, ProtocolError } from '../kernel/errors.js';
+import { agentsApiError } from '../kernel/http.js';
 import type { AdminEnv } from './admin.js';
 
 type Container = AppPluginApplication['container'];
@@ -55,6 +56,13 @@ export function agentsGuards(container: Container): {
     const credentialIdentity = callerIdentityOf(auth);
     const run = runIdentity?.run?.run;
     let held: Promise<ReadonlySet<string>> | undefined;
+    /** Whether the agent of an issued credential was given the action; a person or an API key has no such limit. */
+    const credentialHolds = async (key: string): Promise<boolean> => {
+      if (!auth.credential) return true;
+      if (!credentialIdentity) return false;
+      held ??= container.resolve(agentsToken).gate.allowed(credentialIdentity);
+      return (await held).has(key);
+    };
     let audience: Promise<ChatAudience> | undefined;
     context.set('caller', {
       userId: auth.user.id,
@@ -72,16 +80,7 @@ export function agentsGuards(container: Container): {
           }
         : null,
       can: async (item, action) => {
-        if (HUMAN_ONLY_SETTINGS[item]?.[action] && authz.identity.keyScope)
-          return false;
-        if (auth.credential) {
-          if (!credentialIdentity || HUMAN_ONLY_SETTINGS[item]?.[action])
-            return false;
-          held ??= container
-            .resolve(agentsToken)
-            .gate.allowed(credentialIdentity);
-          if (!(await held).has(item + '/' + action)) return false;
-        }
+        if (!(await credentialHolds(item + '/' + action))) return false;
         return authz.can(actionAccess(item, action));
       },
       // Read once per request, and only when an agent limits who may chat with it: a holder of an unrestricted set
@@ -110,6 +109,7 @@ export function agentsGuards(container: Container): {
             ? 'all'
             : 'none';
         if (key === 'agents.cli/use') {
+          if (!(await credentialHolds(key))) return 'none';
           if (await authz.can(actionAccess('agents.cli', 'use'))) return 'all';
           if (container.has(agentsAccessToken))
             return container
@@ -117,17 +117,26 @@ export function agentsGuards(container: Container): {
               .scopeOf(authz.identity, key);
           return 'none';
         }
+        // The person's level bounds an agent, and so does the level the agent was given itself.
+        const givenAll = await credentialHolds('agents.workspace/edit.all');
+        if (
+          !givenAll &&
+          !(await credentialHolds('agents.workspace/edit.related'))
+        )
+          return 'none';
+        const related: Scope = { users: [auth.user.id] };
+        let scope: Scope = 'none';
         if (container.has(agentsAccessToken))
-          return container
+          scope = await container
             .resolve(agentsAccessToken)
             .scopeOf(authz.identity, key);
-        if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
-          return 'all';
-        return (await authz.can(
-          actionAccess('agents.workspace', 'edit.related'),
-        ))
-          ? { users: [auth.user.id] }
-          : 'none';
+        else if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
+          scope = 'all';
+        else if (
+          await authz.can(actionAccess('agents.workspace', 'edit.related'))
+        )
+          scope = related;
+        return scope === 'all' && !givenAll ? related : scope;
       },
     });
     await next();
@@ -140,7 +149,7 @@ export function agentsGuards(container: Container): {
     );
   // A person; scoped API keys and service-account keys are refused (`SCOPED_KEY_FORBIDDEN`).
   const person = guard(false);
-  // A person, or a scoped key: only where every operation is a settings check the key's scope narrows.
+  // A person, or a scoped key: only where every operation is a permission check the key's scope narrows.
   const personOrScopedKey = guard(true);
   // A person, or a run by its token (`caller.run`); other scoped keys are refused, as by `person`.
   const personOrRun: MiddlewareHandler<AdminEnv> = every(
@@ -213,14 +222,11 @@ export function agentsGuards(container: Container): {
     item: SettingsItem,
     action: SettingsAction,
   ): MiddlewareHandler<AdminEnv> =>
-    every(
-      HUMAN_ONLY_SETTINGS[item]?.[action] ? person : personOrScopedKey,
-      async (context: Context<AdminEnv>, next) => {
-        if (!(await context.get('caller').can(item, action)))
-          throw forbidden('This needs ' + item + ' ' + action + ' permission.');
-        await next();
-      },
-    );
+    every(personOrScopedKey, async (context: Context<AdminEnv>, next) => {
+      if (!(await context.get('caller').can(item, action)))
+        throw forbidden('This needs ' + item + ' ' + action + ' permission.');
+      await next();
+    });
   return {
     person,
     personal,
@@ -270,46 +276,45 @@ export async function canUseAppCli(
   return (await caller.scope('agents.cli/use')) !== 'none';
 }
 
-/**
- * Signed-in person with `agents.cli/use`, refusing any API key or issued credential.
- */
+/** A person, or a key or an agent that was given `agents.cli/use`. */
 export function requireCliUse(
   container: Container,
 ): MiddlewareHandler<AdminEnv> {
-  const { person } = agentsGuards(container);
-  return every(person, async (context: Context<AdminEnv>, next) => {
-    const who = context.get('caller');
-    if (
-      who.keyScope ||
-      (context as unknown as Context<AuthEnv>).get('auth')?.credential
-    )
-      throw forbidden('Sign in to download the application CLI.');
-    if (!(await canUseAppCli(who)))
+  const { personOrScopedKey } = agentsGuards(container);
+  return every(personOrScopedKey, async (context: Context<AdminEnv>, next) => {
+    if (!(await canUseAppCli(context.get('caller'))))
       throw forbidden('This needs agents.cli use permission.');
     await next();
   });
 }
 
 /**
- * Session fallback for artifact distribution routes (`manifest`, `resolve`, `file`): allows signed-in humans with
- * `agents.cli/use` or `agents.runners/manage` while rejecting unprivileged sessions and scoped API keys.
+ * Fallback for artifact distribution routes (`manifest`, `resolve`, `file`) when no download credential came along: a
+ * person or an API key with `agents.cli/use` or `agents.runners/manage`. When external CLI access is disabled, callers
+ * relying solely on `agents.cli/use` are refused while runtime managers (`agents.runners/manage`) keep access.
  */
 export function requireDistributionSession(
   container: Container,
+  options?: { readonly isCliEnabled?: () => boolean },
 ): MiddlewareHandler<AdminEnv> {
-  const { person } = agentsGuards(container);
-  return every(person, async (context: Context<AdminEnv>, next) => {
+  const { personOrScopedKey } = agentsGuards(container);
+  return every(personOrScopedKey, async (context: Context<AdminEnv>, next) => {
     const who = context.get('caller');
-    if (
-      who.keyScope ||
-      (context as unknown as Context<AuthEnv>).get('auth')?.credential
-    )
-      throw forbidden('Sign in to download distribution artifacts.');
-    if (
-      !(await canUseAppCli(who)) &&
-      !(await who.can('agents.runners', 'manage'))
-    )
+    const managesRunners = await who.can('agents.runners', 'manage');
+    if (managesRunners) {
+      await next();
+      return;
+    }
+    if (!(await canUseAppCli(who)))
       throw forbidden('This needs agents.cli use permission.');
+    if (options?.isCliEnabled && !options.isCliEnabled()) {
+      throw agentsApiError({
+        status: 'PERMISSION_DENIED',
+        reason: 'CLI_DISABLED',
+        message:
+          'CLI access is disabled. Ask an administrator to enable it in System settings > AI > CLI.',
+      });
+    }
     await next();
   });
 }

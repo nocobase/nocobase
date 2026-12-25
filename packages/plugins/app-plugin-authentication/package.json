@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authentication",
   "displayName": "Authentication App Plugin",
   "description": "Authentication plugin for NocoBase applications.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "sideEffects": false,
   "prettier": "@nocobase/dev-config/prettier",
@@ -13,11 +13,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Authentication",
-      "zh-CN": "身份认证"
+      "zh-CN": "身份认证",
+      "zh-TW": "身分驗證",
+      "ja-JP": "認証",
+      "ko-KR": "인증",
+      "ru-RU": "Аутентификация",
+      "de-DE": "Authentifizierung",
+      "es-ES": "Autenticación",
+      "fr-FR": "Authentification",
+      "pt-BR": "Autenticação",
+      "id-ID": "Autentikasi",
+      "vi-VN": "Xác thực"
     },
     "description": {
       "en-US": "Sign-in methods, sessions and account security",
-      "zh-CN": "登录方式、会话和账号安全"
+      "zh-CN": "登录方式、会话和账号安全",
+      "zh-TW": "登入方式、工作階段和帳號安全",
+      "ja-JP": "サインイン方法、セッション、アカウントのセキュリティ",
+      "ko-KR": "로그인 방식, 세션, 계정 보안",
+      "ru-RU": "Способы входа, сеансы и безопасность учётных записей",
+      "de-DE": "Anmeldemethoden, Sitzungen und Kontosicherheit",
+      "es-ES": "Métodos de inicio de sesión, sesiones y seguridad de la cuenta",
+      "fr-FR": "Méthodes de connexion, sessions et sécurité du compte",
+      "pt-BR": "Métodos de login, sessões e segurança da conta",
+      "id-ID": "Metode masuk, sesi, dan keamanan akun",
+      "vi-VN": "Phương thức đăng nhập, phiên và bảo mật tài khoản"
     },
     "ejectable": {
       "client": {
@@ -31,7 +51,13 @@
         "authenticationGetCapabilities": "server/routes/authentication/capabilities.ts",
         "authenticationGetSettings": "server/routes/authentication/settings.ts",
         "authenticationUpdateSettings": "server/routes/authentication/update-settings.ts",
-        "authenticationListProviders": "server/routes/authentication/providers.ts"
+        "authenticationListProviders": "server/routes/authentication/providers.ts",
+        "authenticationListAuthenticators": "server/routes/authentication/list-authenticators.ts",
+        "authenticationCreateAuthenticator": "server/routes/authentication/create-authenticator.ts",
+        "authenticationUpdateAuthenticator": "server/routes/authentication/update-authenticator.ts",
+        "authenticationDeleteAuthenticator": "server/routes/authentication/delete-authenticator.ts",
+        "authenticationTestAuthenticator": "server/routes/authentication/test-authenticator.ts",
+        "authenticationListSignIn": "server/routes/authentication/list-sign-in.ts"
       }
     }
   },

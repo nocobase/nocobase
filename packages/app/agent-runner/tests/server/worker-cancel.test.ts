@@ -54,13 +54,19 @@ for (const tool of ['claude', 'codex'] as const) {
         runId: 'cancel-fixture',
         ending: { kind: 'cancel' },
         timings: { killGraceMs: 100, reportTimeoutMs: 1000 },
-        deps: { log: vi.fn() },
+        deps: {
+          log: vi.fn(),
+          paths: { workspacesDir: 'fixture-workspaces' },
+          stopWriters: async () => {
+            if (late) throw new Error('writer busy');
+          },
+        },
+        prepared: { workspace: { workDir: 'fixture-workspace' } },
         usage: [],
         delivered: new Set(),
         redactor,
         output,
         client,
-        saveLocal: vi.fn(async () => ''),
         updateRecord: vi.fn(async () => undefined),
         spool: {
           push: (event: Record<string, unknown>) => saved.push(event),
@@ -127,6 +133,11 @@ for (const tool of ['claude', 'codex'] as const) {
       );
       expect(persisted.at(-1)).toMatchObject({
         type: 'status',
+        content: late
+          ? expect.stringContaining(
+              'Directory retained: fixture-workspace: Process stop failed: Error: writer busy',
+            )
+          : 'Cancelled.',
         meta: { status: 'cancelled' },
       });
     });

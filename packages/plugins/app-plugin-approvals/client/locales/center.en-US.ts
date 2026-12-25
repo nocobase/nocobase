@@ -1,6 +1,7 @@
 import display from '../../shared/locales/document-display.en-US.js';
 /** The todo center's wording: lists, the start form, a document's page and the operation dialog (ui.md 3–4). */
 const messages = {
+  unavailableNode: 'Step paused because the {{type}} plugin was unavailable.',
   copy: {
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
@@ -23,13 +24,15 @@ const messages = {
     approval: 'Approval',
     allApprovals: 'All approvals',
     searchApprovals: 'Filter approvals',
+    selectedApproval: 'Selected approval',
+    clear: 'Clear filters',
   },
   emptyHint: {
     pending: 'Approvals appear here when they reach you.',
     done: 'Approvals you approved, rejected, returned or completed appear here.',
     mine: 'Approvals you submit and your drafts appear here.',
     cc: 'Approvals copied to you appear here.',
-    filtered: 'Try another approval or clear the search.',
+    filtered: 'Try another approval or search, or clear the filters.',
   },
   statusTabs: {
     unread: 'Unread',
@@ -39,6 +42,8 @@ const messages = {
     draft: 'Drafts',
   },
   list: {
+    toSubmit: 'To submit',
+    toRevise: 'To revise',
     view: 'View',
     unread: 'Unread',
     loadMore: 'Load more',
@@ -69,6 +74,8 @@ const messages = {
       'Check the current approval. The original values could not be verified.',
     uncertain:
       'This request may have succeeded. Check its status or retry with the original values.',
+    uncertainReloaded:
+      'This request may have succeeded before the page was reloaded. What you entered is not stored on this device, so the form starts empty: check its status first, or enter the same values again to retry.',
     check: 'Check status',
     retrySubmit: 'Retry original submission',
     retrySave: 'Retry original save',
@@ -91,6 +98,11 @@ const messages = {
     submitted: 'Submitted',
     draftSaved: 'Draft saved',
     draftDeleted: 'Draft deleted',
+    discard: 'Discard',
+    discardTitle: 'Discard this request?',
+    discardConfirm:
+      'The request and what you entered will be deleted. This cannot be undone.',
+    discarded: 'Request discarded',
     required: 'This field is required',
     invalid: 'This value is not valid',
     noFields: 'There is nothing to fill in here.',
@@ -104,16 +116,16 @@ const messages = {
     leave: 'Leave',
   },
   path: {
-    deferred: 'Determined when this step starts',
+    deferred: 'Determined when this step is reached',
     title: 'Approval flow',
     titleCount_one: 'Approval flow ({{count}} step)',
     titleCount_other: 'Approval flow ({{count}} steps)',
-    failed: 'The expected path could not be computed',
-    empty: 'Fill in the form to see who will handle it',
-    stale: 'The path could not be updated; it shows the last result',
-    toAdmin: 'Nobody found; goes to an administrator',
-    autoApprove: 'Skipped: nobody to handle it',
-    later: 'Decided when the approval gets there',
+    failed: 'Unable to calculate the expected approval flow.',
+    empty: 'Fill in the form to preview the assignees.',
+    stale: 'Unable to update the flow; showing the previous result.',
+    toAdmin: 'No assignee found; assigned to an administrator',
+    autoApprove: 'Skipped (no assignee found)',
+    later: 'Determined when this step is reached',
     total_one: '{{count}} step, {{skipped}} skipped',
     total_other: '{{count}} steps, {{skipped}} skipped',
   },
@@ -133,22 +145,22 @@ const messages = {
   },
   taskStatus: {
     waiting: 'waiting',
-    pending: 'to handle',
+    pending: 'pending',
     unassigned: 'needs an assignee',
     approved: 'approved',
     rejected: 'rejected',
-    returned: 'returned it',
+    returned: 'returned',
     done: 'completed',
     transferred: 'transferred',
     cancelled: 'no longer needed',
-    unread: 'not read yet',
+    unread: 'unread',
     read: 'read',
   },
   event: {
-    transferTo: 'transferred it to {{name}}',
+    transferTo: 'transferred to {{name}}',
     transferFromTo: 'transferred {{from}}’s task to {{to}}',
-    moreSeats_one: 'You have {{count}} more task on this approval.',
-    moreSeats_other: 'You have {{count}} more tasks on this approval.',
+    moreSeats_one: 'You have {{count}} more pending task on this approval.',
+    moreSeats_other: 'You have {{count}} more pending tasks on this approval.',
 
     save: 'saved',
     submit: 'submitted',
@@ -156,7 +168,7 @@ const messages = {
     approve: 'approved',
     reject: 'rejected',
     done: 'completed',
-    return: 'returned it',
+    return: 'returned',
     transfer: 'transferred',
     comment: 'commented',
     withdraw: 'withdrew',
@@ -165,8 +177,9 @@ const messages = {
     cc: 'copied',
     read: 'marked as read',
     unread: 'marked as unread',
-    branch: 'took a branch',
+    branch: 'entered a branch',
     emptyBranch: 'skipped an empty branch',
+    resolve: 'handlers found',
   },
   steps: {
     label: 'Progress',
@@ -180,15 +193,20 @@ const messages = {
     computed: 'Calculated automatically',
     inProgress: 'In progress',
     waitingFor: 'Waiting for {{people}}',
-    unassigned: 'Nobody found; waiting for an administrator to pick someone',
+    unassigned: 'No assignee found; awaiting administrator assignment',
     system: 'System',
+    /** Between the parts of one line: a person and what they did, a time, a step. */
+    separator: ', ',
+    /** `status` is one of `taskStatus`. */
+    personStatus: '{{name}} {{status}}',
     notStarted: 'The approval has not started yet.',
     earlierRun: 'Submission {{seq}}, returned',
+    earlierRunWithdrawn: 'Submission {{seq}}, withdrawn',
     end: 'End',
     ccTo: 'copied to {{people}}',
     applicant: 'Applicant',
     editing: 'Changing',
-    editingHint: 'Waiting for the applicant to change and resubmit it',
+    editingHint: 'Waiting for the applicant to revise and resubmit',
   },
   wait: {
     label: 'waiting {{duration}}',
@@ -222,6 +240,7 @@ const messages = {
       'You handle “{{node}}”. The editable fields are what this step fills in or changes.',
     resubmit: 'Change and resubmit',
     returnedBy: '{{name}} returned it: {{comment}}',
+    withdrawnBy: '{{name}} withdrew it',
     content: 'Content',
     myTask: 'My task',
     flow: 'Flow',
@@ -229,8 +248,10 @@ const messages = {
     handleHintFields:
       'You handle this step. Fill in or change what it asks for below.',
     resubmitHint: 'Make the changes the return asked for, then resubmit.',
-    opinionLabel: 'Comment on this step',
-    opinionPlaceholder: 'Optional; required to reject or return',
+    resubmitHintWithdrawn:
+      'Change what you need below, then resubmit. The approval starts again from the first step.',
+    opinionLabel: 'Approval comment',
+    opinionPlaceholder: 'Optional; required when rejecting or returning',
     nextStep: 'Approving moves it to “{{node}}”',
     moreHint: {},
     moreActions: 'More actions',
@@ -255,8 +276,7 @@ const messages = {
     number: 'Number',
     approval: 'Approval',
     version: 'Version',
-    versionValue:
-      'V{{no}} (the version it was submitted under, used until it ends)',
+    versionValue: 'V{{no}} (version at submission, applies until completion)',
     current: 'Current step',
     record: 'Business record',
     submitted: 'Submitted',
@@ -293,13 +313,13 @@ const messages = {
     withdraw: {
       title: 'Withdraw',
       description:
-        'Withdrawing ends the approval. Start it again if you need to.',
+        'Approvers will no longer see it. You can then change it and resubmit, or cancel it.',
       hint: '',
     },
     cancel: {
       title: 'Cancel request',
       description:
-        'Cancelling ends the approval. Start it again if you need to.',
+        'Canceling ends the request for good. It cannot be restored, changed or resubmitted.',
       hint: '',
     },
     comment: {
@@ -308,6 +328,10 @@ const messages = {
       hint: 'A comment does not change the flow. Everyone who can see this approval can read it.',
     },
     terminate: {
+      skip: 'Skip hooks and terminate',
+      warning:
+        'If you skip hooks, their business logic will not run. Pending tasks will still close and the applicant will be notified.',
+      skipped: 'terminated (hooks skipped)',
       title: 'Terminate',
       description: '',
       hint: 'The approval ends now. The applicant is notified and can read the reason.',
@@ -331,7 +355,7 @@ const messages = {
       'Another active person is also named {{name}}. Make sure you chose the right person before you continue.',
     namesakeTag: 'Shares a name',
     typeToSearch: 'Type a name to search',
-    selectAll: 'Bring in all records',
+    selectAll: 'Add all records',
     scopeChanged:
       'The selection range changed. Review the records from the previous range before submitting.',
     removeEarlierSelection: 'Remove previous selections',
@@ -353,62 +377,72 @@ const messages = {
     userId: 'User ID {{id}}',
     failed: 'People could not be loaded',
     disabled: 'Disabled',
-    none: 'Nobody matches',
+    none: 'No matching users',
   },
   people: {
     separator: ', ',
     more: '{{names}} and {{count}} more',
   },
   errors: {
-    HOOK_FAILED: 'The approval hook failed. Try the operation again.',
+    HOOK_FAILED: "The approval's business logic failed. Please try again.",
     externalReadTimeout:
-      'The external database did not respond in time. Try again.',
+      'The external database did not respond in time. Please try again.',
 
-    network: 'Network error, please try again',
-    generic: 'Something went wrong',
-    genericWithId: 'Something went wrong (request {{requestId}})',
-    fieldsInvalid: 'Correct the highlighted fields and try again.',
-    reloaded: 'Someone has just changed it; the latest version is loaded',
-    DRAFT_CHANGED: 'This version was just changed. Refresh and save again.',
+    network: 'Network error. Please try again.',
+    generic: 'Something went wrong.',
+    genericWithId: 'Something went wrong (request {{requestId}}).',
+    fieldsInvalid: 'Please correct the highlighted fields and try again.',
+    reloaded:
+      'This approval was updated by another user. The latest version has been loaded.',
+    DRAFT_CHANGED: 'This version was recently updated. Refresh and save again.',
     VERSION_NOT_FOUND: 'This version has been deleted.',
     VERSION_ACTIVE:
-      'The Agent cannot edit the active version. Choose whether to copy it, switch versions or disable the approval.',
-    VERSION_FROZEN: 'This version is frozen. Copy it to continue editing.',
-    DEFINITION_INVALID: 'Validation failed. Review the version’s diagnostics.',
+      'The Agent cannot edit the active version. Copy it, switch versions, or disable the approval.',
+    VERSION_FROZEN:
+      'This version has been used for submissions and cannot be changed. Change the approval in the application repository and deliver it again.',
+    rebuildApproval:
+      'Restore this approval flow to the repository and rebuild the application before using this version.',
+    DEFINITION_INVALID: 'Validation failed. Review the version diagnostics.',
     formChanged:
-      'The approval definition changed. Refresh to keep compatible editable fields.',
+      'The approval form has been updated. After refreshing, entries in fields that are still editable and unchanged in type are kept.',
     refreshForm: 'Refresh form',
-    HAS_DOCUMENTS: 'This version is referenced by an approval or run.',
+    HAS_DOCUMENTS:
+      'This version cannot be deleted because it is referenced by existing approvals.',
     DRAFT_HAS_CONFLICTS:
-      'Review and acknowledge the migrated conflicts in the version diagnostics.',
-    DOCUMENT_CHANGED: 'The approval has changed. Refresh before you continue.',
-    DOCUMENT_NOT_FOUND: 'The approval does not exist or has been deleted',
-    TASK_NOT_FOUND: 'The task does not exist',
-    TASK_NOT_PENDING: 'This task has already been handled',
-    NOT_PARTICIPANT: 'You do not take part in this approval',
-    NOT_INITIATOR: 'Only the applicant can do this',
-    NOT_ASSIGNEE: 'This task is not yours',
-    PERMISSION_DENIED: 'You do not have permission to do this',
-    ENV_MISSING: 'People are still missing: choose them before enabling',
+      'Review and acknowledge the migration conflicts in the version diagnostics.',
+    DOCUMENT_CHANGED:
+      'The approval has been updated. Refresh before continuing.',
+    DOCUMENT_NOT_FOUND: 'The approval does not exist or has been deleted.',
+    TASK_NOT_FOUND: 'The task does not exist.',
+    TASK_NOT_PENDING: 'This task has already been handled.',
+    NOT_PARTICIPANT: 'You are not a participant in this approval.',
+    NOT_INITIATOR: 'Only the applicant can perform this action.',
+    NOT_ASSIGNEE: 'This task is not assigned to you.',
+    PERMISSION_DENIED: 'You do not have permission to perform this action.',
+    ENV_MISSING:
+      'Required assignees are missing. Assign them before using this version.',
     CODE_NOT_ALLOWED:
-      'Changing interface code needs the “Manage approval flows” permission',
-    VERSION_NOT_PENDING: 'This version was already handled: refresh to see it',
-    APPROVAL_DISABLED: 'This approval is turned off',
-    APPROVAL_FLOW_NOT_FOUND: 'The approval does not exist',
+      'Editing interface code requires the “Manage approval flows” permission.',
+    VERSION_NOT_PENDING:
+      'This version has already been processed. Refresh to view the latest status.',
+    APPROVAL_DISABLED: 'This approval flow is disabled.',
+    APPROVAL_FLOW_NOT_FOUND: 'The approval flow does not exist.',
     INVALID_DOCUMENT_STATE:
-      'This cannot be done to the approval in its current state',
-    ACTION_NOT_ALLOWED: 'This step does not allow it',
-    WITHDRAW_NOT_ALLOWED: 'It cannot be withdrawn any more',
-    COMMENT_REQUIRED: 'A comment is required',
-    FIELD_NOT_WRITABLE: 'A field you changed cannot be written at this step',
-    FIELD_REQUIRED: 'Some required fields are empty',
-    INVALID_RETURN_TARGET: 'It cannot be returned there',
-    INVALID_ASSIGNEE: 'That person cannot be chosen',
-    ASSIGNEE_LIMIT: 'A step can have up to 500 people',
-    ASSIGNEE_UNAVAILABLE: 'That person is not available',
+      'This action is not allowed in the approval’s current state.',
+    ACTION_NOT_ALLOWED: 'This action is not allowed at this step.',
+    WITHDRAW_NOT_ALLOWED: 'This approval can no longer be withdrawn.',
+    COMMENT_REQUIRED: 'A comment is required.',
+    FIELD_NOT_WRITABLE: 'A modified field is not editable at this step.',
+    FIELD_REQUIRED: 'Please fill in all required fields.',
+    INVALID_RETURN_TARGET: 'Cannot return to the selected step.',
+    INVALID_ASSIGNEE: 'The selected user cannot be assigned.',
+    ASSIGNEE_LIMIT: 'A step can have up to 500 assignees.',
+    ASSIGNEE_UNAVAILABLE: 'The selected user is currently unavailable.',
     NO_ASSIGNEE:
-      'No one can handle the “{{stepName}}” step, so this was not submitted. Ask an administrator to add people to this step (for example role members), then try again.',
-    AGENT_NOT_ALLOWED: 'An agent cannot do this',
+      'No assignee is available for the “{{stepName}}” step. The approval flow is misconfigured and cannot continue, so this action was not completed. Please contact an administrator.',
+    AGENT_NOT_ALLOWED: 'The Agent cannot perform this action.',
+    UPLOAD_BUSY:
+      'Another of your files is still uploading. Try again when it finishes.',
   },
 };
 

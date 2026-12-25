@@ -3,7 +3,7 @@
  * of its queues, how long run history is kept (saved to the application's configuration with
  * `PATCH /api/scheduler/config` where the deployment allows it), and the safe defaults the page follows.
  */
-import { useToaster } from '@nocobase/app-client';
+import { errorToastOptions, useToaster } from '@nocobase/app-client';
 import { useState, type ReactElement } from 'react';
 
 import { StatusBadge } from '../../components/status-badge.js';
@@ -16,6 +16,7 @@ import {
   type SchedulerSettingView,
   type SchedulerSettingsView,
 } from '../../lib/api.js';
+import { errorText } from '../../lib/error-text.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
 import { SETTING_LIMITS } from '../../../shared/types.js';
 import { Card, Code, Facts, Rich } from './parts.js';
@@ -282,18 +283,14 @@ function RetentionCard({
       });
       onSaved();
     } catch (error) {
-      const reason = errorReason(error);
+      const description = errorText(t, error);
       void toaster.show({
         type: 'error',
+        ...errorToastOptions(error),
         title: t('config.retention.saveFailed'),
-        description:
-          reason === 'CONFIG_REVISION_CONFLICT'
-            ? t('config.retention.conflict')
-            : error instanceof Error
-              ? error.message
-              : String(error),
+        ...(description ? { description } : {}),
       });
-      if (reason === 'CONFIG_REVISION_CONFLICT') onSaved();
+      if (errorReason(error) === 'CONFIG_REVISION_CONFLICT') onSaved();
     } finally {
       setBusy(false);
     }

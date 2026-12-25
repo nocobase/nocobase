@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-foundation",
   "displayName": "Plugins",
   "description": "Lists the plugins an application uses, their versions and states, with the commands that enable, update or disable each one.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.4",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Plugins",
-      "zh-CN": "插件"
+      "zh-CN": "插件",
+      "zh-TW": "外掛",
+      "ja-JP": "プラグイン",
+      "ko-KR": "플러그인",
+      "ru-RU": "Плагины",
+      "de-DE": "Plugins",
+      "es-ES": "Plugins",
+      "fr-FR": "Plugins",
+      "pt-BR": "Plugins",
+      "id-ID": "Plugin",
+      "vi-VN": "Plugin"
     },
     "description": {
       "en-US": "Which plugins the application uses",
-      "zh-CN": "这个应用用了哪些插件"
+      "zh-CN": "这个应用用了哪些插件",
+      "zh-TW": "應用程式使用了哪些外掛",
+      "ja-JP": "アプリケーションが使用しているプラグイン",
+      "ko-KR": "애플리케이션이 사용하는 플러그인",
+      "ru-RU": "Плагины, которые использует приложение",
+      "de-DE": "Welche Plugins die Anwendung verwendet",
+      "es-ES": "Los plugins que usa la aplicación",
+      "fr-FR": "Les plugins utilisés par l’application",
+      "pt-BR": "Os plugins que o aplicativo usa",
+      "id-ID": "Plugin yang digunakan aplikasi",
+      "vi-VN": "Các plugin mà ứng dụng sử dụng"
     },
     "ejectable": {
       "client": {

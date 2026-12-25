@@ -31,7 +31,7 @@ const mcpEnUS = {
     },
     metaTools: 'Built-in meta-tools:',
     excludedNote:
-      'Actions only a person may take, or that the command line may not call, are never offered over MCP.',
+      'Actions the command line may not call are never offered over MCP, and a high-risk one works only with a key it was selected for.',
     modules: {
       title: 'Module access',
       description:
@@ -40,6 +40,7 @@ const mcpEnUS = {
       readOnlyBanner:
         'Read-only operations only is on: each module’s action count below leaves out write actions.',
       search: 'Search modules by name or id…',
+      clearSearch: 'Clear search',
       business: 'Business modules',
       system: 'System & administration modules',
       groupOpen: '{{open}} / {{total}} open',

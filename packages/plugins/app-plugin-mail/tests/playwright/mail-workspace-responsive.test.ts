@@ -168,7 +168,7 @@ const select = async (page: Page, index: number): Promise<void> => {
 };
 
 async function open(page: Page, query = ''): Promise<void> {
-  await page.goto(`mail${query}`);
+  await page.goto(`mailboxes${query}`);
   await expect(
     pane(page, 'list').getByRole('button', {
       name: /Fixture message 0(?:\D|$)/,
@@ -756,8 +756,8 @@ test('wide three-column layout retains built-in compose, sync, links and applica
     0,
   );
   await expect(
-    page.getByRole('link', { name: 'My mailboxes', exact: true }),
-  ).toHaveAttribute('href', '/main/mail/accounts');
+    page.getByRole('link', { name: 'Mail settings', exact: true }),
+  ).toHaveAttribute('href', '/main/mailboxes/accounts');
   await page
     .getByRole('button', { name: 'Application action', exact: true })
     .click();
@@ -806,7 +806,7 @@ test('fixture APIs require explicit synthetic permission, not route metadata', a
   mailApi,
 }) => {
   await page.context().clearCookies();
-  await page.goto('mail');
+  await page.goto('mailboxes');
   const denied = page.waitForResponse(
     (response) =>
       response.url().includes('/api/mail/accounts') &&

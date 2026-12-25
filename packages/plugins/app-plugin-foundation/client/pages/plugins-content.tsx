@@ -14,7 +14,12 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { FOUNDATION_PACKAGE } from '../../shared/access.js';
 import type { FoundationPackageManager } from '../../shared/plugins.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
 import { StatusBadge } from '../components/status-badge.js';
+import { useIsPhone } from '../components/use-is-phone.js';
 import { Button } from '../components/ui/button.js';
 import {
   Dialog,
@@ -25,6 +30,13 @@ import {
   DialogTitle,
 } from '../components/ui/dialog.js';
 import { Input } from '../components/ui/input.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import {
   dependentsOf,
@@ -55,14 +67,19 @@ const GRID =
 const WARNING_NOTE = 'bg-(--status-warning-background) text-(--status-warning)';
 
 /**
- * The catalog search, then its counted filters as segments, side by side from the left and wrapping on a narrow
- * screen, and a Reset button while the search or a filter other than All narrows the list.
+ * The catalog search, then its counted filters as segments and, when there are sources to choose from, a source
+ * select, side by side from the left and wrapping on a narrow screen, and a Reset button while any of them narrows the
+ * list. A phone keeps the search and puts the rest in a sheet.
  */
 export function PluginFilters({
   t,
   filter,
   filters,
   counts,
+  source = 'all',
+  sources = [],
+  sourceCounts,
+  setSource,
   search,
   setFilter,
   setSearch,
@@ -72,9 +89,80 @@ export function PluginFilters({
   PluginCatalogState,
   'filter' | 'filters' | 'counts' | 'search' | 'setFilter' | 'setSearch'
 > &
-  Partial<Pick<PluginCatalogState, 'filtered' | 'clearFilters'>> & {
+  Partial<
+    Pick<
+      PluginCatalogState,
+      | 'filtered'
+      | 'clearFilters'
+      | 'source'
+      | 'sources'
+      | 'sourceCounts'
+      | 'setSource'
+    >
+  > & {
     t: Translate;
   }): ReactElement {
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    const states = (
+      <FilterButtons
+        label={t('filters.label')}
+        value={filter}
+        options={filters.map((key) => ({
+          value: key,
+          label: t(`filters.${key}`),
+          count: counts[key],
+        }))}
+        onChange={setFilter}
+      />
+    );
+    return (
+      <div className='flex items-center gap-2'>
+        <div className='relative min-w-0 flex-1'>
+          <Search
+            aria-hidden='true'
+            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('page.search')}
+            aria-label={t('page.search')}
+            className='pl-8'
+          />
+        </div>
+        <MobileFilterSheet
+          title={t('filters.label')}
+          count={(filter !== 'all' ? 1 : 0) + (source !== 'all' ? 1 : 0)}
+          clearLabel={t('filters.reset')}
+          onClear={clearFilters ?? (() => setFilter('all'))}
+        >
+          {sources.length > 0 ? (
+            <>
+              <MobileFilterField label={t('columns.status')}>
+                {states}
+              </MobileFilterField>
+              <MobileFilterField label={t('source.label')}>
+                <FilterButtons
+                  label={t('source.label')}
+                  value={source}
+                  options={sources.map((key) => ({
+                    value: key,
+                    label: t(`source.${key}`),
+                    count: sourceCounts?.[key],
+                  }))}
+                  onChange={setSource}
+                />
+              </MobileFilterField>
+            </>
+          ) : (
+            states
+          )}
+        </MobileFilterSheet>
+      </div>
+    );
+  }
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <div className='relative w-full sm:w-72'>
@@ -109,6 +197,32 @@ export function PluginFilters({
           </TabsList>
         </div>
       </Tabs>
+      {sources.length > 0 ? (
+        <Select
+          items={sources.map((key) => ({
+            value: key,
+            label: t(`source.${key}`),
+          }))}
+          value={source}
+          onValueChange={(next) => {
+            if (next) setSource?.(next);
+          }}
+        >
+          <SelectTrigger aria-label={t('source.label')} className='font-normal'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sources.map((key) => (
+              <SelectItem key={key} value={key}>
+                {t(`source.${key}`)}{' '}
+                <span className='text-muted-foreground tabular-nums'>
+                  {sourceCounts?.[key]}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
       {filtered && clearFilters ? (
         <Button variant='ghost' onClick={clearFilters}>
           {t('filters.reset')}
@@ -119,7 +233,42 @@ export function PluginFilters({
   );
 }
 
-/** The filtered plugin groups and each plugin's command action. */
+/** One filter's choices on a phone, each a full-width button with its count. */
+function FilterButtons<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly {
+    readonly value: Value;
+    readonly label: string;
+    readonly count?: number;
+  }[];
+  readonly onChange?: (value: Value) => void;
+}): ReactElement {
+  return (
+    <div role='group' aria-label={label} className='flex flex-col gap-1.5'>
+      {options.map((option) => (
+        <Button
+          key={option.value}
+          type='button'
+          variant={value === option.value ? 'default' : 'outline'}
+          aria-pressed={value === option.value}
+          className='w-full justify-between'
+          onClick={() => onChange?.(option.value)}
+        >
+          <span>{option.label}</span>
+          <span className='tabular-nums opacity-80'>{option.count}</span>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** The filtered plugins in one list, enabled ones first, and each plugin's command action. */
 export function PluginList({
   t,
   groups,
@@ -128,16 +277,18 @@ export function PluginList({
   empty,
 }: Pick<PluginCatalogState, 'groups' | 'rows' | 'setOpen'> & {
   t: Translate;
-  /** Shown instead of the groups when no plugin matches, such as a way to clear the filters. */
+  /** Shown instead of the list when no plugin matches, such as a way to clear the filters. */
   empty?: ReactNode;
 }): ReactElement {
   return (
     <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+      {/* Marked as a table heading so that the application's table style applies to this grid too. */}
       <div
         aria-hidden='true'
+        data-slot='table-head'
         className={cn(
           GRID,
-          'hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground lg:grid',
+          'hidden h-12 border-b px-3 font-semibold text-foreground lg:grid',
         )}
       >
         <span>{t('columns.plugin')}</span>
@@ -145,34 +296,26 @@ export function PluginList({
         <span>{t('columns.status')}</span>
         <span className='sr-only'>{t('columns.actions')}</span>
       </div>
-      {groups.length === 0
-        ? (empty ?? (
-            <p className='px-4 py-6 text-muted-foreground'>{t('page.empty')}</p>
-          ))
-        : groups.map((group) => (
-            <section
-              key={group.key}
-              aria-label={t(`groups.${group.key}`, {
-                count: group.rows.length,
-              })}
-            >
-              <h2 className='border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground'>
-                {t(`groups.${group.key}`, { count: group.rows.length })}
-              </h2>
-              <ul className='divide-y'>
-                {group.rows.map((row) => (
-                  <PluginListItem
-                    key={row.plugin.packageName}
-                    row={row}
-                    rows={rows}
-                    onOpen={(kind) =>
-                      setOpen({ kind, packageName: row.plugin.packageName })
-                    }
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
+      {groups.length === 0 ? (
+        (empty ?? (
+          <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
+        ))
+      ) : (
+        <ul className='divide-y'>
+          {groups
+            .flatMap((group) => group.rows)
+            .map((row) => (
+              <PluginListItem
+                key={row.plugin.packageName}
+                row={row}
+                rows={rows}
+                onOpen={(kind) =>
+                  setOpen({ kind, packageName: row.plugin.packageName })
+                }
+              />
+            ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -247,12 +390,16 @@ function PluginListItem({
   // Whether it is enabled cannot be told, so there is no command to give: enabling it may already be done.
   const unknown = row.status === 'unknown';
   const missing = row.enabled || unknown ? [] : row.plugin.missingRequires;
-  const { edition, pluginPolicy, version } = row.plugin;
+  const { edition, pluginPolicy, source, version } = row.plugin;
   return (
-    <li className={cn(GRID, 'px-4 py-3')} data-package={row.plugin.packageName}>
+    <li className={cn(GRID, 'px-3 py-3')} data-package={row.plugin.packageName}>
       <div className='min-w-0'>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           <div className='font-medium break-words'>{row.title}</div>
+          {/* Most plugins are official, and an unknown source says nothing about this one: neither is marked. */}
+          {source === 'custom' || source === 'third-party' ? (
+            <StatusBadge>{t(`source.${source}`)}</StatusBadge>
+          ) : null}
           {edition ? (
             <StatusBadge tone='info'>{t(`edition.${edition}`)}</StatusBadge>
           ) : null}
@@ -607,12 +754,18 @@ export function CommandDialog({
   rows,
   onClose,
   packageManager = 'pnpm',
+  deployed = false,
 }: {
   readonly open?: PluginDialog;
   readonly rows: readonly PluginRow[];
   readonly onClose: () => void;
   /** The application's package manager, which the commands start with. */
   readonly packageManager?: FoundationPackageManager;
+  /**
+   * The application runs from a build (`meta.deployed`): the enable command is run in the source project, and the
+   * dialog says so wherever it opens, not only below the plugins page's own notice.
+   */
+  readonly deployed?: boolean;
 }): ReactElement {
   const { t } = useFoundationTranslation();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -685,6 +838,9 @@ export function CommandDialog({
             copied={copied}
             onCopy={onCopy}
           />
+        ) : null}
+        {row && kind === 'enable' && deployed ? (
+          <Hint>{t('page.deployed')}</Hint>
         ) : null}
         <p aria-live='polite' className='sr-only'>
           {copied?.done ? t('dialog.copiedLine', { line: copied.line }) : ''}

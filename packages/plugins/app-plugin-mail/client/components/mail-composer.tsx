@@ -13,6 +13,7 @@ import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -76,6 +77,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
     scheduleEnabled,
     setScheduleEnabled,
     signatures,
+    signaturesLoaded,
     signatureId,
     selectSignature,
     applyTemplate,
@@ -119,7 +121,10 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
   );
   const [pendingTemplate, setPendingTemplate] = useState<MailTemplate>();
   const templateRequestRef = useRef(0);
-  const renderTemplate = (template: MailTemplate): void => {
+  const renderTemplate = (
+    template: MailTemplate,
+    keepSignature = false,
+  ): void => {
     const request = ++templateRequestRef.current;
     // Registered variables first; a `templateVariables` prop of the same key wins.
     void resolveMailTemplateVariables(extensions, {
@@ -130,9 +135,18 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
       if (request !== templateRequestRef.current) return;
       applyTemplate(
         renderMailTemplate(template, { ...registered, ...templateVariables }),
+        keepSignature,
       );
     });
   };
+  // A template the composer opens with fills it once the signatures are known, and keeps the signature.
+  const initialTemplateRef = useRef(props.request.template);
+  useEffect(() => {
+    const template = initialTemplateRef.current;
+    if (!signaturesLoaded || !template) return;
+    initialTemplateRef.current = undefined;
+    renderTemplate(template, true);
+  });
   const removeAttachmentLabel = (fileName: string): string =>
     t('workspace.removeAttachment', {
       fileName,

@@ -697,7 +697,7 @@ export class RunWorker {
           this.runId,
         );
       // A failed stop/save retains the original directory. No separate recovery protocol is maintained.
-      await this.saveLocal(!this.retainWorkspace).catch((error: unknown) =>
+      await this.saveLocal().catch((error: unknown) =>
         log(
           `Directory retained: ${this.prepared?.workspace?.workDir ?? this.record.workDir}: ${String(error)}`,
         ),
@@ -941,6 +941,7 @@ export class RunWorker {
     const hostTools = await writeHostTools({
       binDir,
       helpersDir: path.join(deps.paths.home, 'helpers'),
+      home: deps.paths.home,
       ...(credentialHelper === undefined
         ? {}
         : { helper: credentialHelper.helper, urls: credentialHelper.urls }),
@@ -1272,12 +1273,7 @@ export class RunWorker {
 
   private writerStopFailure?: string;
 
-  private retainWorkspace = false;
-
-  private async saveLocal(
-    remove = false,
-    bestEffortEvents = false,
-  ): Promise<string> {
+  private async saveLocal(): Promise<string> {
     await this.stopTool();
     if (this.writerStopFailure === undefined) {
       try {
@@ -1289,8 +1285,6 @@ export class RunWorker {
     const workDir = this.prepared?.workspace?.workDir;
     if (workDir === undefined) return '';
     // Stopping this run never commits, pushes or removes shared code.
-    void remove;
-    void bestEffortEvents;
     if (this.writerStopFailure !== undefined) {
       const meta = await readWorkspaceMeta(this.deps.paths, workDir);
       if (meta)
@@ -1370,7 +1364,6 @@ export class RunWorker {
   private async finishFailed(
     reason: FailureReason,
     unredacted: string,
-    remove = false,
   ): Promise<WorkerOutcome> {
     await this.updateRecord({ phase: 'reporting' }).catch(() => undefined);
     const repos = await this.repoReports(false).catch(() => []);
@@ -1378,9 +1371,8 @@ export class RunWorker {
     if (reason === 'runnerDiskFull') {
       this.spool.stop();
       try {
-        saved = await this.saveLocal(false, true);
+        saved = await this.saveLocal();
       } catch (error) {
-        this.retainWorkspace = true;
         saved = `Local preservation did not finish; workspace retained for recovery: ${this.redactor.text(String(error))}`;
         this.deps.log(`run ${this.runId}: ${saved}`);
       }
@@ -1391,7 +1383,7 @@ export class RunWorker {
         ),
       );
     } else {
-      saved = await this.saveLocal(remove);
+      saved = await this.saveLocal();
       await this.drainEvents();
     }
 
@@ -1421,7 +1413,7 @@ export class RunWorker {
   private async finishEnding(): Promise<WorkerOutcome> {
     const ending = this.ending;
     await this.stopTool();
-    if (ending?.kind === 'lost') await this.saveLocal(true);
+    if (ending?.kind === 'lost') await this.saveLocal();
     switch (ending?.kind) {
       case 'lost':
         this.deps.log(
@@ -1431,12 +1423,10 @@ export class RunWorker {
       case 'rejected':
         return this.finishFailed('unknown', ending.detail);
       case 'cancel': {
-        const saved = await this.saveLocal(true);
+        const saved = await this.saveLocal();
         this.writeEvent({
           type: 'status',
-          content: saved.includes('Recovery required:')
-            ? `Cancelled. ${saved}`
-            : 'Cancelled.',
+          content: saved !== '' ? `Cancelled. ${saved}` : 'Cancelled.',
           meta: { status: 'cancelled' },
         });
         await this.drainEvents();
@@ -1462,7 +1452,6 @@ export class RunWorker {
         await this.finishFailed(
           'runnerUpgrade',
           'The runner interrupted this attempt to install an update.',
-          true,
         );
         return 'stopped';
       }

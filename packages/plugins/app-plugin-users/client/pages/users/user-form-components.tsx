@@ -99,13 +99,8 @@ export function RoleSelection({
     : t('management.selectRoles');
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={triggerId}>
+      <Label htmlFor={triggerId} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
       </Label>
       <Combobox
         items={items}
@@ -151,7 +146,8 @@ export function RoleSelection({
             {summary}
           </span>
         </ComboboxTrigger>
-        <ComboboxContent>
+        {/* The anchor is the whole button, so the width the standard minimum adds for an input's buttons is not needed. */}
+        <ComboboxContent className='min-w-(--anchor-width)'>
           <ComboboxInput
             aria-label={t('management.searchRoles')}
             placeholder={t('management.searchRoles')}
@@ -261,13 +257,8 @@ export function UserFormTextField<
   };
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={field.id}>
+      <Label htmlFor={field.id} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
       </Label>
       {type === 'password' ? (
         <PasswordInput {...props} />
@@ -334,7 +325,7 @@ export function UserFormFrame<
   const actions = (
     <>
       <Button variant='outline' disabled={frame.busy} onClick={frame.cancel}>
-        {t('management.cancel')}
+        {t(frame.readOnly ? 'management.close' : 'management.cancel')}
       </Button>
       {frame.allowed && (
         <PendingButton
@@ -426,7 +417,9 @@ export function UserFormFrame<
   if (!creating)
     return (
       <RouteDrawer
-        title={t('management.editUser')}
+        title={t(
+          frame.readOnly ? 'management.userDetails' : 'management.editUser',
+        )}
         description={form.user?.name}
         closeTo={frame.closeTo}
         beforeClose={frame.beforeClose}

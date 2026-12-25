@@ -26,7 +26,6 @@ export function registerLdapSettings(authz: AppAuthorization): void {
       {
         name: LDAP_TEST_CONNECTION_ACTION,
         title: text('permissions.testConnection'),
-        humanOnly: text('permissions.humanOnly'),
         risk: 'sensitive',
       },
     ],

@@ -34,13 +34,7 @@ export interface TestPeople {
     Record<string, { readonly roles: readonly string[] }>
   >;
   /** The environment's named people, by alias, as `env.json` writes them by username. */
-  readonly env?: {
-    readonly scopes?: import('../../shared/user-scope.js').ApprovalScopes;
-    readonly start?: { readonly users?: readonly string[] };
-    readonly nodes?: Readonly<
-      Record<string, { readonly users?: readonly string[] }>
-    >;
-  };
+  readonly env?: import('../compiler/model.js').StoredEnv;
   readonly defaultApplicant?: string;
 }
 
@@ -75,6 +69,7 @@ export type { TestProblem } from '../../shared/test-report.js';
  * of installed extensions besides.
  */
 export const ACTIONS: ReadonlySet<string> = new Set([
+  'resumeNode',
   'submit',
   'save',
   'resubmit',
@@ -177,11 +172,23 @@ function readPeople(
       });
   };
   known(defaultApplicant, '/defaultApplicant');
-  for (const [index, alias] of (env?.start?.users ?? []).entries())
-    known(alias, `/env/start/users/${index}`);
+  const checkLists = (
+    lists: NonNullable<TestPeople['env']>['start'],
+    path: string,
+  ) => {
+    for (const [field, aliases] of Object.entries(lists ?? {})) {
+      if (!Array.isArray(aliases)) {
+        shape('Expected an array of aliases.', path + '/' + field);
+        continue;
+      }
+      aliases.forEach((alias, index) =>
+        known(alias, `${path}/${field}/${index}`),
+      );
+    }
+  };
+  checkLists(env?.start, '/env/start');
   for (const [node, entry] of Object.entries(env?.nodes ?? {}))
-    for (const [index, alias] of (entry.users ?? []).entries())
-      known(alias, `/env/nodes/${node}/users/${index}`);
+    checkLists(entry, '/env/nodes/' + node);
   return {
     actors,
     ...(env ? { env } : {}),

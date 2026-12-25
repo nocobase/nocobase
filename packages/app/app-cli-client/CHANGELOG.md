@@ -1,5 +1,29 @@
 # @nocobase/app-cli-client
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- e0db229: Separate command-line scanning, file reads and argument validation while preserving flag precedence.
+- 71dbb67: Remove circular imports in the CLI and app host, share CLI response error handling, and remove unused Docker archive readers.
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- Updated dependencies [89c33e2]
+- Updated dependencies [31e1633]
+  - @nocobase/acp-bridge@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

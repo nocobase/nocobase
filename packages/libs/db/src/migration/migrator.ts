@@ -5,7 +5,6 @@ import {
   writeTaskChecksums,
 } from './checksum-history.js';
 import { assertManagedSchema } from '../database/schema-management.js';
-import type { Knex } from 'knex';
 import {
   createMigrationConnection,
   createMigrationContext,
@@ -15,6 +14,7 @@ import {
   deleteMigrationHistoryRecord,
   ensureMigrationTable,
   readMigrationHistory,
+  readTaskHistoryIfPresent,
   recordMigrationCompleted,
 } from './internal/history.js';
 import {
@@ -192,19 +192,14 @@ class DefaultMigrator implements Migrator {
     return this.readHistoryIfPresent(createMigrationConnection(connection));
   }
 
-  /**
-   * The history as it stands, without creating its table: a database no
-   * migration has run on has none, and its history is empty. What reads
-   * history without changing anything — `history()` and every dry run — goes
-   * through here.
-   */
-  private async readHistoryIfPresent(
-    migrationConnection: MigrationConnection,
+  private readHistoryIfPresent(
+    connection: MigrationConnection,
   ): Promise<MigrationHistoryRecord[]> {
-    const tableName = this.options.tableName ?? DEFAULT_MIGRATION_TABLE;
-    const knex = await migrationConnection.client<Knex>();
-    if (!(await knex.schema.hasTable(tableName))) return [];
-    return readMigrationHistory(migrationConnection, tableName);
+    return readTaskHistoryIfPresent(
+      connection,
+      this.options.tableName ?? DEFAULT_MIGRATION_TABLE,
+      readMigrationHistory,
+    );
   }
 
   async lock(): Promise<TaskLockState | undefined> {

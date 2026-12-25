@@ -32,15 +32,18 @@ const zhCN: LocaleResource<typeof enUS> = {
     attention: '需要注意',
     reset: '重置',
   },
+  source: {
+    label: '来源',
+    all: '全部来源',
+    official: '官方',
+    custom: '自定义',
+    'third-party': '第三方',
+  },
   columns: {
     plugin: '插件',
     version: '版本',
     status: '状态',
     actions: '操作',
-  },
-  groups: {
-    enabled: '已启用 {{count}}',
-    disabled: '未启用 {{count}}',
   },
   status: {
     enabled: '已启用',
@@ -85,6 +88,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     enable: '启用方法',
     enableFor: '启用 {{title}} 的方法',
     close: '关闭',
+    done: '完成',
   },
   commands: {
     title: '{{title}} 的命令',

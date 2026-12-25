@@ -1,4 +1,5 @@
 import { I18nRuntime } from '@nocobase/i18n';
+import { MAIL_PROVIDER_PRESETS } from '../../shared/provider-presets.js';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -119,6 +120,9 @@ describe('public Mail components outside the plugin namespace', () => {
       expect(
         screen.getByRole('button', { name: messages.workspace.editor.image }),
       ).toBeVisible();
+      // The required mark follows the label; the control says it is required.
+      for (const label of [messages.labels.name, messages.templates.name])
+        expect(screen.getByLabelText(`${label}*`)).toBeRequired();
       for (const label of [
         messages.workspace.hasAttachments,
         messages.workspace.hasNote,
@@ -211,6 +215,9 @@ describe('Mail locale packs', () => {
     'pages.settings.provider.fields.clientId',
     'pages.settings.provider.fields.clientSecret',
     'pages.settings.guide.configYml',
+    ...MAIL_PROVIDER_PRESETS.map(
+      ({ key }) => `pages.settings.providerPresets.${key}`,
+    ),
   ]);
 
   it.each(Object.keys(locales).filter((locale) => locale !== 'en-US'))(

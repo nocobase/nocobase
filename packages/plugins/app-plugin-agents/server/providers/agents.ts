@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { OnlineAgentRecoveryConfig } from '../online/agent/types.js';
+import type { CliAccessConfig } from '../cli-access/config.js';
 import type { McpConfig } from '../mcp/config.js';
 import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
 /**
@@ -28,9 +29,17 @@ import { driveManagerToken } from '@nocobase/app-server/drive';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { realtimeServiceToken } from '@nocobase/app-server/realtime';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import {
+  authenticationToken,
+  type AuthSession,
+} from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationEnv,
+} from '@nocobase/app-plugin-authorization';
+import { actionAccess } from '@nocobase/authorization/core';
 import { apiDocsToken, cliToken } from '@nocobase/app-server/router';
+import type { Context } from 'hono';
 import { every } from 'hono/combine';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { databaseManagerToken } from '@nocobase/db';
@@ -54,10 +63,18 @@ import { directoryDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
 import type { DistConfig } from '../distribution/index.js';
 import { resolveAgentCli, type AgentCli } from '../core/runs/index.js';
-import { runCredentialResolver } from '../cli/run-credential.js';
+import {
+  runCredentialResolver,
+  withGrantedActions,
+} from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../route-support/openapi.js';
-import { agentsToken } from '../tokens.js';
+import { agentsAccessToken, agentsToken } from '../tokens.js';
+import {
+  cliAccessServiceToken,
+  createCliAccessMiddleware,
+  createCliAccessService,
+} from '../cli-access/index.js';
 import { createMcpService, mcpServiceToken } from '../mcp/index.js';
 import {
   installBusinessActionFallbacks,
@@ -97,12 +114,11 @@ export interface AgentsConfig {
    */
   readonly mcp?: McpConfig;
   /**
-   * The CLI agents talk to the application with, and where runners get it: `name` (the application's id from `app` when
-   * left out), and `package`, the tarball this application serves (`{ kind: 'served' }`, from `dist` below) by default,
-   * or an npm package and version, a tarball, or `{ kind: 'preinstalled' }` where runners have it. The run's token goes
-   * in `credentialFile`, `.<name>/run.json` by default. An application may set its own, such as `acme`.
+   * The CLI agents talk to the application with, where runners get it, and external CLI access settings:
+   * deployment-only `name`, `package` and `credentialFile` (`AgentCli`), plus runtime-writable `enabled`, `readOnly`,
+   * `bin`, `displayName` and `excludedModules` (`CliAccessConfig`, managed in System settings › AI › CLI).
    */
-  readonly cli?: Partial<AgentCli>;
+  readonly cli?: Partial<AgentCli> & CliAccessConfig;
   /**
    * How runners name this application, which they keep one registration per `id` for: the CLI's `name`, else the
    * application's name (`appName`), by default. An application may set its own, such as `{ id: 'acme', name: 'Acme' }`.
@@ -223,22 +239,40 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         offeredTo: (document, caller) =>
           resolver.resolve(cliToken).manifestFor(document, caller).commands,
         callerOf: async (identity) => this.surface?.callerOf(identity),
-        humanOnly: (action) => {
-          if (!resolver.has(authorizationToken)) return false;
-          const separator = action.lastIndexOf('/');
-          if (separator < 1) return false;
-          // Normalizes old aliases and reads the action of the resource type, not only the resource's own.
-          return (
-            resolver
-              .resolve(authorizationToken)
-              .humanOnly(
-                { type: 'resource', id: action.slice(0, separator) },
-                action.slice(separator + 1),
-              ) !== undefined
-          );
-        },
         dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),
         basePath: this.app.publicBasePath,
+      }),
+    );
+    this.app.container.singleton(cliAccessServiceToken, (resolver) =>
+      createCliAccessService({
+        config: () => this.app.config.get<AgentsConfig>('agents')?.cli,
+        appTitle: () =>
+          this.app.config.get<{ readonly app?: { readonly title?: string } }>(
+            'client',
+          )?.app?.title,
+        agents: () => resolver.resolve(agentsToken),
+        npmSources: () =>
+          this.app.config.get<AgentsConfig>('agents')?.dist?.npm,
+        document: () => resolver.resolve(apiDocsToken).getDocument(),
+        commandsOf: (document) =>
+          resolver.resolve(cliToken).commandsOf(document),
+        basePath: this.app.publicBasePath,
+      }),
+    );
+    this.app.router?.use(
+      '/api/*',
+      createCliAccessMiddleware({
+        cliAccess: () =>
+          this.app.container.has(cliAccessServiceToken) &&
+          this.app.container.has(apiDocsToken) &&
+          this.app.container.has(cliToken)
+            ? this.app.container.resolve(cliAccessServiceToken)
+            : undefined,
+        auth: () =>
+          this.app.container.has(authenticationToken)
+            ? this.app.container.resolve(authenticationToken)
+            : undefined,
+        canUse: (context, session) => this.canUseCli(context, session),
       }),
     );
     this.app.container.singleton(agentsToken, (resolver) => {
@@ -552,6 +586,46 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     });
   }
 
+  /** Whether the authorization identity set on `context` holds `agents.cli/use`. */
+  private async holdsCliUse(context: Context): Promise<boolean> {
+    const { container } = this.app;
+    const authz = (context as unknown as Context<AuthorizationEnv>).get(
+      'authz',
+    );
+    if (!authz) return false;
+    if (await authz.can(actionAccess('agents.cli', 'use'))) return true;
+    return (
+      container.has(agentsAccessToken) &&
+      (await container
+        .resolve(agentsAccessToken)
+        .scopeOf(authz.identity, 'agents.cli/use')) !== 'none'
+    );
+  }
+
+  /** `holdsCliUse` for `session` before the route authenticated the request; the route starts from a clean context. */
+  private async canUseCli(
+    context: Context,
+    session: NonNullable<AuthSession>,
+  ): Promise<boolean> {
+    const { container } = this.app;
+    if (!container.has(authorizationToken)) return true;
+    const identified = context as unknown as Context<AuthorizationEnv, string>;
+    context.set('auth', session);
+    try {
+      let allowed = false;
+      await container.resolve(authorizationToken).middleware()(
+        identified,
+        async () => {
+          allowed = await this.holdsCliUse(context);
+        },
+      );
+      return allowed;
+    } finally {
+      context.set('auth', undefined);
+      context.set('authz', undefined);
+    }
+  }
+
   /**
    * Teaches the application's authentication the run token (a scoped session for the person who woke the agent), and
    * its command line who calls and which commands are custom.
@@ -561,9 +635,14 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     if (!container.has(authenticationToken)) return;
     const auth = container.resolve(authenticationToken);
     this.releases.push(
-      auth.addCredentialResolver(runCredentialResolver(services)),
       auth.addCredentialResolver(
-        container.resolve(onlineAgentCredentialsToken).resolve,
+        withGrantedActions(runCredentialResolver(services), services.gate),
+      ),
+      auth.addCredentialResolver(
+        withGrantedActions(
+          container.resolve(onlineAgentCredentialsToken).resolve,
+          services.gate,
+        ),
       ),
     );
     if (!container.has(authorizationToken)) return;
@@ -572,14 +651,32 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
       auth.addCredentialRoutePolicy(runActionPolicy(authorization, services)),
     );
     if (!container.has(cliToken)) return;
+    const cli = container.resolve(cliToken);
+    const cliAccess = container.has(cliAccessServiceToken)
+      ? container.resolve(cliAccessServiceToken)
+      : undefined;
+    if (cliAccess) {
+      cli.describe(() => {
+        const brand = cliAccess.brand();
+        return { bin: brand.bin, title: brand.displayName };
+      });
+    }
     const surface = bindCliSurface({
-      cli: container.resolve(cliToken),
+      cli,
       auth: () => container.resolve(authenticationToken),
       authenticatePerson: every(
         auth.required({ scopedKeys: true }),
         authorization.middleware(),
       ),
       gate: services.gate,
+      ...(cliAccess
+        ? {
+            cliAccess: {
+              settings: () => cliAccess.settings(),
+              canUse: (context: Context) => this.holdsCliUse(context),
+            },
+          }
+        : {}),
     });
     this.surface = surface;
     this.releases.push(() => {

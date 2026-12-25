@@ -30,7 +30,19 @@ describe('defaultRegistry', () => {
 });
 
 describe('verifyBuildTarget', () => {
-  const here = { platform: 'linux', arch: 'x64', nodeMajor: 24 };
+  const here = { platform: 'linux', arch: 'x64', nodeMajor: 24, libc: 'glibc' };
+
+  it('rejects Linux builds for a different libc but accepts older unspecified targets', () => {
+    const legacy = {
+      platform: here.platform,
+      arch: here.arch,
+      nodeMajor: here.nodeMajor,
+    };
+    expect(() => verifyBuildTarget({ ...here, libc: 'musl' }, here)).toThrow(
+      expect.objectContaining({ code: 'BUILD_TARGET_MISMATCH' }),
+    );
+    expect(verifyBuildTarget(legacy, here)).toEqual(legacy);
+  });
 
   it('accepts a build for this machine', () => {
     expect(verifyBuildTarget({ ...here, libc: 'glibc' }, here)).toMatchObject(

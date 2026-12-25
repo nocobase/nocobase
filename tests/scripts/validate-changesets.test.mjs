@@ -98,3 +98,74 @@ test('ignores major bumps in changesets already released', async (t) => {
 
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('requires a live top-level changeset for removed published files', async (t) => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'changeset-gate-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  git('init', '-q');
+  const dir = path.join(cwd, 'packages/libs/sample');
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    path.join(dir, 'package.json'),
+    JSON.stringify({ name: 'sample' }),
+  );
+  const source = path.join(dir, 'index.ts');
+  await writeFile(source, 'export {};');
+  const commit = () => {
+    git('add', '.');
+    git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.org',
+      'commit',
+      '-qm',
+      'test',
+    );
+    return git('rev-parse', 'HEAD');
+  };
+  const base = commit();
+  const check = () =>
+    spawnSync(
+      process.execPath,
+      [
+        path.resolve(
+          import.meta.dirname,
+          '../../scripts/require-changesets.mjs',
+        ),
+      ],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: '',
+          SKIP_LABEL: 'false',
+          BASE_SHA: base,
+          HEAD_SHA: commit(),
+        },
+      },
+    );
+  await writeFile(source, 'export const value = 1;');
+  assert.match(check().stdout, /::error::sample/);
+  await rm(source);
+  assert.match(check().stdout, /::error::sample/);
+  await mkdir(path.join(cwd, '.changeset/pre'), { recursive: true });
+  for (const file of ['pre/change.md', 'README.md', 'change.md']) {
+    await writeFile(
+      path.join(cwd, '.changeset', file),
+      '---\nsample: patch\n---\nFix.\n',
+    );
+    const result = check();
+    assert.equal(
+      result.status,
+      file === 'change.md' ? 0 : 1,
+      result.stdout + result.stderr,
+    );
+  }
+});

@@ -95,7 +95,7 @@ const deDE: AuthLdapResource = {
     test: {
       title: 'Verbindung testen',
       description:
-        'Verbindet sich mit den obigen Einstellungen und meldet das Dienstkonto an. Geben Sie einen Benutzernamen ein, um auch diesen Benutzer zu finden und seine Gruppen mit den Berechtigungssätzen aufzulisten, die sie vergeben. Es wird kein Passwort gesendet und niemand angemeldet.',
+        'Verbindet sich mit den obigen Einstellungen und verwendet dabei die Zugangsdaten des Dienstkontos, sofern eines eingerichtet ist. Geben Sie einen Benutzernamen ein, um auch diesen Benutzer zu finden und seine Gruppen mit den Berechtigungssätzen aufzulisten, die sie vergeben. Das Passwort dieses Benutzers wird nicht gesendet, und niemand wird mit seinem Konto angemeldet.',
       username: 'Benutzername (optional)',
       run: 'Testen',
       running: 'Wird getestet…',
@@ -127,8 +127,6 @@ const deDE: AuthLdapResource = {
   permissions: {
     directory: 'LDAP-Verzeichnis',
     testConnection: 'Verbindung testen',
-    humanOnly:
-      'Der Test bindet das Dienstkonto des Verzeichnisses; nur eine Person darf ihn ausführen.',
   },
   audit: {
     operations: {

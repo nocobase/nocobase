@@ -216,14 +216,14 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
       usedOn: ['settings.mail'],
       actions: {
         read: expect.anything(),
-        manage: { humanOnly: expect.anything() },
+        manage: { risk: 'sensitive' },
       },
     });
     expect(authorization.resources.get('mail.settings')).toMatchObject({
       surface: 'settings',
       usedOn: ['settings.mail'],
       actions: {
-        manage: { risk: 'sensitive', humanOnly: expect.anything() },
+        manage: { risk: 'high' },
       },
     });
   });
@@ -241,12 +241,9 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     }
   });
 
-  it("refuses the built-in Agent's run token the overview and every change", async () => {
+  it("takes an Agent's run token on the settings its person holds, the changes included", async () => {
     const router = await roleRouter(
-      [
-        grant('resource', 'mail.admin', 'read', 'manage'),
-        grant('resource', 'mail.settings', 'manage'),
-      ],
+      [grant('resource', 'mail.admin', 'read', 'manage')],
       {},
       'runToken',
     );
@@ -256,13 +253,14 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
       const response = await router.request(path, init);
       expect({ path, status: outcome(response.status) }).toEqual({
         path,
+        // The overview keeps the deployment's server addresses from an Agent.
         status:
-          level === 'read' && !path.endsWith('/overview') ? 'allowed' : 403,
+          level === 'configure' || path.endsWith('/overview') ? 403 : 'allowed',
       });
     }
   });
 
-  it('imports legacy team and settings grants for keys but keeps management human-only', async () => {
+  it('imports legacy team and settings grants for keys but lets a key hold management it was given', async () => {
     const team = grant('resource', 'mail.team', 'view', 'process');
     const read = grant('resource', 'mail.admin', 'read');
     const admin = grant('resource', 'mail.admin', 'read', 'manage');
@@ -290,10 +288,11 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     ).resolves.toEqual({ grants: [team, read] });
 
     const manage = grant('settings', 'mail.admin', 'manage');
-    expect(authorization.humanOnly(manage.resource, 'manage')).toBeDefined();
     await expect(
       keys.checkPermissions({ grants: [manage] }, identity),
-    ).rejects.toMatchObject({ code: 'KEY_ACTION_HUMAN_ONLY' });
+    ).resolves.toEqual({
+      grants: [grant('resource', 'mail.admin', 'manage')],
+    });
   });
 
   it('rejects every restricted route for a role that only holds page grants', async () => {
@@ -307,6 +306,7 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
       expect({ path, status: response.status }).toEqual({ path, status: 403 });
     }
     expect((await router.request('/api/mail/messages')).status).toBe(403);
+    expect((await router.request('/api/mail/messages/count')).status).toBe(403);
     expect((await router.request('/api/me/mail/accounts')).status).toBe(403);
   });
 
@@ -361,16 +361,14 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     expect((await use.request('/api/me/mail/accounts')).status).toBe(200);
   });
 
-  it('blocks a personal API key before handling credentials or administrative changes', async () => {
+  it('blocks a personal API key before handling a mailbox’s credentials', async () => {
     const router = await roleRouter([
       grant('resource', 'mail.admin', 'manage'),
       grant('resource', 'mail.settings', 'manage'),
     ]);
     for (const path of [
-      '/api/mail/settings/providers',
       '/api/me/mail/accounts/connect',
       '/api/me/mail/authorizations',
-      '/api/mail/settings/syncRuns/run/retry',
     ]) {
       const response = await router.request(path, {
         method: 'POST',

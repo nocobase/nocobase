@@ -634,7 +634,7 @@ describe('Mail settings saved at runtime', () => {
     });
     expect(activeMailPush(mail())).toBeUndefined();
     expect((await overview()).runtime.oauthReturnUrl.value).toBe(
-      '/main/me/mail',
+      '/main/mailboxes/accounts',
     );
   });
 

@@ -3,6 +3,10 @@ import type {
   DatabaseCapabilities,
   DatabaseDriverDefinition,
 } from '@nocobase/db';
+import {
+  assertDriverOptions,
+  compactObject,
+} from '@nocobase/db/driver-options';
 import { rawRows } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { preserveNestedTransaction } from './transactions.js';
@@ -199,13 +203,15 @@ export const oracleDriver: DatabaseDriverDefinition<
           query[boolean === 'or' ? 'orWhereNotNull' : 'whereNotNull'](name);
           return { handled: true };
         }
+        const fold = (sql: string) =>
+          node.mode === 'insensitive' ? `lower(${sql})` : sql;
         if (
           field?.type === 'text' &&
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
         ) {
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
-            `dbms_lob.compare(??, to_clob(?)) ${node.operator === '$eq' ? '=' : '<>'} 0`,
+            `dbms_lob.compare(${fold('??')}, ${fold('to_clob(?)')}) ${node.operator === '$eq' ? '=' : '<>'} 0`,
             [name, node.value],
           );
           return { handled: true };
@@ -217,7 +223,7 @@ export const oracleDriver: DatabaseDriverDefinition<
         ) {
           const expression =
             field.type === 'char'
-              ? `rtrim(??) ${node.operator === '$eq' ? '=' : '<>'} rtrim(?)`
+              ? `${fold('rtrim(??)')} ${node.operator === '$eq' ? '=' : '<>'} ${fold('rtrim(?)')}`
               : `utl_raw.cast_to_raw(??) ${node.operator === '$eq' ? '=' : '<>'} utl_raw.cast_to_raw(?)`;
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](expression, [
             name,
@@ -528,29 +534,6 @@ export default oracle;
 
 function quoteOracle(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
-}
-
-function assertDriverOptions(
-  driverOptions: Record<string, unknown> | undefined,
-  reservedKeys: readonly string[],
-): void {
-  if (!driverOptions) return;
-  const reserved = reservedKeys.filter(
-    (key) => driverOptions[key] !== undefined,
-  );
-  if (reserved.length > 0) {
-    throw new Error(
-      `Database driverOptions cannot include ${reserved.join(', ')}. Use flattened connection parameters.`,
-    );
-  }
-}
-
-function compactObject(
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
 }
 
 function escapeOracleLiteral(value: string): string {

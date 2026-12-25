@@ -33,7 +33,7 @@ import { themePresets, type ThemePresetId } from '../../theme/theme-presets.js';
  * Language and appearance: the same preferences as the account menu's Language and Theme shortcuts, so a change in one
  * shows in the other. They belong to whoever is signed in and follow them to other browsers; no permission applies.
  *
- * System settings › Interface and appearance (`@nocobase/app-plugin-config`) sets the defaults these override and draws
+ * System settings › Appearance (`@nocobase/app-plugin-config`) sets the defaults these override and draws
  * its cards, its language select and its color scheme and theme choices the same way: keep the two in step.
  */
 export default function AppearancePage(): ReactElement {

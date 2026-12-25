@@ -1,3 +1,6 @@
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
+import { z } from 'zod';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -10,6 +13,7 @@ import {
 } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -18,6 +22,7 @@ import {
   defineApiRoutes,
 } from '@nocobase/app-server/router';
 import {
+  submitSettingsMutation,
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
   validateRuleFields,
@@ -29,6 +34,7 @@ import { Hono } from 'hono';
 import {
   authorizationToken,
   requireRuleAccess,
+  settingsSubmission,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -43,32 +49,29 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
       '/authorization/sharingRules',
       requireRuleAccess(container, SHARING_RULES_SETTINGS, 'create'),
 
+      settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('createRule'),
         action: 'create',
         resource: `resource:${SHARING_RULES_SETTINGS}`,
-        target: (context) => ({
-          collection: auditCollection,
-          key: context.req.param('key'),
+        target: () => ({ collection: auditCollection }),
+        resolveTargets: ({ response }) => ({
+          targets: [
+            {
+              collection: auditCollection,
+              key: auditRecordKey(response, 'data', 'key'),
+            },
+          ],
         }),
-        resolveTargets: ({ response }, context) => {
-          const previous = context.req.param('key');
-          const key = auditRecordKey(response, 'data', 'key') ?? previous;
-          return {
-            source:
-              previous && previous !== key
-                ? { collection: auditCollection, key: previous }
-                : undefined,
-            targets: [{ collection: auditCollection, key }],
-          };
-        },
       }),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: `${SHARING_RULES_SETTINGS}/create` }),
         tags,
         summary: 'Create a sharing rule',
         operationId: 'authorizationCreateSharingRule',
         description:
-          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `create`.',
+          'A sharing rule gives the listed subjects extra records for each action, in addition to their grants; it never selects all records. Include at least one recipient in `subjects` on every write. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `resource:authorization.sharingRules` `create`.',
         responses: {
           201: dataResponse(RuleSchema, 'The created rule.'),
           ...apiErrorResponses,
@@ -83,6 +86,10 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
         },
       }),
       apiValidator(
+        'header',
+        z.object({ 'idempotency-key': z.string().optional() }),
+      ),
+      apiValidator(
         'json',
         SubjectRuleBody.extend({
           subjects: SubjectsInput.min(1, 'Choose at least one recipient.'),
@@ -91,13 +98,19 @@ const authorizationCreateSharingRule: AppApiRouteContribution<AppPluginApplicati
       async (context) => {
         const rule = await checkRule(host, context.req.valid('json'));
         await validateRuleFields(host, rule);
-        await assertRuleKeyAvailable((key) => api.get(key), rule.key);
-        return context.json(
-          {
-            data: await api.create(rule).catch(rethrowRuleConflict(rule.key)),
+        const data = await submitSettingsMutation(
+          rule,
+          async (transaction) => {
+            const bound = transaction ? api.withTransaction(transaction) : api;
+            await assertRuleKeyAvailable((key) => bound.get(key), rule.key);
+            return bound.create(rule).catch(rethrowRuleConflict(rule.key));
           },
-          201,
+          () =>
+            context.var.authz.require(
+              actionAccess(SHARING_RULES_SETTINGS, 'view'),
+            ),
         );
+        return context.json({ data }, 201);
       },
     );
   });

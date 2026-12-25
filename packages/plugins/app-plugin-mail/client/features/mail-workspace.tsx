@@ -17,7 +17,6 @@ import {
 import {
   EMPTY_COMPOSER,
   formatAddressList,
-  type ComposerState,
 } from '../lib/mail-composer-state.js';
 import {
   Archive,
@@ -49,22 +48,29 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   resolveAppUrl,
+  usePageBreadcrumb,
   useRealtimeRefresh,
+  useRouteSidebarActive,
   useToaster,
-  type ToastOptions,
   ApiClientError,
 } from '@nocobase/app-client';
+import { Link } from 'react-router';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
-import type { MailComposerRequest } from '../contracts/composer.js';
-import { MailWorkspaceComposer } from '../components/mail-workspace-composer.js';
+import { MAIL_ACCOUNTS_PAGE_PATH, MAIL_PAGE_PATH } from '../../shared/paths.js';
+import { MailComposerHost } from '../components/mail-composer-host.js';
+import {
+  MAIL_ROUTE_ID,
+  useMailWorkspaceContext,
+  useMailWorkspaceTemplateVariables,
+} from '../hooks/use-mail-workspace.js';
+import { mailboxSidebarLabels } from '../lib/mailbox-sidebar-labels.js';
+import { useMailNavigation } from '../hooks/use-mail-navigation.js';
 
 import {
   MailboxSidebar,
   MailConversationView,
   MailMessageList,
   MAIL_UNREAD_COUNT_CHANGED_EVENT,
-  type MailboxSidebarCounts,
-  type MailboxSmartView,
 } from '../components/index.js';
 import type { MailMessageListRow } from '../../shared/message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
@@ -111,17 +117,16 @@ import { FieldError } from '../components/ui/field.js';
 import { cn } from '../lib/utils.js';
 import { parseMailParticipant } from '../../shared/participant.js';
 import type { MailTemplateVariables } from '../contracts/composer.js';
+import { getMailFolderDisplayName } from '../lib/mail-folders.js';
 import {
-  getMailFolderDisplayName,
-  getMailFolderSections,
-  getVirtualMailFolders,
-} from '../lib/mail-folders.js';
+  mailAccountMarks,
+  mailOwnAddresses,
+} from '../lib/mail-account-mark.js';
 import {
   mailErrorMessage,
   type MailAccountView,
   type MailClient,
   type MailFolder,
-  type MailLabel,
   type MailMessage,
   type MailMessageSummary,
   type MailProviderCapabilities,
@@ -135,7 +140,6 @@ import {
   type MailMoveMessageInput,
 } from '../../shared/mail.js';
 import { useMailExtensions, type MailExtensions } from '../extensions.js';
-import { notifyComposerCompletion } from '../lib/mail-composer-completion.js';
 import { MailSlotBoundary } from '../components/mail-slot-boundary.js';
 import type { MailWorkspaceSearch } from '../hooks/use-mail-workspace-search.js';
 
@@ -151,15 +155,15 @@ export interface MailWorkspacePageProps {
   readonly templateVariables?: MailTemplateVariables;
   /**
    * The page that renders `MailAccountsPage`, relative to the application's base path, such as the plugin's own
-   * `/me/mail`. A user with no account, or with an account to reauthorize, is linked there; without it no link is shown.
+   * `/mailboxes/accounts`. A user with no account, or with an account to reauthorize, is linked there; without it no link is shown.
    */
   readonly accountsHref?: string;
 }
 
-const LAST_COMPOSE_ACCOUNT_KEY_PREFIX =
-  'nocobase:mail:last-compose-account:v1:';
-
 /** Renders the Mail workspace, with optional actions and template variables from the host. */
+const noop = (): void => {};
+const NO_TEMPLATE_VARIABLES: MailTemplateVariables = {};
+
 export function MailWorkspaceView({
   t,
   search,
@@ -167,7 +171,7 @@ export function MailWorkspaceView({
   description,
   accountsHref,
   headerActions,
-  templateVariables = {},
+  templateVariables = NO_TEMPLATE_VARIABLES,
 }: MailWorkspacePageProps & {
   readonly t: ReturnType<typeof useTranslation>['t'];
   readonly search: MailWorkspaceSearch;
@@ -176,20 +180,42 @@ export function MailWorkspaceView({
   const toaster = useToaster();
   const { can: canSendMail } = useCan(MAIL_ACCESS.send);
   const extensions = useMailExtensions();
-  const [accounts, setAccounts] = useState<readonly MailAccountView[]>([]);
-  const [providers, setProviders] = useState<readonly MailProviderView[]>([]);
-  const [accountId, setAccountId] = useState('');
-  const [folders, setFolders] = useState<readonly MailFolder[]>([]);
-  const [foldersByAccountId, setFoldersByAccountId] = useState<
-    ReadonlyMap<string, readonly MailFolder[]>
-  >(() => new Map());
-  const [folderId, setFolderId] = useState<string | undefined>(
-    MAIL_VIRTUAL_FOLDER_IDS.inbox,
+  // On the Mail pages the plugin's provider owns the navigation state and hosts the composer, whether the route
+  // sidebar draws that navigation or — with the sidebar turned off — this page draws it in its own column, so only one
+  // copy loads and follows changes. Anywhere else — embedded on its own or in another shell — the page keeps its own
+  // navigation state and composer.
+  const workspace = useMailWorkspaceContext();
+  const shared = workspace?.active === true;
+  const inRouteSidebar = useRouteSidebarActive() === MAIL_ROUTE_ID && shared;
+  // The shared composer fills a template with this page's variables too.
+  useMailWorkspaceTemplateVariables(
+    shared ? workspace : undefined,
+    templateVariables,
   );
-  const [folderAccountId, setFolderAccountId] = useState<string>();
-  const [customLabels, setCustomLabels] = useState<readonly MailLabel[]>([]);
-  const [labelId, setLabelId] = useState<string>();
-  const [smartView, setSmartView] = useState<MailboxSmartView>('all');
+  const localNavigation = useMailNavigation({ enabled: !shared, t });
+  const navigation =
+    (shared ? workspace?.navigation : undefined) ?? localNavigation;
+  const {
+    accounts,
+    providers,
+    accountId,
+    folders,
+    foldersByAccountId,
+    folderId,
+    folderAccountId,
+    customLabels,
+    labelId,
+    smartView,
+    loadingAccounts,
+    composeAccountId,
+    composerRequest,
+    counts,
+    folderNames,
+    systemFolderNames,
+    accountFolderGroups,
+    reauthorizationAccounts,
+    openComposer,
+  } = navigation;
   const { query, setQuery, debouncedQuery } = search;
   const [participant, setParticipant] = useState('');
   const [debouncedParticipant, setDebouncedParticipant] = useState('');
@@ -198,7 +224,6 @@ export function MailWorkspaceView({
     participant !== '' && !parseMailParticipant(participant);
   const participantReady =
     participant === debouncedParticipant && !participantInvalid;
-  const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [syncRuns, setSyncRuns] = useState<
     Readonly<Record<string, MailSyncRunView>>
   >({});
@@ -206,11 +231,6 @@ export function MailWorkspaceView({
   const syncPollInFlightRef = useRef(false);
   const [error, setError] = useState<string>();
   const [reloadVersion, setReloadVersion] = useState(0);
-  const accountIdRef = useRef('');
-  const [composeAccountId, setComposeAccountId] = useState('');
-  const [composerRequest, setComposerRequest] = useState<MailComposerRequest>();
-  const [counts, setCounts] = useState<MailboxSidebarCounts>();
-  const [countVersion, setCountVersion] = useState(0);
   const [checked, setChecked] = useState<{
     readonly listVersion: number;
     readonly keys: ReadonlySet<string>;
@@ -307,11 +327,18 @@ export function MailWorkspaceView({
     accounts,
     messageQuery,
     queryEnabled: participantReady,
-    reloadVersion,
+    // A sent or saved message also reloads the list.
+    reloadVersion: reloadVersion + navigation.completedVersion,
     requestError,
     setError,
-    onFocus: () => loadAccounts(false),
+    // The navigation follows focus and changes made elsewhere itself.
+    onFocus: noop,
   });
+  // Folders and counts follow the list when it reloads, as after a synchronization.
+  const refreshNavigation = navigation.refresh;
+  useEffect(() => {
+    if (reloadVersion > 0) refreshNavigation();
+  }, [refreshNavigation, reloadVersion]);
 
   const selectedMessageKey = selected
     ? JSON.stringify([selected.accountId, selected.id])
@@ -342,7 +369,6 @@ export function MailWorkspaceView({
   const selectedFullMessage = selected
     ? conversation.find((message) => message.id === selected.id)
     : undefined;
-  const reauthorizationAccounts = accounts.filter(needsReauthorization);
   const selectedMessageProviderCapabilities = findProviderCapabilities(
     selectedMessageAccount,
     providers,
@@ -475,92 +501,6 @@ export function MailWorkspaceView({
         })
       : mail.deleteMessage(message.accountId, message.id, inTrash(message));
 
-  // Only the latest load applies, so a slow earlier answer never replaces a newer one.
-  const accountsRequestRef = useRef(0);
-  const providersRef = useRef<readonly MailProviderView[]>([]);
-  const loadAccounts = useCallback(
-    (clearError = true): void => {
-      const requestId = ++accountsRequestRef.current;
-      setLoadingAccounts(true);
-      if (clearError) setError(undefined);
-      void Promise.allSettled([
-        mail.listAccounts(),
-        mail.listProviders(),
-        mail.listLabels(),
-      ])
-        .then(([accountsResult, providersResult, labelsResult]) => {
-          if (requestId !== accountsRequestRef.current) return;
-          if (accountsResult.status === 'rejected') {
-            requestError(accountsResult.reason);
-            return;
-          }
-          if (providersResult.status === 'rejected') {
-            requestError(providersResult.reason);
-          }
-          if (labelsResult.status === 'rejected') {
-            requestError(labelsResult.reason);
-          }
-          const nextAccounts = accountsResult.value.filter(
-            (account) =>
-              account.status !== 'suspended' && account.status !== 'removing',
-          );
-          // A Provider or label list that failed to load this time keeps what was loaded before.
-          const nextProviders =
-            providersResult.status === 'fulfilled'
-              ? providersResult.value
-              : providersRef.current;
-          providersRef.current = nextProviders;
-          const nextAccountId = nextAccounts.some(
-            (account) => account.id === accountIdRef.current,
-          )
-            ? accountIdRef.current
-            : '';
-          // Preserve effect dependencies when a focus refresh returns unchanged
-          // metadata, so folders and composer identities are not fetched again.
-          setProviders((current) =>
-            JSON.stringify(current) === JSON.stringify(nextProviders)
-              ? current
-              : nextProviders,
-          );
-          setAccounts((current) =>
-            JSON.stringify(current) === JSON.stringify(nextAccounts)
-              ? current
-              : nextAccounts,
-          );
-          if (labelsResult.status === 'fulfilled')
-            setCustomLabels(labelsResult.value);
-          setComposeAccountId((current) => {
-            if (nextAccounts.some((account) => account.id === current))
-              return current;
-            return resolveComposeAccountId(
-              nextAccounts,
-              nextProviders,
-              readLastComposeAccountId(nextAccounts[0]?.userId),
-            );
-          });
-          if (nextAccountId !== accountIdRef.current) {
-            resetMailbox();
-            accountIdRef.current = nextAccountId;
-            setAccountId(nextAccountId);
-            setFolders([]);
-            setFolderId(MAIL_VIRTUAL_FOLDER_IDS.inbox);
-            setFolderAccountId(undefined);
-            setLabelId(undefined);
-          }
-        })
-        .catch(requestError)
-        .finally(() => {
-          if (requestId === accountsRequestRef.current)
-            setLoadingAccounts(false);
-        });
-    },
-    [mail, requestError, resetMailbox],
-  );
-
-  useEffect(() => {
-    void Promise.resolve().then(() => loadAccounts());
-  }, [loadAccounts]);
-
   const syncRefresh = useRealtimeRefresh(
     MAIL_REALTIME_TOPIC,
     async (signal) => {
@@ -642,7 +582,7 @@ export function MailWorkspaceView({
             currentResolvedRuns.length === activeRuns.length &&
             currentResolvedRuns.every((run) => !isActiveSyncRun(run))
           ) {
-            loadAccounts(false);
+            navigation.reload(false);
             setReloadVersion((version) => version + 1);
           }
         })
@@ -663,119 +603,6 @@ export function MailWorkspaceView({
     );
     return () => window.clearTimeout(timer);
   }, [participant]);
-
-  const folderNames = useMemo(
-    () => ({
-      inbox: t('workspace.defaultFolders.inbox', {
-        defaultValue: 'Inbox',
-      }),
-      sent: t('workspace.defaultFolders.sent', {
-        defaultValue: 'Sent',
-      }),
-      drafts: t('workspace.defaultFolders.drafts', {
-        defaultValue: 'Drafts',
-      }),
-      trash: t('workspace.defaultFolders.trash', {
-        defaultValue: 'Trash',
-      }),
-      junk: t('workspace.defaultFolders.junk', {
-        defaultValue: 'Spam',
-      }),
-      archive: t('workspace.defaultFolders.archive', {
-        defaultValue: 'Archive',
-      }),
-    }),
-    [t],
-  );
-  const systemFolderNames = useMemo(
-    () => ({
-      allMail: t('workspace.systemFolders.allMail', {
-        defaultValue: 'All Mail',
-      }),
-      chat: t('workspace.systemFolders.chat', { defaultValue: 'Chats' }),
-      important: t('workspace.systemFolders.important', {
-        defaultValue: 'Important',
-      }),
-      starred: t('workspace.systemFolders.starred', {
-        defaultValue: 'Starred',
-      }),
-      unread: t('workspace.systemFolders.unread', { defaultValue: 'Unread' }),
-      personal: t('workspace.systemFolders.personal', {
-        defaultValue: 'Personal',
-      }),
-      social: t('workspace.systemFolders.social', { defaultValue: 'Social' }),
-      promotions: t('workspace.systemFolders.promotions', {
-        defaultValue: 'Promotions',
-      }),
-      updates: t('workspace.systemFolders.updates', {
-        defaultValue: 'Updates',
-      }),
-      forums: t('workspace.systemFolders.forums', { defaultValue: 'Forums' }),
-    }),
-    [t],
-  );
-
-  useEffect(() => {
-    const requestedAccountIds = accountId
-      ? [accountId]
-      : accounts.map((account) => account.id);
-    let active = true;
-    void Promise.allSettled(
-      requestedAccountIds.map(async (requestedAccountId) => ({
-        accountId: requestedAccountId,
-        folders: await mail.listFolders(requestedAccountId),
-      })),
-    ).then((results) => {
-      if (!active) return;
-      const next = new Map<string, readonly MailFolder[]>();
-      for (const result of results) {
-        if (result.status === 'fulfilled') {
-          next.set(result.value.accountId, result.value.folders);
-        } else {
-          requestError(result.reason);
-        }
-      }
-      setFoldersByAccountId(next);
-      setFolders(
-        accountId
-          ? getMailFolderSections(
-              accountId,
-              next.get(accountId) ?? [],
-              folderNames,
-            ).standard
-          : getVirtualMailFolders(folderNames),
-      );
-    });
-    return () => {
-      active = false;
-    };
-  }, [accountId, accounts, folderNames, mail, reloadVersion, requestError]);
-
-  const accountFolderGroups = useMemo(
-    () =>
-      accounts.map((account) => {
-        const accountFolders = foldersByAccountId.get(account.id) ?? [];
-        const visibleFolders = accountId
-          ? getMailFolderSections(account.id, accountFolders, folderNames).other
-          : accountFolders;
-        return {
-          accountId: account.id,
-          accountLabel: account.address,
-          folders: visibleFolders,
-        };
-      }),
-    [accountId, accounts, folderNames, foldersByAccountId],
-  );
-
-  const rememberComposeAccount = useCallback(
-    (nextAccountId: string): void => {
-      const account = accounts.find((item) => item.id === nextAccountId);
-      if (!account) return;
-      setComposeAccountId(account.id);
-      writeLastComposeAccountId(account);
-    },
-    [accounts],
-  );
 
   const startSync = (): void => {
     if (!canSync || Object.values(syncRuns).some(isActiveSyncRun)) return;
@@ -823,7 +650,7 @@ export function MailWorkspaceView({
         started.length > 0 &&
         started.every(({ value }) => !isActiveSyncRun(value))
       ) {
-        loadAccounts(false);
+        navigation.reload(false);
         setReloadVersion((version) => version + 1);
       }
     });
@@ -923,29 +750,6 @@ export function MailWorkspaceView({
       });
   };
   const preparingReplyRef = useRef(false);
-  const composerRequestRef = useRef(composerRequest);
-  useEffect(() => {
-    composerRequestRef.current = composerRequest;
-  }, [composerRequest]);
-  const openComposer = (
-    value: ComposerState,
-    attachments: MailMessage['attachments'] = [],
-    preferredAccountId = composeAccountId,
-    uploads?: MailComposerRequest['uploads'],
-  ): void => {
-    if (
-      composerRequestRef.current ||
-      !accounts.some((account) => account.id === preferredAccountId)
-    )
-      return;
-    rememberComposeAccount(preferredAccountId);
-    setComposerRequest({
-      value,
-      attachments,
-      accountId: preferredAccountId,
-      uploads,
-    });
-  };
 
   const deleteWorkspaceMessage = (message: MailMessage): void => {
     if (inTrash(message)) setPendingPermanentDelete(message);
@@ -1089,44 +893,6 @@ export function MailWorkspaceView({
     });
   };
 
-  // Counts beside the inbox, drafts and unread views, for the account in view, from the list's own totals.
-  useEffect(() => {
-    const onChange = (): void => setCountVersion((version) => version + 1);
-    window.addEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, onChange);
-    return () =>
-      window.removeEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, onChange);
-  }, []);
-  useEffect(() => {
-    if (accounts.length === 0) return;
-    let active = true;
-    const scope = accountId || undefined;
-    const count = (filter: {
-      readonly folderId?: string;
-      readonly unread?: boolean;
-    }): Promise<number | undefined> =>
-      mail.countMessages({ accountId: scope, ...filter });
-    const timer = window.setTimeout(() => {
-      void Promise.allSettled([
-        count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.inbox, unread: true }),
-        count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.drafts }),
-        count({ unread: true }),
-      ]).then(([inbox, drafts, unread]) => {
-        if (!active) return;
-        const value = (result: PromiseSettledResult<number | undefined>) =>
-          result.status === 'fulfilled' ? result.value : undefined;
-        setCounts({
-          inbox: value(inbox),
-          drafts: value(drafts),
-          unread: value(unread),
-        });
-      });
-    }, 300);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [accountId, accounts, countVersion, mail, reloadVersion]);
-
   // The workspace's own width decides whether Compose also sits in the toolbar, as the sidebar folds into a drawer.
   useEffect(() => {
     const element = workspaceRef.current;
@@ -1149,6 +915,9 @@ export function MailWorkspaceView({
     () => new Map(accounts.map((account) => [account.id, account.address])),
     [accounts],
   );
+  // From the accounts already loaded: the same marks color the list, the sidebar and the open message.
+  const accountMarks = useMemo(() => mailAccountMarks(accounts), [accounts]);
+  const ownAddresses = useMemo(() => mailOwnAddresses(accounts), [accounts]);
   const syncLabel = isAllAccounts
     ? t('workspace.syncAll', { defaultValue: 'Sync all mailboxes' })
     : t('workspace.incrementalRefresh', { defaultValue: 'Sync mailbox' });
@@ -1169,7 +938,7 @@ export function MailWorkspaceView({
     if (navigationOpen) clearSelection();
   };
 
-  const mailboxNavigation = (
+  const mailboxNavigation = inRouteSidebar ? null : (
     <MailboxSidebar
       accountId={accountId}
       accounts={accounts}
@@ -1179,26 +948,7 @@ export function MailWorkspaceView({
       folders={folders}
       accountFolderGroups={accountFolderGroups}
       labelId={labelId}
-      labels={{
-        account: t('dev.account', { defaultValue: 'Account' }),
-        allAccounts: t('workspace.allAccounts', {
-          defaultValue: 'All accounts',
-        }),
-        unread: t('workspace.unreadOnly', { defaultValue: 'Unread' }),
-        starred: t('workspace.starredOnly', { defaultValue: 'Starred' }),
-        folders: t('workspace.folders', { defaultValue: 'Folders' }),
-        accounts: t('workspace.accounts', { defaultValue: 'Accounts' }),
-        labels: t('workspace.labels', { defaultValue: 'Labels' }),
-        needsReauthorization: t('pages.workspace.needsReauthorization', {
-          defaultValue: 'Needs reauthorization',
-        }),
-        noMatches: t('workspace.noMatchingAccounts', {
-          defaultValue: 'No matching accounts',
-        }),
-        compose: t('workspace.compose', { defaultValue: 'Compose' }),
-        folderNames,
-        systemFolderNames,
-      }}
+      labels={mailboxSidebarLabels(t, folderNames, systemFolderNames)}
       counts={counts}
       onCompose={() => {
         closeMailboxNavigation();
@@ -1209,41 +959,25 @@ export function MailWorkspaceView({
         closeMailboxNavigation();
         if (value === accountId) return;
         cancelRequests();
-        accountIdRef.current = value;
-        setAccountId(value);
-        if (value) rememberComposeAccount(value);
-        setFolders([]);
-        setFolderId(MAIL_VIRTUAL_FOLDER_IDS.inbox);
-        setFolderAccountId(undefined);
-        setLabelId(undefined);
-        setSmartView('all');
+        navigation.selectAccount(value);
       }}
       onFolderChange={(value, ownerAccountId) => {
         closeMailboxNavigation();
         if (value === folderId && ownerAccountId === folderAccountId) return;
         cancelRequests();
-        setFolderId(value);
-        setFolderAccountId(ownerAccountId);
-        setLabelId(undefined);
-        setSmartView('all');
+        navigation.selectFolder(value, ownerAccountId);
       }}
       onLabelChange={(value) => {
         closeMailboxNavigation();
         if (value === labelId) return;
         cancelRequests();
-        setLabelId(value);
-        setFolderId(value ? undefined : MAIL_VIRTUAL_FOLDER_IDS.inbox);
-        setFolderAccountId(undefined);
-        setSmartView('all');
+        navigation.selectLabel(value);
       }}
       onSmartViewChange={(value) => {
         closeMailboxNavigation();
         if (value === smartView) return;
         cancelRequests();
-        setSmartView(value);
-        setFolderId(undefined);
-        setFolderAccountId(undefined);
-        setLabelId(undefined);
+        navigation.selectSmartView(value);
       }}
       smartView={smartView}
     />
@@ -1271,6 +1005,27 @@ export function MailWorkspaceView({
       : smartView === 'starred'
         ? t('workspace.starredOnly', { defaultValue: 'Starred' })
         : t('workspace.allMail', { defaultValue: 'All mail' }));
+  usePageBreadcrumb(
+    inRouteSidebar
+      ? [
+          {
+            label: t('navigation.mail', { defaultValue: 'Mail' }),
+            to: MAIL_PAGE_PATH,
+          },
+          { label: viewTitle },
+        ]
+      : null,
+  );
+  // Inside the route sidebar the Mail settings page is a sibling page, opened without reloading the application.
+  const accountsLink = (props: { readonly children?: ReactNode }) =>
+    inRouteSidebar ? (
+      <Link to={MAIL_ACCOUNTS_PAGE_PATH} {...props} />
+    ) : accountsHref ? (
+      <a href={resolveAppUrl(accountsHref)} {...props} />
+    ) : undefined;
+  const accountsTarget = inRouteSidebar
+    ? MAIL_ACCOUNTS_PAGE_PATH
+    : accountsHref;
   return (
     <PageContainer className='flex h-full min-h-0 min-w-0 flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0'>
       <PageHeader
@@ -1302,14 +1057,14 @@ export function MailWorkspaceView({
                   : syncLabel}
               </span>
             </Button>
-            {accountsHref && accounts.length > 0 ? (
+            {!inRouteSidebar && accountsHref && accounts.length > 0 ? (
               <Button
                 render={<a href={resolveAppUrl(accountsHref)} />}
                 nativeButton={false}
                 role='link'
                 variant='outline'
               >
-                {t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
+                {t('nav.devAccounts', { defaultValue: 'Mail settings' })}
               </Button>
             ) : null}
             {headerActions}
@@ -1319,7 +1074,10 @@ export function MailWorkspaceView({
                   accounts={accounts}
                   accountId={accountId}
                   selectedMessage={selectedFullMessage}
-                  reload={() => setReloadVersion((version) => version + 1)}
+                  reload={() => {
+                    navigation.reload(false);
+                    setReloadVersion((version) => version + 1);
+                  }}
                 />
               </MailSlotBoundary>
             ))}
@@ -1329,16 +1087,16 @@ export function MailWorkspaceView({
       {reauthorizationAccounts.length > 0 ? (
         <MailReauthorizationNotice
           action={
-            accountsHref ? (
+            accountsTarget ? (
               <Button
                 nativeButton={false}
-                render={<a href={resolveAppUrl(accountsHref)} />}
+                render={accountsLink({})}
                 role='link'
                 size='sm'
                 variant='outline'
               >
                 {t('pages.workspace.reauthorize', {
-                  defaultValue: 'Reconnect in My mailboxes',
+                  defaultValue: 'Reconnect in Mail settings',
                 })}
               </Button>
             ) : undefined
@@ -1352,14 +1110,15 @@ export function MailWorkspaceView({
           })}
         />
       ) : null}
-      {error ? (
+      {error || navigation.error ? (
         <Alert variant='destructive'>
           <CircleAlert aria-hidden='true' />
-          <AlertTitle>{error}</AlertTitle>
+          <AlertTitle>{error ?? navigation.error}</AlertTitle>
           <AlertAction>
             <Button
               onClick={() => {
-                loadAccounts();
+                setError(undefined);
+                navigation.reload();
                 setReloadVersion((version) => version + 1);
                 syncRefresh.retry();
               }}
@@ -1382,7 +1141,7 @@ export function MailWorkspaceView({
             list's px-4, and the mailbox sidebar's p-3 once that shows beside it; its end keeps the list's, the pane
             its stretched fields reach. */}
         <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-1.5 @min-[56rem]/mail:ps-3'>
-          {accounts.length > 0 ? (
+          {accounts.length > 0 && !inRouteSidebar ? (
             <Button
               ref={navigationButtonRef}
               variant='outline'
@@ -1510,7 +1269,7 @@ export function MailWorkspaceView({
               </Button>
             </span>
           ) : null}
-          {narrow ? (
+          {narrow && accounts.length > 0 ? (
             <Button
               className='ms-auto'
               disabled={!canSend || Boolean(composerRequest)}
@@ -1550,10 +1309,10 @@ export function MailWorkspaceView({
                 })}
               </EmptyDescription>
             </EmptyHeader>
-            {accountsHref ? (
+            {accountsTarget ? (
               <EmptyContent>
                 <Button
-                  render={<a href={resolveAppUrl(accountsHref)} />}
+                  render={accountsLink({})}
                   nativeButton={false}
                   role='link'
                 >
@@ -1565,13 +1324,22 @@ export function MailWorkspaceView({
             ) : null}
           </Empty>
         ) : (
-          <div className='grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden @min-[56rem]/mail:grid-cols-[13rem_20rem_minmax(0,1fr)]'>
-            <div
-              data-slot='mail-navigation-pane'
-              className='hidden min-h-0 @min-[56rem]/mail:block'
-            >
-              {mailboxNavigation}
-            </div>
+          <div
+            className={cn(
+              'grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden',
+              inRouteSidebar
+                ? '@min-[56rem]/mail:grid-cols-[20rem_minmax(0,1fr)]'
+                : '@min-[56rem]/mail:grid-cols-[13rem_20rem_minmax(0,1fr)]',
+            )}
+          >
+            {mailboxNavigation ? (
+              <div
+                data-slot='mail-navigation-pane'
+                className='hidden min-h-0 @min-[56rem]/mail:block'
+              >
+                {mailboxNavigation}
+              </div>
+            ) : null}
             <div
               data-slot='mail-list-pane'
               onClickCapture={(event) => {
@@ -1738,7 +1506,12 @@ export function MailWorkspaceView({
               </div>
               <MailMessageList
                 key={listVersion}
-                accountNames={accountNames}
+                accountMarks={accountMarks}
+                ownAddresses={ownAddresses}
+                showRecipients={
+                  selectedFolder?.type === 'sent' ||
+                  selectedFolder?.type === 'drafts'
+                }
                 availableLabels={customLabels}
                 labels={{
                   loading: t('workspace.loading', {
@@ -1783,10 +1556,11 @@ export function MailWorkspaceView({
                 loading={loadingMessages}
                 rows={rows}
                 onSelect={selectMessage}
-                showAccount={isAllAccounts}
+                showAccount={isAllAccounts && accounts.length > 1}
                 selectedMessageId={selected?.id}
                 checkedKeys={checkedKeys}
-                onCheckedChange={batchBusy ? undefined : setRowChecked}
+                onCheckedChange={setRowChecked}
+                checkDisabled={batchBusy}
                 quickActions={{
                   toggleStarred: (row) =>
                     runRows(
@@ -1902,6 +1676,8 @@ export function MailWorkspaceView({
                 })}
               </Button>
               <MailConversationView
+                accountMarks={accounts.length > 1 ? accountMarks : undefined}
+                ownAddresses={ownAddresses}
                 onMessageLoaded={updateVisibleMessage}
                 availableLabels={
                   selectedMessageCanUseLabels ? customLabels : []
@@ -2189,121 +1965,48 @@ export function MailWorkspaceView({
             </div>
           </div>
         )}
-        <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
-          <SheetContent
-            side='left'
-            closeLabel={t('workspace.closeNavigation', {
-              defaultValue: 'Close mailbox navigation',
-            })}
-            finalFocus={() =>
-              navigationButtonRef.current?.getClientRects().length
-                ? navigationButtonRef.current
-                : workspaceRef.current?.querySelector('input')
-            }
-          >
-            <SheetHeader className='pr-14'>
-              <SheetTitle>
-                {t('workspace.mailboxNavigation', {
-                  defaultValue: 'Mailboxes and folders',
-                })}
-              </SheetTitle>
-            </SheetHeader>
-            <div
-              className='min-h-0 flex-1 overflow-y-auto'
-              onClickCapture={(event) => {
-                // Current folders can return early inside the reused sidebar itself.
-                if (
-                  event.target instanceof Element &&
-                  event.target.closest('button[aria-current="page"]')
-                )
-                  closeMailboxNavigation();
-              }}
+        {mailboxNavigation ? (
+          <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
+            <SheetContent
+              side='left'
+              closeLabel={t('workspace.closeNavigation', {
+                defaultValue: 'Close mailbox navigation',
+              })}
+              finalFocus={() =>
+                navigationButtonRef.current?.getClientRects().length
+                  ? navigationButtonRef.current
+                  : workspaceRef.current?.querySelector('input')
+              }
             >
-              {mailboxNavigation}
-            </div>
-          </SheetContent>
-        </Sheet>
-        {composerRequest ? (
-          <MailWorkspaceComposer
-            onSelectAccount={rememberComposeAccount}
-            request={composerRequest}
-            accounts={accounts}
-            providers={providers}
-            templateVariables={templateVariables}
-            onClose={() => setComposerRequest(undefined)}
-            onComplete={(
-              result,
-              rejectedRecipients,
-              operationError,
-              details,
-            ) => {
-              setReloadVersion((version) => version + 1);
-              for (const handler of extensions.composer.onComplete.list())
-                notifyComposerCompletion(
-                  handler,
-                  undefined,
-                  result,
-                  rejectedRecipients,
-                  operationError,
-                  details,
-                );
-              // What needs the person's attention stays until they close it: the recipients to send to again, or a
-              // message that may not have left.
-              const notice: ToastOptions | undefined =
-                result === 'partial'
-                  ? {
-                      type: 'warning',
-                      duration: 0,
-                      title: t('workspace.submissionPartial', {
-                        recipients: rejectedRecipients?.join(', '),
-                        defaultValue:
-                          'The provider rejected these recipients: {{recipients}}. Sending requests for the other recipients were accepted. Resend only to the rejected addresses.',
-                      }),
-                    }
-                  : result === 'unknown'
-                    ? {
-                        type: 'warning',
-                        duration: 0,
-                        title: t('workspace.submissionUnknown', {
-                          defaultValue:
-                            'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-                        }),
-                      }
-                    : result === 'failed'
-                      ? {
-                          type: 'error',
-                          duration: 0,
-                          title: t('workspace.submissionFailed', {
-                            defaultValue:
-                              'One or more messages could not be sent. Check the delivery result before retrying.',
-                          }),
-                        }
-                      : result === 'scheduled'
-                        ? {
-                            type: 'success',
-                            title: t('workspace.scheduledSaved'),
-                          }
-                        : result === 'draft'
-                          ? {
-                              type: 'success',
-                              title: t('workspace.draftSaved', {
-                                defaultValue: 'Draft saved',
-                              }),
-                            }
-                          : undefined;
-              const operationErrorDescription = operationError
-                ? mailErrorDescription(operationError)
-                : undefined;
-              const detail =
-                operationError && operationErrorDescription
-                  ? `${t(operationErrorDescription.key, {
-                      defaultValue: operationErrorDescription.defaultValue,
-                    })} (${operationError.code})`
-                  : undefined;
-              if (notice) toaster.show({ ...notice, description: detail });
-            }}
-          />
+              <SheetHeader className='pr-14'>
+                <SheetTitle>
+                  {t('workspace.mailboxNavigation', {
+                    defaultValue: 'Mailboxes and folders',
+                  })}
+                </SheetTitle>
+              </SheetHeader>
+              <div
+                className='min-h-0 flex-1 overflow-y-auto'
+                onClickCapture={(event) => {
+                  // Current folders can return early inside the reused sidebar itself.
+                  if (
+                    event.target instanceof Element &&
+                    event.target.closest('button[aria-current="page"]')
+                  )
+                    closeMailboxNavigation();
+                }}
+              >
+                {mailboxNavigation}
+              </div>
+            </SheetContent>
+          </Sheet>
         ) : null}
+        {shared ? null : (
+          <MailComposerHost
+            navigation={navigation}
+            templateVariables={templateVariables}
+          />
+        )}
       </div>
       <MailConfirmDialog
         open={Boolean(pendingDelete)}
@@ -2357,57 +2060,6 @@ type WorkspaceBatchAction =
 
 function isActiveSyncRun(run: MailSyncRunView): boolean {
   return run.status === 'pending' || run.status === 'running';
-}
-
-function resolveComposeAccountId(
-  accounts: readonly MailAccountView[],
-  providers: readonly MailProviderView[],
-  preferredId?: string,
-): string {
-  const preferred = accounts.find((account) => account.id === preferredId);
-  if (preferred && isSendCapableAccount(preferred, providers)) {
-    return preferred.id;
-  }
-  return (
-    accounts.find((account) => isSendCapableAccount(account, providers))?.id ??
-    preferred?.id ??
-    accounts[0]?.id ??
-    ''
-  );
-}
-
-function isSendCapableAccount(
-  account: MailAccountView,
-  providers: readonly MailProviderView[],
-): boolean {
-  return Boolean(
-    account.status === 'active' &&
-    findProviderCapabilities(account, providers)?.send,
-  );
-}
-
-function readLastComposeAccountId(userId?: string): string | undefined {
-  if (!userId) return undefined;
-  try {
-    return (
-      window.localStorage.getItem(
-        `${LAST_COMPOSE_ACCOUNT_KEY_PREFIX}${encodeURIComponent(userId)}`,
-      ) ?? undefined
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-function writeLastComposeAccountId(account: MailAccountView): void {
-  try {
-    window.localStorage.setItem(
-      `${LAST_COMPOSE_ACCOUNT_KEY_PREFIX}${encodeURIComponent(account.userId)}`,
-      account.id,
-    );
-  } catch {
-    // Browser privacy settings or storage pressure can disable this preference.
-  }
 }
 
 function findProviderCapabilities(
@@ -2479,12 +2131,6 @@ async function downloadAttachment(
     attachment.id,
   );
   await saveMailDownload(stream, attachment.contentType, attachment.fileName);
-}
-
-function needsReauthorization(account: MailAccountView): boolean {
-  return (
-    account.status === 'reauthorizationRequired' || account.status === 'revoked'
-  );
 }
 
 /** What applications registered beside the open message, given its counterpart addresses. */

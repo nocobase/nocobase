@@ -26,7 +26,7 @@ const notificationsEnUS = {
     languagePolicy:
       'Each recipient receives the notification in their preferred language.',
     variables: {
-      title: 'What happened',
+      title: 'Event summary',
       body: 'Notification text',
     },
   },
@@ -39,7 +39,7 @@ const notificationsEnUS = {
       createVersion: 'Create an approval version',
       editVersion: 'Edit an approval version',
       deleteVersion: 'Delete an approval version',
-      activate: 'Enable an approval version',
+      activate: 'Use an approval version',
       rollback: 'Roll back an approval flow',
       deleteFlow: 'Delete an approval flow',
       settings: 'Change an approval flow’s settings',

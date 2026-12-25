@@ -4,15 +4,15 @@ import type settingsEnUS from './settings-en-US.js';
 
 const settings: LocaleResource<typeof settingsEnUS> = {
   permissionManagement: '角色与权限',
+  refresh: '刷新',
   permissionManagementDescription:
     '设置每个角色能打开的页面、能做的操作和能看到的数据。',
   rolesDescription: '设置每个角色可访问的页面和可执行的操作。',
   createRoleAction: '创建',
   deleteRole: '删除角色',
-  deleteRoleHint: '确定删除「{{name}}」吗？成员将失去此角色授予的权限。',
+  deleteRoleHint: '确定删除「{{name}}」吗？成员将失去仅由此角色授予的权限。',
   roleKeyHint: '角色创建后，标识不可修改。',
   editRole: '编辑角色',
-  ruleSessionOnly: '只有登录的用户可以管理数据规则。',
   dataRules: '数据规则',
   chooseRecords: '指定记录',
   recordsRequired: '请至少选择一条记录。',
@@ -22,7 +22,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     '{{name}} 的默认访问已开放全部记录。缩小角色范围无法收窄此权限，如需限制，请设置限制规则。',
   wideRoleDefault: '此操作默认访问全部记录，缩小角色范围无法收窄此权限。',
   dataRulesDescription:
-    '默认范围、角色范围和共享范围合并生效，再排除受限记录。操作权限仍须单独授予。',
+    '用户须先具备相应操作权限。系统合并默认访问、角色授权和共享规则允许的记录，再排除限制规则禁止访问的记录。',
   noDataRules: '这个应用没有安装数据规则。',
   listChanged: '列表已变化，请重试。',
   defaultAccess: {
@@ -48,6 +48,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     edit: '默认范围详情',
     resource: '业务对象',
     chooseResource: '请选择业务对象',
+    scopesAfterResource: '选择业务对象后，可为每项操作设置数据范围。',
     action: '操作',
     scope: '数据范围',
     scopes: '操作与数据范围',
@@ -72,7 +73,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteTitle: '删除默认范围“{{name}}”？',
     deleteHint:
       '删除后，此规则提供的基础访问范围将失效；已有角色授权和其他规则保留。此操作无法撤销。',
-    back: '返回默认数据范围',
+    back: '返回默认访问',
     open: '查看或编辑',
   },
   sharingRules: {
@@ -143,7 +144,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       step: '密钥',
       disabled: '这把密钥已停用：用它发出的请求一律被拒绝。',
       expired: '这把密钥已过期：用它发出的请求一律被拒绝。',
-      unbounded: '这把密钥能做其持有者的角色允许的一切。',
+      unbounded: '这把密钥能做其持有者的角色允许的全部操作，页面访问除外。',
       bounded:
         '密钥允许的操作：{{count}} 项，且不超过持有者的角色和数据规则允许的范围。',
       personless:
@@ -291,6 +292,41 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitledHint:
         '这些页面的路由没有标题，角色编辑器只能显示其路径。请为路由设置导航或面包屑标题。',
       none: '未发现问题。',
+      problems: {
+        unknownAction: '应用已不再声明此操作。',
+        invalidPolicy: '保存的设置已不适用于此操作。',
+        invalidWriteGrant: '其中包含不能写入的字段或关联。',
+      },
+    },
+    grantProblems: {
+      unknownAction: '未知操作：{{action}}',
+      unknownScope: '未知数据范围：{{scope}}',
+      invalidScope: '数据范围 {{scope}} 的值无效',
+      scopeNotOffered: '数据范围 {{scope}} 不提供 {{selection}}',
+      duplicateScope: '数据范围 {{scope}} 重复设置',
+      invalidPolicy: '保存的设置无效',
+      unregisteredType:
+        '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 未注册',
+      noRecordAccess:
+        '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 不支持数据范围',
+      fieldNotWritable: '“{{field}}”不是“{{collection}}”中可写入的标量字段',
+      relationNotFound: '“{{collection}}”中没有关联“{{relation}}”',
+      relationTargetNotFound: '关联“{{relation}}”的目标“{{target}}”不存在',
+      throughNotSupported:
+        'through 只能用于 belongsToMany 关联，“{{relation}}”不是这种关联',
+      throughNotFound: '关联“{{relation}}”的中间表“{{through}}”不存在',
+    },
+    reasons: {
+      granted: '{{source}} 允许 {{target}}。',
+      unrestricted: '不受限的访问权限允许 {{target}}。',
+      noGrant: '没有授权允许 {{target}}。',
+      grantInvalid: '{{source}} 授予了 {{target}}，但该授权已失效。',
+      fieldNotAllowed: '有不允许使用的输入、输出、筛选、排序或分组字段。',
+      unknownField: '{{target}} 请求了未注册的字段。',
+      noRecordAccess: '没有数据范围允许此操作。',
+      emptyRecordAccess: '数据范围内没有任何记录。',
+      databaseUnavailable: '数据库权限已安装，但没有数据库连接。',
+      userRequired: '数据范围取决于已登录的用户。',
     },
   },
   ruleSubjects: {
@@ -299,14 +335,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     addSubject: '添加',
     removeSubject: '移除 {{name}}',
     addSubjectTitle: '添加适用对象',
-    addSubjectDescription: '选择规则适用的人：用户、角色或其他分组。',
+    addSubjectDescription: '可选择一个或多个：{{types}}。',
     subjectType: '类型',
     searchSubjects: '搜索',
     noSubjects: '没有匹配项。',
-    add: '添加',
-    addNamed: '添加 {{name}}',
-    added: '已添加',
     required: '必填',
+    coversEveryone: '覆盖所有可登录的用户，包括以后新增的用户。',
+    coversEveryoneAndOthers:
+      '“{{name}}”已覆盖此处的其他对象，包括以后新增的用户。其他对象仍保留在规则中，移除“{{name}}”后继续单独生效。',
+    coversAny: '符合其中任意一项的用户都适用。',
   },
   unnamedPage: '未命名页面（{{path}}）',
   keyConflict: '此角色标识已被使用。',
@@ -341,6 +378,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   unsaved: '有未保存的更改',
   discardTitle: '放弃未保存的更改？',
   discardHint: '未保存的更改将丢失。',
+  keepEditing: '继续编辑',
   failed: '请求失败，请重试。',
   invalidRequest: '部分内容无效，请检查填写内容或筛选条件后重试。',
   retry: '重试',
@@ -413,7 +451,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: '高危 {{count}} 项',
     title: '检查修改',
     description_one:
-      '保存前确认这处修改。成员不在此列：添加或移除成员会立即生效。',
+      '保存前确认这 {{count}} 处修改。成员不在此列：添加或移除成员会立即生效。',
     description_other:
       '保存前确认这 {{count}} 处修改。成员不在此列：添加或移除成员会立即生效。',
     highRisk_one:
@@ -431,7 +469,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     added: '允许',
     removed: '移除',
     scope: '范围变更',
-    ownerAction: '{{owner}} · {{action}}',
+    ownerAction: '{{owner}}：{{action}}',
+    scopeChange: '从“{{before}}”变为“{{after}}”',
+    scopeSet: '范围：{{scope}}',
+    scopeFilter: '“{{scope}}”的条件已修改',
+    scopeOf: '{{name}}：{{change}}',
     back: '返回修改',
     confirm: '确认保存',
   },
@@ -484,7 +526,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     clear: '清空',
     hiddenSummary:
       'API 密钥不支持页面访问及 {{count}} 类仅限登录用户执行的操作，相关权限已隐藏。',
-    hiddenPagesOnly: 'API 密钥不支持页面访问，相关权限已隐藏。',
+    hiddenPagesOnly:
+      'API 密钥不支持页面访问，相关权限已隐藏。敏感和高危操作不会自动勾选，请按需逐项开启。',
     hiddenShow: '查看已隐藏清单',
     hiddenHide: '收起',
     hiddenPages: '全部页面访问',
@@ -511,10 +554,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}的全部操作',
     selectGroup: '{{group}}中的全部操作',
     selectAll: '全部操作',
-    quickAllHint: '开启除高危以外的全部操作',
+    quickAllHint: '开启除敏感和高危以外的全部操作',
     sameAsViewShort: '同查看',
     objectsHint:
-      '选择页面会启用相关操作，修改立即生效。点击标签调整数据范围，虚线表示沿用查看范围。',
+      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围，并随之变化。',
     onlyEnabled: '仅显示已开启',
     sameAsView: '和查看一样（{{scope}}）',
     sameAsObjectView: '和{{object}}的查看一样（{{scope}}）',
@@ -534,9 +577,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     confirmRiskyAction: '开启',
     dismiss: '知道了',
     noticeScopeReset_one:
-      '查看已收窄，{{actions}}已改回和查看一样（{{view}}）。',
+      '{{actions}}已限制为查看的范围（{{view}}），之后放宽查看时不会跟着变大。',
     noticeScopeReset_other:
-      '查看已收窄，{{actions}}已改回和查看一样（{{view}}）。',
+      '{{actions}}已限制为查看的范围（{{view}}），之后放宽查看时不会跟着变大。',
     noticeAutoEnabled: '已同时开启它依赖的{{actions}}。',
     noticeStaysOff_one: '{{actions}}保持关闭。',
     noticeStaysOff_other: '{{actions}}保持关闭。',
@@ -585,7 +628,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     searchTab: '搜索当前选项卡',
     undo: '撤销',
     showIds: '显示权限 ID',
-    noSettingsPage: '无独立设置页的系统能力',
     noSettingsPageEntry: '无独立页面',
     pageNotOpen: '已开启操作，但该角色无法进入此页面。',
     openPage: '开启页面',

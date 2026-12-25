@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NavigationGuardProvider } from '@nocobase/app-client';
 import { DataTableFilterSheet } from '../../client/components/data-table/filters';
@@ -61,6 +61,8 @@ const chinese = params.has('chinese');
 const long = params.has('long');
 const pending = params.has('pending');
 const horizontal = params.has('horizontal');
+// The footer keeps a hint on one side and groups its actions in a layout element on the other.
+const grouped = params.has('grouped');
 document.documentElement.dataset.theme = params.get('preset') ?? 'default';
 document.documentElement.classList.toggle('dark', params.has('dark'));
 const runtime = await createTestI18nRuntime({
@@ -90,6 +92,11 @@ function Editor() {
         {chinese ? '实例名称' : 'Instance name'}
       </label>
       <Input id='instance-name' required defaultValue='Customer portal' />
+      {grouped && (
+        <Button type='button' variant='outline' data-testid='body-action'>
+          {chinese ? '检查名称' : 'Check name'}
+        </Button>
+      )}
       {long && !kind.startsWith('alert') && (
         <div className='h-[900px]' aria-hidden='true' />
       )}
@@ -133,6 +140,39 @@ function Actions() {
   );
 }
 
+function Group({ children }: { children: ReactNode }) {
+  if (!grouped) return children;
+  return (
+    <>
+      <p
+        className='text-xs text-muted-foreground sm:mr-auto'
+        data-testid='hint'
+      >
+        {chinese
+          ? '请先完善以下必填项：实例名称、所属工作区、访问地址和负责人，然后再创建实例'
+          : 'Complete the required fields first: instance name, workspace, address and owner'}
+      </p>
+      <div
+        className='flex flex-col-reverse gap-2 sm:flex-row sm:items-center'
+        data-testid='group'
+      >
+        {(['sm', 'xs', 'icon'] as const).map((size) => (
+          <Button
+            key={size}
+            size={size}
+            variant='outline'
+            aria-label={size}
+            data-testid={`size-${size}`}
+          >
+            ?
+          </Button>
+        ))}
+        {children}
+      </div>
+    </>
+  );
+}
+
 export default function Overlay() {
   const [open, setOpen] = useState(true);
   if (kind === 'route' || kind === 'drawer') {
@@ -141,7 +181,11 @@ export default function Overlay() {
       <Component
         title={title}
         description={description}
-        footer={<Actions />}
+        footer={
+          <Group>
+            <Actions />
+          </Group>
+        }
         beforeClose={() => !pending}
       >
         <Editor />
@@ -165,19 +209,21 @@ export default function Overlay() {
           <AlertDialogFooter
             className={horizontal ? 'flex-row items-center' : undefined}
           >
-            <AlertDialogCancel disabled={pending} data-testid='cancel'>
-              {cancel}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              type='submit'
-              form='instance-form'
-              disabled={pending}
-              aria-busy={pending}
-              data-testid='submit'
-            >
-              {pending && <Spinner data-icon='inline-start' />}
-              {pending ? 'Creating instance…' : submit}
-            </AlertDialogAction>
+            <Group>
+              <AlertDialogCancel disabled={pending} data-testid='cancel'>
+                {cancel}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                type='submit'
+                form='instance-form'
+                disabled={pending}
+                aria-busy={pending}
+                data-testid='submit'
+              >
+                {pending && <Spinner data-icon='inline-start' />}
+                {pending ? 'Creating instance…' : submit}
+              </AlertDialogAction>
+            </Group>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -201,7 +247,9 @@ export default function Overlay() {
         <DialogFooter
           className={horizontal ? 'flex-row items-center' : undefined}
         >
-          <Actions />
+          <Group>
+            <Actions />
+          </Group>
         </DialogFooter>
       </DialogContent>
     </Dialog>

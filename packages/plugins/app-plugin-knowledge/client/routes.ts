@@ -26,7 +26,7 @@ export function knowledgeDefinition(
     path: normalizePath(options.path ?? '/knowledge'),
     auth: 'required',
     authz: pageAccess('knowledge'),
-    navigation: { title: 'ui.nav.knowledge', icon: BookOpen },
+    navigation: { title: 'ui.nav.knowledge', icon: BookOpen, order: 120 },
     componentLoader: async () => {
       const { KnowledgePage } = await import('./pages.js');
       const Page: ComponentType = () => createElement(KnowledgePage, { space });

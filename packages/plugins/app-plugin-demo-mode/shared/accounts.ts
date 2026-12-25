@@ -1,3 +1,6 @@
+/** Starts the token of a session quick sign-in created, so the client can tell a visitor from a person who signed in. */
+export const DEMO_VISITOR_SESSION = 'demo-visitor_';
+
 /** A display title owned by a Permission Set's client namespace, with a stable fallback for other consumers. */
 export type DemoAccountRoleTitle =
   | string

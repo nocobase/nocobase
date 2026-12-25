@@ -36,17 +36,18 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} · {{pageSize}} par page',
   },
   nav: {
-    myAccounts: 'Mes boîtes mail',
+    myAccounts: 'Paramètres de messagerie',
     mail: 'Boîtes mail',
     unread_one: '{{count}} message non lu',
     unread_other: '{{count}} messages non lus',
     unread_many: '{{count}} messages non lus',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
-    devAccounts: 'Mes boîtes mail',
+    devAccounts: 'Paramètres de messagerie',
   },
   actions: {
     refresh: 'Actualiser',
+    done: 'Terminé',
   },
   workspace: {
     pagination: 'Pages de conversations',
@@ -54,6 +55,10 @@ const frFR: LocaleResource<typeof enUS> = {
     pageRange: '{{start}}-{{end}} de {{total}}',
     noResults: '0 résultats',
     accountOfMessage: 'Compte',
+    receivedInAccount: 'Reçu dans',
+    sentFromAccount: 'Envoyé depuis',
+    toRecipients: 'À {{recipients}}',
+    noRecipients: 'Aucun destinataire',
     clearSearch: 'Effacer la recherche',
     filter: 'Filtre',
     loadingConversation: 'Chargement de la conversation…',
@@ -164,7 +169,7 @@ const frFR: LocaleResource<typeof enUS> = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
+      'Connectez une boîte mail dans Paramètres de messagerie pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
     emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',
@@ -317,6 +322,7 @@ const frFR: LocaleResource<typeof enUS> = {
     new: 'Nouveau modèle',
     edit: 'Modifier le modèle',
     name: 'Nom du modèle',
+    useNow: 'Utiliser maintenant',
     delete: 'Supprimer le modèle',
     deleteTitle: 'Supprimer le modèle ?',
     deleteDescription:
@@ -463,6 +469,14 @@ const frFR: LocaleResource<typeof enUS> = {
         "Demandez d'abord à un administrateur de configurer ce fournisseur de messagerie",
       emailAddress: 'Adresse e-mail',
       username: "Nom d'utilisateur (facultatif)",
+      passwordHints: {
+        appPassword:
+          'Saisissez un mot de passe d’application, pas celui de votre compte.',
+        authorizationCode:
+          'Saisissez un code d’autorisation ou un mot de passe propre au client, pas votre mot de passe de connexion.',
+        generic:
+          'Si la boîte mail utilise la validation en deux étapes ou la connexion sécurisée, saisissez un mot de passe d’application ou un code d’autorisation.',
+      },
       usernameDescription:
         "Généralement votre adresse e-mail. Laissez vide pour utiliser l'adresse e-mail que vous avez saisie.",
       password: 'Mot de passe',
@@ -629,7 +643,7 @@ const frFR: LocaleResource<typeof enUS> = {
     authentication:
       "L'autorisation du compte de messagerie est invalide ou a expiré. Reconnectez le compte et réessayez.",
     configuration:
-      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du compte.",
+      "La configuration du fournisseur de messagerie est incomplète ou non valide. Demandez à l'administrateur de messagerie de vérifier les paramètres du fournisseur.",
     recipient:
       'Le fournisseur de messagerie a rejeté un ou plusieurs destinataires. Vérifiez les adresses et la politique des destinataires.',
     content:

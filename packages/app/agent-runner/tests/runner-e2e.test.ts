@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runLogPath, runnerPaths } from '../src/lib/home.ts';
 import { spoolPaths } from '../src/core/events.ts';
@@ -31,6 +31,7 @@ import {
   git,
   groupAlive,
   makeRemote,
+  makeRemoteTemplate,
   registerRunner,
   removeDir,
   startDaemon,
@@ -79,6 +80,18 @@ describe('runner end to end', () => {
     removeDir(home);
     removeDir(workRootOf(home));
     removeDir(scratch);
+  });
+
+  let remoteTemplate: string | undefined;
+  function createRemote() {
+    if (!remoteTemplate) {
+      remoteTemplate = tempDir('runner-e2e-template-');
+      makeRemoteTemplate(remoteTemplate);
+    }
+    return makeRemote(scratch, 'origin-repo', remoteTemplate);
+  }
+  afterAll(() => {
+    if (remoteTemplate) removeDir(remoteTemplate);
   });
 
   const seedRunner = () => server.seedRunner(home, { appcli: fakeCli });
@@ -296,7 +309,7 @@ describe('runner end to end', () => {
   });
 
   it('runs a read-only step in the fixed directory without publishing or discarding its state', async () => {
-    const remote = makeRemote(scratch);
+    const remote = createRemote();
     // The run writing the subject's code holds its work directory.
     const held = `${workDirOf('PM-8')}.lock`;
     mkdirSync(held, { recursive: true });
@@ -347,7 +360,7 @@ describe('runner end to end', () => {
   });
 
   it('claims, streams events and observes an explicit agent push', async () => {
-    const remote = makeRemote(scratch);
+    const remote = createRemote();
     await daemon();
     // The production server dispatches only after the runner reports an authenticated tool.
     await waitFor(
@@ -736,7 +749,7 @@ describe('runner end to end', () => {
   it.each(['normal', 'forced'] as const)(
     'stops the process group within 15 s and retains shared work before the %s cancel acknowledgement',
     async (mode) => {
-      const remote = makeRemote(scratch);
+      const remote = createRemote();
       const run = server.enqueue({
         workspace: {
           dirs: [

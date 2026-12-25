@@ -1,5 +1,5 @@
-import { AppCommand, CommandError } from '@nocobase/app-cli';
-import { Flags, type Command, type Interfaces } from '@oclif/core';
+import { AppCommand, appPath, CommandError } from '@nocobase/app-cli';
+import { type Command, type Interfaces } from '@oclif/core';
 
 import type { ApprovalCheckEntry } from './check.ts';
 
@@ -24,7 +24,7 @@ export interface ApprovalBuildResult {
 export default class ApprovalFlowsBuild extends AppCommand {
   static override summary = 'Check the approvals and copy them into the build.';
   static override description =
-    "Checks each approval in the approvals directory offline, as `approvals check --offline` does, and stops on an error. Then replaces dist/approvals with a copy of the directory and writes dist/approvals/manifest.json with each approval's content hash, the commit and the build time. Without an approvals directory there is nothing to do.";
+    "Checks each approval in the approvals directory against registered function signatures without starting services, and stops on an error. Then replaces dist/approvals with a copy of the directory and writes dist/approvals/manifest.json with each approval's content hash, the commit and the build time. Without an approvals directory there is nothing to do.";
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %>',
@@ -32,14 +32,16 @@ export default class ApprovalFlowsBuild extends AppCommand {
   ];
 
   static override flags: {
-    dir: Interfaces.OptionFlag<string | undefined>;
-    out: Interfaces.OptionFlag<string | undefined>;
+    dir: Interfaces.OptionFlag<string>;
+    out: Interfaces.OptionFlag<string>;
   } = {
-    dir: Flags.string({
+    dir: appPath({
+      default: 'approvals',
       description:
         'The approvals directory; defaults to approvals/ in the application.',
     }),
-    out: Flags.string({
+    out: appPath({
+      default: 'dist/approvals',
       description:
         'Where to copy it; defaults to dist/approvals/ in the application.',
     }),
@@ -57,8 +59,8 @@ export default class ApprovalFlowsBuild extends AppCommand {
 
     const { appDefaultLocale, gitCommit } = await import('./local.ts');
     const defaultLocale = await appDefaultLocale(this.rootDir);
-    const dir = path.resolve(this.rootDir, flags.dir ?? 'approvals');
-    const out = path.resolve(this.rootDir, flags.out ?? 'dist/approvals');
+    const dir = flags.dir;
+    const out = flags.out;
     const exists = await stat(dir).then(
       (info) => info.isDirectory(),
       () => false,
@@ -72,9 +74,20 @@ export default class ApprovalFlowsBuild extends AppCommand {
     const extensions = await approvalExtensions(this.rootDir);
     const pageExtension = extensions.find((extension) => extension.checkPages);
     const checked: ApprovalCheckEntry[] = [];
-    const approvals: { key: string; hash: string }[] = [];
+    const { isHookFile, compiledHooks } =
+      await import('../server/code/hooks.js');
+    let functions: import('../server/definitions/check.js').ApprovalCheckContext['functions'];
+    const approvals: { key: string; hash: string; compiledHooks?: string }[] =
+      [];
     for (const directory of await findApprovalDirectories(dir)) {
       const pkg = await readApprovalPackage(directory);
+      if (!functions && [...pkg.files.keys()].some(isHookFile)) {
+        const { approvalFunctionsToken } = await import('../server/tokens.js');
+        functions = await this.withApp(async ({ app }) => {
+          app.registerProviders();
+          return app.container.resolve(approvalFunctionsToken).list();
+        });
+      }
       checked.push({
         key: pkg.key,
         directory,
@@ -82,13 +95,16 @@ export default class ApprovalFlowsBuild extends AppCommand {
           ...(await checkApprovalPackageFully(pkg, {
             ...(defaultLocale ? { defaultLocale } : {}),
             extensions,
+            ...(functions ? { functions } : {}),
           })),
           ...(pageExtension?.checkPages
             ? await pageExtension.checkPages(pkg, this.rootDir)
             : []),
         ],
       });
+      const artifact = compiledHooks(pkg.files);
       approvals.push({
+        ...(artifact ? { compiledHooks: artifact } : {}),
         key: pkg.key,
         hash: packageHash(pkg),
       });
@@ -145,6 +161,10 @@ export default class ApprovalFlowsBuild extends AppCommand {
     this.log(
       `Copied ${approvals.length} approval(s) to ${path.relative(this.rootDir, out) || out}.`,
     );
-    return { out, approvals, commit };
+    return {
+      out,
+      approvals: approvals.map(({ key, hash }) => ({ key, hash })),
+      commit,
+    };
   }
 }

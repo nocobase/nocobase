@@ -12,6 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -27,9 +28,10 @@ const agentsReplacePrices: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).put(
       '/agents/prices',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.prices', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Replace the model prices',
         operationId: 'agentsReplacePrices',

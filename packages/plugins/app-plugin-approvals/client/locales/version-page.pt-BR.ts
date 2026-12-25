@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const versionPage: (typeof admin)['versionPage'] = {
+const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
   tabs: {
     flow: 'Fluxo',
   },
@@ -12,14 +14,14 @@ const versionPage: (typeof admin)['versionPage'] = {
   noVersionHint:
     'Importe a definição do repositório para criar a primeira versão.',
   versions: {
-    activate: 'Ativar versão',
-    activated: 'Versão ativada',
+    activate: 'Usar esta versão',
+    activated: 'A V{{no}} agora é a versão atual',
     history: 'Histórico de versões',
     viewing: 'Visualizando',
     view: 'Ver',
     actionsOf: 'Ações da V{{no}}',
     remove: 'Excluir versão',
-    deleteCurrent: 'Ative outra versão antes de excluir esta.',
+    deleteCurrent: 'Use outra versão antes de excluir esta.',
   },
 };
 

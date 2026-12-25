@@ -29,15 +29,18 @@ const enUS = {
     attention: 'Needs attention',
     reset: 'Reset',
   },
+  source: {
+    label: 'Source',
+    all: 'All sources',
+    official: 'Official',
+    custom: 'Custom',
+    'third-party': 'Third-party',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Version',
     status: 'Status',
     actions: 'Actions',
-  },
-  groups: {
-    enabled: 'Enabled {{count}}',
-    disabled: 'Not enabled {{count}}',
   },
   status: {
     enabled: 'Enabled',
@@ -86,6 +89,7 @@ const enUS = {
     enable: 'How to enable',
     enableFor: 'How to enable {{title}}',
     close: 'Close',
+    done: 'Done',
   },
   commands: {
     title: 'Commands for {{title}}',

@@ -29,7 +29,8 @@ export function RefreshButton({
             size='icon'
             aria-label={label}
             aria-busy={refreshing}
-            aria-disabled={refreshing || undefined}
+            disabled={refreshing}
+            focusableWhenDisabled
             onClick={() => {
               if (!refreshing) onRefresh();
             }}
@@ -38,7 +39,9 @@ export function RefreshButton({
       >
         <RefreshCw
           aria-hidden='true'
-          className={cn(refreshing && 'animate-spin')}
+          className={cn(
+            refreshing && 'animate-spin motion-reduce:animate-none',
+          )}
         />
       </TooltipTrigger>
       <TooltipContent side='bottom'>{label}</TooltipContent>

@@ -3,6 +3,7 @@ import { declaredRouteActionsOf } from '@nocobase/app-server/router';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 import type {
   AuthorizationTitle,
+  ResourceActionRisk,
   ResourceRef,
 } from '@nocobase/authorization/core';
 
@@ -47,6 +48,9 @@ export function businessActions(
   for (const item of authz.resources.list()) {
     const resource = { type: 'resource', id: item.id };
     const surface = item.surface ?? 'app';
+    const pages = (item.usedOn ?? []).map((page) =>
+      typeof page === 'string' ? page : page.page,
+    );
     for (const [name, action] of Object.entries(item.actions)) {
       const reason = i18n(item.humanOnly ?? action.humanOnly);
       const title = i18n(action.title);
@@ -62,6 +66,7 @@ export function businessActions(
           ...(title ? { title } : {}),
           ...(description ? { description } : {}),
           ...(action.risk ? { risk: action.risk } : {}),
+          ...(pages.length ? { pages } : {}),
           ...(reason
             ? { grantable: false, reason }
             : surface !== 'settings' && action.agentDefault
@@ -72,6 +77,17 @@ export function businessActions(
     }
   }
   return found;
+}
+
+/**
+ * Whether an agent that follows its person's business permissions (`caller_business`) takes an action: settings and
+ * high-risk actions are only for an agent they were ticked for.
+ */
+function followsCaller(
+  surface: string | undefined,
+  risk: ResourceActionRisk | undefined,
+): boolean {
+  return (surface ?? 'app') !== 'settings' && risk !== 'high';
 }
 
 /** Re-evaluate the waking user's permissions, including key scope and surface prerequisites, for each call. */
@@ -94,7 +110,8 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
       const candidates = businessActions(authz).filter(({ option }) => {
         if (!enforceAgent) return true;
         if (option.grantable === false) return false;
-        if (followCallerBusiness) return option.surface !== 'settings';
+        if (followCallerBusiness)
+          return followsCaller(option.surface, option.risk);
         return wanted!.has(option.key);
       });
       if (!candidates.length) return new Set<string>();
@@ -123,8 +140,8 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
 
 /**
  * A run or OnlineAgent can call a route directly, without asking for a manifest. Limit it to its saved, grantable
- * actions here (or non-settings business actions when `actionScope` is `caller_business`, always blocking human-only
- * actions). Never return true: authentication still checks the route's credential schemes and the route checks the
+ * actions here (or business actions that are not high-risk when `actionScope` is `caller_business`, always blocking
+ * human-only actions). Never return true: authentication still checks the route's credential schemes and the route checks the
  * waking user's current permissions and record scope.
  */
 export function runActionPolicy(
@@ -160,16 +177,16 @@ export function runActionPolicy(
         if (!agent) return false;
         if (runData?.run.run.parentRunId && !isReadingAction(key)) return false;
         if (agent.actionScope === 'caller_business')
-          return (resource?.surface ?? 'app') !== 'settings';
+          return followsCaller(resource?.surface, registered.risk);
         return agent.actions?.includes(key) ?? false;
       }
       if (!agent) {
         if (onlineData?.strictAgent) return false;
-        return (resource?.surface ?? 'app') !== 'settings';
+        return followsCaller(resource?.surface, registered.risk);
       }
       if (agent.status === 'disabled') return false;
       if (agent.actionScope === 'caller_business')
-        return (resource?.surface ?? 'app') !== 'settings';
+        return followsCaller(resource?.surface, registered.risk);
       return agent.actions?.includes(key) ?? false;
     };
     if (

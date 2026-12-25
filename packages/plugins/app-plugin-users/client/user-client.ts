@@ -1,5 +1,18 @@
 import type { ApiClient } from '@nocobase/app-client';
 
+import type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
+import type { UserScopeText } from '../shared/user-scope.js';
+
+export type {
+  AcceptUserInvitationInput,
+  PublicUserInvitation,
+  UserInvitationResult,
+} from '../shared/invitations.js';
+
 export type UserRoleValue = string | readonly string[];
 
 export interface UserRoleOption {
@@ -104,43 +117,6 @@ export interface InviteUsersInput {
   readonly locale?: string;
 }
 
-export type UserInvitationResult =
-  | {
-      readonly email: string;
-      readonly outcome: 'invited';
-      readonly invitationId: string;
-      readonly emailSent: boolean;
-      readonly inviteUrl?: string;
-    }
-  | {
-      readonly email: string;
-      readonly outcome: 'existingUser';
-      readonly userId: string;
-    };
-
-export interface PublicUserInvitation {
-  readonly email: string;
-  readonly inviterName: string;
-  readonly summary: readonly string[];
-  readonly expiresAt: string;
-  /** The invitation's language, which the page opens in; null for older invitations. */
-  readonly locale: string | null;
-  /** The password lengths a new account accepts, when the server reports them. */
-  readonly passwordPolicy?: {
-    readonly minLength: number;
-    readonly maxLength: number;
-  };
-}
-
-export interface AcceptUserInvitationInput {
-  readonly token: string;
-  readonly name: string;
-  readonly username?: string;
-  readonly password: string;
-  /** The language the page shows, kept as a new account's language. */
-  readonly locale?: string;
-}
-
 export interface AcceptedUserInvitation {
   readonly email: string;
   readonly existingAccount: boolean;
@@ -166,6 +142,33 @@ export interface ResolvedUserScope {
   readonly total: number;
   /** The first `previewSize` people, with names. */
   readonly users: readonly UserScopeUser[];
+  /** The person the scope was resolved for, when the viewer may see them. */
+  readonly subject?: UserScopePerson | null;
+  /** How the conditions that work their people out in steps found them. */
+  readonly traces?: readonly UserScopeTraceResult[];
+}
+
+export interface UserScopePerson {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** How one condition got from the person it was resolved for to its people. */
+export interface UserScopeTraceResult {
+  /** The position of the condition. */
+  readonly condition: number;
+  readonly steps: readonly UserScopeTraceStepView[];
+  readonly total: number;
+  /** The first people found, with names. */
+  readonly users: readonly UserScopePerson[];
+  /** The steps are left out, because they could tell of someone the viewer may not see. */
+  readonly withheld?: boolean;
+}
+
+export interface UserScopeTraceStepView {
+  readonly label: UserScopeText;
+  readonly note?: UserScopeText;
+  readonly users?: readonly UserScopePerson[];
 }
 
 export interface UserScopeCandidatePage {

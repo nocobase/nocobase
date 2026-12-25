@@ -31,7 +31,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 
 import type { InboxNotice } from './model.js';
 import type { InboxEntryRenderer } from './registry.js';
-import type { InboxSource } from './source.js';
+import { sourceNoticeKinds, type InboxSource } from './source.js';
 
 /** A list others add to while the application runs; the inbox re-renders when it changes. */
 export interface InboxExtensionList<T> {
@@ -123,7 +123,16 @@ export function combineInboxSources(
     if (!values.length && failure) throw failure.reason;
     return values;
   };
+  const noticeKinds = sources.map(sourceNoticeKinds);
   return {
+    sources,
+    ...(noticeKinds.includes(undefined)
+      ? {}
+      : {
+          noticeKinds: [
+            ...new Set(noticeKinds.flatMap((kinds) => kinds ?? [])),
+          ],
+        }),
     id: sources.length
       ? sources.map((source) => source.id).join('+')
       : 'notifications',

@@ -629,6 +629,7 @@ describe('user scopes', () => {
   describe('HTTP API', () => {
     function application(
       mode: 'anonymous' | 'forbidden' | 'allowed' | 'manager',
+      visible: true | string[] = true,
     ): AppPluginApplication {
       const deny = () =>
         Promise.reject(
@@ -659,7 +660,40 @@ describe('user scopes', () => {
                 ? deny()
                 : request.action === 'view'
                   ? Promise.resolve({
-                      read: true,
+                      read:
+                        visible === true
+                          ? true
+                          : {
+                              fields: [
+                                'id',
+                                'name',
+                                'username',
+                                'email',
+                                'emailVerified',
+                                'disabledAt',
+                                'kind',
+                                'description',
+                                'createdAt',
+                                'updatedAt',
+                                'deletedAt',
+                              ],
+                              scope: {
+                                kind: 'filter' as const,
+                                version: 1 as const,
+                                root: {
+                                  kind: 'group' as const,
+                                  logic: 'and' as const,
+                                  items: [
+                                    {
+                                      kind: 'condition' as const,
+                                      path: ['id'],
+                                      operator: '$in' as const,
+                                      value: visible,
+                                    },
+                                  ],
+                                },
+                              },
+                            },
                       update: true,
                       create: true,
                       delete: true,
@@ -840,6 +874,58 @@ describe('user scopes', () => {
         status: 200,
         userIds: [ids.Erin],
       });
+    });
+
+    it('says how a condition found its people, naming only those the viewer may see', async () => {
+      let found: string[] = [ids.Bob!];
+      scopes.register({
+        key: 'chain',
+        title: 'By steps',
+        params: z.strictObject({}),
+        resolve: () =>
+          Promise.resolve({
+            userIds: found,
+            trace: [
+              { label: { text: 'Sales' }, userIds: [ids.Carol!] },
+              { label: { text: 'Head office' }, note: { text: 'vacant' } },
+            ],
+          }),
+      });
+      const ask = async (viewer?: 'restricted') => {
+        const router = await createPluginRouter(
+          application('allowed', viewer === 'restricted' ? [ids.Bob!] : true),
+        );
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post({
+            conditions: [
+              { type: 'users', params: { userIds: [ids.Alice] } },
+              { type: 'chain', params: {} },
+            ],
+          }),
+        );
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { data: { traces: unknown } }).data
+          .traces;
+      };
+      const trace = (carol: object[]) => [
+        {
+          condition: 1,
+          steps: [
+            { label: { text: 'Sales' }, users: carol },
+            { label: { text: 'Head office' }, note: { text: 'vacant' } },
+          ],
+          total: 1,
+          users: [{ id: ids.Bob, name: 'Bob' }],
+        },
+      ];
+      expect(await ask()).toEqual(trace([{ id: ids.Carol, name: 'Carol' }]));
+      expect(await ask('restricted')).toEqual(trace([]));
+      // Finding nobody could mean a leader the viewer may not see, so how it went stays unsaid.
+      found = [];
+      expect(await ask('restricted')).toEqual([
+        { condition: 1, steps: [], total: 0, users: [], withheld: true },
+      ]);
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {

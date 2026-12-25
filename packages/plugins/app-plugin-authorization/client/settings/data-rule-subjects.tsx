@@ -1,19 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
-import { PlusIcon, XIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { CheckIcon, PlusIcon, XIcon } from 'lucide-react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from '#components/ui/popover';
 import type { AuthorizationOptionsResponse } from '../authorization-client.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
 import {
@@ -24,7 +24,15 @@ import {
 import { LoadMoreButton, SettingsError, SettingsLoading } from './shared.js';
 import { useSubjectPages } from './use-subject-pages.js';
 
-/** Who a sharing or restriction rule applies to: chips, with a dialog that searches each subject directory. */
+type SubjectType = AuthorizationOptionsResponse['subjectTypes'][number];
+
+/** Every signed-in person holds this subject on each request, so whoever joins later is covered as well. */
+const EVERYONE = 'authenticated';
+
+/**
+ * Who a sharing or restriction rule applies to: chips in a box that opens a searchable list in place, wherever it is
+ * clicked. A rule reaches a person through any one of its subjects, which the line under the box spells out.
+ */
 export function RuleSubjects({
   kind,
   catalog,
@@ -41,16 +49,39 @@ export function RuleSubjects({
   readonly titles: ReadonlyMap<string, string>;
   readonly readOnly: boolean;
   readonly error?: string | undefined;
-  readonly onChange: (value: readonly RuleSubject[]) => void;
+  /** `title` names a subject just added, which `titles` may not hold yet. */
+  readonly onChange: (value: readonly RuleSubject[], title?: string) => void;
 }): ReactElement {
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
-  const [adding, setAdding] = useState(false);
-  const typeTitle = (type: string): string => {
-    const option = catalog.subjectTypes.find((item) => item.type === type);
-    return option ? text(option.title) : type;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const typeOf = (type: string): SubjectType | undefined =>
+    catalog.subjectTypes.find((item) => item.type === type);
+  const nameOf = (subject: RuleSubject): string => {
+    const option = typeOf(subject.type);
+    return (
+      titles.get(subjectKey(subject)) ??
+      (option?.selection.type === 'fixed' ? text(option.title) : subject.id)
+    );
   };
-  const chosen = new Set(value.map(subjectKey));
+  const toggle = (subject: RuleSubject, title: string): void => {
+    const rest = value.filter(
+      (item) => subjectKey(item) !== subjectKey(subject),
+    );
+    if (rest.length < value.length) onChange(rest);
+    else onChange([...value, subject], title);
+  };
+  const everyone = value.find((subject) => subject.type === EVERYONE);
+  const coverage = everyone
+    ? value.length > 1
+      ? t('settings.ruleSubjects.coversEveryoneAndOthers', {
+          name: nameOf(everyone),
+        })
+      : t('settings.ruleSubjects.coversEveryone')
+    : value.length > 1
+      ? t('settings.ruleSubjects.coversAny')
+      : undefined;
   // A group cannot carry aria-required, so the required hint and any error describe the group and its Add button.
   const described = [
     `${kind.key}-subjects-required`,
@@ -64,67 +95,104 @@ export function RuleSubjects({
       aria-describedby={described}
       className='flex flex-col gap-1.5'
     >
-      <Label id={`${kind.key}-subjects`}>
+      <Label id={`${kind.key}-subjects`} required>
         {t(`settings.${kind.texts}.subjects`)}
-        <span aria-hidden='true' className='text-destructive'>
-          *
-        </span>
       </Label>
       <span id={`${kind.key}-subjects-required`} className='sr-only'>
         {t('settings.ruleSubjects.required')}
       </span>
       <div
-        role='list'
-        aria-labelledby={`${kind.key}-subjects`}
+        ref={boxRef}
         aria-invalid={error ? true : undefined}
         tabIndex={error ? -1 : undefined}
-        className='flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1.5 aria-invalid:border-destructive'
+        className='relative isolate flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input px-2 py-1.5 has-[[data-slot=popover-trigger]:focus-visible]:border-ring has-[[data-slot=popover-trigger]:focus-visible]:ring-[3px] has-[[data-slot=popover-trigger]:focus-visible]:ring-ring/50 aria-invalid:border-destructive'
       >
-        {value.map((subject) => (
-          <Badge
-            key={subjectKey(subject)}
-            role='listitem'
-            variant='secondary'
-            className='gap-1'
+        {value.length ? (
+          <div
+            role='list'
+            aria-labelledby={`${kind.key}-subjects`}
+            className='contents'
           >
-            <span className='text-muted-foreground'>
-              {typeTitle(subject.type)}
-            </span>
-            {titles.get(subjectKey(subject)) ?? subject.id}
-            {!readOnly && (
-              <button
-                type='button'
-                className='rounded-sm opacity-70 hover:opacity-100'
-                aria-label={t('settings.ruleSubjects.removeSubject', {
-                  name: titles.get(subjectKey(subject)) ?? subject.id,
-                })}
-                onClick={() =>
-                  onChange(
-                    value.filter(
-                      (item) => subjectKey(item) !== subjectKey(subject),
-                    ),
-                  )
-                }
-              >
-                <XIcon className='size-3' />
-              </button>
-            )}
-          </Badge>
-        ))}
+            {value.map((subject) => {
+              const option = typeOf(subject.type);
+              return (
+                <Badge
+                  key={subjectKey(subject)}
+                  role='listitem'
+                  variant='secondary'
+                  className='relative z-10 max-w-full gap-1'
+                >
+                  {/* A fixed subject is its own kind, so naming the kind would say the same twice. */}
+                  {option?.selection.type === 'fixed' ? null : (
+                    <span className='text-muted-foreground'>
+                      {option ? text(option.title) : subject.type}
+                    </span>
+                  )}
+                  <span className='truncate'>{nameOf(subject)}</span>
+                  {!readOnly && (
+                    <button
+                      type='button'
+                      className='rounded-sm opacity-70 hover:opacity-100'
+                      aria-label={t('settings.ruleSubjects.removeSubject', {
+                        name: nameOf(subject),
+                      })}
+                      onClick={() =>
+                        onChange(
+                          value.filter(
+                            (item) => subjectKey(item) !== subjectKey(subject),
+                          ),
+                        )
+                      }
+                    >
+                      <XIcon className='size-3' />
+                    </button>
+                  )}
+                </Badge>
+              );
+            })}
+          </div>
+        ) : null}
         {!readOnly && (
-          <Button
-            type='button'
-            size='sm'
-            variant='ghost'
-            className='h-6 px-2'
-            aria-describedby={described}
-            onClick={() => setAdding(true)}
-          >
-            <PlusIcon />
-            {t('settings.ruleSubjects.addSubject')}
-          </Button>
+          <Popover open={open} onOpenChange={setOpen}>
+            {/* The button's `after` layer covers the box, so its empty space opens the list too; chips sit above. */}
+            <PopoverTrigger
+              render={
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  className='static h-6 px-2 after:absolute after:inset-0 after:cursor-pointer after:rounded-md hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0'
+                  aria-describedby={described}
+                />
+              }
+            >
+              <PlusIcon />
+              {t('settings.ruleSubjects.addSubject')}
+            </PopoverTrigger>
+            <PopoverContent
+              anchor={boxRef}
+              align='start'
+              className='w-(--anchor-width) min-w-64'
+            >
+              <SubjectPicker
+                path={kind.path}
+                types={catalog.subjectTypes}
+                chosen={new Set(value.map(subjectKey))}
+                onToggle={toggle}
+              />
+            </PopoverContent>
+          </Popover>
         )}
       </div>
+      {coverage && (
+        <p
+          data-slot='rule-subjects-coverage'
+          aria-live='polite'
+          className='text-xs text-muted-foreground'
+        >
+          {coverage}
+        </p>
+      )}
       {error && (
         <p
           id={`${kind.key}-subjects-error`}
@@ -133,161 +201,146 @@ export function RuleSubjects({
           {error}
         </p>
       )}
-      {adding && (
-        <AddSubjects
-          path={kind.path}
-          catalog={catalog}
-          chosen={chosen}
-          onAdd={(subject) => onChange([...value, subject])}
-          onClose={() => setAdding(false)}
-        />
-      )}
     </div>
   );
 }
 
-function AddSubjects({
+/** The kinds that are one subject, such as everyone, above a search of the directory kinds. Several can be ticked. */
+function SubjectPicker({
   path,
-  catalog,
+  types,
   chosen,
-  onAdd,
-  onClose,
+  onToggle,
 }: {
   readonly path: string;
-  readonly catalog: AuthorizationOptionsResponse;
+  readonly types: readonly SubjectType[];
   readonly chosen: ReadonlySet<string>;
-  readonly onAdd: (subject: RuleSubject) => void;
-  readonly onClose: () => void;
+  readonly onToggle: (subject: RuleSubject, title: string) => void;
 }): ReactElement {
-  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
-  const types = catalog.subjectTypes;
-  const [type, setType] = useState(types[0]?.type ?? '');
+  const directories = types.filter(
+    (item) => item.selection.type === 'collection',
+  );
+  const [type, setType] = useState(directories[0]?.type ?? '');
   const [query, setQuery] = useState('');
-  const option = types.find((item) => item.type === type);
-  const fixed =
-    option?.selection.type === 'fixed' ? option.selection : undefined;
   const { key, result, error, loadingMore, loadMore, retry } = useSubjectPages({
     path,
     type,
     search: query.trim(),
-    enabled: !fixed,
+    enabled: type !== '',
   });
+  const searchLabel = t('settings.ruleSubjects.searchSubjects');
 
   const row = (subject: RuleSubject, title: string, description?: string) => {
     const added = chosen.has(subjectKey(subject));
     return (
-      <li
-        key={subjectKey(subject)}
-        className='flex items-center justify-between gap-3 px-3 py-2'
-      >
-        <div className='min-w-0'>
-          <div className='truncate text-sm font-medium'>{title}</div>
-          {description && (
-            <div className='truncate text-xs text-muted-foreground'>
-              {description}
-            </div>
-          )}
-        </div>
+      <li key={subjectKey(subject)}>
         <Button
           type='button'
-          size='sm'
-          variant='outline'
-          disabled={added}
-          aria-label={t('settings.ruleSubjects.addNamed', { name: title })}
-          onClick={() => onAdd(subject)}
+          variant='ghost'
+          className='h-auto min-h-9 w-full justify-start gap-2 px-2 py-1.5 text-left font-normal'
+          aria-pressed={added}
+          aria-label={title}
+          onClick={() => onToggle(subject, title)}
         >
-          {added
-            ? t('settings.ruleSubjects.added')
-            : t('settings.ruleSubjects.add')}
+          <CheckIcon aria-hidden className={added ? '' : 'invisible'} />
+          <span className='min-w-0'>
+            <span className='block truncate'>{title}</span>
+            {description && (
+              <span className='block truncate text-xs text-muted-foreground'>
+                {description}
+              </span>
+            )}
+          </span>
         </Button>
       </li>
     );
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent className='sm:max-w-lg'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('settings.ruleSubjects.addSubjectTitle')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('settings.ruleSubjects.addSubjectDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='flex flex-col gap-3'>
-          {types.length > 1 && (
-            <div
-              role='group'
-              aria-label={t('settings.ruleSubjects.subjectType')}
-              className='flex flex-wrap gap-1'
-            >
-              {types.map((item) => (
-                <Button
-                  key={item.type}
-                  type='button'
-                  size='sm'
-                  variant={item.type === type ? 'secondary' : 'ghost'}
-                  aria-pressed={item.type === type}
-                  onClick={() => setType(item.type)}
-                >
-                  {text(item.title)}
-                </Button>
-              ))}
-            </div>
-          )}
-          {fixed ? (
-            <ul className='divide-y rounded-lg border'>
-              {row({ type, id: fixed.id }, text(option?.title))}
-            </ul>
-          ) : (
-            <>
-              <Input
-                type='search'
-                autoFocus
-                value={query}
-                placeholder={t('settings.ruleSubjects.searchSubjects')}
-                aria-label={t('settings.ruleSubjects.searchSubjects')}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <SettingsError error={error} retry={retry} />
-              {!result || result.key !== key ? (
-                error ? null : (
-                  <SettingsLoading />
+    <>
+      <PopoverTitle className='sr-only'>
+        {t('settings.ruleSubjects.addSubjectTitle')}
+      </PopoverTitle>
+      <PopoverDescription className='text-xs'>
+        {t('settings.ruleSubjects.addSubjectDescription', {
+          types: new Intl.ListFormat(i18n.language, {
+            type: 'disjunction',
+          }).format(types.map((item) => text(item.title))),
+        })}
+      </PopoverDescription>
+      {types.length > directories.length && (
+        <ul className='grid gap-0.5'>
+          {types.map((item) =>
+            item.selection.type === 'fixed'
+              ? row(
+                  { type: item.type, id: item.selection.id },
+                  text(item.title),
                 )
-              ) : result.items.length === 0 ? (
-                <p className='py-6 text-center text-sm text-muted-foreground'>
-                  {t('settings.ruleSubjects.noSubjects')}
-                </p>
-              ) : (
-                <ul className='max-h-80 divide-y overflow-y-auto rounded-lg border'>
-                  {result.items.map((item) =>
-                    row(
-                      { type, id: item.id },
-                      text(item.title),
-                      item.description === undefined
-                        ? undefined
-                        : text(item.description),
-                    ),
-                  )}
-                  <LoadMoreButton
-                    shown={result.items.length}
-                    total={result.total}
-                    loading={loadingMore}
-                    onClick={loadMore}
-                  />
-                </ul>
-              )}
-            </>
+              : null,
           )}
+        </ul>
+      )}
+      {directories.length > 1 && (
+        <div
+          role='group'
+          aria-label={t('settings.ruleSubjects.subjectType')}
+          className='flex flex-wrap gap-1'
+        >
+          {directories.map((item) => (
+            <Button
+              key={item.type}
+              type='button'
+              size='sm'
+              variant={item.type === type ? 'secondary' : 'ghost'}
+              aria-pressed={item.type === type}
+              onClick={() => setType(item.type)}
+            >
+              {text(item.title)}
+            </Button>
+          ))}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+      {type && (
+        <>
+          <Input
+            type='search'
+            value={query}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <SettingsError error={error} retry={retry} />
+          {!result || result.key !== key ? (
+            error ? null : (
+              <SettingsLoading />
+            )
+          ) : result.items.length === 0 ? (
+            <p className='py-4 text-center text-sm text-muted-foreground'>
+              {t('settings.ruleSubjects.noSubjects')}
+            </p>
+          ) : (
+            <ul className='grid max-h-60 gap-0.5 overflow-y-auto'>
+              {result.items.map((item) =>
+                row(
+                  { type, id: item.id },
+                  text(item.title),
+                  item.description === undefined
+                    ? undefined
+                    : text(item.description),
+                ),
+              )}
+              <LoadMoreButton
+                shown={result.items.length}
+                total={result.total}
+                loading={loadingMore}
+                onClick={loadMore}
+              />
+            </ul>
+          )}
+        </>
+      )}
+    </>
   );
 }

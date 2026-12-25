@@ -374,11 +374,23 @@ describe('MailClient', () => {
 
   it('maps P1 mailbox-management calls onto encoded Mail API paths', async () => {
     const request = vi.fn(async ({ path }: { path: string }) => ({
-      data: path === 'mail/messages/countUnread' ? 4 : {},
+      data:
+        path === 'mail/messages/countUnread'
+          ? 4
+          : path === 'mail/messages/count'
+            ? 3
+            : {},
     }));
     const client = new MailClient(appClient(request));
 
     await expect(client.getUnreadCount()).resolves.toBe(4);
+    await expect(
+      client.countMessages({ folderId: 'inbox', unread: true }),
+    ).resolves.toBe(3);
+    expect(request).toHaveBeenLastCalledWith({
+      path: 'mail/messages/count',
+      query: { folderId: 'inbox', unread: true },
+    });
     await client.saveSignature({
       id: 'signature/1',
       accountId: 'account/1',

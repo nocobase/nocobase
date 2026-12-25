@@ -10,6 +10,11 @@ function: Application deployment builds
     "expected": "The deployed app shows the updated client and returns the updated server response from the same checkout."
   },
   {
+    "key": "app-build.nested-workspace",
+    "title": "A developer deploys a dev-local application with its own packages/* plugin",
+    "expected": "The production build succeeds and the deployed application opens the local plugin page alongside the framework features from the enclosing repository."
+  },
+  {
     "key": "app-build.linked-plugin",
     "title": "A developer packages an unpublished plugin linked to the local Default app",
     "expected": "The deployment includes the linked plugin's compiled server files and loads the plugin without a registry release."
@@ -43,6 +48,21 @@ function: Application deployment builds
     "key": "app-build.remote-manifest",
     "title": "An operator checks a release with conflicting manifests before remote installation",
     "expected": "Remote installation stops before uploading the archive to the target server."
+  },
+  {
+    "key": "app-build.libc",
+    "title": "An operator installs a Linux release built for a different C library",
+    "expected": "The installer identifies the incompatible build before the active release changes."
+  },
+  {
+    "key": "app-build.external-override",
+    "title": "An operator upgrades an application that selects an external database through the environment",
+    "expected": "The upgrade requires confirmation of an external backup even when the configuration file names SQLite."
+  },
+  {
+    "key": "app-build.sqlite-override",
+    "title": "An operator restores an upgrade backup with competing SQLite file settings",
+    "expected": "The restored records appear in the same file the application opened, with DB_DATABASE taking precedence over database, then DB_FILENAME and finally filename. Other files stay untouched."
   }
 ]
 ```

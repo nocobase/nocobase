@@ -1,5 +1,104 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.28
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- 4e47726: Share repository action options between request validation and OpenAPI generation.
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/db@3.0.0-beta.4
+  - @nocobase/db-postgres@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.3
+  - @nocobase/db-oracle@3.0.0-beta.3
+  - @nocobase/db-mssql@3.0.0-beta.3
+  - @nocobase/db-sqlite@3.0.0-beta.2
+
+## 5.0.0-beta.27
+
+### Minor Changes
+
+- f04a12b: Add, edit, test, enable and delete authenticators through `/api/authentication/settings/authenticators`, and turn username sign-in, command line sign-in and API keys on or off, change or restore them from their rows on the Authentication settings page. The page shows which configuration turns each sign-in method on, and tells a method that is off or could not be used from one that is not configured. A change that could cut people off from their accounts asks first, and an authenticator something else uses is not deleted. The sign-in page shows enabled authenticators without code changes through `useAuthenticatorSignInButtons()` and `useAuthenticatorSignInMethods()`, and authenticator types can add panels to the account security page. An authenticator can also manage which accounts it links to people. To adopt the hooks in an existing application, follow the authenticators section of the `nocobase-app-upgrade` Skill.
+
+### Patch Changes
+
+- f04a12b: A named configuration entry whose name ends in a word such as `key`, `token`, `secret` or `password`, for example the authenticator `api-key` or `corp-token`, is no longer treated as a secret as a whole. Its settings are listed, changed and deleted like those of any other entry, and only its secret fields are masked and sealed.
+- Updated dependencies [062ab88]
+- Updated dependencies [f5a6c74]
+- Updated dependencies [41becc5]
+- Updated dependencies [f7210cd]
+- Updated dependencies [41becc5]
+  - @nocobase/i18n@3.0.0-beta.2
+  - @nocobase/jobs@3.0.0-beta.4
+  - @nocobase/db@3.0.0-beta.3
+  - @nocobase/db-mssql@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.2
+  - @nocobase/db-oracle@3.0.0-beta.2
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+
+## 5.0.0-beta.26
+
+### Minor Changes
+
+- ae95a11: Let a configuration section mark a group of named entries as `isolated`, so an error in one entry is a warning at startup and on reload instead of stopping the application, while `config check` still reports it and saving a new invalid value is still refused.
+- 23d57bf: Tell a project's own plugins from official and third-party ones: the plugins page marks and filters them, `GET /api/foundation/plugins` and `plugin inspect` return `source`, and `pnpm build` records it for deployments.
+
+### Patch Changes
+
+- 9e91683: Answer every `/api` request, errors included, with `X-Content-Type-Options: nosniff` unless the route sets the header itself.
+- e15894b: Let a plugin list exported entries it has deprecated in `nocobase.deprecatedEntries`. The plugins page and `plugin inspect` no longer report such an entry as missing, `plugin register` no longer writes it, and applications that still register it keep working. The Scheduled jobs plugin declares its `./cli` entry deprecated, so new applications no longer see it reported as only partly enabled.
+- 4ba202d: `nocobase openapi check` accepts a route open to agents that lists alternative actions in `requiresAny` and names no single `action`. The default policy for agents already enforced such a list.
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- ca3156c: Register a plugin's configuration section together with the plugin. A plugin declares the section in `nocobase.appConfig` and ships its file under `templates/`; `plugin register` creates that file in `server/config/` and adds the section to `server/config/index.ts`, also for a plugin registered earlier without it, and `plugin unregister` and `plugin remove` take both out again. A configuration file the application changed or uses elsewhere is never deleted: the command changes nothing and fails with `PLUGIN_STILL_REFERENCED`, naming the file. When `server/config/index.ts` cannot be edited, the plugin is registered and the command ends as `partial-success` with the code to add. `config check` suggests `plugin register` for a section it can add. Mailboxes, Knowledge base, Approvals, Verification, LDAP sign-in and Demo mode declare their sections.
+
+  Under `--json`, the plan of `plugin register`, `plugin unregister` and `plugin remove` gains `configChanged` and `configFiles`, and the plan of `plugin register` also `configSection`, `configFile` and `skippedConfig`. A section left to register by hand is reported in `issues` with the code `PLUGIN_CONFIG_NOT_REGISTERED`, and a name or file in its way fails with `PLUGIN_CONFIG_CONFLICT`. `plugin register --disabled` fails with `PLUGIN_CONFIG_STILL_REGISTERED` while the section is still registered. A plugin that is still referenced now fails with `PLUGIN_STILL_REFERENCED` instead of `PLUGIN_COMMAND_FAILED`.
+
+- Updated dependencies [eac8722]
+- Updated dependencies [904f991]
+- Updated dependencies [3900b4a]
+- Updated dependencies [2bab457]
+- Updated dependencies [cd4302f]
+- Updated dependencies [89c33e2]
+- Updated dependencies [c3c9b2a]
+  - @nocobase/jobs@3.0.0-beta.3
+  - @nocobase/mailer@3.0.0-beta.2
+  - @nocobase/message-broker@3.0.0-beta.2
+  - @nocobase/session@3.0.0-beta.2
+  - @nocobase/db@3.0.0-beta.2
+  - @nocobase/app-websocket@3.0.0-beta.2
+  - @nocobase/backup@3.0.0-beta.2
+  - @nocobase/db-mssql@3.0.0-beta.2
+  - @nocobase/db-mysql@3.0.0-beta.2
+  - @nocobase/db-oracle@3.0.0-beta.2
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/queue@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 5.0.0-beta.25
+
+### Minor Changes
+
+- 98d78bc: A configuration validator can read what the deployment alone sets with `context.deployed(path)`, the value from `config.yml` and the environment before a store override or a code default applies, so it can check the deployment's own settings even where a value saved at runtime replaces them.
+- f45dcee: Support one-off schedule runs, overlap protection, queue counts and optional schedule management through the shared jobs service.
+
+### Patch Changes
+
+- Updated dependencies [f45dcee]
+  - @nocobase/jobs@3.0.0-beta.2
+
 ## 5.0.0-beta.24
 
 ### Minor Changes

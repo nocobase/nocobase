@@ -5,7 +5,7 @@ import { createJobExecutorService } from '@nocobase/jobs';
 import { createKnowledgeIndexing } from '../server/indexing/runtime.js';
 import { createKnowledgeIndexingRegistry } from '../server/indexing/registry.js';
 import { sqliteVecIndexingExtension } from '../server/extension/sqlite-vec/index.js';
-import { workRepo } from '../server/indexing/store.js';
+import { generationsRepo, workRepo } from '../server/indexing/store.js';
 describe('host-owned Knowledge job attempts', () => {
   let f: IndexingFixture;
   afterEach(async () => {
@@ -31,6 +31,56 @@ describe('host-owned Knowledge job attempts', () => {
     expect((await f.runtime.service.status(f.context)).availability).toBe(
       'ready',
     );
+  });
+  it('keeps a transient failure local, reports first-build unavailability and resumes an interrupted scan', async () => {
+    f = await indexingFixture({ attempts: 2 });
+    const doc = await f.create();
+    const offline = Object.assign(new Error('Private provider details.'), {
+      code: 'network',
+    });
+    f.embed.mockRejectedValueOnce(offline).mockRejectedValueOnce(offline);
+    const { generationId } = await f.enable();
+    await expect.poll(() => f.embed.mock.calls.length).toBe(2);
+    await expect
+      .poll(() => f.runtime.service.status(f.context))
+      .toMatchObject({
+        availability: 'unavailable',
+        serving: null,
+        target: {
+          state: 'building',
+          documents: { failed: 1 },
+          error: { reason: 'INDEXING_MODEL_UNAVAILABLE' },
+        },
+      });
+    const conn = f.h.database.connection();
+    // Simulate the persisted state left by an interrupted scan on an older server.
+    await generationsRepo(conn).updateMany({
+      filter: { id: generationId! },
+      values: {
+        state: 'failed',
+        scanComplete: false,
+        errorReason: 'INDEXING_MODEL_UNAVAILABLE',
+      },
+    });
+    f.advance(600001);
+    await f.tick();
+    await expect
+      .poll(
+        async () =>
+          (await f.runtime.service.status(f.context)).target?.scanComplete,
+      )
+      .toBe(true);
+    await f.runtime.service.retry(f.context, {
+      requestId: randomUUID(),
+      generationId: generationId!,
+      expectedRevision: '1',
+      acknowledgeFullRebuild: true,
+    });
+    await f.settled(doc.id);
+    expect(await f.runtime.service.status(f.context)).toMatchObject({
+      availability: 'ready',
+      serving: { id: generationId, error: null },
+    });
   });
   it('records permanent failure without consuming more host attempts or sweeping it forever', async () => {
     f = await indexingFixture({

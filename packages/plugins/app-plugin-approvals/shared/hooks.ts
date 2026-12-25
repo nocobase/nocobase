@@ -217,6 +217,7 @@ export interface ActContext<V> extends NodeContext<V>, HookActFields {
 }
 
 export interface LeaveContext<V> extends NodeContext<V> {
+  /** `cancelled`: the applicant withdrew the document, which may come back as a new round, or it was terminated. */
   readonly outcome: 'approved' | 'rejected' | 'returned' | 'cancelled';
   /** Where a return goes: a node key or `'applicant'`. */
   readonly target?: { readonly node: string };
@@ -231,6 +232,7 @@ export interface LeaveContext<V> extends NodeContext<V> {
 }
 
 export interface EndContext<V> extends BaseContext<V> {
+  /** `withdrawn`: the applicant canceled it for good; withdrawing to change it does not end it. */
   readonly outcome: 'approved' | 'rejected' | 'withdrawn' | 'terminated';
   /** Why it was terminated. */
   readonly comment: string | null;
@@ -286,7 +288,34 @@ export interface WriteBackOptions {
   readonly existing?: string;
 }
 
+type DeliveryOptions = { readonly optional?: boolean | undefined };
+// Map the actual fields so interfaces like UserRef need no string index signature.
+type DeliveryArgument<T> = T extends string | number | boolean | null
+  ? T
+  : T extends (...args: never[]) => unknown
+    ? never
+    : T extends object
+      ? { [K in keyof T]: K extends symbol ? never : DeliveryArgument<T[K]> }
+      : never;
+type EnqueueApprovalFunction = ApprovalFunctionName extends never
+  ? <Input>(
+      name: string,
+      args: Input & DeliveryArgument<Input>,
+      options?: DeliveryOptions,
+    ) => Promise<void>
+  : <
+      Name extends ApprovalFunctionName,
+      Input extends (ApprovalFunctionTypes[Name] extends { args: infer Args }
+        ? Args
+        : never),
+    >(
+      name: Name,
+      args: Input & DeliveryArgument<Input>,
+      options?: DeliveryOptions,
+    ) => Promise<void>;
+
 export interface PostExtras {
+  readonly enqueue: EnqueueApprovalFunction;
   readonly db: HookDatabase<HookWriteRepository>;
   setRefKey(refKey: string | null): Promise<void>;
   /** Write mapped values in this transaction and return the keys of created records. */

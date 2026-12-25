@@ -10,7 +10,10 @@ import {
   installScript,
   requestedServer,
 } from '@nocobase/app-plugin-agents/server/route-kit';
-import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import {
+  agentsToken,
+  cliAccessServiceToken,
+} from '@nocobase/app-plugin-agents/server/tokens';
 
 /** GET /api/agents/dist/installScript. */
 const agentsGetRunnerInstallScript: AppApiRouteContribution<AppPluginApplication> =
@@ -18,10 +21,20 @@ const agentsGetRunnerInstallScript: AppApiRouteContribution<AppPluginApplication
     new Hono().get(
       '/agents/dist/installScript',
       describeRoute(installOpenapi),
-      (context) =>
-        context.body(
+      (context) => {
+        const services = container.resolve(agentsToken);
+        const cliAccess = container.has(cliAccessServiceToken)
+          ? container.resolve(cliAccessServiceToken)
+          : undefined;
+        const brand = cliAccess?.brand();
+        const cliEnabled = cliAccess ? cliAccess.settings().enabled : true;
+        return context.body(
           installScript({
-            cli: container.resolve(agentsToken).cli.name,
+            cli: brand?.bin ?? services.cli.name,
+            product: brand?.product ?? services.cli.name,
+            ...(brand?.displayName ? { displayName: brand.displayName } : {}),
+            ...(brand?.envPrefix ? { envPrefix: brand.envPrefix } : {}),
+            cliEnabled,
             server: requestedServer(context, {
               publicBasePath,
               publicOrigin: () =>
@@ -33,7 +46,8 @@ const agentsGetRunnerInstallScript: AppApiRouteContribution<AppPluginApplication
             'content-type': 'text/x-shellscript; charset=utf-8',
             'cache-control': 'no-cache',
           },
-        ),
+        );
+      },
     ),
   );
 

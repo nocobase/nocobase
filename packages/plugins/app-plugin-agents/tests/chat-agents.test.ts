@@ -739,6 +739,55 @@ describe('Chat Agents', () => {
     ).toBe('minimal');
   });
 
+  it('saves a Chat Agent as a person’s default while it can answer them', async () => {
+    await setUp();
+    await add({
+      modelService: 'acme-ai',
+      agents: [{ model: 'fast' }, { model: 'deep' }],
+    });
+    const [deep, fast] = ['deep', 'fast'].map((model) =>
+      chatAgentId('acme-ai', model),
+    );
+    const choose = (defaultAgentId: string, role = 'member') =>
+      h.request('PATCH', '/agents/chatPreferences', {
+        user: 'alice',
+        headers: { 'x-test-roles': role },
+        body: { defaultAgentId },
+      });
+    const update = async (id: string, body: object) =>
+      h.request('PATCH', '/agents/' + id, {
+        user: 'admin',
+        can: MANAGE,
+        body: {
+          ...body,
+          expectedRevision: (await h.services.agents.get(id)).revision,
+        },
+      });
+
+    // The one that is not the system default, so that only the saved choice can mark it.
+    expect((await choose(fast)).status).toBe(200);
+    const listed = await h.request('GET', '/agents/chatAgents', {
+      user: 'alice',
+    });
+    expect(
+      listed.body.data.filter(
+        (agent: { isMyDefault: boolean }) => agent.isMyDefault,
+      ),
+    ).toEqual([expect.objectContaining({ id: fast, isSystemDefault: false })]);
+
+    // Neither one limited to roles the person has none of, nor a disabled one.
+    expect((await update(deep, { chatRoles: ['sales'] })).status).toBe(200);
+    expect((await choose(deep)).status).toBe(403);
+    expect((await choose(deep, 'sales')).status).toBe(200);
+    expect((await choose(fast)).status).toBe(200);
+    expect((await update(deep, { enabled: false })).status).toBe(200);
+    expect((await choose(deep, 'sales')).status).toBe(403);
+    expect(
+      (await h.request('GET', '/agents/chatPreferences', { user: 'alice' }))
+        .body.data.defaultAgentId,
+    ).toBe(fast);
+  });
+
   it('finds a person’s chats by the Chat Agent that answers them', async () => {
     await setUp();
     await add({

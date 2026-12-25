@@ -1,6 +1,7 @@
 /**
  * How the designer draws a step (ui.md 5.5): a coloured chip per node type, and people as initials with their names.
  */
+import { useApprovalSlots } from '../../extensions/slots.js';
 import { cn } from 'cn';
 import {
   ClipboardCheck,
@@ -38,12 +39,20 @@ export function TypeChip({
   className,
   label,
 }: {
-  type: StepType;
+  type: string;
   size?: 'sm' | 'md';
   className?: string;
   label?: string;
 }): ReactElement {
-  const { icon: Icon, tone } = TYPES[type];
+  const plugin = useApprovalSlots().nodeTypes.find(
+    (item) => item.type === type,
+  );
+  const { icon: Icon, tone } = Object.hasOwn(TYPES, type)
+    ? TYPES[type as StepType]
+    : {
+        icon: plugin?.icon ?? ClipboardCheck,
+        tone: plugin?.tone ?? 'bg-accent text-accent-foreground',
+      };
   if (label)
     return (
       <Badge
@@ -52,7 +61,7 @@ export function TypeChip({
         className={cn(tone, className)}
       >
         <Icon aria-hidden data-icon='inline-start' />
-        {label}
+        {plugin?.name ?? label}
       </Badge>
     );
   return (

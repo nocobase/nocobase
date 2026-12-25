@@ -13,13 +13,19 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
     "key": "roles.edit",
     "title": "An administrator changes a role's actions",
     "expected": "The Role page displays the saved actions and a user with that role can perform the newly granted action.",
+    "permission": true
+  },
+  {
+    "key": "roles.scope-stays",
+    "title": "An administrator narrows View on a role and later widens it back",
+    "expected": "Edit keeps the Records I Own it was saved with: each time the review before saving names only View, with its data scope before and after, and once saved a user holding only that role can edit their own records but not a colleague's. An action set to Same as view changes with View instead and is listed beside it with its own scope before and after.",
     "permission": true
   },
   {
@@ -30,8 +36,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.settings-group-toggle",
-    "title": "An administrator turns a whole settings group on and then off again",
-    "expected": "Clicking the Accounts & permissions group checkbox turns on every operation except sensitive and high-risk ones, which still need their own confirmation, and the group then shows as fully checked; clicking it again clears every operation in the group. A read-only System administrator holding every permission sees Restriction rules and Accounts & permissions fully checked, not partly.",
+    "title": "An administrator turns all of a settings module's operations on and then off again",
+    "expected": "In System settings, clicking the checkbox beside Users turns on every Users operation except sensitive and high-risk ones, which still need their own confirmation, and the module then shows as fully checked; clicking it again clears every Users operation. A read-only System administrator holding every permission sees Restriction rules and every other module fully checked, not partly.",
     "permission": true
   },
   {
@@ -113,7 +119,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, and checking a high-risk operation for a Same as me key follows the roles and data rules of its holder; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {
@@ -175,17 +181,17 @@ function: Roles and permission inspection
   {
     "key": "roles.editor-layout",
     "title": "An administrator scans a role's permissions on a desktop and on a phone",
-    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, and its actions in four aligned columns; at 390 px each module stacks with its switch beside its title and its actions in two columns. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
+    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, the Enter page title on one line, and each module's actions side by side, wrapping onto the next line only when the row is full, with no action name or Sensitive or High risk tag broken across lines; at 390 px each module stacks with its switch beside its title and its actions wrapping below it. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
   },
   {
     "key": "roles.blocked-requirement-visible",
     "title": "An administrator turns on an operation far down the list whose View is off",
-    "expected": "After scrolling System settings down to Restriction Rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+    "expected": "After scrolling System settings down to Restriction rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
   },
   {
     "key": "roles.checkbox-states",
     "title": "An administrator tells checked, partly checked and locked permissions apart",
-    "expected": "In System settings, a fully selected module shows a check, a partly selected module or group shows a dash, and boxes that cannot be changed, such as every box of the read-only System administrator, are grey with a grey check and a not-allowed cursor. Group bars read as small muted capitals above bold module names, both left-aligned, with each group's chevron right after its title."
+    "expected": "In System settings, a fully selected module shows a check, a partly selected module shows a dash, and boxes that cannot be changed, such as every box of the read-only System administrator, are grey with a grey check and a not-allowed cursor. In Business operations, group bars read as small muted capitals above bold module names, both left-aligned, with each group's chevron right after its title."
   },
   {
     "key": "roles.unrestricted-description",
@@ -207,8 +213,13 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-page-access",
     "title": "An administrator grants System settings actions without the page",
-    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
+    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only and a dash in Enter page, which reads No page of its own on a phone.",
     "permission": true
+  },
+  {
+    "key": "roles.settings-flat-list",
+    "title": "An administrator finds a System settings permission where the settings menu puts it",
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default access, Sharing rules and Restriction rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",
@@ -235,6 +246,11 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.list-full-names",
+    "title": "An administrator reads full role names in the role list",
+    "expected": "At 1440 px the role list shows System administrator in full on its first line, with its key and the All permissions badge together on the line below; a protected role shows its Protected badge there too."
+  },
+  {
     "key": "roles.phone-list",
     "title": "An administrator finds and opens a role on a phone",
     "expected": "At phone width the role picker, Search role names and New role stay above the editor; while loading, after a failed load with Retry, and with no matching roles, the list says so, and the editor's tabs wrap onto two rows without scrolling sideways.",
@@ -242,9 +258,19 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.keys-refused",
-    "title": "Role administration refuses API keys",
-    "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
+    "title": "Role administration through an API key needs the role action",
+    "expected": "A request to the role administration API made with an API key succeeds only for a key given that role action, whose holder also has it. A Same as me key of an administrator who may change roles succeeds, as their signed-in session does; a key without the action is refused and changes nothing.",
     "permission": true
+  },
+  {
+    "key": "roles.validation-language",
+    "title": "An administrator corrects an invalid data rule in the interface language",
+    "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
+  },
+  {
+    "key": "roles.dialog-discard",
+    "title": "An administrator closes the role dialog with something typed",
+    "expected": "After a name or key is changed in New role, Rename or Duplicate, Escape, Cancel and the close button ask Discard changes? with Keep editing and Discard changes; Keep editing leaves the input as typed. An untouched dialog closes without asking."
   }
 ]
 ```

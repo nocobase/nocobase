@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-export type EnterprisePreset = 'multi-app' | 'sub-app' | 'multi-portal';
+export type EnterprisePreset =
+  | 'multi-app'
+  | 'sub-app'
+  | 'multi-portal'
+  | 'sub-app+tenant'
+  | 'sub-app+tenant+multi-portal';
 
 interface Manifest {
   dependencies: Record<string, string>;
@@ -56,6 +61,7 @@ export async function applyTemplatePreset(
     files: Record<string, { before: string | null; after: string | null }>;
     dependencies: Record<string, string>;
     devDependencies: Record<string, string>;
+    nocobase?: Record<string, unknown>;
     cli?: unknown;
   };
   if (descriptor.format !== 1)
@@ -88,7 +94,11 @@ export async function applyTemplatePreset(
   Object.assign(manifest.dependencies, descriptor.dependencies);
   for (const name of Object.keys(descriptor.dependencies))
     delete manifest.devDependencies[name];
-  manifest.nocobase.capabilities = [preset];
+  manifest.nocobase = {
+    ...manifest.nocobase,
+    ...descriptor.nocobase,
+    capabilities: preset.split('+'),
+  };
   if (descriptor.cli) manifest.nocobase.cli = descriptor.cli;
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   return true;

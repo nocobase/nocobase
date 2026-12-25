@@ -287,6 +287,26 @@ export interface AppClientRouteSidebarLink {
   readonly icon?: MenuIcon;
 }
 
+/** What a route sidebar action does now, as its `useAction` hook answers on each render. */
+export interface AppClientRouteSidebarActionState {
+  /** Runs when the viewer chooses the action, after the shell has closed the mobile drawer. */
+  readonly onSelect: () => void;
+  /** Keeps the action in view but unavailable. */
+  readonly disabled?: boolean;
+}
+
+/** A route sidebar's primary action that does something in place, such as opening a composer, instead of leading to a page. */
+export interface AppClientRouteSidebarAction {
+  /** The button's label: a translation key of the declaring package, or its text by language. */
+  readonly title: MenuTitle;
+  readonly icon?: MenuIcon;
+  /**
+   * A React hook the shell calls while the route's sidebar shows, inside the plugins' React providers. `undefined`
+   * leaves the action out, for example for a viewer who may not use it.
+   */
+  readonly useAction: () => AppClientRouteSidebarActionState | undefined;
+}
+
 /** What the shell passes to the component a route sidebar's `contentLoader` loads. */
 export interface AppClientRouteSidebarContentProps {
   /** The id of the route whose sidebar is showing, such as `@nocobase/app-plugin-mail:mail`. */
@@ -295,6 +315,11 @@ export interface AppClientRouteSidebarContentProps {
   readonly collapsed: boolean;
   /** Closes the mobile drawer, for example after the viewer picks an entry; does nothing on desktop. */
   readonly closeMobile: () => void;
+  /**
+   * Whether the shell draws the sidebar's `useAction` primary action. A shell from before such actions leaves it
+   * unset, and the content then offers the action itself.
+   */
+  readonly primaryActionShown?: boolean;
 }
 
 /** Lazily loads a route sidebar's content component, like a route's `componentLoader`. */
@@ -307,8 +332,12 @@ export type AppClientRouteSidebarContentLoader = () => Promise<{
  * menu built from the route's children, with the way back above it. Declare `sidebar: true` for the menu alone.
  */
 export interface AppClientRouteSidebar {
-  /** A full-width primary button below the way back, such as a "New request" page. */
-  readonly primaryAction?: AppClientRouteSidebarLink;
+  /**
+   * The primary button beside the way back: a link to a page, such as "New request", or an action in place, such as
+   * "Compose".
+   */
+  readonly primaryAction?:
+    AppClientRouteSidebarLink | AppClientRouteSidebarAction;
   /** Shortcuts pinned above the sidebar footer, such as the module's administration page. */
   readonly footerItems?: readonly AppClientRouteSidebarLink[];
   /** Replaces the way back's label, which defaults to the shell's "Back". */
@@ -347,6 +376,14 @@ export interface AppClientRoutePageDefinition {
    * menu then shows the route alone, without its children, and a descendant cannot declare another one.
    */
   readonly sidebar?: true | AppClientRouteSidebar;
+  /**
+   * The page that opens in place of this route's own address, such as a center's first list: a bare route `name` of
+   * this package, `<packageName>:<name>` or `app:<name>`. It must name a descendant page with a static path other
+   * than this route's own. The application replaces the address with that page's (`replace`, so Back skips the
+   * parent's address); the page then applies its own `authz` like any link to it, showing its denied state to a
+   * viewer it does not admit. Checked at start-up.
+   */
+  readonly defaultChild?: string;
   readonly componentLoader: AppClientRouteComponentLoader;
   readonly children?: readonly AppClientRouteDefinition[];
 }
@@ -363,6 +400,11 @@ export interface AppClientRouteGroupDefinition {
   readonly navigation: AppClientRouteNavigation;
   /** As on a page: an independent sidebar for the group's subtree, in `defineAppRoutes()` only. */
   readonly sidebar?: true | AppClientRouteSidebar;
+  /**
+   * As on a page, for a group whose `path` gives it an address of its own, other than its parent's. The group then
+   * serves that address, so no page may share it; a group at its parent's address has nothing of its own to replace.
+   */
+  readonly defaultChild?: string;
   readonly children: readonly AppClientRouteDefinition[];
   readonly componentLoader?: never;
   readonly presentation?: never;
@@ -392,6 +434,12 @@ export interface AppClientRouteGroupDefinition {
 export type AppClientRouteDefinition =
   AppClientRoutePageDefinition | AppClientRouteGroupDefinition;
 
+/** A registered route's default child: the descendant page its own address opens, resolved at start-up. */
+export interface AppClientRegisteredDefaultChild {
+  readonly routeId: string;
+  readonly path: string;
+}
+
 export interface AppClientRegisteredRoute {
   readonly name: string;
   readonly path: string;
@@ -403,6 +451,8 @@ export interface AppClientRegisteredRoute {
   readonly presentation?: AppClientRoutePresentation;
   /** The route's independent sidebar, with every `routeId` package-qualified; `sidebar: true` gives an empty object. */
   readonly sidebar?: AppClientRouteSidebar;
+  /** The descendant page that replaces the route's own address (`defaultChild`), with its package-qualified id. */
+  readonly defaultChild?: AppClientRegisteredDefaultChild;
   readonly componentLoader?: AppClientRouteComponentLoader;
   readonly children?: readonly AppClientRegisteredRoute[];
   readonly id: string;
@@ -1896,7 +1946,21 @@ function resolveRouteTree(
           title: normalizeTitle(route.breadcrumb.title, id, packageName),
         })
       : undefined;
-    if (isPage) {
+    // A group owns an address only when its resolved path differs from its parent's, as the router nests it
+    // (`relativeRoutePath`); one declaring `defaultChild` serves that address and claims it like a page.
+    const parentAddress = parentPath || '/';
+    const ownsAddress =
+      isPage ||
+      !(
+        path === parentAddress ||
+        parentAddress.startsWith(`${path.replace(/\/$/, '')}/`)
+      );
+    if (
+      isPage ||
+      (ownsAddress &&
+        'defaultChild' in route &&
+        route.defaultChild !== undefined)
+    ) {
       const signature = createRoutePathSignature(path);
       const previous = claimed.get(signature);
       if (previous)
@@ -1920,6 +1984,26 @@ function resolveRouteTree(
       context,
       auth,
       layout,
+    );
+    const children = node.children
+      ? resolveRouteTree(node.children, {
+          ...context,
+          parentPath: path,
+          parentAuth: auth,
+          parentLayout: layout,
+          hasAncestorPage: isPage || context.hasAncestorPage,
+          ancestorAuthz: isPage ? authz : context.ancestorAuthz,
+          ancestorSidebar: sidebar ? id : context.ancestorSidebar,
+        })
+      : undefined;
+    const defaultChild = resolveDefaultChild(
+      'defaultChild' in route ? route.defaultChild : undefined,
+      id,
+      path,
+      ownsAddress,
+      packageName,
+      context,
+      children,
     );
     return Object.freeze({
       id,
@@ -1952,6 +2036,7 @@ function resolveRouteTree(
       ...(navigation ? { navigation } : {}),
       ...(presentation ? { presentation } : {}),
       ...(sidebar ? { sidebar } : {}),
+      ...(defaultChild ? { defaultChild } : {}),
       authz,
       ...(isPage
         ? {
@@ -1961,21 +2046,72 @@ function resolveRouteTree(
             ),
           }
         : {}),
-      ...(node.children
-        ? {
-            children: resolveRouteTree(node.children, {
-              ...context,
-              parentPath: path,
-              parentAuth: auth,
-              parentLayout: layout,
-              hasAncestorPage: isPage || context.hasAncestorPage,
-              ancestorAuthz: isPage ? authz : context.ancestorAuthz,
-              ancestorSidebar: sidebar ? id : context.ancestorSidebar,
-            }),
-          }
-        : {}),
+      ...(children ? { children } : {}),
     });
   }
+}
+
+/** A route reference as declarations write it — a bare name, `<packageName>:<name>` or `app:<name>` — as a route id. */
+function qualifyRouteId(
+  raw: string,
+  packageName: string,
+  context: RouteResolveContext,
+): string {
+  return raw.startsWith('app:')
+    ? `${context.applicationPackageName ?? packageName}${raw.slice('app'.length)}`
+    : raw.includes(':')
+      ? raw
+      : routeIdFor(raw, packageName);
+}
+
+/**
+ * Resolves `defaultChild` against the route's resolved subtree: the target must be a descendant page with a static
+ * path other than the route's own, so the redirect lands on a page and never loops back.
+ */
+function resolveDefaultChild(
+  declared: unknown,
+  id: string,
+  path: string,
+  ownPath: boolean,
+  packageName: string,
+  context: RouteResolveContext,
+  children: readonly AppClientRegisteredRoute[] | undefined,
+): AppClientRegisteredDefaultChild | undefined {
+  if (declared === undefined) return undefined;
+  const raw = typeof declared === 'string' ? declared.trim() : '';
+  if (!raw)
+    throw new Error(`Client route "${id}" defaultChild must name a route.`);
+  if (!ownPath)
+    throw new Error(
+      `Client route group "${id}" cannot declare defaultChild without an address of its own.`,
+    );
+  const routeId = qualifyRouteId(raw, packageName, context);
+  const find = (
+    nodes: readonly AppClientRegisteredRoute[] | undefined,
+  ): AppClientRegisteredRoute | undefined => {
+    for (const node of nodes ?? []) {
+      if (node.id === routeId) return node;
+      const found = find(node.children);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const target = find(children);
+  if (!target)
+    throw new Error(
+      `Client route "${id}" defaultChild "${routeId}" must name a descendant of the route.`,
+    );
+  if (
+    !target.componentLoader ||
+    target.path === path ||
+    target.path
+      .split('/')
+      .some((segment) => segment.startsWith(':') || segment.includes('*'))
+  )
+    throw new Error(
+      `Client route "${id}" defaultChild "${routeId}" must be a page with a static path other than "${path}".`,
+    );
+  return Object.freeze({ routeId, path: target.path });
 }
 
 function normalizeRouteSidebar(
@@ -2019,12 +2155,26 @@ function normalizeRouteSidebar(
       throw new Error(
         `Client route "${id}" sidebar ${label} must name a routeId.`,
       );
-    const routeId = raw.startsWith('app:')
-      ? `${context.applicationPackageName ?? packageName}${raw.slice('app'.length)}`
-      : raw.includes(':')
-        ? raw
-        : routeIdFor(raw, packageName);
+    const routeId = qualifyRouteId(raw, packageName, context);
     return Object.freeze({ ...entry, routeId });
+  };
+  const primaryAction = (
+    entry: AppClientRouteSidebarLink | AppClientRouteSidebarAction,
+  ): AppClientRouteSidebarLink | AppClientRouteSidebarAction => {
+    if (!entry || !('useAction' in entry)) return link(entry, 'primaryAction');
+    if ('routeId' in entry)
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction must declare either routeId or useAction, not both.`,
+      );
+    if (typeof entry.useAction !== 'function')
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction useAction must be a hook function.`,
+      );
+    if (!entry.title)
+      throw new Error(
+        `Client route "${id}" sidebar primaryAction with useAction must have a title.`,
+      );
+    return Object.freeze({ ...entry });
   };
   const footerItems: readonly AppClientRouteSidebarLink[] | undefined =
     value.footerItems;
@@ -2038,7 +2188,7 @@ function normalizeRouteSidebar(
     );
   return Object.freeze({
     ...(value.primaryAction !== undefined
-      ? { primaryAction: link(value.primaryAction, 'primaryAction') }
+      ? { primaryAction: primaryAction(value.primaryAction) }
       : {}),
     ...(footerItems !== undefined
       ? {

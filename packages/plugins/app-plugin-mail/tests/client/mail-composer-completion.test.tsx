@@ -12,7 +12,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailClient } from '../../client/mail-client.js';
+import type { MailClient, MailSignature } from '../../client/mail-client.js';
 import type {
   MailAccountView,
   MailAttachment,
@@ -30,6 +30,7 @@ import {
 } from '@nocobase/app-plugin-mail/client/components';
 import { MailWorkspaceComposer } from '../../client/components/mail-workspace-composer.js';
 import { MailComposer } from '../../client/components/mail-composer.js';
+import { readComposerRecovery } from '../../client/lib/mail-composer-state.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
 import {
   readPendingDeliveries,
@@ -228,6 +229,180 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 }));
 
 describe('Mail composer completion through the actual hook', () => {
+  it('asks for a recipient only when sending and reports an address only when leaving its field', async () => {
+    const { result } = await mountComposer(
+      props({
+        request: { ...request(), value: { ...request().value, to: '' } },
+      }),
+    );
+    const type = (field: 'to' | 'cc' | 'bcc', value: string) =>
+      act(() =>
+        result.current.setComposer((current) => ({
+          ...current!,
+          [field]: value,
+        })),
+      );
+    const leave = (field: 'to' | 'cc' | 'bcc') =>
+      act(() => result.current.validateRecipient(field));
+
+    for (const field of ['to', 'cc', 'bcc'] as const) {
+      // Coming back to a field left empty, or left with a good address, starts it afresh.
+      for (const left of ['', 'someone@example.com']) {
+        type(field, left);
+        leave(field);
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+        type(field, 'a');
+        expect(result.current.recipientErrors[field]).toBeUndefined();
+      }
+      type(field, 'not-an-address');
+      leave(field);
+      expect(result.current.recipientErrors[field]).toContain('not-an-address');
+      // A reported address stays reported until it is right, then the field starts afresh.
+      type(field, 'someone@');
+      expect(result.current.recipientErrors[field]).toContain('someone@');
+      type(field, 'someone@example.com');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      type(field, 'someone@example.com, a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+      leave(field);
+      expect(result.current.recipientErrors[field]).toBeTruthy();
+      type(field, '');
+      leave(field);
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+    }
+
+    const input = document.body.appendChild(document.createElement('input'));
+    result.current.recipientToRef.current = input;
+    act(() => result.current.sendComposer());
+    expect(result.current.recipientErrors.to).toBe(
+      'Add at least one recipient.',
+    );
+    expect(input).toHaveFocus();
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+    // Leaving the field as the send left it keeps the answer; editing it takes the answer away.
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeTruthy();
+    for (const field of ['to', 'cc', 'bcc'] as const) {
+      type(field, 'a');
+      expect(result.current.recipientErrors[field]).toBeUndefined();
+    }
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeTruthy();
+    type('to', '');
+    leave('to');
+    expect(result.current.recipientErrors.to).toBeUndefined();
+    input.remove();
+  });
+
+  it.each([
+    ['no signature', undefined],
+    ['a default signature', '<p>Regards</p>'],
+    [
+      'a default signature with an image',
+      '<p>Regards</p><img src="data:image/png;base64,iVBORw0KGgo=">',
+    ],
+  ])(
+    'opens a blank message with %s as unchanged until the person edits it',
+    async (_name, html) => {
+      const image = deferred<MailOutboundAttachmentView>();
+      mail.uploadAttachment.mockReturnValue(image.promise);
+      mail.listSignatures.mockResolvedValue(
+        html
+          ? [
+              {
+                id: 'signature-1',
+                accountId: 'account-1',
+                name: 'Sales',
+                text: 'Regards',
+                html,
+                isDefault: true,
+              } as MailSignature,
+            ]
+          : [],
+      );
+      const changes: boolean[] = [];
+      const blank = props({
+        request: {
+          accountId: 'account-1',
+          value: EMPTY_MAIL_COMPOSER,
+          attachments: [],
+        },
+      });
+      const { result } = renderHook(
+        () => {
+          const composer = useMailComposer(blank);
+          changes.push(composer.composerHasUnsavedChanges);
+          return composer;
+        },
+        { wrapper: Wrapper },
+      );
+      await waitFor(() => expect(result.current.signaturesLoaded).toBe(true));
+      await waitFor(() => expect(result.current.identityId).not.toBe(''));
+      await act(async () => image.resolve({ ...upload, id: 'logo' }));
+      if (html)
+        await waitFor(() =>
+          expect(result.current.composer?.html).toContain('Regards'),
+        );
+      expect(result.current.composeAttachments).toHaveLength(
+        html?.includes('<img') ? 1 : 0,
+      );
+      // Not even for a moment while the sender, the signature and its image arrive.
+      expect(changes).not.toContain(true);
+
+      const subject = (value: string) =>
+        act(() =>
+          result.current.setComposer((current) => ({
+            ...current!,
+            subject: value,
+          })),
+        );
+      subject('Hello');
+      expect(result.current.composerHasUnsavedChanges).toBe(true);
+      subject('');
+      expect(result.current.composerHasUnsavedChanges).toBe(false);
+
+      // Closed as it opened, it leaves neither a draft nor an offer to restore it.
+      act(() => result.current.closeComposer());
+      await act(async () => {});
+      expect(mail.saveDraft).not.toHaveBeenCalled();
+      expect(readComposerRecovery('account-1')).toBeUndefined();
+    },
+  );
+
+  it('counts what was typed before the default signature arrived as unsaved', async () => {
+    const signatures = deferred<readonly MailSignature[]>();
+    mail.listSignatures.mockReturnValue(signatures.promise);
+    const { result } = await mountComposer(
+      props({
+        request: {
+          accountId: 'account-1',
+          value: EMPTY_MAIL_COMPOSER,
+          attachments: [],
+        },
+      }),
+    );
+    act(() =>
+      result.current.setComposer((current) => ({
+        ...current!,
+        subject: 'Hello',
+      })),
+    );
+    await act(async () =>
+      signatures.resolve([
+        {
+          id: 'signature-1',
+          accountId: 'account-1',
+          name: 'Sales',
+          text: 'Regards',
+          html: '<p>Regards</p>',
+          isDefault: true,
+        } as MailSignature,
+      ]),
+    );
+    expect(result.current.composer?.html).toContain('Regards');
+    expect(result.current.composerHasUnsavedChanges).toBe(true);
+  });
+
   it('keeps drafts available without allowing delivery when send is withheld', async () => {
     permission.can = false;
     try {

@@ -144,10 +144,13 @@ export function MailTeamView({
   const openIndex = open
     ? messages.items.findIndex((message) => key(message) === key(open))
     : -1;
+  const keywordLabel = t('pages.team.keyword', {
+    defaultValue: 'Subject keyword',
+  });
   /** The filters beside the search: inline on a wide screen, under their labels in the bottom sheet on a phone. */
   const filters = (place: 'bar' | 'sheet'): ReactElement => {
-    const control = (width: string): string =>
-      place === 'sheet' ? 'w-full' : width;
+    // Beside the search a list is as wide as its choice needs, so no translation is cut off.
+    const listWidth = place === 'sheet' ? 'w-full' : 'w-fit min-w-32';
     const labels = {
       member: t('pages.member', { defaultValue: 'Member' }),
       account: t('pages.team.account', { defaultValue: 'Account' }),
@@ -157,12 +160,15 @@ export function MailTeamView({
       readState: t('pages.team.readState', { defaultValue: 'Read status' }),
       folder: t('pages.team.folder', { defaultValue: 'Folder' }),
     };
+    const allMembers = t('pages.allMembers', { defaultValue: 'All members' });
+    const allAccounts = t('pages.team.allAccounts', {
+      defaultValue: 'All accounts',
+    });
     return (
       <>
-        <TeamFilter label={labels.member} place={place}>
+        <TeamFilter fit={allMembers} label={labels.member} place={place}>
           <MailSelect
             aria-label={labels.member}
-            className={control('min-w-0 flex-1 basis-36 max-w-40')}
             searchable
             emptyText={noMatches}
             onValueChange={(next) => {
@@ -170,29 +176,20 @@ export function MailTeamView({
               setAccountId('');
             }}
             options={[
-              {
-                value: '',
-                label: t('pages.allMembers', { defaultValue: 'All members' }),
-              },
+              { value: '', label: allMembers },
               ...members.map(([id, name]) => ({ value: id, label: name })),
             ]}
             value={userId}
           />
         </TeamFilter>
-        <TeamFilter label={labels.account} place={place}>
+        <TeamFilter fit={allAccounts} label={labels.account} place={place}>
           <MailSelect
             aria-label={labels.account}
-            className={control('min-w-0 flex-1 basis-40 max-w-52')}
             searchable
             emptyText={noMatches}
             onValueChange={setAccountId}
             options={[
-              {
-                value: '',
-                label: t('pages.team.allAccounts', {
-                  defaultValue: 'All accounts',
-                }),
-              },
+              { value: '', label: allAccounts },
               ...memberAccounts.map((account) => ({
                 value: account.id,
                 label: account.address,
@@ -201,13 +198,12 @@ export function MailTeamView({
             value={accountId}
           />
         </TeamFilter>
-        <TeamFilter label={labels.participant} place={place}>
-          <div
-            className={cn(
-              'grid gap-1',
-              control('min-w-0 flex-1 basis-40 max-w-52'),
-            )}
-          >
+        <TeamFilter
+          fit={labels.participant}
+          label={labels.participant}
+          place={place}
+        >
+          <div className='grid gap-1'>
             <InputGroup>
               <InputGroupAddon>
                 <AtSign aria-hidden='true' />
@@ -241,7 +237,7 @@ export function MailTeamView({
         <TeamFilter label={labels.readState} place={place}>
           <MailSelect
             aria-label={labels.readState}
-            className={control('min-w-0 flex-1 basis-32 max-w-44')}
+            className={listWidth}
             onValueChange={(next) =>
               setReadState(next === 'unread' || next === 'read' ? next : '')
             }
@@ -269,7 +265,7 @@ export function MailTeamView({
           <TeamFilter label={labels.folder} place={place}>
             <MailSelect
               aria-label={labels.folder}
-              className={control('w-32')}
+              className={listWidth}
               onValueChange={(next) =>
                 setFolder(next === 'inbox' || next === 'sent' ? next : '')
               }
@@ -383,7 +379,9 @@ export function MailTeamView({
   ];
 
   return (
-    <PageContainer>
+    // The description says what opening a member's mail does, so a phone shows all of it instead of PageHeader's two
+    // lines.
+    <PageContainer className='h-full overflow-y-auto [&>header>p]:line-clamp-none'>
       <PageHeader
         actions={headerActions}
         title={t('pages.team.title', { defaultValue: 'Team mailboxes' })}
@@ -397,34 +395,35 @@ export function MailTeamView({
           className='flex flex-wrap items-start gap-2'
           data-slot='mail-team-filters'
         >
-          <InputGroup className='min-w-0 flex-1 basis-36 md:max-w-64'>
-            <InputGroupAddon>
-              <Search aria-hidden='true' />
-            </InputGroupAddon>
-            <InputGroupInput
-              aria-label={t('pages.team.keyword', {
-                defaultValue: 'Subject keyword',
-              })}
-              onChange={(event) => setQueryInput(event.target.value)}
-              placeholder={t('pages.team.keyword', {
-                defaultValue: 'Subject keyword',
-              })}
-              value={queryInput}
-            />
-            {queryInput ? (
-              <InputGroupAddon align='inline-end'>
-                <InputGroupButton
-                  aria-label={t('pages.settings.clearSearch', {
-                    defaultValue: 'Clear search',
-                  })}
-                  onClick={() => setQueryInput('')}
-                  size='icon-xs'
-                >
-                  <X aria-hidden='true' />
-                </InputGroupButton>
+          <FittedField
+            className='max-md:min-w-0 max-md:basis-36 md:max-w-64'
+            text={keywordLabel}
+          >
+            <InputGroup>
+              <InputGroupAddon>
+                <Search aria-hidden='true' />
               </InputGroupAddon>
-            ) : null}
-          </InputGroup>
+              <InputGroupInput
+                aria-label={keywordLabel}
+                onChange={(event) => setQueryInput(event.target.value)}
+                placeholder={keywordLabel}
+                value={queryInput}
+              />
+              {queryInput ? (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton
+                    aria-label={t('pages.settings.clearSearch', {
+                      defaultValue: 'Clear search',
+                    })}
+                    onClick={() => setQueryInput('')}
+                    size='icon-xs'
+                  >
+                    <X aria-hidden='true' />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+          </FittedField>
           <div className='hidden md:contents'>{filters('bar')}</div>
           <Sheet>
             <SheetTrigger
@@ -610,7 +609,7 @@ export function MailTeamView({
         }
         description={t('pages.team.confirmDescription', {
           defaultValue:
-            'This changes the members’ own mailboxes, and their mail providers on the next synchronization.',
+            'This changes the members’ own mailboxes. The changes are sent to their mail providers right away.',
         })}
         confirmLabel={
           pending
@@ -628,15 +627,25 @@ export function MailTeamView({
 
 /** One filter: the control alone on the toolbar, which carries its own name, and under a visible label in the sheet. */
 function TeamFilter({
+  fit,
   label,
   place,
   children,
 }: {
+  /** The text a field shows before anything is chosen or typed, which the bar leaves room for. */
+  readonly fit?: string;
   readonly label: string;
   readonly place: 'bar' | 'sheet';
   readonly children: ReactElement;
 }): ReactElement {
-  if (place === 'bar') return children;
+  if (place === 'bar')
+    return fit ? (
+      <FittedField className='max-w-64' text={fit}>
+        {children}
+      </FittedField>
+    ) : (
+      children
+    );
   return (
     <Field>
       <span aria-hidden='true' className='text-sm font-medium'>
@@ -644,6 +653,34 @@ function TeamFilter({
       </span>
       {children}
     </Field>
+  );
+}
+
+/**
+ * A field in the filter bar, at least as wide as `text`, its placeholder or default choice, so the bar wraps instead
+ * of cutting it off in a longer language. The field does not change width while someone types.
+ */
+function FittedField({
+  className,
+  text,
+  children,
+}: {
+  readonly className?: string;
+  readonly text: string;
+  readonly children: ReactElement;
+}): ReactElement {
+  return (
+    <div
+      className={cn(
+        // The invisible text gives the width, with room for the icons; the field itself adds none and fills it.
+        // A searchable list also renders a hidden input, which stays as it is.
+        'grid min-w-36 flex-auto before:invisible before:h-0 before:px-8 before:text-sm before:whitespace-nowrap before:content-[attr(data-text)] [&>:not(input)]:w-0 [&>:not(input)]:min-w-full',
+        className,
+      )}
+      data-text={text}
+    >
+      {children}
+    </div>
   );
 }
 

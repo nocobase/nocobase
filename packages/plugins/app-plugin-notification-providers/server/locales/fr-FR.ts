@@ -9,6 +9,7 @@ const frFR: LocaleResource<typeof enUS> = {
     resend: 'Resend',
     feishuWebhook: 'Bot de groupe Feishu',
     dingtalkWebhook: 'Bot de groupe DingTalk',
+    wecomWebhook: 'Bot de groupe WeCom',
     sms: 'SMS',
   },
   summary: {
@@ -35,7 +36,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   fields: {
     provider: 'Service d’envoi',
-    defaultMailer: 'Service d’envoi par défaut',
+    defaultMailer: 'Utiliser comme service d’envoi par défaut',
     replyTo: 'Adresse de réponse',
     host: 'Hôte SMTP',
     port: 'Port',
@@ -53,9 +54,9 @@ const frFR: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Définissez app.publicOrigin ou APP_PUBLIC_ORIGIN pour inclure des liens vers cette application dans les e-mails.',
     dingtalkSecret:
-      'Aucun secret de signature n’est défini. Un robot DingTalk avec signature rejette tout message sans lui : définissez secret avec le secret de signature du robot, ou protégez-le par mots-clés ou liste d’IP autorisées.',
+      'Aucun secret de signature n’est défini. Un bot DingTalk dont la signature est activée rejette toute requête sans signature valide : définissez secret avec le secret de signature du bot, ou protégez-le par mots-clés ou liste d’IP autorisées.',
     smsNoPhoneDirectory:
-      'Aucune source de numéros d’utilisateurs : activez le plugin de vérification, qui conserve les numéros vérifiés. D’ici là, le canal n’envoie qu’aux numéros indiqués dans un message et ne peut pas être testé.',
+      'Aucune source de numéros d’utilisateurs : activez le plugin de vérification, qui conserve les numéros vérifiés. D’ici là, le canal n’envoie qu’aux numéros indiqués dans un message et ne peut pas être testé.',
     smsNoNotificationTemplate:
       'Aucun modèle ne s’appelle notification. Ajoutez-en un avec les variables title et body sous templates pour notifier les utilisateurs et tester ce canal.',
   },

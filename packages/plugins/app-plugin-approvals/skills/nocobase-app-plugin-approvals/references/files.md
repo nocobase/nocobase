@@ -8,14 +8,13 @@ model.json           form fields, types, validation and display hints
 flow.json            the steps: nodes, branches, who handles them, what they may do
 permissions.json     field × column → hide / read / edit / req
 locales/<lang>.json  texts: node.<key>, field.<name>, option.<name>.<value>, help.<name>…
-hooks/<moment>.ts, lib/*.ts   optional structured event declarations and implementations
 ```
 
-Keep Markdown notes at the package root or under `docs/` and supporting assets under `assets/`. Directory checks read text files only. A root image such as `diagram.png` is also ignored when supplied directly. Additional definition files and extension directories require a registered handler. If one is missing, `FEATURE_UNAVAILABLE` identifies the file at line 1, column 1 with an empty JSON Pointer.
+Keep Markdown notes at the package root or under `docs/` and supporting assets under `assets/`. Directory checks read text files only. A root image such as `diagram.png` is also ignored when supplied directly. The checker recognizes built-in files even when they are not listed above. For files it cannot match to a built-in format or a registered extension, `FEATURE_UNAVAILABLE` identifies the file at line 1, column 1 with an empty JSON Pointer.
 
 > Note: `notifications.json`, custom step pages (`steps/<key>.tsx`), `components/ui/*.tsx`, and commercial `flow.json` options such as `onEmpty: "admin"` require the commercial extension (see its companion Skill).
 
-To try the purchase example, copy the first JSON block under each of `approval.json`, `model.json`, `flow.json` and `permissions.json` into `approvals/purchase/`. Add the locale and environment files below. Replace the example role keys (`staff`, `managers`, `finance`) with keys from `pnpm nocobase approvals options --json` before delivery. Online checks warn about unknown roles.
+To try the purchase example, copy the first JSON block under each of `approval.json`, `model.json`, `flow.json` and `permissions.json` into `approvals/purchase/`. Add the locale and environment files below. Replace the example role keys (`staff`, `managers`, `finance`) with keys from the application’s role settings before delivery. Online checks warn about unknown roles.
 
 ## approval.json
 
@@ -38,7 +37,7 @@ Use `"startFormOrder": ["reason", "amount"]` to show those top-level fields firs
 
 ## model.json
 
-The model is an object with an ordered `fields` array. Each field declares `name` and its storage `type`. Use `interface` for the field type and `ui` for presentation. Keep titles, help and option labels in `field.<path>`, `help.<path>` and `option.<path>.<value>`. The package checker validates fields offline and generates the `Values` type for hooks.
+The model is an object with an ordered `fields` array. Each field declares `name` and its storage `type`. Use `interface` for the field type and `ui` for presentation. Keep titles, help and option labels in `field.<path>`, `help.<path>` and `option.<path>.<value>`. The package checker validates fields offline.
 
 ```json
 {
@@ -52,14 +51,14 @@ The model is an object with an ordered `fields` array. Each field declares `name
 
 ### Defaults and validation
 
-Set `nullable: false` when the value must exist even on a saved draft. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
+Set `nullable: false` when a submitted document must have the value. A new draft needs it as well, but the applicant can clear it in a saved draft and submitting then reports it as missing. A required top-level field needs either a valid `defaultValue` or `edit` or `req` access at start. Use a `req` cell in `permissions.json` when the value is required only at a particular step. A server-filled `readOnly` field must allow an empty value.
 
 | Requested value            | Field definition                                                                   | Value on the document                                                                      |
 | -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Today's date               | `"type": "date", "defaultValue": "{{today}}"`                                      | Calendar date in the actor's time zone                                                     |
 | Current time               | `"type": "time", "defaultValue": "{{now}}"`                                        | Local time. Use `datetime` for local date and time, or `datetimeTz` for a UTC ISO instant. |
 | Current person             | `"type": "belongsTo", "target": "users", "defaultValue": "{{actor.id}}"`           | The acting person's reference. A to-many people field gets a list.                         |
-| Amount in a fixed currency | `"type": "decimal", "interface": "money", "scale": 2, "ui": { "currency": "USD" }` | A decimal string such as `"1234.50"`. Flow conditions and hooks receive a number.          |
+| Amount in a fixed currency | `"type": "decimal", "interface": "money", "scale": 2, "ui": { "currency": "USD" }` | A decimal string such as `"1234.50"`. Flow conditions receive a number.                    |
 | Percentage                 | `"type": "decimal", "interface": "percent"`                                        | A number from 0 to 1. Use `0.25` for 25%.                                                  |
 
 For date, time and timezone-free `datetime` defaults, both form prefill and server-side initialization use the IANA time zone from the browser's `X-Timezone` header. A missing or invalid zone falls back to UTC. Both `datetimeTz` and `timestamp` preserve the instant in UTC.
@@ -70,7 +69,7 @@ In `validation`, use `minimum` and `maximum` for numbers, `minLength`, `maxLengt
 
 Use `hasOne` with `fields` for a new single record and `belongsTo` with `target` and one `targetKey` to select an existing business record. A business subtable can contain keyless new rows. Their snapshot columns accept input under the declared field rules, except for the target key and any parent key supplied by the filter. Imported fields record `source.collection` and `source.column`, plus `source.target` for relations. List the projected columns in `snapshot` with their names and storage types. The engine reads selected records on the main data source using the acting person's read permissions and the field filter.
 
-A business relation can also define editable `fields`. Give each editable column a name distinct from the target key and snapshot columns. Set `from` to a declared snapshot column to initialize the editable value on new selections. The stored row contains the key, canonical snapshot and editable values as separate properties. In a write hook, use the saved key and original snapshot value in a conditional update before writing the editable value.
+A business relation can also define editable `fields`. Give each editable column a name distinct from the target key and snapshot columns. Set `from` to a declared snapshot column to initialize the editable value on new selections. The stored row contains the key, canonical snapshot and editable values as separate properties.
 
 Group relation filters under `$and` or `$or`, with up to two nested group levels below the root. Each condition names one column and one operator. A missing referenced value makes that condition unable to match. Other branches of `$or` can still match, and `$in` can use the remaining resolved values. A filtered to-many selector can bring in all visible matches. When a referenced value changes, the server rechecks retained keys against the new filter and the actor's read access, even if the edit omits the relation field. A matching key keeps its saved snapshot. An unavailable row blocks the save and the error identifies its field path. See the [purchase receiving recipe](purchase.md).
 
@@ -151,11 +150,12 @@ The person filling out the form selects files from their device. The form upload
 - Keep `mode` on the node. Use only registered selection types.
 - **Branches**: each has a `key` unique in its branch node, a `name`, and `when` (an expression) or `else: true`; exactly one `else`, last. A node itself never has `when`.
 - **Expressions** (`when`): literals, form fields (`values.amount`), applicant fields (`applicant.<field>`), upstream results (`steps.<nodeKey>.outcome`: `approved`, `done`, or the selected branch key), `== != > >= < <=`, `and or not` (or `&& || !`), `in [..]`, arithmetic and parentheses. No function calls. An expression that fails (an empty field compared) counts as false.
+- **Plugin results** use `steps.<key>.values.<field>` for fields declared by the plugin's `resultFields(config)`. For example, use `steps.vendor.values.score >= 80` after a verification step named `vendor`. A result's `save` updates the document, so use `values.<field>` for the saved value. In a package test, simulate a waiting step with `{"action":"resumeNode","node":"vendor","result":{"kind":"complete","outcome":"verified","values":{"score":90}}}`. Use `{"kind":"cancel","comment":"Order canceled"}` as the result to test cancellation.
 - **`start.allUsers`**: new approvals set this to `true` to allow every active person to start. Set it to `false` to apply `start.initiators`. Existing definitions that omit it keep their restrictions.
 - `start.initiators` takes one or more users conditions or environment placeholders. Anyone matching one may start it. `start.draft` defaults to true.
 - A CC node's `to` accepts users conditions, `env` and `applicant`.
-- **`settings`**: `withdraw` `beforeFirstAction` (default) / `beforeEnd` / `never`; `onApplicant` `normal` (default) / `autoApprove` when the applicant handles a step. When a step resolves to no active assignees, Community fails fast with `NO_ASSIGNEE`. Community accepts `onEmpty: "fail"`. Pro adds `dedupe` and the `admin` and `autoApprove` empty policies.
-- **`actions.extensions`** enables [registered actions](actions.md) per approval or handling node. Use the keys and supported node types from `approvals options`.
+- **`settings`**: `withdraw` `beforeFirstAction` (default) / `beforeEnd` / `never`, when the applicant may take the document back to change and resubmit or cancel it; `onApplicant` `normal` (default) / `autoApprove` when the applicant handles a step. When a step resolves to no active assignees, Community fails fast with `NO_ASSIGNEE`. Community accepts `onEmpty: "fail"`. Pro adds `dedupe` and the `admin` and `autoApprove` empty policies.
+- **`actions.extensions`** enables [registered actions](actions.md) per approval or handling node. Use the keys and supported node types from the Pro remote command `approvals options`.
 - **`actions`** on `approve` / `handle`: `approveNeedsComment` (false), `rejectNeedsComment` (true), `reject` (true, approve only), `doneNeedsComment` (false, handle only), `return` (Community supports `false` and all targets, including `["applicant"]`, `["previous"]` and `["visited"]`), and, with Pro only, `transfer` (true), `delegate` and `addSigner` (`false`, `"next"` or `"back"`).
 
 ## permissions.json
@@ -233,48 +233,6 @@ Save the CFO assignment as `env.json` for the default environment. For the Pro s
 
 From the application root, run `pnpm nocobase approvals check approvals/purchase --offline --json`. With Approvals Pro installed and registered, run `pnpm nocobase approvals check approvals/purchase --env staging --json` to check the staging assignment without importing a version.
 
-## hooks/<moment>.ts
-
-Define each event in its own `hooks/<moment>.ts` file with a default export from `defineHook<Values, Moment>`. Use the same moment type in the filename and declaration, for example `hooks/beforeStart.ts`, `hooks/node.fin.beforeAct.ts`, or `hooks/afterEnd.ts`. Use the node key from flow.json in each node handler filename. A CC node supports afterEnter and afterLeave. Keep shared functions in `lib/*.ts`.
-
-Hooks run inside the approval operation's transaction. `beforeStart` and `beforeAct` can reject an operation or return computed values for fields that the user cannot edit at that moment. Post hooks can write through business repositories. The file is compiled with the `lib/*.ts` it imports, type-checked against `Values` and `NodeKey` from `../approval-env`, and reported by `approvals check`. Writing `hooks/*.ts` or `lib/*.ts` requires `flows/manage`. Remove legacy `rules.ts` before activation.
-
-For work that should run once when the whole approval ends in rejection, use `hooks/afterEnd.ts` with `when: { outcome: ['rejected'] }`. A task return allows the flow to continue. For an action on the finance step, use `node.fin.afterAct` with `when: { action: ['return'] }`.
-
-```ts
-// hooks/afterEnd.ts
-import { defineHook } from '@nocobase/app-plugin-approvals/hooks';
-import type { Values } from '../approval-env';
-
-export default defineHook<Values, 'afterEnd'>({
-  id: 'mark-order',
-  title: 'hook.order.title',
-  description: 'hook.order.description',
-  kind: 'write',
-  when: { outcome: ['approved'] },
-  async run(ctx) {
-    if (ctx.document.refKey) {
-      await ctx.db.repository('orders').updateMany({
-        filter: { id: ctx.document.refKey },
-        values: { status: 'approved' },
-      });
-    }
-  },
-});
-```
-
-Give each event a stable package-wide ID and a localized business summary. Read runtime inputs from `ctx`. Sequence business operations with `await` inside the one handler. The engine waits for it within the approval transaction. Before hooks can reject or return computed values for fields the user cannot edit. Post hooks can use allowlisted business writes. On afterLeave and afterEnd, filter by outcome. On beforeAct and afterAct, filter by action.
-
-A handler runs at its declared moment whenever its conditions match. Users can review event source under Flow design → Events. Source changes use the version API and require `flows/manage`. Check with `approvals check` after changing the package.
-
 ## The version's people
 
-In development, both editions allow assigning people on unfrozen versions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before activation.
-
-### Business data
-
-Use `approvals data options --json` to discover connections, tables and scalar fields. Hooks run as privileged application code. The holder of `flows/manage`, or an Agent acting for them, can write hooks with system-level database privileges that read and write any table except the approval tables themselves, so grant `flows/manage` only to system administrators. Use literal names where possible so the activation review can compare operations with the current version. A star represents a dynamic target. Verify actual writes in the audit log. Specify filters and insert all required values explicitly, including applicant and document IDs.
-
-Use `ctx.db.repository('leaveBalances')` with `findOne({ filter })` or `findMany({ filter, limit })`, plus `count` and `exists`. Post hooks can call `createOne({ values })`, `updateMany({ filter, values })`, `upsertOne({ filter, create, update })` and `deleteMany({ filter })`. Use `{ increment: days }` or `{ decrement: days }` for atomic changes. Specify a filter for every bulk write. A match above 200 rows fails the operation.
-
-When a business write must commit or roll back with the approval, expose its table on the main connection and use `ctx.db.repository()`. External named connections (`ctx.db.connection('<name>')` and `.outbox(...)`) require the commercial extension.
+With configure permission, both editions allow assigning people on versions without submissions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people list`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before using the version.

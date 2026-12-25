@@ -90,7 +90,7 @@ const allow =
   };
 
 /**
- * `/api/config/appearance`: what System settings › Application & appearance › Interface and appearance reads and
+ * `/api/config/appearance`: what System settings › Application & appearance › Appearance reads and
  * changes. It accepts its own fields only, so it cannot write another setting.
  */
 const route: AppApiRouteContribution<AppPluginApplication> =
@@ -158,7 +158,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         allow('read'),
         describeRoute({
           tags,
-          summary: 'Read the interface and appearance settings',
+          summary: 'Read the appearance settings',
           operationId: 'configGetAppearance',
           'x-agent-read-opt-out':
             'Application-wide presentation settings belong to administrators; the built-in Agent does not read them.',
@@ -183,7 +183,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         allow('manage'),
         describeRoute({
           tags,
-          summary: 'Change the interface and appearance settings',
+          summary: 'Change the appearance settings',
           operationId: 'configUpdateAppearance',
           description:
             'Stores the given fields and leaves the others as they are; `null` removes a stored value, returning to the one the deployment or the defaults give. The change reaches every page loaded afterwards. `defaultLocale` is what people who chose no language of their own see; a personal choice is never changed. Requires `resource:config.appearance` `manage`.',

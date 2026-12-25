@@ -1,3 +1,4 @@
+import { listFields } from './env.js';
 import { z } from 'zod';
 import {
   applicant,
@@ -33,10 +34,8 @@ import {
 } from '../../shared/expressions.js';
 import {
   envApplies,
-  envFields,
   envRequired,
   nodeType,
-  START_CONFIG_SCHEMA,
 } from '../../shared/definition/node-types.js';
 import type {
   ApprovalProblem,
@@ -225,24 +224,29 @@ class ProblemList {
 }
 
 /** Removes the environment values written into flow.json (check 21) and reports each of them. */
-function takeEnvValuesOutOfFlow(flow: unknown, problems: ProblemList): unknown {
+function takeEnvValuesOutOfFlow(
+  flow: unknown,
+  problems: ProblemList,
+  lists: readonly import('../../shared/user-scope.js').ApprovalEnvList[],
+): unknown {
   if (!isObject(flow)) return flow;
   const copy = structuredClone(flow);
   const misplaced = (
     owner: Record<string, unknown>,
     pointer: string,
     target: string,
+    field = 'users',
   ): void => {
-    if (!('users' in owner)) return;
-    delete owner['users'];
+    if (!Object.hasOwn(owner, field)) return;
+    delete owner[field];
     problems.add(
       'error',
       'ENV_IN_FLOW',
       'flow.json',
-      `"users" is an environment value: move it to env.json ${target}`,
+      `"${field}" is an environment value: move it to env.json ${target}`,
       {
         check: 21,
-        path: `${pointer}/users`,
+        path: `${pointer}/${field}`,
         atKey: true,
         params: { target },
       },
@@ -251,6 +255,8 @@ function takeEnvValuesOutOfFlow(flow: unknown, problems: ProblemList): unknown {
   const start = copy['start'];
   if (isObject(start)) {
     misplaced(start, '/start', 'start.users');
+    for (const { owner, name } of lists)
+      if (owner === 'start') misplaced(start, '/start', 'start.' + name, name);
     if (Array.isArray(start['initiators']))
       start['initiators'].forEach((item, index) => {
         if (isObject(item))
@@ -264,6 +270,9 @@ function takeEnvValuesOutOfFlow(flow: unknown, problems: ProblemList): unknown {
       const at = `${pointer}/${index}`;
       const key = typeof node['key'] === 'string' ? node['key'] : '<key>';
       const target = `nodes.${key}.users`;
+      for (const { owner, name } of lists)
+        if (owner === node['type'])
+          misplaced(node, at, `nodes.${key}.${name}`, name);
       if (
         node['type'] === 'approve' ||
         node['type'] === 'handle' ||
@@ -400,7 +409,12 @@ export function checkApprovalPackage(
   })?.value as ApprovalInfo | undefined;
   const flow = readJson(pkg, 'flow.json', schemas.flow, problems, {
     required: true,
-    prepare: (value) => takeEnvValuesOutOfFlow(value, problems),
+    prepare: (value) =>
+      takeEnvValuesOutOfFlow(
+        value,
+        problems,
+        context.extensions?.flatMap(({ runtime }) => runtime.envLists) ?? [],
+      ),
   })?.value as Flow | undefined;
   const permissions = readJson(
     pkg,
@@ -640,33 +654,38 @@ function checkFlow(
   const checkBranches = (
     sequence: readonly FlowNode[],
     path: string,
-    incoming: ReadonlySet<string>,
+    incoming: ReadonlyMap<string, FlowNode>,
   ) => {
-    const available = new Set(incoming);
+    const available = new Map(incoming);
     sequence.forEach((node, index) => {
       const pointer = `${path}/${index}`;
       if (node.type === 'branch') {
         checkBranch(node, pointer, fields, context, problems, available);
-        available.add(node.key);
+        available.set(node.key, node);
         node.branches?.forEach((arm, i) =>
           checkBranches(arm.nodes, `${pointer}/branches/${i}/nodes`, available),
         );
       } else if (node.type !== 'cc') {
-        available.add(node.key);
+        available.set(node.key, node);
       }
     });
   };
-  checkBranches(flow.nodes, '/nodes', new Set());
+  checkBranches(flow.nodes, '/nodes', new Map());
 
-  // 6: at least one approve or handle node.
+  // 6: at least one approval, handling or plugin step.
   if (
-    !nodes.some(({ node }) => node.type === 'approve' || node.type === 'handle')
+    !nodes.some(
+      ({ node }) =>
+        node.type === 'approve' ||
+        node.type === 'handle' ||
+        context.extensions?.some((e) => e.runtime.nodeTypes.has(node.type)),
+    )
   )
     problems.add(
       'error',
       'NO_ASSIGNEE_NODE',
       file,
-      'The flow needs at least one approve or handle node',
+      'The flow needs at least one approve, handle or registered plugin node',
       {
         check: 6,
         path: '/nodes',
@@ -688,7 +707,10 @@ function checkFlow(
         },
       );
   };
-  for (const { condition, path, position, key } of selections(flow)) {
+  for (const { condition, path, position, key } of selections(
+    flow,
+    context.extensions,
+  )) {
     const { type, params } = flowCondition(condition);
     if (
       context.extensions?.some(({ runtime }) =>
@@ -800,6 +822,10 @@ function checkFlow(
     }
   }
 
+  for (const { runtime } of context.extensions ?? [])
+    for (const check of runtime.flowChecks)
+      for (const issue of check(flow, context))
+        problems.add(issue.level, issue.code, file, issue.message, issue);
   // 10: the first assignee node has nothing before it to return to.
   for (const { node, pointer } of firstAssigneeNodes(flow.nodes, '/nodes')
     .found) {
@@ -844,7 +870,7 @@ function checkBranch(
   fields: ModelFieldTypes | undefined,
   context: ApprovalCheckContext,
   problems: ProblemList,
-  availableSteps: ReadonlySet<string>,
+  availableSteps: ReadonlyMap<string, FlowNode>,
 ): void {
   const file = 'flow.json';
   if (!node.branches?.length) return;
@@ -950,11 +976,21 @@ function checkBranch(
     }
     if (!fields) return;
     for (const problem of checkExpressionTypes(tree, (reference) => {
-      if (reference.scope === 'steps')
-        return reference.name === 'outcome' &&
-          availableSteps.has(reference.step)
-          ? 'string'
-          : undefined;
+      if (reference.scope === 'steps') {
+        const step = availableSteps.get(reference.step);
+        if (!step) return undefined;
+        if (reference.name === 'outcome') return 'string';
+        if (!reference.name.startsWith('values.') || !('config' in step))
+          return undefined;
+        const key = reference.name.slice(7);
+        for (const { runtime } of context.extensions ?? []) {
+          const outputs = runtime.nodeTypes
+            .get(step.type)
+            ?.resultFields?.(step.config);
+          if (outputs && Object.hasOwn(outputs, key)) return outputs[key];
+        }
+        return undefined;
+      }
       const applicant = context.applicantFields;
       const applicantType = applicant?.get(reference.name);
       const valueType =
@@ -1214,7 +1250,7 @@ function checkEnvironments(
   }
   if (!flow) return;
   const byKey = new Map(nodes.map((located) => [located.node.key, located]));
-  const startFields = envFields(START_CONFIG_SCHEMA);
+  const startFields = listFields(usesScope, 'start');
 
   if (context.storedEnv) values.set('env.json', context.storedEnv);
   for (const [file, env] of values) {
@@ -1245,8 +1281,11 @@ function checkEnvironments(
       );
       if (
         declaration &&
-        env.start?.users?.length &&
-        !envApplies(declaration.env, flow.start ?? {})
+        env.start?.[field]?.length &&
+        !envApplies(
+          declaration.env,
+          field === 'users' ? flow.start : flow.settings,
+        )
       )
         problems.add(
           'warning',
@@ -1279,9 +1318,7 @@ function checkEnvironments(
         );
         continue;
       }
-      const declared = envFields(
-        nodeType(located.node.type)?.configSchema ?? {},
-      );
+      const declared = listFields(usesScope, located.node.type);
       for (const field of Object.keys(nodeEnv)) {
         const declaration = declared.find(
           (candidate) => candidate.name === field,
@@ -1300,7 +1337,7 @@ function checkEnvironments(
             },
           );
         else if (
-          nodeEnv.users?.length &&
+          nodeEnv[field]?.length &&
           (!declaration || !envApplies(declaration.env, located.node))
         )
           problems.add(
@@ -1350,15 +1387,20 @@ function checkEnvironments(
   const startValues: Readonly<Record<string, unknown>> | undefined = env?.start;
   for (const declaration of startFields)
     if (
-      !flow.start?.allUsers &&
-      envRequired(declaration.env, flow.start ?? {}) &&
+      (declaration.name !== 'users' || !flow.start?.allUsers) &&
+      envRequired(
+        declaration.env,
+        declaration.name === 'users' ? flow.start : flow.settings,
+      ) &&
       empty(startValues?.[declaration.name])
     )
       problems.add(
         'warning',
         'ENV_MISSING',
         current,
-        `start.${declaration.name} is empty: start.initiators includes ${declaration.env.kind}`,
+        declaration.name !== 'users'
+          ? `start.${declaration.name} is empty`
+          : `start.${declaration.name} is empty: start.initiators includes ${declaration.env.kind}`,
         {
           check: 23,
           ...(env ? { path: '/start' } : {}),
@@ -1368,9 +1410,7 @@ function checkEnvironments(
   for (const { node } of nodes) {
     const nodeEnv = env?.nodes?.[node.key] as
       Record<string, unknown> | undefined;
-    for (const declaration of envFields(
-      nodeType(node.type)?.configSchema ?? {},
-    ))
+    for (const declaration of listFields(usesScope, node.type))
       if (
         envRequired(declaration.env, node) &&
         empty(nodeEnv?.[declaration.name])
@@ -1379,7 +1419,9 @@ function checkEnvironments(
           'warning',
           'ENV_MISSING',
           current,
-          `nodes.${node.key}.${declaration.name} is empty: the node is assigned to specific people`,
+          declaration.name !== 'users'
+            ? `nodes.${node.key}.${declaration.name} is empty`
+            : `nodes.${node.key}.${declaration.name} is empty: the node is assigned to specific people`,
           {
             check: 23,
             ...(env

@@ -243,19 +243,36 @@ label:has(> .sr-only:focus-visible),
   font-weight: 600;
   line-height: 1.4;
 }
+/* A drawer composes the same dialog title, but reads like a sheet: a side panel's title is smaller than a centered
+   dialog's. */
+[data-slot='route-overlay-content'][data-presentation='drawer']
+  > [data-slot='route-overlay-header']
+  [data-slot='dialog-title'] {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
 :is([data-slot='dialog-description'], [data-slot='alert-dialog-description']) {
   line-height: 1.65;
 }
 /* Size semantic actions equally, including Button render={<Link />} and the
    AlertDialog wrappers, which replace Button's slot. Footer sizing takes
-   precedence over primitive size utilities; long labels may grow and wrap. */
+   precedence over primitive size utilities; long labels may grow and wrap.
+   Inside a layout element of the footer, only actions at Button's default
+   (h-8) and lg (h-9) sizes match, so its sm, xs and icon buttons keep theirs. */
 :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
   > :is(
     [data-slot='button'],
     [data-slot='dialog-close'],
     [data-slot='alert-dialog-action'],
     [data-slot='alert-dialog-cancel']
-  ) {
+  ),
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  :is(
+    [data-slot='button'],
+    [data-slot='dialog-close'],
+    [data-slot='alert-dialog-action'],
+    [data-slot='alert-dialog-cancel']
+  ):is(.h-8, .h-9) {
   height: auto;
   min-height: calc(var(--spacing) * 10);
   min-width: 0;
@@ -266,6 +283,20 @@ label:has(> .sr-only:focus-visible),
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
+}
+/* Beside a taller hint, the element grouping the actions keeps their height
+   instead of stretching to the hint's. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :has([data-slot]:is(.h-8, .h-9)) {
+  margin-block: auto;
+}
+/* A hint gives way first, so it wraps before the action labels do. The factor
+   is this large because a fraction of a pixel is enough to wrap a label. Its
+   minimum keeps text without spaces from narrowing to one character a line. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :is(p, span, div):not(:empty, [data-slot], :has([data-slot])) {
+  flex-shrink: 1000000;
+  min-width: calc(var(--spacing) * 24);
 }
 /* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: at the end of
    the first line, on the left in a right-to-left language, with the header keeping clear of it on the same side. */
@@ -413,14 +444,15 @@ label:has(> .sr-only:focus-visible),
   padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3.5);
 }
 /* The primitive places a row's count and its expand button for 8-unit rows;
-   both are 5 units high, so this centres them on the taller rows. */
+   both are 5 units high, so this centres them on the taller rows. A
+   collapsible row keeps `data-sidebar` but not the item's `data-slot`. */
 .app-navigation
-  [data-slot='sidebar-menu-item']
+  [data-sidebar='menu-item']
   > :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
   top: calc(var(--spacing) * 2.5);
 }
 .app-navigation
-  [data-slot='sidebar-menu-sub-item']
+  [data-sidebar='menu-sub-item']
   > [data-slot='sidebar-menu-action'] {
   top: calc(var(--spacing) * 1.75);
 }
@@ -430,8 +462,7 @@ label:has(> .sr-only:focus-visible),
 }
 /* A page entry with a sub-menu leaves room for its expand button at the
    row's end, which the primitive's own padding would otherwise lose to the
-   row padding above. A collapsible row keeps `data-sidebar` but not the
-   item's `data-slot`. */
+   row padding above. */
 .app-navigation
   [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-action'])
   > [data-slot='sidebar-menu-button'] {
@@ -466,6 +497,41 @@ label:has(> .sr-only:focus-visible),
 .app-navigation [data-slot='sidebar-menu-sub-button'] > svg {
   width: calc(var(--spacing) * 4);
   height: calc(var(--spacing) * 4);
+}
+/* In the sidebar and in the icon mode's popover (navigation-menu.tsx) alike, a
+   sub-menu indents on the left only, so the rows of every level end where the
+   top-level rows end. The primitive's one-pixel translations, which add up
+   level by level, become part of the margin and padding. */
+:is(.app-navigation, .app-navigation-popover) [data-slot='sidebar-menu-sub'] {
+  translate: none;
+  margin-inline: calc(var(--spacing) * 3.5 + 1px) 0;
+  padding-inline: calc(var(--spacing) * 2.5 - 1px) 0;
+}
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button'] {
+  translate: none;
+  /* A row that only opens a sub-menu is a button, which would otherwise shrink
+     to its name and centre it. */
+  width: 100%;
+  text-align: start;
+}
+/* Counts and arrows form one column each across levels. A nested row's count
+   is inside its link: it ends a unit from the row's end, like a top-level
+   count (right-1). An arrow drawn inside its row ends 1.5 units from it, where
+   the arrow centred in an expand button (5 units wide, right-1) ends. */
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button']:has(
+    > [data-slot='navigation-sub-badge']
+  ) {
+  padding-right: calc(var(--spacing) * 1);
+}
+:is(.app-navigation, .app-navigation-popover)
+  :is(
+    [data-sidebar='menu-button'],
+    [data-sidebar='menu-sub-button'],
+    [data-sidebar='group-label']
+  ):has(> span + svg:last-child) {
+  padding-right: calc(var(--spacing) * 1.5);
 }
 
 /* The preset pictures on Preferences (pages/me/appearance.tsx) draw a page in

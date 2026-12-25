@@ -1,4 +1,8 @@
-import { useClientApplication, useToaster } from '@nocobase/app-client';
+import {
+  useClientApplication,
+  useService,
+  useToaster,
+} from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   KeyRoundIcon,
@@ -16,16 +20,6 @@ import {
 } from 'react';
 import { useAuthenticationErrorResolver } from '../actions/errors.js';
 import type { AuthClient } from '../auth-client.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../components/ui/alert-dialog.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -42,6 +36,7 @@ import {
   useAuthenticationProviders,
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
+import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
 import {
   canUnlink,
@@ -49,6 +44,7 @@ import {
   passwordSignInKnownOn,
 } from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
+import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import {
   needsFreshSignIn,
@@ -106,43 +102,136 @@ function ListPending({
   );
 }
 
-/** Asks before an action the person cannot undo from this page. */
-function ConfirmDialog({
-  open,
-  title,
-  description,
-  action,
-  onCancel,
-  onConfirm,
+/** Shows the signed-in person's display name and opens its editor. */
+export function ProfilePanel({
+  client,
+  name,
+  onChanged,
 }: {
-  readonly open: boolean;
-  readonly title: ReactNode;
-  readonly description: ReactNode;
-  readonly action: ReactNode;
-  readonly onCancel: () => void;
-  readonly onConfirm: () => void;
+  readonly client: AuthClient;
+  readonly name: string;
+  /** Reads the session again; the editor closes once it settles. */
+  readonly onChanged: () => Promise<void>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog
+    <Panel
+      title={t('account.profile.title')}
+      actions={
+        <Button size='sm' variant='outline' onClick={() => setOpen(true)}>
+          {t('account.profile.change')}
+        </Button>
+      }
+    >
+      <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>
+        <dt className='text-muted-foreground'>{t('account.profile.name')}</dt>
+        <dd className='break-words'>{name}</dd>
+      </dl>
+      <DisplayNameDialog
+        client={client}
+        name={name}
+        open={open}
+        onOpenChange={setOpen}
+        onChanged={onChanged}
+      />
+    </Panel>
+  );
+}
+
+function DisplayNameDialog({
+  client,
+  name,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  readonly client: AuthClient;
+  readonly name: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onChanged: () => Promise<void>;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const resolveError = useAuthenticationErrorResolver();
+  const toaster = useToaster();
+  const nameId = useId();
+  // What was typed; until then the field shows the current name.
+  const [draft, setDraft] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const value = draft ?? name;
+  const next = value.trim();
+  const close = (): void => {
+    setDraft(undefined);
+    setError(undefined);
+    onOpenChange(false);
+  };
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (pending || !next || next === name) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      await unwrap(client.updateUser({ name: next }));
+      await onChanged();
+      toaster.show({ type: 'success', title: t('account.profile.changed') });
+      close();
+    } catch (failure) {
+      setError(resolveError(failure)?.message ?? t('account.failed'));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) onCancel();
+        // The dialog stays until a save is answered, so its result is never lost.
+        if (!value && !pending) close();
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('account.cancel')}</AlertDialogCancel>
-          <AlertDialogAction variant='destructive' onClick={onConfirm}>
-            {action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <DialogContent className='sm:max-w-md'>
+        <form className='grid gap-4' onSubmit={(event) => void submit(event)}>
+          <DialogHeader>
+            <DialogTitle>{t('account.profile.change')}</DialogTitle>
+          </DialogHeader>
+          <div className='grid gap-2'>
+            <Label htmlFor={nameId} required>
+              {t('account.profile.name')}
+            </Label>
+            <Input
+              id={nameId}
+              autoComplete='name'
+              required
+              maxLength={255}
+              disabled={pending}
+              value={value}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={pending}
+              onClick={close}
+            >
+              {t('account.cancel')}
+            </Button>
+            <Button type='submit' disabled={pending || !next || next === name}>
+              {pending ? <Spinner /> : null}
+              {t('account.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -302,7 +391,9 @@ function ChangePasswordDialog({
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
           <div className='grid gap-2'>
-            <Label htmlFor={currentId}>{t('account.password.current')}</Label>
+            <Label htmlFor={currentId} required>
+              {t('account.password.current')}
+            </Label>
             <Input
               id={currentId}
               type='password'
@@ -313,7 +404,9 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={nextId}>{t('account.password.new')}</Label>
+            <Label htmlFor={nextId} required>
+              {t('account.password.new')}
+            </Label>
             <Input
               id={nextId}
               type='password'
@@ -324,7 +417,9 @@ function ChangePasswordDialog({
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor={confirmId}>{t('account.password.confirm')}</Label>
+            <Label htmlFor={confirmId} required>
+              {t('account.password.confirm')}
+            </Label>
             <Input
               id={confirmId}
               type='password'
@@ -576,6 +671,7 @@ export function LinkedAccountsPanel({
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const providers = useAuthenticationProviders();
+  const types = useService(clientAuthenticatorTypesToken);
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
@@ -583,6 +679,8 @@ export function LinkedAccountsPanel({
     readonly provider: AuthenticationProviderSummary;
     readonly account: LinkedAccount;
   }>();
+  const unlinkingName =
+    unlinking?.provider.label ?? unlinking?.provider.name ?? '';
   const passwordSignIn = passwordSignInKnownOn(
     useClientApplication().config.public,
   );
@@ -684,18 +782,21 @@ export function LinkedAccountsPanel({
           const account = linked.find(
             (item) => item.providerId === provider.id,
           );
+          const Icon =
+            (provider.authenticatorType !== undefined &&
+              types.get(provider.authenticatorType)?.icon) ||
+            KeyRoundIcon;
           return (
             <li
               key={provider.id}
               data-testid={`linked-account-${provider.id}`}
               className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
             >
-              <KeyRoundIcon
-                className='size-4 text-muted-foreground'
-                aria-hidden
-              />
+              <span className='flex text-muted-foreground' aria-hidden>
+                <Icon className='size-4' />
+              </span>
               <div className='min-w-32 flex-1 text-sm font-medium'>
-                {provider.name}
+                {provider.label ?? provider.name}
               </div>
               <span className='text-sm text-muted-foreground'>
                 {account
@@ -737,10 +838,10 @@ export function LinkedAccountsPanel({
       <ConfirmDialog
         open={unlinking !== undefined}
         title={t('account.linked.unlinkTitle', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         description={t('account.linked.unlinkDescription', {
-          name: unlinking?.provider.name ?? '',
+          name: unlinkingName,
         })}
         action={t('account.linked.unlink')}
         onCancel={() => setUnlinking(undefined)}

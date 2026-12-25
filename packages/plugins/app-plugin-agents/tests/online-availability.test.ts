@@ -20,6 +20,7 @@ const missingModel = {
   status: 'INVALID_ARGUMENT',
   reason: 'INVALID_REQUEST',
   message: 'No enabled chat model is configured.',
+  metadata: { reason: 'NO_CHAT_MODEL' },
 };
 
 it('hides unconfigured native chat, validates only submitted defaults and restores saved choices', async () => {

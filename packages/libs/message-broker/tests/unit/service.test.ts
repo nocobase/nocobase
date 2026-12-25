@@ -836,3 +836,103 @@ describe('inMemory backend', () => {
     expect(seen.sort()).toEqual(['first#1:A', 'first#2:A', 'second#1:A']);
   });
 });
+
+it('releases an ordered key after a rejected delivery and bounds the next retry', async () => {
+  vi.useFakeTimers();
+  try {
+    const logError = vi.fn();
+    const broker = createInMemoryBroker();
+    const service = create({
+      default: 'custom',
+      backends: {
+        custom: {
+          adapter: 'custom',
+          subscriptions: { orders: { ordered: true } },
+        },
+      },
+    });
+    const attempts: string[] = [];
+    service.registerImplementation('custom', {
+      ...broker,
+      createRuntime(context) {
+        const runtime = broker.createRuntime({
+          ...context,
+          logger: { ...context.logger, error: logError },
+        });
+        const start = runtime.startConsuming.bind(runtime);
+        runtime.startConsuming = (binding) =>
+          start(binding, async (message, { attempt }) => {
+            attempts.push(message.messageId);
+            if (message.messageId === 'first')
+              throw new TypeError('private provider details');
+            return attempt === 1
+              ? { kind: 'retry', delay: 2147483648 }
+              : { kind: 'ack' };
+          });
+        return runtime;
+      },
+    });
+    service.subscription('orders').consume(() => undefined);
+    await service.setup();
+    for (const messageId of ['first', 'second'])
+      await service
+        .publisher('orders')
+        .publish({ body: 1, messageId, key: 'k' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(attempts).toEqual(['first', 'second']);
+    expect(broker.deadLetters('orders')).toHaveLength(1);
+    expect(logError.mock.calls).toEqual([
+      [
+        {
+          backend: 'custom',
+          subscription: 'orders',
+          attempt: 1,
+          errorType: 'TypeError',
+        },
+        'Message delivery failed and was moved to dead letters.',
+      ],
+    ]);
+    await vi.advanceTimersByTimeAsync(2147483647);
+    expect(attempts).toEqual(['first', 'second', 'second']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('holds an ordered key throughout an immediate retry with spare workers', async () => {
+  const service = create({
+    default: 'memory',
+    backends: {
+      memory: {
+        adapter: 'inMemory',
+        subscriptions: {
+          orders: { ordered: true, concurrency: 3, maxAttempts: 2 },
+        },
+      },
+    },
+  });
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const handled: string[] = [];
+  service.subscription('orders').consume(async (message, { attempt }) => {
+    handled.push(message.messageId);
+    if (message.messageId === 'first') {
+      if (attempt === 1) return retry({ delay: 0 });
+      started.resolve();
+      await release.promise;
+    }
+  });
+  await service.setup();
+  const publisher = service.publisher('orders');
+  try {
+    await publisher.publish({ body: 1, messageId: 'first', key: 'k' });
+    await started.promise;
+    await publisher.publish({ body: 2, messageId: 'second', key: 'k' });
+    await publisher.publish({ body: 3, messageId: 'other', key: 'j' });
+    await waitFor(() => handled.includes('other'));
+    expect(handled).toEqual(['first', 'first', 'other']);
+  } finally {
+    release.resolve();
+  }
+  await waitFor(() => handled.includes('second'));
+});

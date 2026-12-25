@@ -275,7 +275,7 @@ describe('entry counts', () => {
   it('shows the count a route declares, nothing at zero or none, and lets the layout replace it', () => {
     const declared = (
       name: string,
-      badge: { count: number; tone?: 'attention' } | undefined,
+      badge: { count: number; tone?: 'attention' | 'danger' } | undefined,
     ): RouteNavigationItem => ({
       route: {
         ...page(name),
@@ -288,6 +288,7 @@ describe('entry counts', () => {
       declared('tasks', { count: 0 }),
       declared('drafts', undefined),
       declared('alerts', { count: 7 }),
+      declared('reconnect', { count: 1, tone: 'danger' }),
     ];
     const badgeOf = (name: string) =>
       screen
@@ -299,6 +300,8 @@ describe('entry counts', () => {
     expect(badgeOf('tasks')).toBeNull();
     expect(badgeOf('drafts')).toBeNull();
     expect(badgeOf('alerts · 7')).not.toHaveClass('bg-primary');
+    // Something that stops working until the viewer acts is red.
+    expect(badgeOf('reconnect · 1')).toHaveClass('text-destructive');
     unmount();
     render(shell(items, undefined, true, { alerts: 2, mail: 0 }), {
       wrapper: I18n,

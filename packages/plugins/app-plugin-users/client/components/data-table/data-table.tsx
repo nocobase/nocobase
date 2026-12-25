@@ -76,27 +76,27 @@ export interface DataTableProps<TData, TValue = unknown> {
    * The host's own search or filters are applied, such as `hasFilters` for a
    * list that filters through the URL. With `onClearFilters`, the toolbar then
    * shows "Clear filters" beside the page's controls while results are shown,
-   * not only when nothing matched (mobile.md M4.2).
+   * not only when nothing matched (ui-rules.md T1.2).
    */
   readonly filtered?: boolean;
   readonly emptyAction?: ReactNode;
   readonly className?: string;
   /**
    * The list's search box. It leads the toolbar row and takes its remaining width, on phones as on desktop
-   * (mobile.md M4.1).
+   * (ui-rules.md T1.13).
    */
   readonly search?: ReactNode;
   /**
    * The list's filters, each a `DataTableFilter` with its label. From the `md` breakpoint up they sit inline after
    * the search box; on a phone they collapse into one icon "Filters" button on the search row that opens a bottom
-   * sheet, named and badged with `filterCount` (mobile.md M4.2). Do not also render filters in `toolbar`.
+   * sheet, named and badged with `filterCount` (ui-rules.md T1.13). Do not also render filters in `toolbar`.
    */
   readonly filters?: ReactNode;
-  /** How many of `filters` are applied, for the phone's "Filters · 2" name and badge. */
+  /** How many of `filters` are applied, for the phone's "Filters (2)" name and badge. */
   readonly filterCount?: number;
   /**
    * A short note about the results, such as "37 repairs". It ends the toolbar row from the `md` breakpoint up and sits
-   * above the pagination on a phone, so it never takes a row of its own above the first card (mobile.md M1.1).
+   * above the pagination on a phone, so it never takes a row of its own above the first card (ui-rules.md M1.1).
    */
   readonly summary?: ReactNode;
   /**
@@ -132,7 +132,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    *
    * The second argument holds the row's actions: the cell of the
    * `actionsColumnId` column, the same "…" menu the desktop row shows
-   * (mobile.md M3.1). Place `card.actions` where the card's layout wants it;
+   * (ui-rules.md M3.2). Place `card.actions` where the card's layout wants it;
    * a card that does not read it gets it in its top-right corner, so a card
    * never silently drops the row's actions.
    */
@@ -143,8 +143,9 @@ export interface DataTableProps<TData, TValue = unknown> {
   /**
    * The id of the row actions column, `'actions'` by default, whose cell each
    * phone card shows as well (see `renderCard`). `null` leaves the cards
-   * without it, for a list whose cards deliberately carry none (case (a), (b)
-   * or (c) of mobile.md M3.1).
+   * without it, for a list whose cards deliberately carry none: the viewer
+   * has no action on its records, every action needs the record's details
+   * first, or records are changed through selection and batch actions.
    */
   readonly actionsColumnId?: string | null;
   /**
@@ -418,7 +419,7 @@ export function DataTable<TData, TValue = unknown>({
       filters !== undefined ||
       summary != null ||
       phoneSort ? (
-        // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
+        // One row on every width (ui-rules.md T1.13): the search box takes the remaining width, then the filters (or the
         // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
         <div
           data-slot='data-table-toolbar'
@@ -430,7 +431,15 @@ export function DataTable<TData, TValue = unknown>({
             </div>
           ) : null}
           {filters === undefined ? null : phone ? (
-            <DataTableFilterSheet count={filterCount}>
+            <DataTableFilterSheet
+              count={filterCount}
+              onClear={
+                columnFilters.length > 0 || onClearFilters
+                  ? clearFilters
+                  : undefined
+              }
+              showClear={clearsWithResults || filterCount > 0}
+            >
               {filters}
             </DataTableFilterSheet>
           ) : (
@@ -459,7 +468,11 @@ export function DataTable<TData, TValue = unknown>({
                 ? clearFilters
                 : undefined
             }
-            filtered={clearsWithResults}
+            filtered={
+              phone && filters !== undefined && showRows
+                ? false
+                : clearsWithResults
+            }
             onRetry={onRetry}
             busy={loading}
           />
@@ -491,7 +504,7 @@ export function DataTable<TData, TValue = unknown>({
             </div>
           ) : null}
           {showRows && selectionHeader ? (
-            // Select all on this page stays available without the table header (mobile.md M3.2).
+            // Select all on this page stays available without the table header (ui-rules.md M3.2).
             <label
               data-slot='data-table-card-select-all'
               className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
@@ -635,7 +648,7 @@ export function DataTable<TData, TValue = unknown>({
 }
 
 /**
- * One phone card: the host's `renderCard` and the row's actions cell (mobile.md M3.1). Actions the card does not
+ * One phone card: the host's `renderCard` and the row's actions cell (ui-rules.md M3.2). Actions the card does not
  * place itself go to its top-right corner, with room kept for them so they never cover its text.
  */
 function DataTableCard<TData>({

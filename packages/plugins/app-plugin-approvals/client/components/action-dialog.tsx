@@ -10,6 +10,7 @@ import type { AvailableAction } from '../../shared/actions.js';
 import type { ApprovalDocument, ApprovalUserRef } from '../../shared/views.js';
 import { actionLabel, type ApprovalActionButton } from '../action-buttons.js';
 import { useApprovalApi } from '#hooks/use-approval-api';
+import { Checkbox } from '#components/ui/checkbox';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -47,11 +48,13 @@ import { PersonPicker } from './person-picker.js';
 
 export function ActionDialog({
   operation,
+  document,
   contexts,
   onClose,
   onConfirm,
 }: {
   operation: Operation | null;
+  document: ApprovalDocument;
   /** Each choice's explanation, recomputed by the page from what it has loaded since the dialog opened. */
   contexts?: Readonly<Record<string, Operation['context']>> | undefined;
   onClose: () => void;
@@ -90,6 +93,7 @@ export function ActionDialog({
     <OperationBody
       key={`${operation.kind}-${operation.task?.id ?? ''}`}
       operation={operation}
+      document={document}
       context={context}
       choice={choice}
       onChoice={(id) => setChoiceFor({ operation, id })}
@@ -134,6 +138,7 @@ export function ActionDialog({
 
 function OperationBody({
   operation,
+  document,
   context,
   choice,
   onChoice,
@@ -143,6 +148,7 @@ function OperationBody({
   mobile,
 }: {
   operation: Operation;
+  document: ApprovalDocument;
   context: Operation['context'];
   choice: string | undefined;
   onChoice: (id: string) => void;
@@ -159,6 +165,8 @@ function OperationBody({
   const opT = useContributionTranslation(operation.namespace);
   const Picker = operation.picker ?? slots.picker ?? PersonPicker;
   const people = operation.people;
+  const [canSkip, setCanSkip] = useState(false);
+  const [skipHooks, setSkipHooks] = useState(false);
   const [comment, setComment] = useState(operation.comment ?? '');
   const [target, setTarget] = useState<string | null>(
     targets[0] && targets.length === 1 ? targets[0].target : null,
@@ -190,6 +198,7 @@ function OperationBody({
     try {
       await onConfirm({
         requestId: requestId.take(),
+        ...(canSkip && skipHooks ? { skipHooks: true } : {}),
         ...(comment.trim() ? { comment: comment.trim() } : {}),
         ...(target ? { target } : {}),
         ...(chosen.length ? { people: chosen } : {}),
@@ -198,6 +207,11 @@ function OperationBody({
       requestId.settle();
     } catch (error) {
       if (!isNetworkError(error)) requestId.settle();
+      if (
+        operation.kind === 'terminate' &&
+        errorReason(error) === 'HOOK_FAILED'
+      )
+        setCanSkip(true);
       if (errorReason(error) === 'COMMENT_REQUIRED')
         setProblems({ comment: t('center.dialog.commentRequired') });
       setFailure(errorMessage(opT, error));
@@ -220,7 +234,9 @@ function OperationBody({
     >
       {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
       {Children.toArray(
-        slots.confirmations.map((confirmation) => confirmation(operation)),
+        slots.confirmations.map((confirmation) =>
+          confirmation(operation, document),
+        ),
       )}
       {choices.length > 1 ? (
         <Field>
@@ -238,10 +254,12 @@ function OperationBody({
                 className='flex items-center gap-2 text-sm'
               >
                 <RadioGroupItem value={option.id} />
-                {option.nodeName},{' '}
-                {option.assignee?.nickname ??
-                  firstAnswer(slots.choiceLabels, option) ??
-                  '—'}
+                {[
+                  option.nodeName,
+                  option.assignee?.nickname ??
+                    firstAnswer(slots.choiceLabels, option) ??
+                    '—',
+                ].join(t('center.flow.separator'))}
               </label>
             ))}
           </RadioGroup>
@@ -277,6 +295,7 @@ function OperationBody({
             {t('center.dialog.person')}
           </FieldLabel>
           <Picker
+            taskId={chosenTask?.id}
             id='approval-picker'
             value={chosen}
             onChange={setChosen}
@@ -295,7 +314,7 @@ function OperationBody({
       ) : null}
       {rule !== 'none' ? (
         <Field data-invalid={problems['comment'] ? true : undefined}>
-          <FieldLabel htmlFor='approval-comment'>
+          <FieldLabel htmlFor='approval-comment' required={rule === 'required'}>
             {t(
               operation.reason ||
                 operation.kind === 'reject' ||
@@ -303,11 +322,6 @@ function OperationBody({
                 ? 'center.dialog.reason'
                 : 'center.dialog.comment',
             )}
-            {rule === 'required' ? (
-              <span className='text-destructive' aria-hidden>
-                *
-              </span>
-            ) : null}
           </FieldLabel>
           <Textarea
             id='approval-comment'
@@ -326,6 +340,21 @@ function OperationBody({
           {failure}
         </p>
       ) : null}
+      {canSkip ? (
+        <div className='space-y-2 rounded-md border p-3 text-sm'>
+          <label className='flex items-center gap-2 font-medium'>
+            <Checkbox
+              disabled={busy}
+              checked={skipHooks}
+              onCheckedChange={(value) => setSkipHooks(!!value)}
+            />
+            {t('center.op.terminate.skip')}
+          </label>
+          <p className='text-muted-foreground'>
+            {t('center.op.terminate.warning')}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
   return (
@@ -337,7 +366,9 @@ function OperationBody({
         </Button>
         <Button
           variant={
-            operation.destructive || operation.kind === 'reject'
+            operation.destructive ||
+            operation.kind === 'reject' ||
+            operation.kind === 'cancel'
               ? 'destructive'
               : 'default'
           }
@@ -345,9 +376,11 @@ function OperationBody({
           disabled={busy}
         >
           {busy ? <Spinner /> : null}
-          {t('center.dialog.confirm', {
-            action: opT(`center.op.${operation.kind}.title`),
-          })}
+          {skipHooks
+            ? t('center.op.terminate.skip')
+            : t('center.dialog.confirm', {
+                action: opT(`center.op.${operation.kind}.title`),
+              })}
         </Button>
       </Footer>
     </>

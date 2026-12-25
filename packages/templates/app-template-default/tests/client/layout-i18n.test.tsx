@@ -208,6 +208,11 @@ describe('shell translations', () => {
       'href',
       'https://www.nocobase.com',
     );
+    await act(() => runtime.changeLanguage('ja-JP'));
+    expect(
+      screen.getByRole('navigation', { name: 'パンくずリスト' }),
+    ).toBeVisible();
+    expect(within(footer).getByTitle(/テンプレート v.+ を使用$/)).toBeVisible();
     await act(() => runtime.changeLanguage('en-US'));
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
@@ -393,7 +398,7 @@ function personalSettingsFixture(): AppClientRegisteredRoute[] {
   ];
 }
 
-it('shows personal settings in their own navigation and keeps the way back across both settings areas', async () => {
+it('shows personal settings in their own navigation and steps back across sidebar areas', async () => {
   await setup(
     <>
       <AppLayout routes={personalSettingsFixture()} />
@@ -428,14 +433,22 @@ it('shows personal settings in their own navigation and keeps the way back acros
     '/projects',
   );
 
-  // Moving on to system settings still leads back to the page left before either.
+  // Moving on to system settings steps back to personal settings first, then to the business page.
   fireEvent.click(screen.getByRole('link', { name: 'Open system settings' }));
   await screen.findByRole('navigation', { name: 'Settings navigation' });
   expect(screen.queryByText('Ada Lovelace')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
-    'href',
-    '/projects',
-  );
+  const systemBack = screen.getByRole('link', { name: 'Back' });
+  expect(systemBack).toHaveAttribute('href', '/me/preferences');
+  fireEvent.click(systemBack);
+  await screen.findByRole('navigation', {
+    name: 'Personal settings navigation',
+  });
+  const personalBack = screen.getByRole('link', { name: 'Back' });
+  expect(personalBack).toHaveAttribute('href', '/projects');
+  fireEvent.click(personalBack);
+  expect(
+    await screen.findByRole('navigation', { name: 'Application navigation' }),
+  ).toBeVisible();
 });
 
 it('returns to an application page under /settings when system settings are off', async () => {
@@ -502,6 +515,72 @@ it('leads back home from a settings page opened directly in a tab that showed ap
     'href',
     '/',
   );
+});
+
+it('preserves the area return stack across a browser reload of the same settings area', async () => {
+  sessionStorage.setItem(
+    'nocobase:sidebar-return-stack',
+    JSON.stringify({
+      area: 'personalSettings',
+      url: '/me/preferences',
+      stack: [
+        { area: 'app', to: '/projects' },
+        { area: 'systemSettings', to: '/settings/users' },
+      ],
+    }),
+  );
+  const spy = vi
+    .spyOn(performance, 'getEntriesByType')
+    .mockImplementation((type) =>
+      type === 'navigation'
+        ? ([{ type: 'reload' }] as unknown as PerformanceEntryList)
+        : [],
+    );
+  try {
+    await setup(
+      <AppLayout routes={personalSettingsFixture()} />,
+      '/me/preferences',
+    );
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/settings/users',
+    );
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('sets a hover title on the sidebar back header only when the title overflows', async () => {
+  await setup(
+    <AppLayout routes={personalSettingsFixture()} />,
+    '/me/preferences',
+  );
+  const back = screen.getByRole('link', { name: 'Back' });
+  const label = within(back).getByText('Personal settings');
+  Object.defineProperty(label, 'clientWidth', {
+    configurable: true,
+    value: 140,
+  });
+  Object.defineProperty(label, 'scrollWidth', {
+    configurable: true,
+    value: 120,
+  });
+  fireEvent.mouseEnter(label);
+  expect(label).not.toHaveAttribute('title');
+
+  Object.defineProperty(label, 'scrollWidth', {
+    configurable: true,
+    value: 180,
+  });
+  fireEvent.mouseEnter(label);
+  expect(label).toHaveAttribute('title', 'Personal settings');
+
+  Object.defineProperty(label, 'scrollWidth', {
+    configurable: true,
+    value: 120,
+  });
+  fireEvent.mouseEnter(label);
+  expect(label).not.toHaveAttribute('title');
 });
 
 it('returns only to paths inside the application', () => {
@@ -762,6 +841,31 @@ describe('configured shell', () => {
     ).not.toHaveAttribute('aria-current');
   });
 
+  it('aligns the header System settings leave link with the area return stack', async () => {
+    await setup(
+      <>
+        <AppLayout routes={personalSettingsFixture()} />
+        <Link to='/me/preferences'>Open personal settings</Link>
+      </>,
+      '/projects',
+      { systemSettings: { entry: 'header' } },
+    );
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open personal settings' }),
+    );
+    await screen.findByRole('navigation', {
+      name: 'Personal settings navigation',
+    });
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Open system settings' }),
+    );
+    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    const leave = await screen.findByRole('link', {
+      name: 'Leave system settings',
+    });
+    expect(leave).toHaveAttribute('href', '/me/preferences');
+  });
+
   it('shows no entry with entry: none and keeps the sidebar entry by default', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       systemSettings: { entry: 'none' },
@@ -822,15 +926,25 @@ describe('configured shell', () => {
     expect(ai()).toHaveAttribute('aria-expanded', 'false');
     expect(link('Agents')).toBeNull();
 
-    // Search stays above the scrolling menu, after the way back, and opens matching submenus while active.
+    // Search stays above the scrolling menu, while Back moves into the sidebar header beside the compact brand mark.
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('System settings');
     expect(
-      screen
-        .getByRole('link', { name: 'Back' })
-        .compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+      back.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    const compactBrand = document.querySelector<HTMLElement>(
+      '[data-slot="sidebar-header-brand-mark"]',
+    );
+    expect(compactBrand).not.toBeNull();
+    expect(compactBrand).toHaveAttribute('href', '/');
+    expect(back.parentElement).toContainElement(compactBrand);
+    const settingsTop = search.closest('[data-slot="settings-top"]');
+    expect(settingsTop).not.toBeNull();
+    expect(settingsTop).not.toContainElement(back);
     fireEvent.change(search, { target: { value: 'ai' } });
     expect(ai()).toHaveAttribute('aria-expanded', 'true');
     expect(link('Agents')).toBeVisible();
@@ -913,9 +1027,13 @@ describe('configured shell', () => {
     expect(
       within(personal).getByRole('link', { name: 'API keys' }),
     ).toBeVisible();
-    // The person's identity stays above the menu, as the search does in System settings.
+    // Back carries the Personal settings title in the sidebar header; the person's identity with email stays above the menu.
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(back).toHaveTextContent('Personal settings');
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(personal).not.toContainElement(screen.getByText('Ada Lovelace'));
+    expect(screen.getByText('ada@example.com')).toBeVisible();
   });
 
   it('renders flat entries as icons and submenus as popovers in the icon-only sidebar', async () => {
@@ -937,6 +1055,16 @@ describe('configured shell', () => {
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
     ).toHaveLength(0);
+    // In icon mode Back stays centered in the header without the compact brand mark, and search hides.
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back).toBeVisible();
+    act(() => back.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Back');
+    act(() => back.blur());
+    expect(
+      document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     // The AI submenu stays one icon opening its entries in a popover.
     const ai = within(menu).getByRole('button', { name: 'AI' });
     fireEvent.focus(ai);
@@ -1001,6 +1129,25 @@ describe('configured shell', () => {
       });
     };
     let menu = await openSheet('Settings navigation');
+    // The phone sheet places Back with the title in its header above the full-width search and omits the compact brand mark.
+    const sheet = within(screen.getByRole('dialog'));
+    const sheetBack = sheet.getByRole('link', { name: 'Back' });
+    expect(sheetBack).toHaveAttribute('data-slot', 'sidebar-back-header');
+    expect(sheetBack).toHaveTextContent('System settings');
+    expect(sheetBack).toHaveClass('min-h-[44px]');
+    expect(
+      screen
+        .getByRole('dialog')
+        .querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    const sheetSearch = sheet.getByRole('searchbox');
+    expect(
+      sheetBack.compareDocumentPosition(sheetSearch) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      sheetSearch.closest('[data-slot="settings-top"]'),
+    ).not.toContainElement(sheetBack);
     // AI starts collapsed; open it, then open a page outside AI to close the sheet.
     fireEvent.click(within(menu).getByRole('button', { name: 'AI' }));
     expect(within(menu).getByRole('link', { name: 'Agents' })).toBeVisible();

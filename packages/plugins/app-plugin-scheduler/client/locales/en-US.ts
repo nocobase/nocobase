@@ -13,9 +13,11 @@ const enUS = {
     retry: 'Retry',
     reset: 'Reset',
     refresh: 'Refresh',
+    filters: 'Filters',
     newTask: 'New task (phase 2)',
     newTaskHint: 'Creating tasks on this page comes in a later release.',
     close: 'Close',
+    done: 'Done',
     copied: 'Copied',
     loadMore: 'Load more',
     none: '—',
@@ -206,7 +208,16 @@ const enUS = {
     timed_out: 'Timed out',
     triggered: 'Triggered (older record)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: 'You do not have permission to view schedules.',
+    SCHEDULE_MANAGE_REQUIRED: 'You do not have permission to manage schedules.',
+    SCHEDULE_NOT_FOUND: 'This task was not found.',
+    OCCURRENCE_NOT_FOUND: 'This run was not found.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'This application cannot change its configuration while it is running.',
+  },
   reason: {
+    paused: 'Skipped: the task was paused',
     overlap: 'Skipped: the previous run was still going',
     'lease-expired':
       'Interrupted: its instance stopped responding and another one took over',

@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   ...auditLabels,
-  resourceTitle: 'Правила ограничений',
+  resourceTitle: 'Правила ограничения',
 };
 
 export default ruRU;

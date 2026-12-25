@@ -249,6 +249,9 @@ export interface ApprovalEventPresentation {
 import { applicant } from './engine/assignees.js';
 import type { DefinitionFields } from '../shared/schemas/flow.js';
 import type { FlowSettings, ApproveNode } from '../shared/definition/types.js';
+import type { Flow } from '../shared/definition/types.js';
+export type { ApprovalSelection } from './engine/assignees.js';
+export type { ApprovalEnvList } from '../shared/user-scope.js';
 import type { ApprovalProblemCode } from '../shared/definition/problems.js';
 export type { DefinitionFields } from '../shared/schemas/flow.js';
 export {
@@ -282,12 +285,32 @@ export interface ApprovalViewSchemas {
   readonly allowed?: readonly string[];
 }
 
+export { registerTypeScript } from './code/typescript.js';
+
+import { ApprovalNodeTypes } from './node-types.js';
+export * from './node-types.js';
+export interface ApprovalDocumentEvent {
+  documentId: string;
+  actorId: string;
+  status: 'approved' | 'rejected' | 'withdrawn' | 'terminated' | 'deleted';
+}
 export class ApprovalExtensionRegistry {
+  /** Delete extension-owned data inside the flow deletion transaction. */
+  public removeFlow:
+    ((tx: DatabaseConnection, key: string) => Promise<void>) | undefined;
+  public readonly onDocumentEnd: Set<
+    (event: ApprovalDocumentEvent) => Promise<void>
+  > = new Set();
+  public readonly beforeDeleteFlow: Set<
+    (db: DatabaseConnection, key: string) => Promise<void>
+  > = new Set();
+  public readonly nodeTypes: ApprovalNodeTypes = new ApprovalNodeTypes();
   public readonly reservedHookCollections: Set<string> = new Set();
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
       'management',
+      'removeFlow',
       'viewSchemas',
       'defaultEmpty',
       'simulation',
@@ -326,6 +349,16 @@ export class ApprovalExtensionRegistry {
   public readonly configExtensions: ApprovalsConfigExtension[] = [];
   public viewSchemas: ApprovalViewSchemas = {};
   public readonly fields: DefinitionFields[] = [];
+  public readonly envLists: import('../shared/user-scope.js').ApprovalEnvList[] =
+    [];
+  public readonly selectionCollectors: ((
+    flow: Flow,
+  ) => Iterable<import('./engine/assignees.js').ApprovalSelection>)[] = [];
+  public readonly flowChecks: ((
+    flow: Flow,
+    context: import('./definitions/check.js').ApprovalCheckContext,
+  ) => readonly import('../shared/definition/problems.js').ApprovalProblem[])[] =
+    [];
   /**
    * Declarations added to the hook check's type environment, augmenting `@nocobase/app-plugin-approvals/hooks`
    * with what the extension's actions and seats report.
@@ -461,6 +494,7 @@ export { chunked } from './batches.js';
 
 export type { LockRunner } from './lock.js';
 export { userRefs } from './documents/users.js';
+export { modelDisplay } from './documents/display.js';
 export { activePersonFilter, activeUserIds } from './engine/people.js';
 export { OPEN_TASK_STATUSES, sameId } from './engine/rows.js';
 export type { ApprovalLifecycleTypes } from './documents/lifecycle.js';
@@ -528,7 +562,10 @@ export {
 export { approvalNoticeKind } from '../shared/notifications/templates.js';
 export type { ApprovalTestSummary } from '../shared/management-views.js';
 export type { ApprovalUserRef } from '../shared/views.js';
-export type { ApprovalFunctions } from './code/functions.js';
+export type {
+  ApprovalFunctions,
+  ApprovalDeliveryHandler,
+} from './code/functions.js';
 export type { ApprovalActions } from './engine/actions.js';
 export type { ApprovalEngine } from './engine/engine.js';
 export type { ApprovalDefinitionsService } from './definitions/service.js';
@@ -624,3 +661,10 @@ export {
 } from './definitions/service.js';
 
 export type { ApprovalDocuments } from './documents/service.js';
+
+export {
+  readZip,
+  writeZip,
+  ZipError,
+  type ZipEntry,
+} from './definitions/zip.js';

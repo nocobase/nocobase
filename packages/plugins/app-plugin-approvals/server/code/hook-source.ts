@@ -1,27 +1,31 @@
+import { mergeAccess, operations } from './hook-access.js';
 import { posix } from 'node:path';
-import ts from 'typescript6';
+import type TS from 'typescript6';
+import { requireCompiler } from './typescript.js';
+
 import {
   dataOperations,
   MAIN_CONNECTION,
   type HookAccess,
-  type DataOperation,
 } from '../../shared/definition/access.js';
 import type { HookEffects } from '../../shared/hook-manifest.js';
 
+const ts = requireCompiler();
+
 export const property = (
-  name: ts.PropertyName | undefined,
+  name: TS.PropertyName | undefined,
 ): string | undefined =>
   name && (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
     ? name.text
     : undefined;
 export const initializer = (
-  node: ts.ObjectLiteralElementLike,
-): ts.Expression | undefined =>
+  node: TS.ObjectLiteralElementLike,
+): TS.Expression | undefined =>
   ts.isPropertyAssignment(node) ? node.initializer : undefined;
 
 export function object(
-  node: ts.Node | undefined,
-): ts.ObjectLiteralExpression | undefined {
+  node: TS.Node | undefined,
+): TS.ObjectLiteralExpression | undefined {
   if (!node) return undefined;
   if (
     ts.isParenthesizedExpression(node) ||
@@ -34,13 +38,13 @@ export function object(
 }
 
 type Body =
-  | ts.MethodDeclaration
-  | ts.ArrowFunction
-  | ts.FunctionExpression
-  | ts.FunctionDeclaration;
+  | TS.MethodDeclaration
+  | TS.ArrowFunction
+  | TS.FunctionExpression
+  | TS.FunctionDeclaration;
 
-function forEachReturn(fn: Body, visit: (result: ts.Expression) => void) {
-  function walk(node: ts.Node) {
+function forEachReturn(fn: Body, visit: (result: TS.Expression) => void) {
+  function walk(node: TS.Node) {
     if (ts.isFunctionLike(node)) return;
     if (ts.isReturnStatement(node)) {
       if (node.expression) visit(node.expression);
@@ -51,29 +55,31 @@ function forEachReturn(fn: Body, visit: (result: ts.Expression) => void) {
   else visit(fn.body);
 }
 
+export interface HookPosition {
+  file: string;
+  line: number;
+  column: number;
+}
+function position(node: TS.Node): HookPosition {
+  const file = node.getSourceFile();
+  const { line, character } = file.getLineAndCharacterOfPosition(
+    node.getStart(file),
+  );
+  return { file: file.fileName, line: line + 1, column: character + 1 };
+}
 interface HookReference {
+  enqueue?: boolean;
   kind: 'reads' | 'writes' | 'functions' | 'setFields' | 'messages';
   value: string;
-  node: ts.Node;
+  node: HookPosition;
 }
 export interface HookWriteBackCall {
-  readonly node: ts.CallExpression;
+  readonly node: HookPosition;
   readonly field: string | null | undefined;
   readonly options: Record<string, unknown> | undefined;
 }
 
-const operations = new Map<string, DataOperation[]>([
-  ['findOne', ['read']],
-  ['findMany', ['read']],
-  ['count', ['read']],
-  ['exists', ['read']],
-  ['createOne', ['create']],
-  ['updateMany', ['update']],
-  ['deleteMany', ['delete']],
-  ['upsertOne', ['create', 'update']],
-]);
-
-function methodCall(call: ts.Node | undefined, names: readonly string[]) {
+function methodCall(call: TS.Node | undefined, names: readonly string[]) {
   if (
     !call ||
     !ts.isCallExpression(call) ||
@@ -85,33 +91,8 @@ function methodCall(call: ts.Node | undefined, names: readonly string[]) {
     return { call, name, owner: call.expression.expression };
 }
 
-export function mergeAccess(entries: readonly HookAccess[]): HookAccess[] {
-  const grouped = new Map<string, HookAccess>();
-  for (const entry of entries) {
-    const key = JSON.stringify([
-      entry.connection,
-      entry.collection,
-      !!entry.viaOutbox,
-    ]);
-    const prior = grouped.get(key);
-    grouped.set(
-      key,
-      prior
-        ? {
-            ...entry,
-            operations: dataOperations.filter(
-              (op) =>
-                prior.operations.includes(op) || entry.operations.includes(op),
-            ),
-          }
-        : entry,
-    );
-  }
-  return [...grouped.values()];
-}
-
 export interface HookSource {
-  readonly calls: { access: HookAccess; node: ts.Node }[];
+  readonly calls: { access: HookAccess; node: HookPosition }[];
 
   readonly writeBacks: HookWriteBackCall[];
   readonly references: HookReference[];
@@ -126,7 +107,7 @@ export function hookSources(
   eventFiles: ReadonlyMap<string, string>,
 ): Map<string, HookSource> {
   // Bind identifiers in their lexical scopes, including imports and local result variables.
-  const options: ts.CompilerOptions = { noLib: true, types: [] };
+  const options: TS.CompilerOptions = { noLib: true, types: [] };
   const host = ts.createCompilerHost(options);
   host.getCurrentDirectory = () => '/';
   host.getSourceFile = (path) => {
@@ -152,8 +133,8 @@ export function hookSources(
   const program = ts.createProgram([entryPath], options, host);
   const checker = program.getTypeChecker();
   // Follow repository and connection aliases passed to helpers in lib/*.ts.
-  const argumentsByParameter = new Map<ts.ParameterDeclaration, ts.Node>();
-  function binding(id: ts.Identifier): ts.Node | undefined {
+  const argumentsByParameter = new Map<TS.ParameterDeclaration, TS.Node>();
+  function binding(id: TS.Identifier): TS.Node | undefined {
     let symbol = ts.isShorthandPropertyAssignment(id.parent)
       ? checker.getShorthandAssignmentValueSymbol(id.parent)
       : checker.getSymbolAtLocation(id);
@@ -166,8 +147,8 @@ export function hookSources(
       ? declaration.initializer
       : declaration;
   }
-  function resolve(node: ts.Node | undefined): ts.Node | undefined {
-    const seen = new Set<ts.Node>();
+  function resolve(node: TS.Node | undefined): TS.Node | undefined {
+    const seen = new Set<TS.Node>();
     while (node && !seen.has(node)) {
       seen.add(node);
       if (ts.isIdentifier(node)) node = binding(node);
@@ -185,8 +166,8 @@ export function hookSources(
   }
 
   function body(
-    node: ts.Node | undefined,
-    seen = new Set<ts.Node>(),
+    node: TS.Node | undefined,
+    seen = new Set<TS.Node>(),
   ): Body | undefined {
     node = resolve(node);
     if (!node || seen.has(node)) return;
@@ -210,10 +191,10 @@ export function hookSources(
       )
     );
   }
-  function inspect(fn: Body, location: ts.Node): HookSource {
+  function inspect(fn: Body, location: TS.Node): HookSource {
     const references: HookReference[] = [];
     const calls: HookSource['calls'] = [];
-    const literal = (expression: ts.Node | undefined) => {
+    const literal = (expression: TS.Node | undefined) => {
       const value = resolve(expression);
       return value && ts.isStringLiteralLike(value) ? value.text : '*';
     };
@@ -224,17 +205,17 @@ export function hookSources(
       ),
     ];
     let setsRefKey = false;
-    let unknownAccess: ts.Node | undefined;
-    const visited = new Set<ts.Node>();
+    let unknownAccess: TS.Node | undefined;
+    const visited = new Set<TS.Node>();
     function scan(
       target: Body,
-      ctx: ts.ParameterDeclaration | undefined,
-      callSite?: ts.CallExpression,
+      ctx: TS.ParameterDeclaration | undefined,
+      callSite?: TS.CallExpression,
     ) {
       const site = callSite ?? target;
       if (!target.body || visited.has(site)) return;
       visited.add(site);
-      const bound: ts.ParameterDeclaration[] = [];
+      const bound: TS.ParameterDeclaration[] = [];
       if (callSite)
         target.parameters.forEach((param, index) => {
           const actual = resolve(callSite.arguments[index]);
@@ -243,20 +224,23 @@ export function hookSources(
             bound.push(param);
           }
         });
-      const isContext = (node: ts.Node) => {
+      const isContext = (node: TS.Node) => {
         if (!ts.isIdentifier(node)) return false;
         const value = resolve(node);
         return (
           value !== undefined && (value === ctx || value === fn.parameters[0])
         );
       };
-      function isDatabase(value: ts.Node | undefined): boolean {
+      function isContextMember(
+        value: TS.Node | undefined,
+        member: string,
+      ): boolean {
         if (!value) return false;
         if (ts.isPropertyAccessExpression(value))
-          return value.name.text === 'db' && isContext(value.expression);
+          return value.name.text === member && isContext(value.expression);
         if (ts.isElementAccessExpression(value))
           return (
-            literal(value.argumentExpression) === 'db' &&
+            literal(value.argumentExpression) === member &&
             isContext(value.expression)
           );
         if (
@@ -268,7 +252,7 @@ export function hookSources(
           value.propertyName ??
             (ts.isIdentifier(value.name) ? value.name : undefined),
         );
-        if (key !== 'db') return false;
+        if (key !== member) return false;
         const source = value.parent.parent;
         if (ts.isParameter(source))
           return source === ctx || source === fn.parameters[0];
@@ -279,12 +263,12 @@ export function hookSources(
         );
       }
 
-      function handle(node: ts.Node) {
+      function handle(node: TS.Node) {
         const value = resolve(node);
         const repository = methodCall(value, ['repository', 'outbox']);
         const receiver = repository ? resolve(repository.owner) : value;
         const remote = methodCall(receiver, ['connection']);
-        if (isDatabase(remote ? resolve(remote.owner) : receiver))
+        if (isContextMember(remote ? resolve(remote.owner) : receiver, 'db'))
           return {
             repository: repository?.call,
             remote: remote?.call,
@@ -294,7 +278,7 @@ export function hookSources(
 
       // Check each use separately: a known operation on an alias does not
       // account for a second use in a computed call or an opaque helper.
-      function escapes(node: ts.Node): boolean {
+      function escapes(node: TS.Node): boolean {
         const parent = node.parent;
         if (ts.isBindingElement(parent)) return false;
         if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name))
@@ -315,8 +299,8 @@ export function hookSources(
       }
 
       function documentField(
-        expression: ts.Node | undefined,
-        seen = new Set<ts.Node>(),
+        expression: TS.Node | undefined,
+        seen = new Set<TS.Node>(),
       ): string | null | undefined {
         const value = resolve(expression);
         if (!value || seen.has(value)) return;
@@ -350,7 +334,7 @@ export function hookSources(
       }
 
       function writeBackOptions(
-        expression: ts.Node | undefined,
+        expression: TS.Node | undefined,
       ): Record<string, unknown> | undefined {
         const value = resolve(expression);
         if (!value || !ts.isObjectLiteralExpression(value)) return;
@@ -392,7 +376,7 @@ export function hookSources(
         return Object.fromEntries(entries);
       }
 
-      function visit(node: ts.Node) {
+      function visit(node: TS.Node) {
         if (ts.isTypeNode(node)) return;
         if (
           !unknownAccess &&
@@ -419,30 +403,44 @@ export function hookSources(
               ? candidate
               : node.expression;
           const first = node.arguments[0];
+          const functionName = resolve(first);
           const value =
-            first && ts.isStringLiteralLike(first) ? first.text : undefined;
+            functionName && ts.isStringLiteralLike(functionName)
+              ? functionName.text
+              : undefined;
+          const enqueue = isContextMember(candidate, 'enqueue');
+          if (
+            enqueue ||
+            (value !== undefined && isContextMember(candidate, 'fn'))
+          )
+            references.push({
+              kind: 'functions',
+              ...(enqueue ? { enqueue: true } : {}),
+              value: value ?? '',
+              node: position(first ?? node),
+            });
           if (ts.isPropertyAccessExpression(call)) {
             const owner = call.expression;
             if (isContext(owner)) {
-              if (
-                value !== undefined &&
-                first &&
-                (call.name.text === 'fn' || call.name.text === 't')
-              )
+              if (value !== undefined && first && call.name.text === 't')
                 references.push({
-                  kind: call.name.text === 'fn' ? 'functions' : 'messages',
+                  kind: 'messages',
                   value,
-                  node: first,
+                  node: position(first),
                 });
               if (call.name.text === 'setRefKey') setsRefKey = true;
               if (call.name.text === 'writeBack') {
                 const options = writeBackOptions(node.arguments[1]);
-                writeBacks.push({ node, field: documentField(first), options });
+                writeBacks.push({
+                  node: position(node),
+                  field: documentField(first),
+                  options,
+                });
                 if (typeof options?.['to'] === 'string')
                   references.push({
                     kind: 'writes',
                     value: options['to'],
-                    node,
+                    node: position(node),
                   });
               }
             }
@@ -463,11 +461,11 @@ export function hookSources(
                   ...(viaOutbox ? { viaOutbox } : {}),
                   ...(dynamic ? { dynamic } : {}),
                 };
-                calls.push({ node, access });
+                calls.push({ node: position(node), access });
                 references.push({
                   kind: ops.includes('read') ? 'reads' : 'writes',
                   value: remote ? connection + '.' + collection : collection,
-                  node,
+                  node: position(node),
                 });
               }
             }
@@ -487,9 +485,9 @@ export function hookSources(
     // Follow only expressions that contribute to the returned object (or its set).
     // A helper can execute host calls even when its caller discards its value.
     function collectReturnedObjects(
-      expression: ts.Node | undefined,
-      visited: Set<ts.Node>,
-      collect: (value: ts.ObjectLiteralExpression) => void,
+      expression: TS.Node | undefined,
+      visited: Set<TS.Node>,
+      collect: (value: TS.ObjectLiteralExpression) => void,
     ) {
       const value = resolve(expression);
       if (!value || visited.has(value)) return;
@@ -506,18 +504,22 @@ export function hookSources(
           );
       }
     }
-    const results = new Set<ts.Node>();
-    const patches = new Set<ts.Node>();
-    const collectFields = (patch: ts.ObjectLiteralExpression) => {
+    const results = new Set<TS.Node>();
+    const patches = new Set<TS.Node>();
+    const collectFields = (patch: TS.ObjectLiteralExpression) => {
       for (const field of patch.properties) {
         const key = property(field.name);
         if (key)
-          references.push({ kind: 'setFields', value: key, node: field });
+          references.push({
+            kind: 'setFields',
+            value: key,
+            node: position(field),
+          });
         if (ts.isSpreadAssignment(field))
           collectReturnedObjects(field.expression, patches, collectFields);
       }
     };
-    const collectSet = (result: ts.ObjectLiteralExpression) => {
+    const collectSet = (result: TS.ObjectLiteralExpression) => {
       for (const member of result.properties) {
         if (property(member.name) === 'set')
           collectReturnedObjects(
@@ -535,7 +537,7 @@ export function hookSources(
     scan(fn, fn.parameters[0]);
     if (unknownAccess)
       calls.push({
-        node: unknownAccess,
+        node: position(unknownAccess),
         access: {
           connection: '*',
           collection: '*',
@@ -556,7 +558,7 @@ export function hookSources(
           : {}),
         reads: names('reads'),
         writes: names('writes'),
-        functions: names('functions'),
+        functions: names('functions').filter(Boolean),
         setFields: names('setFields'),
         setsRefKey,
       },

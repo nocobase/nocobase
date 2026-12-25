@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.5",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -77,46 +77,52 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "skills",
     "README.md",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map"
   ],
   "nocobase": {
-    "pluginPolicy": "preinstall-and-enable",
+    "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Mailboxes",
-      "zh-CN": "邮箱"
+      "zh-CN": "邮箱",
+      "zh-TW": "信箱",
+      "ja-JP": "メールボックス",
+      "ko-KR": "메일함",
+      "ru-RU": "Почта",
+      "de-DE": "Postfächer",
+      "es-ES": "Buzones",
+      "fr-FR": "Boîtes mail",
+      "pt-BR": "Caixas de correio",
+      "id-ID": "Kotak surat",
+      "vi-VN": "Hộp thư"
     },
     "description": {
       "en-US": "Team and personal mailboxes",
-      "zh-CN": "团队邮箱和个人邮箱"
+      "zh-CN": "团队邮箱和个人邮箱",
+      "zh-TW": "團隊信箱和個人信箱",
+      "ja-JP": "チーム用と個人用のメールボックス",
+      "ko-KR": "팀 메일함과 개인 메일함",
+      "ru-RU": "Командные и личные почтовые ящики",
+      "de-DE": "Team- und persönliche Postfächer",
+      "es-ES": "Buzones de equipo y personales",
+      "fr-FR": "Boîtes mail d’équipe et personnelles",
+      "pt-BR": "Caixas de correio de equipe e pessoais",
+      "id-ID": "Kotak surat tim dan pribadi",
+      "vi-VN": "Hộp thư nhóm và cá nhân"
     },
     "appConfig": {
       "namespace": "mail",
-      "configFile": "server/config/mail.ts",
-      "factory": "@nocobase/app-plugin-mail/server",
-      "environmentVariables": [
-        "MAIL_OAUTH_CALLBACK_URL",
-        "MAIL_OAUTH_RETURN_URL",
-        "MAIL_AUTOMATIC_SYNC_INTERVAL_MS",
-        "MAIL_SYNC_BATCH_SIZE",
-        "MAIL_PUSH_ENABLED",
-        "MAIL_PUSH_WEBHOOK_URL",
-        "MAIL_PUSH_WEBHOOK_SECRET",
-        "MAIL_GMAIL_PUSH_AUDIENCE",
-        "MAIL_GMAIL_PUSH_SERVICE_ACCOUNT",
-        "MAIL_JOBS",
-        "MAIL_LOG_RETENTION_DAYS",
-        "MAIL_IMAP_SMTP_ALLOW_PLAINTEXT",
-        "MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS"
-      ]
+      "configFile": "server/config/mail.ts"
     },
     "ejectable": {
       "client": {
         "mail": "client/pages/mail-page.tsx",
         "mailTeam": "client/pages/mail-team-page.tsx",
         "mailAccounts": "client/pages/mail-accounts-settings-page.tsx",
+        "mailAccountsLegacy": "client/pages/mail-accounts-legacy-page.tsx",
         "mailSettings": "client/pages/mail-settings-page.tsx"
       },
       "server": {
@@ -147,6 +153,7 @@
         "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
         "mailListMessages": "server/routes/messages/list-messages.ts",
         "mailListConversations": "server/routes/messages/list-conversations.ts",
+        "mailCountMessages": "server/routes/messages/count-messages.ts",
         "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
         "mailSendMessage": "server/routes/messages/send-message.ts",
         "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",
@@ -255,7 +262,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/fixtures/composer-callback-types/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/fixtures/composer-callback-types/tsconfig.json && tsc -p tsconfig.templates.json",
     "test": "vitest run --coverage",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
@@ -291,8 +298,8 @@
   "dependencies": {
     "hono": "catalog:",
     "imapflow": "^2.2.9",
-    "mailparser": "^3.9.24",
-    "nodemailer": "^10.1.4",
+    "mailparser": "^3.15.7",
+    "nodemailer": "^10.6.9",
     "zod": "catalog:"
   },
   "devDependencies": {

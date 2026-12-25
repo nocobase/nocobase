@@ -27,13 +27,25 @@ export interface AttachmentRow {
   readonly updatedAt: Date | string;
 }
 
-/** A failed storage deletion rolls back the claim so the next sweep can retry it. */
+/** How long an uploaded file may stay unbound before it expires: it no longer counts toward the upload limit and the sweep removes it. */
+export const ORPHAN_ATTACHMENT_TTL_MS: number = 24 * 60 * 60 * 1000;
+
+/** The oldest creation time an unbound upload may have and still count toward its uploader's limit. */
+export function orphanAttachmentCutoff(now: Date = new Date()): string {
+  return new Date(now.getTime() - ORPHAN_ATTACHMENT_TTL_MS).toISOString();
+}
+
+/**
+ * A failed storage deletion rolls back the claim and is reported through `onFailure`, so the record stays and the
+ * next sweep retries it. Expired records no longer count toward the upload limit meanwhile.
+ */
 export async function cleanOrphanAttachments(
   db: DatabaseConnection,
   remove: (file: AttachmentRow) => Promise<void>,
   now: Date = new Date(),
+  onFailure?: (file: AttachmentRow, error: unknown) => void,
 ): Promise<void> {
-  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = orphanAttachmentCutoff(now);
   const failures: unknown[] = [];
   for (;;) {
     const batch: AttachmentRow[] = await db
@@ -61,6 +73,7 @@ export async function cleanOrphanAttachments(
         });
       } catch (error) {
         failures.push(error);
+        onFailure?.(file, error);
       }
     }
     if (batch.length < 100) break;
@@ -159,6 +172,7 @@ export async function bindAttachments(
   documentId: string,
   actorId: string,
   values: JsonObject,
+  trusted = false,
 ): Promise<JsonObject> {
   const files = db.repository<AttachmentRow>(COLLECTIONS.attachments);
   const refs = new Map<string, ApprovalAttachmentRef>();
@@ -216,6 +230,24 @@ export async function bindAttachments(
     const row = await files.findOne({ filter: { id } });
     if (!row) return invalid();
     if (String(row.documentId) !== documentId) {
+      if (trusted && row.documentId !== null) {
+        const now = new Date();
+        const { record } = await files.createOne({
+          values: {
+            ...row,
+            id: randomUUID(),
+            documentId,
+            uploadedById: actorId,
+            sourceCollection: row.sourceCollection ?? COLLECTIONS.attachments,
+            sourceId: row.sourceId ?? id,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+        const copy = attachmentRef(record);
+        refs.set(id, copy);
+        return { ...copy };
+      }
       if (row.documentId !== null || row.uploadedById !== actorId)
         return invalid();
       const { updatedCount } = await files.updateMany({
@@ -267,4 +299,39 @@ export async function bindAttachments(
   }
 
   return (await normalize(values, model.documentModel, 'values')) as JsonObject;
+}
+
+export async function deleteDraftAttachments(
+  db: DatabaseConnection,
+  ids: string[],
+  options: Pick<
+    import('../engine/types.js').EngineOptions,
+    'deleteAttachment' | 'logger'
+  >,
+): Promise<void> {
+  const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+
+  const files = await attachments.findMany({
+    filter: (f) => f.number('documentId').in(ids),
+  });
+  if (files.length) {
+    await attachments.deleteMany({
+      filter: (f) => f.number('documentId').in(ids),
+    });
+    db.afterCommit(async () => {
+      for (const file of files) {
+        if (file.sourceCollection) continue;
+        try {
+          await options.deleteAttachment?.(file);
+        } catch (error) {
+          options.logger?.error('Could not delete a draft attachment.', {
+            fileId: file.id,
+            disk: file.disk,
+            key: file.key,
+            error,
+          });
+        }
+      }
+    });
+  }
 }

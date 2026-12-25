@@ -5,7 +5,7 @@
  * and brings this plugin's translations and query cache, since it renders in the application's tree.
  *
  */
-import { actionAccess, pageAccess } from '@nocobase/authorization/core';
+import { pageAccess } from '@nocobase/authorization/core';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -22,6 +22,7 @@ import {
   Plug,
   Server,
   Sparkles,
+  Terminal,
 } from 'lucide-react';
 import { createElement } from 'react';
 
@@ -101,8 +102,7 @@ export const skillsRoute: AppClientRoutePageDefinition = {
     {
       name: 'skillsNew',
       path: 'new',
-      // Creating a skill needs managing skills, as its API does.
-      authz: actionAccess('agents.skills', 'manage'),
+      // Creating a skill needs managing skills, as its API does. The page says so itself, with the way back to the list.
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/new.js'),
     },
@@ -149,6 +149,18 @@ export const mcpRoute: AppClientRoutePageDefinition = {
 };
 
 /**
+ * `/cli`: the CLI access settings — whether external CLI access is enabled, whether it is read-only, its command name
+ * and display name, and which modules it exposes. Who reads `agents.cliAccess` sees them; who manages it changes them.
+ */
+export const cliRoute: AppClientRoutePageDefinition = {
+  name: 'cli',
+  path: '/cli',
+  auth: 'required',
+  authz: page('agents.cliAccess'),
+  componentLoader: () => import('./pages/cli/index.js'),
+};
+
+/**
  * The System settings category of MCP access. MCP access now sits inside AI, so this names the AI category and a page
  * that joins it with `parent` lands beside MCP access.
  *
@@ -180,6 +192,16 @@ export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
         icon: Plug,
         order: 450,
         description: 'mcp.description',
+      },
+    },
+    {
+      ...settingsPage(cliRoute, 'cliSettings', Terminal, 460),
+      // The menu says "CLI"; the page, its breadcrumb and permission say "CLI access".
+      navigation: {
+        title: 'cliSettings.menu',
+        icon: Terminal,
+        order: 460,
+        description: 'cliSettings.description',
       },
     },
     settingsPage(usageRoute, 'usage', ChartColumn, 500),

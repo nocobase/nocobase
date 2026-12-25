@@ -428,6 +428,8 @@ const agentChatZhCN: AgentChatLocale = {
       failed: '没有发出',
       retry: '重新发送',
       discard: '丢弃',
+      attachmentsGone:
+        '部分附件已失效：未发送的附件只保留 1 天。请先复制需要的文字，丢弃这条消息，再重新添加附件。',
     },
     composer: {
       label: '发给 Agent 的消息',
@@ -470,7 +472,7 @@ const agentChatZhCN: AgentChatLocale = {
     agents: {
       models: '模型',
       defaultModel: '默认模型',
-      runnerAgents: 'Agents',
+      runnerAgents: 'Agent',
       modelPlaceholder: '选择模型',
       modelSwitch: '模型：{{name}} · {{service}}；选择模型或 Agent',
       modelOnlySwitch: '模型：{{name}} · {{service}}；选择模型',

@@ -32,16 +32,17 @@ const ownEnUS = {
     page: 'Page {{page}} · {{pageSize}} per page',
   },
   nav: {
-    myAccounts: 'My mailboxes',
+    myAccounts: 'Mail settings',
     mail: 'Mailboxes',
     unread_one: '{{count}} unread message',
     unread_other: '{{count}} unread messages',
     syncLogs: 'Sync logs',
     sendLogs: 'Send logs',
-    devAccounts: 'My mailboxes',
+    devAccounts: 'Mail settings',
   },
   actions: {
     refresh: 'Refresh',
+    done: 'Done',
   },
   workspace: {
     pagination: 'Conversation pages',
@@ -49,6 +50,10 @@ const ownEnUS = {
     pageRange: '{{start}}-{{end}} of {{total}}',
     noResults: '0 results',
     accountOfMessage: 'Account',
+    receivedInAccount: 'Received in',
+    sentFromAccount: 'Sent from',
+    toRecipients: 'To {{recipients}}',
+    noRecipients: 'No recipients',
     clearSearch: 'Clear search',
     filter: 'Filter',
     loadingConversation: 'Loading conversation…',
@@ -159,7 +164,7 @@ const ownEnUS = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connect a mailbox in My mailboxes to view synchronized messages.',
+      'Connect a mailbox in Mail settings to view synchronized messages.',
     empty: 'No messages match this mailbox view.',
     emptyFolder: 'No messages in this folder.',
     selectMessage: 'Select a message to read it.',
@@ -307,6 +312,7 @@ const ownEnUS = {
     new: 'New template',
     edit: 'Edit template',
     name: 'Template name',
+    useNow: 'Use now',
     delete: 'Delete template',
     deleteTitle: 'Delete template?',
     deleteDescription:
@@ -446,6 +452,13 @@ const ownEnUS = {
         'Ask an administrator to configure this mail provider first',
       emailAddress: 'Email address',
       username: 'Username (optional)',
+      passwordHints: {
+        appPassword: 'Enter an app password, not your account password.',
+        authorizationCode:
+          'Enter an authorization code or a client-specific password, not your sign-in password.',
+        generic:
+          'If the mailbox uses two-step verification or secure sign-in, enter an app password or an authorization code.',
+      },
       usernameDescription:
         'Usually your email address. Leave blank to use the email address you entered.',
       password: 'Password',
@@ -609,7 +622,7 @@ const ownEnUS = {
     authentication:
       'The mail account authorization is invalid or expired. Reconnect the account and try again.',
     configuration:
-      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the account settings.',
+      'The mail provider configuration is incomplete or invalid. Ask the mail administrator to check the provider settings.',
     recipient:
       'The mail provider rejected one or more recipients. Check the addresses and recipient policy.',
     content:

@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const idID: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Antarmuka dan tampilan' },
+    settings: { appearance: 'Tampilan' },
     actions: { read: 'Lihat', manage: 'Ubah' },
   },
   common: { loading: 'Memuat' },
@@ -43,7 +43,7 @@ const idID: ConfigClientResource = {
   save: { saving: 'Menyimpan…', failed: 'Perubahan tidak dapat disimpan.' },
   sections: {
     client: {
-      title: 'Antarmuka dan tampilan',
+      title: 'Tampilan',
       description:
         'Atur nama aplikasi, gambar merek, tampilan bawaan, dan tata letak navigasi.',
     },
@@ -69,9 +69,9 @@ const idID: ConfigClientResource = {
       watermarkNone: 'Kosong: tanpa tanda air',
       watermarkHide: 'Sembunyikan tanda air',
       fallbacks: {
-        dark: 'Belum diatur: memakai logo terang',
-        mark: 'Belum diatur: memakai logo terang',
-        markDark: 'Belum diatur: memakai tanda terang',
+        dark: 'Logo mode terang',
+        mark: 'Logo mode terang',
+        markDark: 'Tanda mode terang',
       },
       image: {
         upload: 'Unggah',

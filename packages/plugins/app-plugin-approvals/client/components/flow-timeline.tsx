@@ -8,8 +8,11 @@ import {
   useValueLabel,
   type History,
 } from '../extensions/history.js';
+import { useApprovalSlots } from '../extensions/slots.js';
+import { OPEN_DOCUMENT_STATES } from '../../shared/document-status.js';
 import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
 import { cn } from 'cn';
+import { UserScopeTrace } from '@nocobase/app-plugin-users/client';
 import { ChevronRight } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -18,6 +21,7 @@ import { formatPeople, formatValue, formatWaited } from '#lib/format';
 import { buttons as actionRegistry, actionLabel } from '../action-buttons.js';
 import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
 import type {
+  ApprovalAssigneeTrace,
   ApprovalDocument,
   ApprovalEventView,
   ApprovalNodeView,
@@ -218,7 +222,57 @@ function eventRow(
   language: string,
   event: ApprovalEventView,
   document: ApprovalDocument,
-): Row {
+  nodeTypes: readonly import('../extensions/slots.js').ApprovalClientNodeType[],
+  events: readonly ApprovalEventView[],
+): Row | null {
+  const comment =
+    typeof event.data['comment'] === 'string'
+      ? event.data['comment']
+      : typeof event.data['reason'] === 'string'
+        ? event.data['reason']
+        : null;
+  const plugin =
+    event.action === 'extension' &&
+    nodeTypes.find((item) => item.type === event.data['nodeType']);
+  if (plugin) {
+    const last =
+      events
+        .filter(
+          (item) =>
+            item.action === 'extension' &&
+            item.runId === event.runId &&
+            item.nodeKey === event.nodeKey,
+        )
+        .at(-1)?.id === event.id;
+    const row = plugin.timelineRow?.({
+      document,
+      event,
+      last,
+      ...(last && event.runId === document.run?.id
+        ? {
+            // A step returned to earlier and reached again has a node per visit; the last event is of the latest.
+            node: document.run.nodes
+              .filter(
+                (node) => node.key === event.nodeKey && node.status !== 'todo',
+              )
+              .at(-1),
+          }
+        : {}),
+    });
+    return row === null
+      ? null
+      : {
+          title: event.nodeName || plugin.name,
+          tone: 'note',
+          comment,
+          sub: row
+            ? undefined
+            : (plugin.activity?.(event, document) ?? plugin.name),
+          ...row,
+          key: 'event-' + event.id,
+          time: event.at,
+        };
+  }
   const extra = history?.eventRow(event, document);
   if (extra) return extra;
   const key =
@@ -227,12 +281,6 @@ function eventRow(
       : undefined;
   const button = key ? actionRegistry.get(key) : undefined;
   const Activity = button?.activity;
-  const comment =
-    typeof event.data['comment'] === 'string'
-      ? event.data['comment']
-      : typeof event.data['reason'] === 'string'
-        ? event.data['reason']
-        : null;
   return {
     key: `event-${event.id}`,
     tone:
@@ -247,13 +295,16 @@ function eventRow(
     ) : (
       t('center.flow.system')
     ),
-    action: key
-      ? button
-        ? actionLabel(button, language)
+    action:
+      event.action === 'terminate' && event.data['hooksSkipped'] === true
+        ? t('center.op.terminate.skipped')
         : key
-      : event.action === 'branch' && event.data['branch'] === null
-        ? t('center.event.emptyBranch')
-        : label('event', event.action),
+          ? button
+            ? actionLabel(button, language)
+            : key
+          : event.action === 'branch' && event.data['branch'] === null
+            ? t('center.event.emptyBranch')
+            : label('event', event.action),
     time: event.at,
     sub: Activity ? (
       <Activity event={event} document={document} />
@@ -261,6 +312,42 @@ function eventRow(
       event.nodeName
     ),
     comment,
+    data: { 'data-event': event.action },
+  };
+}
+
+const tracesOf = (
+  event: ApprovalEventView,
+): readonly ApprovalAssigneeTrace[] =>
+  event.action === 'resolve' && Array.isArray(event.data['traces'])
+    ? (event.data['traces'] as ApprovalAssigneeTrace[])
+    : [];
+
+/** How a step's people were found when it was reached: from the applicant, through the departments, to the people. */
+function resolvedRow(
+  label: ValueLabel,
+  event: ApprovalEventView,
+  document: ApprovalDocument,
+): Row {
+  return {
+    key: `event-${event.id}`,
+    tone: 'note',
+    title: event.nodeName,
+    action: label('event', event.action),
+    time: event.at,
+    fields: (
+      <div className='mt-0.5 grid gap-0.5 break-words text-xs'>
+        {tracesOf(event).map((trace) => (
+          <UserScopeTrace
+            key={trace.condition}
+            subject={document.initiator?.nickname}
+            steps={trace.steps}
+            users={trace.users}
+            total={trace.total}
+          />
+        ))}
+      </div>
+    ),
     data: { 'data-event': event.action },
   };
 }
@@ -401,7 +488,7 @@ function activeRow(
           : '',
       ]
         .filter(Boolean)
-        .join(', ')
+        .join(t('center.flow.separator'))
     : '';
   return {
     key: `active-${node.key}`,
@@ -421,7 +508,7 @@ function activeRow(
                 t('center.flow.unassigned')}
             </span>
           ) : null}
-          {unassigned && waitingText ? ', ' : null}
+          {unassigned && waitingText ? t('center.flow.separator') : null}
           {waitingText || null}
         </>
       ) : undefined,
@@ -473,6 +560,7 @@ export function FlowTimeline({
   const history = useHistory();
   const label = useValueLabel();
   const { t, i18n } = useApprovalFlowsTranslation();
+  const { nodeTypes } = useApprovalSlots();
   const [openRuns, setOpenRuns] = useState<ReadonlySet<number>>(
     () => new Set(),
   );
@@ -539,34 +627,76 @@ export function FlowTimeline({
       if (task.actedAt > previous) previous = task.actedAt;
     }
   }
-  for (const event of events)
+  const historyRow = (event: ApprovalEventView): Row | null => {
+    if (tracesOf(event).length) return resolvedRow(label, event, document);
+    const row = eventRow(
+      history,
+      t,
+      label,
+      i18n.language,
+      event,
+      document,
+      nodeTypes,
+      events,
+    );
+    return (
+      row && {
+        ...row,
+        fields: <EventFields document={document} event={event} />,
+      }
+    );
+  };
+  for (const event of events) {
+    if (event.runSeq !== run.seq) continue;
     if (
-      event.runSeq === run.seq &&
-      !(history?.moves.has(event.action) && shownDecisions.has(event.id)) &&
-      (history?.events[event.action] ||
-        LOOSE_EVENTS.has(event.action) ||
-        (!shownDecisions.has(event.id) &&
-          Object.keys(eventChanges(event)).length > 0))
+      !tracesOf(event).length &&
+      ((history?.moves.has(event.action) && shownDecisions.has(event.id)) ||
+        !(
+          history?.events[event.action] ||
+          LOOSE_EVENTS.has(event.action) ||
+          (!shownDecisions.has(event.id) &&
+            Object.keys(eventChanges(event)).length > 0)
+        ))
     )
+      continue;
+    const row = historyRow(event);
+    if (row)
       happened.push({
         at: event.at,
         first: event.action === 'submit' || event.action === 'resubmit',
-        row: {
-          ...eventRow(history, t, label, i18n.language, event, document),
-          fields: <EventFields document={document} event={event} />,
-        },
+        row,
       });
+  }
   happened.sort(
     (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
   );
 
-  const final = !['draft', 'running', 'returned'].includes(document.status);
+  const final = !OPEN_DOCUMENT_STATES.includes(document.status);
   const rows: Row[] = [
     ...happened.map((item) => item.row),
     ...run.nodes
       .filter((node) => node.status === 'active' && !isCc(node))
-      .map((node) => activeRow(history, t, node)),
-    // Returned: the applicant has it now.
+      .map((node): Row => {
+        const plugin = nodeTypes.find((item) => item.type === node.type);
+        const row = node.unavailable
+          ? undefined
+          : plugin?.timelineRow?.({ document, node, last: true });
+        return plugin || node.unavailable
+          ? {
+              title: node.name || plugin?.name,
+              tone: 'active',
+              sub: node.unavailable
+                ? t('center.unavailableNode', { type: node.type })
+                : row
+                  ? undefined
+                  : (plugin?.step?.(node) ?? plugin?.description),
+              ...row,
+              key: 'active-' + node.key,
+              data: { 'data-node': node.key, 'data-node-status': node.status },
+            }
+          : activeRow(history, t, node);
+      }),
+    // Withdrawn or returned: the applicant has it now.
     ...(document.status === 'returned'
       ? [
           {
@@ -632,23 +762,16 @@ export function FlowTimeline({
                   openRuns.has(seq) && 'rotate-90',
                 )}
               />
-              {t('center.flow.earlierRun', { seq })}
+              {t(
+                list.some((event) => event.action === 'withdraw')
+                  ? 'center.flow.earlierRunWithdrawn'
+                  : 'center.flow.earlierRun',
+                { seq },
+              )}
             </button>
             {openRuns.has(seq) ? (
               <div className='px-3 pb-3'>
-                <Rows
-                  rows={list.map((event) => ({
-                    ...eventRow(
-                      history,
-                      t,
-                      label,
-                      i18n.language,
-                      event,
-                      document,
-                    ),
-                    fields: <EventFields document={document} event={event} />,
-                  }))}
-                />
+                <Rows rows={list.flatMap((event) => historyRow(event) ?? [])} />
               </div>
             ) : null}
           </div>

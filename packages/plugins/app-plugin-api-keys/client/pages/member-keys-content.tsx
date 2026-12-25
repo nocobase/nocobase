@@ -24,6 +24,7 @@ interface MemberKeysState {
       }
     | undefined;
   error: unknown;
+  loading: boolean;
   reload: () => void;
   revoking: MemberKey | undefined;
   setRevoking: Dispatch<SetStateAction<MemberKey | undefined>>;
@@ -44,15 +45,18 @@ export function useMemberKeys(
   const [page, setPage] = useState(1);
   const [found, setFound] = useState<{ data: MemberKey[]; total: number }>();
   const [error, setError] = useState<unknown>();
+  const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [revoking, setRevoking] = useState<MemberKey>();
   const reload = useCallback(() => {
     setError(undefined);
+    setLoading(true);
     setRevision((value) => value + 1);
   }, []);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
+      setLoading(true);
       admin
         .memberKeys({
           ...(search.trim() ? { search: search.trim() } : {}),
@@ -62,10 +66,14 @@ export function useMemberKeys(
         })
         .then(
           (answer) => {
-            if (active) setFound(answer);
+            if (!active) return;
+            setFound(answer);
+            setLoading(false);
           },
           (failure: unknown) => {
-            if (active) setError(failure);
+            if (!active) return;
+            setError(failure);
+            setLoading(false);
           },
         );
     }, 150);
@@ -97,6 +105,7 @@ export function useMemberKeys(
     setPage,
     found,
     error,
+    loading,
     reload,
     revoking,
     setRevoking,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  describeLocale,
   getLocaleDirection,
+  getLocaleDisplayName,
   getLocaleLabel,
   parseAcceptLanguage,
   resolveSupportedLocale,
@@ -85,19 +87,62 @@ describe('parseAcceptLanguage', () => {
 });
 
 describe('getLocaleLabel', () => {
-  it('names a locale in its own language, without the region', () => {
-    expect(getLocaleLabel('zh-CN', ['en-US', 'zh-CN'])).toBe('中文');
-    expect(getLocaleLabel('en-US', ['en-US', 'zh-CN'])).toBe('English');
+  const shipped = {
+    'en-US': 'English',
+    'zh-CN': '简体中文',
+    'zh-TW': '繁體中文',
+    'ja-JP': '日本語',
+    'ko-KR': '한국어',
+    'de-DE': 'Deutsch',
+    'fr-FR': 'Français',
+    'es-ES': 'Español',
+    'pt-BR': 'Português',
+    'ru-RU': 'Русский',
+    'id-ID': 'Bahasa Indonesia',
+    'vi-VN': 'Tiếng Việt',
+  };
+
+  it.each(Object.entries(shipped))(
+    'gives %s its fixed name, alone or beside the others',
+    (locale, label) => {
+      expect(getLocaleLabel(locale)).toBe(label);
+      expect(getLocaleLabel(locale, Object.keys(shipped))).toBe(label);
+    },
+  );
+
+  it('names any other locale in its own language, without the region', () => {
+    expect(getLocaleLabel('it-IT', ['en-US', 'it-IT'])).toBe('italiano');
   });
 
-  it('keeps the region when another locale shares the language', () => {
-    // 'zh-CN' and 'zh-TW' are both "中文"; the region is what tells them apart.
-    const locales = ['zh-CN', 'zh-TW'];
-    expect(getLocaleLabel('zh-CN', locales)).toContain('中国');
-    expect(getLocaleLabel('zh-TW', locales)).toContain('台');
+  it('keeps the region of another locale that shares its language', () => {
+    expect(getLocaleLabel('pt-PT', ['pt-BR', 'pt-PT'])).toBe(
+      'português europeu',
+    );
+    expect(getLocaleLabel('pt-PT', ['en-US', 'pt-PT'])).toBe('português');
   });
 
-  it('shortens when asked about a locale on its own', () => {
-    expect(getLocaleLabel('ja-JP')).toBe('日本語');
+  it('returns a code it cannot name', () => {
+    expect(getLocaleLabel('not_a_locale')).toBe('not_a_locale');
+  });
+});
+
+describe('describeLocale', () => {
+  it('prefers the label the caller gives over the fixed name', () => {
+    expect(describeLocale('zh-CN', '中文').label).toBe('中文');
+    expect(describeLocale('zh-CN').label).toBe('简体中文');
+  });
+});
+
+describe('getLocaleDisplayName', () => {
+  it('tells the two Chinese locales apart by script', () => {
+    expect(getLocaleDisplayName('zh-CN', 'en-US')).toBe('Simplified Chinese');
+    expect(getLocaleDisplayName('zh-TW', 'en-US')).toBe('Traditional Chinese');
+    expect(getLocaleDisplayName('zh-CN', 'zh-CN')).toBe('简体中文');
+    expect(getLocaleDisplayName('zh-TW', 'zh-CN')).toBe('繁体中文');
+  });
+
+  it('names other locales in the display language, or by their code', () => {
+    expect(getLocaleDisplayName('fr-CA', 'en-US')).toBe('Canadian French');
+    expect(getLocaleDisplayName('not_a_locale', 'en-US')).toBe('not_a_locale');
   });
 });

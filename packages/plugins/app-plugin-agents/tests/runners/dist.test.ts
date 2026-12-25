@@ -293,15 +293,18 @@ describe('distribution routes', () => {
     expect(cliInfoDenied.status).toBe(200);
     expect(cliInfoDenied.body).toEqual({
       data: {
+        enabled: true,
+        readOnly: false,
         allowed: false,
         available: false,
         source: null,
         bin: 'acme',
         displayName: 'Acme',
-        envPrefix: null,
+        envPrefix: 'ACME',
         version: null,
         hasSkills: false,
         canManage: false,
+        canManageAccess: false,
       },
     });
     // Direct permission grants (authz.can) succeed even when a host binds agentsAccessToken without agents.cli/use.
@@ -312,15 +315,18 @@ describe('distribution routes', () => {
     expect(cliInfoAllowed.status).toBe(200);
     expect(cliInfoAllowed.body).toEqual({
       data: {
+        enabled: true,
+        readOnly: false,
         allowed: true,
         available: true,
         source: 'tarball',
         bin: 'acme',
         displayName: 'Acme',
-        envPrefix: null,
+        envPrefix: 'ACME',
         version: '0.5.0',
         hasSkills: false,
         canManage: false,
+        canManageAccess: false,
       },
     });
     const minted = await harness.request(

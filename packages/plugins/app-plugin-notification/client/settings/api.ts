@@ -21,19 +21,23 @@ import type {
 } from '../../shared/settings.js';
 import type {
   NotificationAttempt,
+  NotificationDeliveryError,
   NotificationRetryAudit,
   NotificationStatus,
 } from '../notification-client.js';
 
-/** A problem with a channel; `{{link}}` in the message marks where `link`, a place on this page that fixes it, goes. */
+/** A problem with a channel; `{{link}}` in the message marks where `link`, the place that fixes it, goes. */
 export interface NotificationChannelIssue {
   readonly message: string;
   readonly blocksTest: boolean;
-  readonly link?: {
-    readonly text: string;
-    readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
-    readonly field?: string;
-  };
+  readonly link?:
+    | {
+        readonly text: string;
+        readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+        readonly field?: string;
+      }
+    /** Another page of the application. */
+    | { readonly text: string; readonly path: string };
 }
 
 /** One configured channel, as `GET /notifications/channels` answers it. */
@@ -111,7 +115,7 @@ export interface NotificationDeliveryView {
   readonly attemptCount: number;
   readonly status: NotificationStatus;
   readonly nextRunAt?: string;
-  readonly lastError?: { readonly message: string; readonly code?: string };
+  readonly lastError?: NotificationDeliveryError;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -123,6 +127,10 @@ export interface NotificationDeliveryLogEntry {
   readonly kind?: string;
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
+  /** What people call the source record, such as an order number. */
+  readonly sourceLabel?: string;
+  /** The source record's route path in this application. */
+  readonly sourcePath?: string;
   readonly idempotencyKey?: string;
 }
 

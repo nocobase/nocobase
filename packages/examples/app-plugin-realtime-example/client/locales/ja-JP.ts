@@ -36,6 +36,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       done: '完了',
       open: '再開',
     },
+    discard: {
+      title: '変更を破棄しますか？',
+      description: '入力した内容は保存されておらず、失われます。',
+      keep: '編集を続ける',
+      confirm: '変更を破棄',
+    },
     form: {
       help: '作業を説明し、誰がそれを担当するかを選択します。',
       title: 'タイトル',

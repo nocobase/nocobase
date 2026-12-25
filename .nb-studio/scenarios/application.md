@@ -138,8 +138,8 @@ function: Application shell and plugin inventory
   },
   {
     "key": "application.optional-pages-hidden",
-    "title": "An administrator of a new Default application finds Mail, Agent conversations and Inbox out of the sidebar but still reachable",
-    "expected": "With no appMenu configured, the main sidebar lists the application's own pages but not Mail, Agent conversations or Inbox; opening /mail, /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell still lead there."
+    "title": "An administrator of a new Default application finds Agent conversations and Inbox out of the sidebar while Mail appears by default",
+    "expected": "With no appMenu configured, the main sidebar lists the application's own pages and Mail (when permitted), but not Agent conversations or Inbox; opening /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell and Agent button still lead there."
   },
   {
     "key": "application.app-menu-composition",
@@ -149,7 +149,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.app-menu-viewports",
     "title": "A user uses the composed main sidebar expanded, collapsed to icons and on a phone",
-    "expected": "On a 1440px desktop the expanded sidebar shows the composed titles, icons and badges; collapsed to icons, each entry keeps its custom icon with its title in a tooltip and a submenu opens its children in a popover; on a 390px phone the same menu opens as a drawer that closes once a page is picked, and submenus the user folded stay folded after reopening the drawer or reloading the page."
+    "expected": "On a 1440px desktop the expanded sidebar shows the composed titles, icons and badges, with the counts and expand arrows of every menu level lined up at the right edge and short third-level names shown in full; collapsed to icons, each entry keeps its custom icon with its title in a tooltip and a submenu opens its children in a popover; on a 390px phone the same menu opens as a drawer that closes once a page is picked, and submenus the user folded stay folded after reopening the drawer or reloading the page. An entry whose count needs the user to act before something works again, such as Mail settings with an account to reconnect, shows its count in red when expanded and a red dot when collapsed to icons, while other entries keep their usual badge colors."
   },
   {
     "key": "application.app-menu-promoted-settings",
@@ -174,7 +174,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.header-actions-phone",
     "title": "A phone user opens the composed header buttons folded into More",
-    "expected": "On a 390px phone the composed header keeps one line, the extra buttons move into More with their badge counts added on the More button, the More popover shows only the buttons without any vertical lines, and no line is left dangling beside More or the account menu."
+    "expected": "On a 390px phone the composed header keeps one line with a gap between the page path and the buttons, the inbox and More buttons show as icons close together without a border until opened, with their count on the icon, fully visible and clear of the next icon even at 99+ and while More is open, the extra buttons move into More with only their badge counts added on the More button, which turns red while one of them shows a red count and goes back to the color of the remaining counts once that count reaches zero, the More popover shows only the buttons without any vertical lines, and no line is left dangling beside More or the account menu."
   },
   {
     "key": "application.user-menu-composition",
@@ -195,12 +195,27 @@ function: Application shell and plugin inventory
   {
     "key": "application.route-sidebar-enter",
     "title": "A user enters a module that has its own sidebar",
-    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu, with Back, the module's primary action and its footer shortcuts; the header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
+    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu: the sidebar header shows a back arrow with the module's title instead of the full logo, followed by the module's full-width primary action, when it has one the user may use, and its footer shortcuts, with no empty row or extra line without a primary action; the page header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
   },
   {
     "key": "application.route-sidebar-back",
     "title": "A user leaves a module sidebar with Back",
-    "expected": "Back returns to the last main-menu page the user left, with its query, even after moving between the module's pages and System settings; on a module page opened directly in a new tab, Back leads to the home page."
+    "expected": "Back leaves one sidebar at a time, however many pages the user opened in it: from System settings opened from the module it returns to the module page the user left, and from the module to the last main-menu page, with its query. After going from System settings to the module through a link instead, Back in the module still leads to that main-menu page, not to System settings. Reloading the page keeps where Back leads; on a module page opened directly from the address bar, Back leads to the home page."
+  },
+  {
+    "key": "application.sidebar-header-home",
+    "title": "A user goes to the home page from a module, System settings or personal settings sidebar on a desktop",
+    "expected": "Clicking the small application logo at the right of the expanded sidebar header opens the home page with the main menu, whichever page the user came from; with the sidebar folded to icons and in the phone's navigation sheet the small logo is not shown."
+  },
+  {
+    "key": "application.sidebar-header-unsaved",
+    "title": "A user with unsaved changes leaves through the sidebar header",
+    "expected": "Clicking the back arrow or the small application logo asks for confirmation first; staying keeps the page and the changes as typed, and confirming opens the page the control leads to."
+  },
+  {
+    "key": "application.sidebar-scroll-divider",
+    "title": "A user scrolls a long menu in a module, System settings or personal settings sidebar",
+    "expected": "While the menu is at its top, no line separates it from the primary action, search box or user identity above it; scrolling down shows a line under that area, which stays in place, and scrolling back to the top hides the line again. When nothing is shown above the menu, such as in a module without a primary action or with the settings sidebar folded to icons, there is no empty space or line of that area under the sidebar header, whether the menu is scrolled or not."
   },
   {
     "key": "application.route-sidebar-permissions",

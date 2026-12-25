@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const versionPage: (typeof admin)['versionPage'] = {
+const versionPage: LocaleResource<(typeof admin)['versionPage']> = {
   tabs: {
     flow: 'Quy trình',
   },
@@ -9,16 +11,16 @@ const versionPage: (typeof admin)['versionPage'] = {
   invalidVersion: 'Phiên bản “{{version}}” không tồn tại',
   versionFailed: 'Không thể tải phiên bản này',
   noVersion: 'Phê duyệt này chưa có phiên bản',
-  noVersionHint: 'Nhập định nghĩa từ kho mã để tạo phiên bản đầu tiên.',
+  noVersionHint: 'Nhập định nghĩa từ kho mã nguồn để tạo phiên bản đầu tiên.',
   versions: {
-    activate: 'Kích hoạt phiên bản',
-    activated: 'Đã kích hoạt phiên bản',
+    activate: 'Dùng phiên bản này',
+    activated: 'V{{no}} hiện là phiên bản hiện tại',
     history: 'Lịch sử phiên bản',
     viewing: 'Đang xem',
     view: 'Xem',
     actionsOf: 'Thao tác của V{{no}}',
     remove: 'Xóa phiên bản',
-    deleteCurrent: 'Hãy bật phiên bản khác trước khi xóa phiên bản này.',
+    deleteCurrent: 'Hãy dùng phiên bản khác trước khi xóa phiên bản này.',
   },
 };
 

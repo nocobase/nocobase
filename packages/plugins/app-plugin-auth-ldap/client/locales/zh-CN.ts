@@ -89,7 +89,7 @@ const zhCN: AuthLdapResource = {
     test: {
       title: '测试连接',
       description:
-        '使用上面的设置连接并登录服务账号。输入用户名可同时查找该用户，并列出其所在的组及这些组授予的权限集。不会发送密码，也不会登录任何人。',
+        '使用上面的设置连接；配置了服务账号时，会使用该账号的凭据。输入用户名可同时查找该用户，并列出其所在的组及这些组授予的权限集。不会发送该用户的密码，也不会以该用户身份登录。',
       username: '用户名（可选）',
       run: '测试',
       running: '正在测试…',
@@ -120,7 +120,6 @@ const zhCN: AuthLdapResource = {
   permissions: {
     directory: 'LDAP 目录',
     testConnection: '测试连接',
-    humanOnly: '该测试会绑定目录服务账号，只有真人才能运行。',
   },
   audit: {
     operations: {

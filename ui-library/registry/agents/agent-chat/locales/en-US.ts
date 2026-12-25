@@ -406,6 +406,7 @@ export interface AgentChatLocale {
       readonly finished: string;
     };
     readonly pending: {
+      readonly attachmentsGone: string;
       readonly sending: string;
       readonly failed: string;
       readonly retry: string;
@@ -852,7 +853,7 @@ const agentChatEnUS: AgentChatLocale = {
         truncated: 'Output exceeded 64 KB and was truncated.',
         unavailable: 'Could not read the saved output.',
         loading: 'Loading saved output…',
-        omitted: '… {{count}} earlier lines omitted',
+        omitted: '… Earlier lines omitted: {{count}}',
         tail: '{{total}} lines · showing the last {{shown}}',
       },
       input: 'Input',
@@ -1047,6 +1048,8 @@ const agentChatEnUS: AgentChatLocale = {
       failed: 'Not sent',
       retry: 'Send again',
       discard: 'Discard',
+      attachmentsGone:
+        'Some files are no longer available: files not sent are kept for one day. Copy the text you need, discard this message, then add the files again.',
     },
     composer: {
       label: 'Message to the agent',

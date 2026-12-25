@@ -8,6 +8,7 @@ export {
   type ReadinessOptions,
 } from './realtime-readiness.js';
 export { refreshRealtimeQueries } from './realtime-query.js';
+export { RequiredMark, type RequiredMarkProps } from './required-mark.js';
 export { createUuid } from './create-uuid.js';
 export { copyText, type CopyTextOptions } from './copy-text.js';
 export {
@@ -130,6 +131,10 @@ export {
   type AppClientUserMenuItems,
 } from './user-menu-items.js';
 export {
+  HideUserMenuItems,
+  useHiddenUserMenuItems,
+} from './hidden-user-menu-items.js';
+export {
   AppAsideOutlet,
   AppLayoutProviders,
   defineLayoutExtensions,
@@ -189,6 +194,7 @@ export type {
   AppClientReactProviderLayer,
   AppClientReactProviders,
   AppClientRegisteredReactProvider,
+  AppClientRegisteredDefaultChild,
   AppClientRegisteredRoute,
   AppClientRegisteredServiceProvider,
   AppClientRouteAuth,
@@ -209,6 +215,8 @@ export type {
   AppClientRoutePresentation,
   AppClientRoutePresentationKind,
   AppClientRouteSidebar,
+  AppClientRouteSidebarAction,
+  AppClientRouteSidebarActionState,
   AppClientRouteSidebarContentLoader,
   AppClientRouteSidebarContentProps,
   AppClientRouteSidebarLink,

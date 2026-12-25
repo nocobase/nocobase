@@ -1,9 +1,5 @@
 // Generated from packages/plugins/app-plugin-notification-in-app/client/inbox-page/inbox-item.tsx: edit it there, then run `node scripts/sync-ui-library-inbox.mjs`.
-import {
-  CheckCircle2Icon,
-  ChevronRightIcon,
-  MoreHorizontalIcon,
-} from 'lucide-react';
+import { CheckCircle2Icon, MoreHorizontalIcon } from 'lucide-react';
 import { createElement, type KeyboardEvent, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -100,11 +96,11 @@ export function InboxItemCard(props: InboxItemCardProps): ReactElement {
 }
 
 /**
- * One compact card of the inbox list. Clicking anywhere on it shows it in the detail pane (and marks it read), as its
- * chevron says; Enter on a focused card opens its route. The card reads: what it is about (an issue's identifier), type, ×N and time, then its title,
- * then one sentence, as its contributor words them. A decision that still waits carries an amber bar, an unread card a
+ * One compact card of the inbox list. Clicking anywhere on it shows it in the detail pane (and marks it read); Enter on
+ * a focused card opens its route. Its two lines: the title, with what it is about (an issue's identifier), ×N and the
+ * time at the end, then one sentence, else the record's name, as its contributor words them. A decision that still waits carries an amber bar, an unread card a
  * dot and a bold title, a settled decision is dimmed with a check, and an item that arrived after the list loaded
- * slides in. The menu button and a right-click offer read / unread and delete.
+ * slides in. The menu button, which takes the time's place on hover and focus, and a right-click offer read / unread and delete.
  */
 function ItemCard({
   entry,
@@ -123,7 +119,8 @@ function ItemCard({
   const { t, language } = frame;
   const wording = renderer.useWording();
   const { item, notice } = entry;
-  const { title, sentence } = wording.text(entry);
+  const { title, subject, sentence } = wording.text(entry);
+  const detail = sentence ?? subject;
   const unread = !item.readAt;
   const settled = isSettled(entry);
   const waiting = kindOf(entry) === 'decision' && !settled;
@@ -159,7 +156,7 @@ function ItemCard({
         data-inbox-item={item.id}
         data-selected={selected ? 'true' : undefined}
         className={cn(
-          'group relative flex items-start gap-3 rounded-lg border border-transparent p-3 pr-2 transition-[background-color,border-color,opacity] duration-200',
+          'group relative flex items-start gap-3 rounded-lg border border-transparent px-3 py-2 transition-[background-color,border-color,opacity] duration-200',
           selected ? 'border-border bg-card shadow-xs' : 'hover:bg-accent/60',
           settled && 'opacity-55',
           fresh &&
@@ -169,7 +166,7 @@ function ItemCard({
         <span
           aria-hidden='true'
           className={cn(
-            'absolute top-3 bottom-3 left-0 w-0.5 rounded-full',
+            'absolute top-2 bottom-2 left-0 w-0.5 rounded-full',
             selected
               ? 'bg-primary'
               : waiting
@@ -177,7 +174,8 @@ function ItemCard({
                 : 'bg-transparent',
           )}
         />
-        <span className='mt-0.5 flex shrink-0'>
+        {/* As tall as the title's line, so the icon is centered on it. */}
+        <span className='flex h-[1lh] shrink-0 items-center text-sm'>
           <InboxTypeIcon entry={entry} renderer={renderer} />
         </span>
         <Button
@@ -189,84 +187,80 @@ function ItemCard({
           onClick={() => onSelect(entry)}
           onKeyDown={onKeyDown}
         >
-          <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-            {notice?.subject?.label ? (
-              <span className='shrink-0 font-mono'>{notice.subject.label}</span>
-            ) : null}
-            <span className='truncate'>{wording.label(entry)}</span>
-            {notice && notice.count > 1 ? (
-              <span className='shrink-0 tabular-nums'>
-                {t('inbox.count', {
-                  count: notice.count,
-                  defaultValue: '×{{count}}',
-                })}
-              </span>
-            ) : null}
-            {settled ? (
-              <span className='shrink-0'>
-                {t('inbox.resolved', { defaultValue: 'Handled' })}
-              </span>
-            ) : null}
-            {/* The latest notice's time: a merged item (×N) is sent anew, replacing the previous one. */}
-            <time
-              className='ml-auto shrink-0 tabular-nums'
-              dateTime={item.createdAt}
-              title={new Date(item.createdAt).toLocaleString(language)}
+          <span className='flex items-center gap-3 text-sm'>
+            <span
+              className={cn(
+                'flex min-w-0 flex-1 items-center gap-1.5 group-has-focus-visible:underline',
+                unread ? 'font-semibold' : 'font-normal',
+              )}
             >
-              {relativeTime(item.createdAt, language)}
-            </time>
-          </span>
-          <span
-            className={cn(
-              'flex items-center gap-1.5 text-sm group-focus-within:underline',
-              unread ? 'font-semibold' : 'font-normal',
-            )}
-          >
-            {unread ? (
-              <span className='size-1.5 shrink-0 rounded-full bg-primary'>
-                <span className='sr-only'>
-                  {t('inbox.unread', { defaultValue: 'Unread' })}
+              {unread ? (
+                <span className='size-1.5 shrink-0 rounded-full bg-primary'>
+                  <span className='sr-only'>
+                    {t('inbox.unread', { defaultValue: 'Unread' })}
+                  </span>
                 </span>
-              </span>
-            ) : null}
-            <span className='truncate'>{title}</span>
+              ) : null}
+              <span className='truncate'>{title}</span>
+            </span>
+            <span className='flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground'>
+              {notice?.subject?.label ? (
+                <span className='font-mono'>{notice.subject.label}</span>
+              ) : null}
+              {notice && notice.count > 1 ? (
+                <span className='tabular-nums'>
+                  {t('inbox.count', {
+                    count: notice.count,
+                    defaultValue: '×{{count}}',
+                  })}
+                </span>
+              ) : null}
+              {settled ? (
+                <span>{t('inbox.resolved', { defaultValue: 'Handled' })}</span>
+              ) : null}
+              {/* The latest notice's time: a merged item (×N) is sent anew, replacing the previous one. */}
+              <time
+                className='tabular-nums group-hover:opacity-0 group-has-[[data-inbox-menu]:focus-visible]:opacity-0 group-has-[[data-inbox-menu][data-popup-open]]:opacity-0'
+                dateTime={item.createdAt}
+                title={new Date(item.createdAt).toLocaleString(language)}
+              >
+                {relativeTime(item.createdAt, language)}
+              </time>
+            </span>
           </span>
-          {sentence ? (
+          {detail ? (
             <span className='line-clamp-1 text-sm text-muted-foreground wrap-anywhere'>
-              {sentence}
+              {detail}
             </span>
           ) : null}
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon-xs'
-                disabled={busy}
-                className='relative opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100'
-                aria-label={t('inbox.actionsFor', {
-                  title,
-                  defaultValue: 'Actions for {{title}}',
-                })}
-              />
-            }
-          >
-            <MoreHorizontalIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='w-auto min-w-40'>
-            <DropdownMenuGroup>{menuItems(DropdownMenuItem)}</DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <ChevronRightIcon
-          aria-hidden='true'
-          className={cn(
-            'size-4 shrink-0 self-center transition-colors',
-            selected
-              ? 'text-foreground'
-              : 'text-muted-foreground group-hover:text-foreground',
-          )}
-        />
+        {/* Over the time, and out of the way of taps there while it is not shown. */}
+        <span className='pointer-events-none absolute top-2 right-2 flex h-[1lh] items-center text-sm'>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-xs'
+                  disabled={busy}
+                  data-inbox-menu=''
+                  className='opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-0 disabled:group-hover:opacity-50 data-popup-open:pointer-events-auto data-popup-open:opacity-100'
+                  aria-label={t('inbox.actionsFor', {
+                    title,
+                    defaultValue: 'Actions for {{title}}',
+                  })}
+                />
+              }
+            >
+              <MoreHorizontalIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-auto min-w-40'>
+              <DropdownMenuGroup>
+                {menuItems(DropdownMenuItem)}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuGroup>{menuItems(ContextMenuItem)}</ContextMenuGroup>

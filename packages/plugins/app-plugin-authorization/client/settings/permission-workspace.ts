@@ -11,10 +11,13 @@ import type {
   PermissionScopeOption,
   PermissionScopeSlot,
   PermissionSettingsPage,
-} from '#components/permission-editor';
-import type {
-  PermissionNavigationItem,
-  PermissionPageCatalog,
+} from '../components/permission-editor-model.js';
+import { resolveMenuTitle } from '@nocobase/app-client';
+import {
+  settingsMenuEntries,
+  type PermissionMenuTitle,
+  type PermissionNavigationItem,
+  type PermissionPageCatalog,
 } from './page-catalog.js';
 import type { PermissionWorkspaceSelection } from './workspace-selection.js';
 import {
@@ -151,6 +154,8 @@ const BASIC_ACTIONS = new Set([
 export interface PermissionWorkspaceText {
   readonly text: (value: LocalizedText) => string;
   readonly t: (key: string, options?: Record<string, unknown>) => string;
+  /** The interface language, for a menu title given in several languages. */
+  readonly language?: string;
 }
 
 /** A business object's id in the editor: its stored resource. */
@@ -750,8 +755,9 @@ export function permissionWorkspace(
       children: navigation,
     });
 
-  // System settings: one page per settings module, grouped by the settings home's categories, in their own tab. A
-  // settings page has no menu checkbox: it shows in the sidebar while the action that opens it is on.
+  // System settings: one page per settings module, in the order of the settings menu, in their own tab. A page inside a
+  // submenu names the submenus above it. A settings page has no menu checkbox: it shows in the sidebar while the action
+  // that opens it is on.
   const settings: PermissionSettingsPage[] = [];
   const settingsByPage = new Map<string, CatalogResource[]>();
   /** Resources a page lists only for reference: they work without the page. */
@@ -771,86 +777,101 @@ export function permissionWorkspace(
       }
     }
   }
-  for (const category of pageCatalog.settings) {
-    const group = text(
-      navigationTitle(category.route, titles) ?? category.route.name,
+  // A submenu title, such as AI, as the settings menu shows it.
+  const menuTitle = ({ title, namespace }: PermissionMenuTitle): string =>
+    typeof title === 'string'
+      ? text({
+          key: title,
+          defaultValue: title,
+          ...(namespace ? { ns: namespace } : {}),
+        })
+      : resolveMenuTitle(title, (key) => key, words.language ?? 'en-US');
+  for (const entry of settingsMenuEntries(pageCatalog)) {
+    const module = entry.route;
+    const parents = (entry.parents ?? []).map(menuTitle);
+    const moduleLabel = text(navigationTitle(module, titles) ?? module.name);
+    // A module with pages of its own, such as Roles and Data rules under Roles & permissions, is one card per page,
+    // so granting one page's actions never asks to open another. Pages with the same title share a card.
+    const tabs = (module.children ?? []).filter(
+      (child) => child.navigation && child.componentLoader,
     );
-    for (const module of category.modules) {
-      const moduleLabel = text(
-        navigationTitle(module.route, titles) ?? module.route.name,
-      );
-      // A module with pages of its own, such as Roles and Data rules under Roles & permissions, is one card per page,
-      // so granting one page's actions never asks to open another. Pages with the same title share a card.
-      const tabs = (module.route.children ?? []).filter(
-        (child) => child.navigation && child.componentLoader,
-      );
-      const units = new Map<string, AppClientRegisteredRoute[]>();
-      if (tabs.length > 1)
-        for (const tab of tabs) {
-          const title = text(navigationTitle(tab, titles) ?? tab.name);
-          units.set(title, [...(units.get(title) ?? []), tab]);
-        }
-      else units.set(moduleLabel, [module.route]);
-      for (const [label, routes] of units) {
-        const [first] = routes as [AppClientRegisteredRoute];
-        const resources = routes.flatMap((route) =>
-          routeResources(route, false),
-        );
-        const pages = resources
-          .filter((resource) => resource.type === 'page')
-          .map((resource) => resource.id)
-          .filter((page, index, all) => all.indexOf(page) === index)
-          .filter((page) => !seenPages.has(page));
-        pages.forEach((page) => seenPages.add(page));
-        const pageObjects = pages.map((page, index) =>
-          pageObject(
-            page,
-            index === 0 ? label : text(pageTitles.get(page) ?? page),
-          ),
-        );
-        const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
-        const used = [...resources, ...linked]
-          .filter((resource) => resource.type !== 'page')
-          .flatMap((resource) => {
-            const object = settingsObject(resource);
-            return object ? [object] : [];
-          });
-        const objectsUsed = [...pageObjects, ...used].filter(
-          (object, index, all) =>
-            all.findIndex((item) => item.id === object.id) === index,
-        );
-        if (!objectsUsed.length) continue;
-        const unlinked = pages.flatMap((page) => [
-          ...(unlinkedByPage.get(page) ?? []),
-        ]);
-        // The actions opening this page turns on, as each declares with `defaultFor`.
-        const defaults = objectsUsed.flatMap((object) =>
-          object.actions.flatMap((action) => {
-            const binding = bindings.get(action.id);
-            const declared = binding
-              ? catalog
-                  .get(resourceKey(binding.resource))
-                  ?.actions.find((item) => item.name === binding.action)
-                  ?.defaultFor
-              : undefined;
-            return declared?.some((page) => pages.includes(page))
-              ? [action.id]
-              : [];
-          }),
-        );
-        settings.push({
-          id:
-            units.size > 1
-              ? `admin:${first.packageName}:${first.name}`
-              : `admin:${module.route.packageName}:${module.route.name}`,
-          label,
-          group,
-          code: first.path,
-          objects: objectsUsed,
-          ...(unlinked.length ? { unlinked } : {}),
-          ...(defaults.length ? { defaults } : {}),
-        });
+    const units = new Map<string, AppClientRegisteredRoute[]>();
+    if (tabs.length > 1)
+      for (const tab of tabs) {
+        const title = text(navigationTitle(tab, titles) ?? tab.name);
+        units.set(title, [...(units.get(title) ?? []), tab]);
       }
+    else units.set(moduleLabel, [module]);
+    for (const [label, routes] of units) {
+      const [first] = routes as [AppClientRegisteredRoute];
+      const resources = routes.flatMap((route) => routeResources(route, false));
+      const pages = resources
+        .filter((resource) => resource.type === 'page')
+        .map((resource) => resource.id)
+        .filter((page, index, all) => all.indexOf(page) === index)
+        .filter((page) => !seenPages.has(page));
+      pages.forEach((page) => seenPages.add(page));
+      const pageObjects = pages.map((page, index) =>
+        pageObject(
+          page,
+          index === 0 ? label : text(pageTitles.get(page) ?? page),
+        ),
+      );
+      const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
+      const used = [...resources, ...linked]
+        .filter(
+          (resource) =>
+            resource.type !== 'page' &&
+            // Set under Business operations already, so listing it here would show one grant twice.
+            !(
+              objectIds.has(resourceKey(resource)) &&
+              catalog.get(resourceKey(resource))?.surface !== 'settings'
+            ),
+        )
+        .flatMap((resource) => {
+          const object = settingsObject(resource);
+          return object ? [object] : [];
+        });
+      const objectsUsed = [...pageObjects, ...used].filter(
+        (object, index, all) =>
+          all.findIndex((item) => item.id === object.id) === index,
+      );
+      if (!objectsUsed.length) continue;
+      const unlinked = pages.flatMap((page) => [
+        ...(unlinkedByPage.get(page) ?? []),
+      ]);
+      // The actions opening this page turns on, as each declares with `defaultFor`.
+      const defaults = objectsUsed.flatMap((object) =>
+        object.actions.flatMap((action) => {
+          const binding = bindings.get(action.id);
+          const declared = binding
+            ? catalog
+                .get(resourceKey(binding.resource))
+                ?.actions.find((item) => item.name === binding.action)
+                ?.defaultFor
+            : undefined;
+          return declared?.some((page) => pages.includes(page))
+            ? [action.id]
+            : [];
+        }),
+      );
+      settings.push({
+        id:
+          units.size > 1
+            ? `admin:${first.packageName}:${first.name}`
+            : `admin:${module.packageName}:${module.name}`,
+        label,
+        // A tab of a module sits under the module, as a page of a submenu sits under the submenu.
+        ...(units.size > 1
+          ? { parentPath: [...parents, moduleLabel] }
+          : parents.length
+            ? { parentPath: parents }
+            : {}),
+        code: first.path,
+        objects: objectsUsed,
+        ...(unlinked.length ? { unlinked } : {}),
+        ...(defaults.length ? { defaults } : {}),
+      });
     }
   }
   // Settings capabilities no settings page uses, such as an index rebuild run from elsewhere: listed last, with their
@@ -858,7 +879,6 @@ export function permissionWorkspace(
   const onSettingsPages = new Set(
     settings.flatMap((page) => page.objects.map((object) => object.id)),
   );
-  const standaloneGroup = t('settings.permissionEditor.noSettingsPage');
   for (const resource of catalog.values()) {
     const settingsResource =
       resource.type === 'settings' ||
@@ -870,7 +890,6 @@ export function permissionWorkspace(
     settings.push({
       id: `standalone:${resourceKey(resource)}`,
       label: object.label,
-      group: standaloneGroup,
       objects: [object],
       standalone: true,
     });

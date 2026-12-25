@@ -22,6 +22,7 @@ import {
   ChevronDown,
   CircleSlash,
   CornerUpLeft,
+  Undo2,
   MoreHorizontal,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
@@ -58,6 +59,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
@@ -76,6 +78,7 @@ import { useApprovalApi } from '#hooks/use-approval-api';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useRequestId } from '#hooks/use-request-id';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import type { ActionResult } from '#lib/api';
 import { firstAnswer, useApprovalSlots } from '#extensions/slots';
 import { useHistory } from '#extensions/history';
@@ -87,7 +90,10 @@ import {
   fieldViolations,
   isNetworkError,
 } from '#lib/errors';
-import { returnedChanges } from '#lib/document-history';
+import {
+  createEventPollInterval,
+  returnedChanges,
+} from '#lib/document-history';
 import { formatTime } from '#lib/format';
 import {
   combineContributions,
@@ -215,6 +221,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     retry: (count, error) => isNetworkError(error) && count < 2,
   });
   useCopyFocus(Boolean(document.data?.myCopies?.length), id);
+  const eventPollInterval = useMemo(() => createEventPollInterval(), []);
   const events = useQuery({
     // A return can revoke access to every previous snapshot and diff.
     queryKey: [
@@ -230,8 +237,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
     refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
     refetchOnReconnect: 'always',
     enabled: document.isSuccess && document.data.status !== 'draft',
-    refetchInterval: (query) =>
-      history && query.state.data?.some(history.pending) ? 2000 : false,
+    refetchInterval: (query) => eventPollInterval(query, history?.pending),
     queryFn: async () => {
       const all: ApprovalEventView[] = [];
       let token: string | undefined;
@@ -308,18 +314,27 @@ function DocumentPage({ id }: { id: string }): ReactElement {
   );
 }
 
-/** Who sent the document back, and why (the main card of a returned document). */
+/** The step the round got to last: where a returned document came back from. */
+const lastReached = (document: ApprovalDocument) =>
+  document.run?.nodes.filter((node) => node.status !== 'todo').at(-1);
+
+/**
+ * Who sent the document back, and why (the main card of a returned document). Somebody at an earlier step may have
+ * returned it to another step of the same round, so only the last step's tasks count; a plugin's step has none.
+ */
 function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
-  const returned = (document.run?.nodes ?? [])
-    .flatMap((node) => node.tasks)
-    .filter((task) => task.status === 'returned');
-  return returned
+  return (lastReached(document)?.tasks ?? [])
+    .filter((task) => task.status === 'returned')
     .sort((a, b) => (a.actedAt ?? '').localeCompare(b.actedAt ?? ''))
     .at(-1);
 }
 
-/** Where a button shows: the task card, its "More" menu, the resubmit card, or the page header. */
-type Place = 'task' | 'taskMore' | 'resubmit' | 'header';
+/**
+ * Where a button shows: the task card, its "More" menu, the resubmit card, the page header, or only behind a
+ * "More" menu (the header's on a desktop, the bottom bar's on a phone), so a destructive action is never one
+ * click away.
+ */
+type Place = 'task' | 'taskMore' | 'resubmit' | 'header' | 'more';
 
 interface Button {
   readonly id: string;
@@ -381,7 +396,7 @@ function actionButtons(
             defaultValue: actions.withdraw.reason ?? '',
           }),
     );
-  if (actions.terminate) add('terminate', 'header', 'destructive');
+  if (actions.terminate) add('terminate', 'more', 'destructive');
   return buttons;
 }
 
@@ -676,6 +691,7 @@ function DocumentView({
             await api.documentAction(document.id, 'terminate', {
               requestId: input.requestId,
               reason: comment ?? '',
+              ...(input.skipHooks ? { skipHooks: true } : {}),
             }),
           );
           toaster.show({
@@ -810,7 +826,7 @@ function DocumentView({
         type: next.reviewRequired ? 'warning' : 'success',
         title: next.reviewRequired
           ? t('center.form.reviewCurrent')
-          : t(`center.status.${next.status}`),
+          : t(`center.status.${documentStatusKey(next)}`),
       });
     } catch (error) {
       if (!isNetworkError(error)) {
@@ -981,6 +997,7 @@ function DocumentView({
   const moreButtons = placed('taskMore');
   const resubmitButtons = placed('resubmit');
   const headerButtons = placed('header');
+  const tuckedButtons = placed('more');
 
   let taskCard: ReactElement | null = null;
   if (task) {
@@ -1095,7 +1112,13 @@ function DocumentView({
       >
         <CardHeader className='bg-primary/5 py-3'>
           <CardTitle>{t('center.detail.resubmit')}</CardTitle>
-          <CardDescription>{t('center.detail.resubmitHint')}</CardDescription>
+          <CardDescription>
+            {t(
+              document.revisionCause === 'withdraw'
+                ? 'center.detail.resubmitHintWithdrawn'
+                : 'center.detail.resubmitHint',
+            )}
+          </CardDescription>
         </CardHeader>
         {!mobile ? (
           <CardFooter className='flex gap-2'>
@@ -1137,6 +1160,9 @@ function DocumentView({
       >
         ← {t('center.detail.back')}
       </Link>
+      {approvalClientSlots.documentBanners.map(({ component: Banner, key }) => (
+        <Banner key={key} document={document} />
+      ))}
       <header className='flex items-start gap-3'>
         <ApprovalMark name={document.name} icon={document.icon} />
         <div className='min-w-0 flex-1'>
@@ -1145,7 +1171,7 @@ function DocumentView({
               {document.title}
             </h1>
             <StatusBadge
-              status={document.status}
+              status={documentStatusKey(document)}
               nodeName={currentNode?.name ?? null}
               unassigned={unassigned}
             />
@@ -1171,6 +1197,17 @@ function DocumentView({
           {!mobile ? (
             <ActionButtons buttons={headerButtons} busy={busy} onRun={run} />
           ) : null}
+          {document.run &&
+            approvalClientSlots.documentHeaderActions.map((Action) => (
+              <Action
+                document={document}
+                loadAllEvents={loadAllEvents}
+                busy={busy}
+                setBusy={setBusy}
+                toast={(title) => toaster.show({ type: 'error', title })}
+                key={Action.displayName || Action.name}
+              />
+            ))}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -1197,6 +1234,25 @@ function DocumentView({
               >
                 {t('center.detail.copyLink')}
               </DropdownMenuItem>
+              {!mobile && tuckedButtons.length ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {tuckedButtons.map((button) => (
+                    <DropdownMenuItem
+                      key={button.id}
+                      disabled={busy !== null}
+                      variant={
+                        button.variant === 'destructive'
+                          ? 'destructive'
+                          : 'default'
+                      }
+                      onClick={() => run(button.id)}
+                    >
+                      {button.label}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              ) : null}
               {document.run &&
                 approvalClientSlots.documentDetailActions.map((Action) => (
                   <Action
@@ -1322,6 +1378,7 @@ function DocumentView({
       ) : null}
       <ActionDialog
         operation={operation}
+        document={document}
         contexts={liveContexts}
         onClose={() => setOperation(null)}
         onConfirm={async (input) => {
@@ -1349,19 +1406,43 @@ function Outcome({
   returned: ApprovalTaskView | undefined;
 }): ReactElement | null {
   const { t } = useApprovalFlowsTranslation();
-  if (document.status === 'returned')
+  const { nodeTypes } = useApprovalSlots();
+  if (document.revisionCause === 'withdraw')
+    return (
+      <Alert data-slot='approval-outcome'>
+        <Undo2 aria-hidden />
+        <AlertDescription>
+          {t('center.detail.withdrawnBy', {
+            name: document.initiator?.nickname ?? t('center.flow.applicant'),
+          })}
+          {t('center.flow.separator') + formatTime(document.run?.endedAt).text}
+        </AlertDescription>
+      </Alert>
+    );
+  if (document.status === 'returned') {
+    // An extension's step sends a document back without anybody's task; what it came to is the reason.
+    const node = returned ? undefined : lastReached(document);
+    const plugin = node && nodeTypes.find((item) => item.type === node.type);
+    const caption = node && plugin?.step?.(node);
     return (
       <Alert variant='destructive' data-slot='approval-outcome'>
         <CornerUpLeft aria-hidden />
         <AlertDescription>
           {t('center.detail.returnedBy', {
-            name: returned?.assignee?.nickname ?? t('center.flow.system'),
-            comment: returned?.comment ?? '',
+            name:
+              returned?.assignee?.nickname ??
+              (plugin && (node.name || plugin.name)) ??
+              t('center.flow.system'),
+            comment: returned?.comment ?? caption ?? '',
           })}
-          {returned?.actedAt ? `, ${formatTime(returned.actedAt).text}` : ''}
+          {returned?.actedAt || plugin
+            ? t('center.flow.separator') +
+              formatTime(returned?.actedAt ?? document.run?.endedAt).text
+            : ''}
         </AlertDescription>
       </Alert>
     );
+  }
   if (['draft', 'running'].includes(document.status)) return null;
   const approved = document.status === 'approved';
   return (
@@ -1437,7 +1518,10 @@ function DisabledReasons({
   );
 }
 
-/** Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". */
+/**
+ * Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". A button
+ * placed only behind "More" (terminate) is never one of the two, however few buttons there are.
+ */
 function MobileBar({
   buttons,
   busy,
@@ -1448,17 +1532,23 @@ function MobileBar({
   onRun: (id: string) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
+  const tucked = buttons.filter((button) => button.place === 'more');
+  const candidates = buttons.filter((button) => button.place !== 'more');
   const ordered = [
-    ...buttons.filter((button) => button.variant === 'default'),
-    ...buttons.filter(
+    ...candidates.filter((button) => button.variant === 'default'),
+    ...candidates.filter(
       (button) => button.variant !== 'default' && !button.disabledReason,
     ),
-    ...buttons.filter(
+    ...candidates.filter(
       (button) => button.variant !== 'default' && button.disabledReason,
     ),
   ];
-  const shown = ordered.length > 2 ? ordered.slice(0, 1) : ordered.slice(0, 2);
-  const rest = ordered.filter((button) => !shown.includes(button));
+  const room = ordered.length + tucked.length > 2 ? 1 : 2;
+  const shown = ordered.slice(0, room);
+  const rest = [
+    ...ordered.filter((button) => !shown.includes(button)),
+    ...tucked,
+  ];
   return (
     <div
       className='fixed inset-x-0 bottom-0 z-20 border-t bg-background p-3'

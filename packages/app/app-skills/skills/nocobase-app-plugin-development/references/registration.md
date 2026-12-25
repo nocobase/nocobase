@@ -97,7 +97,7 @@ pnpm nocobase plugin remove audit-log --workspace-root . --app app-template-defa
 pnpm nocobase plugin remove audit-log --workspace-root . --app app-template-default --json
 ```
 
-An installed App uses the same commands from its root without `--app`. Removal cleans the target App dependency, applicable imports/entries in all three composition roots, owned synchronized Skills, and legacy management metadata. `--no-install` defers the package-manager phase. Review the plan for unrelated manually maintained source.
+An installed App uses the same commands from its root without `--app`. Removal cleans the target App dependency, applicable imports/entries in all three composition roots, the configuration file and section `plugin register` added while the App has not changed them, owned synchronized Skills, and legacy management metadata. `--no-install` defers the package-manager phase. Review the plan for unrelated manually maintained source.
 
 Unregistering a plugin from an App does not delete its local package directory, migrate away persistent data, or delete editable UI copied into the App. Those are separate operations with their own requested scope.
 

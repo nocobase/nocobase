@@ -7,10 +7,11 @@ import {
   ScopeGroupParams,
   ScopeObjectsQuery,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyManagementSecurity,
+  personalKeyGuards,
   identity,
   tags,
-  signInOnly,
+  personalKeyAccess,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -31,18 +32,20 @@ const apiKeysListScopeObjects: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/scopeObjects/:group',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'List the records a scope group may be limited to',
         operationId: 'apiKeysListScopeObjects',
         deprecated: true,
         ...cliRoute({
+          identities: ['person'],
           command: 'api-key scope-objects',
           columns: ['id', 'title', 'description'],
           examples: ['api-key scope-objects pm.projects --q checkout'],
         }),
-        description: `${signInOnly} Bounded by what the caller can see and narrowed by \`q\` or repeated \`id\`; not paged.`,
+        description: `${personalKeyAccess} Bounded by what the caller can see and narrowed by \`q\` or repeated \`id\`; not paged.`,
         responses: {
           200: listResponse(KeyScopeObjectSchema, ApiKeysListMeta),
           ...apiErrorResponses,

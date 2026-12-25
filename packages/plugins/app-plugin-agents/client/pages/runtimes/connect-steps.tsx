@@ -35,6 +35,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '../../components/ui/collapsible.js';
+import { DialogFooter } from '../../components/ui/dialog.js';
 import {
   Field,
   FieldContent,
@@ -252,7 +253,8 @@ export function RunnerSetup({
           />
         </CollapsibleContent>
       </Collapsible>
-      <div className='flex justify-end gap-2'>
+      {/* The steps scroll with the panel, so their actions are a dialog footer without the bar it draws at the edge. */}
+      <DialogFooter className='mx-0 mb-0 rounded-none border-0 bg-transparent p-0'>
         <Button type='button' variant='outline' onClick={() => void close()}>
           {t('actions.cancel')}
         </Button>
@@ -260,7 +262,7 @@ export function RunnerSetup({
           {create.isPending ? <Spinner data-icon='inline-start' /> : null}
           {t('connect.createCredential')}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -420,11 +422,11 @@ function InstallStep({
           </>
         )}
       </div>
-      <div className='flex justify-end'>
+      <DialogFooter className='mx-0 mb-0 rounded-none border-0 bg-transparent p-0'>
         <Button onClick={onClose}>
           {connected ? t('connect.done') : t('actions.close')}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

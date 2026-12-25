@@ -1250,29 +1250,37 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
     );
     if (selected.length === 0) return { count: 0 };
     const selectors = selected.map((item) => item.unique);
+    const count = await this.deleteSelectedRows(plan.collection, selectors);
+    return { count };
+  }
+
+  private async deleteSelectedRows(
+    collection: CollectionDefinition,
+    selectors: readonly UniqueSelector[],
+  ): Promise<number> {
     let count = 0;
     for (const batch of selectorBatches(selectors)) {
-      const query = tableQuery(this.getClient(), plan.collection).delete();
-      applySelectors(query, plan.collection, batch);
+      const query = tableQuery(this.getClient(), collection).delete();
+      applySelectors(query, collection, batch);
       count += affectedCount(await query);
     }
     if (
-      count < selected.length &&
-      !(await this.anySelectedRowRemains(plan.collection, selectors))
+      count < selectors.length &&
+      !(await this.anySelectedRowRemains(collection, selectors))
     ) {
       // A database cascade from an earlier batch removed rows a later batch
       // addressed; drivers do not count cascaded rows, but they are gone.
-      count = selected.length;
+      count = selectors.length;
     }
-    assertBulkMutationCount('deleteMany', count, selected.length);
+    assertBulkMutationCount('deleteMany', count, selectors.length);
     this.recorder?.recordBulk(
       selectors.map((selector) => ({
-        collection: plan.collection.name!,
+        collection: collection.name!,
         kind: 'deleted',
         key: selectorKeyValues(selector),
       })),
     );
-    return { count };
+    return count;
   }
 
   private async executeDeleteMany(
@@ -1315,28 +1323,7 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
       fields,
       plan.select,
     );
-    let count = 0;
-    for (const batch of selectorBatches(selectors)) {
-      const query = tableQuery(this.getClient(), plan.collection).delete();
-      applySelectors(query, plan.collection, batch);
-      count += affectedCount(await query);
-    }
-    if (
-      count < selected.length &&
-      !(await this.anySelectedRowRemains(plan.collection, selectors))
-    ) {
-      // A database cascade from an earlier batch removed rows a later batch
-      // addressed; drivers do not count cascaded rows, but they are gone.
-      count = selected.length;
-    }
-    assertBulkMutationCount('deleteMany', count, selected.length);
-    this.recorder?.recordBulk(
-      selectors.map((selector) => ({
-        collection: plan.collection.name!,
-        kind: 'deleted',
-        key: selectorKeyValues(selector),
-      })),
-    );
+    const count = await this.deleteSelectedRows(plan.collection, selectors);
     return { count, records };
   }
 
@@ -3673,7 +3660,7 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
         targetAlias,
       );
     }
-    let scoped = query;
+    let scoped: Knex.QueryBuilder = query;
     const parentKey = relationParentHelper(node.relation);
     const used = new Set([...selected.map((field) => field.alias), parentKey]);
     const rankKey = unusedInternalAlias(used, '_relation_rank');
@@ -3730,7 +3717,7 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
       scoped.orderByRaw('?', [ordering(alias, true)]);
     }
     if (node.result) {
-      let aggregateSource = scoped.clear('order');
+      let aggregateSource: Knex.QueryBuilder = scoped.clear('order');
       if (node.limit !== undefined) {
         const alias = 'relation_page_source';
         const ranked = client

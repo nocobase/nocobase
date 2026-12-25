@@ -117,16 +117,16 @@ export function SettingsPage({
           revealAbove(bar.current, event.target);
       }}
     >
-      <div>
-        <h1 className='font-heading text-2xl font-semibold tracking-tight'>
+      <header className='flex flex-col gap-1 sm:gap-2'>
+        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words max-md:py-0.5 max-md:text-xl'>
           {title}
         </h1>
-        {description && (
-          <p className='mt-1 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2'>
+        {description ? (
+          <p className='line-clamp-2 min-w-0 max-w-2xl text-sm leading-6 text-muted-foreground sm:line-clamp-none'>
             {description}
           </p>
-        )}
-      </div>
+        ) : null}
+      </header>
       {editor.loadFailed && (
         <Notice tone='destructive' action={retry}>
           {t('settings.loadFailed')}

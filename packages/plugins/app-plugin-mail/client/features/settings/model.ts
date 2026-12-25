@@ -9,6 +9,10 @@ export const BUILT_IN_PROVIDER_TYPES = [
   'microsoft',
 ] as const;
 
+/** Why Outlook.com cannot be added as IMAP/SMTP, shown wherever an administrator sets such a Provider up. */
+export const OUTLOOK_NOTE =
+  'Outlook.com and Hotmail no longer accept passwords over IMAP/SMTP. To connect them, choose the Microsoft 365 (OAuth) type instead.';
+
 /** The environment variable behind each runtime setting, as `mailConfig` maps them; an application may map its own. */
 export const RUNTIME_ENVIRONMENT_VARIABLES = {
   automaticSyncIntervalMinutes: 'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',

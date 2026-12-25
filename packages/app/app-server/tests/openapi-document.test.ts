@@ -503,12 +503,19 @@ describe('API document', () => {
           expect(problem?.fix).not.toMatch(/agent catalog/i);
         }
       }
-      Object.assign(get, { 'x-cli': { action: 'order/read' } });
-      expect(
-        (await findApiDocumentProblems(app, { document })).some(({ message }) =>
-          message.includes('declares no business action'),
-        ),
-      ).toBe(false);
+      for (const [cli, reported] of [
+        [{ action: 'order/read' }, false],
+        [{ requiresAny: ['order/read', 'order/manage'] }, false],
+        // An empty list adds no requirement.
+        [{ requiresAny: [] }, true],
+      ] as const) {
+        Object.assign(get, { 'x-cli': cli });
+        expect(
+          (await findApiDocumentProblems(app, { document })).some(
+            ({ message }) => message.includes('declares no business action'),
+          ),
+        ).toBe(reported);
+      }
     } finally {
       await app.shutdown();
     }

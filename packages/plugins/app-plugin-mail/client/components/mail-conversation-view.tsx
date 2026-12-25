@@ -1,5 +1,6 @@
 import { getAvatarInitials } from '@nocobase/app-client';
 import { isVisibleMailAttachment } from '../../shared/inline-images.js';
+import { cn } from '../lib/utils.js';
 import { MailAttachmentItem } from './mail-attachment-item.js';
 import { MailScheduledStatus } from './mail-scheduled-status.js';
 import {
@@ -37,6 +38,11 @@ import {
 import { Button, type ButtonProps } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { MailAccountDot } from './mail-account-dot.js';
+import {
+  isOwnMailAddress,
+  type MailAccountMark,
+} from '../lib/mail-account-mark.js';
 import { parseInertHtml } from '../lib/mail-html-safety.js';
 import {
   Dialog,
@@ -107,6 +113,10 @@ export interface MailConversationViewProps {
   /** Offered under the empty state, such as a Compose button. */
   readonly emptyAction?: ReactNode;
   readonly availableLabels?: readonly MailLabel[];
+  /** How each account is marked, by account id, as `mailAccountMarks()` makes them: an open message names its account. */
+  readonly accountMarks?: ReadonlyMap<string, MailAccountMark>;
+  /** The user's own addresses, in lowercase: a message from one of them names its account as the one it was sent from. */
+  readonly ownAddresses?: ReadonlySet<string>;
   readonly actions?: {
     readonly archive?: (message: MailMessage) => void;
     readonly delete: (message: MailMessage) => void;
@@ -150,6 +160,9 @@ export interface MailConversationViewProps {
   };
 }
 
+const CJK_TEXT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
 export function MailConversationView({
   labels,
   loading = false,
@@ -162,6 +175,8 @@ export function MailConversationView({
   actionLabels,
   availableLabels = [],
   emptyAction,
+  accountMarks,
+  ownAddresses,
 }: MailConversationViewProps): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
@@ -314,6 +329,13 @@ export function MailConversationView({
             isVisibleMailAttachment,
           );
           const sender = mailAddressName(message.from);
+          const initials = getAvatarInitials(sender, {
+            cjk: Boolean(
+              message.from?.name && sender !== message.from.address.trim(),
+            ),
+            fallback: sender.trim().charAt(0).toUpperCase() || '?',
+          });
+          const accountMark = accountMarks?.get(message.accountId);
           const messageLabels = availableLabels.filter((label) =>
             message.labelIds.includes(label.id),
           );
@@ -379,14 +401,14 @@ export function MailConversationView({
                     )}
                   </span>
                 ) : null}
-                <span className='pointer-events-none relative grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary'>
-                  {getAvatarInitials(sender, {
-                    cjk: Boolean(
-                      message.from?.name &&
-                      sender !== message.from.address.trim(),
-                    ),
-                    fallback: sender.trim().charAt(0).toUpperCase() || '?',
-                  })}
+                <span
+                  className={cn(
+                    'pointer-events-none relative grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 font-semibold text-primary',
+                    // Two CJK characters fill the circle at the size that suits Latin initials.
+                    CJK_TEXT.test(initials) ? 'text-xs' : 'text-sm',
+                  )}
+                >
+                  {initials}
                 </span>
                 <div className='pointer-events-none relative min-w-0 flex-1'>
                   <p
@@ -569,6 +591,33 @@ export function MailConversationView({
                       </p>
                     ) : null;
                   })}
+                  {accountMark ? (
+                    <p
+                      className='flex min-w-0 items-center gap-1.5'
+                      data-slot='mail-message-account'
+                    >
+                      <span className='shrink-0'>
+                        {message.draft ||
+                        isOwnMailAddress(message.from, ownAddresses)
+                          ? t('workspace.sentFromAccount', {
+                              defaultValue: 'Sent from',
+                            })
+                          : t('workspace.receivedInAccount', {
+                              defaultValue: 'Received in',
+                            })}
+                        :
+                      </span>
+                      <MailAccountDot mark={accountMark} />
+                      <span
+                        className='min-w-0 truncate'
+                        title={accountMark.address}
+                      >
+                        {accountMark.displayName
+                          ? `${accountMark.displayName} <${accountMark.address}>`
+                          : accountMark.address}
+                      </span>
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {collapsedMessageIds.has(message.id) ? (

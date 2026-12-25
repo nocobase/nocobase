@@ -532,6 +532,8 @@ export interface AgentActionOption {
   readonly grantable?: boolean;
   /** Why it can never be granted to an agent, for a `grantable: false` action. */
   readonly reason?: I18nText;
+  /** The ids of the pages its resource is used on (`usedOn`), so the editor lists it under the page that uses it. */
+  readonly pages?: readonly string[];
 }
 
 /**

@@ -75,8 +75,9 @@ export function useMailComposer({
     [onComplete, onCompletionError],
   );
   const [error, setError] = useState<string>();
-  const [checkedRecipients, setCheckedRecipients] = useState<
-    Partial<Record<RecipientField, { value: string; message?: string }>>
+  // The reported recipient fields, each with the value its message is about; a field without a message has no entry.
+  const [reportedRecipients, setReportedRecipients] = useState<
+    Partial<Record<RecipientField, { value: string; message: string }>>
   >({});
   const recipientToRef = useRef<HTMLInputElement>(null);
   const recipientCcRef = useRef<HTMLInputElement>(null);
@@ -119,6 +120,7 @@ export function useMailComposer({
       ref.current?.focus();
     }
   }, [focusRecipient]);
+  // An address that cannot be read; an empty To is only missing once the person sends (`submitComposer`).
   const recipientError = (
     field: RecipientField,
     bulk = false,
@@ -128,40 +130,59 @@ export function useMailComposer({
       value,
       bulk && field === 'to' ? Infinity : 100,
     );
-    if (field === 'to' && parsed.mailboxes.length === 0)
-      return t('workspace.recipientRequired');
     if (parsed.issues.length)
       return t('workspace.invalidRecipient', {
         value: (parsed.issues[0]?.input ?? value).slice(0, 160),
       });
     return undefined;
   };
+  const reportRecipients = (
+    messages: Partial<Record<RecipientField, string | undefined>>,
+  ): void =>
+    setReportedRecipients((current) => {
+      const next = { ...current };
+      for (const field of ['to', 'cc', 'bcc'] as const) {
+        if (!(field in messages)) continue;
+        const message = messages[field];
+        if (message) next[field] = { value: composer?.[field] ?? '', message };
+        else delete next[field];
+      }
+      return next;
+    });
   const validateRecipient = (field: RecipientField): void => {
-    setCheckedRecipients((current) => ({
-      ...current,
-      [field]: {
-        value: composer?.[field] ?? '',
-        message: recipientError(field),
-      },
-    }));
+    // Leaving a field as it was reported keeps the message, such as a send's "add a recipient".
+    if (reportedRecipients[field]?.value === composer?.[field]) return;
+    reportRecipients({ [field]: recipientError(field) });
   };
+  // Editing a reported field checks it again, so the message leaves once the address is right. The first address typed
+  // after a send without one is not checked until the person leaves the field, as in a field never reported.
+  const editedRecipients = (['to', 'cc', 'bcc'] as const).filter((field) => {
+    const reported = reportedRecipients[field];
+    return composer && reported && reported.value !== composer[field];
+  });
+  if (editedRecipients.length > 0)
+    reportRecipients(
+      Object.fromEntries(
+        editedRecipients.map((field) => [
+          field,
+          parseAddressList(reportedRecipients[field]?.value ?? '').length > 0
+            ? recipientError(field)
+            : undefined,
+        ]),
+      ),
+    );
   const recipientErrors = Object.fromEntries(
-    (['to', 'cc', 'bcc'] as const).map((field) => {
-      const checked = checkedRecipients[field];
-      return [
-        field,
-        checked
-          ? checked.value === composer?.[field]
-            ? checked.message
-            : recipientError(field)
-          : undefined,
-      ];
-    }),
+    (['to', 'cc', 'bcc'] as const).map((field) => [
+      field,
+      reportedRecipients[field]?.message,
+    ]),
   );
   const [scheduleEnabled, setScheduleEnabled] = useState(
     Boolean(request.value.scheduledAt),
   );
   const [signatures, setSignatures] = useState<readonly MailSignature[]>([]);
+  // Whether the account's signatures have loaded, or failed to, so a template the composer opens with keeps one.
+  const [signaturesLoaded, setSignaturesLoaded] = useState(false);
   const [signatureId, setSignatureId] = useState(
     initialRecovery?.signatureId ?? '',
   );
@@ -187,9 +208,24 @@ export function useMailComposer({
   const draftMessageIdRef = useRef<string | undefined>(
     request.value.draftMessageId,
   );
-  const [lastSavedFingerprint, setLastSavedFingerprint] = useState<
-    string | undefined
-  >(() => composerFingerprint(request.value, '', '', [], request.attachments));
+  // The message as the composer opened it. What the composer fills in by itself, the sender and the default signature
+  // with its images, goes into it as into the message, so only what the person changes counts as unsaved.
+  const [initialMessage, setInitialMessage] = useState(() => ({
+    composer: request.value,
+    identityId,
+    signatureId,
+    uploads: request.uploads ?? [],
+  }));
+  const [savedFingerprint, setSavedFingerprint] = useState<string>();
+  const lastSavedFingerprint =
+    savedFingerprint ??
+    composerFingerprint(
+      initialMessage.composer,
+      initialMessage.identityId,
+      initialMessage.signatureId,
+      initialMessage.uploads,
+      request.attachments,
+    );
   const failedFingerprintRef = useRef<string | undefined>(undefined);
   const composerSessionRef = useRef(0);
   const pendingSaveRef = useRef<Promise<MailMessage> | undefined>(undefined);
@@ -216,7 +252,10 @@ export function useMailComposer({
     [t],
   );
   const uploadInlineImage = useCallback(
-    async (file: File): Promise<{ cid: string; src: string }> => {
+    async (
+      file: File,
+      onUploaded?: (attachment: MailOutboundAttachmentView) => void,
+    ): Promise<{ cid: string; src: string }> => {
       if (!/^image\/(?:png|jpeg|gif|webp)$/iu.test(file.type)) {
         const error = new Error(t('workspace.invalidImageType'));
         requestError(error);
@@ -227,6 +266,7 @@ export function useMailComposer({
       try {
         const attachment = await mail.uploadAttachment(file);
         setComposeAttachments((current) => [...current, attachment]);
+        onUploaded?.(attachment);
         return {
           cid: `cid:${uploadedImageContentId(attachment.id)}`,
           src: resolveAppUrl(
@@ -248,10 +288,11 @@ export function useMailComposer({
   const inlineBodyImages = useCallback(
     async (
       html: string,
+      onUploaded?: (attachment: MailOutboundAttachmentView) => void,
     ): Promise<{ readonly html: string; readonly uploads: string[] }> => {
       const uploads: string[] = [];
       const result = await inlineDataImages(html, async (file) => {
-        const image = await uploadInlineImage(file);
+        const image = await uploadInlineImage(file, onUploaded);
         uploads.push(image.cid);
         return image;
       });
@@ -283,9 +324,18 @@ export function useMailComposer({
   const insertedSignaturesRef = useRef(new Map<string, string>());
   const signatureChoiceRef = useRef(0);
   const selectSignature = useCallback(
-    (items: readonly MailSignature[], nextSignatureId: string): void => {
+    (
+      items: readonly MailSignature[],
+      nextSignatureId: string,
+      initial = false,
+    ): void => {
       const choice = ++signatureChoiceRef.current;
       setSignatureId(nextSignatureId);
+      if (initial)
+        setInitialMessage((current) => ({
+          ...current,
+          signatureId: nextSignatureId,
+        }));
       const inserted = insertedSignaturesRef.current;
       const known = [
         ...items.flatMap((signature) => {
@@ -302,19 +352,33 @@ export function useMailComposer({
                 ? signature.id === nextSignatureId
                 : signature.isDefault,
             );
-      const insert = (html: string | undefined): void =>
-        setComposer((current) => {
-          if (!current) return current;
+      const insert = (html: string | undefined): void => {
+        const signed = (current: ComposerState): ComposerState => {
           const bare = replaceComposerSignature(current, known, '__none__');
           return target
             ? replaceComposerSignature(bare, [{ ...target, html }], target.id)
             : bare;
-        });
+        };
+        setComposer((current) => (current ? signed(current) : current));
+        if (initial)
+          setInitialMessage((current) => ({
+            ...current,
+            composer: signed(current.composer),
+          }));
+      };
       if (!target?.html || !hasDataImages(target.html)) {
         insert(target?.html);
         return;
       }
-      void inlineBodyImages(target.html).then(({ html, uploads }) => {
+      const keepInitial = (attachment: MailOutboundAttachmentView): void =>
+        setInitialMessage((current) => ({
+          ...current,
+          uploads: [...current.uploads, attachment],
+        }));
+      void inlineBodyImages(
+        target.html,
+        initial ? keepInitial : undefined,
+      ).then(({ html, uploads }) => {
         // A later choice wins, and the images uploaded for this one leave with it.
         if (choice !== signatureChoiceRef.current) {
           discardUploads(uploads);
@@ -327,11 +391,14 @@ export function useMailComposer({
     [discardUploads, inlineBodyImages],
   );
   const templateChoiceRef = useRef(0);
-  const applyTemplate = (rendered: {
-    readonly subject: string;
-    readonly text: string;
-    readonly html: string;
-  }): void => {
+  const applyTemplate = (
+    rendered: {
+      readonly subject: string;
+      readonly text: string;
+      readonly html: string;
+    },
+    keepSignature = false,
+  ): void => {
     const choice = ++templateChoiceRef.current;
     void inlineBodyImages(rendered.html).then(({ html, uploads }) => {
       // A later template wins over this one when its images finish uploading first.
@@ -344,6 +411,7 @@ export function useMailComposer({
           ? { ...current, subject: rendered.subject, text: rendered.text, html }
           : current,
       );
+      if (keepSignature) selectSignature(signatures, signatureId);
     });
   };
   // An inline image's attachment goes with the message only while the body or the quote shows the image. One the body
@@ -431,7 +499,6 @@ export function useMailComposer({
   useEffect(() => {
     let active = true;
     const next = request.value;
-    const existingAttachments = request.attachments;
     const targetAccountId = request.accountId;
     const recovery = initialRecovery;
     void mail.listTemplates().then(
@@ -446,16 +513,25 @@ export function useMailComposer({
       (items) => {
         if (!active) return;
         setSignatures(items);
+        setSignaturesLoaded(true);
         const nextSignatureId = resolveSignatureSelection(
           recovery?.signatureId,
           items,
         );
         if (next.mode !== 'edit' && !next.text.trim() && !next.html.trim())
-          selectSignature(items, nextSignatureId);
-        else setSignatureId(nextSignatureId);
+          selectSignature(items, nextSignatureId, true);
+        else {
+          setSignatureId(nextSignatureId);
+          setInitialMessage((current) => ({
+            ...current,
+            signatureId: nextSignatureId,
+          }));
+        }
       },
       (cause: unknown) => {
-        if (active) requestError(cause);
+        if (!active) return;
+        setSignaturesLoaded(true);
+        requestError(cause);
       },
     );
     void mail.listIdentities(targetAccountId).then(
@@ -468,17 +544,11 @@ export function useMailComposer({
           next.fromAddress,
         );
         setLocalIdentityId(nextIdentityId);
-        if (!recovery) {
-          setLastSavedFingerprint(
-            composerFingerprint(
-              next,
-              nextIdentityId,
-              '',
-              [],
-              existingAttachments,
-            ),
-          );
-        }
+        // A composer opened by choosing its sender keeps that one.
+        setInitialMessage((current) => ({
+          ...current,
+          identityId: current.identityId || nextIdentityId,
+        }));
       },
       (cause: unknown) => {
         if (active) requestError(cause);
@@ -556,7 +626,8 @@ export function useMailComposer({
   const closeComposer = (sent = false): void => {
     if (!sent && (sending || uploading)) return;
     endingRef.current = true;
-    if (!sent) saveInBackground();
+    // An untouched message, a default signature included, leaves no draft behind.
+    if (!sent && composerHasUnsavedChanges) saveInBackground();
     if (sent) clearComposerRecovery(composerAccountId);
     composerSessionRef.current += 1;
     setComposer(undefined);
@@ -582,17 +653,12 @@ export function useMailComposer({
     const errors = Object.fromEntries(
       (['to', 'cc', 'bcc'] as const).map((field) => [
         field,
-        recipientError(field, mode === 'bulk'),
+        field === 'to' && parseAddressList(composer.to).length === 0
+          ? t('workspace.recipientRequired')
+          : recipientError(field, mode === 'bulk'),
       ]),
     );
-    setCheckedRecipients(
-      Object.fromEntries(
-        (['to', 'cc', 'bcc'] as const).map((field) => [
-          field,
-          { value: composer[field], message: errors[field] },
-        ]),
-      ),
-    );
+    reportRecipients(errors);
     const firstInvalid = (['to', 'cc', 'bcc'] as const).find(
       (field) => errors[field],
     );
@@ -833,7 +899,7 @@ export function useMailComposer({
                 ),
               ];
               if (targets.length) {
-                setCheckedRecipients((current) => ({
+                setReportedRecipients((current) => ({
                   ...current,
                   ...Object.fromEntries(
                     targets.map((target) => [
@@ -995,7 +1061,10 @@ export function useMailComposer({
   useEffect(() => {
     if (!composer || !composerAccountId || !currentComposerFingerprint) return;
     if (recoveryOffer) return;
-    if (!composerHasContent && !composer.draftMessageId) {
+    if (
+      !composer.draftMessageId &&
+      (!composerHasContent || !composerHasUnsavedChanges)
+    ) {
       clearComposerRecovery(composerAccountId);
       return;
     }
@@ -1016,6 +1085,7 @@ export function useMailComposer({
     composerAccountId,
     composer,
     composerHasContent,
+    composerHasUnsavedChanges,
     currentComposerFingerprint,
     draftSaveStatus,
     identityId,
@@ -1055,11 +1125,11 @@ export function useMailComposer({
           if (composerSessionRef.current !== session) return;
           // A send started meanwhile; should it fail, the composer stays open and shows this save as finished.
           if (endingRef.current) {
-            setLastSavedFingerprint(fingerprint);
+            setSavedFingerprint(fingerprint);
             setDraftSaveStatus('saved');
             return;
           }
-          setLastSavedFingerprint(fingerprint);
+          setSavedFingerprint(fingerprint);
           failedFingerprintRef.current = undefined;
           setComposer((current) =>
             current
@@ -1182,7 +1252,7 @@ export function useMailComposer({
 
     composerSessionRef.current += 1;
     draftMessageIdRef.current = recoveryOffer.composer.draftMessageId;
-    setLastSavedFingerprint(recoveryOffer.savedFingerprint);
+    setSavedFingerprint(recoveryOffer.savedFingerprint);
     setComposer(recoveryOffer.composer);
     draftKeyRef.current = recoveryOffer.draftKey ?? draftKeyRef.current;
     draftRevisionRef.current =
@@ -1200,7 +1270,6 @@ export function useMailComposer({
   };
   const discardRecovery = (): void => {
     clearComposerRecovery(composerAccountId);
-    setLastSavedFingerprint(currentComposerFingerprint);
     setRecoveryOffer(undefined);
   };
 
@@ -1226,6 +1295,7 @@ export function useMailComposer({
     scheduleEnabled,
     setScheduleEnabled,
     signatures,
+    signaturesLoaded,
     signatureId,
     selectSignature,
     applyTemplate,
@@ -1317,12 +1387,17 @@ export interface MailComposerController {
     signatures: readonly MailSignature[],
     signatureId: string,
   ) => void;
-  /** Replaces the subject and body with a rendered template. */
-  readonly applyTemplate: (rendered: {
-    readonly subject: string;
-    readonly text: string;
-    readonly html: string;
-  }) => void;
+  /** Whether the account's signatures have loaded, or failed to. */
+  readonly signaturesLoaded: boolean;
+  /** Replaces the subject and body with a rendered template; `keepSignature` puts the chosen signature back after it. */
+  readonly applyTemplate: (
+    rendered: {
+      readonly subject: string;
+      readonly text: string;
+      readonly html: string;
+    },
+    keepSignature?: boolean,
+  ) => void;
   readonly sending: boolean;
   readonly autoSaving: boolean;
   readonly draftSaveStatus: 'idle' | 'saving' | 'saved' | 'failed';

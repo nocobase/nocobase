@@ -1,5 +1,32 @@
 # @nocobase/agent-runner
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 4e47726: Share tool version checks and event preview limits across runner adapters.
+- Updated dependencies [2632174]
+- Updated dependencies [e0db229]
+- Updated dependencies [71dbb67]
+  - @nocobase/app-cli-client@3.0.0-beta.3
+
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 31e1633: Install a code host's official CLI (gh, glab, gt or gitee) into the runner's own directory the first time a run calls one the machine lacks, checked against its published SHA-256, without delaying runs that never call it. A failed installation fails only that call, with the reason and how to install it by hand. Add `nocobase-runner host-tools install <github|gitlab|gitea|gitee>`, show each CLI's state in `nocobase-runner status`, and report it in heartbeats as the optional `hostTools`.
+
+### Patch Changes
+
+- 89c33e2: Report retained directories on cancellation. JSON failures now preserve exit codes and use INVALID_RESPONSE for malformed replies. Dry runs return success-noop instead of success.
+- 4c6a7f7: Make locally installed Codex skills available in isolated runner sessions while preserving custom skills in existing sessions.
+- Updated dependencies [89c33e2]
+- Updated dependencies [2bab457]
+- Updated dependencies [31e1633]
+  - @nocobase/acp-bridge@3.0.0-beta.2
+  - @nocobase/app-cli-client@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Minor Changes

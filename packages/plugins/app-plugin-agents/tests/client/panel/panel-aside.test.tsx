@@ -4,7 +4,7 @@ import {
 } from '@nocobase/i18n/testing';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiClient } from '@nocobase/app-client';
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, PropsWithChildren, ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,12 +23,14 @@ vi.mock('@nocobase/app-client', async () => {
 });
 
 // Who is signed in; a test switches it.
-const session = { userId: 'alice' };
+const session = { userId: 'alice', isPending: false, signedIn: true };
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
   useAuthentication: () => ({
-    isPending: false,
-    session: { user: { id: session.userId } },
+    isPending: session.isPending,
+    session: session.signedIn ? { user: { id: session.userId } } : null,
   }),
+  useSessionIdentity: () =>
+    session.signedIn ? `${session.userId}:session` : null,
 }));
 
 // The panel's code arrives when a test says so.
@@ -62,6 +64,10 @@ const {
   useChatPanelPreload,
 } = await import('../../../client/shell/panel-preload.js');
 const { chatKeys } = await import('../../../client/chat/keys.js');
+const { UNSENT_MESSAGES_STORAGE_KEY, unsentMessages } =
+  await import('../../../client/chat/unsent-messages.js');
+
+const { default: agents } = await import('../../../client/plugin.js');
 
 const runtime = await createTestI18nRuntime({
   namespaces: { '@nocobase/app-plugin-agents': enUS },
@@ -355,5 +361,125 @@ describe('prefetching across a change of person', () => {
     ).toEqual(['bob-conversation']);
     session.userId = 'alice';
     agentsQueryClient().clear();
+  });
+});
+
+describe('messages kept as not sent', () => {
+  const Cleanup = agents({ panel: false }).reactProviders[0]!
+    .component as ComponentType<PropsWithChildren>;
+  const Layout = agentsLayoutExtension(
+    resolveAgentsOptions({ chatPath: '/chat', panel: false }),
+  ).provider as ComponentType<PropsWithChildren>;
+  const kept = (): number => unsentMessages('/', 'alice').read().length;
+  const keep = (): void =>
+    unsentMessages('/', 'alice').write([
+      {
+        clientId: 'kept-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        content: 'Hello',
+        context: undefined,
+        attachments: [],
+        conversationId: 'c',
+        editorKey: 'registry:panel:c:0',
+        create: {},
+        operation: 0,
+        status: 'notSubmitted',
+      },
+    ]);
+
+  /** The application's providers around its page; authorization's provider mounts them again for each session. */
+  function app(page: ReactElement): ReactElement {
+    return (
+      <TestI18nProvider runtime={runtime}>
+        <MemoryRouter>
+          <Cleanup key={session.signedIn ? session.userId : 'nobody'}>
+            {page}
+          </Cleanup>
+        </MemoryRouter>
+      </TestI18nProvider>
+    );
+  }
+  const layout = (): ReactElement => (
+    <Layout>
+      <p>{session.userId}</p>
+    </Layout>
+  );
+  const ownChat = (): ReactElement =>
+    session.signedIn ? (
+      <ChatProvider key={session.userId} memoryScope={session.userId}>
+        <p>{session.userId}</p>
+      </ChatProvider>
+    ) : (
+      <p>signed out</p>
+    );
+
+  afterEach(() => {
+    Object.assign(session, {
+      userId: 'alice',
+      isPending: false,
+      signedIn: true,
+    });
+  });
+
+  it.each([
+    ['the plugin’s layout', layout],
+    ['a ChatProvider the application mounts', ownChat],
+  ])('are forgotten on sign-out under %s', async (_name, page) => {
+    keep();
+    const view = render(app(page()));
+    await screen.findByText('alice');
+    expect(kept()).toBe(1);
+
+    session.signedIn = false;
+    view.rerender(app(page()));
+    expect(
+      window.sessionStorage.getItem(`${UNSENT_MESSAGES_STORAGE_KEY}:/`),
+    ).toBeNull();
+
+    // The same person signs in again.
+    session.signedIn = true;
+    view.rerender(app(page()));
+    await screen.findByText('alice');
+    expect(kept()).toBe(0);
+  });
+
+  it('stay while the person is signed in, and are never another person’s', async () => {
+    keep();
+    const view = render(app(layout()));
+    await screen.findByText('alice');
+    // The session is read again.
+    session.isPending = true;
+    view.rerender(app(layout()));
+    session.isPending = false;
+    view.rerender(app(layout()));
+    await screen.findByText('alice');
+    expect(kept()).toBe(1);
+
+    // A page outside the signed-in layout, and back.
+    view.rerender(app(<p>elsewhere</p>));
+    expect(kept()).toBe(1);
+    view.rerender(app(layout()));
+    await screen.findByText('alice');
+    expect(kept()).toBe(1);
+
+    session.userId = 'bob';
+    view.rerender(app(layout()));
+    await screen.findByText('bob');
+    expect(kept()).toBe(0);
+  });
+
+  it('stay when a reload cannot read the session at first', async () => {
+    // A reload loads the module again, so nobody has been seen signed in.
+    vi.resetModules();
+    const { UnsentMessagesCleanup } =
+      await import('../../../client/shell/unsent-cleanup.js');
+    keep();
+    session.signedIn = false;
+    render(
+      <MemoryRouter>
+        <UnsentMessagesCleanup />
+      </MemoryRouter>,
+    );
+    expect(kept()).toBe(1);
   });
 });

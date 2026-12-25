@@ -14,7 +14,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { cn } from 'cn';
-import { ChevronRight, Clock, ListFilter, Search } from 'lucide-react';
+import { ChevronRight, Clock, Filter, Search } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -28,7 +28,6 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApprovalMark } from '#components/approval-mark';
 import { People } from '#components/person-name';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -46,12 +45,11 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '#components/ui/sheet';
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from '#components/ui/drawer';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   Table,
@@ -70,6 +68,7 @@ import { useTaskCounts } from '#hooks/use-task-counts';
 import { errorMessage } from '#lib/errors';
 import { formatTime, formatWaited, olderThan } from '#lib/format';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
+import { documentStatusKey } from '../../../shared/document-status.js';
 import type {
   ApprovalDocumentSummary,
   ApprovalTaskListItem,
@@ -123,13 +122,10 @@ interface View {
 
 export function DocumentsTable({
   approvalKey: fixedKey,
-  defaultVersionNo,
   actions,
 }: {
   /** Set on an approval's documents tab: the approval filter is fixed and the version filter always shows. */
   approvalKey?: string;
-  /** The version filter until another is chosen, such as the version a page shows; "All" is then kept in the link. */
-  defaultVersionNo?: number;
   /** Ends the toolbar on a desktop, such as "open in documents management". */
   actions?: ReactNode;
 }): ReactElement {
@@ -149,10 +145,7 @@ export function DocumentsTable({
     sort:
       requestedSort && sorts.includes(requestedSort) ? requestedSort : sorts[0],
     approvalKey: fixedKey ?? search.get('approval') ?? '',
-    versionNo:
-      search.get('docVersion') === ALL
-        ? undefined
-        : Number(search.get('docVersion')) || defaultVersionNo,
+    versionNo: Number(search.get('docVersion')) || undefined,
     q: search.get('q') ?? '',
     page: mobile ? 1 : Math.max(1, Number(search.get('page')) || 1),
     fixed: fixedKey !== undefined,
@@ -165,9 +158,6 @@ export function DocumentsTable({
     for (const [name, value] of Object.entries(next))
       if (value) params.set(name, value);
       else params.delete(name);
-    // Without a version in the link the default one applies, so "All" has to be written down.
-    if ('docVersion' in next && !next.docVersion && defaultVersionNo)
-      params.set('docVersion', ALL);
     if (!('page' in next)) params.delete('page');
     setSearch(params, { replace: true });
   };
@@ -265,7 +255,7 @@ function subline(
       : null,
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(t('center.flow.separator'));
 }
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------
@@ -498,7 +488,7 @@ function Toolbar({
                 }
               >
                 <SelectTrigger
-                  className='w-40'
+                  className='w-fit min-w-40 max-w-full'
                   aria-label={t('center.filters.approval')}
                 >
                   <SelectValue />
@@ -558,7 +548,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-40'
+              className='w-fit min-w-40 max-w-full'
               aria-label={t('center.filters.approval')}
             >
               <SelectValue />
@@ -583,7 +573,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-32'
+              className='w-fit min-w-32 max-w-full'
               aria-label={t('admin.documents.version')}
             >
               <SelectValue />
@@ -607,7 +597,7 @@ function Toolbar({
           }
         >
           <SelectTrigger
-            className='w-36'
+            className='w-fit min-w-36 max-w-full'
             aria-label={t('admin.documents.sort.label')}
           >
             <SelectValue />
@@ -673,22 +663,35 @@ function FilterSheet({
         variant='outline'
         size='icon'
         className='relative shrink-0'
-        aria-label={t('admin.documents.filters')}
+        aria-label={
+          active > 0
+            ? `${t('admin.documents.filters')} (${active})`
+            : t('admin.documents.filters')
+        }
         onClick={() => setOpen(true)}
       >
-        <ListFilter aria-hidden />
+        <Filter aria-hidden='true' />
         {active ? (
-          <Badge className='absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 tabular-nums'>
+          <span
+            aria-hidden='true'
+            className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums'
+          >
             {active}
-          </Badge>
+          </span>
         ) : null}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side='bottom' className='max-h-[85dvh] overflow-y-auto'>
-          <SheetHeader>
-            <SheetTitle>{t('admin.documents.filters')}</SheetTitle>
-          </SheetHeader>
-          <div className='flex flex-col gap-4 px-4'>
+      <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
+        <DrawerContent
+          side='bottom'
+          showCloseButton={false}
+          className='max-h-[calc(100dvh-2rem)] gap-0 rounded-t-2xl'
+        >
+          <DrawerHeader className='items-center pt-3 pb-4 text-center'>
+            <DrawerTitle className='font-heading text-base font-semibold text-foreground'>
+              {t('admin.documents.filters')}
+            </DrawerTitle>
+          </DrawerHeader>
+          <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5'>
             {view.fixed || !options.filterable
               ? null
               : chips(
@@ -723,10 +726,12 @@ function FilterSheet({
                 onChange({ sort: value !== sorts[0] ? value : undefined }),
             )}
           </div>
-          <SheetFooter className='flex-row'>
+          <div className='grid shrink-0 grid-cols-2 gap-3 px-4 pt-2 pb-4'>
             <Button
+              type='button'
               variant='outline'
-              className='flex-1'
+              className='w-full'
+              disabled={active === 0}
               onClick={() =>
                 onChange({
                   ...(view.fixed ? {} : { approval: undefined }),
@@ -737,12 +742,16 @@ function FilterSheet({
             >
               {t('admin.documents.resetFilters')}
             </Button>
-            <Button className='flex-1' onClick={() => setOpen(false)}>
+            <Button
+              type='button'
+              className='w-full'
+              onClick={() => setOpen(false)}
+            >
               {t('admin.documents.done')}
             </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 }
@@ -941,13 +950,20 @@ function DocumentList({
                     <span className='min-w-0 truncate font-medium'>
                       {document.title}
                     </span>
-                    <StatusBadge status={document.status} />
+                    <StatusBadge status={documentStatusKey(document)} />
                   </span>
-                  <span className='truncate text-xs text-muted-foreground'>
-                    {subline(t, document, {
-                      approval: !view.fixed,
-                      applicant: true,
-                    })}
+                  <span className='flex items-center gap-2 text-xs text-muted-foreground'>
+                    <span className='min-w-0 flex-1 truncate'>
+                      {subline(t, document, {
+                        approval: !view.fixed,
+                        applicant: true,
+                      })}
+                    </span>
+                    {document.versionNo ? (
+                      <span className='shrink-0 tabular-nums'>
+                        V{document.versionNo}
+                      </span>
+                    ) : null}
                   </span>
                   <span className='flex items-center gap-2 text-xs'>
                     {live ? (
@@ -1092,7 +1108,7 @@ function DocumentList({
                   {document.versionNo ? `V${document.versionNo}` : '—'}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={document.status} />
+                  <StatusBadge status={documentStatusKey(document)} />
                 </TableCell>
                 <TableCell className='pr-3 text-muted-foreground'>
                   <ChevronRight

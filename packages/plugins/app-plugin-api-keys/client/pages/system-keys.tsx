@@ -1,10 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   ApiKeysSettingsFrame,
@@ -12,6 +17,7 @@ import {
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
+  RefreshButton,
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 
 import {
@@ -19,6 +25,10 @@ import {
   useSystemKeys,
 } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
 export type { SystemKeysOutletContext } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
+
+const PHONE_ICON =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 export default function SystemKeysPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
   const {
@@ -29,6 +39,7 @@ export default function SystemKeysPage(): ReactElement {
     page,
     setPage,
     error,
+    loading,
     reload,
     pages,
     shown,
@@ -37,28 +48,58 @@ export default function SystemKeysPage(): ReactElement {
     <ApiKeysSettingsFrame
       tab='system'
       actions={
-        mayManage ? (
-          <Button nativeButton={false} render={<Link to='create' />}>
-            <PlusIcon aria-hidden data-icon='inline-start' />
-            {t('system.newKey')}
-          </Button>
-        ) : null
+        <>
+          {mayManage ? (
+            <Button
+              className={PHONE_ICON}
+              nativeButton={false}
+              aria-label={t('system.newKey')}
+              render={<Link to='create' />}
+            >
+              <PlusIcon aria-hidden data-icon='inline-start' />
+              <span className='max-sm:sr-only'>{t('system.newKey')}</span>
+            </Button>
+          ) : null}
+          <RefreshButton
+            label={t('system.refresh')}
+            refreshing={loading}
+            onRefresh={reload}
+          />
+        </>
       }
       after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
     >
-      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
-        <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
-          <Input
+      <div className='flex flex-wrap items-center gap-2'>
+        <InputGroup className='w-full sm:w-72'>
+          <InputGroupAddon>
+            <SearchIcon aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             placeholder={t('system.search')}
             aria-label={t('system.search')}
-            className='max-w-60'
             onChange={(event) => {
               setSearch(event.target.value);
               setPage(1);
             }}
           />
-        </div>
+          {search ? (
+            <InputGroupAddon align='inline-end'>
+              <InputGroupButton
+                size='icon-xs'
+                aria-label={t('system.clearSearch')}
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+              >
+                <XIcon aria-hidden />
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+      </div>
+      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
         {error ? (
           <div className='p-4'>
             <ErrorAlert error={error} onRetry={reload} />

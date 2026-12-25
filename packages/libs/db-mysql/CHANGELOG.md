@@ -1,5 +1,27 @@
 # @nocobase/db-mysql
 
+## 3.0.0-beta.3
+
+### Patch Changes
+
+- 4f91786: Share driver option validation and connection object filtering across database dialects.
+- Updated dependencies [8964dc1]
+- Updated dependencies [4e47726]
+- Updated dependencies [4e47726]
+- Updated dependencies [4f91786]
+  - @nocobase/db@3.0.0-beta.4
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 2bab457: Update archive diagnostics for tar 8 and patch database, email, document extraction, WebSocket and web push dependencies.
+
+  MySQL 8 connections and backups using `caching_sha2_password` without TLS can fail on first login or after a server restart. Enable verified TLS before upgrading. Only on a trusted network, if TLS is unavailable, explicitly set `driverOptions.allowPublicKeyRetrieval: true` on the connection to allow retrieval of the server public key.
+
+- Updated dependencies [3900b4a]
+  - @nocobase/db@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

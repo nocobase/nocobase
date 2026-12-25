@@ -4,10 +4,11 @@ const pagesDeDE: MailPagesResource = {
   navigation: {
     mail: 'Postfächer',
     mailTeam: 'Team-Postfächer',
-    mailAccounts: 'Meine Postfächer',
+    mailAccounts: 'E-Mail-Einstellungen',
     mailAccountsDescription:
       'Verbinden Sie Ihre Postfächer und verwalten Sie Signaturen, Vorlagen und Etiketten.',
     mailSettings: 'Postfächer',
+    mailAdministration: 'E-Mail-Verwaltung',
     mailSettingsDescription:
       'E-Mail-Anbieter, der Status jedes Kontos sowie Synchronisierungs- und Sendeprotokolle.',
   },
@@ -20,15 +21,15 @@ const pagesDeDE: MailPagesResource = {
     section: 'Postfächer',
     team: {
       title: 'Team-Postfächer',
-      description: 'Synchronisierte E-Mails der Mitglieder, nur lesend.',
+      description:
+        'Synchronisierte E-Mails der Mitglieder, ohne nicht gesendete Entwürfe.',
       actions: {
         view: 'Anzeigen',
-        process: 'Bearbeiten (als gelesen markieren, markieren, archivieren)',
+        process:
+          'Bearbeiten (Lesestatus ändern, markieren, archivieren; über die API verschieben oder löschen)',
       },
     },
     settings: {
-      sessionRequired:
-        'Die Verwaltung von E-Mail-Aufträgen erfordert eine Anmeldung.',
       title: 'Postfächer',
       actions: {
         read: 'Anzeigen',
@@ -37,8 +38,6 @@ const pagesDeDE: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'Das Ändern der Postfach-Konfiguration erfordert eine Anmeldung.',
       title: 'Postfach-Konfiguration',
       actions: {
         manage: 'Provider und Laufzeiteinstellungen ändern',
@@ -53,13 +52,13 @@ const pagesDeDE: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
-      reauthorize: 'In „Meine Postfächer“ neu verbinden',
+      reauthorize: 'In „E-Mail-Einstellungen“ neu verbinden',
       needsReauthorization: 'Erneute Autorisierung erforderlich',
     },
     accounts: {
-      title: 'Meine Postfächer',
+      title: 'E-Mail-Einstellungen',
       description:
-        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
+        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Mitglieder, die Team-Postfächer anzeigen dürfen, können Ihre synchronisierten E-Mails lesen, nicht jedoch nicht gesendete Entwürfe. Mitglieder, die sie bearbeiten dürfen, können außerdem den Lesestatus und Markierungen ändern, E-Mails archivieren und sie über die API verschieben oder löschen.',
       reauthorizationNotice:
         'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
       reauthorize: 'Neu verbinden',
@@ -118,7 +117,7 @@ const pagesDeDE: MailPagesResource = {
       confirmArchive_one: '{{count}} Nachricht archivieren?',
       confirmArchive_other: '{{count}} Nachrichten archivieren?',
       confirmDescription:
-        'Dies ändert die Postfächer der Mitglieder und bei der nächsten Synchronisierung auch ihre E-Mail-Anbieter.',
+        'Dies ändert die Postfächer der Mitglieder. Die Änderungen werden sofort an ihre E-Mail-Anbieter gesendet.',
       confirmMarkRead_one: '{{count}} Nachricht als gelesen markieren?',
       confirmMarkRead_other: '{{count}} Nachrichten als gelesen markieren?',
       download: '{{name}} herunterladen',
@@ -196,6 +195,18 @@ const pagesDeDE: MailPagesResource = {
         gmail: 'Gmail',
         microsoft: 'Microsoft 365',
       },
+      providerPresets: {
+        'gmail-imap': 'Gmail (IMAP)',
+        'yahoo-mail': 'Yahoo Mail',
+        'icloud-mail': 'iCloud Mail',
+        'zoho-mail': 'Zoho Mail',
+        fastmail: 'Fastmail',
+        'tencent-exmail': 'Tencent Exmail',
+        'aliyun-qiye': 'Alibaba Mail',
+        'qq-mail': 'QQ Mail',
+      },
+      outlookNote:
+        'Outlook.com und Hotmail akzeptieren keine Passwörter mehr über IMAP/SMTP. Wählen Sie dafür stattdessen den Typ Microsoft 365 (OAuth).',
       alerts: {
         reauthorization_one:
           '{{count}} Konto muss neu autorisiert werden und synchronisiert oder sendet erst wieder, wenn sein Mitglied es neu verbindet',
@@ -317,7 +328,7 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Fügen Sie wie unten gezeigt eine Instanz unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
           step3:
-            'Mitglieder verbinden sich unter Persönliche Einstellungen › Meine Postfächer mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
+            'Mitglieder verbinden sich unter Postfächer › E-Mail-Einstellungen mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
           prompt:
             'Füge dieser NocoBase-3-Anwendung einen IMAP-/SMTP-E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: imap-smtp an\n- Trage host, port und secure für imap und smtp unseres Maildienstes ein und lass die Zertifikatsprüfung eingeschaltet\n- Wenn der SMTP-Server gesendete E-Mails nicht speichert, setze sentCopyMode: client und sentFolder\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
@@ -382,7 +393,7 @@ const pagesDeDE: MailPagesResource = {
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
         noMatches: 'Keine Konten entsprechen diesen Filtern.',
         empty: 'Noch hat kein Mitglied ein Konto verbunden.',
-        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › Meine Postfächer selbst neu.',
+        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Postfächer › E-Mail-Einstellungen selbst neu.',
       },
       logs: {
         accountFilter: 'Konto: {{address}}',
@@ -479,6 +490,28 @@ const pagesDeDE: MailPagesResource = {
         keepSecret: 'Unverändert',
         conflict:
           'Jemand anderes hat die Konfiguration zuerst geändert. Sie wurde neu geladen; speichern Sie erneut, um Ihre Änderungen zu übernehmen.',
+        preset: 'Vorlage',
+        presetCustom: 'Benutzerdefiniert',
+        presetHints: {
+          'gmail-imap':
+            'Mitglieder aktivieren die Bestätigung in zwei Schritten und verbinden sich mit einem App-Passwort. Für Teams oder Google Workspace empfiehlt sich der Typ Gmail (OAuth).',
+          'yahoo-mail':
+            'Mitglieder verbinden sich mit einem App-Passwort, das sie in den Sicherheitseinstellungen ihres Yahoo-Kontos erzeugen.',
+          'icloud-mail':
+            'SMTP funktioniert nur über Port 587 mit STARTTLS; das ist bereits eingetragen. Mitglieder verbinden sich mit einem anwendungsspezifischen Apple-Passwort.',
+          'zoho-mail':
+            'Eingetragen sind die Server für US-Konten (.com). Ändern Sie für Konten in der EU, Indien oder China die Endung des Hosts in .eu, .in oder .com.cn.',
+          fastmail:
+            'Mitglieder verbinden sich mit einem App-Passwort, das sie in den Fastmail-Einstellungen für Drittanbieter-Apps erstellen.',
+          'tencent-exmail':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          'aliyun-qiye':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          'qq-mail':
+            'Mitglieder aktivieren zuerst IMAP/SMTP in ihrem Webmail und verbinden sich dann mit einem Autorisierungscode oder einem Client-Passwort.',
+          custom:
+            'Geben Sie die Serveradressen, Ports und die Verschlüsselung Ihres E-Mail-Dienstes ein.',
+        },
         typeFixed:
           'Der Typ kann nach dem Hinzufügen nicht mehr geändert werden.',
         advanced: 'Erweitert',
@@ -500,7 +533,7 @@ const pagesDeDE: MailPagesResource = {
           https:
             'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
           returnPage:
-            'Geben Sie einen Pfad wie /main/me/mail oder eine vollständige Adresse ein.',
+            'Geben Sie einen Pfad wie /main/mailboxes/accounts oder eine vollständige Adresse ein.',
           tooLong: 'Geben Sie höchstens {{max}} Zeichen ein.',
           secretMissing:
             'Es ist kein Client-Secret gespeichert, daher können Mitglieder keine Verbindung herstellen. Geben Sie eines ein.',

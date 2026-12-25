@@ -23,6 +23,7 @@ import {
   useReadableRuleTabs,
   type RuleTab,
 } from './readable-rule-tabs.js';
+import { AuthorizationPageActionsContext } from './page-actions-context.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
 
 /**
@@ -45,6 +46,7 @@ export function AuthorizationPage({
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useLocalizedText();
   const settings = useAuthorizationSettings();
+  const [childActions, setChildActions] = useState<ReactNode>();
   const tabs = useSyncExternalStore(
     settings.pageTabs.subscribe,
     settings.pageTabs.list,
@@ -63,37 +65,50 @@ export function AuthorizationPage({
     if (leave) void navigate(leave, { replace: true });
   }, [leave, navigate]);
   const heading = t('settings.permissionManagement');
+  const headerActions =
+    actions || childActions ? (
+      <>
+        {actions}
+        {childActions}
+      </>
+    ) : undefined;
   return (
-    <PageContainer>
-      <PageHeader title={heading} description={description} actions={actions} />
-      <Tabs
-        className='gap-6'
-        value={tab}
-        onValueChange={(next) => {
-          const target = tabs.find((candidate) => candidate.key === next);
-          if (!target || target.key === tab) return;
-          // Data rules opens on the first kind of rule the person may read, at that kind's own address.
-          const rule = target.key === DATA_RULES_TAB ? rules?.[0] : undefined;
-          void navigate(rule ? ruleTabHref(rule.key) : pageTabHref(target));
-        }}
-      >
-        {open.length > 1 ? (
-          // Many tabs scroll sideways on a narrow screen instead of widening the page.
-          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
-            <TabsList variant='line' aria-label={heading}>
-              {open.map((item) => (
-                <TabsTrigger key={item.key} value={item.key}>
-                  {text(item.title)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        ) : null}
-        <TabsContent value={tab} className='space-y-6'>
-          {typeof children === 'function' ? children(rules) : children}
-        </TabsContent>
-      </Tabs>
-    </PageContainer>
+    <AuthorizationPageActionsContext.Provider value={setChildActions}>
+      <PageContainer>
+        <PageHeader
+          title={heading}
+          description={description}
+          actions={headerActions}
+        />
+        <Tabs
+          className='gap-6'
+          value={tab}
+          onValueChange={(next) => {
+            const target = tabs.find((candidate) => candidate.key === next);
+            if (!target || target.key === tab) return;
+            // Data rules opens on the first kind of rule the person may read, at that kind's own address.
+            const rule = target.key === DATA_RULES_TAB ? rules?.[0] : undefined;
+            void navigate(rule ? ruleTabHref(rule.key) : pageTabHref(target));
+          }}
+        >
+          {open.length > 1 ? (
+            // Many tabs scroll sideways on a narrow screen instead of widening the page.
+            <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+              <TabsList variant='line' aria-label={heading}>
+                {open.map((item) => (
+                  <TabsTrigger key={item.key} value={item.key}>
+                    {text(item.title)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          ) : null}
+          <TabsContent value={tab} className='space-y-6'>
+            {typeof children === 'function' ? children(rules) : children}
+          </TabsContent>
+        </Tabs>
+      </PageContainer>
+    </AuthorizationPageActionsContext.Provider>
   );
 }
 

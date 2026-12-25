@@ -1,5 +1,37 @@
 # @nocobase/app-cli-distribution
 
+## 3.0.0-beta.3
+
+### Minor Changes
+
+- 2632174: Add runtime external CLI access configuration under **System settings › AI › CLI** (`/settings/cli`), allowing administrators to enable or disable external CLI access (off by default), enforce read-only mode, customize the active CLI command name and display name without rebuilding the tarball, and control open modules while keeping hosted runtimes, online agents, and MCP unaffected. Running `<command> update` follows a renamed command even at the same version and keeps people signed in.
+
+### Patch Changes
+
+- Updated dependencies [2632174]
+- Updated dependencies [e0db229]
+- Updated dependencies [71dbb67]
+- Updated dependencies [4e47726]
+  - @nocobase/app-cli-client@3.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.28
+
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- eac8722: Validate installer arguments and paths, clean up completed remote runs, and honor JSON help and workspace build settings.
+- Updated dependencies [9e91683]
+- Updated dependencies [ae95a11]
+- Updated dependencies [e15894b]
+- Updated dependencies [4ba202d]
+- Updated dependencies [2bab457]
+- Updated dependencies [ca3156c]
+- Updated dependencies [23d57bf]
+- Updated dependencies [31e1633]
+  - @nocobase/app-server@5.0.0-beta.26
+  - @nocobase/app-cli-client@3.0.0-beta.2
+  - @nocobase/agent-protocol@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

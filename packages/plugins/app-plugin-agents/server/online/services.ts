@@ -46,6 +46,7 @@ import {
   checkModel,
   checkRerank,
   CHECK_TIMEOUT_MS,
+  failedConnection,
   type CheckResult,
   type ModelErrorCode,
   ModelError,
@@ -182,58 +183,40 @@ export const ModelRefSchema: z.ZodType<ModelRef> = z.strictObject({
     .describe('The provider’s model identifier.'),
 });
 
+const connectionFields = {
+  service: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe('The configured model service name.'),
+  provider: ProviderSchema.optional().describe(
+    'The provider implementation to use.',
+  ),
+  baseUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .describe('The provider’s API base URL.'),
+  apiKey: z
+    .string()
+    .max(4000)
+    .nullable()
+    .optional()
+    .describe('The provider API key.'),
+};
+
 export const ConnectionSchema: z.ZodType<ModelConnectionRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
   });
 
 export const ConnectionCheckSchema: z.ZodType<ModelConnectionCheckRequest> =
   z.strictObject({
-    service: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe('The configured model service name.'),
-    provider: ProviderSchema.optional().describe(
-      'The provider implementation to use.',
-    ),
-    baseUrl: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional()
-      .describe('The provider’s API base URL.'),
-    apiKey: z
-      .string()
-      .max(4000)
-      .nullable()
-      .optional()
-      .describe('The provider API key.'),
+    ...connectionFields,
     model: z
       .string()
       .trim()
@@ -711,22 +694,24 @@ export function createModelServices(deps: {
 
     async models(request) {
       const connection = await tried(request);
+      const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
       try {
         const kinds = modelProviderOf(connection.provider)?.kinds ?? ['chat'];
         return {
           ok: true,
-          items: (
-            await listModels(connection, AbortSignal.timeout(CHECK_TIMEOUT_MS))
-          ).map((id) => ({ id, kind: guessModelKind(id, kinds) })),
+          items: (await listModels(connection, signal)).map((id) => ({
+            id,
+            kind: guessModelKind(id, kinds),
+          })),
         };
       } catch (error) {
-        return {
-          ok: false,
-          message: (error instanceof Error
-            ? error.message
-            : String(error)
-          ).slice(0, 500),
-        };
+        // Its code is for the server alone.
+        const { code: _code, ...answer } = failedConnection(
+          error,
+          signal,
+          connection.provider,
+        );
+        return answer;
       }
     },
 
@@ -737,12 +722,20 @@ export function createModelServices(deps: {
         return {
           ok: false,
           message: `The model provider "${connection.provider}" is not available: the plugin that provided it is not registered.`,
+          failure: {
+            reason: 'providerUnavailable',
+            provider: connection.provider,
+          },
         };
-      if (!(modelProviderOf(connection.provider)?.kinds ?? []).includes(kind))
+      if (!(modelProviderOf(connection.provider)?.kinds ?? []).includes(kind)) {
+        const provider =
+          modelProviderOf(connection.provider)?.title ?? connection.provider;
         return {
           ok: false,
-          message: `${modelProviderOf(connection.provider)?.title ?? connection.provider} serves no ${kind} models.`,
+          message: `${provider} serves no ${kind} models.`,
+          failure: { reason: 'kindUnsupported', provider },
         };
+      }
       const model = request.model.trim();
       const as = (other: ModelKind): Promise<CheckResult> => {
         switch (other) {

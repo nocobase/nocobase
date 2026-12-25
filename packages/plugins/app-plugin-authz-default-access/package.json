@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authz-default-access",
   "displayName": "Authz Default Access App Plugin",
   "description": "Default Access authorization rules and administration UI.",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.3",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -12,11 +12,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Default access",
-      "zh-CN": "默认访问规则"
+      "zh-CN": "默认访问规则",
+      "zh-TW": "預設存取範圍",
+      "ja-JP": "既定のアクセス範囲",
+      "ko-KR": "기본 접근 범위",
+      "ru-RU": "Доступ по умолчанию",
+      "de-DE": "Standardzugriff",
+      "es-ES": "Acceso predeterminado",
+      "fr-FR": "Accès par défaut",
+      "pt-BR": "Acesso padrão",
+      "id-ID": "Akses bawaan",
+      "vi-VN": "Phạm vi truy cập mặc định"
     },
     "description": {
       "en-US": "What new roles can see by default",
-      "zh-CN": "新角色默认能看什么"
+      "zh-CN": "新角色默认能看什么",
+      "zh-TW": "新角色預設能看到什麼",
+      "ja-JP": "新しいロールが既定で閲覧できる範囲",
+      "ko-KR": "새 역할이 기본적으로 볼 수 있는 범위",
+      "ru-RU": "Что по умолчанию видно новым ролям",
+      "de-DE": "Was neue Rollen standardmäßig sehen",
+      "es-ES": "Qué ven los roles nuevos de forma predeterminada",
+      "fr-FR": "Ce que les nouveaux rôles voient par défaut",
+      "pt-BR": "O que os novos papéis veem por padrão",
+      "id-ID": "Yang dapat dilihat peran baru secara bawaan",
+      "vi-VN": "Những gì vai trò mới xem được theo mặc định"
     },
     "ejectable": {
       "client": {
@@ -107,7 +127,8 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
-    "lucide-react": "catalog:"
+    "lucide-react": "catalog:",
+    "@nocobase/authorization": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -125,7 +146,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@nocobase/authorization": "workspace:^",
     "zod": "catalog:",
     "hono": "catalog:"
   }

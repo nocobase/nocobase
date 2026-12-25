@@ -616,11 +616,8 @@ export function NewDocDialog({
           )}
           {propose ? (
             <Field>
-              <FieldLabel htmlFor='knowledge-new-reason'>
+              <FieldLabel htmlFor='knowledge-new-reason' required>
                 {t('knowledge.proposals.reason')}
-                <span aria-hidden='true' className='text-destructive'>
-                  *
-                </span>
               </FieldLabel>
               <Input
                 id='knowledge-new-reason'

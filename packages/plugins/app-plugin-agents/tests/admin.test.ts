@@ -981,6 +981,29 @@ describe('admin API', () => {
       ).status,
     ).toBe(404);
 
+    const reader = { user: 'bob', can: ['agents.agents/read'] };
+    const personal = await h.request(
+      'GET',
+      '/me/agents/runs?subjectKind=sample',
+      reader,
+    );
+    expect(personal.body.data.map((run: { id: string }) => run.id)).toEqual([
+      mine,
+    ]);
+    expect(
+      (await h.request('GET', '/settings/agents/runs', { user: 'bob' })).status,
+    ).toBe(403);
+    expect(
+      (await h.request('POST', `/settings/agents/runs/${theirs}/retry`, reader))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await h.request('POST', `/me/agents/runs/${theirs}/retry`, {
+          user: 'bob',
+        })
+      ).status,
+    ).toBe(404);
     const all = await h.request(
       'GET',
       '/settings/agents/runs?subjectKind=sample',
@@ -1196,6 +1219,9 @@ describe('admin API', () => {
       user: 'bob',
     });
     expect(empty.body).toEqual({ data: [], meta: { lastSeq: 6 } });
+    await expect(h.services.runs.events('missing', 0, 1)).rejects.toMatchObject(
+      { code: 'RUN_NOT_FOUND' },
+    );
     const single = await h.request('GET', `${base}?type=permission`, {
       user: 'bob',
     });
@@ -1598,6 +1624,8 @@ describe('admin API', () => {
     expect(
       versions.body.data.map((version: { version: number }) => version.version),
     ).toEqual([2, 1]);
+    expect(versions.body.meta).toEqual({ total: 2 });
+    expect(versions.body.data[0]).not.toHaveProperty('content');
     const restored = await h.request(
       'POST',
       `/agents/skills/${id}/versions/1/restore`,
