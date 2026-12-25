@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Phạm vi truy cập mặc định do quy tắc này cung cấp sẽ bị gỡ bỏ. Các quyền do vai trò cấp và quy tắc khác vẫn giữ nguyên. Không thể hoàn tác thao tác này.',
     back: 'Quay lại danh sách phạm vi mặc định',
     open: 'Xem / chỉnh sửa',
+    emptyTitle: 'Chưa có phạm vi truy cập mặc định',
+    emptyHint:
+      'Thêm một mục để mọi người có quyền thao tác truy cập được các bản ghi bạn chọn.',
   },
   sharingRules: {
     title: 'Quy tắc chia sẻ',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Quy tắc này đã thay đổi hoặc bị xóa trong khi bạn chỉnh sửa. Hãy tải lại trước khi lưu. Bản nháp của bạn chưa được lưu.',
     duplicate: 'Mã này đã được sử dụng. Hãy dùng mã khác.',
+    emptyTitle: 'Chưa có quy tắc chia sẻ',
+    emptyHint:
+      'Thêm một quy tắc để chia sẻ cho những người cụ thể các bản ghi ngoài phạm vi vai trò của họ.',
   },
   restrictionRules: {
     title: 'Quy tắc hạn chế',
@@ -150,6 +156,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Quy tắc này đã thay đổi hoặc bị xóa trong khi bạn chỉnh sửa. Hãy tải lại trước khi lưu. Bản nháp của bạn chưa được lưu.',
     duplicate: 'Mã này đã được sử dụng. Hãy dùng mã khác.',
+    emptyTitle: 'Chưa có quy tắc hạn chế',
+    emptyHint:
+      'Thêm một quy tắc để giới hạn các bản ghi mà những người cụ thể có thể truy cập.',
   },
   permissionCheck: {
     key: {

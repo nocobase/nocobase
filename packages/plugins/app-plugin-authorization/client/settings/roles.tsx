@@ -53,6 +53,12 @@ export default function RolesPage(): ReactElement {
     text,
     navigate,
   } = useRoles(t, i18n.language);
+  // Until the roles are read, and after that read failed, nobody knows what there is to add to.
+  const listKnown =
+    listState === 'ready' ||
+    listState === 'empty' ||
+    listState === 'no-results' ||
+    listState === 'refresh-failed';
   function rowActions(role: PermissionSet) {
     const locked = role.key === selected && editorLocked;
     return (
@@ -131,18 +137,20 @@ export default function RolesPage(): ReactElement {
                 </SelectContent>
               </Select>
             </div>
-            <InputGroup className='order-last w-full min-w-0 basis-full lg:order-none lg:w-auto lg:flex-1 lg:basis-0'>
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={search}
-                placeholder={t('settings.roleSearch')}
-                aria-label={t('settings.roleSearch')}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </InputGroup>
-            {canCreate && (
+            {listState === 'empty' ? null : (
+              <InputGroup className='order-last w-full min-w-0 basis-full lg:order-none lg:w-auto lg:flex-1 lg:basis-0'>
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={search}
+                  placeholder={t('settings.roleSearch')}
+                  aria-label={t('settings.roleSearch')}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </InputGroup>
+            )}
+            {canCreate && listKnown && (
               <Button
                 variant='outline'
                 size='icon-sm'
@@ -159,11 +167,18 @@ export default function RolesPage(): ReactElement {
           <div>
             <ListFeedbackActions
               state={listState}
+              onRetry={
+                listState === 'refresh-failed' ? request.reload : undefined
+              }
+              busy={request.loading}
+            />
+            <ListFeedback
+              state={listState}
+              placeholder={{ density: 'inline' }}
               onClear={() => setSearch('')}
               onRetry={request.reload}
               busy={request.loading}
-            />
-            <ListFeedback state={listState}>
+            >
               <nav className='hidden max-h-[60svh] flex-col gap-0.5 overflow-y-auto lg:flex lg:max-h-[calc(100svh-14rem)]'>
                 {rows.map((role) => (
                   <div

@@ -362,7 +362,10 @@ it('keeps failed deletion in its confirmation and deletes only after explicit co
   expect(screen.getByRole('alertdialog')).toBeVisible();
   expect(screen.queryByText('Private server detail')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Delete', exact: true }));
-  await screen.findByText(enUS.listFeedback.empty);
+  // The search box left with the last rule, so the list takes the focus instead of the page.
+  const empty = await screen.findByText(enUS.settings.defaultAccess.emptyTitle);
+  await waitFor(() => expect(document.activeElement).toContainElement(empty));
+  expect(document.body).not.toHaveFocus();
   expect(deletes).toBe(2);
 });
 it('retains the create draft when the server rejects a duplicate and shows a contextual error', async () => {
@@ -507,6 +510,58 @@ it('keeps one authorized create entry in the header for an empty list', async ()
   const create = await screen.findByRole('button', { name: label });
   expect(create).toHaveAttribute('href', '/default-access?create=1');
   expect(screen.getAllByRole('button', { name: label })).toHaveLength(1);
+  expect(screen.getByText(enUS.settings.defaultAccess.emptyHint)).toBeVisible();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('keeps the search box when nothing matches and lists the rules again once cleared', async () => {
+  await renderWithApp(tree(), {
+    route: '/default-access?q=nothing-like-this',
+    fetch: answerApi(({ path }) =>
+      path === 'authorization/permissions'
+        ? { data: { unrestricted: true, permissions: [] } }
+        : path.endsWith('/options')
+          ? { data: catalog }
+          : { data: [existing] },
+    ),
+  });
+  await screen.findByText('No matching results');
+  const clear = screen.getByRole('button', { name: 'Clear filters' });
+  expect(screen.getByRole('searchbox')).toHaveValue('nothing-like-this');
+  expect(
+    screen.queryByText(enUS.settings.defaultAccess.emptyTitle),
+  ).not.toBeInTheDocument();
+  await userEvent.click(clear);
+  expect(await screen.findByRole('link', { name: 'Projects' })).toBeVisible();
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+});
+
+it('says why a first load failed, offers no create entry, and recovers on Retry', async () => {
+  let failing = true;
+  await renderWithApp(tree(), {
+    route: '/default-access',
+    fetch: answerApi(({ path }) =>
+      path === 'authorization/permissions'
+        ? { data: { unrestricted: true, permissions: [] } }
+        : path.endsWith('/options')
+          ? { data: catalog }
+          : failing
+            ? Response.json({ error: { message: 'Down' } }, { status: 503 })
+            : { data: [existing] },
+    ),
+  });
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.getByRole('alert')).toHaveTextContent(enUS.settings.failed);
+  expect(
+    screen.queryByRole('button', { name: enUS.settings.defaultAccess.new }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(enUS.settings.defaultAccess.emptyTitle),
+  ).not.toBeInTheDocument();
+  failing = false;
+  await userEvent.click(retry);
+  expect(await screen.findByRole('link', { name: 'Projects' })).toBeVisible();
 });
 
 it('hides the create entry for a read-only empty list', async () => {
@@ -521,7 +576,9 @@ it('hides the create entry for a read-only empty list', async () => {
     ),
   });
   const label = enUS.settings.defaultAccess.new;
-  expect(await screen.findByText(enUS.listFeedback.empty)).toBeVisible();
+  expect(
+    await screen.findByText(enUS.settings.defaultAccess.emptyTitle),
+  ).toBeVisible();
   expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
 });
@@ -810,14 +867,18 @@ it.each(['transport', 'server'])(
     await userEvent.click(
       screen.getByRole('button', { name: 'Delete', exact: true }),
     );
-    expect(await screen.findByText(enUS.listFeedback.empty)).toBeVisible();
+    expect(
+      await screen.findByText(enUS.settings.defaultAccess.emptyTitle),
+    ).toBeVisible();
     expect(screen.getByRole('alertdialog')).toBeVisible();
     expect(screen.getByText(enUS.settings.failed)).toBeVisible();
     await userEvent.click(
       screen.getByRole('button', { name: 'Cancel', exact: true }),
     );
     await waitFor(() =>
-      expect(screen.getByText(enUS.listFeedback.empty)).toBeVisible(),
+      expect(
+        screen.getByText(enUS.settings.defaultAccess.emptyTitle),
+      ).toBeVisible(),
     );
     expect(writes).toBe(1);
   },

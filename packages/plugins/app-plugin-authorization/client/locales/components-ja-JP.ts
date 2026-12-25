@@ -41,11 +41,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: '読み込み中',
-    empty: 'データはまだありません',
-    noResults: '該当するデータがありません',
     forbidden: 'アクセス権限がありません',
     unauthenticated: 'セッションの有効期限が切れました',
-    failed: '一覧を読み込めませんでした',
     refreshFailed: '再読み込みできなかったため、前回のデータを表示しています',
     retry: '再試行',
     retrying: '再試行中…',

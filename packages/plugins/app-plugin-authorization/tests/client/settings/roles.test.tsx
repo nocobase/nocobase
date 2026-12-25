@@ -387,16 +387,14 @@ it('announces a slow retry after the role list fails to load, from the retry but
       }),
     },
   );
-  await screen.findByText(enUS.listFeedback.failed);
+  await screen.findByText('Unable to load data');
   vi.useFakeTimers();
   try {
     await act(async () => {
-      screen.getByRole('button', { name: enUS.listFeedback.retry }).click();
+      screen.getByRole('button', { name: 'Retry' }).click();
     });
     await act(() => vi.advanceTimersByTimeAsync(300));
-    expect(
-      screen.getByRole('button', { name: enUS.listFeedback.retrying }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled();
     await act(async () => {
       finish();
       await vi.advanceTimersByTimeAsync(0);
@@ -405,7 +403,7 @@ it('announces a slow retry after the role list fails to load, from the retry but
     vi.useRealTimers();
   }
   expect(await screen.findByTitle('NocoBase team')).toBeVisible();
-  expect(screen.queryByText(enUS.listFeedback.failed)).not.toBeInTheDocument();
+  expect(screen.queryByText('Unable to load data')).not.toBeInTheDocument();
 });
 
 // An application that ejected the role form before the dialog returned routes the New role address to its copy.

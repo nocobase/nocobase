@@ -88,6 +88,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'L’accès de base fourni par cette règle est supprimé. Les autorisations des rôles et les autres règles sont conservées. Cette action est irréversible.',
     back: 'Retour aux périmètres par défaut',
     open: 'Voir / modifier',
+    emptyTitle: 'Aucun accès par défaut pour le moment',
+    emptyHint:
+      'Ajoutez-en un pour que toute personne autorisée à une opération accède aux enregistrements choisis.',
   },
   sharingRules: {
     title: 'Règles de partage',
@@ -121,6 +124,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
+    emptyTitle: 'Aucune règle de partage pour le moment',
+    emptyHint:
+      'Ajoutez-en une pour donner à certaines personnes des enregistrements que leurs rôles ne couvrent pas.',
   },
   restrictionRules: {
     title: 'Règles de restriction',
@@ -153,6 +159,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
+    emptyTitle: 'Aucune règle de restriction pour le moment',
+    emptyHint:
+      'Ajoutez-en une pour limiter les enregistrements accessibles à certaines personnes.',
   },
   permissionCheck: {
     key: {

@@ -41,11 +41,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: 'Загрузка',
-    empty: 'Данных пока нет',
-    noResults: 'Ничего не найдено',
     forbidden: 'Нет доступа',
     unauthenticated: 'Сеанс истёк',
-    failed: 'Не удалось загрузить список',
     refreshFailed: 'Не удалось обновить, показаны прежние данные',
     retry: 'Повторить',
     retrying: 'Повторная попытка…',

@@ -366,5 +366,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
     ]),
   );
   await waitFor(() => expect(sheet).not.toBeInTheDocument());
-  expect(await screen.findByText(enUS.listFeedback.empty)).toBeVisible();
+  expect(
+    await screen.findByText(words.restrictionRules.emptyTitle),
+  ).toBeVisible();
 });

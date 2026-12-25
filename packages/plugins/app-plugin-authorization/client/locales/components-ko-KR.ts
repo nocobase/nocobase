@@ -41,11 +41,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: '불러오는 중',
-    empty: '데이터가 없습니다',
-    noResults: '결과 없음',
     forbidden: '접근 권한이 없습니다',
     unauthenticated: '세션이 만료되었습니다',
-    failed: '목록을 불러오지 못했습니다',
     refreshFailed: '새로 고치지 못해 이전 데이터를 표시합니다',
     retry: '다시 시도',
     retrying: '다시 시도하는 중…',

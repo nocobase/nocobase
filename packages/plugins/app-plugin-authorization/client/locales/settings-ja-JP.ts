@@ -87,6 +87,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'このルールによる基本のアクセス範囲がなくなります。ロールで付与した権限とほかのルールは残ります。この操作は元に戻せません。',
     back: '既定の範囲の一覧に戻る',
     open: '表示・編集',
+    emptyTitle: '既定のアクセス範囲はまだありません',
+    emptyHint:
+      '追加すると、操作を許可されたすべてのユーザーが選択したレコードにアクセスできます。',
   },
   sharingRules: {
     title: '共有ルール',
@@ -120,6 +123,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。編集内容は保存されていません。',
     duplicate:
       'この識別子はすでに使用されています。別の識別子を入力してください。',
+    emptyTitle: '共有ルールはまだありません',
+    emptyHint:
+      '追加すると、ロールの範囲外のレコードを特定のユーザーに共有できます。',
   },
   restrictionRules: {
     title: '制限ルール',
@@ -153,6 +159,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。編集内容は保存されていません。',
     duplicate:
       'この識別子はすでに使用されています。別の識別子を入力してください。',
+    emptyTitle: '制限ルールはまだありません',
+    emptyHint:
+      '追加すると、特定のユーザーがアクセスできるレコードを制限できます。',
   },
   permissionCheck: {
     key: {
