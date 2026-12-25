@@ -14,7 +14,10 @@ import enUS from '../../locales/en-US.js';
 import zhCN from '../../locales/zh-CN.js';
 import { authenticationPermissionCheckToken } from '../../tokens.js';
 import type { AuthenticationSettings } from '../../settings/data.js';
-import type { PasswordSection } from '../../pages/settings-form.js';
+import {
+  PASSWORD_SECTIONS,
+  type PasswordSection,
+} from '../../pages/settings-form.js';
 import { editable, fromFile, settings } from '../settings-fixture.js';
 
 const i18n = vi.hoisted(() => ({ resource: {} as unknown }));
@@ -290,12 +293,26 @@ describe('the registration section', () => {
     expect(
       screen.getByText(/that needs the Configure permission/u),
     ).toBeInTheDocument();
-    // The reason is told once at the top; the rows neither repeat it nor name where a value comes from.
+    // The reason is told once at the top; the rows do not repeat it.
     expect(screen.queryByText(/Can’t be changed here/u)).toBeNull();
-    const row = screen.getByText('Allowed').closest('[data-setting]');
-    expect(row).not.toHaveTextContent('Source');
-    expect(row).not.toHaveTextContent('config.yml');
   });
+
+  it.each(PASSWORD_SECTIONS)(
+    'does not name where the values of %s come from to those who may not change them',
+    (section) => {
+      i18n.resource = enUS;
+      const { container } = render(
+        <MemoryRouter>
+          <Password
+            section={section}
+            settings={editable([], { canConfigure: false })}
+          />
+        </MemoryRouter>,
+      );
+      expect(container.querySelector('[data-setting]')).not.toBeNull();
+      expect(container).not.toHaveTextContent(/Source|set by/u);
+    },
+  );
 
   it('saves only the changed setting with the revision it was read at', async () => {
     i18n.resource = enUS;

@@ -14,6 +14,9 @@ import { SettingsPageEditableContext } from './settings-page-editable.js';
 import { SourceBadge, StatusBadge } from './shared.js';
 import type { CompanionSwitch } from './use-companion-switch.js';
 
+/** Whether a row stands in a card of Sessions & security; an authenticator's settings do not name their source. */
+const InCardContext = createContext(false);
+
 /** One group of settings under its name, as a card: the same layout as Mail's runtime settings. */
 export function SettingsCard({
   title,
@@ -33,13 +36,12 @@ export function SettingsCard({
         <h2 className='text-sm font-semibold'>{title}</h2>
         {action}
       </header>
-      <dl className='divide-y'>{children}</dl>
+      <InCardContext value={true}>
+        <dl className='divide-y'>{children}</dl>
+      </InCardContext>
     </section>
   );
 }
-
-/** Whether a row stands among an authenticator's settings, which do not say where a value comes from. */
-const InGroupContext = createContext(false);
 
 /** Settings inside a card of their own, such as beside the list of authenticators: rows without another border. */
 export function SettingsGroup({
@@ -52,9 +54,7 @@ export function SettingsGroup({
   return (
     <section data-slot='authentication-settings-group'>
       {title ? <h3 className='pb-1 text-sm font-semibold'>{title}</h3> : null}
-      <InGroupContext value={true}>
-        <dl className='divide-y *:px-0'>{children}</dl>
-      </InGroupContext>
+      <dl className='divide-y *:px-0'>{children}</dl>
     </section>
   );
 }
@@ -97,7 +97,7 @@ export function SettingsRow({
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   const pageEditable = use(SettingsPageEditableContext);
-  const inGroup = use(InGroupContext);
+  const inCard = use(InCardContext);
   return (
     <div
       className={cn(
@@ -126,7 +126,7 @@ export function SettingsRow({
       </dt>
       <dd className='grid min-w-0 content-start justify-items-start gap-1.5 break-words'>
         {children}
-        {origin && (pageEditable || !inGroup) ? (
+        {origin && (pageEditable || inCard) ? (
           <span className='inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
             {pageEditable
               ? t('settings.form.readOnlyFrom')
