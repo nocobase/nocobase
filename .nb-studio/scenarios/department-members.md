@@ -7,7 +7,7 @@ function: Departments and members
   {
     "key": "department-members.browse",
     "title": "A department manager browses the members of a department",
-    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line with its Head or Disabled badge."
+    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line; its Head or Disabled badge is beside it, or below it where the two do not fit."
   },
   {
     "key": "department-members.sort",
@@ -17,7 +17,7 @@ function: Departments and members
   {
     "key": "department-members.several-departments",
     "title": "A department manager reads the row of a member with several departments",
-    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. A member without a department reads No department with a dash as the job title."
+    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. The row menu is in sight at that width without scrolling the table sideways, in the Compact and the Spacious theme. A member without a department reads No department with a dash as the job title."
   },
   {
     "key": "department-members.assignment-filter",

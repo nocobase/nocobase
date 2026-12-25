@@ -68,9 +68,12 @@ function breakable(path: string): ReactElement[] {
   ));
 }
 
-/** Department and job title share one column, so its header and every line of its cells lay both out on this grid. */
+/**
+ * Department and job title share one column, so its header and every line of its cells lay both out on this grid. Its
+ * least width leaves the row's menu in sight beside the department tree in a 1280px window, whatever badges a name has.
+ */
 const ASSIGNMENT_GRID =
-  'grid min-w-80 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-4';
+  'grid min-w-40 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-3';
 
 /**
  * A person's assignments, one line each with its department and its job title, so the two stay side by side however far
@@ -84,7 +87,12 @@ export function AssignmentLines({
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   if (assignments.length === 0)
     return (
-      <div className={cn(ASSIGNMENT_GRID, 'text-muted-foreground')}>
+      <div
+        className={cn(
+          ASSIGNMENT_GRID,
+          'whitespace-normal text-muted-foreground',
+        )}
+      >
         <span>{t('people.noDepartment')}</span>
         <span>—</span>
       </div>

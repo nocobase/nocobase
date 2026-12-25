@@ -427,11 +427,12 @@ export async function jobTitles(
       'desc'?,
     ];
     const { compare } = new Intl.Collator(locale);
-    // Equal counts keep the order by name.
-    rows.sort(
-      (a, b) =>
-        (descending ? -1 : 1) *
-        (field === 'name' ? compare(a.name, b.name) : a[field] - b[field]),
+    const direction = descending ? -1 : 1;
+    // Equal counts are by name, ascending in both directions.
+    rows.sort((a, b) =>
+      field === 'name'
+        ? direction * compare(a.name, b.name)
+        : direction * (a[field] - b[field]) || compare(a.name, b.name),
     );
   }
   const { page, pageSize } = q;

@@ -470,8 +470,9 @@ test('sorts every member and job title before paging, and keeps the default orde
   };
   const one = await create('Sorted', null);
   const two = await create('Sorted below', one);
-  // Twelve people and twelve job titles, so ten rows a page leaves two for the second. Ten of the titles nobody holds.
+  // Twelve people and twelve job titles, so ten rows a page leaves two for the second. Ten of the titles nobody holds, two of them named in Chinese.
   const people = ['张三', '陈一', ...letters];
+  const unheld = ['张师傅', '陈师傅', ...letters.slice(0, 8)];
   await db.query
     .insertInto('user')
     .values(
@@ -490,7 +491,7 @@ test('sorts every member and job title before paging, and keeps the default orde
   await db.query
     .insertInto('departmentJobTitles')
     .values(
-      ['Y three holders', 'X two departments', ...letters].map(
+      ['Y three holders', 'X two departments', ...unheld].map(
         (name, index) => ({
           id: `title-${index}`,
           name: `Sorted ${name}`,
@@ -565,22 +566,36 @@ test('sorts every member and job title before paging, and keeps the default orde
   expect(byDepartment.slice(0, 3).sort()).toEqual(['A', '张三', '陈一'].sort());
   expect(byDepartment.slice(3)).toEqual(letters.slice(1));
 
-  const byTitle = [...letters, 'X two departments', 'Y three holders'];
-  expect(await names('job-titles')).toEqual(byTitle);
+  const { compare } = new Intl.Collator('zh-CN');
+  const held = ['Y three holders', 'X two departments'];
+  const byTitle = [...held, ...unheld].sort(compare);
+  expect((await names('job-titles')).sort()).toEqual([...byTitle].sort());
+  expect(await names('job-titles', 'name')).toEqual(byTitle);
   expect(await names('job-titles', 'name desc')).toEqual(
     [...byTitle].reverse(),
   );
-  // Titles with equal counts stay by name in both directions.
-  expect(await names('job-titles', 'activeCount')).toEqual(byTitle);
+  // Titles with equal counts are by name in the reader's language, ascending in both directions.
+  const tied = [...unheld].sort(compare);
+  expect(tied.indexOf('陈师傅')).toBeLessThan(tied.indexOf('张师傅'));
+  expect(await names('job-titles', 'activeCount')).toEqual([
+    ...tied,
+    'X two departments',
+    'Y three holders',
+  ]);
   expect(await names('job-titles', 'activeCount desc')).toEqual([
     'Y three holders',
     'X two departments',
-    ...letters,
+    ...tied,
+  ]);
+  expect(await names('job-titles', 'departmentCount')).toEqual([
+    ...tied,
+    'Y three holders',
+    'X two departments',
   ]);
   expect(await names('job-titles', 'departmentCount desc')).toEqual([
     'X two departments',
     'Y three holders',
-    ...letters,
+    ...tied,
   ]);
 
   for (const path of [

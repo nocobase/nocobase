@@ -33,7 +33,8 @@ export function useMemberColumns(
         // `enableSorting` needs a value to sort by; the server sorts.
         accessorFn: (row) => row.user.name,
         cell: ({ row }) => (
-          <span className='inline-flex items-center gap-2'>
+          // Badges that do not fit beside the name go below it, so one person's do not squeeze everyone's departments.
+          <span className='flex w-max max-w-46 min-w-min flex-wrap items-center gap-x-2 gap-y-1 2xl:max-w-none'>
             <MemberName row={row.original} departmentId={departmentId} />
           </span>
         ),
