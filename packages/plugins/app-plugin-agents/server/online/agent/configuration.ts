@@ -79,6 +79,12 @@ export class OnlineAgentConfigurator {
     registerSandboxTools(this);
   }
 
+  /**
+   * Registers presets for every new conversation, for a prompt or tools the whole application shares. Runner
+   * conversations read them too, so leave out tools only native conversations can use. Register once, at boot.
+   *
+   * A Scope only sets the initial configuration. It never protects a tool: every tool checks permission in `execute`.
+   */
   registerOnlineAgentGlobalScope(
     ...scope: (OnlineAgentScope | OnlineAgentScopeProvider)[]
   ): void {
@@ -88,6 +94,15 @@ export class OnlineAgentConfigurator {
     this.globals.push(...scope);
   }
 
+  /**
+   * Registers a named preset for new conversations: the prompt, tools, model and variables a business page, a
+   * background job or a channel starts with. Register once, at boot.
+   *
+   * Any user of online chat can select any registered name. To limit who may, pass a function that checks permission
+   * first and throws; a fixed object cannot. That stops creating a conversation with the Scope or switching to it, but
+   * existing conversations keep their tools after a permission is revoked. A Scope never protects a tool: every tool
+   * checks permission in `execute`.
+   */
   registerOnlineAgentScope(
     name: string,
     ...scope: (OnlineAgentScope | OnlineAgentScopeProvider)[]
@@ -142,6 +157,11 @@ export class OnlineAgentConfigurator {
     return found;
   }
 
+  /**
+   * Registers a tool: a business API endpoint exposed to the model. The framework checks no business permission before
+   * running it, so `execute` must check the current user's permission with `context.authorization` on every call,
+   * read-only tools included. No Scope, prompt, `needsApproval` or `public` projection replaces that check.
+   */
   registerTool<I, O extends OnlineAgentJson, C = OnlineAgentToolContext>(
     name: string,
     options: {
