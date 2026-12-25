@@ -100,7 +100,7 @@ export default function PluginsPage(): ReactElement {
           />
         </ListFeedback>
       ) : (
-        <div className='overflow-hidden rounded-xl border bg-card'>
+        <div className='overflow-hidden rounded-xl border'>
           <ListFeedback state={state} identity='foundation/plugins' />
           <div className='flex justify-center px-4 pb-4 empty:hidden'>
             <ListFeedbackActions
