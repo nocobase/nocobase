@@ -619,3 +619,63 @@ test('saves distinct names, parents and dispositions across batches in one trans
     ).size,
   ).toBe(50);
 });
+
+test('updates mixed titles across batches without replacing assignments or resetting their starts', async ({
+  testApp,
+}) => {
+  const db = testApp.connection;
+  const ext = testApp.application.container.resolve(departmentExtensionsToken);
+  const user = (await account(testApp, 'Multiple positions')).user.id;
+  const title = randomUUID();
+  const ids = Array.from({ length: 337 }, () => randomUUID());
+  await ext.mutate(user, async (d) => {
+    ops.createJobTitle(d, title, { name: 'Batch editor' });
+    for (const id of ids)
+      ops.createDepartment(d, id, { name: id, parentId: null });
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 0,
+        isLeader: false,
+        jobTitleId: i % 2 ? null : title,
+        startedAt: '2025-01-01',
+      })),
+    );
+  });
+  const read = () =>
+    db
+      .repository('departmentAssignments')
+      .findMany({ filter: { userId: user } });
+  const before = new Map((await read()).map((r) => [r.departmentId, r.id]));
+  await ext.mutate(user, async (d) => {
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 336,
+        isLeader: false,
+        jobTitleId: i % 2 ? title : null,
+        ...(i === 1 && { startedAt: '2025-01-03' }),
+      })),
+    );
+  });
+  const rows = await read();
+  expect(rows).toHaveLength(ids.length);
+  const saved = new Map(rows.map((r) => [r.departmentId, r]));
+  for (const [i, id] of ids.entries()) {
+    const row = saved.get(id)!;
+    expect(row).toMatchObject({
+      id: before.get(id),
+      jobTitleId: i % 2 ? title : null,
+      isPrimary: i === 336,
+      endedAt: null,
+    });
+    expect(startDay(row.startedAt as string)).toBe(
+      i === 1 ? '2025-01-03' : '2025-01-01',
+    );
+  }
+  expect(
+    await db.repository('user').findOne({ filter: { id: user } }),
+  ).toMatchObject({ departmentId: ids[336] });
+});

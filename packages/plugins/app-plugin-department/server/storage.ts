@@ -229,8 +229,10 @@ export async function saveAssignments(
   const updates = new Map<
     string,
     {
-      values: Omit<AssignmentInput, 'startedAt'> & { startedAt?: Date };
-      ids: string[];
+      values: Pick<AssignmentInput, 'isPrimary' | 'isLeader'> & {
+        startedAt?: Date;
+      };
+      rows: { id: string; jobTitleId: string | null }[];
     }
   >();
   for (const userId of new Set([...old.keys(), ...draft.assignments.keys()])) {
@@ -262,12 +264,18 @@ export async function saveAssignments(
           startedAt: row.startedAt ? dayStart(row.startedAt) : now,
         });
       else {
-        const k = JSON.stringify([values, restart]);
+        // The existing row is already in this department. Group across departments
+        // and keep boolean and date encoding in the database adapter.
+        const k = JSON.stringify([isLeader, isPrimary, restart]);
         const update = updates.get(k) ?? {
-          values: restart ? { ...values, startedAt: restart } : values,
-          ids: [] as string[],
+          values: {
+            isLeader,
+            isPrimary,
+            ...(restart && { startedAt: restart }),
+          },
+          rows: [],
         };
-        update.ids.push(prior.id);
+        update.rows.push({ id: prior.id, jobTitleId });
         updates.set(k, update);
       }
     }
@@ -282,13 +290,22 @@ export async function saveAssignments(
       .set({ endedAt: now, isPrimary: false, isLeader: false, updatedAt: now })
       .where('id', 'in', batch)
       .execute();
-  for (const { values, ids } of updates.values())
-    for (const batch of batches(ids))
+  for (const { values, rows } of updates.values()) {
+    // One binding per id for a uniform title, three per id when titles differ.
+    const uniform = rows.every((row) => row.jobTitleId === rows[0].jobTitleId);
+    for (const batch of batches(rows, uniform ? 900 : 330)) {
+      const value = await batchValues(db, batch);
       await db.query
         .updateTable('departmentAssignments')
-        .set({ ...values, updatedAt: now })
-        .where('id', 'in', batch)
+        .set({ ...values, jobTitleId: value('jobTitleId'), updatedAt: now })
+        .where(
+          'id',
+          'in',
+          batch.map((row) => row.id),
+        )
         .execute();
+    }
+  }
   for (const batch of batches(insert, 90))
     await db.query
       .insertInto('departmentAssignments')
