@@ -83,7 +83,7 @@ function: Departments and members
   {
     "key": "department-members.load-failed",
     "title": "A department manager opens Departments & members while the departments cannot be loaded",
-    "expected": "The tree says it could not be loaded and offers Retry, and Add department is not offered until it has loaded."
+    "expected": "The tree says it could not be loaded and offers Retry, and Add department is not offered until it has loaded. Once it has, a refresh that fails keeps Add department."
   },
   {
     "key": "department-members.search-no-match",

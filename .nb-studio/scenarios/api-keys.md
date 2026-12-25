@@ -223,7 +223,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.list-load-failed",
     "title": "A person opens a list of API keys while it cannot be loaded",
-    "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear."
+    "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear. When the list is refused because the sign-in expired or the person lacks the permission, the message says that instead and offers no Retry."
   },
   {
     "key": "api-keys.member-keys-no-match",
