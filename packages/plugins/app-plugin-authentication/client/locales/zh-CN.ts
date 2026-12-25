@@ -72,17 +72,6 @@ const zhCN: AuthenticationResource = {
       authenticators: '认证器',
       session: '会话与安全',
     },
-    issues: {
-      title_one: '{{count}} 项需要处理',
-      title_other: '{{count}} 项需要处理',
-      passwordResetUnavailable:
-        '找回密码未开启：用户忘记密码只能找管理员重置。',
-      publicOriginMissing:
-        '未设置 app.publicOrigin：邮件里的链接和第三方登录的回调地址无法确定。',
-      registrationFeedback:
-        '已注册的邮箱再次注册时，用户收不到任何提示。请开启注册后直接登录、验证邮箱或已有用户提醒。',
-      view: '查看',
-    },
     status: {
       enabled: '已开启',
       incomplete: '待补全',
@@ -146,8 +135,6 @@ const zhCN: AuthenticationResource = {
       characters: '个字符',
     },
     reset: {
-      title: '忘记密码（通过邮件找回）',
-      off: '未开启',
       enabled: '通过邮件找回密码',
       senderMailer: '使用发件服务 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
@@ -244,6 +231,7 @@ const zhCN: AuthenticationResource = {
         locked: '你修改的某项设置被部署配置锁定，不能在这里修改。',
         forbidden: '你没有修改这些设置的权限。',
         failed: '设置保存失败，请重试。',
+        partial: '只保存了一部分更改。',
       },
     },
   },
@@ -476,7 +464,7 @@ const zhCN: AuthenticationResource = {
     },
     commandLine: {
       bearer: 'Bearer 令牌访问',
-      bearerHint: '命令行工具登录后凭此令牌调用接口。更改立即生效。',
+      bearerHint: '命令行工具登录后凭此令牌调用接口。',
     },
     apiKeys: {
       description:

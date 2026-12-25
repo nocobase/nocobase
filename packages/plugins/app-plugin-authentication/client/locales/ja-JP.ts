@@ -93,17 +93,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       authenticators: 'サインイン方法',
       session: 'セッションとセキュリティ',
     },
-    issues: {
-      title_one: '確認が必要な項目：{{count}}件',
-      title_other: '確認が必要な項目：{{count}}件',
-      passwordResetUnavailable:
-        'パスワードの再設定が無効になっています。パスワードを忘れた人は、管理者にリセットを依頼する必要があります。',
-      publicOriginMissing:
-        'app.publicOrigin が設定されていないため、メールに載せるリンクと、外部サービスでのサインインに使うコールバック URL を作成できません。',
-      registrationFeedback:
-        'すでにアカウントがあるメールアドレスで登録しても、本人には何も表示されません。登録後の自動サインイン、メールアドレスの確認、既存ユーザーへの通知のいずれかを有効にしてください。',
-      view: '表示',
-    },
     status: {
       enabled: '有効',
       incomplete: '設定に不足あり',
@@ -170,8 +159,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       characters: '文字',
     },
     reset: {
-      title: 'パスワードを忘れた場合（メールで再設定）',
-      off: '無効',
       enabled: 'メールで再設定',
       senderMailer: '送信サービス「{{name}}」を使用',
       senderInline: 'auth.email（{{provider}}）を使用',
@@ -274,6 +261,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           '変更した設定の中に、デプロイ時の設定で固定されているものがあります。ここでは変更できません。',
         forbidden: 'この設定を変更する権限がありません。',
         failed: '設定を保存できませんでした。もう一度お試しください。',
+        partial: '変更の一部だけが保存されました。',
       },
     },
   },
@@ -525,7 +513,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Bearer トークンによるアクセス',
       bearerHint:
-        'コマンドラインツールはサインイン後、このトークンで API を呼び出します。すぐに反映されます。',
+        'コマンドラインツールはサインイン後、このトークンで API を呼び出します。',
     },
     apiKeys: {
       description:

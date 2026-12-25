@@ -91,18 +91,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       authenticators: 'Métodos de login',
       session: 'Sessões e segurança',
     },
-    issues: {
-      title_one: '{{count}} item precisa de atenção',
-      title_many: '{{count}} de itens precisam de atenção',
-      title_other: '{{count}} itens precisam de atenção',
-      passwordResetUnavailable:
-        'A recuperação de senha está desativada: quem esquecer a senha precisa pedir a um administrador que a redefina.',
-      publicOriginMissing:
-        'app.publicOrigin não está definido: não é possível montar os links dos e-mails nem as URLs de retorno do login de terceiros.',
-      registrationFeedback:
-        'Cadastrar-se com um e-mail que já tem conta não dá nenhuma orientação à pessoa. Ative o login após o cadastro, a verificação de e-mail ou um aviso de usuário existente.',
-      view: 'Ver',
-    },
     status: {
       enabled: 'Ativado',
       incomplete: 'Incompleto',
@@ -170,8 +158,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       characters: 'caracteres',
     },
     reset: {
-      title: 'Esqueci a senha (recuperação por e-mail)',
-      off: 'Desativada',
       enabled: 'Recuperar por e-mail',
       senderMailer: 'Usa o mailer {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -180,7 +166,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       sender_none: 'Nenhum remetente de e-mail está configurado',
       publicOrigin: 'Endereço público do aplicativo',
       publicOriginMissing:
-        'não definido, então os links de redefinição não podem ser montados',
+        'Não definido, então os links de redefinição não podem ser montados',
       customLabel: 'E-mails de redefinição',
       mailer: 'Serviço de envio',
       mailerDefault: 'Serviço de envio padrão ({{name}})',
@@ -279,6 +265,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Uma configuração que você alterou é fixada pela implantação e não pode ser alterada aqui.',
         forbidden: 'Você não tem permissão para alterar estas configurações.',
         failed: 'Não foi possível salvar as configurações. Tente novamente.',
+        partial: 'Apenas parte das alterações foi salva.',
       },
     },
   },
@@ -530,7 +517,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Acesso com token Bearer',
       bearerHint:
-        'As ferramentas de linha de comando chamam a API com este token após o login. Aplica-se de imediato.',
+        'As ferramentas de linha de comando chamam a API com este token após o login.',
     },
     apiKeys: {
       description:

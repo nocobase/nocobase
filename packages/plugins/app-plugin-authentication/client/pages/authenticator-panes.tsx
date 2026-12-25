@@ -16,13 +16,12 @@ import type { AuthenticatorPlaceholder } from '../authenticators.js';
 import { LazyComponent } from '../components/lazy-component.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
-import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
 import { usePermission } from '../permissions.js';
 import { authenticatorIcon } from '../authenticator-icon.js';
 import type { AuthenticatorListMeta } from '../settings/authenticators.js';
 import { clientAuthenticatorTypesToken } from '../tokens.js';
-import { FormField, Notice, OptionSelect } from './authenticator-fields.js';
+import { FormField, OptionSelect, PaneNote } from './authenticator-fields.js';
 import { translated, useCreateChoices } from './authenticator-choices.js';
 import { AuthenticatorForm } from './authenticator-form.js';
 import { providerOf, type AuthenticatorItem } from './authenticator-items.js';
@@ -134,40 +133,6 @@ export function ImmediateSwitch({
   );
 }
 
-/** A switch with its name and what it does, applied at once like the one of the pane it stands in. */
-export function SwitchRow({
-  label,
-  hint,
-  checked,
-  disabled,
-  onChange,
-}: {
-  readonly label: string;
-  readonly hint: string;
-  readonly checked: boolean;
-  readonly disabled: boolean;
-  readonly onChange: (enabled: boolean) => void;
-}): ReactElement {
-  const id = useId();
-  return (
-    <div className='flex items-start justify-between gap-4 rounded-lg border px-4 py-3'>
-      <div className='grid gap-1'>
-        <Label htmlFor={id}>{label}</Label>
-        <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
-          {hint}
-        </p>
-      </div>
-      <Switch
-        id={id}
-        aria-describedby={`${id}-hint`}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-      />
-    </div>
-  );
-}
-
 /** Another plugin's method: what it is, and where the rest of it is managed. */
 export function MethodPane({
   item,
@@ -216,18 +181,16 @@ export function ProviderPane({
   const { t } = useAuthenticationTranslation();
   const label = t('authenticatorUi.form.callbackUrl');
   return (
-    <div className='grid max-w-2xl gap-5'>
+    <div className='grid gap-5'>
       {item.missing.length ? (
-        <Notice tone='warning'>
+        <PaneNote>
           {t('settings.methods.missingSettings', {
             provider: item.provider.id,
             settings: item.missing.join(', '),
           })}
-        </Notice>
+        </PaneNote>
       ) : null}
-      <Notice tone='info'>
-        {t('authenticatorUi.inCode', { path: item.path })}
-      </Notice>
+      <PaneNote>{t('authenticatorUi.inCode', { path: item.path })}</PaneNote>
       <div className='grid gap-1.5'>
         <p className='text-sm font-medium'>{label}</p>
         <CopyValue
@@ -247,7 +210,7 @@ export function CreatePane({
   readonly meta: AuthenticatorListMeta;
 } & Omit<
   Parameters<typeof AuthenticatorForm>[0],
-  'type' | 'authenticator' | 'title' | 'configuration'
+  'type' | 'typeField' | 'authenticator' | 'title' | 'configuration'
 >): ReactElement {
   const { t } = useAuthenticationTranslation();
   const id = useId();
@@ -268,6 +231,30 @@ export function CreatePane({
     shownPlaceholder?.icon ??
     (shownType ? authenticatorIcon(types, shownType.type) : undefined) ??
     KeyRoundIcon;
+  const typeId = `${id}-type`;
+  const typeField = (
+    <FormField id={typeId} label={t('authenticatorUi.columns.type')}>
+      <OptionSelect
+        id={typeId}
+        options={[
+          ...choices.types.map((item) => ({
+            value: item.type,
+            label: item.label,
+          })),
+          ...choices.placeholders.map((item) => ({
+            value: item.type,
+            label: translated(t, item.title),
+          })),
+        ]}
+        value={shownType?.type ?? shownPlaceholder?.type ?? ''}
+        onChange={(next) => {
+          setChosen(next);
+          // The form of another type is another form, with a select of its own.
+          requestAnimationFrame(() => document.getElementById(typeId)?.focus());
+        }}
+      />
+    </FormField>
+  );
   return (
     <>
       <PaneHeader
@@ -275,38 +262,25 @@ export function CreatePane({
         title={t('authenticatorUi.form.addTitle')}
         description={t('authenticatorUi.form.addDescription')}
       />
-      <div className='max-w-2xl'>
-        <FormField id={`${id}-type`} label={t('authenticatorUi.columns.type')}>
-          <OptionSelect
-            id={`${id}-type`}
-            options={[
-              ...choices.types.map((item) => ({
-                value: item.type,
-                label: item.label,
-              })),
-              ...choices.placeholders.map((item) => ({
-                value: item.type,
-                label: translated(t, item.title),
-              })),
-            ]}
-            value={shownType?.type ?? shownPlaceholder?.type ?? ''}
-            onChange={setChosen}
-          />
-        </FormField>
-      </div>
       {shownType ? (
         <AuthenticatorForm
           key={shownType.type}
           {...form}
           type={shownType}
+          typeField={typeField}
           configuration={meta.configuration}
         />
-      ) : shownPlaceholder ? (
-        <Activation
-          key={shownPlaceholder.type}
-          placeholder={shownPlaceholder}
-        />
-      ) : null}
+      ) : (
+        <>
+          {typeField}
+          {shownPlaceholder ? (
+            <Activation
+              key={shownPlaceholder.type}
+              placeholder={shownPlaceholder}
+            />
+          ) : null}
+        </>
+      )}
     </>
   );
 }
@@ -329,7 +303,7 @@ function Activation({
     name: translated(t, placeholder.title),
   });
   return (
-    <div className='grid max-w-2xl gap-1.5'>
+    <div className='grid gap-1.5'>
       <p className='text-sm font-medium'>{label}</p>
       <CopyValue
         label={label}

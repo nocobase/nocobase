@@ -141,3 +141,26 @@ function isEmpty(value: unknown): boolean {
 function isGroup(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** Settings read together besides an identifier and its secret, by path. */
+const PAIRS: Readonly<Record<string, string>> = { expiresIn: 'interval' };
+
+/** The rows a type's fields are drawn in: one each, except for two that belong together, such as an id and its secret. */
+export function fieldRows(
+  fields: readonly AuthenticatorFieldView[],
+): readonly (readonly AuthenticatorFieldView[])[] {
+  const rows: AuthenticatorFieldView[][] = [];
+  for (const field of fields) {
+    const [before, second] = rows.at(-1) ?? [];
+    const paired =
+      before &&
+      !second &&
+      before.type === 'string' &&
+      field.type === 'string' &&
+      !before.options &&
+      ((field.secret && !before.secret) || PAIRS[before.path] === field.path);
+    if (paired) rows.at(-1)!.push(field);
+    else rows.push([field]);
+  }
+  return rows;
+}

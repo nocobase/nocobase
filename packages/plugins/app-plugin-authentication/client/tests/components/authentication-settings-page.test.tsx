@@ -110,7 +110,6 @@ vi.mock('../../pages/authentication-settings-page-parts.js', () => ({
     select: () => undefined,
     tabs: [],
   }),
-  Issues: () => null,
   AuthenticatorsTab: () => null,
   SessionTab: () => null,
 }));

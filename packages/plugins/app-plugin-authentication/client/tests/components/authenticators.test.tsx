@@ -8,7 +8,13 @@ import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act as reactAct,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -540,6 +546,29 @@ describe('managing authenticators', () => {
     named('bearer', 'bearer', 'Bearer token'),
   ];
 
+  interface ServerState {
+    items: readonly AuthenticatorView[];
+    revision: string;
+    /** The minimum password length, once saved. */
+    minLength?: number;
+  }
+  const current = (
+    { revision, minLength }: ServerState,
+    configuration: Partial<AuthenticatorListMeta['configuration']> = {},
+  ): AuthenticationSettings => {
+    const settings = editable([], { ...configuration, revision });
+    const { password } = settings;
+    return minLength === undefined
+      ? settings
+      : {
+          ...settings,
+          password: {
+            ...password,
+            minLength: { ...password.minLength, value: minLength },
+          },
+        };
+  };
+
   /** The page over a server that keeps its authenticators in `server.items`, as `answer` changes them. */
   async function open({
     items = [...deviceItems, corp],
@@ -561,10 +590,10 @@ describe('managing authenticators', () => {
     readonly plugins?: readonly ReturnType<typeof typePlugin>[];
     readonly options?: Parameters<typeof authentication>[0];
   } = {}) {
-    const server = { items, revision: 'r1' };
+    const server: ServerState = { items, revision: 'r1' };
     const writes: ApiCall[] = [];
     const settings = (): AuthenticationSettings => ({
-      ...editable([], { ...configuration, revision: server.revision }),
+      ...current(server, configuration),
       methods: [
         method('password'),
         method('device'),
@@ -948,32 +977,205 @@ describe('managing authenticators', () => {
     expect(within(form).getByLabelText('Minimum length')).toHaveValue('12');
   });
 
+  /** A server that keeps the switch of an authenticator and the minimum length, and moves its revision on with every change. */
+  const keeping =
+    (server: () => ServerState) =>
+    ({ path, json }: ApiCall) => {
+      const state = server();
+      const { enabled, minPasswordLength } = json as {
+        enabled?: boolean;
+        minPasswordLength?: number;
+      };
+      state.minLength = minPasswordLength ?? state.minLength;
+      state.revision = `r${Number(state.revision.slice(1)) + 1}`;
+      if (enabled !== undefined)
+        state.items = state.items.map((item) =>
+          path.endsWith(`/${item.name}`) ? { ...item, enabled } : item,
+        );
+      return path === 'authentication/settings'
+        ? {
+            data: {
+              settings: current(state),
+              change: { takesEffect: 'now', shadowed: [] },
+            },
+          }
+        : done;
+    };
+
   it.each([
-    [undefined, 'Email & password', 'Sign-in with a username', 'username'],
+    [
+      undefined,
+      'Email & password',
+      'Sign-in with a username',
+      'username',
+      'Minimum length',
+      'authentication/settings',
+      { minPasswordLength: 12 },
+    ],
     [
       'item=command-line',
       'Command line sign-in',
       'Bearer token access',
       'bearer',
+      'Interval',
+      'authentication/settings/authenticators/device',
+      { values: { interval: '12' } },
     ],
   ])(
-    'turns what belongs to a method on and off beside it (%s)',
-    async (at, title, label, name) => {
-      const { writes } = await open({ at });
-      fireEvent.click(
-        within(await pane(title)).getByRole('switch', { name: label }),
-      );
+    'saves what belongs to a method with its form, or discards both (%s)',
+    async (at, title, label, name, input, path, change) => {
+      const opened = await open({
+        at,
+        answer: (call) => keeping(() => opened.server)(call),
+      });
+      const { writes, page } = opened;
+      const form = await pane(title);
+      const toggle = within(form).getByRole('switch', { name: label });
+      const value = within(form).getByLabelText(input);
+      const before = (value as HTMLInputElement).value;
+      expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
+
+      fireEvent.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(form).toHaveTextContent('Unsaved changes');
+      fill(value, '12');
+      press('Discard changes', form);
+      expect(toggle).toBeChecked();
+      expect(value).toHaveValue(before);
+      expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(writes).toEqual([]);
+
+      fireEvent.click(toggle);
+      fill(value, '12');
+      press('Save', form);
+      await waitFor(() => expect(page.toasts()).toHaveLength(1));
+      expect(page.toasts()).toMatchObject([{ type: 'success' }]);
+      // The second save goes over the revision the first one led to.
+      expect(writes.map(({ path, json }) => ({ path, json }))).toEqual([
+        { path, json: { revision: 'r1', ...change } },
+        {
+          path: `authentication/settings/authenticators/${name}`,
+          json: { revision: 'r2', enabled: false },
+        },
+      ]);
       await waitFor(() =>
-        expect(writes).toMatchObject([
-          {
-            method: 'PATCH',
-            path: `authentication/settings/authenticators/${name}`,
-            json: { revision: 'r1', enabled: false },
-          },
-        ]),
+        expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull(),
       );
+      expect(toggle).not.toBeChecked();
     },
   );
+
+  it.each([
+    [
+      undefined,
+      'Email & password',
+      'Sign-in with a username',
+      'username',
+      'Minimum length',
+    ],
+    [
+      'item=command-line',
+      'Command line sign-in',
+      'Bearer token access',
+      'bearer',
+      'Interval',
+    ],
+  ])(
+    'says when only a part was saved and keeps the rest to save again (%s)',
+    async (at, title, label, name, input) => {
+      let refused = true;
+      const opened = await open({
+        at,
+        answer: (call) =>
+          refused && call.path.endsWith(`/${name}`)
+            ? refusal('CONFIG_INVALID', 'It was refused.')
+            : keeping(() => opened.server)(call),
+      });
+      const { writes, page } = opened;
+      const form = await pane(title);
+      const toggle = within(form).getByRole('switch', { name: label });
+      fireEvent.click(toggle);
+      fill(within(form).getByLabelText(input), '12');
+      press('Save', form);
+      const said = () =>
+        `${form.textContent} ${JSON.stringify(page.toasts())}`.replace(
+          /\s+/gu,
+          ' ',
+        );
+      await waitFor(() =>
+        expect(said()).toContain('Only some of the changes were saved.'),
+      );
+      expect(said()).toContain('It was refused.');
+      expect(page.toasts()).not.toContainEqual(
+        expect.objectContaining({ type: 'success' }),
+      );
+      expect(toggle).not.toBeChecked();
+
+      // Saving again sends only what is left.
+      refused = false;
+      writes.length = 0;
+      const save = within(form).getByRole('button', { name: 'Save' });
+      await waitFor(() => expect(save).toBeEnabled());
+      fireEvent.click(save);
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({
+        path: `authentication/settings/authenticators/${name}`,
+        json: { revision: 'r2', enabled: false },
+      });
+    },
+  );
+
+  it('asks before leaving a switch that was changed and not saved', async () => {
+    await open({ at: 'item=command-line' });
+    const form = await pane('Command line sign-in');
+    fireEvent.click(
+      within(form).getByRole('switch', { name: 'Bearer token access' }),
+    );
+    choose(/^corp/u);
+    press('Keep editing', await screen.findByRole('alertdialog'));
+    expect(form).toHaveTextContent('Unsaved changes');
+  });
+
+  it('offers the bearer switch by itself while the code configures the command line sign-in', async () => {
+    const { writes } = await open({
+      at: 'item=command-line',
+      items: [named('bearer', 'bearer', 'Bearer token')],
+    });
+    const form = await pane('Command line sign-in');
+    expect(form).toHaveTextContent('configures this in auth.plugins');
+    fireEvent.click(
+      within(form).getByRole('switch', { name: 'Bearer token access' }),
+    );
+    press('Save', form);
+    await waitFor(() =>
+      expect(writes.map(({ json }) => json)).toEqual([
+        { revision: 'r1', enabled: false },
+      ]),
+    );
+  });
+
+  it('raises the save bar only while the end of its form is out of sight', async () => {
+    let seen: (visible: boolean) => void = () => undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        public constructor(callback: (entries: object[]) => void) {
+          seen = (isIntersecting) => callback([{ isIntersecting }]);
+        }
+        public observe(): void {}
+        public disconnect(): void {}
+      },
+    );
+    await open({ at: 'item=authenticator:corp' });
+    const bar = within(await pane('corp'))
+      .getByRole('button', { name: 'Test connection' })
+      .closest('[data-slot="authentication-settings-save-bar"]')!;
+    expect(bar).not.toHaveClass('shadow-sm');
+    reactAct(() => seen(false));
+    expect(bar).toHaveClass('shadow-sm', 'border-border');
+    reactAct(() => seen(true));
+    expect(bar).not.toHaveClass('shadow-sm');
+  });
 
   it('deletes one from its menu after asking, unless something uses it', async () => {
     const { writes, page, server } = await open({
@@ -997,7 +1199,13 @@ describe('managing authenticators', () => {
     fireEvent.keyDown(refused, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
 
-    fireEvent.click(await act('corp', 'Delete'));
+    // The same as in the save bar below its settings.
+    await act('corp', 'Delete');
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Delete' }), {
+      key: 'Escape',
+    });
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
+    press('Delete', await pane('corp'));
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Delete corp?',
     });
@@ -1015,7 +1223,7 @@ describe('managing authenticators', () => {
     expect(page.toasts()).toMatchObject([{ title: 'corp was deleted' }]);
   });
 
-  it('opens the part of the password settings an address from before or a problem names', async () => {
+  it('opens the part of the password settings an address from before names, without a list of problems', async () => {
     await open({
       at: 'tab=registration',
       settings: {
@@ -1028,13 +1236,15 @@ describe('managing authenticators', () => {
     const selected = () =>
       within(form).getByRole('tab', { selected: true }).textContent;
     expect(selected()).toBe('Registration & invitations');
-    press('View');
-    await waitFor(() =>
-      expect(
-        within(form).getByRole('switch', { name: 'Recover by email' }),
-      ).toHaveFocus(),
+    expect(screen.queryByText(/needs attention/u)).toBeNull();
+    fireEvent.click(
+      within(form).getByRole('tab', { name: 'Password recovery' }),
     );
-    expect(selected()).toBe('Password recovery');
+    await waitFor(() => expect(selected()).toBe('Password recovery'));
+    expect(
+      within(form).getByRole('switch', { name: 'Recover by email' }),
+    ).toBeVisible();
+    expect(within(form).queryByText(/Forgot password/u)).toBeNull();
   });
 
   it('shows a provider the application’s code configures without a way to change it', async () => {

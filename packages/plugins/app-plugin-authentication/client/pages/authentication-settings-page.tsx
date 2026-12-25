@@ -11,7 +11,6 @@ import {
 
 import {
   useAuthenticationSettingsPage,
-  Issues,
   AuthenticatorsTab,
   SessionTab,
 } from '@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page';
@@ -37,7 +36,6 @@ export default function AuthenticationSettingsPage(): ReactElement {
         </div>
       ) : settings.data ? (
         <>
-          <Issues settings={settings.data} onOpen={open} />
           <Tabs
             value={tab}
             onValueChange={(value) =>

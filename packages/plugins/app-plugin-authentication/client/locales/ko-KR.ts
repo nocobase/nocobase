@@ -86,17 +86,6 @@ const koKR: LocaleResource<typeof enUS> = {
       authenticators: '로그인 방식',
       session: '세션과 보안',
     },
-    issues: {
-      title_one: '확인이 필요한 항목 {{count}}개',
-      title_other: '확인이 필요한 항목 {{count}}개',
-      passwordResetUnavailable:
-        '비밀번호 찾기가 꺼져 있습니다. 비밀번호를 잊은 사용자는 관리자에게 재설정을 요청해야 합니다.',
-      publicOriginMissing:
-        'app.publicOrigin이 설정되지 않아 이메일에 넣을 링크와 외부 서비스 로그인용 콜백 URL을 만들 수 없습니다.',
-      registrationFeedback:
-        '이미 계정이 있는 이메일로 가입하면 아무런 안내도 표시되지 않습니다. 가입 후 자동 로그인, 이메일 인증, 기존 사용자 알림 중 하나를 켜세요.',
-      view: '보기',
-    },
     status: {
       enabled: '켜짐',
       incomplete: '설정 미완료',
@@ -161,8 +150,6 @@ const koKR: LocaleResource<typeof enUS> = {
       characters: '자',
     },
     reset: {
-      title: '비밀번호 찾기(이메일로 재설정)',
-      off: '꺼짐',
       enabled: '이메일로 재설정',
       senderMailer: '“{{name}}” 발송 서비스 사용',
       senderInline: 'auth.email({{provider}}) 사용',
@@ -264,6 +251,7 @@ const koKR: LocaleResource<typeof enUS> = {
           '변경한 설정 중 배포 설정으로 고정된 항목이 있어 여기서 변경할 수 없습니다.',
         forbidden: '이 설정을 변경할 권한이 없습니다.',
         failed: '설정을 저장하지 못했습니다. 다시 시도해 주세요.',
+        partial: '변경 사항 중 일부만 저장되었습니다.',
       },
     },
   },
@@ -509,8 +497,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     commandLine: {
       bearer: 'Bearer 토큰 액세스',
-      bearerHint:
-        '명령줄 도구는 로그인 후 이 토큰으로 API를 호출합니다. 즉시 적용됩니다.',
+      bearerHint: '명령줄 도구는 로그인 후 이 토큰으로 API를 호출합니다.',
     },
     apiKeys: {
       description:

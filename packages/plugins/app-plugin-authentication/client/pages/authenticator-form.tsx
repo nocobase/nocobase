@@ -1,11 +1,18 @@
 import { ApiClientError, useService, useToaster } from '@nocobase/app-client';
-import { ChevronRightIcon, PlugIcon, RotateCcwIcon } from 'lucide-react';
+import { cn } from 'cn';
+import {
+  ChevronRightIcon,
+  PlugIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   useEffect,
   useId,
   useState,
   type FormEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 
 import { LazyComponent } from '../components/lazy-component.js';
@@ -17,16 +24,18 @@ import {
   refusalMessage,
   showChange,
   useAuthenticatorApi,
+  type AuthenticatorChange,
   type AuthenticatorFieldView,
   type AuthenticatorListMeta,
   type AuthenticatorTypeView,
   type AuthenticatorView,
 } from '../settings/authenticators.js';
 import { clientAuthenticatorTypesToken } from '../tokens.js';
-import { FormField, SettingField } from './authenticator-fields.js';
+import { FieldPair, FormField, SettingField } from './authenticator-fields.js';
 import {
   AUTHENTICATOR_NAME,
   changedValues,
+  fieldRows,
   initialValues,
   missingFields,
   rebasedValues,
@@ -38,14 +47,21 @@ import { authenticatorTitle } from './authenticator-items.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { CopyValue } from './copy-value.js';
 import { useAuthenticationTranslation } from './i18n.js';
+import { SaveBar } from './save-bar.js';
+import { CompanionRow, SettingsGroup } from './settings-rows.js';
 import { ssoCallbackUrl } from './sso-config.js';
+import { useCompanionSwitch } from './use-companion-switch.js';
 import { useLeaveGuard } from './use-leave-guard.js';
 
 /** What both adding and changing an authenticator need. */
 interface AuthenticatorFormProps {
   readonly type: AuthenticatorTypeView;
+  /** Chooses the type of a new authenticator, beside its name. */
+  readonly typeField?: ReactNode;
   /** The authenticator to change or show; absent to add one. */
   readonly authenticator?: AuthenticatorView;
+  /** The bearer tokens the command line calls the API with, turned on or off with the settings of its sign-in. */
+  readonly bearer?: AuthenticatorView;
   /** What the reader knows it by. */
   readonly title?: string;
   /** The names in use, which a new authenticator cannot take. */
@@ -57,6 +73,8 @@ interface AuthenticatorFormProps {
   readonly authBase: string;
   /** After a save. */
   readonly onSaved: (saved: Pick<AuthenticatorView, 'name' | 'type'>) => void;
+  /** Asks before deleting it; absent for one that cannot be deleted. */
+  readonly onDelete?: () => void;
   /** Leaves adding an authenticator. */
   readonly onCancel?: () => void;
   /** Somebody else saved first: read the authenticators again. */
@@ -70,13 +88,16 @@ interface AuthenticatorFormProps {
  */
 export function AuthenticatorForm({
   type,
+  typeField,
   authenticator,
+  bearer,
   title,
   names,
   configuration,
   reloading,
   authBase,
   onSaved,
+  onDelete,
   onCancel,
   onConflict,
 }: AuthenticatorFormProps): ReactElement {
@@ -104,6 +125,7 @@ export function AuthenticatorForm({
     setBase(saved);
     setValues(rebasedValues(base, values, saved));
   }
+  const companion = useCompanionSwitch(bearer);
   /** `undefined` while the suggested name is used. */
   const [typedName, setTypedName] = useState<string>();
   const [submitted, setSubmitted] = useState(false);
@@ -137,9 +159,10 @@ export function AuthenticatorForm({
         : undefined;
   const missing = missingFields(fields, values, authenticator?.secrets);
   const changes = changedValues(base, values);
+  const changed = Object.keys(changes).length > 0;
   const dirty =
     added === undefined &&
-    (Object.keys(changes).length > 0 || typedName !== undefined);
+    (changed || typedName !== undefined || companion?.dirty === true);
   const leaveDialog = useLeaveGuard(editable && dirty);
   // Once the form reports itself clean, so leaving it does not ask about what was just saved.
   useEffect(() => {
@@ -197,6 +220,7 @@ export function AuthenticatorForm({
   const discard = (): void => {
     setValues(base);
     setTypedName(undefined);
+    companion?.discard();
     setSubmitted(false);
   };
 
@@ -205,54 +229,72 @@ export function AuthenticatorForm({
     confirmIdentityChange = false,
   } = {}): Promise<void> => {
     setSaving(true);
+    /** The settings were saved, so a refusal after that is only about the switch. */
+    let partly = false;
     try {
-      const changed = Object.keys(changes).length ? { values: changes } : {};
-      const result = creating
-        ? await api.create({
-            revision,
-            name,
-            type: type.type,
-            enabled: true,
-            ...changed,
-          })
-        : await api.update(name, {
-            revision,
-            ...(restoring ? { restore: true } : changed),
-            ...(confirmIdentityChange ? { confirmIdentityChange } : {}),
-          });
-      showChange(
-        toaster,
-        t(
-          restoring
-            ? 'authenticatorUi.restore.done'
-            : creating
-              ? 'authenticatorUi.form.added'
-              : 'authenticatorUi.form.saved',
-          { name: shownName },
-        ),
-        result,
-      );
-      if (creating) {
-        setAdded(name);
-        return;
+      const input = changed ? { values: changes } : {};
+      let result: AuthenticatorChange | undefined;
+      if (creating)
+        result = await api.create({
+          revision,
+          name,
+          type: type.type,
+          enabled: true,
+          ...input,
+        });
+      else if (restoring || changed) {
+        result = await api.update(name, {
+          revision,
+          ...(restoring ? { restore: true } : input),
+          ...(confirmIdentityChange ? { confirmIdentityChange } : {}),
+        });
+        // What was saved is what the server has until it is read again; a typed secret is not shown any longer.
+        const next = initialValues(fields, restoring ? base : values);
+        setBase(next);
+        setValues(next);
+        setSubmitted(false);
       }
-      // What was saved is what the server has until it is read again; a typed secret is not shown any longer.
-      const next = initialValues(fields, restoring ? base : values);
-      setBase(next);
-      setValues(next);
-      setSubmitted(false);
-      onSaved({ name, type: type.type });
+      if (companion?.dirty && !restoring) {
+        partly = result !== undefined;
+        // The first save moved the configuration on, so the switch is saved over what it is now.
+        const switched = await companion.save(
+          partly ? await api.revision() : revision,
+        );
+        if (!result?.hint) result = switched;
+      }
+      if (result)
+        showChange(
+          toaster,
+          t(
+            restoring
+              ? 'authenticatorUi.restore.done'
+              : creating
+                ? 'authenticatorUi.form.added'
+                : 'authenticatorUi.form.saved',
+            { name: shownName },
+          ),
+          result,
+        );
+      if (creating) setAdded(name);
+      else onSaved({ name, type: type.type });
     } catch (cause) {
       const accounts = identityChangeAccounts(cause);
       if (accounts !== undefined) setConfirming({ accounts, restoring });
-      else
+      else {
+        const reason = refusalMessage(
+          cause,
+          t('authenticatorUi.form.saveFailed'),
+        );
         toaster.show({
           type: 'error',
-          title: refusalMessage(cause, t('authenticatorUi.form.saveFailed')),
+          title: partly ? t('settings.form.errors.partial') : reason,
+          ...(partly ? { description: reason } : {}),
         });
+      }
       if (
-        cause instanceof ApiClientError &&
-        cause.reason === 'CONFIG_REVISION_CONFLICT'
+        partly ||
+        (cause instanceof ApiClientError &&
+          cause.reason === 'CONFIG_REVISION_CONFLICT')
       )
         onConflict();
     } finally {
@@ -302,146 +344,183 @@ export function AuthenticatorForm({
       onChange={(value) => change(withValue(values, field.path, value))}
     />
   );
-  const empty = !creating && !fields.length && !hints.length && !restorable;
+  const rowsOf = (list: readonly AuthenticatorFieldView[]): ReactElement[] =>
+    fieldRows(list).map((row) =>
+      row.length > 1 ? (
+        <FieldPair key={row[0].path}>{row.map(settingField)}</FieldPair>
+      ) : (
+        settingField(row[0])
+      ),
+    );
+  const empty =
+    !creating &&
+    !fields.length &&
+    !hints.length &&
+    !restorable &&
+    !companion &&
+    !(editable && onDelete);
   if (empty && !settingsForm) return <></>;
+
+  const nameField =
+    creating && type.multiple ? (
+      <FormField
+        id={`${formId}-name`}
+        label={t('authenticatorUi.columns.name')}
+        required
+        hint={t('authenticatorUi.form.nameHint')}
+        problem={
+          submitted && nameProblem
+            ? t(`authenticatorUi.form.errors.${nameProblem}`)
+            : undefined
+        }
+      >
+        <Input
+          id={`${formId}-name`}
+          autoComplete='off'
+          aria-invalid={submitted && nameProblem ? true : undefined}
+          aria-describedby={`${formId}-name-hint`}
+          className='font-mono'
+          disabled={saving}
+          value={typedName ?? suggested}
+          onChange={(event) => setTypedName(event.target.value)}
+        />
+      </FormField>
+    ) : null;
 
   return (
     <>
       <form
         id={formId}
         noValidate
-        className='grid gap-5'
+        className='relative flex flex-col gap-5'
         aria-label={shownName}
         onSubmit={submit}
       >
-        <div className='grid max-w-2xl gap-5'>
-          {creating && type.multiple ? (
-            <FormField
-              id={`${formId}-name`}
-              label={t('authenticatorUi.columns.name')}
-              required
-              hint={t('authenticatorUi.form.nameHint')}
-              problem={
-                submitted && nameProblem
-                  ? t(`authenticatorUi.form.errors.${nameProblem}`)
-                  : undefined
-              }
-            >
-              <Input
-                id={`${formId}-name`}
-                autoComplete='off'
-                aria-invalid={submitted && nameProblem ? true : undefined}
-                aria-describedby={`${formId}-name-hint`}
-                className='font-mono'
-                disabled={saving}
-                value={typedName ?? suggested}
-                onChange={(event) => setTypedName(event.target.value)}
+        {nameField ? (
+          <FieldPair>
+            {typeField}
+            {nameField}
+          </FieldPair>
+        ) : (
+          typeField
+        )}
+        {hints.map((hint) => (
+          <div key={hint.label} className='grid gap-1.5'>
+            <p className='text-sm font-medium'>{hint.label}</p>
+            <CopyValue value={hint.value} label={hint.label} />
+            <p className='text-xs text-muted-foreground'>
+              {t('authenticatorUi.form.callbackHint')}
+            </p>
+          </div>
+        ))}
+        {settingsForm ? (
+          <LazyComponent
+            loader={settingsForm}
+            props={{
+              name: creating && nameProblem ? '' : name,
+              value: values,
+              disabled: !editable || saving,
+              onChange: change,
+              isCreate: creating,
+              readOnly: !editable,
+              typeMeta: type,
+              fields,
+              secrets: authenticator?.secrets ?? {},
+              problems,
+              authBase,
+              ...(authenticator ? { authenticator } : {}),
+              ...(callbackUrl ? { callbackUrl } : {}),
+            }}
+          />
+        ) : (
+          <>
+            {rowsOf(shown)}
+            {advanced.length ? (
+              <AdvancedSettings
+                open={
+                  advanced.some(({ path }) => problems[path]) ||
+                  // Settings that are in use are not hidden.
+                  (!creating && differFromDefaults(advanced, base))
+                }
+              >
+                {rowsOf(advanced)}
+              </AdvancedSettings>
+            ) : null}
+          </>
+        )}
+        {companion ? (
+          <div className={cn(fields.length > 0 && 'border-t pt-2')}>
+            <SettingsGroup>
+              <CompanionRow
+                companion={companion}
+                disabled={!editable || saving}
+                hint={t('authenticatorUi.commandLine.bearerHint')}
+                label={t('authenticatorUi.commandLine.bearer')}
               />
-            </FormField>
-          ) : null}
-          {hints.map((hint) => (
-            <div key={hint.label} className='grid gap-1.5'>
-              <p className='text-sm font-medium'>{hint.label}</p>
-              <CopyValue value={hint.value} label={hint.label} />
-              <p className='text-xs text-muted-foreground'>
-                {t('authenticatorUi.form.callbackHint')}
-              </p>
-            </div>
-          ))}
-          {settingsForm ? (
-            <LazyComponent
-              loader={settingsForm}
-              props={{
-                name: creating && nameProblem ? '' : name,
-                value: values,
-                disabled: !editable || saving,
-                onChange: change,
-                isCreate: creating,
-                readOnly: !editable,
-                typeMeta: type,
-                fields,
-                secrets: authenticator?.secrets ?? {},
-                problems,
-                authBase,
-                ...(authenticator ? { authenticator } : {}),
-                ...(callbackUrl ? { callbackUrl } : {}),
-              }}
-            />
-          ) : (
-            <>
-              {shown.map(settingField)}
-              {advanced.length ? (
-                <AdvancedSettings
-                  open={
-                    advanced.some(({ path }) => problems[path]) ||
-                    // Settings that are in use are not hidden.
-                    (!creating && differFromDefaults(advanced, base))
-                  }
-                >
-                  {advanced.map(settingField)}
-                </AdvancedSettings>
-              ) : null}
-            </>
-          )}
-        </div>
+            </SettingsGroup>
+          </div>
+        ) : null}
         {editable ? (
-          <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
-            {testable ? (
-              <Button
-                variant='outline'
-                disabled={testing || saving}
-                onClick={() => void test()}
-              >
-                {testing ? <Spinner /> : <PlugIcon aria-hidden />}
-                {t('authenticatorUi.form.test')}
-              </Button>
-            ) : null}
-            {restorable ? (
-              <Button
-                variant='outline'
-                disabled={testing || saving || reloading}
-                onClick={() => setAskingRestore(true)}
-              >
-                <RotateCcwIcon aria-hidden />
-                {t('authenticatorUi.restore.action')}
-              </Button>
-            ) : null}
-            <div className='ms-auto flex flex-wrap items-center gap-2'>
-              {!creating && dirty ? (
+          <SaveBar
+            dirty={dirty}
+            saving={saving}
+            waiting={reloading}
+            onDiscard={discard}
+            actions={
+              testable || restorable || onDelete ? (
                 <>
-                  <span
-                    role='status'
-                    className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'
-                  >
-                    <span
-                      aria-hidden
-                      className='size-1.5 rounded-full bg-(--status-warning)'
-                    />
-                    {t('settings.form.unsaved')}
-                  </span>
-                  <Button variant='ghost' disabled={saving} onClick={discard}>
-                    {t('settings.form.discard')}
-                  </Button>
+                  {testable ? (
+                    <Button
+                      variant='outline'
+                      disabled={testing || saving}
+                      onClick={() => void test()}
+                    >
+                      {testing ? <Spinner /> : <PlugIcon aria-hidden />}
+                      {t('authenticatorUi.form.test')}
+                    </Button>
+                  ) : null}
+                  {restorable ? (
+                    <Button
+                      variant='outline'
+                      disabled={testing || saving || reloading}
+                      onClick={() => setAskingRestore(true)}
+                    >
+                      <RotateCcwIcon aria-hidden />
+                      {t('authenticatorUi.restore.action')}
+                    </Button>
+                  ) : null}
+                  {onDelete ? (
+                    <Button
+                      variant='destructive'
+                      // What uses it is named above the settings.
+                      disabled={
+                        testing ||
+                        saving ||
+                        reloading ||
+                        Boolean(authenticator?.usedBy.length)
+                      }
+                      onClick={onDelete}
+                    >
+                      <Trash2Icon aria-hidden />
+                      {t('authenticatorUi.remove.action')}
+                    </Button>
+                  ) : null}
                 </>
-              ) : null}
-              {creating ? (
+              ) : undefined
+            }
+          >
+            {creating ? (
+              <>
                 <Button variant='outline' disabled={saving} onClick={onCancel}>
                   {t('account.cancel')}
                 </Button>
-              ) : null}
-              <Button
-                type='submit'
-                disabled={saving || reloading || (!creating && !dirty)}
-              >
-                {saving ? <Spinner /> : null}
-                {t(
-                  creating
-                    ? 'authenticatorUi.form.create'
-                    : 'settings.form.save',
-                )}
-              </Button>
-            </div>
-          </div>
+                <Button type='submit' disabled={saving || reloading}>
+                  {saving ? <Spinner /> : null}
+                  {t('authenticatorUi.form.create')}
+                </Button>
+              </>
+            ) : null}
+          </SaveBar>
         ) : null}
       </form>
       {leaveDialog}

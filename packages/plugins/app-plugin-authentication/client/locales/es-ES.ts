@@ -92,18 +92,6 @@ const esES: LocaleResource<typeof enUS> = {
       authenticators: 'Métodos de inicio de sesión',
       session: 'Sesiones y seguridad',
     },
-    issues: {
-      title_one: '{{count}} elemento requiere atención',
-      title_many: '{{count}} de elementos requieren atención',
-      title_other: '{{count}} elementos requieren atención',
-      passwordResetUnavailable:
-        'La recuperación de contraseña está desactivada: quien olvide su contraseña debe pedir a un administrador que la restablezca.',
-      publicOriginMissing:
-        'app.publicOrigin no está definido: no se pueden construir los enlaces de los correos ni las URL de retorno del inicio de sesión de terceros.',
-      registrationFeedback:
-        'Registrarse con un correo que ya tiene cuenta no ofrece ninguna indicación a la persona. Activa el inicio de sesión tras el registro, la verificación del correo o un aviso de usuario existente.',
-      view: 'Ver',
-    },
     status: {
       enabled: 'Activado',
       incomplete: 'Incompleto',
@@ -171,8 +159,6 @@ const esES: LocaleResource<typeof enUS> = {
       characters: 'caracteres',
     },
     reset: {
-      title: 'Contraseña olvidada (recuperación por correo)',
-      off: 'Desactivada',
       enabled: 'Recuperar por correo',
       senderMailer: 'Usa el servicio de correo {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -181,7 +167,7 @@ const esES: LocaleResource<typeof enUS> = {
       sender_none: 'No hay ningún remitente de correo configurado',
       publicOrigin: 'Dirección pública de la aplicación',
       publicOriginMissing:
-        'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
+        'Sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
       customLabel: 'Correos de restablecimiento',
       mailer: 'Servicio de envío',
       mailerDefault: 'Servicio de envío predeterminado ({{name}})',
@@ -281,6 +267,7 @@ const esES: LocaleResource<typeof enUS> = {
           'Un ajuste que cambiaste está fijado por el despliegue y no se puede cambiar aquí.',
         forbidden: 'No tienes permiso para cambiar estos ajustes.',
         failed: 'No se pudieron guardar los ajustes. Inténtalo de nuevo.',
+        partial: 'Solo se guardaron algunos de los cambios.',
       },
     },
   },
@@ -532,7 +519,7 @@ const esES: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Acceso con token Bearer',
       bearerHint:
-        'Las herramientas de línea de comandos llaman a la API con este token tras iniciar sesión. Se aplica al instante.',
+        'Las herramientas de línea de comandos llaman a la API con este token tras iniciar sesión.',
     },
     apiKeys: {
       description:

@@ -37,17 +37,6 @@ const messages = {
       authenticators: 'Authenticators',
       session: 'Sessions & security',
     },
-    issues: {
-      title_one: '{{count}} item needs attention',
-      title_other: '{{count}} items need attention',
-      passwordResetUnavailable:
-        'Password recovery is off: people who forget their password must ask an administrator to reset it.',
-      publicOriginMissing:
-        'app.publicOrigin is not set: links in emails and third-party sign-in callback URLs cannot be built.',
-      registrationFeedback:
-        'Registering with an email that already has an account gives the person no guidance. Turn on sign-in after registration, email verification or an existing-user notice.',
-      view: 'View',
-    },
     status: {
       enabled: 'On',
       incomplete: 'Incomplete',
@@ -114,8 +103,6 @@ const messages = {
       characters: 'characters',
     },
     reset: {
-      title: 'Forgot password (recovery by email)',
-      off: 'Off',
       enabled: 'Recover by email',
       senderMailer: 'Uses the mailer {{name}}',
       senderInline: 'Uses auth.email ({{provider}})',
@@ -123,7 +110,7 @@ const messages = {
       sender_custom: 'The application’s own callback',
       sender_none: 'No mail sender is configured',
       publicOrigin: 'Public address of the application',
-      publicOriginMissing: 'not set, so reset links cannot be built',
+      publicOriginMissing: 'Not set, so reset links cannot be built',
       customLabel: 'Reset emails',
       mailer: 'Mailer',
       mailerDefault: 'Default mailer ({{name}})',
@@ -219,6 +206,7 @@ const messages = {
           'A setting you changed is fixed by the deployment and can’t be changed here.',
         forbidden: 'You don’t have permission to change these settings.',
         failed: 'Could not save the settings. Try again.',
+        partial: 'Only some of the changes were saved.',
       },
     },
   },
@@ -469,7 +457,7 @@ const messages = {
     commandLine: {
       bearer: 'Bearer token access',
       bearerHint:
-        'Command-line tools call the API with this token after signing in. Applies at once.',
+        'Command-line tools call the API with this token after signing in.',
     },
     apiKeys: {
       description:

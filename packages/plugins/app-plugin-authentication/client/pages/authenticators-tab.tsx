@@ -38,7 +38,7 @@ import {
   ReadOnlyNotice,
   type SettingsTabProps,
 } from './authentication-settings-page-content.js';
-import { Notice } from './authenticator-fields.js';
+import { PaneNote } from './authenticator-fields.js';
 import { AuthenticatorForm } from './authenticator-form.js';
 import {
   authenticatorItems,
@@ -55,7 +55,6 @@ import {
   MethodPane,
   PaneHeader,
   ProviderPane,
-  SwitchRow,
 } from './authenticator-panes.js';
 import { translated, useCreateChoices } from './authenticator-choices.js';
 import { ConfirmDialog } from './confirm-dialog.js';
@@ -343,6 +342,7 @@ export function AuthenticatorsTab({
   const formOf = (
     authenticator: AuthenticatorView,
     title: string,
+    bearer?: AuthenticatorView,
   ): ReactNode => {
     const type = meta?.authenticatorTypes.find(
       (candidate) => candidate.type === authenticator.type,
@@ -353,7 +353,13 @@ export function AuthenticatorsTab({
         {...formProps}
         type={type}
         authenticator={authenticator}
+        bearer={bearer}
         title={title}
+        onDelete={
+          listEditable && authenticator.deletable
+            ? () => setDeleting(authenticator)
+            : undefined
+        }
         configuration={meta.configuration}
         onSaved={reload}
       />
@@ -363,12 +369,11 @@ export function AuthenticatorsTab({
   const settingsOf = (item: AuthenticatorItem): ReactNode => {
     const title = titleOf(item);
     switch (item.kind) {
-      case 'password': {
-        const { username } = item;
+      case 'password':
         return (
           <>
             {settings.password.enabled.value ? null : (
-              <Notice tone='info'>{t('authenticatorUi.password.off')}</Notice>
+              <PaneNote>{t('authenticatorUi.password.off')}</PaneNote>
             )}
             <PasswordSettings
               settings={settings}
@@ -376,23 +381,7 @@ export function AuthenticatorsTab({
               onSection={(section) => show(PASSWORD_ITEM, section)}
               onReveal={open}
               staysOnItem={staysOnItem}
-              rules={
-                username ? (
-                  <SwitchRow
-                    label={t('authenticatorUi.password.username')}
-                    hint={t('authenticatorUi.password.usernameHint')}
-                    checked={username.enabled}
-                    disabled={!canToggle(username) || waiting}
-                    onChange={(enabled) =>
-                      void toggleAuthenticator(
-                        username,
-                        t('authenticatorUi.password.username'),
-                        enabled,
-                      )
-                    }
-                  />
-                ) : null
-              }
+              username={item.username}
               onSaved={(saved) => {
                 onSaved(saved);
                 list.refetch();
@@ -402,35 +391,23 @@ export function AuthenticatorsTab({
             />
           </>
         );
-      }
       case 'commandLine': {
         const { authenticator, bearer, method } = item;
         return (
           <>
-            {bearer ? (
-              <SwitchRow
-                label={t('authenticatorUi.commandLine.bearer')}
-                hint={t('authenticatorUi.commandLine.bearerHint')}
-                checked={bearer.enabled}
-                disabled={!canToggle(bearer) || waiting}
-                onChange={(enabled) =>
-                  void toggleAuthenticator(
-                    bearer,
-                    t('authenticatorUi.commandLine.bearer'),
-                    enabled,
-                  )
-                }
-              />
-            ) : null}
-            {authenticator ? (
-              formOf(authenticator, title)
-            ) : list.data ? (
-              <Notice tone='info'>
+            {authenticator || !list.data ? null : (
+              <PaneNote>
                 {t('authenticatorUi.inCode', {
                   path: method?.config ?? 'auth.plugins',
                 })}
-              </Notice>
-            ) : null}
+              </PaneNote>
+            )}
+            {authenticator
+              ? formOf(authenticator, title, bearer)
+              : bearer
+                ? // Only the switch: what else can be done with it belongs to an authenticator not shown here.
+                  formOf({ ...bearer, restorable: false }, title, bearer)
+                : null}
           </>
         );
       }
@@ -473,11 +450,9 @@ export function AuthenticatorsTab({
     return (
       <>
         {authenticator?.diagnostic ? (
-          <Notice tone='warning'>{authenticator.diagnostic}</Notice>
+          <PaneNote>{authenticator.diagnostic}</PaneNote>
         ) : null}
-        {hidden ? (
-          <Notice tone='info'>{t('authenticatorUi.notOnPage')}</Notice>
-        ) : null}
+        {hidden ? <PaneNote>{t('authenticatorUi.notOnPage')}</PaneNote> : null}
       </>
     );
   };

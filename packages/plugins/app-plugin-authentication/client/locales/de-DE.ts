@@ -92,17 +92,6 @@ const deDE: LocaleResource<typeof enUS> = {
       authenticators: 'Anmeldemethoden',
       session: 'Sitzungen und Sicherheit',
     },
-    issues: {
-      title_one: '{{count}} Punkt braucht Aufmerksamkeit',
-      title_other: '{{count}} Punkte brauchen Aufmerksamkeit',
-      passwordResetUnavailable:
-        'Die Passwortwiederherstellung ist aus: Wer sein Passwort vergisst, muss einen Administrator bitten, es zurückzusetzen.',
-      publicOriginMissing:
-        'app.publicOrigin ist nicht gesetzt: Links in E-Mails und Callback-URLs für die Anmeldung über Drittanbieter können nicht erstellt werden.',
-      registrationFeedback:
-        'Wer sich mit einer E-Mail-Adresse registriert, die bereits ein Konto hat, erhält keinen Hinweis. Aktivieren Sie die Anmeldung nach der Registrierung, die E-Mail-Bestätigung oder einen Hinweis für bestehende Benutzer.',
-      view: 'Anzeigen',
-    },
     status: {
       enabled: 'An',
       incomplete: 'Unvollständig',
@@ -170,8 +159,6 @@ const deDE: LocaleResource<typeof enUS> = {
       characters: 'Zeichen',
     },
     reset: {
-      title: 'Passwort vergessen (Wiederherstellung per E-Mail)',
-      off: 'Aus',
       enabled: 'Per E-Mail wiederherstellen',
       senderMailer: 'Verwendet den Mailer {{name}}',
       senderInline: 'Verwendet auth.email ({{provider}})',
@@ -180,7 +167,7 @@ const deDE: LocaleResource<typeof enUS> = {
       sender_none: 'Es ist kein E-Mail-Versand konfiguriert',
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
-        'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
+        'Nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
       customLabel: 'Zurücksetzungs-E-Mails',
       mailer: 'Versanddienst',
       mailerDefault: 'Standard-Versanddienst ({{name}})',
@@ -278,6 +265,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Sie haben keine Berechtigung, diese Einstellungen zu ändern.',
         failed:
           'Die Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.',
+        partial: 'Nur ein Teil der Änderungen wurde gespeichert.',
       },
     },
   },
@@ -535,7 +523,7 @@ const deDE: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Zugriff mit Bearer-Token',
       bearerHint:
-        'Befehlszeilenwerkzeuge rufen die API nach der Anmeldung mit diesem Token auf. Wirkt sofort.',
+        'Befehlszeilenwerkzeuge rufen die API nach der Anmeldung mit diesem Token auf.',
     },
     apiKeys: {
       description:

@@ -1,4 +1,3 @@
-import { InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Input } from '../components/ui/input.js';
@@ -14,29 +13,25 @@ import { Switch } from '../components/ui/switch.js';
 import type { AuthenticatorFieldView } from '../settings/authenticators.js';
 import { useAuthenticationTranslation } from './i18n.js';
 
-const NOTICE_TONES = {
-  warning:
-    'border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)',
-  info: 'bg-muted/40 text-muted-foreground',
-} as const;
-
-/** What the reader should know about the settings below it. */
-export function Notice({
-  tone,
+/** What the reader should know about an authenticator, as plain text above its settings. */
+export function PaneNote({
   children,
 }: {
-  readonly tone: keyof typeof NOTICE_TONES;
   readonly children: ReactNode;
 }): ReactElement {
-  const Icon = tone === 'info' ? InfoIcon : TriangleAlertIcon;
   return (
-    <div
-      role='note'
-      className={`flex items-start gap-2 rounded-lg border px-4 py-2.5 text-sm ${NOTICE_TONES[tone]}`}
-    >
-      <Icon aria-hidden className='mt-0.5 size-4 shrink-0' />
-      <span className='min-w-0 break-words'>{children}</span>
-    </div>
+    <p className='text-sm break-words text-muted-foreground'>{children}</p>
+  );
+}
+
+/** Two inputs side by side, stacked on a phone. */
+export function FieldPair({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='grid items-start gap-5 md:grid-cols-2'>{children}</div>
   );
 }
 

@@ -74,17 +74,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       authenticators: '驗證器',
       session: '登入狀態與安全',
     },
-    issues: {
-      title_one: '有 {{count}} 個項目需要留意',
-      title_other: '有 {{count}} 個項目需要留意',
-      passwordResetUnavailable:
-        '密碼找回已關閉：忘記密碼的使用者必須請管理員重設。',
-      publicOriginMissing:
-        '未設定 app.publicOrigin：無法產生電子郵件中的連結和第三方登入的回呼網址。',
-      registrationFeedback:
-        '使用已有帳號的電子郵件註冊時，使用者得不到任何提示。請開啟註冊後自動登入、電子郵件驗證或已有使用者通知。',
-      view: '查看',
-    },
     status: {
       enabled: '已開啟',
       incomplete: '待補全',
@@ -148,8 +137,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       characters: '個字元',
     },
     reset: {
-      title: '忘記密碼（透過電子郵件找回）',
-      off: '關閉',
       enabled: '透過電子郵件找回密碼',
       senderMailer: '使用郵件器 {{name}}',
       senderInline: '使用 auth.email（{{provider}}）',
@@ -247,6 +234,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         locked: '您修改的某項設定已被部署設定鎖定，無法在此修改。',
         forbidden: '您沒有修改這些設定的權限。',
         failed: '設定儲存失敗，請再試一次。',
+        partial: '只儲存了部分變更。',
       },
     },
   },
@@ -479,7 +467,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     commandLine: {
       bearer: 'Bearer 權杖存取',
-      bearerHint: '命令列工具登入後以此權杖呼叫 API。變更立即生效。',
+      bearerHint: '命令列工具登入後以此權杖呼叫 API。',
     },
     apiKeys: {
       description:

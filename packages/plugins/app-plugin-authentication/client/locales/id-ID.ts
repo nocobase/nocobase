@@ -87,17 +87,6 @@ const idID: LocaleResource<typeof enUS> = {
       authenticators: 'Cara masuk',
       session: 'Sesi dan keamanan',
     },
-    issues: {
-      title_one: '{{count}} item perlu diperhatikan',
-      title_other: '{{count}} item perlu diperhatikan',
-      passwordResetUnavailable:
-        'Pemulihan kata sandi nonaktif: orang yang lupa kata sandi harus meminta administrator untuk meresetnya.',
-      publicOriginMissing:
-        'app.publicOrigin belum diatur: tautan di email dan URL callback masuk pihak ketiga tidak dapat dibuat.',
-      registrationFeedback:
-        'Mendaftar dengan email yang sudah memiliki akun tidak memberi petunjuk apa pun kepada orang tersebut. Aktifkan masuk setelah pendaftaran, verifikasi email, atau pemberitahuan pengguna yang sudah ada.',
-      view: 'Lihat',
-    },
     status: {
       enabled: 'Aktif',
       incomplete: 'Belum lengkap',
@@ -164,8 +153,6 @@ const idID: LocaleResource<typeof enUS> = {
       characters: 'karakter',
     },
     reset: {
-      title: 'Lupa kata sandi (pemulihan lewat email)',
-      off: 'Nonaktif',
       enabled: 'Pulihkan lewat email',
       senderMailer: 'Menggunakan mailer {{name}}',
       senderInline: 'Menggunakan auth.email ({{provider}})',
@@ -174,7 +161,7 @@ const idID: LocaleResource<typeof enUS> = {
       sender_none: 'Pengirim email belum dikonfigurasi',
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
-        'belum diatur, sehingga tautan reset tidak dapat dibuat',
+        'Belum diatur, sehingga tautan reset tidak dapat dibuat',
       customLabel: 'Email atur ulang',
       mailer: 'Layanan pengirim',
       mailerDefault: 'Layanan pengirim default ({{name}})',
@@ -268,6 +255,7 @@ const idID: LocaleResource<typeof enUS> = {
           'Pengaturan yang Anda ubah dikunci oleh konfigurasi penerapan dan tidak bisa diubah di sini.',
         forbidden: 'Anda tidak punya izin untuk mengubah pengaturan ini.',
         failed: 'Pengaturan tidak bisa disimpan. Coba lagi.',
+        partial: 'Hanya sebagian perubahan yang tersimpan.',
       },
     },
   },
@@ -517,7 +505,7 @@ const idID: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Akses token Bearer',
       bearerHint:
-        'Alat baris perintah memanggil API dengan token ini setelah masuk. Langsung berlaku.',
+        'Alat baris perintah memanggil API dengan token ini setelah masuk.',
     },
     apiKeys: {
       description:

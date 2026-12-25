@@ -1,5 +1,4 @@
 import { pageAccess } from '@nocobase/authorization/core/access';
-import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.js';
 import { usePermission } from '../permissions.js';
+import type { AuthenticatorView } from '../settings/authenticators.js';
 import type {
   AuthenticationSettings,
   InvitationSenderDescription,
@@ -31,7 +31,17 @@ import {
   sectionOf,
   type PasswordSection,
 } from './settings-form.js';
-import { SettingsCard, SettingsGroup, SettingsRow } from './settings-rows.js';
+import {
+  CompanionRow,
+  SettingsCard,
+  SettingsGroup,
+  SettingsPair,
+  SettingsRow,
+} from './settings-rows.js';
+import {
+  useCompanionSwitch,
+  type CompanionSwitch,
+} from './use-companion-switch.js';
 import { useAuthenticationTranslation, useDuration } from './i18n.js';
 import {
   PASSWORD_ITEM,
@@ -64,66 +74,10 @@ function AddMailChannelLink(): ReactElement {
   );
 }
 
-/** Where each problem's "View" moves to: the part of the password settings and the setting there. */
-const ISSUE_TARGETS: Record<
-  AuthenticationSettings['issues'][number]['code'],
-  { readonly section: PasswordSection; readonly setting: string }
-> = {
-  passwordResetUnavailable: {
-    section: 'recovery',
-    setting: 'passwordResetUnavailable',
-  },
-  publicOriginMissing: { section: 'recovery', setting: 'publicOriginMissing' },
-  registrationFeedback: { section: 'registration', setting: 'autoSignIn' },
-};
-/** Links configuration warnings to the setting to fix. */
-export function Issues({
-  settings,
-  onOpen,
-}: {
-  readonly settings: AuthenticationSettings;
-  /** Shows the place and moves to the setting (its `data-setting`) the problem is about. */
-  readonly onOpen: AuthenticationSettingsPageState['open'];
-}): ReactElement | null {
-  const { t } = useAuthenticationTranslation();
-  if (!settings.issues.length) return null;
-  return (
-    <div
-      role='status'
-      className='rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200'
-    >
-      <div className='flex items-center gap-2 font-semibold'>
-        <TriangleAlertIcon className='size-4' aria-hidden />
-        {t('settings.issues.title', { count: settings.issues.length })}
-      </div>
-      <ul className='mt-2 space-y-1.5'>
-        {settings.issues.map((issue) => (
-          <li
-            key={issue.code}
-            className='flex flex-wrap items-baseline gap-x-2'
-          >
-            <span>{t(`settings.issues.${issue.code}`)}</span>
-            <button
-              type='button'
-              className='font-medium underline underline-offset-2'
-              onClick={() => {
-                const { section, setting } = ISSUE_TARGETS[issue.code];
-                onOpen({ item: PASSWORD_ITEM, section }, setting);
-              }}
-            >
-              {t('settings.issues.view')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** What every form of settings receives: the settings, and how to show what a save answered or read them again. */
 export interface SettingsTabProps {
   readonly settings: AuthenticationSettings;
-  /** Shows the settings a save answered, so the problems at the top follow at once. */
+  /** Shows the settings a save answered, so the page follows at once. */
   readonly onSaved?: (settings: AuthenticationSettings) => void;
   /** Reads the settings again, as after someone else saved first. */
   readonly onReload?: () => void;
@@ -159,11 +113,7 @@ export function ReadOnlyNotice({
     : !configuration.storeEnabled
       ? t('settings.form.storeDisabled')
       : t('settings.form.viewOnly');
-  return (
-    <p className='rounded-lg border bg-muted/30 px-4 py-2.5 text-sm text-muted-foreground'>
-      {message}
-    </p>
-  );
+  return <p className='text-sm text-muted-foreground'>{message}</p>;
 }
 
 /** Self-registration and invitations. */
@@ -351,41 +301,64 @@ function InvitationMailer({
 interface SectionProps {
   readonly editor: SettingsEditor;
   readonly settings: AuthenticationSettings;
+  /** Whether people can sign in with a username, where the application has usernames. */
+  readonly username?: CompanionSwitch;
 }
 
-/** How long passwords are, and how usernames look. */
-function RulesSection({ editor, settings }: SectionProps): ReactElement {
+/** Whether usernames sign people in and how they look, and how long passwords are. */
+function RulesSection({
+  editor,
+  settings,
+  username,
+}: SectionProps): ReactElement {
   const { t } = useAuthenticationTranslation();
   const { password } = settings;
   const characters = t('settings.password.characters');
   return (
-    <SettingsGroup>
-      <NumberSetting
-        editor={editor}
-        label={t('settings.password.minLength')}
-        limits={LIMITS.passwordLength}
-        name='minPasswordLength'
-        unit={characters}
-      />
-      <NumberSetting
-        editor={editor}
-        label={t('settings.password.maxLength')}
-        limits={LIMITS.passwordLength}
-        name='maxPasswordLength'
-        unit={characters}
-      />
-      {password.username ? (
-        <SettingsRow
-          label={t('settings.password.username')}
-          origin={password.username.origin}
-        >
-          {t('settings.password.usernameValue', {
-            min: password.username.minLength,
-            max: password.username.maxLength,
-          })}
-        </SettingsRow>
+    <div className='divide-y'>
+      {username ? (
+        <SettingsGroup>
+          <CompanionRow
+            canEdit={editor.canEdit}
+            companion={username}
+            disabled={editor.saving}
+            hint={t('authenticatorUi.password.usernameHint')}
+            label={t('authenticatorUi.password.username')}
+          />
+        </SettingsGroup>
       ) : null}
-    </SettingsGroup>
+      <SettingsPair>
+        <NumberSetting
+          editor={editor}
+          label={t('settings.password.minLength')}
+          limits={LIMITS.passwordLength}
+          name='minPasswordLength'
+          stacked
+          unit={characters}
+        />
+        <NumberSetting
+          editor={editor}
+          label={t('settings.password.maxLength')}
+          limits={LIMITS.passwordLength}
+          name='maxPasswordLength'
+          stacked
+          unit={characters}
+        />
+      </SettingsPair>
+      {password.username ? (
+        <SettingsGroup>
+          <SettingsRow
+            label={t('settings.password.username')}
+            origin={password.username.origin}
+          >
+            {t('settings.password.usernameValue', {
+              min: password.username.minLength,
+              max: password.username.maxLength,
+            })}
+          </SettingsRow>
+        </SettingsGroup>
+      ) : null}
+    </div>
   );
 }
 
@@ -417,16 +390,7 @@ function RecoverySection({ editor, settings }: SectionProps): ReactElement {
     reset.mailer.value,
   );
   return (
-    <SettingsGroup
-      action={
-        <StatusBadge on={reset.available} tone='warning'>
-          {reset.available
-            ? t('settings.status.enabled')
-            : t('settings.reset.off')}
-        </StatusBadge>
-      }
-      title={t('settings.reset.title')}
-    >
+    <SettingsGroup>
       {reset.customSender ? (
         <SettingsRow
           label={t('settings.reset.customLabel')}
@@ -437,7 +401,6 @@ function RecoverySection({ editor, settings }: SectionProps): ReactElement {
       ) : (
         <>
           <SwitchSetting
-            anchor='passwordResetUnavailable'
             editor={editor}
             label={t('settings.reset.enabled')}
             name='passwordResetEnabled'
@@ -463,7 +426,7 @@ function RecoverySection({ editor, settings }: SectionProps): ReactElement {
         </>
       )}
       <SettingsRow
-        anchor='publicOriginMissing'
+        anchor='publicOrigin'
         label={t('settings.reset.publicOrigin')}
         origin={app.publicOrigin.origin}
       >
@@ -472,9 +435,9 @@ function RecoverySection({ editor, settings }: SectionProps): ReactElement {
             {app.publicOrigin.value}
           </code>
         ) : (
-          <StatusBadge on={false} tone='warning'>
+          <span className='text-muted-foreground'>
             {t('settings.reset.publicOriginMissing')}
-          </StatusBadge>
+          </span>
         )}
       </SettingsRow>
     </SettingsGroup>
@@ -497,7 +460,7 @@ export function PasswordSettings({
   onSection,
   onReveal,
   staysOnItem,
-  rules,
+  username,
   onSaved = () => undefined,
   onReload = () => undefined,
   reloading = false,
@@ -507,20 +470,19 @@ export function PasswordSettings({
   /** Moves to a setting of another part, such as one that is not accepted. */
   readonly onReveal: AuthenticationSettingsPageState['open'];
   readonly staysOnItem: AuthenticationSettingsPageState['staysOnItem'];
-  /** Shown above the password rules, such as the switch for usernames. */
-  readonly rules?: ReactNode;
+  /** The authenticator that lets people sign in with a username, saved with these settings. */
+  readonly username?: AuthenticatorView;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const companion = useCompanionSwitch(username);
   return (
     <SettingsForm
+      companion={companion}
       onReload={onReload}
       onSaved={onSaved}
       reloading={reloading}
       reveal={(key) =>
-        onReveal(
-          { item: PASSWORD_ITEM, section: sectionOf(key) },
-          key === 'passwordResetEnabled' ? 'passwordResetUnavailable' : key,
-        )
+        onReveal({ item: PASSWORD_ITEM, section: sectionOf(key) }, key)
       }
       settings={settings}
       stays={staysOnItem}
@@ -547,8 +509,11 @@ export function PasswordSettings({
             const Section = SECTIONS[name];
             return (
               <TabsContent key={name} value={name} className='mt-3 space-y-5'>
-                {name === 'rules' ? rules : null}
-                <Section editor={editor} settings={settings} />
+                <Section
+                  editor={editor}
+                  settings={settings}
+                  username={companion}
+                />
               </TabsContent>
             );
           })}
@@ -607,6 +572,7 @@ export function SessionTab({
             <ChoiceSetting
               editor={editor}
               label={t('settings.session.storage')}
+              className='max-w-72'
               name='storeSessionInDatabase'
               options={[
                 {

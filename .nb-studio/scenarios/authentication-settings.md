@@ -25,19 +25,19 @@ function: Authentication settings
   {
     "key": "authentication-settings.settings-read-only",
     "title": "A person looks at a setting they cannot change on the Authentication page",
-    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one note at the top says why.",
+    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one line of text at the top says why.",
     "permission": true
   },
   {
     "key": "authentication-settings.settings-unsaved",
     "title": "An administrator leaves or saves the Authentication settings with changes someone else saved first",
-    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds. Turning an authenticator on or off applies at once and keeps what is typed in its form.",
+    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds. Turning an authenticator on or off with the switch at its top or from its menu applies at once and keeps what is typed in its form.",
     "permission": true
   },
   {
-    "key": "authentication-settings.issue-view",
-    "title": "An administrator follows a problem listed at the top of the Authentication page",
-    "expected": "View opens the authenticator or tab that holds the setting to fix and moves to it; after the fix is saved, the problem is no longer listed.",
+    "key": "authentication-settings.form-switches",
+    "title": "An administrator changes a switch inside an authenticator's form",
+    "expected": "Sign-in with a username under Email & password and Bearer token access under Command line sign-in change only once Save is chosen, together with the other changes of the form, and Discard changes puts them back. When only a part could be saved, the page says so and keeps the rest unsaved.",
     "permission": true
   },
   {
@@ -121,7 +121,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.provider-incomplete",
     "title": "An administrator checks a provider configured without its client secret",
-    "expected": "With GitHub configured in code without clientSecret, GitHub is marked as having a problem in the list and its details say clientSecret is missing; once clientSecret is set and the application restarted, the mark and the warning are gone."
+    "expected": "With GitHub configured in code without clientSecret, GitHub is marked as having a problem in the list and its details say clientSecret is missing; once clientSecret is set and the application restarted, the mark and the text are gone."
   },
   {
     "key": "authentication-settings.users-link-permission",

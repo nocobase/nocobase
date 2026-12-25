@@ -94,18 +94,6 @@ const frFR: LocaleResource<typeof enUS> = {
       authenticators: 'Méthodes de connexion',
       session: 'Sessions et sécurité',
     },
-    issues: {
-      title_one: '{{count}} élément demande de l’attention',
-      title_many: '{{count}} éléments demandent de l’attention',
-      title_other: '{{count}} éléments demandent de l’attention',
-      passwordResetUnavailable:
-        'La récupération du mot de passe est désactivée : les personnes qui oublient leur mot de passe doivent demander sa réinitialisation à un administrateur.',
-      publicOriginMissing:
-        "app.publicOrigin n'est pas défini : les liens dans les e-mails et les URL de rappel de connexion tierce ne peuvent pas être construits.",
-      registrationFeedback:
-        "S'inscrire avec une adresse e-mail qui a déjà un compte ne donne aucune indication à la personne. Activez la connexion après l'inscription, la vérification de l'e-mail ou un avis aux utilisateurs existants.",
-      view: 'Afficher',
-    },
     status: {
       enabled: 'Activé',
       incomplete: 'Incomplet',
@@ -173,8 +161,6 @@ const frFR: LocaleResource<typeof enUS> = {
       characters: 'caractères',
     },
     reset: {
-      title: 'Mot de passe oublié (récupération par e-mail)',
-      off: 'Désactivée',
       enabled: 'Récupération par e-mail',
       senderMailer: "Utilise l'expéditeur {{name}}",
       senderInline: 'Utilise auth.email ({{provider}})',
@@ -183,7 +169,7 @@ const frFR: LocaleResource<typeof enUS> = {
       sender_none: "Aucun service d'envoi d'e-mails n'est configuré",
       publicOrigin: "Adresse publique de l'application",
       publicOriginMissing:
-        'non définie, les liens de réinitialisation ne peuvent donc pas être construits',
+        'Non définie, les liens de réinitialisation ne peuvent donc pas être construits',
       customLabel: 'E-mails de réinitialisation',
       mailer: "Service d'envoi",
       mailerDefault: "Service d'envoi par défaut ({{name}})",
@@ -284,6 +270,7 @@ const frFR: LocaleResource<typeof enUS> = {
           'Un réglage modifié est fixé par le déploiement et ne peut pas être changé ici.',
         forbidden: 'Vous n’avez pas l’autorisation de modifier ces réglages.',
         failed: 'Impossible d’enregistrer les réglages. Réessayez.',
+        partial: 'Seule une partie des modifications a été enregistrée.',
       },
     },
   },
@@ -538,7 +525,7 @@ const frFR: LocaleResource<typeof enUS> = {
     commandLine: {
       bearer: 'Accès par jeton Bearer',
       bearerHint:
-        'Les outils en ligne de commande appellent l’API avec ce jeton après la connexion. Effet immédiat.',
+        'Les outils en ligne de commande appellent l’API avec ce jeton après la connexion.',
     },
     apiKeys: {
       description:

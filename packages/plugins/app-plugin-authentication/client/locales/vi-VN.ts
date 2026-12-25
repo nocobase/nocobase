@@ -89,17 +89,6 @@ const viVN: LocaleResource<typeof enUS> = {
       authenticators: 'Cách đăng nhập',
       session: 'Phiên và bảo mật',
     },
-    issues: {
-      title_one: '{{count}} mục cần chú ý',
-      title_other: '{{count}} mục cần chú ý',
-      passwordResetUnavailable:
-        'Khôi phục mật khẩu đang tắt: người quên mật khẩu phải nhờ quản trị viên đặt lại.',
-      publicOriginMissing:
-        'app.publicOrigin chưa được đặt: không thể tạo liên kết trong email và URL callback đăng nhập của bên thứ ba.',
-      registrationFeedback:
-        'Đăng ký bằng email đã có tài khoản sẽ không đưa ra hướng dẫn nào cho người dùng. Hãy bật đăng nhập sau khi đăng ký, xác minh email hoặc thông báo cho người dùng hiện có.',
-      view: 'Xem',
-    },
     status: {
       enabled: 'Bật',
       incomplete: 'Chưa hoàn tất',
@@ -166,8 +155,6 @@ const viVN: LocaleResource<typeof enUS> = {
       characters: 'ký tự',
     },
     reset: {
-      title: 'Quên mật khẩu (khôi phục qua email)',
-      off: 'Tắt',
       enabled: 'Khôi phục qua email',
       senderMailer: 'Dùng trình gửi thư {{name}}',
       senderInline: 'Dùng auth.email ({{provider}})',
@@ -175,7 +162,7 @@ const viVN: LocaleResource<typeof enUS> = {
       sender_custom: 'Callback riêng của ứng dụng',
       sender_none: 'Chưa cấu hình trình gửi thư',
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
-      publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
+      publicOriginMissing: 'Chưa đặt nên không thể tạo liên kết đặt lại',
       customLabel: 'Email đặt lại mật khẩu',
       mailer: 'Dịch vụ gửi thư',
       mailerDefault: 'Dịch vụ gửi thư mặc định ({{name}})',
@@ -269,6 +256,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Một cài đặt bạn đổi bị cấu hình triển khai cố định và không thể đổi tại đây.',
         forbidden: 'Bạn không có quyền thay đổi các cài đặt này.',
         failed: 'Không lưu được cài đặt. Hãy thử lại.',
+        partial: 'Chỉ một phần thay đổi đã được lưu.',
       },
     },
   },
@@ -514,8 +502,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     commandLine: {
       bearer: 'Truy cập bằng token Bearer',
-      bearerHint:
-        'Công cụ dòng lệnh gọi API bằng token này sau khi đăng nhập. Áp dụng ngay.',
+      bearerHint: 'Công cụ dòng lệnh gọi API bằng token này sau khi đăng nhập.',
     },
     apiKeys: {
       description:
