@@ -1679,6 +1679,9 @@ describe('Departments & members', () => {
       // The failed reload is not hidden behind the empty box the page knew before.
       await screen.findByText('Unable to load data');
       expect(screen.queryByText('No departments yet')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Add department' }),
+      ).toBeTruthy();
       failTree = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
@@ -1836,7 +1839,8 @@ describe('Departments & members', () => {
       await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
         answer: (call) =>
-          call.path === 'departments/tree'
+          call.path === 'departments/tree' ||
+          call.path === 'departments/members'
             ? new Response(null, { status: 500 })
             : undefined,
       });
@@ -1846,6 +1850,7 @@ describe('Departments & members', () => {
       expect(
         screen.queryByRole('button', { name: 'Add department' }),
       ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
       expect(screen.queryByText('No departments yet')).toBeNull();
     });
   });

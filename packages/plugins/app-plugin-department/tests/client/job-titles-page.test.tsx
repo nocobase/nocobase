@@ -547,9 +547,10 @@ describe('Job titles', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The failed reload is not hidden behind the empty box the page knew before.
       await screen.findByText('Unable to load data');
+      // A refresh that fails keeps the button; only a list never read has none.
       expect(
-        screen.queryByRole('button', { name: 'Add job title' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Add job title' }),
+      ).toBeTruthy();
       expect(screen.queryByText('No job titles yet')).toBeNull();
       failList = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

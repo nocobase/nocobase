@@ -210,10 +210,13 @@ export function MembersView(): ReactElement {
     reloadTree();
     reloadMembers();
   }, [reloadTree, reloadMembers]);
+  // Members can be added once a list of them has been read; a later one that loads or fails keeps the button.
+  const [membersRead, setMembersRead] = useState(false);
+  if (members.data && !membersRead) setMembersRead(true);
   // The organization has no department the viewer can read.
   const noDepartments = knownTree?.departments.length === 0 && !tree.failure;
   // A department belongs in a tree that has been read; without one nobody knows what it is added to.
-  const canAddDepartment = access.manage && Boolean(knownTree) && !tree.failure;
+  const canAddDepartment = access.manage && Boolean(knownTree);
   const { search: listSearch } = location;
   const addDepartment = useCallback(
     () => void navigate({ pathname: 'departments/new', search: listSearch }),
@@ -382,7 +385,7 @@ export function MembersView(): ReactElement {
           })}
         </span>
       ))}
-      {access.manage ? (
+      {access.manage && membersRead ? (
         <Button onClick={addMembers} className={cn(mobile && 'w-full')}>
           <UserPlusIcon />
           {t('addMembers.title')}

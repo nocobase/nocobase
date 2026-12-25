@@ -119,7 +119,7 @@ export function JobTitlesView(): ReactElement {
     [navigate, listSearch],
   );
   // The header offers the first job title and every later one in the same place, once it is known which it is.
-  const canAdd = access.manage && Boolean(knownCounts) && !failed;
+  const canAdd = access.manage && Boolean(knownCounts);
   const addLabel = t('jobTitle.add');
   const refreshLabel = t('common.refresh');
   const headerActions = useMemo(
