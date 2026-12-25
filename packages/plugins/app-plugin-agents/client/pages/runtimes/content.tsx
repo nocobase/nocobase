@@ -11,6 +11,12 @@
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
+import {
+  ApiClientError,
+  ListEmpty,
+  ListError,
+  ListNoResults,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -27,11 +33,7 @@ import { Link, Outlet, useSearchParams } from 'react-router';
 import { WorkspaceDiskTag } from './workspace-diagnostics.js';
 import type { RunnerListItem } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../../components/ag-states.js';
+import { AgListSkeleton } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { ListPagination } from '../../components/list-pagination.js';
 import {
@@ -149,6 +151,16 @@ export function RuntimesContent({
     queryKey: agentsKeys.runners,
     queryFn: () => api.runners(),
   });
+  // A retry of a failed first load clears the query's error while it runs; keep showing the failure until it settles.
+  const [retriedError, setRetriedError] = useState<unknown>();
+  const loadError = runners.data ? null : (runners.error ?? retriedError);
+  const loadStatus =
+    loadError instanceof ApiClientError ? loadError.status : undefined;
+  const retryLoad = async (): Promise<void> => {
+    setRetriedError(runners.error);
+    await runners.refetch();
+    setRetriedError(undefined);
+  };
   const settled = (): void => {
     void queryClient.invalidateQueries({ queryKey: agentsKeys.runners });
     void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -236,18 +248,26 @@ export function RuntimesContent({
   };
 
   let content: ReactElement;
-  if (runners.isError && !runners.data)
+  if (loadError)
     content = (
-      <AgLoadError
+      <ListError
         title={t('runtimes.loadFailed')}
-        error={runners.error}
-        onRetry={() => void runners.refetch()}
+        description={t(
+          loadStatus === 403
+            ? 'common.forbidden'
+            : loadStatus === 404
+              ? 'common.notFound'
+              : 'common.requestFailed',
+        )}
+        // Retrying cannot fix a refusal.
+        onRetry={loadStatus === 403 ? undefined : () => void retryLoad()}
+        retrying={runners.isFetching}
       />
     );
   else if (!runners.data) content = <AgListSkeleton />;
   else if (runners.data.length === 0)
     content = (
-      <AgEmpty
+      <ListEmpty
         icon={<MonitorIcon />}
         title={t('runtimes.emptyTitle')}
         description={t('runtimes.emptyDescription')}
@@ -393,15 +413,10 @@ export function RuntimesContent({
           </>
         ) : filtered && revoked.length > 0 ? null : filtered ? (
           // Matches only among the revoked runtimes below: those are the result, not "nothing matches".
-          <div
-            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-            data-testid='runtimes-no-match'
-          >
-            <p>{t('runtimes.noMatch')}</p>
-            <Button variant='outline' size='sm' onClick={clearFilters}>
-              {t('runtimes.filters.clear')}
-            </Button>
-          </div>
+          <ListNoResults
+            description={t('runtimes.noMatch')}
+            onClear={clearFilters}
+          />
         ) : (
           <p className='text-sm text-muted-foreground'>
             {t('runtimes.noneConnected')}
@@ -439,15 +454,18 @@ export function RuntimesContent({
     <Layout
       actions={
         <>
-          <Button
-            className={PHONE_ICON}
-            aria-label={t('runtimes.add')}
-            nativeButton={false}
-            render={<Link to='connect' />}
-          >
-            <PlusIcon data-icon='inline-start' />
-            <span className='max-sm:sr-only'>{t('runtimes.add')}</span>
-          </Button>
+          {/* Offered once the list is known, not while it first loads or after that load failed. */}
+          {runners.data ? (
+            <Button
+              className={PHONE_ICON}
+              aria-label={t('runtimes.add')}
+              nativeButton={false}
+              render={<Link to='connect' />}
+            >
+              <PlusIcon data-icon='inline-start' />
+              <span className='max-sm:sr-only'>{t('runtimes.add')}</span>
+            </Button>
+          ) : null}
           <RefreshButton
             refreshing={runners.isFetching}
             onRefresh={() => runners.refetch()}

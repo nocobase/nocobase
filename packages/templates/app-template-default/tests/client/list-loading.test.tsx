@@ -149,7 +149,7 @@ describe('standard list loading feedback', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
     expect(screen.queryByText('Previous query')).toBeNull();
-    expect(screen.queryByText(enUS.listFeedback.empty)).toBeNull();
+    expect(document.querySelector('[data-slot="list-placeholder"]')).toBeNull();
     expect(screen.getByRole('table')).toBe(table);
     expect(screen.getAllByRole('cell')[0]).toHaveStyle({ height: '420px' });
     view.rerender(

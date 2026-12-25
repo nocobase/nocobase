@@ -49,11 +49,8 @@ const messages = {
     retry: 'Retry',
     retrying: 'Retrying…',
     signIn: 'Sign in',
-    empty: 'No data yet',
-    noResults: 'No results',
     forbidden: 'Access denied',
     unauthenticated: 'Session expired',
-    failed: 'Unable to load list',
   },
   pendingFeedback: {
     longWait: 'This is taking longer than usual. You can keep waiting.',
@@ -67,6 +64,8 @@ const messages = {
     refreshing: 'Refreshing',
   },
   management: {
+    noMatch: 'No user matches the search or filters.',
+    loadFailed: 'Unable to load users',
     outcomeRetryRefused:
       'Retrying the last save was refused for the reason below, so whether the earlier save went through is still unknown. Check the Users list for it. If it is not there, choose Not saved to edit the form and save again.',
     assignRoleRequired:

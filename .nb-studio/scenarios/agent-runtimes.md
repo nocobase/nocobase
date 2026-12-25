@@ -157,6 +157,16 @@ function: Agent runtime administration
     "title": "Two administrators set different tools' pause thresholds at once",
     "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",
     "permission": true
+  },
+  {
+    "key": "agent-runtimes.empty",
+    "title": "An administrator opens Runtimes before any runtime is connected",
+    "expected": "The page says that no runtimes are connected yet and what connecting one allows, without column headers, filters or a zero count, and Add runtime appears once, in the page header."
+  },
+  {
+    "key": "agent-runtimes.load-failed",
+    "title": "An administrator opens Runtimes while the list cannot be loaded",
+    "expected": "The page says that the runtimes could not be loaded and does not offer Add runtime or the empty-list text. Retry keeps the message on screen until the list loads, and then the runtimes and Add runtime appear."
   }
 ]
 ```

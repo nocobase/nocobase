@@ -76,11 +76,9 @@ describe('shared table and card feedback', () => {
     );
     await user.type(screen.getByLabelText('Camera filter'), 'missing');
     const status = screen.getByRole('status');
-    expect(status.textContent).toBe(enUS.listFeedback.noResults);
-    expect(status.closest('td')).not.toBeNull();
+    expect(status).toHaveTextContent('No matching results');
     expect(within(status).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByLabelText('Camera filter')).toHaveValue('');
     expect(screen.getByRole('cell', { name: 'Camera' })).toBeVisible();
@@ -118,7 +116,7 @@ describe('shared table and card feedback', () => {
     expect(screen.queryByText('Private row')).not.toBeInTheDocument();
   });
 
-  it('keeps table structure and places each non-ready state in its body', async () => {
+  it('keeps the table for loading, denied and stale states and replaces it when there is nothing to list', async () => {
     const user = userEvent.setup();
     const columns: ColumnDef<{ id: string }>[] = [
       { accessorKey: 'id', header: 'ID' },
@@ -136,30 +134,43 @@ describe('shared table and card feedback', () => {
       options,
     );
     const states = [
-      ['loading', 'status'],
-      ['empty', 'status'],
-      ['no-results', 'status'],
-      ['forbidden', 'alert'],
-      ['unauthenticated', 'alert'],
-      ['failed', 'alert'],
+      ['loading', 'status', true, []],
+      ['empty', 'status', false, []],
+      ['no-results', 'status', false, ['Clear filters']],
+      ['forbidden', 'alert', true, []],
+      ['unauthenticated', 'alert', true, ['Sign in']],
+      ['failed', 'alert', false, ['Retry']],
     ] as const;
-    for (const [state, role] of states) {
+    for (const [state, role, framed, actions] of states) {
       view.rerender(
         <DataTable
           columns={columns}
           data={[]}
           listState={state}
           toolbar={toolbar}
+          search={<input aria-label='Search' />}
+          filters={<input aria-label='Status' />}
+          summary='0 records'
           onClearFilters={() => undefined}
           onRetry={() => undefined}
         />,
       );
-      expect(screen.getByRole('table')).toBeVisible();
-      expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+      const message = await screen.findByRole(role);
+      expect(message.closest('td') !== null).toBe(framed);
+      expect(screen.queryAllByRole('columnheader')).toHaveLength(
+        framed ? 1 : 0,
+      );
+      // One recovery action, never repeated between the toolbar and the message.
       expect(
-        screen.getByRole('button', { name: 'Search tools' }),
-      ).toBeVisible();
-      expect((await screen.findByRole(role)).closest('td')).not.toBeNull();
+        screen.getAllByRole('button').map((button) => button.textContent),
+      ).toEqual(['Search tools', ...actions]);
+      // Only a truly empty list has nothing to search; a failed or filtered one keeps its conditions.
+      for (const name of ['Search', 'Status'])
+        expect(screen.queryAllByLabelText(name)).toHaveLength(
+          state === 'empty' ? 0 : 1,
+        );
+      expect(screen.queryAllByText('0 records')).toHaveLength(framed ? 1 : 0);
+      expect(screen.queryByText(/Page \d/)).not.toBeInTheDocument();
     }
 
     view.rerender(
@@ -177,21 +188,38 @@ describe('shared table and card feedback', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
   });
 
-  it('renders each built-in state as one icon and one short line without inline actions', async () => {
-    const view = await renderWithApp(<ListFeedback state='empty' />, options);
-    const states = [
-      ['empty', 'status'],
-      ['no-results', 'status'],
-      ['forbidden', 'alert'],
-      ['unauthenticated', 'alert'],
-      ['failed', 'alert'],
-    ] as const;
-    for (const [state, role] of states) {
-      view.rerender(<ListFeedback state={state} />);
-      const status = screen.getByRole(role);
-      expect(status.textContent).toBe(
-        enUS.listFeedback[state === 'no-results' ? 'noResults' : state],
+  it.each([undefined, 'empty', 'ready'] as const)(
+    'never calls a filtered list without rows empty (listState %s)',
+    async (listState) => {
+      await renderWithApp(
+        <DataTable
+          columns={[{ accessorKey: 'id', header: 'ID' }]}
+          data={[]}
+          listState={listState}
+          filtered
+          search={<input aria-label='Search' />}
+          emptyMessage='Create the first record'
+          onClearFilters={() => undefined}
+        />,
+        options,
       );
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'No matching results',
+      );
+      expect(screen.queryByText('Create the first record')).toBeNull();
+      expect(screen.getByLabelText('Search')).toBeVisible();
+    },
+  );
+
+  it('renders each denied state as one icon and one short line without inline actions', async () => {
+    const view = await renderWithApp(
+      <ListFeedback state='forbidden' />,
+      options,
+    );
+    for (const state of ['forbidden', 'unauthenticated'] as const) {
+      view.rerender(<ListFeedback state={state} />);
+      const status = screen.getByRole('alert');
+      expect(status.textContent).toBe(enUS.listFeedback[state]);
       expect(status.querySelector('svg')).toHaveAttribute(
         'aria-hidden',
         'true',
@@ -213,7 +241,7 @@ describe('shared table and card feedback', () => {
     );
     // One element, so the host's sibling spacing cannot open a gap between the status line and its content.
     expect(screen.getByTestId('host').childElementCount).toBe(1);
-    expect(screen.getByText(enUS.listFeedback.empty)).toBeVisible();
+    expect(screen.getByText('No data yet')).toBeVisible();
     expect(screen.getByText('Business empty')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create record' })).toBeVisible();
   });
@@ -230,7 +258,7 @@ describe('shared table and card feedback', () => {
       { ...options, locale: 'zh-CN' },
     );
     const status = screen.getByRole('status');
-    expect(status.textContent).toBe(zhCN.listFeedback.noResults);
+    expect(status).toHaveTextContent('未找到匹配项');
     expect(within(status).queryByRole('button')).not.toBeInTheDocument();
     const button = screen.getByRole('button', {
       name: zhCN.listFeedback.clear,
@@ -273,9 +301,7 @@ describe('shared table and card feedback', () => {
       </>,
       options,
     );
-    expect(screen.getByRole('alert').textContent).toBe(
-      enUS.listFeedback.failed,
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Unable to load data');
     expect(screen.getByRole('button')).toBeDisabled();
     expect(
       await screen.findByRole('button', { name: enUS.listFeedback.retrying }),

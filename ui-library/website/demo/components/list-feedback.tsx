@@ -5,20 +5,18 @@ export function ListFeedbackDemo(): ReactElement {
   return (
     <div className='space-y-4 p-6'>
       <ListFeedback state='loading' />
-      <ListFeedback state='empty' />
-      <div className='space-y-2'>
-        <div className='flex justify-end'>
-          <ListFeedbackActions state='no-results' onClear={() => undefined} />
-        </div>
-        <ListFeedback state='no-results' />
-      </div>
+      <ListFeedback state='empty' placeholder={{ density: 'inline' }} />
+      <ListFeedback
+        state='no-results'
+        placeholder={{ density: 'inline' }}
+        onClear={() => undefined}
+      />
       <ListFeedback state='forbidden' />
-      <div className='space-y-2'>
-        <div className='flex justify-end'>
-          <ListFeedbackActions state='failed' onRetry={() => undefined} />
-        </div>
-        <ListFeedback state='failed' />
-      </div>
+      <ListFeedback
+        state='failed'
+        placeholder={{ density: 'inline' }}
+        onRetry={() => undefined}
+      />
       <div className='space-y-2'>
         <div className='flex justify-end'>
           <ListFeedbackActions

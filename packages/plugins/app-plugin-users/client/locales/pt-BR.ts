@@ -53,11 +53,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',
     signIn: 'Entrar',
-    empty: 'Ainda não há dados',
-    noResults: 'Nenhum resultado',
     forbidden: 'Acesso negado',
     unauthenticated: 'Sessão expirada',
-    failed: 'Não foi possível carregar a lista',
   },
   pendingFeedback: {
     longWait:
@@ -72,6 +69,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshing: 'Atualizando',
   },
   management: {
+    noMatch: 'Nenhum usuário corresponde à busca ou aos filtros.',
+    loadFailed: 'Não foi possível carregar os usuários',
     outcomeRetryRefused:
       'A nova tentativa do último salvamento foi recusada pelo motivo abaixo, então ainda não se sabe se o salvamento anterior foi concluído. Confira primeiro a lista de usuários. Se ele não estiver lá, escolha “Não foi salvo, continuar” para editar o formulário e salvar novamente.',
     assignRoleRequired:

@@ -1984,9 +1984,9 @@ describe('runtimes page', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: 'runtimes.trust.team' }),
     );
-    expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
+    expect(await screen.findByText('runtimes.noMatch')).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: 'runtimes.filters.clear' }),
+      screen.getByRole('button', { name: 'list.clearFilters' }),
     );
     expect(await screen.findByTestId('runner-r3')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('runtimes-tool-filter'));
@@ -1994,6 +1994,34 @@ describe('runtimes page', () => {
       await screen.findByRole('option', { name: 'tools.claude' }),
     );
     await waitFor(() => expect(screen.queryByTestId('runner-r3')).toBeNull());
+  });
+
+  it('keeps an empty list, a failed first load and its retry apart', async () => {
+    let answer: () => unknown = () => {
+      throw new FakeApiError(500);
+    };
+    api.routes['settings/agents/runners'] = () => answer();
+    renderPage(<RuntimesPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'runtimes.loadFailed',
+    );
+    expect(screen.queryByText('runtimes.emptyTitle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'runtimes.add' })).toBeNull();
+
+    let finish!: (value: unknown) => void;
+    answer = () => new Promise((resolve) => (finish = resolve));
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    // The failure stays on screen while the retry runs.
+    expect(
+      await screen.findByRole('button', { name: 'list.retrying' }),
+    ).toBeDisabled();
+    finish([]);
+    expect(await screen.findByText('runtimes.emptyTitle')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('runtimes-search')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: 'runtimes.add' }),
+    ).toHaveLength(1);
   });
 
   function HistoryButtons(): ReactElement {
@@ -2294,12 +2322,12 @@ describe('runtimes page', () => {
     await screen.findByTestId('runner-r1');
     await userEvent.type(screen.getByTestId('runtimes-search'), 'old-box');
     await waitFor(() => expect(screen.queryByTestId('runner-r1')).toBeNull());
-    expect(screen.queryByTestId('runtimes-no-match')).toBeNull();
+    expect(screen.queryByText('runtimes.noMatch')).toBeNull();
     expect(
       screen.getByText('runtimes.revokedList(count=1)'),
     ).toBeInTheDocument();
     await userEvent.clear(screen.getByTestId('runtimes-search'));
     await userEvent.type(screen.getByTestId('runtimes-search'), 'nothing-here');
-    expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
+    expect(await screen.findByText('runtimes.noMatch')).toBeInTheDocument();
   });
 });

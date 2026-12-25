@@ -44,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import { ListRecoveryError } from '../../hooks/use-table-url-state.js';
 import { useDateFormat } from '../../lib/format.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
 import {
@@ -51,6 +52,7 @@ import {
   type ManagedUser,
   type UsersOptions,
 } from '../../user-client.js';
+import { settingsErrorKey } from './error-message.js';
 import { useUserPermission } from './hooks.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import type { UsersList } from './use-users-list.js';
@@ -782,6 +784,16 @@ export function UsersTable<TUser extends ManagedUser = ManagedUser>({
         loading={table.loading}
         loadingIdentity={table.loadingIdentity}
         listState={table.listState}
+        placeholder={{
+          noResults: { description: t('management.noMatch') },
+          error: {
+            title: t('management.loadFailed'),
+            description:
+              table.loadError instanceof ListRecoveryError
+                ? table.loadError.message
+                : t(settingsErrorKey(table.loadError)),
+          },
+        }}
         onRetry={table.retry}
         onClearFilters={table.clearFilters}
         filtered={table.filtered}
