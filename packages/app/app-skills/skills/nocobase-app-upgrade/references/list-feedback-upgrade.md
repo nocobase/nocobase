@@ -38,7 +38,7 @@ When the selected target includes concise list feedback, reconcile the `ListFeed
 
 When the selected target renders empty, no-results and failed lists through `ListEmpty`, `ListNoResults` and `ListError`, resolve `@nocobase/app-client` to a release exporting them before merging `list-feedback.tsx` and `data-table/data-table.tsx`, and merge both files together. Then:
 
-- Confirm that the application's Tailwind sources include `@nocobase/app-client`, as the Default template's stylesheet does; without it the messages render unstyled.
+- Merge the target's `tailwind.config.mjs`. Earlier versions looked for `@nocobase/app-client` under `dist/client`, but the installed package compiles straight into `dist`, so they never scanned it, and these messages lose every utility that nothing else in the application happens to use. This applies even when only the Users or Agents plugin is updated. After a production build, check that the emitted CSS contains the utilities in `node_modules/@nocobase/app-client/dist/list-placeholder.js`, for example `min-h-[140px]`.
 - Remove `listFeedback.empty`, `listFeedback.noResults` and `listFeedback.failed` from the application's locales once nothing else uses them. Text the application had customized there moves to `placeholder` on the lists that need it. The other `listFeedback` keys stay.
 - Expect no `<table>`, column headers, count or pagination in these three states, and update application tests that look for them. Remove a card or border an application page draws around its `DataTable`.
 - Pass `placeholder={{ density: 'inline' }}` for lists inside a card, drawer or panel, and hide header actions that need a loaded list while the first read has failed.

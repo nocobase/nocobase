@@ -10,7 +10,10 @@
 import { existsSync, globSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
-const SOURCE_DIRECTORIES = ['client', 'dist/client', 'src', 'dist/src'];
+const PLUGIN_DIRECTORIES = ['client', 'dist/client', 'src', 'dist/src'];
+// app-client is client code throughout and compiles `src` straight into `dist`. A plugin's `dist` also holds its
+// server code, so plugins name the client directory instead.
+const APP_CLIENT_DIRECTORIES = ['src', 'dist'];
 const SCANNED_FILES = '**/*.{js,jsx,ts,tsx}';
 
 /** Every scannable directory a workspace or installed `@nocobase` package exposes. */
@@ -23,13 +26,13 @@ function scannedDirectories(appRoot) {
   const directories = [];
   for (const packageName of readdirSync(scope)) {
     // app-client contributes the shared components an application renders; the plugins contribute their own pages.
-    if (
-      !packageName.startsWith('app-plugin-') &&
-      packageName !== 'app-client'
-    ) {
+    const isAppClient = packageName === 'app-client';
+    if (!isAppClient && !packageName.startsWith('app-plugin-')) {
       continue;
     }
-    for (const directory of SOURCE_DIRECTORIES) {
+    for (const directory of isAppClient
+      ? APP_CLIENT_DIRECTORIES
+      : PLUGIN_DIRECTORIES) {
       const candidate = path.join(scope, packageName, directory);
       if (existsSync(candidate)) {
         directories.push(realpathSync(candidate));
