@@ -79,10 +79,10 @@ const runtimesZhCN: RuntimesLocale = {
       resets: '{{time}} 恢复',
       near: '接近上限',
       clear: '清除',
-      clearMark: '清除标记',
-      confirmTitle: '清除 {{target}} 的额度标记？',
+      clearMark: '清除记录',
+      confirmTitle: '清除 {{target}} 的旧额度记录？',
       confirm:
-        '确认额度已恢复后再清除。清除后 {{target}} 立即可以继续领取工作；如果额度其实仍未恢复，下次运行会重新标记。',
+        '确认额度已恢复后再清除。清除后 {{target}} 立即可以继续领取工作，下次运行会重新报告实际用量。',
       observed: '上次报告 {{time}}',
       usedPercent: '已用 {{percent}}%',
       noUsage: '暂无额度数据',

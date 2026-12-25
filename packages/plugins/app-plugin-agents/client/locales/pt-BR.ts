@@ -1176,10 +1176,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       resets: 'Reinicia {{time}}',
       near: 'Perto do limite',
       clear: 'Limpar',
-      clearMark: 'Limpar marca',
-      confirmTitle: 'Limpar a marca de cota de {{target}}?',
+      clearMark: 'Limpar registros',
+      confirmTitle: 'Limpar os registros de cota antigos de {{target}}?',
       confirm:
-        'Limpe somente depois de confirmar que a cota foi restaurada. {{target}} volta a receber trabalho imediatamente; se a cota ainda estiver esgotada, a próxima execução a marca de novo.',
+        'Limpe somente depois de confirmar que a cota foi restaurada. {{target}} volta a receber trabalho imediatamente, e a próxima execução informa novamente o uso real.',
       observed: 'Último {{time}} relatado',
       usedPercent: '{{percent}}% usado',
       noUsage: 'Ainda não há dados de cota',

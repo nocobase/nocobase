@@ -1133,10 +1133,10 @@ const idID: LocaleResource<typeof enUS> = {
       resets: 'Mereset {{time}}',
       near: 'Mendekati batas',
       clear: 'Bersihkan',
-      clearMark: 'Hapus tanda',
-      confirmTitle: 'Hapus tanda kuota pada {{target}}?',
+      clearMark: 'Hapus catatan',
+      confirmTitle: 'Hapus catatan kuota lama untuk {{target}}?',
       confirm:
-        'Hapus hanya setelah memastikan kuota sudah pulih. {{target}} langsung menerima pekerjaan lagi; jika kuota masih habis, eksekusi berikutnya menandainya lagi.',
+        'Hapus hanya setelah memastikan kuota sudah pulih. {{target}} langsung menerima pekerjaan lagi, dan eksekusi berikutnya melaporkan pemakaian sebenarnya.',
       observed: 'Terakhir dilaporkan {{time}}',
       usedPercent: '{{percent}}% digunakan',
       noUsage: 'Belum ada data kuota',

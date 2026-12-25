@@ -1181,10 +1181,10 @@ const esES: LocaleResource<typeof enUS> = {
       resets: 'Restablece {{time}}',
       near: 'Cerca del límite',
       clear: 'Borrar',
-      clearMark: 'Borrar marca',
-      confirmTitle: '¿Borrar la marca de cuota de {{target}}?',
+      clearMark: 'Borrar registros',
+      confirmTitle: '¿Borrar los registros de cuota antiguos de {{target}}?',
       confirm:
-        'Bórrela solo después de confirmar que la cuota se ha restablecido. {{target}} vuelve a recibir trabajo de inmediato; si la cuota sigue agotada, la siguiente ejecución la marca de nuevo.',
+        'Bórrelos solo después de confirmar que la cuota se ha restablecido. {{target}} vuelve a recibir trabajo de inmediato y la siguiente ejecución informa de nuevo del uso real.',
       observed: 'Último reportado {{time}}',
       usedPercent: '{{percent}}% usado',
       noUsage: 'Aún no hay datos de cuota',

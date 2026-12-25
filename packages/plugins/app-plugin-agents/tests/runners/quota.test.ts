@@ -9,7 +9,7 @@ const targetOf = (mark: UnavailableModel): QuotaMarkTarget => ({
   target: mark.model,
   window: mark.window ?? 'account',
 });
-import { runsEntry, quotaForAgent } from '../../shared/runners.js';
+import { quotaBlocks, runsEntry, quotaForAgent } from '../../shared/runners.js';
 let h: Harness;
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -295,6 +295,98 @@ it('keeps a clear across events and final failure, retains history, and accepts 
   expect(
     (await h.services.runners.get(runtime.runnerId)).unavailableModels,
   ).toHaveLength(1);
+});
+it.each([
+  ['one window', '5h'],
+  ['every window', undefined],
+])(
+  'clears the usage that reached a pause threshold (%s), keeping the threshold and other targets',
+  async (_, window) => {
+    h = await createHarness();
+    const agent = await h.createAgent();
+    const runtime = await h.registerRunner({ ownerUserId: 'alice' });
+    const report = (tool: 'claude' | 'codex', window: string) =>
+      h.services.tx.run((unit) =>
+        h.services.runners.reportQuota(unit, runtime.runnerId, tool, null, {
+          windows: [
+            {
+              scope: 'tool',
+              target: '',
+              window,
+              exhausted: false,
+              resetsAt: null,
+              usedPercent: 80,
+            },
+          ],
+        }),
+      );
+    await report('claude', '5h');
+    if (!window) await report('claude', '7d');
+    await report('codex', '5h');
+    await h.services.runners.update(runtime.runnerId, {
+      quotaLimits: { claude: 75, codex: 75 },
+    });
+    const waiting = await h.enqueue(agent, 'waiting');
+    expect(await claim(h, runtime)).toEqual([]);
+    expect(
+      (await h.services.runners.get(runtime.runnerId)).unavailableModels ?? [],
+    ).toEqual([]);
+    const cleared = await h.request(
+      'POST',
+      `/me/agents/runners/${runtime.runnerId}/quota/clear`,
+      {
+        user: 'alice',
+        body: { tool: 'claude', scope: 'tool', target: '', window },
+      },
+    );
+    expect(cleared.status).toBe(204);
+    const after = await h.services.runners.get(runtime.runnerId);
+    expect(after.quotaUsage?.map((u) => u.tool)).toEqual(['codex']);
+    expect(after.quotaLimits).toEqual({ claude: 75, codex: 75 });
+    expect((await claim(h, runtime))[0].run.id).toBe(waiting);
+  },
+);
+it('clears an exhausted mark together with its usage, so the pause threshold does not hold work back again', async () => {
+  h = await createHarness();
+  const runtime = await h.registerRunner({ ownerUserId: 'alice' });
+  await h.services.runners.update(runtime.runnerId, {
+    quotaLimits: { claude: 75 },
+  });
+  const entry = { tool: 'claude' as const, model: null };
+  const report = () =>
+    h.services.tx.run((unit) =>
+      h.services.runners.reportQuota(unit, runtime.runnerId, 'claude', null, {
+        windows: ['5h', '7d'].map((window) => ({
+          scope: 'tool' as const,
+          target: '',
+          window,
+          exhausted: true,
+          resetsAt: null,
+          usedPercent: 100,
+        })),
+      }),
+    );
+  const get = () => h.services.runners.get(runtime.runnerId);
+  await report();
+  await h.services.runners.clearQuota(runtime.runnerId, {
+    tool: 'claude',
+    scope: 'tool',
+    target: '',
+    window: '5h',
+  });
+  const one = await get();
+  expect(one.unavailableModels?.map((m) => m.window)).toEqual(['7d']);
+  expect(one.quotaUsage?.map((u) => u.window)).toEqual(['7d']);
+  await report();
+  await h.services.runners.clearQuota(runtime.runnerId, {
+    tool: 'claude',
+    scope: 'tool',
+    target: '',
+  });
+  const all = await get();
+  expect(all.unavailableModels).toEqual([]);
+  expect(quotaBlocks(all, entry, h.clock.now().getTime())).toEqual([]);
+  expect(all.quotaLimits).toEqual({ claude: 75 });
 });
 it('uses the earliest known alternative while preserving unknown windows within each alternative', async () => {
   h = await createHarness();

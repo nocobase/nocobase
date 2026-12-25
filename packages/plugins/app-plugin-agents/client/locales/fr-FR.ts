@@ -1187,10 +1187,10 @@ const frFR: LocaleResource<typeof enUS> = {
       resets: 'Réinitialise {{time}}',
       near: 'Proche de la limite',
       clear: 'Effacer',
-      clearMark: 'Effacer la marque',
-      confirmTitle: 'Effacer la marque de quota de {{target}} ?',
+      clearMark: 'Effacer les relevés',
+      confirmTitle: 'Effacer les anciens relevés de quota de {{target}} ?',
       confirm:
-        'Ne l’effacez qu’après avoir confirmé que le quota est rétabli. {{target}} retrouve du travail immédiatement ; si le quota est encore épuisé, la prochaine exécution le marque à nouveau.',
+        'Ne les effacez qu’après avoir confirmé que le quota est rétabli. {{target}} retrouve du travail immédiatement et la prochaine exécution signale à nouveau l’utilisation réelle.',
       observed: 'Dernier rapport {{time}}',
       usedPercent: '{{percent}}% utilisé',
       noUsage: 'Aucune donnée de quota pour le moment',
