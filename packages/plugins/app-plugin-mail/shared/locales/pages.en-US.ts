@@ -76,6 +76,12 @@ const pagesEnUS = {
     activity: {
       sends: 'Sends',
       syncs: 'Synchronizations',
+      emptySends: 'No sends yet',
+      emptySendsHint:
+        'Messages you send from this app appear here with their result.',
+      emptySyncs: 'No synchronizations yet',
+      emptySyncsHint:
+        'Each synchronization of your accounts appears here with its result.',
     },
     logs: {
       started: 'Started',
@@ -254,7 +260,6 @@ const pagesEnUS = {
         search: 'Search Providers',
         allTypes: 'All types',
         allStatuses: 'All statuses',
-        noMatches: 'No Providers match these filters.',
         actionsFor: 'Actions for {{name}}',
         edit: 'Edit',
         enable: 'Enable',
@@ -277,6 +282,8 @@ const pagesEnUS = {
           '{{count}} account is still connected. Its member has to remove it first.',
         inUseDescription_other:
           '{{count}} accounts are still connected. Their members have to remove them first.',
+        emptyHint:
+          'Members can connect their mailboxes once a Provider is added.',
       },
       provider: {
         title: 'Provider configuration',
@@ -389,9 +396,9 @@ const pagesEnUS = {
         status: 'Status',
         showRuns: 'Sync logs',
         showRunsOf: 'Sync logs of {{address}}',
-        noMatches: 'No accounts match these filters.',
         empty: 'No member has connected an account yet.',
         note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
+        emptyHint: 'Accounts appear here once members connect their mailboxes.',
       },
       logs: {
         accountFilter: 'Account: {{address}}',
@@ -420,6 +427,7 @@ const pagesEnUS = {
           'The message is not sent. The member can still find it in their send history.',
         cancelSend: 'Cancel send',
         cancelSendDone: 'Send cancelled.',
+        emptyHint: 'Choose a longer time range to see earlier records.',
       },
       runtime: {
         groups: {

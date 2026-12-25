@@ -1,4 +1,9 @@
-import { useToaster } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { Check, Tag } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -19,11 +24,7 @@ import { MailLabelTag } from './mail-label-tag.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
 import { MailManagementListHeader } from './mail-management-list-header.js';
-import {
-  MailManagementListEmpty,
-  MailManagementListLoading,
-  MailManagementListNoMatches,
-} from './mail-management-list-state.js';
+import { MailManagementListLoading } from './mail-management-list-state.js';
 import { matchesMailSearch } from '../lib/mail-search.js';
 import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
 import { useReportDirty } from '../hooks/use-report-dirty.js';
@@ -70,6 +71,8 @@ export function MailLabelManager({
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Until the first read succeeds nothing is known about the labels, so neither a count nor an empty state is shown.
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string>();
   const [error, setError] = useState<string>();
   const saved = labels.find((label) => label.id === editingId);
@@ -94,10 +97,13 @@ export function MailLabelManager({
 
   const refresh = useCallback((): void => {
     setLoading(true);
-    setLoadError(undefined);
     void mail
       .listLabels()
-      .then((nextLabels) => setLabels([...nextLabels].sort(compareLabels)))
+      .then((nextLabels) => {
+        setLabels([...nextLabels].sort(compareLabels));
+        setLoaded(true);
+        setLoadError(undefined);
+      })
       .catch((cause: unknown) => setLoadError(describeError(cause)))
       .finally(() => setLoading(false));
   }, [mail, describeError]);
@@ -168,6 +174,11 @@ export function MailLabelManager({
       defaultValue: DEFAULT_COLOR_NAMES[color],
     });
 
+  if (!loaded && loadError)
+    return (
+      <ListError description={loadError} onRetry={refresh} retrying={loading} />
+    );
+
   return (
     <>
       <Card className='grid min-h-0 w-full overflow-hidden lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
@@ -176,7 +187,7 @@ export function MailLabelManager({
             clearSearchLabel={t('personal.clearSearch', {
               defaultValue: 'Clear search',
             })}
-            count={labels.length}
+            count={loaded ? labels.length : undefined}
             newDisabled={busy}
             newLabel={t('labels.new', { defaultValue: 'New label' })}
             onNew={() => discard.confirm(resetDraft)}
@@ -193,12 +204,13 @@ export function MailLabelManager({
               <MailFormError message={loadError} />
             </div>
           ) : null}
-          {loading && labels.length === 0 ? (
+          {!loaded || (loading && labels.length === 0) ? (
             <MailManagementListLoading
               label={t('labels.loading', { defaultValue: 'Loading labels…' })}
             />
           ) : labels.length === 0 ? (
-            <MailManagementListEmpty
+            <ListEmpty
+              density='inline'
               description={t('labels.emptyHint', {
                 defaultValue: 'Create one to organize messages visually.',
               })}
@@ -206,9 +218,7 @@ export function MailLabelManager({
               title={t('labels.empty', { defaultValue: 'No labels yet.' })}
             />
           ) : visibleLabels.length === 0 ? (
-            <MailManagementListNoMatches>
-              {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
-            </MailManagementListNoMatches>
+            <ListNoResults density='inline' onClear={() => setQuery('')} />
           ) : (
             <div
               aria-label={t('labels.list', { defaultValue: 'Labels' })}

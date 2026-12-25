@@ -23,7 +23,10 @@ type MailSystemTab = (typeof MAIL_SETTINGS_TABS)[number];
 /** One request of the settings page: each loads, fails and retries on its own, so one failure leaves the rest usable. */
 export interface MailSettingsResource<T> {
   readonly data?: T;
-  /** Why the last attempt failed; the previous data, if any, stays. */
+  /**
+   * Why the last attempt failed; the previous data, if any, stays. Without data it is kept while the request is tried
+   * again, until that settles.
+   */
   readonly error?: string;
   readonly loading: boolean;
   readonly reload: () => void;
@@ -97,7 +100,7 @@ function useMailResource<T>(
   const current = settled?.request === request ? settled : undefined;
   return {
     data,
-    error: current?.error,
+    error: (current ?? (data === undefined ? settled : undefined))?.error,
     loading: request.enabled && !current,
     reload: useCallback(() => setAttempt((value) => value + 1), []),
   };

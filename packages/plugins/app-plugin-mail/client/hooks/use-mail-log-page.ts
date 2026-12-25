@@ -15,6 +15,7 @@ export interface MailLogPage<T> {
   readonly page: number;
   readonly pageSize: number;
   readonly loading: boolean;
+  /** Why the page could not be read; kept while the same page is read again, until that settles. */
   readonly error?: string;
   /** For a list paged by token: whether another page follows the shown one. */
   readonly hasNext?: boolean;
@@ -25,8 +26,14 @@ export interface MailLogPage<T> {
   readonly reload: () => void;
 }
 
+interface PageRequest<T> {
+  readonly load: (page: number, pageSize: number) => Promise<MailOffsetPage<T>>;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
 interface Settled<T> {
-  readonly request: object;
+  readonly request: PageRequest<T>;
   readonly result?: MailOffsetPage<T>;
   readonly error?: string;
 }
@@ -91,15 +98,21 @@ export function useMailLogPage<T>(
     };
   }, [request, t]);
   const current = settled?.request === request ? settled : undefined;
+  const retrying =
+    settled?.error !== undefined &&
+    settled.request.load === request.load &&
+    settled.request.page === request.page &&
+    settled.request.pageSize === request.pageSize;
+  const error = (current ?? (retrying ? settled : undefined))?.error;
   // A page that failed shows no rows rather than those of the page before, which no longer match the filters or page.
-  const visible = current?.error ? undefined : shown;
+  const visible = error ? undefined : shown;
   return {
     items: visible?.items ?? [],
     total: visible?.total ?? 0,
     page: paging.page,
     pageSize: paging.pageSize,
     loading: !current,
-    error: current?.error,
+    error,
     setPage: useCallback(
       (page: number) => setPaging((value) => ({ ...value, page })),
       [],

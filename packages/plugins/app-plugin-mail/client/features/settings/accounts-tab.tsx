@@ -1,5 +1,6 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Search, X } from 'lucide-react';
+import { Mail, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
 import { MailDataList } from '../../components/mail-data-list.js';
@@ -13,7 +14,6 @@ import {
   MailStatusBadge,
   type MailStatusTone,
 } from '../../components/mail-status-badge.js';
-import { TabError } from '../../components/mail-tab-error.js';
 import { MailTablePagination } from '../../components/mail-table-pagination.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -126,7 +126,16 @@ export function AccountsTab({
   const providers = (overview?.providers ?? []).filter(
     (item) => item.source === 'config',
   );
-  const filtered = Boolean(status || provider || query.trim());
+  // The applied search counts until a cleared one has been read again.
+  const filtered = Boolean(status || provider || query.trim() || search);
+  const clearFilters = () => {
+    setStatus('');
+    setProvider('');
+    setQuery('');
+    setSearch('');
+  };
+  const isEmpty =
+    !accounts.loading && !accounts.error && accounts.total === 0 && !filtered;
   const statusOptions = [
     {
       value: '',
@@ -161,7 +170,7 @@ export function AccountsTab({
   ];
   return (
     <div className='space-y-4'>
-      {isPhone ? (
+      {isEmpty ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           <InputGroup className='min-w-0 flex-1'>
             <InputGroupAddon>
@@ -197,12 +206,7 @@ export function AccountsTab({
             clearLabel={t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
             })}
-            onClear={() => {
-              setStatus('');
-              setProvider('');
-              setQuery('');
-              setSearch('');
-            }}
+            onClear={clearFilters}
           >
             {statusOptions.length > 1 ? (
               <MobileFilterField
@@ -305,15 +309,7 @@ export function AccountsTab({
               value={provider}
             />
             {filtered ? (
-              <Button
-                onClick={() => {
-                  setStatus('');
-                  setProvider('');
-                  setQuery('');
-                  setSearch('');
-                }}
-                variant='ghost'
-              >
+              <Button onClick={clearFilters} variant='ghost'>
                 {t('pages.settings.clearFilters', {
                   defaultValue: 'Clear filters',
                 })}
@@ -322,9 +318,6 @@ export function AccountsTab({
           </div>
         </>
       )}
-      {accounts.error ? (
-        <TabError message={accounts.error} onRetry={accounts.reload} />
-      ) : null}
       <MailDataList
         columns={[
           {
@@ -403,15 +396,24 @@ export function AccountsTab({
           },
         ]}
         empty={
-          filtered
-            ? t('pages.settings.accounts.noMatches', {
-                defaultValue: 'No accounts match these filters.',
-              })
-            : t('pages.settings.accounts.empty', {
+          isEmpty ? (
+            <ListEmpty
+              description={t('pages.settings.accounts.emptyHint', {
+                defaultValue:
+                  'Accounts appear here once members connect their mailboxes.',
+              })}
+              icon={<Mail />}
+              title={t('pages.settings.accounts.empty', {
                 defaultValue: 'No member has connected an account yet.',
-              })
+              })}
+            />
+          ) : (
+            <ListNoResults onClear={filtered ? clearFilters : undefined} />
+          )
         }
+        error={accounts.error}
         loading={accounts.loading}
+        onRetry={accounts.reload}
         rowKey={(account) => account.id}
         rows={accounts.items}
         slot='mail-admin-account-row'

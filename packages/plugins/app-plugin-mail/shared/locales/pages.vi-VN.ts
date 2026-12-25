@@ -71,6 +71,12 @@ const pagesViVN: MailPagesResource = {
     activity: {
       sends: 'Lượt gửi',
       syncs: 'Lượt đồng bộ',
+      emptySends: 'Chưa có lần gửi nào',
+      emptySendsHint:
+        'Thư bạn gửi từ ứng dụng này và kết quả sẽ hiển thị tại đây.',
+      emptySyncs: 'Chưa có lần đồng bộ nào',
+      emptySyncsHint:
+        'Mỗi lần đồng bộ tài khoản và kết quả sẽ hiển thị tại đây.',
     },
     logs: {
       started: 'Bắt đầu',
@@ -246,7 +252,6 @@ const pagesViVN: MailPagesResource = {
         search: 'Tìm nhà cung cấp',
         allTypes: 'Tất cả loại',
         allStatuses: 'Tất cả trạng thái',
-        noMatches: 'Không có nhà cung cấp nào khớp với bộ lọc.',
         actionsFor: 'Thao tác cho {{name}}',
         edit: 'Chỉnh sửa',
         enable: 'Bật',
@@ -269,6 +274,8 @@ const pagesViVN: MailPagesResource = {
           'Vẫn còn {{count}} tài khoản đang kết nối. Thành viên cần xóa tài khoản trước.',
         inUseDescription_other:
           'Vẫn còn {{count}} tài khoản đang kết nối. Thành viên cần xóa tài khoản trước.',
+        emptyHint:
+          'Thành viên có thể kết nối hộp thư của mình sau khi nhà cung cấp được thêm.',
       },
       provider: {
         title: 'Cấu hình nhà cung cấp',
@@ -381,9 +388,10 @@ const pagesViVN: MailPagesResource = {
         status: 'Trạng thái',
         showRuns: 'Nhật ký đồng bộ',
         showRunsOf: 'Nhật ký đồng bộ của {{address}}',
-        noMatches: 'Không có tài khoản nào khớp bộ lọc.',
         empty: 'Chưa có thành viên nào kết nối tài khoản.',
         note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Hộp thư › Cài đặt thư.',
+        emptyHint:
+          'Tài khoản sẽ hiển thị tại đây sau khi thành viên kết nối hộp thư.',
       },
       logs: {
         accountFilter: 'Tài khoản: {{address}}',
@@ -412,6 +420,7 @@ const pagesViVN: MailPagesResource = {
           'Thư sẽ không được gửi. Thành viên vẫn thấy nó trong lịch sử gửi.',
         cancelSend: 'Hủy gửi',
         cancelSendDone: 'Đã hủy gửi.',
+        emptyHint: 'Chọn khoảng thời gian dài hơn để xem các bản ghi cũ hơn.',
       },
       runtime: {
         groups: {

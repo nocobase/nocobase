@@ -170,7 +170,7 @@ describe('[UI] Mail settings page', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('accounts down');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findAllByText('lina@example.com')).not.toHaveLength(0);
     expect(mail.getSettingsOverview).toHaveBeenCalledTimes(1);
 

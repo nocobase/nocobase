@@ -1,10 +1,16 @@
-import { useToaster } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangle,
   BookOpen,
   EllipsisVertical,
   Search,
+  Server,
   X,
 } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
@@ -114,8 +120,21 @@ export function ProvidersTab({
   );
   const table = useMailTablePage(matches);
   if (!overview.data && overview.error)
-    return <TabError message={overview.error} onRetry={overview.reload} />;
+    return (
+      <ListError
+        description={overview.error}
+        onRetry={overview.reload}
+        retrying={overview.loading}
+      />
+    );
   const filtered = Boolean(query || type || status);
+  const clearFilters = () => {
+    setQuery('');
+    setType('');
+    setStatus('');
+  };
+  // Nothing to search or filter until a Provider exists.
+  const isEmpty = overview.data !== undefined && providers.length === 0;
   const filterCount = (type ? 1 : 0) + (status ? 1 : 0);
   const typeOptions = [
     {
@@ -183,7 +202,7 @@ export function ProvidersTab({
       {overview.error ? (
         <TabError message={overview.error} onRetry={overview.reload} />
       ) : null}
-      {isPhone ? (
+      {isEmpty ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           {searchInput('min-w-0 flex-1')}
           <MobileFilterSheet
@@ -192,11 +211,7 @@ export function ProvidersTab({
             clearLabel={t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
             })}
-            onClear={() => {
-              setQuery('');
-              setType('');
-              setStatus('');
-            }}
+            onClear={clearFilters}
           >
             <MobileFilterField
               label={t('pages.settings.provider.type', {
@@ -252,14 +267,7 @@ export function ProvidersTab({
             value={status}
           />
           {filtered ? (
-            <Button
-              onClick={() => {
-                setQuery('');
-                setType('');
-                setStatus('');
-              }}
-              variant='ghost'
-            >
+            <Button onClick={clearFilters} variant='ghost'>
               {t('pages.settings.clearFilters', {
                 defaultValue: 'Clear filters',
               })}
@@ -363,13 +371,20 @@ export function ProvidersTab({
           },
         ]}
         empty={
-          filtered
-            ? t('pages.settings.providers.noMatches', {
-                defaultValue: 'No Providers match these filters.',
-              })
-            : t('pages.settings.providers.emptyTitle', {
+          isEmpty ? (
+            <ListEmpty
+              description={t('pages.settings.providers.emptyHint', {
+                defaultValue:
+                  'Members can connect their mailboxes once a Provider is added.',
+              })}
+              icon={<Server />}
+              title={t('pages.settings.providers.emptyTitle', {
                 defaultValue: 'No mail Providers yet',
-              })
+              })}
+            />
+          ) : (
+            <ListNoResults onClear={clearFilters} />
+          )
         }
         loading={!overview.data}
         rowKey={(provider) => provider.name}

@@ -73,6 +73,12 @@ const pagesIdID: MailPagesResource = {
     activity: {
       sends: 'Pengiriman',
       syncs: 'Sinkronisasi',
+      emptySends: 'Belum ada pengiriman',
+      emptySendsHint:
+        'Pesan yang Anda kirim dari aplikasi ini muncul di sini beserta hasilnya.',
+      emptySyncs: 'Belum ada sinkronisasi',
+      emptySyncsHint:
+        'Setiap sinkronisasi akun Anda muncul di sini beserta hasilnya.',
     },
     logs: {
       started: 'Dimulai',
@@ -251,7 +257,6 @@ const pagesIdID: MailPagesResource = {
         search: 'Cari penyedia',
         allTypes: 'Semua jenis',
         allStatuses: 'Semua status',
-        noMatches: 'Tidak ada penyedia yang cocok dengan filter ini.',
         actionsFor: 'Tindakan untuk {{name}}',
         edit: 'Edit',
         enable: 'Aktifkan',
@@ -274,6 +279,8 @@ const pagesIdID: MailPagesResource = {
           'Masih ada {{count}} akun terhubung. Anggota harus menghapusnya terlebih dahulu.',
         inUseDescription_other:
           'Masih ada {{count}} akun terhubung. Anggota harus menghapusnya terlebih dahulu.',
+        emptyHint:
+          'Anggota dapat menghubungkan kotak surat setelah penyedia ditambahkan.',
       },
       provider: {
         title: 'Konfigurasi penyedia',
@@ -386,9 +393,10 @@ const pagesIdID: MailPagesResource = {
         status: 'Status',
         showRuns: 'Log sinkronisasi',
         showRunsOf: 'Log sinkronisasi {{address}}',
-        noMatches: 'Tidak ada akun yang cocok dengan filter ini.',
         empty: 'Belum ada anggota yang menghubungkan akun.',
         note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Kotak surat › Pengaturan email.',
+        emptyHint:
+          'Akun muncul di sini setelah anggota menghubungkan kotak suratnya.',
       },
       logs: {
         accountFilter: 'Akun: {{address}}',
@@ -417,6 +425,8 @@ const pagesIdID: MailPagesResource = {
           'Pesan tidak dikirim. Anggota tetap dapat melihatnya di riwayat pengiriman.',
         cancelSend: 'Batalkan pengiriman',
         cancelSendDone: 'Pengiriman dibatalkan.',
+        emptyHint:
+          'Pilih rentang waktu yang lebih panjang untuk melihat catatan sebelumnya.',
       },
       runtime: {
         groups: {

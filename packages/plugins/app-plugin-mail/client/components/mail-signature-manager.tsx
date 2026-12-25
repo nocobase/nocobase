@@ -1,6 +1,11 @@
-import { useToaster } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
-import { ChevronDown, Mail } from 'lucide-react';
+import { ChevronDown, Mail, PenLine } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -22,15 +27,12 @@ import { Card } from './ui/card.js';
 import { Checkbox } from './ui/checkbox.js';
 import { Input } from './ui/input.js';
 import { MailConfirmDialog } from './mail-confirm-dialog.js';
+import { MailFormError } from './mail-form-error.js';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
 import { MailManagementListHeader } from './mail-management-list-header.js';
-import {
-  MailManagementListEmpty,
-  MailManagementListLoading,
-  MailManagementListNoMatches,
-} from './mail-management-list-state.js';
+import { MailManagementListLoading } from './mail-management-list-state.js';
 import { matchesMailSearch } from '../lib/mail-search.js';
 import { MailSelect } from './mail-select.js';
 import { StatusBadge } from './status-badge.js';
@@ -73,6 +75,9 @@ export function MailSignatureManager({
   const [selectedAccountId, setSelectedAccountId] = useState<string>();
   const [draft, setDraft] = useState<SignatureDraft>(EMPTY_SIGNATURE);
   const [loading, setLoading] = useState(false);
+  // Until the first read succeeds nothing is known about the signatures, so neither a count nor an empty state is shown.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [signatureToDelete, setSignatureToDelete] = useState<MailSignature>();
   const [deleteError, setDeleteError] = useState<string>();
@@ -80,15 +85,17 @@ export function MailSignatureManager({
     ReadonlySet<string>
   >(() => new Set());
 
-  const showError = useCallback(
-    (cause: unknown): void =>
-      onError(
-        mailErrorMessage(
-          cause,
-          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-        ),
+  const describeError = useCallback(
+    (cause: unknown): string =>
+      mailErrorMessage(
+        cause,
+        t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
       ),
-    [onError, t],
+    [t],
+  );
+  const showError = useCallback(
+    (cause: unknown): void => onError(describeError(cause)),
+    [describeError, onError],
   );
 
   const loadSignatures = useCallback((): void => {
@@ -101,10 +108,12 @@ export function MailSignatureManager({
     )
       .then((entries) => {
         setSignaturesByAccount(Object.fromEntries(entries));
+        setLoaded(true);
+        setLoadError(undefined);
       })
-      .catch(showError)
+      .catch((cause: unknown) => setLoadError(describeError(cause)))
       .finally(() => setLoading(false));
-  }, [accounts, mail, showError]);
+  }, [accounts, describeError, mail]);
 
   useEffect(() => {
     void Promise.resolve().then(loadSignatures);
@@ -272,16 +281,18 @@ export function MailSignatureManager({
         setSignatureToDelete(undefined);
         loadSignatures();
       })
-      .catch((cause: unknown) =>
-        setDeleteError(
-          mailErrorMessage(
-            cause,
-            t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-          ),
-        ),
-      )
+      .catch((cause: unknown) => setDeleteError(describeError(cause)))
       .finally(() => setBusy(false));
   };
+
+  if (!loaded && loadError)
+    return (
+      <ListError
+        description={loadError}
+        onRetry={loadSignatures}
+        retrying={loading}
+      />
+    );
 
   return (
     <>
@@ -291,7 +302,7 @@ export function MailSignatureManager({
             clearSearchLabel={t('personal.clearSearch', {
               defaultValue: 'Clear search',
             })}
-            count={signatureCount}
+            count={loaded ? signatureCount : undefined}
             newDisabled={busy || !selectedAccount}
             newLabel={t('settings.identities.new', {
               defaultValue: 'New signature',
@@ -307,19 +318,38 @@ export function MailSignatureManager({
             })}
           />
 
-          {loading && signatureCount === 0 ? (
+          {loadError ? (
+            <div className='px-3 pb-3'>
+              <MailFormError message={loadError} />
+            </div>
+          ) : null}
+          {!loaded || (loading && signatureCount === 0) ? (
             <MailManagementListLoading
               label={t('settings.identities.loading', {
                 defaultValue: 'Loading signatures…',
               })}
             />
           ) : accounts.length === 0 ? (
-            <MailManagementListEmpty
-              icon={<Mail aria-hidden='true' />}
+            <ListEmpty
+              density='inline'
+              icon={<Mail />}
               title={t('settings.accounts.emptyTitle', {
                 defaultValue: 'No accounts connected.',
               })}
             />
+          ) : signatureCount === 0 ? (
+            <ListEmpty
+              density='inline'
+              description={t('settings.identities.emptyHint', {
+                defaultValue: 'Create one for a connected mail account.',
+              })}
+              icon={<PenLine />}
+              title={t('settings.identities.empty', {
+                defaultValue: 'No signatures yet.',
+              })}
+            />
+          ) : visibleAccounts.length === 0 ? (
+            <ListNoResults density='inline' onClear={() => setQuery('')} />
           ) : (
             <div
               aria-label={t('settings.identities.list', {
@@ -328,13 +358,6 @@ export function MailSignatureManager({
               className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 pb-3'
               role='region'
             >
-              {visibleAccounts.length === 0 ? (
-                <MailManagementListNoMatches>
-                  {t('pages.settings.noMatches', {
-                    defaultValue: 'No matches',
-                  })}
-                </MailManagementListNoMatches>
-              ) : null}
               {visibleAccounts.map((account) => {
                 const signatures = (
                   signaturesByAccount[account.id] ?? []

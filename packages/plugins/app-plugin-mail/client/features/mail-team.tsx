@@ -1,3 +1,4 @@
+import { ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDownLeft,
@@ -34,7 +35,7 @@ import { MailTablePagination } from '../components/mail-table-pagination.js';
 import type { MailTeamState } from '../hooks/use-mail-team.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
-import { Alert, AlertAction, AlertTitle } from '../components/ui/alert.js';
+import { Alert, AlertTitle } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import { Field, FieldError } from '../components/ui/field.js';
@@ -512,17 +513,6 @@ export function MailTeamView({
             <AlertTitle>{error}</AlertTitle>
           </Alert>
         ) : null}
-        {messages.error ? (
-          <Alert variant='destructive'>
-            <CircleAlert aria-hidden='true' />
-            <AlertTitle>{messages.error}</AlertTitle>
-            <AlertAction>
-              <Button onClick={messages.reload} size='sm' variant='outline'>
-                {t('workspace.retry', { defaultValue: 'Try again' })}
-              </Button>
-            </AlertAction>
-          </Alert>
-        ) : null}
         {notice ? (
           <Alert role='status'>
             <AlertTitle>{notice}</AlertTitle>
@@ -530,10 +520,16 @@ export function MailTeamView({
         ) : null}
         <MailDataList
           columns={columns}
-          empty={t('pages.team.empty', {
-            defaultValue: 'No synchronized mail matches.',
-          })}
+          empty={
+            <ListNoResults
+              title={t('pages.team.empty', {
+                defaultValue: 'No synchronized mail matches.',
+              })}
+            />
+          }
+          error={messages.error}
           loading={messages.loading}
+          onRetry={messages.reload}
           onRowClick={setOpen}
           rowClassName={(message) =>
             open && key(open) === key(message) && 'bg-muted/60'

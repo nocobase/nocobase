@@ -277,12 +277,38 @@ describe('template management interactions', () => {
     expect(mail.saveTemplate).not.toHaveBeenCalled();
   });
 
-  it('shows a failed initial request without inventing a template', async () => {
+  it('shows a failed first read alone, without a count, an empty list or a form, and recovers through Retry', async () => {
     mail.listTemplates.mockRejectedValueOnce(new Error('List unavailable'));
     render(<MailTemplateManager />);
-    expect(await screen.findByText('List unavailable')).toBeVisible();
-    expect(screen.getByText('No templates yet.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Add template' })).toBeDisabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'List unavailable',
+    );
+    expect(screen.queryByText('No templates yet.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Templates 0' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('region', { name: 'Templates' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves the search out of an empty list and clears one that matches nothing', async () => {
+    mail.listTemplates.mockResolvedValueOnce([]);
+    const { unmount } = render(<MailTemplateManager />);
+    expect(await screen.findByText('No templates yet.')).toBeVisible();
+    expect(screen.queryByLabelText('Search templates')).toBeNull();
+    unmount();
+
+    render(<MailTemplateManager />);
+    await screen.findByRole('region', { name: 'Templates' });
+    fireEvent.change(screen.getByLabelText('Search templates'), {
+      target: { value: 'nothing like it' },
+    });
+    expect(screen.getByText('No matching results')).toBeVisible();
+    expect(screen.queryByText('No templates yet.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('region', { name: 'Templates' })).toBeVisible();
   });
 });
 
