@@ -14,6 +14,7 @@ import {
   group,
   fail,
   batches,
+  batchValues,
 } from './storage.js';
 import { departmentExtensionsToken, type AssignmentInput } from './tokens.js';
 
@@ -27,31 +28,36 @@ async function persist(
   actor: string,
 ) {
   const inserts: NodeRow[] = [];
+  const active: NodeRow[] = [],
+    removed: NodeRow[] = [];
   for (const [id, row] of plan.tree) {
     const prior = old.tree.get(id);
     if (!prior) inserts.push(row);
-    else if (structure.has(id) || prior.name !== row.name) {
-      const {
-        name,
-        parentId,
-        sort,
-        deletedAt,
-        recordsDisposition,
-        recordsTransferredToId,
-      } = row;
+    else if (structure.has(id) || prior.name !== row.name)
+      (row.deletedAt ? removed : active).push(row);
+  }
+  // Five variable columns bind at most ten values per row plus one id in WHERE.
+  for (const group of [active, removed]) {
+    for (const batch of batches(group, 90)) {
+      const value = await batchValues(db, batch);
+      const deletedAt = batch[0].deletedAt;
       await db.query
         .updateTable('departments')
         .set({
-          name,
-          parentId,
-          sort,
+          name: value('name'),
+          parentId: value('parentId'),
+          sort: value('sort'),
           deletedAt,
           deletedById: deletedAt ? actor : null,
-          recordsDisposition,
-          recordsTransferredToId,
+          recordsDisposition: value('recordsDisposition'),
+          recordsTransferredToId: value('recordsTransferredToId'),
           updatedAt: now,
         })
-        .where('id', '=', id)
+        .where(
+          'id',
+          'in',
+          batch.map((row) => row.id),
+        )
         .execute();
     }
   }

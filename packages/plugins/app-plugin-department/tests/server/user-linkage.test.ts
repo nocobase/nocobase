@@ -549,3 +549,133 @@ test('commits child and parent removals with new assignments, record recipients 
   ).rejects.toThrow('referenced resource not found');
   expect((await read()).departments.has(first)).toBe(true);
 });
+
+test('saves distinct names, parents and dispositions across batches in one transaction', async ({
+  testApp,
+}) => {
+  const db = testApp.connection,
+    container = testApp.application.container;
+  const ext = container.resolve(departmentExtensionsToken);
+  const actor = (await account(testApp, 'Directory editor')).user.id;
+  const ids = Array.from({ length: 201 }, () => randomUUID());
+  const parent = randomUUID();
+  await ext.mutate(actor, async (d) => {
+    for (const id of [parent, ...ids])
+      ops.createDepartment(d, id, { name: id, parentId: null });
+  });
+  const save = () =>
+    ext.mutate(actor, async (d) => {
+      for (const [i, id] of ids.entries()) {
+        if (i < 101)
+          ops.updateDepartment(d, id, {
+            name: "Team ' " + i,
+            parentId: i % 2 ? parent : null,
+          });
+        else
+          ext.removeDepartment(d, id, {
+            members: new Map(),
+            records:
+              i % 2
+                ? { mode: 'archive' }
+                : { mode: 'transfer', departmentId: parent },
+          });
+      }
+    });
+  const release = ext.changeListeners.add(async () => {
+    throw new Error('reject directory write');
+  });
+  try {
+    await expect(save()).rejects.toThrow('reject directory write');
+    const before = await readDirectory(container, db);
+    for (const id of ids) expect(before.departments.get(id)?.name).toBe(id);
+  } finally {
+    release();
+  }
+  await save();
+  const rows = await db
+    .repository('departments')
+    .findMany({ filter: (f) => f.string('id').in(ids) });
+  const saved = new Map(rows.map((row) => [row.id, row]));
+  for (const [i, id] of ids.entries()) {
+    if (i < 101)
+      expect(saved.get(id)).toMatchObject({
+        name: "Team ' " + i,
+        parentId: i % 2 ? parent : null,
+        deletedAt: null,
+      });
+    else
+      expect(saved.get(id)).toMatchObject({
+        deletedById: actor,
+        recordsDisposition: i % 2 ? 'archive' : 'transfer',
+        recordsTransferredToId: i % 2 ? null : parent,
+      });
+  }
+  expect(
+    new Set(
+      ids
+        .slice(0, 101)
+        .filter((_, i) => i % 2)
+        .map((id) => saved.get(id)?.sort),
+    ).size,
+  ).toBe(50);
+});
+
+test('updates mixed titles across batches without replacing assignments or resetting their starts', async ({
+  testApp,
+}) => {
+  const db = testApp.connection;
+  const ext = testApp.application.container.resolve(departmentExtensionsToken);
+  const user = (await account(testApp, 'Multiple positions')).user.id;
+  const title = randomUUID();
+  const ids = Array.from({ length: 337 }, () => randomUUID());
+  await ext.mutate(user, async (d) => {
+    ops.createJobTitle(d, title, { name: 'Batch editor' });
+    for (const id of ids)
+      ops.createDepartment(d, id, { name: id, parentId: null });
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 0,
+        isLeader: false,
+        jobTitleId: i % 2 ? null : title,
+        startedAt: '2025-01-01',
+      })),
+    );
+  });
+  const read = () =>
+    db
+      .repository('departmentAssignments')
+      .findMany({ filter: { userId: user } });
+  const before = new Map((await read()).map((r) => [r.departmentId, r.id]));
+  await ext.mutate(user, async (d) => {
+    d.assignments.set(
+      user,
+      ids.map((departmentId, i) => ({
+        departmentId,
+        isPrimary: i === 336,
+        isLeader: false,
+        jobTitleId: i % 2 ? title : null,
+        ...(i === 1 && { startedAt: '2025-01-03' }),
+      })),
+    );
+  });
+  const rows = await read();
+  expect(rows).toHaveLength(ids.length);
+  const saved = new Map(rows.map((r) => [r.departmentId, r]));
+  for (const [i, id] of ids.entries()) {
+    const row = saved.get(id)!;
+    expect(row).toMatchObject({
+      id: before.get(id),
+      jobTitleId: i % 2 ? title : null,
+      isPrimary: i === 336,
+      endedAt: null,
+    });
+    expect(startDay(row.startedAt as string)).toBe(
+      i === 1 ? '2025-01-03' : '2025-01-01',
+    );
+  }
+  expect(
+    await db.repository('user').findOne({ filter: { id: user } }),
+  ).toMatchObject({ departmentId: ids[336] });
+});
