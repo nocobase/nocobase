@@ -204,7 +204,9 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat Agent',
     loadMore: 'Muat lebih banyak',
     emptyTitle: 'Belum ada Agent',
-    noneInFilter: 'Tidak ada Agent di sini.',
+    noneEnabled: 'Tidak ada Agent yang aktif',
+    noneEnabledHint:
+      'Semua Agent dinonaktifkan. Ganti filter status untuk melihatnya.',
     columns: {
       agent: 'Agen',
       goodAt: 'Pandai dalam',
@@ -848,7 +850,10 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat penggunaan',
     groupBy: 'Kelompokkan menurut',
     groupByValue: 'Kelompokkan berdasarkan {{group}}',
-    empty: 'Tidak ada penggunaan pada periode ini.',
+    empty: 'Tidak ada penggunaan pada periode ini',
+    emptyHint:
+      'Pilih periode yang lebih panjang untuk melihat penggunaan sebelumnya.',
+    noMatch: 'Tidak ada penggunaan pada periode ini yang cocok dengan filter.',
     total: 'Jumlah',
     noGroup: 'Tidak ada',
     unknown: 'Tidak diketahui',
@@ -2691,7 +2696,9 @@ const idID: LocaleResource<typeof enUS> = {
       askAdmin: 'Untuk menambahkan lingkungan eksekusi, hubungi administrator.',
       add: 'Tambahkan lingkungan eksekusi',
       shared: 'Dibagikan ke tim',
-      none: 'Anda belum menambahkan lingkungan eksekusi.',
+      none: 'Anda belum menambahkan lingkungan eksekusi',
+      noneHint:
+        'Tambahkan lingkungan eksekusi agar Agent bekerja di perangkat Anda sendiri.',
       loadFailed: 'Gagal memuat lingkungan eksekusi Anda',
       status: {
         online: 'Daring',
@@ -2714,7 +2721,9 @@ const idID: LocaleResource<typeof enUS> = {
       unknownAgent: 'Agen yang dihapus',
       unpriced:
         'Perkiraan biaya mencakup {{priced}} dari {{total}} eksekusi; sisanya memakai model tanpa harga.',
-      none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir.',
+      none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir',
+      noneHint:
+        'Penggunaan eksekusi Anda muncul di sini setelah Anda bekerja dengan Agent.',
       loadFailed: 'Gagal memuat penggunaan Anda',
     },
   },
@@ -2840,7 +2849,9 @@ const idID: LocaleResource<typeof enUS> = {
       viewActions: 'Lihat tindakan',
       hideActions: 'Sembunyikan tindakan',
       noMatch: 'Tidak ada modul yang cocok.',
-      empty: 'Belum ada modul yang menyediakan tindakan.',
+      empty: 'Belum ada modul yang menyediakan tindakan',
+      emptyHint:
+        'Modul muncul di sini setelah plugin yang terpasang menyediakan tindakan.',
       read: 'BACA',
       write: 'TULIS',
     },
@@ -2966,7 +2977,9 @@ const idID: LocaleResource<typeof enUS> = {
       viewCommands: 'Lihat perintah',
       hideCommands: 'Sembunyikan perintah',
       noMatch: 'Tidak ada modul atau perintah yang cocok.',
-      empty: 'Belum ada modul yang menyediakan perintah CLI.',
+      empty: 'Belum ada modul yang menyediakan perintah CLI',
+      emptyHint:
+        'Modul muncul di sini setelah plugin yang terpasang menyediakan perintah CLI.',
       read: 'BACA',
       write: 'TULIS',
     },

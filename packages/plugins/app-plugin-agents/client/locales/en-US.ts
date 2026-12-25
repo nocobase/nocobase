@@ -215,7 +215,9 @@ const pages = {
     loadFailed: 'Could not load the agents',
     loadMore: 'Load more',
     emptyTitle: 'No agents yet',
-    noneInFilter: 'No agent here.',
+    noneEnabled: 'No enabled agents',
+    noneEnabledHint:
+      'Every agent is disabled. Switch the state filter to see them.',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',
@@ -466,7 +468,9 @@ const pages = {
     loadFailed: 'Could not load the usage',
     groupBy: 'Group by',
     groupByValue: 'Group by {{group}}',
-    empty: 'No usage in this period.',
+    empty: 'No usage in this period',
+    emptyHint: 'Choose a longer period to see earlier use.',
+    noMatch: 'No usage matches the filters in this period.',
     total: 'Total',
     noGroup: 'None',
     unknown: 'Unknown',

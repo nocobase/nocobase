@@ -16,7 +16,7 @@ import { actionAccess } from '@nocobase/authorization/core';
  * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
  * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
-import { useHasRoute } from '@nocobase/app-client';
+import { ListNoResults, useHasRoute } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
@@ -47,7 +47,12 @@ import {
   type UsageRow,
 } from '../../../shared/reports.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  AgListError,
+  AgListSkeleton,
+  AgLoadError,
+} from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import {
   MobileFilterField,
   MobileFilterSheet,
@@ -145,6 +150,9 @@ interface Option {
 
 /** The URL parameters of the filters `Reset filters` clears. */
 const FILTERS = ['type', 'agent', 'person', 'group'] as const;
+const NO_FILTERS: Readonly<Record<string, null>> = Object.fromEntries(
+  FILTERS.map((name) => [name, null]),
+);
 
 function useParams(): [
   UsageQuery & { readonly from: string; readonly to: string },
@@ -315,8 +323,7 @@ function Toolbar({
     (params.groupId ? 1 : 0);
   const filtered = filterCount > 0;
   const hasGroups = (groups.data?.length ?? 0) > 0 || Boolean(params.groupId);
-  const resetFilters = () =>
-    update(Object.fromEntries(FILTERS.map((name) => [name, null])));
+  const resetFilters = () => update(NO_FILTERS);
   if (isPhone) {
     return (
       <div className='flex items-center gap-2'>
@@ -771,36 +778,21 @@ function UsageTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {report.rows.length === 0 ? (
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length + 1}
-                className='h-20 text-center text-muted-foreground'
-              >
-                {t('usage.empty')}
+          {report.rows.map((row) => (
+            <TableRow key={row.key || 'none'}>
+              <TableCell className='max-w-72 font-medium'>
+                {label(row)}
               </TableCell>
+              {cells(row)}
             </TableRow>
-          ) : (
-            report.rows.map((row) => (
-              <TableRow key={row.key || 'none'}>
-                <TableCell className='max-w-72 font-medium'>
-                  {label(row)}
-                </TableCell>
-                {cells(row)}
-              </TableRow>
-            ))
-          )}
+          ))}
         </TableBody>
-        {report.rows.length > 0 ? (
-          <TableFooter>
-            <TableRow>
-              <TableCell className='font-semibold'>
-                {t('usage.total')}
-              </TableCell>
-              {cells(report.totals)}
-            </TableRow>
-          </TableFooter>
-        ) : null}
+        <TableFooter>
+          <TableRow>
+            <TableCell className='font-semibold'>{t('usage.total')}</TableCell>
+            {cells(report.totals)}
+          </TableRow>
+        </TableFooter>
       </Table>
     </div>
   );
@@ -1075,56 +1067,75 @@ function UsageView({
         }
       : null;
 
+  const failure = useFirstLoadFailure(
+    { ...usage, data: current },
+    JSON.stringify(params),
+  );
+  const filtered = Boolean(
+    params.agentType || params.agentId || params.userId || params.groupId,
+  );
   let content: ReactElement;
-  if (usage.isError && !current)
-    content = (
-      <AgLoadError
-        title={t('usage.loadFailed')}
-        error={usage.error}
-        onRetry={() => void usage.refetch()}
-      />
-    );
+  if (failure)
+    content = <AgListError title={t('usage.loadFailed')} failure={failure} />;
   else if (!usage.data)
     content = <AgListSkeleton rows={4} className='bg-transparent' />;
   else {
     const report = usage.data;
     content = (
       <>
-        <KeyFigures report={report} otherUse={otherCurrent} />
-        {report.rows.length > 0 ? (
-          <TrendChart report={report} groupBy={report.groupBy} />
+        {report.rows.length > 0 || otherCurrent?.rows.length ? (
+          <KeyFigures report={report} otherUse={otherCurrent} />
         ) : null}
-        <div className='flex flex-col gap-2'>
-          <UsageTable
-            report={report}
-            groupBy={report.groupBy}
-            groupLabel={groupLabel(report.groupBy)}
-            agents={agentsById}
-          />
-          {report.totals.pricedRuns < report.totals.runs ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('usage.pricedNote', {
-                priced: report.totals.pricedRuns,
-                total: report.totals.runs,
-                models: report.unpricedModels
-                  .map((model) => model || t('usage.unknown'))
-                  .join(', '),
-              })}
-              {onSetPrices ? (
-                <>
-                  {' '}
-                  <Button
-                    variant='link'
-                    className='h-auto p-0 text-xs'
-                    onClick={onSetPrices}
-                  >
-                    {t('usage.setPrices')}
-                  </Button>
-                </>
+        {report.rows.length === 0 ? (
+          // The range always applies, so no row never means nothing was ever used: the toolbar stays.
+          filtered ? (
+            <ListNoResults
+              description={t('usage.noMatch')}
+              onClear={() => update(NO_FILTERS)}
+            />
+          ) : (
+            <ListNoResults
+              icon={<ChartColumnIcon />}
+              title={t('usage.empty')}
+              description={t('usage.emptyHint')}
+            />
+          )
+        ) : (
+          <>
+            <TrendChart report={report} groupBy={report.groupBy} />
+            <div className='flex flex-col gap-2'>
+              <UsageTable
+                report={report}
+                groupBy={report.groupBy}
+                groupLabel={groupLabel(report.groupBy)}
+                agents={agentsById}
+              />
+              {report.totals.pricedRuns < report.totals.runs ? (
+                <p className='text-xs text-muted-foreground'>
+                  {t('usage.pricedNote', {
+                    priced: report.totals.pricedRuns,
+                    total: report.totals.runs,
+                    models: report.unpricedModels
+                      .map((model) => model || t('usage.unknown'))
+                      .join(', '),
+                  })}
+                  {onSetPrices ? (
+                    <>
+                      {' '}
+                      <Button
+                        variant='link'
+                        className='h-auto p-0 text-xs'
+                        onClick={onSetPrices}
+                      >
+                        {t('usage.setPrices')}
+                      </Button>
+                    </>
+                  ) : null}
+                </p>
               ) : null}
-            </p>
-          ) : null}
-        </div>
+            </div>
+          </>
+        )}
       </>
     );
   }

@@ -430,7 +430,8 @@ const shellEnUS = {
         'A personal runtime runs only your own work; one you shared with the team runs its work too.',
       askAdmin: 'To add a runtime, ask an administrator.',
       add: 'Add a runtime',
-      none: 'You have not added a runtime.',
+      none: 'You have not added a runtime',
+      noneHint: 'Add a runtime to have agents work on your own device.',
       shared: 'Shared with team',
       loadFailed: 'Could not load your runtimes',
       status: {
@@ -454,7 +455,8 @@ const shellEnUS = {
       unknownAgent: 'Deleted agent',
       unpriced:
         'The estimated cost covers {{priced}} of {{total}} runs; the others used models without a price.',
-      none: 'You have no runs in the last 30 days.',
+      none: 'You have no runs in the last 30 days',
+      noneHint: 'What your runs use appears here once you work with an agent.',
       loadFailed: 'Could not load your usage',
     },
   },

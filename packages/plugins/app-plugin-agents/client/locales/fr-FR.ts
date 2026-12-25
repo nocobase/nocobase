@@ -208,7 +208,9 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: 'Impossible de charger les Agents',
     loadMore: 'Charger plus',
     emptyTitle: "Aucun Agent pour l'instant",
-    noneInFilter: 'Aucun Agent ici.',
+    noneEnabled: 'Aucun agent activé',
+    noneEnabledHint:
+      'Tous les agents sont désactivés. Changez le filtre d’état pour les voir.',
     columns: {
       agent: 'Agent',
       goodAt: 'Bon à',
@@ -891,7 +893,10 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: "Impossible de charger l'utilisation",
     groupBy: 'Regrouper par',
     groupByValue: 'Groupe par {{group}}',
-    empty: 'Aucune utilisation sur cette période.',
+    empty: 'Aucune utilisation sur cette période',
+    emptyHint:
+      'Choisissez une période plus longue pour voir l’utilisation antérieure.',
+    noMatch: 'Aucune utilisation de cette période ne correspond aux filtres.',
     total: 'Total',
     noGroup: 'Aucun',
     unknown: 'Inconnu',
@@ -2808,7 +2813,9 @@ const frFR: LocaleResource<typeof enUS> = {
         'Pour ajouter un environnement d’exécution, contactez un administrateur.',
       add: 'Ajouter un environnement d’exécution',
       shared: 'Partagé avec l’équipe',
-      none: 'Vous n’avez ajouté aucun environnement d’exécution.',
+      none: 'Vous n’avez ajouté aucun environnement d’exécution',
+      noneHint:
+        'Ajoutez un environnement d’exécution pour que les agents travaillent sur votre propre appareil.',
       loadFailed: 'Impossible de charger vos environnements d’exécution',
       status: {
         online: 'En ligne',
@@ -2832,7 +2839,9 @@ const frFR: LocaleResource<typeof enUS> = {
       unknownAgent: 'Agent supprimé',
       unpriced:
         'Le coût estimé couvre {{priced}} exécutions sur {{total}} ; les autres ont utilisé des modèles sans prix.',
-      none: 'Vous n’avez aucune exécution au cours des 30 derniers jours.',
+      none: 'Vous n’avez aucune exécution au cours des 30 derniers jours',
+      noneHint:
+        'L’utilisation de vos exécutions apparaît ici dès que vous travaillez avec un agent.',
       loadFailed: 'Impossible de charger votre consommation',
     },
   },
@@ -2963,7 +2972,9 @@ const frFR: LocaleResource<typeof enUS> = {
       viewActions: 'Afficher les actions',
       hideActions: 'Masquer les actions',
       noMatch: 'Aucun module ne correspond.',
-      empty: 'Aucun module ne propose encore d’actions.',
+      empty: 'Aucun module ne propose encore d’actions',
+      emptyHint:
+        'Les modules apparaissent ici dès qu’un plugin installé propose des actions.',
       read: 'LECTURE',
       write: 'ÉCRITURE',
     },
@@ -3097,7 +3108,9 @@ const frFR: LocaleResource<typeof enUS> = {
       viewCommands: 'Afficher les commandes',
       hideCommands: 'Masquer les commandes',
       noMatch: 'Aucun module ni aucune commande ne correspond.',
-      empty: 'Aucun module ne propose encore de commandes CLI.',
+      empty: 'Aucun module ne propose encore de commandes CLI',
+      emptyHint:
+        'Les modules apparaissent ici dès qu’un plugin installé propose des commandes CLI.',
       read: 'LECTURE',
       write: 'ÉCRITURE',
     },

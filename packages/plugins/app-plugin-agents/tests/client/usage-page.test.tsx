@@ -302,9 +302,15 @@ describe('Agent management › Usage', () => {
     expect(
       within(other).queryByRole('button', { name: 'usage.setPrices' }),
     ).toBeNull();
-    // No usage: no totals row of zeros, and the other model use in the key figures.
-    const table = screen.getAllByRole('table')[0]!;
-    expect(within(table).queryByText('usage.total')).toBeNull();
+    // No usage in the default range: said in place of a table of zeros, with the range still there to change and the
+    // other model use in the key figures.
+    expect(screen.getByText('usage.emptyHint')).toBeVisible();
+    expect(
+      screen.queryByRole('columnheader', { name: 'usage.columns.runs' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'usage.filters.agentType' }),
+    ).toBeVisible();
     expect(screen.getByTestId('usage-kpi-other')).toHaveTextContent('$2');
   });
 
@@ -321,6 +327,32 @@ describe('Agent management › Usage', () => {
     await waitFor(() =>
       expect(screen.queryByText('usage.otherUse.loadFailed')).toBeNull(),
     );
+  });
+
+  it('keeps a failed first read apart from no usage, and clears filters nothing matches', async () => {
+    let fail = true;
+    api.routes['settings/agents/usage'] = () => {
+      if (fail) throw new FakeApiError(503);
+      return {
+        ...report('agent'),
+        rows: [],
+        totals: { ...row('total'), runs: 0 },
+      };
+    };
+    renderRoute(<UsagePage />, '/usage', '/usage?person=u9');
+    expect(await screen.findByText('usage.loadFailed')).toBeVisible();
+    expect(screen.queryByText('usage.empty')).toBeNull();
+    expect(screen.queryByTestId('usage-kpi-runs')).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    expect(await screen.findByText('usage.noMatch')).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'list.clearFilters' }),
+    );
+    expect(await screen.findByText('usage.empty')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'list.clearFilters' }),
+    ).toBeNull();
   });
 
   it('filters by agent type, marks agents Chat, Coding or deleted, and resets the filters', async () => {

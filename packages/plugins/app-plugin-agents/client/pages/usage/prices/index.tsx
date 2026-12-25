@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
 import { agentsKeys } from '../../../api/keys.js';
-import { AgListSkeleton, AgLoadError } from '../../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../../hooks/use-first-load-failure.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { PricesSection } from './prices-section.js';
 
@@ -19,14 +20,9 @@ export function PricesPanel(): ReactElement {
     queryKey: agentsKeys.prices,
     queryFn: () => api.prices(),
   });
-  if (prices.isError && !prices.data)
-    return (
-      <AgLoadError
-        title={t('prices.loadFailed')}
-        error={prices.error}
-        onRetry={() => void prices.refetch()}
-      />
-    );
+  const failure = useFirstLoadFailure(prices);
+  if (failure)
+    return <AgListError title={t('prices.loadFailed')} failure={failure} />;
   if (!prices.data) return <AgListSkeleton rows={4} />;
   return (
     <div className='flex flex-col gap-4'>

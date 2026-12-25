@@ -817,11 +817,36 @@ describe('Agent management › Models', () => {
       'Service 03',
     ]);
     await userEvent.type(screen.getByTestId('services-search'), 'nothing');
-    expect(await screen.findByTestId('services-no-match')).toBeInTheDocument();
+    expect(await screen.findByText('services.noMatch')).toBeInTheDocument();
+    expect(screen.queryByText('services.empty.title')).toBeNull();
     await userEvent.click(
-      screen.getByRole('button', { name: 'services.filters.clear' }),
+      screen.getByRole('button', { name: 'list.clearFilters' }),
     );
     expect(within(await servicesList()).getAllByRole('row')).toHaveLength(21);
+  });
+
+  it('keeps a failed first load apart from having no service, and offers to add one only once the list is known', async () => {
+    let fail = true;
+    state.services = [];
+    api.routes['agents/services'] = () => {
+      if (fail) throw new FakeApiError(503);
+      return state.services;
+    };
+    renderPage(<ModelsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'services.loadFailed',
+    );
+    expect(screen.queryByText('services.empty.title')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'services.add.open' }),
+    ).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    expect(await screen.findByText('services.empty.title')).toBeVisible();
+    expect(screen.queryByTestId('services-search')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: 'services.add.open' }),
+    ).toHaveLength(1);
   });
 
   it('keeps the delete question open until the service is deleted', async () => {

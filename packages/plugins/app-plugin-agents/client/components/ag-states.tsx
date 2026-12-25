@@ -1,9 +1,14 @@
-import { ApiClientError } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListError,
+  type ListPlaceholderDensity,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircleIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { cn } from 'cn';
+import type { FirstLoadFailure } from '../hooks/use-first-load-failure.js';
 import {
   Alert,
   AlertAction,
@@ -11,14 +16,6 @@ import {
   AlertTitle,
 } from './ui/alert.js';
 import { Button } from './ui/button.js';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from './ui/empty.js';
 import { Skeleton } from './ui/skeleton.js';
 
 /** Rows shaped like a table while it loads. */
@@ -43,7 +40,16 @@ export function AgListSkeleton({
   );
 }
 
-/** A failed load with a retry button (none for 403, which retrying cannot fix). */
+/** What a failed read says, by its HTTP status. */
+function failureTextKey(status: number | undefined): string {
+  return status === 403
+    ? 'common.forbidden'
+    : status === 404
+      ? 'common.notFound'
+      : 'common.requestFailed';
+}
+
+/** A failed load inside a panel or beside kept data, with a retry button (none for 403, which retrying cannot fix). */
 export function AgLoadError({
   title,
   error,
@@ -59,13 +65,7 @@ export function AgLoadError({
     <Alert variant='destructive'>
       <AlertCircleIcon />
       <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>
-        {status === 403
-          ? t('common.forbidden')
-          : status === 404
-            ? t('common.notFound')
-            : t('common.requestFailed')}
-      </AlertDescription>
+      <AlertDescription>{t(failureTextKey(status))}</AlertDescription>
       {onRetry && status !== 403 ? (
         <AlertAction>
           <Button variant='outline' size='sm' onClick={onRetry}>
@@ -77,29 +77,27 @@ export function AgLoadError({
   );
 }
 
-/** An empty list: icon, title, one sentence and an optional action. */
-export function AgEmpty({
-  icon,
+/** Stands in for a list whose first read failed: why, and Retry (none for 403, which retrying cannot fix). */
+export function AgListError({
   title,
-  description,
-  action,
+  failure,
+  density,
 }: {
-  readonly icon: ReactNode;
   readonly title: string;
-  readonly description?: string;
-  readonly action?: ReactNode;
+  readonly failure: FirstLoadFailure;
+  readonly density?: ListPlaceholderDensity;
 }): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const status =
+    failure.error instanceof ApiClientError ? failure.error.status : undefined;
   return (
-    <Empty className='min-h-48 border border-dashed'>
-      <EmptyHeader>
-        <EmptyMedia variant='icon'>{icon}</EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        {description ? (
-          <EmptyDescription>{description}</EmptyDescription>
-        ) : null}
-      </EmptyHeader>
-      {action ? <EmptyContent>{action}</EmptyContent> : null}
-    </Empty>
+    <ListError
+      density={density}
+      title={title}
+      description={t(failureTextKey(status))}
+      onRetry={status === 403 ? undefined : failure.retry}
+      retrying={failure.retrying}
+    />
   );
 }
 
