@@ -145,7 +145,16 @@ function SetupDialog({ client, onClose }: TaskProps): ReactElement {
 
   if (enrollment && verified)
     return (
-      <BackupCodesDialog codes={enrollment.backupCodes} onDone={onClose} />
+      <BackupCodesDialog
+        codes={enrollment.backupCodes}
+        onDone={() => {
+          // Verifying replaced this device's session. It is read only now, because the page starts over with another
+          // session, and the codes would be gone before anybody saved them.
+          void refresh()
+            .catch(() => undefined)
+            .then(onClose);
+        }}
+      />
     );
   if (!enrollment)
     return (
@@ -187,8 +196,6 @@ function SetupDialog({ client, onClose }: TaskProps): ReactElement {
             type: 'success',
             title: t('account.twoFactor.turnedOn'),
           });
-          // Verifying replaced this device's session.
-          await refresh().catch(() => undefined);
         })
       }
     >
@@ -277,12 +284,12 @@ function TurnOffDialog({ client, onClose }: TaskProps): ReactElement {
       onSubmit={() =>
         void run(async () => {
           await unwrap(client.twoFactor.disable({ password }));
-          // Turning it off replaced this device's session.
-          await refresh().catch(() => undefined);
           toaster.show({
             type: 'success',
             title: t('account.twoFactor.turnedOff'),
           });
+          // Turning it off replaced this device's session.
+          await refresh().catch(() => undefined);
           onClose();
         })
       }

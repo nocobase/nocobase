@@ -464,6 +464,8 @@ describe('two-factor authentication on the account page', () => {
       const { client, session: current } = useAuthentication();
       return (
         <AuthenticatorSecurityPanels
+          // The authorization plugin starts the page over with another session.
+          key={current?.session.id}
           client={client}
           user={current?.user}
           accounts={{ items: accounts as never }}

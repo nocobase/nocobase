@@ -48,6 +48,7 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
 const authenticators = vi.hoisted(() => ({
   buttons: [] as { id: string; label: string; onClick: () => void }[],
   methods: [] as { id: string; label: string; content: string }[],
+  challenge: null as { title: string } | null,
 }));
 
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
@@ -57,6 +58,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
     ...authenticators.methods,
   ],
   usePasswordSignInAvailable: () => passwordAvailable.value,
+  useTwoFactorChallenge: () => authenticators.challenge,
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
@@ -146,6 +148,19 @@ describe('application authentication pages', () => {
     } finally {
       passwordAvailable.value = true;
       authenticators.buttons = [];
+    }
+  });
+
+  it('is headed by the second step while a password waits for its code', () => {
+    authenticators.challenge = { title: 'Enter your code' };
+    try {
+      renderAt('/', <LoginPage />);
+      expect(
+        screen.getByRole('heading', { name: 'Enter your code' }),
+      ).toBeVisible();
+      expect(screen.queryByText(/email and password/u)).toBeNull();
+    } finally {
+      authenticators.challenge = null;
     }
   });
 
