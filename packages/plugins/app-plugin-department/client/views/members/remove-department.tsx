@@ -162,6 +162,9 @@ function RemovePanel({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [records, setRecords] = useState<'transfer' | 'archive'>('transfer');
   const [recordsTo, setRecordsTo] = useState<string | null>(detail.parentId);
+  // Set by a Delete without a department for the records, so the field is not marked before the viewer tried.
+  const [recordsAsked, setRecordsAsked] = useState(false);
+  const recordsField = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<DepartmentError>();
   const [pending, setPending] = useState(false);
   const total = detail.memberCount;
@@ -183,10 +186,15 @@ function RemovePanel({
   const recordsMissing = records === 'transfer' && !recordsTo;
   const submit = async () => {
     setError(undefined);
-    if (remaining > 0 || recordsMissing || !first.data) return;
+    if (remaining > 0 || !first.data) return;
+    if (recordsMissing) {
+      setRecordsAsked(true);
+      recordsField.current?.querySelector('button')?.focus();
+      return;
+    }
     const agreed = await confirm({
       title: t('remove.confirmTitle', { name: detail.name }),
-      description: t('remove.confirm'),
+      description: session?.removal?.confirmation ?? t('remove.confirm'),
       confirmLabel: t('common.delete'),
       destructive: true,
     });
@@ -243,16 +251,14 @@ function RemovePanel({
   return (
     <RouteDrawer
       title={t('remove.title', { name: detail.name })}
-      description={t('remove.description')}
+      description={session?.removal?.description ?? t('remove.description')}
       className='sm:max-w-3xl'
       footer={
         <OverlayFooter
           destructive
           submitLabel={t('common.delete')}
           pending={pending}
-          disabled={
-            remaining > 0 || recordsMissing || !!first.error || !first.data
-          }
+          disabled={remaining > 0 || !!first.error || !first.data}
           onSubmit={() => void submit()}
         />
       }
@@ -448,7 +454,7 @@ function RemovePanel({
             </ToggleGroupItem>
           </ToggleGroup>
           {records === 'transfer' ? (
-            <div className='space-y-2'>
+            <div ref={recordsField} className='space-y-2'>
               <Label id='remove-records-to' required>
                 {t('remove.transferTo')}
               </Label>
@@ -457,7 +463,7 @@ function RemovePanel({
                 value={recordsTo}
                 blocked={blocked}
                 error={
-                  recordsMissing
+                  recordsAsked && recordsMissing
                     ? t('validation.departmentRequired')
                     : undefined
                 }

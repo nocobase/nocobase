@@ -72,6 +72,13 @@ export interface DepartmentEditorTarget {
 export interface DepartmentEditorSession {
   /** Shown above the form, or in the question before a job title is deleted or disabled. */
   readonly Header?: ComponentType;
+  /** What deleting a department says it does; a text left out stays the usual one. */
+  readonly removal?: {
+    /** Below the title of the drawer. */
+    readonly description?: string;
+    /** In the question asked before `submit`. */
+    readonly confirmation?: string;
+  };
   /**
    * Saves instead of `api`, with the input the matching `api` method takes after the ID; deleting a job title has none.
    * A rejection is reported like a failed `api` call.
