@@ -10,6 +10,7 @@
 import { isPg, type MockServer } from '@nocobase/test';
 import { uid } from '@nocobase/utils';
 import { createApp } from '..';
+import type { CollectionRepository } from '../../index';
 import { createCollectionOptionValidator } from '../../collection-options';
 
 describe('collection metadata identifier values', () => {
@@ -17,16 +18,11 @@ describe('collection metadata identifier values', () => {
   const invalid = 'two;parts';
 
   const samples: [string, Record<string, unknown>][] = [
-    ['name', { name: invalid }],
     ['schema', { schema: invalid }],
     ['tableName', { tableName: invalid }],
     ['viewName', { viewName: invalid }],
     ['databaseView', { databaseView: 'public@' + invalid }],
-    ['sources[1]', { sources: ['orders', invalid] }],
-    ['inherits[1]', { inherits: ['orders', invalid] }],
-    ['filterTargetKey[1]', { filterTargetKey: ['id', invalid] }],
-    ['titleField', { titleField: invalid }],
-    ['sortable.scopeKey', { sortable: { scopeKey: invalid } }],
+    ['sortable.name', { sortable: { name: invalid } }],
     ['updatedAt', { updatedAt: invalid }],
     ['remoteServerName', { remoteServerName: invalid }],
     ['remoteTableName', { remoteTableName: 'sales.' + invalid }],
@@ -38,16 +34,17 @@ describe('collection metadata identifier values', () => {
     ['indexes[0].using', { indexes: [{ using: invalid }] }],
     ['schemaDelimiter', { schemaDelimiter: invalid }],
     ['engine', { engine: invalid }],
+    ['indexes[0].type', { indexes: [{ type: 'R&D' }] }],
     ['charset', { charset: invalid }],
     ['collate', { collate: invalid }],
     ['settings.options.schema', { settings: { options: { schema: invalid } } }],
     ['options.tableName', { 'options.tableName': invalid }],
     ['fields[0].field', { fields: [{ field: invalid }] }],
-    ['fields[0].source', { fields: [{ source: 'orders.' + invalid }] }],
+    ['fields[0].columnName', { fields: [{ columnName: invalid }] }],
     ['fields[0].foreignKey.name', { fields: [{ foreignKey: { name: invalid } }] }],
     ['fields[0].references.model.tableName', { fields: [{ references: { model: { tableName: invalid } } }] }],
-    ['fields[0].reverseField.target', { fields: [{ reverseField: { target: invalid } }] }],
-    ['fields[0].children[0].name', { fields: [{ children: [{ name: invalid }] }] }],
+    ['fields[0].reverseField.field', { fields: [{ reverseField: { field: invalid } }] }],
+    ['fields[0].children[0].columnName', { fields: [{ children: [{ columnName: invalid }] }] }],
     ['fields[0].options.through', { fields: [{ options: { through: invalid } }] }],
   ];
 
@@ -57,17 +54,13 @@ describe('collection metadata identifier values', () => {
 
   it('validates association identifiers and actions in field endpoints', () => {
     for (const key of [
-      'collectionName',
-      'name',
+      'columnName',
       'field',
       'through',
-      'target',
       'sourceKey',
       'targetKey',
       'otherKey',
       'foreignKey',
-      'as',
-      'sortBy',
       'onUpdate',
       'onDelete',
     ]) {
@@ -76,11 +69,10 @@ describe('collection metadata identifier values', () => {
       }
     }
     expect(check('fields', 'apply', { settings: { field: invalid } })).toBe('values.settings.field');
-    expect(check('collections', 'apply', {}, invalid)).toBe('filterByTk');
-    expect(check('sqlCollection', 'update', { fields: [{ name: invalid }] })).toBe('values.fields[0].name');
+    expect(check('sqlCollection', 'update', { fields: [{ field: invalid }] })).toBe('values.fields[0].field');
     expect(check('sqlCollection', 'setFields', { fields: [{ name: 'total-' }] })).toBeUndefined();
-    expect(check('sqlCollection', 'setFields', { fields: [], sources: [invalid] })).toBe('values.sources[0]');
-    expect(check('collections', 'setFields', { fields: [], sources: [invalid] })).toBeUndefined();
+    expect(check('sqlCollection', 'setFields', { fields: [{ field: invalid }] })).toBe('values.fields[0].field');
+    expect(check('sqlCollection', 'setFields', { fields: [], sources: ['sales[0]'] })).toBeUndefined();
   });
 
   it('rejects malformed single identifiers, including types other than strings', () => {
@@ -91,30 +83,32 @@ describe('collection metadata identifier values', () => {
     }
   });
 
-  it('distinguishes logical names from physical names and preserves field name normalization', () => {
-    for (const dialect of ['postgres', 'mysql', 'mariadb']) {
-      const validate = createCollectionOptionValidator(dialect);
-      for (const name of ['销售', 'two words', 'a'.repeat(64)]) {
-        expect(validate('collections', 'create', { name })).toBe('values.name');
-        expect(validate('fields', 'create', { name })).toBe('values.name');
-      }
-      expect(
-        validate('collections', 'create', {
-          name: 'a'.repeat(63),
-          tableName: 'Sales Orders',
-          schema: '销售',
-          titleField: '',
-          fields: [{ name: 'order.total', field: 'Order Total' }, { name: 'product-' }],
-        }),
-      ).toBeUndefined();
-      expect(validate('fields', 'create', { name: 'a'.repeat(32) + '.' + 'b'.repeat(31) })).toBe('values.name');
-    }
-    expect(check('collections', 'create', { name: '', fields: [{ name: '' }] })).toBeUndefined();
-    expect(check('collections', 'create', { engine: 'two words' })).toBe('values.engine');
+  it('leaves application paths and display options to their owners', () => {
+    const values = {
+      fieldSort: ['-createdAt'],
+      filterTargetKey: 'keys[0]',
+      titleField: 'info[0].title',
+      sortBy: '',
+      fields: [{ type: 'hasMany', sortBy: '-scores[0].points', targetTitleField: 'profile[0].label' }],
+    };
+    expect(check('collections', 'create', values)).toBeUndefined();
+  });
+
+  it('checks the effective apply values without changing the input', () => {
+    const input = {
+      tableName: 'sales',
+      settings: { tableName: invalid, fields: [{ field: invalid }] },
+      fields: [{ field: 'total', settings: { field: invalid } }],
+    };
+    const snapshot = JSON.stringify(input);
+    expect(check('collections', 'apply', input)).toBeUndefined();
+    expect(JSON.stringify(input)).toBe(snapshot);
+    expect(check('collections', 'apply', { ...input, schema: invalid })).toBe('values.schema');
+    expect(check('collections', 'apply', { settings: { tableName: invalid } })).toBe('values.settings.tableName');
   });
 
   it('only interprets settings as modeling overrides in apply actions', () => {
-    const settings = { name: 'Daily report' };
+    const settings = { name: 'Daily report', tableName: invalid, field: invalid };
     const field = { name: 'label', settings, interface: '@example/input@2', type: 'custom type' };
     const values = {
       settings,
@@ -150,54 +144,24 @@ describe('collection metadata identifier values', () => {
     }
   });
 
-  it('respects qualified references and does not parse free text or arbitrary plugin objects', () => {
+  it('accepts physical names and leaves SQL, defaults and plugin metadata untouched', () => {
     const values = {
-      name: 'monthlySales',
-      tableName: 'sales_2026',
+      tableName: 'R&D Items',
       schema: '销售',
-      databaseView: 'sales-eu@monthly',
-      description: 'a;b',
-      title: 'A and B',
-      sql: 'select 1 as total',
-      model: 'SalesModel',
-      repository: 'SalesRepository',
-      origin: '@nocobase/plugin-example',
-      from: 'dbsync',
-      namespace: 'sales',
-      dataCategory: 'business',
-      isThrough: false,
-      underscored: false,
-      uiManageable: true,
-      dumpRules: { group: 'sales' },
-      engine: 'InnoDB',
-      charset: 'utf8mb4',
-      collate: 'utf8mb4_unicode_ci',
-      schemaDelimiter: '.',
-      remoteTableName: 'sales-eu.orders',
-      sources: ['orders'],
-      inherits: ['base', 'parent'],
-      filterTargetKey: ['id', 'tenant'],
+      viewName: 'Totals (archive)',
+      databaseView: 'public@Totals (archive)',
+      remoteTableName: 'public.R&D Orders',
+      remoteTableInfo: { schema: 'public', tableName: 'R&D Orders' },
       indexes: [{ name: 'by_id', fields: ['id', { name: 'tenant', order: 'DESC' }] }],
-      fields: [
-        {
-          name: 'id',
-          field: 'id',
-          source: 'orders.id',
-          onDelete: 'SET NULL',
-          defaultValue: invalid,
-          uiSchema: { name: invalid },
-          validation: { rules: [{ name: invalid }] },
-        },
-      ],
+      fields: [{ name: 'price', field: 'Price %', defaultValue: invalid, uiSchema: { name: invalid } }],
+      sql: 'select 1 as total',
       settings: { options: { pluginOptions: { tableName: invalid } } },
     };
+    expect(check('collections', 'apply', values)).toBeUndefined();
     expect(check('collections', 'create', { schema: '', view: false, sortable: false })).toBeUndefined();
     expect(check('collections', 'create', { schema: null, template: 'general' })).toBeUndefined();
-    const snapshot = JSON.stringify(values);
-    expect(check('collections', 'apply', values)).toBeUndefined();
-    expect(JSON.stringify(values)).toBe(snapshot);
-    expect(check('orders', 'create', { name: invalid })).toBeUndefined();
-    expect(check('collections', 'list', { name: invalid })).toBeUndefined();
+    expect(check('orders', 'create', { tableName: invalid })).toBeUndefined();
+    expect(check('collections', 'list', { tableName: invalid })).toBeUndefined();
   });
 
   describe('HTTP contract', () => {
@@ -245,62 +209,91 @@ describe('collection metadata identifier values', () => {
       expect(row.get('customLabel')).toBe('x;y');
     });
 
-    it('allows an unchanged legacy mapping on edit but validates changes and other properties', async () => {
-      const name = 'archivedOrders';
-      const tableName = 'Orders (archive)';
-      const field = { name: 'note', field: 'Note (old)', type: 'string' };
-      const row = await app.db.getRepository('collections').create({
-        values: { name, tableName, title: 'Original', fields: [field] },
-        context: {},
-      });
-      const api = app.agent().resource('collections');
-      const values = { name, tableName, title: 'Edited' };
-      expect((await api.update({ filterByTk: name, values })).status).toBe(200);
-      await row.reload();
-      expect(row.get('title')).toBe('Edited');
-      expect(row.get('tableName')).toBe(tableName);
-      const fields = app.agent().resource('collections.fields', name);
-      const update = await fields.update({ filterByTk: field.name, values: { ...field, description: 'Notes' } });
-      expect(update.status).toBe(200);
-      const saved = await app.db
-        .getRepository('fields')
-        .findOne({ filter: { collectionName: name, name: field.name } });
-      expect(saved.get('field')).toBe(field.field);
-      expect(saved.get('description')).toBe('Notes');
-      for (const change of [{ tableName: invalid }, { schema: invalid }]) {
-        const result = await api.update({ filterByTk: name, values: { ...values, ...change, title: 'Rejected' } });
-        expect(result.status).toBe(400);
-        expect(result.body.errors[0].message).toContain('values.' + Object.keys(change)[0]);
-      }
-      await row.reload();
-      expect(row.get('title')).toBe('Edited');
-      expect(row.get('tableName')).toBe(tableName);
-    });
-
-    it('preserves existing field names and returns 400 for invalid logical names before saving', async () => {
-      const api = app.agent().resource('collections');
+    it('preserves existing field names and custom field options', async () => {
       const name = 'orderLines';
-      for (const badName of ['销售', 'x'.repeat(64)]) {
-        const result = await api.create({ values: { name: badName } });
-        expect(result.status).toBe(400);
-        expect(result.body.errors[0].message).toContain('values.name');
-      }
+      const api = app.agent().resource('collections');
       expect((await api.create({ values: { name } })).status).toBe(200);
       const fields = app.agent().resource('collections.fields', name);
       const values = { name: 'product-', type: 'string', field: 'Product Name', settings: { name: 'Display label' } };
       expect((await fields.create({ values })).status).toBe(200);
-      expect((await fields.create({ values: { name: '金额', type: 'integer' } })).status).toBe(400);
       const saved = await app.db
         .getRepository('fields')
         .findOne({ filter: { collectionName: name, name: values.name } });
       expect(saved.get('settings')).toEqual(values.settings);
       expect(saved.get('field')).toBe(values.field);
-      expect(app.db.getCollection(name).getField('金额')).toBeUndefined();
     });
 
-    it.runIf(isPg())('uses an existing schema and view whose names contain spaces', async () => {
+    it.each([false, true])('preserves legacy mappings after reloading (replace options: %s)', async (replace) => {
+      const name = 'oldCatalog';
+      const tableName = 'Catalog #1';
+      const field = 'Price #1';
+      const repo = app.db.getRepository<CollectionRepository>('collections');
+      const row = await repo.create({
+        values: { name, tableName, title: 'Original', fields: [{ name: 'label', type: 'string', field }] },
+        context: {},
+      });
+      const records = app.agent().resource(name);
+      expect((await records.create({ values: { id: 1, label: 'Green' } })).status).toBe(200);
+      const collections = app.agent().resource('collections');
+      const fields = app.agent().resource('collections.fields', name);
+      const values = { title: 'Edited', ...(replace && { options: { simplePaginate: true } }), tableName };
+      const edit = { description: 'Edited', ...(replace && { options: { custom: true } }), field };
+      expect((await collections.update({ filterByTk: name, values })).status).toBe(200);
+      expect((await fields.update({ filterByTk: 'label', values: edit })).status).toBe(200);
+      for (const change of [{ tableName: invalid }, { schema: invalid }]) {
+        const result = await collections.update({
+          filterByTk: name,
+          values: { ...values, ...change, title: 'Rejected' },
+        });
+        expect(result.status).toBe(400);
+        expect(result.body.errors[0].message).toContain('values.' + Object.keys(change)[0]);
+      }
+      await row.reload();
+      const column = await app.db.getRepository('fields').findOne({ filter: { collectionName: name, name: 'label' } });
+      expect(row.get()).toMatchObject({ title: 'Edited', tableName, ...(replace && { simplePaginate: true }) });
+      expect(column.get()).toMatchObject({ description: 'Edited', field, ...(replace && { custom: true }) });
+      app.db.removeCollection(name);
+      await repo.load({ filter: { name } });
+      const read = await records.list({ paginate: false });
+      expect(read.status).toBe(200);
+      expect(read.body.data[0].label).toBe('Green');
+    });
+
+    it('accepts only the same stored mapping through wrappers, apply and field sync', async () => {
+      const name = 'legacyInventory';
+      const tableName = 'Inventory #1';
+      const field = { name: 'qty', type: 'integer', interface: 'integer', field: 'Quantity #1' };
+      await app.db.getRepository('collections').create({ values: { name, tableName, fields: [field] }, context: {} });
+      const api = app.agent().resource('collections');
+      for (const values of [{ options: { tableName } }, { 'options.tableName': tableName }]) {
+        expect((await api.update({ filterByTk: name, values })).status).toBe(200);
+      }
+      expect(
+        (await api.apply({ values: { name, settings: { tableName }, title: 'Stock', verify: false } })).status,
+      ).toBe(200);
+      const update = { filterKeys: ['name'], values: { name, tableName, title: 'Available' } };
+      expect((await api.updateOrCreate(update)).status).toBe(200);
+      const definition = { ...field, collectionName: name, description: 'Number of items' };
+      expect((await app.agent().resource('fields').apply({ values: definition })).status).toBe(200);
+      expect((await api.apply({ values: { name, tableName, fields: [field], verify: false } })).status).toBe(200);
+      const sync = (fields: (typeof field & { description?: string })[]) =>
+        api.setFields({ filterByTk: name, values: { fields } });
+      expect((await sync([{ ...field, description: 'Total' }])).status).toBe(200);
+      expect((await sync([field, { ...field, name: 'other' }])).status).toBe(400);
+      expect((await sync([{ ...field, field: 'Quantity #2' }])).status).toBe(400);
+      expect((await api.update({ filterByTk: name, values: { options: { tableName: 'Inventory #2' } } })).status).toBe(
+        400,
+      );
+      expect((await api.create({ values: { name: 'anotherInventory', tableName } })).status).toBe(400);
+      const row = await app.db.getRepository('collections').findOne({ filterByTk: name });
+      expect(row.get('tableName')).toBe(tableName);
+      expect(row.get('title')).toBe('Available');
+      expect(app.db.getCollection(name).getField('other')).toBeUndefined();
+    });
+
+    it.runIf(isPg())('uses an existing schema and view with spaces and punctuation', async () => {
       const schema = 'Sales ' + uid(6);
-      const viewName = 'Monthly Totals';
+      const viewName = 'R&D Totals (archive)';
       const db = app.db.sequelize;
       await db.createSchema(schema, {});
       try {
@@ -370,10 +363,10 @@ describe('collection metadata identifier values', () => {
     });
 
     it('preflights all rows in a create batch', async () => {
-      const values = [{ name: 'firstRow' }, { name: 'nextRow', fields: [{ name: 'company', target: invalid }] }];
+      const values = [{ name: 'firstRow' }, { name: 'nextRow', fields: [{ name: 'company', field: invalid }] }];
       const response = await app.agent().resource('collections').create({ values });
       expect(response.status).toBe(400);
-      expect(response.body.errors[0].message).toContain('values[1].fields[0].target');
+      expect(response.body.errors[0].message).toContain('values[1].fields[0].field');
       for (const { name } of values) {
         expect(app.db.getCollection(name)).toBeUndefined();
         expect(await app.db.getRepository('collections').findOne({ filterByTk: name })).toBeFalsy();

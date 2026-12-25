@@ -35,7 +35,7 @@ import { beforeCreateForViewCollection } from './hooks/beforeCreateForViewCollec
 import { beforeDestoryField } from './hooks/beforeDestoryField';
 import { CollectionModel, FieldModel } from './models';
 import collectionActions from './resourcers/collections';
-import { createCollectionOptionValidator } from './collection-options';
+import { createCollectionOptionValidator, isMappingPath } from './collection-options';
 import viewResourcer from './resourcers/views';
 import mainDataSourceResource from './resourcers/main-data-source';
 import { registerDataSourceMainMcpPostProcessors } from './mcp-post-processors';
@@ -411,30 +411,32 @@ export class PluginDataSourceMainServer extends Plugin {
     this.app.on('beforeStart', loadCollections);
 
     const validateOptions = createCollectionOptionValidator(this.db.sequelize.getDialect());
-    const mappings = ['tableName', 'schema', 'viewName', 'databaseView', 'remoteTableName', 'field', 'columnName'];
     this.app.resourceManager.use(async function validateCollectionOptions(ctx, next) {
       const { resourceName, actionName, params, sourceId } = ctx.action;
-      const { filterByTk } = params;
       const values = params.values ?? ctx.request.body;
-      let path = validateOptions(resourceName, actionName, values, filterByTk);
-      // Older editors echo physical mappings on title-only edits. Never write a legacy value back
-      // or exempt another field, a new mapping, or a multi-row update from validation.
-      if (
-        path &&
-        actionName === 'update' &&
-        typeof filterByTk === 'string' &&
-        filterByTk &&
-        mappings.some((key) => path === 'values.' + key && typeof values[key] === 'string')
-      ) {
+      let path = validateOptions(resourceName, actionName, values);
+      // Recheck unusual legacy mappings against the exact row. Never change what the action saves.
+      if (path && actionName !== 'create' && !Array.isArray(values) && isMappingPath(path)) {
         const resource = resourceName === 'sqlCollection' ? 'collections' : resourceName;
-        const stored = await ctx.db.getRepository(resource, sourceId).findOne({ filterByTk });
-        if (stored) {
-          const changes = lodash.omitBy(
-            values,
-            (value, key) => mappings.includes(key) && typeof value === 'string' && value === stored.get(key),
-          );
-          path = validateOptions(resourceName, actionName, changes, filterByTk);
-          if (!path) params.values = changes;
+        const input = actionName === 'apply' ? { ...values.settings, ...values } : values;
+        let key = params.filterByTk;
+        if (actionName === 'apply') {
+          key = resource === 'fields' ? input.name : input.name || key;
+        } else if (actionName === 'updateOrCreate' || actionName === 'firstOrCreate') {
+          const target = resource === 'fields' ? 'key' : 'name';
+          key = lodash.isEqual(params.filterKeys, [target]) ? input[target] : undefined;
+        }
+        if (typeof key === 'string' && key) {
+          const repository = ctx.db.getRepository(resource, sourceId);
+          const stored =
+            resource === 'fields' && actionName === 'apply'
+              ? typeof input.collectionName === 'string' &&
+                (await repository.findOne({ filter: { name: key, collectionName: input.collectionName } }))
+              : await repository.findOne({
+                  filterByTk: key,
+                  appends: resource === 'collections' && Array.isArray(input.fields) ? ['fields'] : [],
+                });
+          if (stored) path = validateOptions(resourceName, actionName, values, stored.toJSON());
         }
       }
       if (path) {
