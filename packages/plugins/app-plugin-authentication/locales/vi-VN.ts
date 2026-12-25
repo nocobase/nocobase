@@ -56,6 +56,8 @@ const viVN: AuditLocaleResource = {
       label: 'Tên trên trang đăng nhập',
       labelHint:
         'Chữ trên nút đăng nhập. Để trống sẽ dùng tên của phương thức.',
+      socialLabelHint:
+        'Chữ trên nút đăng nhập. Để trống sẽ dùng tên của nhà cung cấp, chẳng hạn GitHub.',
       discoveryUrl: 'URL khám phá',
       discoveryUrlHint:
         'Địa chỉ cấu hình OpenID Connect của nhà cung cấp. Các địa chỉ khác được tìm tự động.',

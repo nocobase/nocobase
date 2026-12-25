@@ -53,6 +53,7 @@ const zhCN: AuditLocaleResource = {
         '使用尚未关联的外部账号登录时，自动创建用户，或仅允许已有用户登录。',
       label: '登录页名称',
       labelHint: '登录按钮上的文字。留空时使用认证器名称。',
+      socialLabelHint: '登录按钮上的文字。留空时使用提供方名称，如 GitHub。',
       discoveryUrl: '发现地址',
       discoveryUrlHint:
         '提供方的 OpenID Connect 配置地址，其他地址会自动获取。',

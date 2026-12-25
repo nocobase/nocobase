@@ -337,13 +337,22 @@ export function AuthenticatorForm({
   };
 
   const change = (next: AuthenticatorValues): void => {
-    setValues(next);
-    // A name that was emptied is suggested again for the provider chosen now; a typed one stays.
     if (
-      typedName?.trim() === '' &&
-      valueAt(next, 'provider') !== valueAt(values, 'provider')
-    )
-      setTypedName(undefined);
+      type.type !== 'social' ||
+      valueAt(next, 'provider') === valueAt(values, 'provider')
+    ) {
+      setValues(next);
+      return;
+    }
+    // Another provider: the name on the sign-in page follows it while it is still the provider's own, and an emptied
+    // name is suggested again. Typed ones stay.
+    const label = valueAt(next, 'label');
+    setValues(
+      label === providerName(fields, values) && !readonly.has('label')
+        ? withValue(next, 'label', providerName(fields, next))
+        : next,
+    );
+    if (typedName?.trim() === '') setTypedName(undefined);
   };
   const settingField = (field: AuthenticatorFieldView): ReactElement => (
     <SettingField
@@ -551,6 +560,19 @@ export function AuthenticatorForm({
         }}
       />
     </>
+  );
+}
+
+/** What the chosen social provider calls itself; empty before one is chosen. */
+function providerName(
+  fields: readonly AuthenticatorFieldView[],
+  values: AuthenticatorValues,
+): string {
+  const chosen = valueAt(values, 'provider');
+  return (
+    fields
+      .find(({ path }) => path === 'provider')
+      ?.options?.find(({ value }) => value === chosen)?.label ?? ''
   );
 }
 

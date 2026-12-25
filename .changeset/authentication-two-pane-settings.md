@@ -9,5 +9,6 @@ Manage every way to sign in on one page: System settings › Authentication now 
 - The last way to sign in cannot be turned off, restored to off or deleted: the server answers `400` `AUTHENTICATION_LAST_SIGN_IN_METHOD`.
 - While password sign-in is off, a person cannot unlink the last account they can still sign in with, on Account and security or through `POST /api/auth/unlink-account`.
 - Social and OIDC sign-in show the provider's icon on the sign-in, Account and security and settings pages, unless the type registers its own.
+- A social sign-in takes an optional `label`, the name on its button and in the list of authenticators, as OIDC does; without one the button shows the provider's name.
 - `authenticatorPlaceholdersToken` lets a plugin or application offer an authenticator type that is not running yet, with how to activate it, and a type's `settingsForm` receives the type, fields, saved secrets, problems and callback URL.
 - `client/page-parts/authentication-settings-page` exports `AuthenticatorsTab` in place of `MethodsTab`, `RegistrationTab` and `PasswordTab`, and no longer `Issues`: a project that ejected the Authentication page ejects it again.

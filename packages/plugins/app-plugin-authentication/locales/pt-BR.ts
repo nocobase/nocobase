@@ -58,6 +58,8 @@ const ptBR: AuditLocaleResource = {
         'Define se o acesso com uma conta ainda não vinculada cria um usuário ou se somente usuários existentes podem acessar.',
       label: 'Nome na página de acesso',
       labelHint: 'Texto do botão de acesso. O nome do método quando vazio.',
+      socialLabelHint:
+        'Texto do botão de acesso. O nome do provedor, como GitHub, quando vazio.',
       discoveryUrl: 'URL de descoberta',
       discoveryUrlHint:
         'O endereço da configuração OpenID Connect do provedor. Os outros endereços são encontrados automaticamente.',

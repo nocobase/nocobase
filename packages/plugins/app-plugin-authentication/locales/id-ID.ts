@@ -57,6 +57,8 @@ const idID: AuditLocaleResource = {
         'Apakah masuk dengan akun yang belum ditautkan membuat pengguna baru, atau hanya pengguna yang sudah ada yang boleh masuk.',
       label: 'Nama di halaman masuk',
       labelHint: 'Teks tombol masuk. Nama metode jika kosong.',
+      socialLabelHint:
+        'Teks tombol masuk. Nama penyedia, seperti GitHub, jika kosong.',
       discoveryUrl: 'URL penemuan',
       discoveryUrlHint:
         'Alamat konfigurasi OpenID Connect milik penyedia. Alamat lain ditemukan secara otomatis.',

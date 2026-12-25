@@ -59,6 +59,8 @@ const deDE: AuditLocaleResource = {
       label: 'Name auf der Anmeldeseite',
       labelHint:
         'Text der Anmeldeschaltfläche. Leer steht für den Namen der Anmeldemethode.',
+      socialLabelHint:
+        'Text der Anmeldeschaltfläche. Leer steht für den Namen des Anbieters, etwa GitHub.',
       discoveryUrl: 'Discovery-URL',
       discoveryUrlHint:
         'Die Adresse der OpenID-Connect-Konfiguration des Anbieters. Die übrigen Adressen werden automatisch ermittelt.',

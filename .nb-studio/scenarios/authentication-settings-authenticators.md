@@ -40,7 +40,7 @@ function: Authenticators in Authentication settings
   {
     "key": "authentication-settings.social-name",
     "title": "An administrator names a new social sign-in",
-    "expected": "The name follows the chosen provider, such as github or gitlab, until one is typed; a typed name stays when the provider changes and becomes the authenticator's title once it is added.",
+    "expected": "The name and the name on the sign-in page follow the chosen provider, such as github and GitHub, each until it is typed. Once added, the name on the sign-in page is both the title in the list and the text of the sign-in button; left empty, the list shows the name and the button the provider's own name.",
     "permission": true
   },
   {

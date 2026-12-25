@@ -59,6 +59,8 @@ const frFR: AuditLocaleResource = {
       label: 'Nom sur la page de connexion',
       labelHint:
         'Texte du bouton de connexion. Le nom de la méthode si le champ est vide.',
+      socialLabelHint:
+        'Texte du bouton de connexion. Le nom du fournisseur, par exemple GitHub, si le champ est vide.',
       discoveryUrl: 'URL de découverte',
       discoveryUrlHint:
         'Adresse de la configuration OpenID Connect du fournisseur. Les autres adresses sont alors trouvées automatiquement.',

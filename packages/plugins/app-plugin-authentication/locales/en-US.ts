@@ -57,6 +57,8 @@ const enUS = {
       label: 'Name on the sign-in page',
       labelHint:
         "What the sign-in button says. The authenticator's name when empty.",
+      socialLabelHint:
+        "What the sign-in button says. The provider's name, such as GitHub, when empty.",
       discoveryUrl: 'Discovery URL',
       discoveryUrlHint:
         "The provider's OpenID Connect configuration address. The other addresses are then found by themselves.",

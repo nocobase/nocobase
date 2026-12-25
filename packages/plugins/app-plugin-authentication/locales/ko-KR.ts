@@ -55,6 +55,8 @@ const koKR: AuditLocaleResource = {
       label: '로그인 페이지에 표시할 이름',
       labelHint:
         '로그인 버튼의 문구입니다. 비워 두면 인증 방법의 이름을 사용합니다.',
+      socialLabelHint:
+        '로그인 버튼의 문구입니다. 비워 두면 GitHub 같은 공급자 이름을 사용합니다.',
       discoveryUrl: '검색 URL',
       discoveryUrlHint:
         '제공자의 OpenID Connect 구성 주소입니다. 나머지 주소는 자동으로 가져옵니다.',

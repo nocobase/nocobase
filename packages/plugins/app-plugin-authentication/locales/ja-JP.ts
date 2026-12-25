@@ -56,6 +56,8 @@ const jaJP: AuditLocaleResource = {
       label: 'サインインページでの名前',
       labelHint:
         'サインインボタンの文字です。空の場合は認証方法の名前を使います。',
+      socialLabelHint:
+        'サインインボタンの文字です。空の場合は GitHub などのプロバイダー名を使います。',
       discoveryUrl: 'ディスカバリー URL',
       discoveryUrlHint:
         'プロバイダーの OpenID Connect 設定の URL です。ほかの URL は自動で取得されます。',

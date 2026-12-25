@@ -58,6 +58,8 @@ const esES: AuditLocaleResource = {
       label: 'Nombre en la página de acceso',
       labelHint:
         'Texto del botón de acceso. El nombre del método si está vacío.',
+      socialLabelHint:
+        'Texto del botón de acceso. El nombre del proveedor, como GitHub, si está vacío.',
       discoveryUrl: 'URL de descubrimiento',
       discoveryUrlHint:
         'La dirección de la configuración OpenID Connect del proveedor. Las demás direcciones se obtienen automáticamente.',

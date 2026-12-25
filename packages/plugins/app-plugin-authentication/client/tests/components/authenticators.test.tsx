@@ -888,8 +888,8 @@ describe('managing authenticators', () => {
   });
 
   /** The form that adds a social sign-in. */
-  const addSocial = async () => {
-    types.push(social);
+  const addSocial = async (type = social) => {
+    types.push(type);
     const opened = await open({ at: 'item=new' });
     fireEvent.click(await screen.findByRole('combobox', { name: 'Type' }));
     const option = await screen.findByRole('option', {
@@ -903,21 +903,93 @@ describe('managing authenticators', () => {
     return { ...opened, form, provider };
   };
 
-  it('names a new social sign-in after its provider until a name is typed', async () => {
-    const { form, provider } = await addSocial();
-    const name = within(form).getByLabelText(/^Name/u);
-    fill(provider, 'github');
+  /** A social sign-in as the server describes it: its providers by name, and the name on the sign-in page. */
+  const labeled = {
+    ...social,
+    fields: [
+      {
+        ...field,
+        path: 'provider',
+        label: 'Provider',
+        options: [
+          { value: 'github', label: 'GitHub' },
+          { value: 'gitlab', label: 'GitLab' },
+          { value: 'discord', label: 'Discord' },
+        ],
+      },
+      { ...field, path: 'label', label: 'Name on the sign-in page' },
+    ],
+  };
+  const chooseOption = async (select: HTMLElement, name: string) => {
+    fireEvent.click(select);
+    const option = await screen.findByRole('option', { name });
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.pointerUp(option, { pointerType: 'mouse' });
+    fireEvent.click(option);
+  };
+
+  it('names a new social sign-in after its provider, except for what was typed', async () => {
+    const { writes, form, provider } = await addSocial(labeled);
+    const name = within(form).getByLabelText(/^Name(?! on)/u);
+    const label = within(form).getByLabelText('Name on the sign-in page');
+    await chooseOption(provider, 'GitHub');
     expect(name).toHaveValue('github');
-    fill(provider, 'gitlab');
-    expect(name).toHaveValue('gitlab');
-    // An emptied name is not a chosen one.
-    fill(name, '');
-    expect(name).toHaveValue('');
-    fill(provider, 'discord');
-    expect(name).toHaveValue('discord');
+    expect(label).toHaveValue('GitHub');
     fill(name, 'staff');
-    fill(provider, 'github');
+    await chooseOption(provider, 'GitLab');
     expect(name).toHaveValue('staff');
+    expect(label).toHaveValue('GitLab');
+    // An emptied name is suggested again, while a name on the sign-in page may stay empty.
+    fill(name, '');
+    fill(label, '');
+    await chooseOption(provider, 'Discord');
+    expect(name).toHaveValue('discord');
+    expect(label).toHaveValue('');
+    fill(label, 'Community');
+    await chooseOption(provider, 'GitHub');
+    expect(name).toHaveValue('github');
+    expect(label).toHaveValue('Community');
+    press('Add and turn on', form);
+    await waitFor(() =>
+      expect(writes).toMatchObject([
+        {
+          json: {
+            name: 'github',
+            values: { provider: 'github', label: 'Community' },
+          },
+        },
+      ]),
+    );
+  });
+
+  it('keeps an empty name on the sign-in page empty when a saved social sign-in changes its provider', async () => {
+    types.push(labeled);
+    const { writes } = await open({
+      items: [
+        { ...entra, name: 'old', values: { provider: 'github' } },
+        {
+          ...entra,
+          name: 'named',
+          values: { provider: 'github', label: 'GitHub' },
+        },
+      ],
+      at: 'item=authenticator:old',
+    });
+    const old = await pane('old');
+    await chooseOption(within(old).getByLabelText(/^Provider/u), 'GitLab');
+    press('Save', old);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    choose(/^GitHub/u);
+    const named = await pane('GitHub');
+    await chooseOption(within(named).getByLabelText(/^Provider/u), 'GitLab');
+    press('Save', named);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(
+      writes.map(({ json }) => (json as { values: unknown }).values),
+    ).toEqual([
+      { provider: 'gitlab' },
+      { provider: 'gitlab', label: 'GitLab' },
+    ]);
   });
 
   it('adds a social sign-in without the tenant typed for Microsoft before', async () => {

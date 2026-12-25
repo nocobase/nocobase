@@ -53,6 +53,7 @@ const zhTW: AuditLocaleResource = {
         '使用尚未關聯的外部帳號登入時，自動建立使用者，或僅允許現有使用者登入。',
       label: '登入頁名稱',
       labelHint: '登入按鈕上的文字。留空時使用驗證器名稱。',
+      socialLabelHint: '登入按鈕上的文字。留空時使用提供者名稱，如 GitHub。',
       discoveryUrl: '探索網址',
       discoveryUrlHint:
         '提供者的 OpenID Connect 設定網址，其他網址會自動取得。',
