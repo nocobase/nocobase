@@ -8,7 +8,7 @@ const zhTW: SchedulerResource = {
     title: '排程任務',
     description:
       '統一觀測與管控透過 @nocobase/jobs 註冊的業務任務與系統維護任務。',
-    loadFailed: '無法載入排程任務。',
+    loadFailed: '無法載入排程任務',
     loading: '載入中…',
     retry: '重試',
     reset: '重設',
@@ -69,7 +69,7 @@ const zhTW: SchedulerResource = {
       last: '上次執行',
       actions: '操作',
     },
-    noMatch: '沒有符合篩選條件的任務。',
+    noMatch: '沒有符合篩選條件的任務',
     neverRan: '尚未執行',
     readOnly: {
       active: '唯讀 · 已啟用',
@@ -128,7 +128,7 @@ const zhTW: SchedulerResource = {
   },
   detail: {
     back: '返回任務清單',
-    notFound: '無法載入此任務。',
+    notFound: '無法載入此任務',
     readOnly: '唯讀',
     running: '正在執行',
     inactive: '程式碼已不再註冊此任務，它不會再執行，歷史紀錄仍保留。',
@@ -152,7 +152,6 @@ const zhTW: SchedulerResource = {
     noUpcoming: '暫無排程：任務已停用或已不再由程式碼註冊。',
     runs: '此任務的執行紀錄',
     runsHint: '點選任一紀錄以檢視時間軸與去識別化摘要。',
-    noRuns: '沒有符合篩選條件的執行紀錄。',
   },
   runs: {
     task: '任務',
@@ -180,9 +179,14 @@ const zhTW: SchedulerResource = {
     },
     details: '詳情',
     detailsOf: '檢視「{{title}}」於 {{time}} 的執行詳情',
-    noRuns: '沒有符合篩選條件的執行紀錄。',
+    noRuns: '沒有符合篩選條件的執行紀錄',
     kept_one: '保留近 {{count}} 天的紀錄',
     kept_other: '保留近 {{count}} 天的紀錄',
+    loadFailed: '無法載入執行紀錄',
+    empty: '尚無執行紀錄',
+    emptyHint: '每次執行的結果會顯示在這裡。',
+    emptyInRange: '此時間範圍內沒有執行紀錄',
+    emptyInRangeHint: '選擇更長的時間範圍，可以查看更早的執行紀錄。',
   },
   trigger: {
     scheduled: '排程',

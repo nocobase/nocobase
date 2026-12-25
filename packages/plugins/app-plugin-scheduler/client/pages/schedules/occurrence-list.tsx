@@ -4,7 +4,7 @@
  * `showTask` adds the task column for the history of every task.
  */
 import { useLocale } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Button } from '../../components/ui/button.js';
 import {
@@ -30,7 +30,8 @@ export interface OccurrenceListProps {
   readonly onMore: () => void;
   readonly onOpen: (occurrence: OccurrenceView) => void;
   readonly now: number;
-  readonly emptyText: string;
+  /** Takes the table's place once a read found no run. */
+  readonly empty: ReactNode;
   readonly canManage: boolean;
   /** The task a run belongs to, for its title and whether it may be retried. */
   readonly scheduleOf: (occurrence: OccurrenceView) => ScheduleView | undefined;
@@ -46,7 +47,7 @@ export function OccurrenceList({
   onMore,
   onOpen,
   now,
-  emptyText,
+  empty,
   canManage,
   scheduleOf,
   onRetried,
@@ -54,6 +55,14 @@ export function OccurrenceList({
 }: OccurrenceListProps): ReactElement {
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
+  if (items.length === 0)
+    return loading ? (
+      <p role='status' className='text-sm text-muted-foreground'>
+        {t('page.loading')}
+      </p>
+    ) : (
+      <>{empty}</>
+    );
   return (
     <div className='space-y-3'>
       <div className='overflow-hidden rounded-xl border'>
@@ -76,94 +85,83 @@ export function OccurrenceList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.length === 0 ? (
-              <TableRow className='hover:bg-transparent'>
-                <TableCell
-                  colSpan={6}
-                  className='py-8 text-center text-muted-foreground'
+            {items.map((occurrence) => {
+              const schedule = scheduleOf(occurrence);
+              const title =
+                occurrence.scheduleTitle ??
+                schedule?.title ??
+                occurrence.scheduleId;
+              const detail =
+                reasonText(t, occurrence.reason) ??
+                summaryPreview(occurrence.resultSummary) ??
+                t('page.none');
+              const time = runTime(occurrence);
+              return (
+                <TableRow
+                  key={occurrence.id}
+                  className='cursor-pointer'
+                  onClick={() => onOpen(occurrence)}
                 >
-                  {loading ? t('page.loading') : emptyText}
-                </TableCell>
-              </TableRow>
-            ) : (
-              items.map((occurrence) => {
-                const schedule = scheduleOf(occurrence);
-                const title =
-                  occurrence.scheduleTitle ??
-                  schedule?.title ??
-                  occurrence.scheduleId;
-                const detail =
-                  reasonText(t, occurrence.reason) ??
-                  summaryPreview(occurrence.resultSummary) ??
-                  t('page.none');
-                const time = runTime(occurrence);
-                return (
-                  <TableRow
-                    key={occurrence.id}
-                    className='cursor-pointer'
-                    onClick={() => onOpen(occurrence)}
+                  <TableCell
+                    className='font-mono text-xs whitespace-nowrap'
+                    title={formatFullTime(time, locale)}
                   >
-                    <TableCell
-                      className='font-mono text-xs whitespace-nowrap'
-                      title={formatFullTime(time, locale)}
-                    >
-                      {formatTime(time, locale, new Date(now), true)}
+                    {formatTime(time, locale, new Date(now), true)}
+                  </TableCell>
+                  {showTask ? (
+                    <TableCell className='max-w-72'>
+                      <div className='truncate font-medium'>{title}</div>
+                      <div
+                        className='truncate text-xs text-muted-foreground'
+                        title={detail}
+                      >
+                        {detail}
+                      </div>
                     </TableCell>
-                    {showTask ? (
-                      <TableCell className='max-w-72'>
-                        <div className='truncate font-medium'>{title}</div>
-                        <div
-                          className='truncate text-xs text-muted-foreground'
-                          title={detail}
-                        >
-                          {detail}
-                        </div>
-                      </TableCell>
-                    ) : null}
-                    <TableCell>
-                      <TriggerTag occurrence={occurrence} />
+                  ) : null}
+                  <TableCell>
+                    <TriggerTag occurrence={occurrence} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusTag status={occurrence.status} />
+                  </TableCell>
+                  <TableCell className='font-mono text-xs whitespace-nowrap'>
+                    {durationOf(occurrence, now, locale) ?? t('page.none')}
+                  </TableCell>
+                  {showTask ? null : (
+                    <TableCell className='max-w-80'>
+                      <div className='truncate text-sm' title={detail}>
+                        {detail}
+                      </div>
                     </TableCell>
-                    <TableCell>
-                      <StatusTag status={occurrence.status} />
-                    </TableCell>
-                    <TableCell className='font-mono text-xs whitespace-nowrap'>
-                      {durationOf(occurrence, now, locale) ?? t('page.none')}
-                    </TableCell>
-                    {showTask ? null : (
-                      <TableCell className='max-w-80'>
-                        <div className='truncate text-sm' title={detail}>
-                          {detail}
-                        </div>
-                      </TableCell>
+                  )}
+                  <TableCell
+                    className='text-right'
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {canRetry(occurrence, schedule, canManage) ? (
+                      <RetryButton
+                        occurrence={occurrence}
+                        title={title}
+                        onDone={onRetried}
+                      />
+                    ) : (
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        onClick={() => onOpen(occurrence)}
+                        aria-label={t('runs.detailsOf', {
+                          title,
+                          time: formatFullTime(time, locale),
+                        })}
+                      >
+                        {t('runs.details')}
+                      </Button>
                     )}
-                    <TableCell
-                      className='text-right'
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      {canRetry(occurrence, schedule, canManage) ? (
-                        <RetryButton
-                          occurrence={occurrence}
-                          title={title}
-                          onDone={onRetried}
-                        />
-                      ) : (
-                        <Button
-                          size='sm'
-                          variant='ghost'
-                          onClick={() => onOpen(occurrence)}
-                          aria-label={t('runs.detailsOf', {
-                            title,
-                            time: formatFullTime(time, locale),
-                          })}
-                        >
-                          {t('runs.details')}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

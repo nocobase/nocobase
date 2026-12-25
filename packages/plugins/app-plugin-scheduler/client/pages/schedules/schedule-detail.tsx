@@ -26,8 +26,8 @@ import {
   utcOffset,
 } from '../../lib/format.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { HistoryFilterBar } from './history-filters.js';
-import { useHistoryFilters } from './history-state.js';
+import { HistoryEmpty, HistoryFilterBar } from './history-filters.js';
+import { showsAllRuns, useHistoryFilters } from './history-state.js';
 import { OccurrenceList } from './occurrence-list.js';
 import {
   Card,
@@ -77,6 +77,7 @@ export function ScheduleDetail({
           title={t('detail.notFound')}
           error={detail.error}
           onRetry={detail.reload}
+          retrying={detail.loading}
         />
       ) : detail.data ? (
         <DetailBody
@@ -123,6 +124,12 @@ function DetailBody({
       api.listScheduleOccurrences(schedule.id, filters.query, pageToken),
     JSON.stringify([schedule.id, filters.query, revision]),
   );
+  // Nothing to filter while the task has no run at all.
+  const neverRan =
+    !runs.loading &&
+    !runs.error &&
+    runs.items.length === 0 &&
+    showsAllRuns(filters);
   const policy =
     !schedule.pausable && !schedule.manualTrigger
       ? t('detail.policyReadOnly')
@@ -241,26 +248,31 @@ function DetailBody({
             {t('detail.runsHint')}
           </span>
         </div>
-        <HistoryFilterBar filters={filters} />
+        {neverRan ? null : <HistoryFilterBar filters={filters} />}
         {runs.error ? (
           <LoadError
-            title={t('page.loadFailed')}
+            title={t('runs.loadFailed')}
             error={runs.error}
             onRetry={runs.reload}
+            retrying={runs.loading}
+            density='inline'
+            keepsRows={runs.items.length > 0}
           />
         ) : null}
-        <OccurrenceList
-          items={runs.items}
-          loading={runs.loading}
-          hasMore={runs.hasMore}
-          onMore={runs.more}
-          onOpen={onOpenRun}
-          now={now}
-          emptyText={t('detail.noRuns')}
-          canManage={canManage}
-          scheduleOf={() => schedule}
-          onRetried={onChanged}
-        />
+        {runs.error && runs.items.length === 0 ? null : (
+          <OccurrenceList
+            items={runs.items}
+            loading={runs.loading}
+            hasMore={runs.hasMore}
+            onMore={runs.more}
+            onOpen={onOpenRun}
+            now={now}
+            empty={<HistoryEmpty filters={filters} density='inline' />}
+            canManage={canManage}
+            scheduleOf={() => schedule}
+            onRetried={onChanged}
+          />
+        )}
       </section>
     </>
   );

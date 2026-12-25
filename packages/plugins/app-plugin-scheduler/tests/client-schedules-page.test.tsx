@@ -339,7 +339,11 @@ describe('Schedules page', () => {
     expect(control('Back to tasks')).toBeDefined();
     expect(control('Run now')).toBeUndefined();
     expect(document.querySelector('[role="switch"]')).toBeNull();
-    await waitFor(() => hasText('No runs match these filters.'));
+    // It never ran, so there is nothing to filter either.
+    await waitFor(() => hasText(enUS.runs.empty) || undefined);
+    expect(
+      document.querySelector(`[aria-label="${enUS.runs.status}"]`),
+    ).toBeNull();
     expect(
       calls.mock.calls.some(
         ([call]) => call.path === 'scheduler/schedules/a/occurrences',
@@ -440,6 +444,70 @@ describe('Schedules page', () => {
     );
   });
 
+  it('offers to clear filters no task matches, and shows no filter without any task', async () => {
+    await renderPage('/', true);
+    await waitFor(() => hasText('Clean up history'));
+    const search = document.querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(search, 'missing');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await waitFor(() => hasText(enUS.tasks.noMatch) || undefined);
+    expect(document.querySelector('table')).toBeNull();
+    expect(search.isConnected).toBe(true);
+    await click(await waitFor(() => control('Clear filters')));
+    await waitFor(() => titles().includes('Task a') || undefined);
+    unmount?.();
+    await renderPage('/', true, ({ path }) =>
+      path === 'scheduler/schedules'
+        ? { data: [], meta: { ...meta(true), total: 0 } }
+        : undefined,
+    );
+    await waitFor(() => hasText(enUS.empty.title) || undefined);
+    expect(document.querySelector('input[type="search"]')).toBeNull();
+    expect(document.querySelector('table')).toBeNull();
+  });
+
+  it('tells a failed history from an empty time range and keeps its filters', async () => {
+    let failing = true;
+    await renderPage('/?tab=runs', true, ({ path }) =>
+      path !== 'scheduler/occurrences'
+        ? undefined
+        : failing
+          ? new Response(null, { status: 503 })
+          : { data: [], meta: {} },
+    );
+    await waitFor(() => hasText(enUS.runs.loadFailed) || undefined);
+    expect(hasText(enUS.runs.emptyInRange)).toBe(false);
+    expect(document.querySelector('table')).toBeNull();
+    failing = false;
+    await click(await waitFor(() => control('Retry')));
+    await waitFor(() => hasText(enUS.runs.emptyInRange) || undefined);
+    expect(hasText(enUS.runs.loadFailed)).toBe(false);
+    // The default 30 days still apply, so nothing says that no task ever ran.
+    expect(hasText(enUS.runs.empty)).toBe(false);
+    expect(
+      document.querySelector(`[aria-label="${enUS.runs.range}"]`),
+    ).not.toBeNull();
+  });
+
+  it('shows a first read that failed alone, and recovers on retry', async () => {
+    let failing = true;
+    await renderPage('/?tab=config', true, () =>
+      failing ? new Response(null, { status: 503 }) : undefined,
+    );
+    await waitFor(() => hasText(enUS.page.loadFailed) || undefined);
+    expect(document.querySelector('[role="tab"]')).toBeNull();
+    failing = false;
+    await click(await waitFor(() => control('Retry')));
+    await waitFor(() => hasText(enUS.config.queues.title) || undefined);
+  });
+
   it('explains a refused list in the reader’s words, never in the server’s', async () => {
     await renderPage('/', false, () =>
       Response.json(
@@ -458,6 +526,8 @@ describe('Schedules page', () => {
       () => hasText(enUS.errors.SCHEDULE_ACCESS_REQUIRED) || undefined,
     );
     expect(hasText('Server text')).toBe(false);
+    // Asking again cannot grant access.
+    expect(control('Retry')).toBeUndefined();
     const unknown = Object.assign(new Error('Server text'), { reason: 'NEW' });
     expect(errorText((key) => key, unknown)).toBeUndefined();
   });

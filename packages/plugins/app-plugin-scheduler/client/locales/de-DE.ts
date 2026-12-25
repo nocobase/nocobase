@@ -8,7 +8,7 @@ const deDE: SchedulerResource = {
     title: 'Zeitpläne',
     description:
       'Fachliche Aufgaben und Systemwartungsaufgaben, die bei @nocobase/jobs registriert sind, beobachten und steuern.',
-    loadFailed: 'Die Zeitpläne konnten nicht geladen werden.',
+    loadFailed: 'Die Zeitpläne konnten nicht geladen werden',
     loading: 'Wird geladen…',
     retry: 'Erneut versuchen',
     reset: 'Zurücksetzen',
@@ -72,7 +72,7 @@ const deDE: SchedulerResource = {
       last: 'Letzte Ausführung',
       actions: 'Aktionen',
     },
-    noMatch: 'Keine Aufgabe entspricht diesen Filtern.',
+    noMatch: 'Keine Aufgabe entspricht diesen Filtern',
     neverRan: 'Noch nie ausgeführt',
     readOnly: {
       active: 'Schreibgeschützt · Aktiv',
@@ -134,7 +134,7 @@ const deDE: SchedulerResource = {
   },
   detail: {
     back: 'Zurück zu den Aufgaben',
-    notFound: 'Diese Aufgabe konnte nicht geladen werden.',
+    notFound: 'Diese Aufgabe konnte nicht geladen werden',
     readOnly: 'Schreibgeschützt',
     running: 'Läuft gerade',
     inactive:
@@ -165,7 +165,6 @@ const deDE: SchedulerResource = {
     runs: 'Ausführungen dieser Aufgabe',
     runsHint:
       'Öffnen Sie eine Ausführung, um Zeitleiste und geschwärzte Zusammenfassung zu sehen.',
-    noRuns: 'Keine Ausführung entspricht diesen Filtern.',
   },
   runs: {
     task: 'Aufgabe',
@@ -193,9 +192,15 @@ const deDE: SchedulerResource = {
     },
     details: 'Details',
     detailsOf: 'Details der Ausführung von {{title}} um {{time}}',
-    noRuns: 'Keine Ausführung entspricht diesen Filtern.',
+    noRuns: 'Keine Ausführung entspricht diesen Filtern',
     kept_one: 'Der Verlauf wird {{count}} Tag aufbewahrt',
     kept_other: 'Der Verlauf wird {{count}} Tage aufbewahrt',
+    loadFailed: 'Die Ausführungen konnten nicht geladen werden',
+    empty: 'Noch keine Ausführungen',
+    emptyHint: 'Jede Ausführung erscheint hier mit ihrem Ergebnis.',
+    emptyInRange: 'Keine Ausführungen in diesem Zeitraum',
+    emptyInRangeHint:
+      'Wählen Sie einen längeren Zeitraum, um ältere Ausführungen zu sehen.',
   },
   trigger: {
     scheduled: 'Geplant',

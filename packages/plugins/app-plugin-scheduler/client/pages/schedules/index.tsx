@@ -43,6 +43,7 @@ export default function SchedulesPage(): ReactElement {
           errorTitle={t('page.loadFailed')}
           retryLabel={t('page.retry')}
           onRetry={list.reload}
+          retrying={list.loading}
         />
       ) : scheduleId ? (
         <ScheduleDetail
@@ -111,7 +112,15 @@ export default function SchedulesPage(): ReactElement {
                 canManage={canManage}
                 onSaved={page.refresh}
               />
-            ) : null}
+            ) : (
+              <ListFeedback
+                loading
+                loadingLabel={t('page.loading')}
+                errorTitle={t('page.loadFailed')}
+                retryLabel={t('page.retry')}
+                onRetry={list.reload}
+              />
+            )}
           </TabsContent>
         </Tabs>
       )}

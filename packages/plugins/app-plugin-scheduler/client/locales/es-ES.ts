@@ -8,7 +8,7 @@ const esES: SchedulerResource = {
     title: 'Programaciones',
     description:
       'Supervisa y controla las tareas de negocio y de mantenimiento del sistema registradas en @nocobase/jobs.',
-    loadFailed: 'No se pudieron cargar las programaciones.',
+    loadFailed: 'No se pudieron cargar las programaciones',
     loading: 'Cargando…',
     retry: 'Reintentar',
     reset: 'Restablecer',
@@ -71,7 +71,7 @@ const esES: SchedulerResource = {
       last: 'Última ejecución',
       actions: 'Acciones',
     },
-    noMatch: 'Ninguna tarea coincide con estos filtros.',
+    noMatch: 'Ninguna tarea coincide con estos filtros',
     neverRan: 'Nunca se ha ejecutado',
     readOnly: {
       active: 'Solo lectura · Activa',
@@ -133,7 +133,7 @@ const esES: SchedulerResource = {
   },
   detail: {
     back: 'Volver a las tareas',
-    notFound: 'No se pudo cargar esta tarea.',
+    notFound: 'No se pudo cargar esta tarea',
     readOnly: 'Solo lectura',
     running: 'En ejecución',
     inactive:
@@ -163,7 +163,6 @@ const esES: SchedulerResource = {
     runs: 'Ejecuciones de esta tarea',
     runsHint:
       'Abre una ejecución para ver su cronología y su resumen censurado.',
-    noRuns: 'Ninguna ejecución coincide con estos filtros.',
   },
   runs: {
     task: 'Tarea',
@@ -191,10 +190,16 @@ const esES: SchedulerResource = {
     },
     details: 'Detalles',
     detailsOf: 'Detalles de la ejecución de {{title}} a las {{time}}',
-    noRuns: 'Ninguna ejecución coincide con estos filtros.',
+    noRuns: 'Ninguna ejecución coincide con estos filtros',
     kept_one: 'El historial se conserva {{count}} día',
     kept_other: 'El historial se conserva {{count}} días',
     kept_many: 'El historial se conserva {{count}} días',
+    loadFailed: 'No se pudieron cargar las ejecuciones',
+    empty: 'Aún no hay ejecuciones',
+    emptyHint: 'Cada ejecución aparece aquí con su resultado.',
+    emptyInRange: 'No hay ejecuciones en este intervalo',
+    emptyInRangeHint:
+      'Elija un intervalo más largo para ver ejecuciones anteriores.',
   },
   trigger: {
     scheduled: 'Programada',
