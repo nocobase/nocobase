@@ -8,8 +8,10 @@ The plugin registers department queries, selectable sources, two personal record
 
 `department()` registers System settings › Departments, a module whose tabs are **Departments & members** (`/settings/department/members`) and **Job titles** (`/settings/department/job-titles`). Both open with the page access `settings.department`; the data needs the `department` resource's `read`, and without `manage` the pages are read-only. Extensions can register additional pages in the same tab bar.
 
-- Departments & members: the department tree with headcounts beside the people of the selection, All / Assigned / Unassigned counts, Include sub-departments, search across departments, names and usernames, and drawers to add a department, show and edit its details and heads, delete it with each member's destination and the records' disposition, add members with job titles, and edit one person's departments. On a phone the tree opens from a department bar as a sheet and people show as cards.
-- Job titles: each title with its current holders and status, add and rename in a dialog, disable with a reminder that holders keep it, and delete only titles nobody ever held.
+- Departments & members: the department tree with headcounts beside the people of the selection, All / Assigned / Unassigned counts, Include sub-departments, search across departments, names and usernames, and drawers to add a department, show and edit its details and heads, delete it with each member's destination and the records' disposition, add members with job titles, and edit one person's departments. People sort by name, each department stays beside its job title, and a row's menu opens the person's departments. On a phone the tree opens from a department bar as a sheet and people show as cards with the same menu.
+- Job titles: each title with its current holders, departments and status, sortable by the first three, with a name search and a status filter; add and rename in a dialog, disable with a reminder that holders keep it, and delete only titles nobody ever held; the row menu says why a used one cannot be deleted.
+
+The search, filters, sort and page of both lists stay in the address, so a refresh, a link and Back show the same rows.
 
 Choose where the pages open with the route options; route ids are `@nocobase/app-plugin-department:members` and `:jobTitles`, and `:menuMembers` and `:menuJobTitles` in the business menu:
 
@@ -54,6 +56,8 @@ All paths are relative to `/api/departments`. Read operations require `departmen
 | GET, POST     | `/job-titles`                        | List or create shared job titles                                                  |
 | PATCH, DELETE | `/job-titles/{jobTitleId}`           | Rename, toggle or delete a never-used job title                                   |
 | POST          | `/users/syncPrimaryDepartments`      | Submit `{"dryRun":true}` for a count and up to 20 examples. Submit `{}` to apply. |
+
+`/members` and `/job-titles` take an optional `orderBy`, which sorts every match before paging: `name` or `name desc` for members; `name`, `activeCount` or `departmentCount`, each optionally followed by ` desc`, for job titles. Names follow the request's language. Without it members are listed by primary department path and then name, and job titles by name.
 
 For removal, copy the detail response's `memberCount` and `membersVersion` into `members.expected.count` and `members.expected.version`. Provide `members.groups` containing assignment IDs and a destination per group. An optional `members.default` covers remaining assignments. Destinations are `"leave"` or `{"departmentId":"..."}`. Specify `records.mode` as `archive` or `transfer` with a receiving `departmentId`. Refresh on `MEMBERS_CHANGED`. A transfer keeps an existing destination assignment and fills its missing job title. A departure promotes the oldest remaining assignment when necessary.
 

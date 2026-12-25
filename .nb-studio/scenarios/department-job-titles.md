@@ -17,18 +17,23 @@ function: Department job titles
   {
     "key": "department-job-titles.disable-delete",
     "title": "A department manager retires job titles",
-    "expected": "Disabling a held job title first says its holders keep it; afterwards it reads as disabled and cannot be chosen for new assignments. A job title that was never held can be deleted, while one that was held offers only disabling.",
+    "expected": "Enable, Disable and Delete are in each row's menu, on a wide screen and on a phone. Disabling a held job title first says its holders keep it; afterwards it reads as disabled and cannot be chosen for new assignments. A job title that was never held can be deleted after confirming, while the menu of one that was held shows Delete as unavailable with the reason.",
     "permission": true
   },
   {
     "key": "department-job-titles.find",
     "title": "A department manager finds job titles by name or status at any window width",
-    "expected": "On a wide screen and on a phone, Job titles offers a name search and an All / Enabled / Disabled filter, and each job title shows how many departments it covers. A search or filter set at one width stays shown after resizing the window; when nothing matches, Clear filters brings back the full list."
+    "expected": "On a wide screen and on a phone, Job titles offers a name search and an All / Enabled / Disabled filter, and each job title shows how many departments it covers. A search or filter set at one width stays shown after resizing the window, and after refreshing the page; when nothing matches, Clear filters brings back the full list."
+  },
+  {
+    "key": "department-job-titles.sort",
+    "title": "A department manager sorts job titles on more than one page",
+    "expected": "Job title, Current holders and Departments each sort ascending and descending over all results, not only the shown page, and job titles with the same count stay in name order. Both number columns are aligned right. Changing pages, refreshing the page, and opening and closing a job title keep the search, filter and sort; the phone offers the same choices in its Sort menu."
   },
   {
     "key": "department-job-titles.read-only",
     "title": "A reader without department management opens Job titles",
-    "expected": "The reader sees every job title and its holders without add, edit, enable or delete actions.",
+    "expected": "The reader sees every job title and its holders without add, edit, enable or delete actions; the row menu offers only View.",
     "permission": true
   },
   {

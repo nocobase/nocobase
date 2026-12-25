@@ -75,11 +75,15 @@ export interface MemberPage {
 
 export type AssignmentFilter = 'all' | 'assigned' | 'unassigned';
 
+/** How `GET /departments/members` sorts every match; without it, by primary department path and then name. */
+export type MemberOrder = 'name' | 'name desc';
+
 export interface MemberQuery {
   readonly departmentId?: string;
   readonly includeDescendants?: boolean;
   readonly assignment?: AssignmentFilter;
   readonly userId?: string;
+  readonly orderBy?: MemberOrder;
   readonly page: number;
   readonly pageSize: number;
 }
@@ -147,6 +151,15 @@ export interface JobTitle {
 }
 
 export type JobTitleStatus = 'enabled' | 'disabled';
+
+/** How `GET /departments/job-titles` sorts every match; without it, by name. */
+export type JobTitleOrder =
+  | 'name'
+  | 'name desc'
+  | 'activeCount'
+  | 'activeCount desc'
+  | 'departmentCount'
+  | 'departmentCount desc';
 
 export interface JobTitlePage {
   readonly data: readonly JobTitle[];
@@ -228,6 +241,7 @@ export interface DepartmentApi {
     pageSize: number;
     status?: JobTitleStatus;
     search?: string;
+    orderBy?: JobTitleOrder;
   }): Promise<JobTitlePage>;
   createJobTitle(name: string): Promise<JobTitle>;
   updateJobTitle(
@@ -270,6 +284,7 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
               : str(input.includeDescendants),
           assignment: input.assignment,
           userId: input.userId,
+          orderBy: input.orderBy,
           page: str(input.page),
           pageSize: str(input.pageSize),
         }),
@@ -327,6 +342,7 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
           pageSize: str(input.pageSize),
           status: input.status,
           search: input.search || undefined,
+          orderBy: input.orderBy,
         }),
       }),
     createJobTitle: (name) =>

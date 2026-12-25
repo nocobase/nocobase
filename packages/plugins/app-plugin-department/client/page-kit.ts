@@ -16,6 +16,8 @@ export { NotFoundView } from './views/not-found/index.js';
 export {
   useDepartmentApi,
   type DepartmentApi,
+  type MemberOrder,
   type MemberRow,
   type JobTitle,
+  type JobTitleOrder,
 } from './lib/api.js';
