@@ -115,32 +115,34 @@ function QuotaLimitForm({ runner, tool, now, onClear }: QuotaLimitProps) {
         />
         <span>%</span>
         {over.length ? (
-          <AgTag
-            tone='amber'
-            dot
-            role='status'
-            title={t('runtimes.quota.ceilingPaused')}
-          >
-            {t('runtimes.quota.ceilingReached')}
-          </AgTag>
-        ) : null}
-        {over.length && runner.canClearQuota ? (
-          <Button
-            type='button'
-            size='xs'
-            variant='outline'
-            onClick={() =>
-              onClear(
-                pauseTargets(
-                  tool,
-                  over,
-                  quotaView(runner, tool, '', now).marks,
-                ),
-              )
-            }
-          >
-            {t('runtimes.quota.clear')}
-          </Button>
+          <span className='flex flex-wrap items-center gap-1.5'>
+            <AgTag
+              tone='amber'
+              dot
+              role='status'
+              title={t('runtimes.quota.ceilingPaused')}
+            >
+              {t('runtimes.quota.ceilingReached')}
+            </AgTag>
+            {runner.canClearQuota ? (
+              <Button
+                type='button'
+                size='xs'
+                variant='outline'
+                onClick={() =>
+                  onClear(
+                    pauseTargets(
+                      tool,
+                      over,
+                      quotaView(runner, tool, '', now).marks,
+                    ),
+                  )
+                }
+              >
+                {t('runtimes.quota.clear')}
+              </Button>
+            ) : null}
+          </span>
         ) : null}
         {editable && changed ? (
           <Button
