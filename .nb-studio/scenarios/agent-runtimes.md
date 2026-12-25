@@ -83,8 +83,8 @@ function: Agent runtime administration
   },
   {
     "key": "agent-runtimes.clear-quota",
-    "title": "An operator clears a resolved quota wait",
-    "expected": "The runtime's quota display clears the selected waiting state.",
+    "title": "清除旧额度记录让暂停的工具恢复接活",
+    "expected": "工具因达到暂停接活阈值或额度用尽而停止接活时，运行环境的所有者或管理员点击「已达额度阈值」或额度用尽标记旁的「清除」并确认后，提示消失，排队的工作立即被领取，原阈值数值不变；两种提示同时存在时清除一次即全部解除。只能查看的人看得到提示，但没有「清除」按钮。",
     "permission": true,
     "requires": ["runner"]
   },
