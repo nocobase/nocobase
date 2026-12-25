@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { Link, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePasswordLogin } from '../../actions/use-password-login.js';
@@ -155,6 +156,9 @@ function SignInPage(): ReactElement {
       <button type='button' onClick={signedOut}>
         Sign out
       </button>
+      <output>{useLocation().pathname}</output>
+      <Link to='/register'>Sign up</Link>
+      <Link to='/login'>Sign in</Link>
     </>
   );
 }
@@ -346,6 +350,19 @@ describe('the sign-in page', () => {
       expect(page.toasts().map(({ title }) => title)).toEqual([
         'Too much time has passed. Sign in with your password again.',
       ]);
+    });
+
+    it('is over once the person leaves for another page, and stays over when they come back', async () => {
+      await start();
+      await screen.findByLabelText('Verification code');
+      fireEvent.click(screen.getByRole('link', { name: 'Sign up' }));
+      expect(await screen.findByText('Password form')).toBeVisible();
+      fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(/^\/login$/u),
+      );
+      expect(screen.queryByLabelText('Verification code')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Contoso' })).toBeVisible();
     });
   });
 

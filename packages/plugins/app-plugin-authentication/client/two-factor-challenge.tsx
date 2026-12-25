@@ -2,11 +2,14 @@
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
   type ReactElement,
 } from 'react';
+import { useInRouterContext, useLocation } from 'react-router';
 
 import { useAuthenticationTranslation } from './pages/i18n.js';
 
@@ -26,26 +29,39 @@ const TwoFactorChallengeContext = createContext<TwoFactorChallengeState>({
 
 /**
  * Remembers that the server accepted the password and waits for the second factor. It belongs to the page the password
- * was entered on: another page, such as the sign-up page, does not ask for the code.
+ * was entered on: leaving that page ends it, so coming back starts with the password again.
  */
 export function TwoFactorChallengeProvider({
   children,
 }: PropsWithChildren): ReactElement {
-  const [pathname, setPathname] = useState<string>();
-  const open = pathname !== undefined && pathname === window.location.pathname;
+  const [open, setOpen] = useState(false);
+  // An application always has a router; a test of one page part may not, and then has no other page to go to.
+  const hasPages = useInRouterContext();
   const value = useMemo<TwoFactorChallengeState>(
     () => ({
       open,
-      begin: () => setPathname(window.location.pathname),
-      end: () => setPathname(undefined),
+      begin: () => setOpen(true),
+      end: () => setOpen(false),
     }),
     [open],
   );
   return (
     <TwoFactorChallengeContext.Provider value={value}>
+      {open && hasPages ? <EndOnLeave end={value.end} /> : null}
       {children}
     </TwoFactorChallengeContext.Provider>
   );
+}
+
+/** Mounted while the second step is open, on the page it was opened on. */
+function EndOnLeave({ end }: { readonly end: () => void }): null {
+  const { pathname } = useLocation();
+  const openedOn = useRef(pathname);
+  // Before the next page is painted, so it never shows the step.
+  useLayoutEffect(() => {
+    if (pathname !== openedOn.current) end();
+  }, [pathname, end]);
+  return null;
 }
 
 export function useTwoFactorChallengeState(): TwoFactorChallengeState {

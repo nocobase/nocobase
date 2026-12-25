@@ -9,7 +9,7 @@ import {
   DEFAULT_TWO_FACTOR_ISSUER,
   isTrustDeviceDays,
   TRUST_DEVICE_DAYS,
-  twoFactorPlugins,
+  twoFactorPlugin,
 } from './two-factor.js';
 import {
   defineAuthenticatorVariant,
@@ -430,7 +430,7 @@ export function registerBuiltinAuthenticators(
         !isTrustDeviceDays(trustDeviceDays)
       )
         throw new Error(`trustDeviceDays ${TRUST_DEVICE_DAYS_MESSAGE}`);
-      return { plugins: twoFactorPlugins(entry) };
+      return { plugins: [twoFactorPlugin(entry)] };
     },
   });
   registry.register<SocialEntry>({

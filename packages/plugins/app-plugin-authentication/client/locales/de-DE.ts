@@ -548,7 +548,7 @@ const deDE: LocaleResource<typeof enUS> = {
     code: 'Bestätigungscode',
     backupDescription:
       'Geben Sie einen Ihrer gespeicherten Backup-Codes ein. Jeder gilt nur einmal.',
-    backupCode: 'Backup-Code',
+    backupCode: 'Gespeicherter Backup-Code',
     trust: 'Diesem Gerät für {{duration}} vertrauen',
     submit: 'Bestätigen',
     useBackup: 'Backup-Code verwenden',

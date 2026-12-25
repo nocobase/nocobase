@@ -21,39 +21,36 @@ export function isTrustDeviceDays(value: unknown): value is number {
  * Asks for the code at every sign-in, on devices trusted under an earlier setting too: Better Auth accepts a trust
  * cookie until it expires, whatever the lifetime is now, so the sign-in does not get to see it.
  */
-const forgetTrustedDevices = (): BetterAuthPlugin => ({
-  id: 'nocobase-forget-trusted-devices',
-  hooks: {
-    before: [
-      {
-        matcher: ({ path }) => path?.startsWith('/sign-in/') === true,
-        handler: createAuthMiddleware((context) => {
-          const headers = new Headers(context.headers);
-          const { name } = context.context.createAuthCookie('trust_device');
-          const kept = (headers.get('cookie') ?? '')
-            .split(';')
-            .filter((cookie) => cookie.split('=', 1)[0].trim() !== name);
-          headers.set('cookie', kept.join(';'));
-          return Promise.resolve({ context: { headers } });
-        }),
-      },
-    ],
-  },
-});
+const forgetTrustedDevices = {
+  matcher: ({ path }: { readonly path?: string }) =>
+    path?.startsWith('/sign-in/') === true,
+  handler: createAuthMiddleware((context) => {
+    const headers = new Headers(context.headers);
+    const { name } = context.context.createAuthCookie('trust_device');
+    const kept = (headers.get('cookie') ?? '')
+      .split(';')
+      .filter((cookie) => cookie.split('=', 1)[0].trim() !== name);
+    headers.set('cookie', kept.join(';'));
+    return Promise.resolve({ context: { headers } });
+  }),
+};
 
-/** Better Auth's two-factor plugin with the settings of the `two-factor` authenticator. */
-export function twoFactorPlugins(settings: {
+/**
+ * Better Auth's two-factor plugin with the settings of the `two-factor` authenticator. It is one plugin, so that a
+ * `twoFactor()` in the application's code replaces all of it.
+ */
+export function twoFactorPlugin(settings: {
   readonly issuer?: string;
   readonly trustDeviceDays?: number;
-}): readonly BetterAuthPlugin[] {
+}): BetterAuthPlugin {
   const days = settings.trustDeviceDays ?? TRUST_DEVICE_DAYS.default;
-  return [
-    twoFactor({
-      issuer: settings.issuer?.trim() || DEFAULT_TWO_FACTOR_ISSUER,
-      trustDeviceMaxAge: days * DAY,
-    }),
-    ...(days === 0 ? [forgetTrustedDevices()] : []),
-  ];
+  const plugin = twoFactor({
+    issuer: settings.issuer?.trim() || DEFAULT_TWO_FACTOR_ISSUER,
+    trustDeviceMaxAge: days * DAY,
+  });
+  return days === 0
+    ? { ...plugin, hooks: { ...plugin.hooks, before: [forgetTrustedDevices] } }
+    : plugin;
 }
 
 /** For how many days the running `two-factor` plugin lets a person trust a device; `0` without one. */

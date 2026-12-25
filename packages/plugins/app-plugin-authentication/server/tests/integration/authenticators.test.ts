@@ -1397,29 +1397,31 @@ describe('authenticators of a running application', () => {
       expect(status).toBe(400);
     });
 
+    /** Posts to Better Auth in a session, and reads the answer with the cookies it sets. */
+    const call = async (pathname: string, body: object, session = '') => {
+      const response = await first.app.fetch(
+        new Request(`${ORIGIN}/api/auth${pathname}`, {
+          method: 'POST',
+          headers: {
+            cookie: session,
+            origin: ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+      return {
+        status: response.status,
+        cookie: cookiesOf(response),
+        body: (await response.json().catch(() => null)) as Record<
+          string,
+          unknown
+        > | null,
+      };
+    };
+
     it('adds a second step to the password sign-in of the people who set it up, once it is turned on', async () => {
       const zoe = { email: 'zoe@example.com', password: 'zoe-password-123' };
-      const call = async (pathname: string, body: object, session = '') => {
-        const response = await first.app.fetch(
-          new Request(`${ORIGIN}/api/auth${pathname}`, {
-            method: 'POST',
-            headers: {
-              cookie: session,
-              origin: ORIGIN,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify(body),
-          }),
-        );
-        return {
-          status: response.status,
-          cookie: cookiesOf(response),
-          body: (await response.json().catch(() => null)) as Record<
-            string,
-            unknown
-          > | null,
-        };
-      };
       const signIn = (session?: string) => call('/sign-in/email', zoe, session);
       const trustDeviceDays = async () =>
         (
@@ -1567,6 +1569,65 @@ describe('authenticators of a running application', () => {
       expect(await whoIs((await signIn()).cookie)).toBe(zoe.email);
       await write('PATCH', 'two-factor', { enabled: true });
       expect((await signIn()).body).toMatchObject({ twoFactorRedirect: true });
+      await write('PATCH', 'two-factor', { restore: true });
+    });
+
+    it('stops guessing the second step, for one sign-in and then for the person', async () => {
+      const yan = {
+        email: 'yan@example.com',
+        username: 'yan',
+        password: 'yan-password-123',
+      };
+      const joined = await call('/sign-up/email', { ...yan, name: 'Yan' });
+      await write('PATCH', 'two-factor', { enabled: true });
+      const { body } = await call(
+        '/two-factor/enable',
+        { password: yan.password },
+        joined.cookie,
+      );
+      const key = new URL(body!.totpURI as string).searchParams.get('secret')!;
+      const right = () => ({ code: totp(key) });
+      await call('/two-factor/verify-totp', right(), joined.cookie);
+      const verify = (session: string, input: { readonly code: string }) =>
+        call('/two-factor/verify-totp', input, session);
+      // A username asks for the second step as an email address does.
+      const signIn = async () => {
+        const asked = await call('/sign-in/username', yan);
+        expect(asked.body).toMatchObject({ twoFactorRedirect: true });
+        expect(await whoIs(asked.cookie)).toBeUndefined();
+        return asked.cookie;
+      };
+      const guess = async (session: string) => {
+        for (let attempt = 0; attempt < 5; attempt++)
+          expect(await verify(session, { code: 'wrong' })).toMatchObject({
+            status: 401,
+            body: { code: 'INVALID_CODE' },
+          });
+      };
+
+      const first5 = await signIn();
+      await guess(first5);
+      expect(await verify(first5, right())).toMatchObject({
+        status: 400,
+        body: { code: 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE' },
+      });
+      // Signing in again does not start the count over: ten wrong codes in a row lock the second step.
+      await guess(await signIn());
+      expect(await verify(await signIn(), right())).toMatchObject({
+        status: 429,
+        body: { code: 'ACCOUNT_TEMPORARILY_LOCKED' },
+      });
+
+      const { query } = first.app.container
+        .resolve(databaseManagerToken)
+        .connection();
+      await query
+        .updateTable('twoFactor')
+        .set({ lockedUntil: new Date(Date.now() - 1000) })
+        .where('failedVerificationCount', '=', 10)
+        .execute();
+      const signedIn = await verify(await signIn(), right());
+      expect(await whoIs(signedIn.cookie)).toBe(yan.email);
       await write('PATCH', 'two-factor', { restore: true });
     });
 
