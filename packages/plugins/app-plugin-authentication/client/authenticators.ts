@@ -92,7 +92,12 @@ export interface AuthenticatorSettingsFormProps {
   readonly secrets?: Readonly<Record<string, boolean>>;
   /** What is wrong with a field, by field path, once saving or testing was tried. */
   readonly problems?: Readonly<Record<string, string>>;
-  /** The address to register with the identity provider, following the name as it is typed; absent when there is none. */
+  /**
+   * The address to register with the identity provider. While an authenticator is added it is Better Auth's callback for
+   * the name as it is typed, absent while the name cannot be used. The page shows it only for `oidc` and `social`, so a
+   * form of another type shows it itself when its provider needs one. While one is changed it is the first of the type's
+   * `callbackHints`, which the page already shows above the form: do not show it again.
+   */
   readonly callbackUrl?: string;
   /** Better Auth's public address, such as `https://app.example.com/api/auth`. */
   readonly authBase?: string;

@@ -56,6 +56,8 @@ import {
   isInactiveUser,
 } from './account-state.js';
 import { managedLinkingPlugin } from './managed-linking.js';
+import { configuredProviders } from './settings.js';
+import { unlinkGuardPlugin } from './unlink-guard.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -537,6 +539,15 @@ export class Auth {
             config.emailAndPassword?.disableSignUp === true,
         }),
         managedLinkingPlugin(this.options.managedProviderIds ?? new Set()),
+        ...(passwordSignIn
+          ? []
+          : [
+              unlinkGuardPlugin(async () =>
+                (await configuredProviders(this))
+                  .filter(({ missing }) => !missing.length)
+                  .map(({ id }) => id),
+              ),
+            ]),
       ],
       hooks: {
         ...config.hooks,

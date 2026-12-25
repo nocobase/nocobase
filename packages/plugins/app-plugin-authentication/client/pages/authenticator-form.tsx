@@ -165,6 +165,12 @@ export function AuthenticatorForm({
             ? { ...hint, value: `${window.location.origin}${hint.value}` }
             : hint,
         );
+  // A form of the type's own shows the address itself while one is added: only the type knows whether it needs one.
+  const callbackUrl =
+    hints[0]?.value ??
+    (creating && type.type !== 'social' && !nameProblem
+      ? ssoCallbackUrl(authBase, name)
+      : undefined);
   const testable = editable && type.testable;
   const restorable = editable && authenticator?.restorable === true;
   const shown = fields.filter(({ advanced }) => !advanced);
@@ -358,7 +364,7 @@ export function AuthenticatorForm({
                 problems,
                 authBase,
                 ...(authenticator ? { authenticator } : {}),
-                ...(hints[0] ? { callbackUrl: hints[0].value } : {}),
+                ...(callbackUrl ? { callbackUrl } : {}),
               }}
             />
           ) : (

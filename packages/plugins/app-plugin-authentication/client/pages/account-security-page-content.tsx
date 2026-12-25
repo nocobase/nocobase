@@ -1,8 +1,4 @@
-import {
-  useClientApplication,
-  useService,
-  useToaster,
-} from '@nocobase/app-client';
+import { useService, useToaster } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   KeyRoundIcon,
@@ -37,13 +33,10 @@ import {
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
 import { authenticatorIcon } from '../authenticator-icon.js';
+import { usePasswordResetCapability } from '../password-reset-capability.js';
 import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
-import {
-  canUnlink,
-  linkCallbackUrl,
-  passwordSignInKnownOn,
-} from './linked-accounts.js';
+import { canUnlink, linkCallbackUrl } from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
@@ -682,9 +675,9 @@ export function LinkedAccountsPanel({
   }>();
   const unlinkingName =
     unlinking?.provider.label ?? unlinking?.provider.name ?? '';
-  const passwordSignIn = passwordSignInKnownOn(
-    useClientApplication().config.public,
-  );
+  // As the server has it now, not as it was when the page loaded. Until it has answered, a password does not count.
+  const passwordSignIn =
+    usePasswordResetCapability().data?.passwordSignInAvailable === true;
   // No provider to link: nothing to show once that is known.
   if (providers.data?.length === 0) return null;
   const panel = (children: ReactNode): ReactElement => (

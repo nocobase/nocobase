@@ -1465,6 +1465,63 @@ describe('authenticators of a running application', () => {
           });
       });
 
+      it('keeps the last account a person can sign in with while it is off', async () => {
+        expect(
+          await write('POST', '', {
+            name: 'staff',
+            type: 'oidc',
+            values: oidc(),
+          }),
+        ).toMatchObject({ status: 201 });
+        const eve = await post(first.app, '/sign-up/email', {
+          email: 'eve@example.com',
+          password: ADA.password,
+          name: 'Eve',
+        });
+        expect(eve.status).toBe(200);
+        const session = cookiesOf(eve);
+        const call = async (pathname: string, body?: object) => {
+          const response = await first.app.fetch(
+            new Request(`${ORIGIN}/api/auth${pathname}`, {
+              method: body ? 'POST' : 'GET',
+              headers: {
+                cookie: session,
+                origin: ORIGIN,
+                ...(body ? { 'content-type': 'application/json' } : {}),
+              },
+              body: body && JSON.stringify(body),
+            }),
+          );
+          return { status: response.status, body: await response.json() };
+        };
+        const linked = async () =>
+          (
+            (await call('/list-accounts')).body as {
+              id: string;
+              providerId: string;
+            }[]
+          ).filter(({ providerId }) => providerId === 'staff');
+        const unlink = (accountId: string) =>
+          call('/unlink-account', { accountId });
+        for (const sub of ['eve-1', 'eve-2'])
+          await roundTrip({ sub, email: `${sub}@example.com` }, session);
+        const [one, two] = await linked();
+
+        await setPassword(false);
+        // Another account of a provider in use is left, then only a password nobody can use.
+        expect(await unlink(one.id)).toMatchObject({ status: 200 });
+        expect(await unlink(two.id)).toMatchObject({
+          status: 400,
+          body: { code: 'FAILED_TO_UNLINK_LAST_ACCOUNT' },
+        });
+        expect(await linked()).toHaveLength(1);
+        expect(await unlink('missing')).toMatchObject({
+          body: { code: 'ACCOUNT_NOT_FOUND' },
+        });
+        await setPassword(true);
+        expect(await unlink(two.id)).toMatchObject({ status: 200 });
+      });
+
       it('never takes away the last way to sign in', async () => {
         for (const { name, deletable } of Object.values((await list()).entries))
           if (deletable && name !== 'keycloak') await remove(name);

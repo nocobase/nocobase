@@ -142,7 +142,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.unlink-account",
     "title": "A user unlinks an external account",
-    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked.",
+    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked. The last account the person can still sign in with cannot be unlinked, including while password sign-in is off and they only have a password besides it.",
     "permission": true
   },
   {

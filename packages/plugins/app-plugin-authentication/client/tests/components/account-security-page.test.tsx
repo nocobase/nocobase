@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
 import type { AuthClient } from '../../auth-client.js';
@@ -18,6 +18,10 @@ import type {
 
 const providers = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
+}));
+/** What the server says about password sign-in; `undefined` until it has answered. */
+const capability = vi.hoisted(() => ({
+  current: undefined as { passwordSignInAvailable: boolean } | undefined,
 }));
 const toast = vi.hoisted(() => vi.fn(() => 'toast'));
 /** What the application's plugins registered for `clientAuthenticatorTypesToken`: here one type. */
@@ -66,19 +70,14 @@ vi.mock('@nocobase/app-client', async (importOriginal) => ({
     .RequiredMark,
   useToaster: () => ({ show: toast }),
   useService: () => authenticatorTypes,
-  useClientApplication: () => ({
-    config: {
-      public: {
-        has: () => true,
-        get: () => true,
-      },
-    },
-  }),
 }));
 vi.mock('../../auth-provider.js', async () => {
   const { useContext } = await import('react');
   return { useAuthentication: () => useContext(authentication.context) };
 });
+vi.mock('../../password-reset-capability.js', () => ({
+  usePasswordResetCapability: () => ({ data: capability.current }),
+}));
 vi.mock('../../settings/data.js', () => ({
   useAuthenticationProviders: () => providers.current,
 }));
@@ -712,6 +711,10 @@ describe('the devices section', () => {
 });
 
 describe('the linked accounts section', () => {
+  beforeEach(() => {
+    capability.current = { passwordSignInAvailable: true };
+  });
+
   const github = { type: 'social', id: 'github', name: 'GitHub' };
   const linked: LinkedAccount = {
     id: 'a1',
@@ -887,6 +890,26 @@ describe('the linked accounts section', () => {
     expect(await screen.findByText('Not linked')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
+  });
+
+  it('counts a password as a way to sign in only while the server has it on', () => {
+    providers.current = loaded;
+    const panel = () => (
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list({ items: [credential, linked] })}
+      />
+    );
+    capability.current = undefined;
+    const { rerender } = render(panel());
+    const unlink = screen.getByRole('button', { name: 'Unlink' });
+    expect(unlink).toBeDisabled();
+    capability.current = { passwordSignInAvailable: false };
+    rerender(panel());
+    expect(unlink).toBeDisabled();
+    capability.current = { passwordSignInAvailable: true };
+    rerender(panel());
+    expect(unlink).toBeEnabled();
   });
 
   it('asks before unlinking an account', async () => {

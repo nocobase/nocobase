@@ -54,7 +54,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 | `@nocobase/app-plugin-authentication/client/actions`                                 | 无页面依赖的认证动作 hooks 和 `useAuthenticationErrorResolver()`                                                                        |
 | `@nocobase/app-plugin-authentication/client/settings-components`                     | 设置页面通用组件：`PageContainer`、`PageHeader`、`Panel`、`SettingsPage`、`SettingsLoadError`、`RetryButton`                            |
 | `@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page` | 接管身份认证页面使用：`useAuthenticationSettingsPage`、`Issues`、`AuthenticatorsTab`、`SessionTab`                                      |
-| `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 已不再提供指南：`SsoGuideContent` 跳转到「认证器」标签页                                                                                |
+| `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 原单点登录指南的内容 `SsoGuideContent`，供仍使用它的应用保留；默认页面不再渲染它，而是跳转到「认证器」标签页                            |
 | `@nocobase/app-plugin-authentication/client/page-parts/method-guide-page`            | 接管两步验证或通行密钥指南使用：`MethodGuideContent`                                                                                    |
 | `@nocobase/app-plugin-authentication/client/page-parts/account-security-page`        | 接管账号与安全页面使用：`useAccountSecurity`、`ProfilePanel`、`PasswordPanel`、`DevicesPanel`、`LinkedAccountsPanel`                    |
 | `@nocobase/app-plugin-authentication/package.json`                                   | 包的清单                                                                                                                                |

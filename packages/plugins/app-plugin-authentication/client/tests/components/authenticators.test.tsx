@@ -1179,6 +1179,37 @@ describe('managing authenticators', () => {
       expect(within(form).queryByLabelText(/^Issuer/u)).toBeNull();
     });
 
+    it('gives its own form the callback address of the name as it is typed', async () => {
+      types.splice(0, types.length, {
+        ...builtin('acme', 'Acme'),
+        multiple: true,
+        addable: true,
+      });
+      await open({
+        at: 'item=new',
+        items: [],
+        plugins: [
+          typePlugin({
+            type: 'acme',
+            settingsForm: () =>
+              Promise.resolve({
+                default: ({ callbackUrl }: AuthenticatorSettingsFormProps) => (
+                  <p data-testid='callback'>{callbackUrl ?? 'none'}</p>
+                ),
+              }),
+          }),
+        ],
+      });
+      const form = await pane('Add an authenticator');
+      const address = await within(form).findByTestId('callback');
+      const base = 'https://crm.example.com/api/auth/callback';
+      expect(address).toHaveTextContent(`${base}/acme`);
+      fill(within(form).getByLabelText(/^Name/u), 'acme-eu');
+      expect(address).toHaveTextContent(`${base}/acme-eu`);
+      fill(within(form).getByLabelText(/^Name/u), 'Not valid');
+      expect(address).toHaveTextContent('none');
+    });
+
     const placeholder = {
       type: 'directory',
       title: 'Company directory',
