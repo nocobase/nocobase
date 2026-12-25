@@ -720,6 +720,25 @@ describe('managing authenticators', () => {
     ).toBeVisible();
   });
 
+  it('completes an address the server knows only the path of', async () => {
+    await open({
+      items: [
+        {
+          ...corp,
+          callbackHints: [
+            { label: 'Callback URL', value: '/api/auth/callback/corp' },
+          ],
+        },
+      ],
+      at: 'item=authenticator:corp',
+    });
+    expect(
+      within(await pane('corp')).getByText(
+        `${window.location.origin}/api/auth/callback/corp`,
+      ),
+    ).toBeVisible();
+  });
+
   it('keeps a secret left empty and asks before the accounts are recognized differently', async () => {
     const { writes } = await open({
       at: 'item=authenticator:corp',

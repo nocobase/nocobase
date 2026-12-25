@@ -159,7 +159,12 @@ export function AuthenticatorForm({
             },
           ]
         : []
-      : (authenticator?.callbackHints ?? []);
+      : (authenticator?.callbackHints ?? []).map((hint) =>
+          // Without a public origin the server knows only the path; the provider needs the whole address.
+          hint.value.startsWith('/')
+            ? { ...hint, value: `${window.location.origin}${hint.value}` }
+            : hint,
+        );
   const testable = editable && type.testable;
   const restorable = editable && authenticator?.restorable === true;
   const shown = fields.filter(({ advanced }) => !advanced);
