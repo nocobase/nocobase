@@ -54,7 +54,7 @@ export function useJobTitleColumns(
         />
       ),
       cell: ({ row }) => (
-        <div className='min-w-36 text-end tabular-nums'>
+        <div className='text-end tabular-nums lg:min-w-36'>
           {count.format(row.original[id])}
         </div>
       ),
@@ -66,17 +66,23 @@ export function useJobTitleColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={columnLabel(column)} />
         ),
-        cell: ({ row }) => <JobTitleName jobTitle={row.original} />,
+        cell: ({ row }) => (
+          <div className='min-w-40 wrap-anywhere whitespace-normal'>
+            <JobTitleName jobTitle={row.original} />
+          </div>
+        ),
       },
       countColumn('activeCount'),
       countColumn('departmentCount'),
       {
         id: 'status',
         header: () => (
-          <div className='min-w-36 ps-8'>{t('jobTitle.columns.status')}</div>
+          <div className='ps-4 lg:min-w-36 lg:ps-8'>
+            {t('jobTitle.columns.status')}
+          </div>
         ),
         cell: ({ row }) => (
-          <div className='min-w-36 ps-8'>
+          <div className='ps-4 lg:min-w-36 lg:ps-8'>
             <JobTitleStatus jobTitle={row.original} />
           </div>
         ),

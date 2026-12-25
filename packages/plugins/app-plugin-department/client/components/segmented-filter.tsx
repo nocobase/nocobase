@@ -44,7 +44,7 @@ export function SegmentedFilter<T extends string>({
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className='h-full min-w-0 flex-auto rounded-md border border-transparent px-2 text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm dark:aria-pressed:border-input dark:aria-pressed:bg-input/30'
+          className='h-full shrink-0 grow rounded-md border border-transparent px-2 text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm dark:aria-pressed:border-input dark:aria-pressed:bg-input/30'
         >
           {option.label}
           <span className='text-xs text-muted-foreground tabular-nums'>
