@@ -6,21 +6,16 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
 import zhCN from '../../locales/zh-CN.js';
-import {
-  authenticationClientSettingsToken,
-  authenticationPermissionCheckToken,
-} from '../../tokens.js';
-import type {
-  AuthenticationSettings,
-  AuthenticationSignInMethod,
-  ConfigOrigin,
-} from '../../settings/data.js';
+import { authenticationPermissionCheckToken } from '../../tokens.js';
+import type { AuthenticationSettings } from '../../settings/data.js';
+import type { PasswordSection } from '../../pages/settings-form.js';
+import { editable, fromFile, settings } from '../settings-fixture.js';
 
 const i18n = vi.hoisted(() => ({ resource: {} as unknown }));
 const permission = vi.hoisted(() => ({
@@ -31,14 +26,6 @@ const api = vi.hoisted(() => ({
     options: unknown,
   ) => Promise<unknown>,
 }));
-const declared = vi.hoisted(() => ({
-  settings: { signInButtons: ['acme-sso'] } as {
-    signInButtons: readonly string[];
-    signInMethods?: readonly string[];
-  },
-  locale: 'en-US',
-}));
-
 /** The plugin's resources with interpolation and `_other` plurals, as its `t` resolves them. */
 function translate(key: string, values: Record<string, unknown> = {}): string {
   const lookup = (path: string): unknown =>
@@ -58,7 +45,7 @@ function translate(key: string, values: Record<string, unknown> = {}): string {
 
 vi.mock('@nocobase/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
-  useLocale: () => ({ locale: declared.locale }),
+  useLocale: () => ({ locale: 'en-US' }),
 }));
 vi.mock('@nocobase/app-client', async (importOriginal) => {
   // The dialogs this page opens register with the Back gesture; outside a router the hook does nothing.
@@ -68,10 +55,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
     has: (token: unknown) =>
       token !== authenticationPermissionCheckToken ||
       permission.check !== undefined,
-    resolve: (token: unknown) =>
-      token === authenticationClientSettingsToken
-        ? declared.settings
-        : permission.check,
+    resolve: () => permission.check,
   };
   class ApiClientError extends Error {
     constructor(
@@ -88,11 +72,11 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
     useNavigationGuard: () => undefined,
     useToaster: () => ({ show: () => 'toast' }),
     useClientApplication: () => ({ services }),
-    useService: (token: unknown) => services.resolve(token),
+    useService: () => services.resolve(),
   };
 });
 
-const { MethodsTab, RegistrationTab, PasswordTab, SessionTab } =
+const { PasswordSettings, ReadOnlyNotice, SessionTab } =
   await import('../../pages/authentication-settings-page-content.js');
 const { ApiClientError } = await import('@nocobase/app-client');
 const { useAuthenticationSettings } = await import('../../settings/data.js');
@@ -122,143 +106,39 @@ vi.mock('../../components/page-header.js', async (importOriginal) => {
 vi.mock('../../pages/authentication-settings-page-parts.js', () => ({
   useAuthenticationSettingsPage: () => ({
     settings: { isPending: true },
-    tab: 'methods',
+    tab: 'authenticators',
     select: () => undefined,
     tabs: [],
   }),
   Issues: () => null,
-  MethodsTab: () => null,
-  RegistrationTab: () => null,
-  PasswordTab: () => null,
+  AuthenticatorsTab: () => null,
   SessionTab: () => null,
 }));
 const { default: AuthenticationSettingsPage } =
   await import('../../pages/authentication-settings-page.js');
 
-const fromFile = (path: string): ConfigOrigin => ({ path, source: 'file' });
-const fromEnv = (path: string, env: string): ConfigOrigin => ({
-  path,
-  source: 'env',
-  env,
-});
-
-function method(
-  id: string,
-  guide: AuthenticationSignInMethod['guide'],
-  providers: readonly string[],
-): AuthenticationSignInMethod {
-  return {
-    id,
-    title: { key: `settings.methods.${id}.title`, ns: 'x', defaultValue: id },
-    status: providers.length ? 'enabled' : 'notConfigured',
-    signInEntry: true,
-    providers,
-    ...(guide ? { guide } : {}),
-  };
+/** The password settings, opened at one of their parts. */
+function Password({
+  section: first,
+  ...props
+}: Pick<
+  Parameters<typeof PasswordSettings>[0],
+  'settings' | 'onSaved' | 'onReload'
+> & { readonly section: PasswordSection }): ReactElement {
+  const [section, setSection] = useState(first);
+  return (
+    <>
+      <ReadOnlyNotice settings={props.settings} />
+      <PasswordSettings
+        {...props}
+        section={section}
+        onSection={setSection}
+        onReveal={(place) => setSection(place.section ?? section)}
+        staysOnItem={() => true}
+      />
+    </>
+  );
 }
-
-const settings = {
-  issues: [],
-  app: {
-    publicOrigin: {
-      value: 'https://crm.example.com',
-      origin: fromFile('app.publicOrigin'),
-    },
-    authBasePath: '/api/auth',
-    authBaseUrl: 'https://crm.example.com/api/auth',
-  },
-  methods: [
-    method('sso', 'sso', ['acme-sso']),
-    method('social', 'social', ['github']),
-    {
-      ...method('twoFactor', 'twoFactor', []),
-      config: 'twoFactor()',
-      configNote: {
-        key: 'settings.methods.migration',
-        ns: 'x',
-        defaultValue: 'Database migration',
-      },
-    },
-  ],
-  signInPage: { password: true, signUp: true, forgotPassword: true },
-  registration: {
-    selfSignUp: {
-      value: true,
-      origin: fromFile('auth.emailAndPassword.disableSignUp'),
-    },
-    autoSignIn: {
-      value: true,
-      origin: fromFile('auth.emailAndPassword.autoSignIn'),
-    },
-    requireEmailVerification: {
-      value: false,
-      origin: fromEnv(
-        'auth.emailAndPassword.requireEmailVerification',
-        'AUTH_REQUIRE_EMAIL_VERIFICATION',
-      ),
-    },
-    verificationSender: false,
-    invitations: {
-      mailer: {
-        value: null,
-        origin: { path: 'users.invitations.mailer', source: 'default' },
-      },
-      sender: { kind: 'mailer', mailer: 'system', followsDefault: true },
-      fallback: { kind: 'mailer', mailer: 'system', followsDefault: true },
-    },
-  },
-  password: {
-    minLength: {
-      value: 8,
-      origin: fromFile('auth.emailAndPassword.minPasswordLength'),
-    },
-    maxLength: {
-      value: 128,
-      origin: fromFile('auth.emailAndPassword.maxPasswordLength'),
-    },
-    username: null,
-  },
-  passwordReset: {
-    available: false,
-    passwordSignIn: true,
-    enabled: { value: true, origin: fromFile('auth.passwordReset.enabled') },
-    mailer: {
-      value: null,
-      origin: { path: 'auth.passwordReset.mailer', source: 'default' },
-    },
-    mailers: [
-      { name: 'marketing', provider: 'resend', isDefault: false },
-      { name: 'system', provider: 'smtp', isDefault: true },
-    ],
-    fallback: { kind: 'mailer', mailer: 'system' },
-    customSender: false,
-    sender: {
-      kind: 'none',
-      configured: false,
-      origin: fromEnv('mailers.default', 'MAILERS_DEFAULT'),
-    },
-    publicOrigin: true,
-  },
-  session: {
-    expiresIn: { value: 604_800, origin: fromFile('auth.session.expiresIn') },
-    updateAge: { value: 86_400, origin: fromFile('auth.session.updateAge') },
-    storage: {
-      value: 'database',
-      origin: fromFile('auth.session.storeSessionInDatabase'),
-    },
-    cookieCache: {
-      value: false,
-      origin: fromFile('auth.session.cookieCache.enabled'),
-    },
-  },
-  security: {
-    rateLimit: {
-      enabled: { value: true, origin: fromFile('auth.rateLimit.enabled') },
-      window: { value: 10, origin: fromFile('auth.rateLimit.window') },
-      max: { value: 100, origin: fromFile('auth.rateLimit.max') },
-    },
-  },
-} as unknown as AuthenticationSettings;
 
 function show(element: ReactElement): void {
   render(<MemoryRouter>{element}</MemoryRouter>);
@@ -281,99 +161,21 @@ describe('the frame of the Authentication page', () => {
     expect(container).toContainElement(screen.getByRole('status'));
   });
 
-  it('renders the setup guide its address names', () => {
+  it('renders the guide its address names', () => {
     i18n.resource = enUS;
     render(
-      <MemoryRouter initialEntries={['/settings/authentication/sso?type=sso']}>
+      <MemoryRouter initialEntries={['/settings/authentication/two-factor']}>
         <Routes>
           <Route
             path='/settings/authentication'
             element={<AuthenticationSettingsPage />}
           >
-            <Route path='sso' element={<p>Single sign-on guide</p>} />
+            <Route path='two-factor' element={<p>Two-factor guide</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText('Single sign-on guide')).toBeInTheDocument();
-  });
-});
-
-describe('the sign-in methods of the Authentication page', () => {
-  it('still links the guide once single sign-on and social sign-in are on', () => {
-    i18n.resource = enUS;
-    show(<MethodsTab settings={settings} />);
-    for (const [id, href] of [
-      ['sso', '/sso?type=sso'],
-      ['social', '/sso?type=social'],
-    ] as const) {
-      const link = screen
-        .getByTestId(`sign-in-method-${id}`)
-        .querySelector('a');
-      expect(link).toHaveTextContent('How to enable');
-      expect(link?.getAttribute('href')).toBe(href);
-    }
-    expect(screen.getByTestId('sign-in-method-twoFactor')).toHaveTextContent(
-      'How to enable',
-    );
-  });
-
-  it('tells a provider lacking a setting apart from one that is on, and names what it lacks', () => {
-    i18n.resource = enUS;
-    show(
-      <MethodsTab
-        settings={{
-          ...settings,
-          methods: [
-            {
-              ...method('social', 'social', ['github']),
-              status: 'incomplete',
-              incompleteProviders: [
-                { id: 'github', missing: ['clientSecret'] },
-              ],
-            },
-          ],
-        }}
-      />,
-    );
-    const row = screen.getByTestId('sign-in-method-social');
-    expect(row).toHaveTextContent('Incomplete');
-    expect(row).not.toHaveTextContent(/\bOn\b/u);
-    expect(row).toHaveTextContent('github is missing clientSecret');
-    const link = row.querySelector('a');
-    expect(link).toHaveTextContent('How to enable');
-    expect(link?.getAttribute('href')).toBe('/sso?type=social');
-  });
-});
-
-describe('the links of the sign-in methods', () => {
-  it('links a method’s details only to a page in this application', () => {
-    i18n.resource = enUS;
-    show(
-      <MethodsTab
-        settings={{
-          ...settings,
-          methods: [
-            {
-              ...method('ldap', undefined, []),
-              status: 'enabled',
-              detailsPath: '/settings/authentication/ldap',
-            },
-            {
-              ...method('elsewhere', undefined, []),
-              status: 'enabled',
-              detailsPath: '/\t/evil.example',
-            },
-          ],
-        }}
-      />,
-    );
-    expect(
-      screen.getByTestId('sign-in-method-ldap').querySelector('a'),
-    ).toHaveAttribute('href', '/settings/authentication/ldap');
-    expect(
-      screen.getByTestId('sign-in-method-elsewhere').querySelector('a'),
-    ).toBeNull();
+    expect(screen.getByText('Two-factor guide')).toBeInTheDocument();
   });
 });
 
@@ -428,232 +230,6 @@ describe('a permission the page asks about', () => {
   });
 });
 
-describe('what the sign-in page shows', () => {
-  const entries = () =>
-    [...screen.getByTestId('sign-in-page-entries').children].map(
-      (entry) => entry.textContent,
-    );
-  const platform: AuthenticationSignInMethod = {
-    id: 'platform-sso',
-    title: {
-      key: 'platformSso.title',
-      ns: 'platform',
-      defaultValue: 'Platform single sign-on',
-    },
-    status: 'enabled',
-    signInEntry: true,
-    providers: [],
-  };
-
-  it('lists the entry a plugin adds to the sign-in page instead of reporting no third-party sign-in', () => {
-    i18n.resource = enUS;
-    show(
-      <MethodsTab
-        settings={{
-          ...settings,
-          methods: [platform, method('sso', 'sso', [])],
-        }}
-      />,
-    );
-    expect(entries()).toEqual([
-      'Email or username and password',
-      'No account? Register',
-      'Forgot password',
-      'Platform single sign-on',
-    ]);
-  });
-
-  it('lists the configured providers by whether the sign-in page has their button', () => {
-    i18n.resource = enUS;
-    show(<MethodsTab settings={settings} />);
-    expect(entries().slice(3)).toEqual([
-      'Sign in with acme-sso',
-      'Sign in with github (configured, no button on the sign-in page)',
-    ]);
-  });
-
-  describe('when the application declares the methods its sign-in page renders', () => {
-    const ldap: AuthenticationSignInMethod = {
-      id: 'ldap',
-      title: {
-        key: 'method.title',
-        ns: '@nocobase/app-plugin-auth-ldap',
-        defaultValue: 'LDAP / Active Directory',
-      },
-      status: 'enabled',
-      signInEntry: true,
-      entryLabel: {
-        label: 'Contoso AD',
-        labels: { 'zh-CN': 'Contoso 域账号' },
-      },
-      providers: [],
-    };
-    const withDeclaration = (
-      signInMethods: readonly string[],
-      run: () => void,
-    ) => {
-      const previous = declared.settings;
-      declared.settings = { signInButtons: ['acme-sso'], signInMethods };
-      try {
-        run();
-      } finally {
-        declared.settings = previous;
-        declared.locale = 'en-US';
-      }
-    };
-
-    it('lists a declared method under the name the application configured', () => {
-      i18n.resource = enUS;
-      withDeclaration(['ldap'], () => {
-        show(
-          <MethodsTab
-            settings={{
-              ...settings,
-              methods: [ldap, method('sso', 'sso', [])],
-            }}
-          />,
-        );
-        expect(entries().slice(3)).toEqual(['Contoso AD']);
-      });
-    });
-
-    it('marks an enabled method the sign-in page does not render', () => {
-      i18n.resource = enUS;
-      withDeclaration([], () => {
-        show(
-          <MethodsTab
-            settings={{
-              ...settings,
-              methods: [ldap, platform, method('sso', 'sso', [])],
-            }}
-          />,
-        );
-        expect(entries().slice(3)).toEqual([
-          'Contoso AD (enabled, but your sign-in page doesn’t show it · signInMethods: ldap)',
-          'Platform single sign-on (enabled, but your sign-in page doesn’t show it · signInMethods: platform-sso)',
-        ]);
-      });
-    });
-
-    it('names the entry as the sign-in page does while the application configures no name', () => {
-      i18n.resource = enUS;
-      withDeclaration(['ldap'], () => {
-        const { entryLabel: _configured, ...unnamed } = ldap;
-        show(
-          <MethodsTab
-            settings={{
-              ...settings,
-              methods: [
-                {
-                  ...unnamed,
-                  entryTitle: {
-                    key: 'login.label',
-                    ns: '@nocobase/app-plugin-auth-ldap',
-                    defaultValue: 'LDAP',
-                  },
-                },
-                method('sso', 'sso', []),
-              ],
-            }}
-          />,
-        );
-        expect(entries().slice(3)).toEqual(['LDAP']);
-      });
-    });
-
-    it('names the entry in the reader’s language', () => {
-      i18n.resource = zhCN;
-      withDeclaration(['ldap'], () => {
-        declared.locale = 'zh-CN';
-        show(
-          <MethodsTab
-            settings={{
-              ...settings,
-              methods: [ldap, method('sso', 'sso', [])],
-            }}
-          />,
-        );
-        expect(entries().slice(3)).toEqual(['Contoso 域账号']);
-      });
-    });
-  });
-
-  it('says third-party sign-in is not shown when nothing adds an entry', () => {
-    i18n.resource = enUS;
-    show(
-      <MethodsTab
-        settings={{
-          ...settings,
-          methods: [{ ...platform, status: 'notConfigured' }],
-        }}
-      />,
-    );
-    expect(entries().slice(3)).toEqual([
-      'Third-party sign-in buttons (not shown)',
-    ]);
-  });
-});
-
-describe('the sign-in methods in Chinese', () => {
-  it('translates what a method needs besides its code', () => {
-    i18n.resource = zhCN;
-    show(<MethodsTab settings={settings} />);
-    const row = screen.getByTestId('sign-in-method-twoFactor');
-    expect(row).toHaveTextContent('twoFactor()');
-    expect(row).toHaveTextContent('数据库迁移');
-    expect(row).not.toHaveTextContent('database migration');
-  });
-});
-
-/** The settings as a person who may change them sees them, with `locked` set by the deployment. */
-function editable(
-  locked: readonly string[] = [],
-  configuration: Partial<
-    NonNullable<AuthenticationSettings['configuration']>
-  > = {},
-): AuthenticationSettings {
-  const open = <T extends { origin: ConfigOrigin }>(value: T): T => ({
-    ...value,
-    editable: !locked.includes(value.origin.path),
-  });
-  return {
-    ...settings,
-    configuration: {
-      revision: '3',
-      storeEnabled: true,
-      canConfigure: true,
-      ...configuration,
-    },
-    registration: {
-      ...settings.registration,
-      selfSignUp: open(settings.registration.selfSignUp),
-      autoSignIn: open(settings.registration.autoSignIn),
-      requireEmailVerification: open(
-        settings.registration.requireEmailVerification,
-      ),
-      invitations: {
-        ...settings.registration.invitations!,
-        mailer: open(settings.registration.invitations!.mailer),
-      },
-    },
-    password: {
-      ...settings.password,
-      minLength: open(settings.password.minLength),
-      maxLength: open(settings.password.maxLength),
-    },
-    passwordReset: {
-      ...settings.passwordReset,
-      enabled: open(settings.passwordReset.enabled),
-      mailer: open(settings.passwordReset.mailer),
-    },
-    session: {
-      ...settings.session,
-      expiresIn: open(settings.session.expiresIn),
-      updateAge: open(settings.session.updateAge),
-    },
-  };
-}
-
 function saveBar(): HTMLElement | null {
   return document.querySelector(
     '[data-slot="authentication-settings-save-bar"]',
@@ -666,7 +242,7 @@ describe('the registration section', () => {
     permission.check = undefined;
     const { unmount } = render(
       <MemoryRouter>
-        <RegistrationTab settings={settings} />
+        <Password section='registration' settings={settings} />
       </MemoryRouter>,
     );
     expect(screen.queryByText('Invite in Users')).toBeNull();
@@ -675,7 +251,7 @@ describe('the registration section', () => {
     permission.check = () => Promise.resolve(false);
     const denied = render(
       <MemoryRouter>
-        <RegistrationTab settings={settings} />
+        <Password section='registration' settings={settings} />
       </MemoryRouter>,
     );
     await act(() => Promise.resolve());
@@ -685,7 +261,7 @@ describe('the registration section', () => {
     denied.unmount();
 
     permission.check = () => Promise.resolve(true);
-    show(<RegistrationTab settings={settings} />);
+    show(<Password section='registration' settings={settings} />);
     const link = await screen.findByRole('link', { name: 'Invite in Users' });
     expect(link).toHaveAttribute('href', '/settings/users');
     // In the row, as a text link like the one to adding an email channel, and no longer a button in the card header.
@@ -702,7 +278,12 @@ describe('the registration section', () => {
 
   it('shows values as text, and why, to those who may not change them', () => {
     i18n.resource = enUS;
-    show(<RegistrationTab settings={editable([], { canConfigure: false })} />);
+    show(
+      <Password
+        section='registration'
+        settings={editable([], { canConfigure: false })}
+      />,
+    );
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByText('Allowed')).toBeInTheDocument();
     expect(
@@ -725,7 +306,13 @@ describe('the registration section', () => {
       });
     };
     const onSaved = vi.fn();
-    show(<RegistrationTab onSaved={onSaved} settings={editable()} />);
+    show(
+      <Password
+        section='registration'
+        onSaved={onSaved}
+        settings={editable()}
+      />,
+    );
     expect(saveBar()).toBeNull();
 
     fireEvent.click(
@@ -753,7 +340,8 @@ describe('the registration section', () => {
         answer = resolve;
       });
     show(
-      <RegistrationTab
+      <Password
+        section='registration'
         settings={editable(['auth.emailAndPassword.requireEmailVerification'])}
       />,
     );
@@ -796,7 +384,7 @@ describe('the registration section', () => {
   it('refuses email verification at once while nothing sends the email', () => {
     i18n.resource = enUS;
     api.request = vi.fn();
-    show(<RegistrationTab settings={editable()} />);
+    show(<Password section='registration' settings={editable()} />);
     const verification = screen.getByRole('switch', {
       name: 'Email verification',
     });
@@ -812,7 +400,8 @@ describe('the registration section', () => {
   it('names the environment variable that keeps a setting from being changed here', () => {
     i18n.resource = enUS;
     show(
-      <RegistrationTab
+      <Password
+        section='registration'
         settings={editable(['auth.emailAndPassword.requireEmailVerification'])}
       />,
     );
@@ -823,7 +412,7 @@ describe('the registration section', () => {
       .getByText('AUTH_REQUIRE_EMAIL_VERIFICATION')
       .closest('[data-setting]');
     expect(row).toHaveAttribute('data-setting', 'requireEmailVerification');
-    expect(row).toHaveTextContent('Can’t be changed here · set by');
+    expect(row).toHaveTextContent('Can’t be changed here, set by');
   });
 });
 
@@ -861,7 +450,7 @@ describe('the mailer these emails are sent through', () => {
         },
       });
     };
-    show(<RegistrationTab settings={editable()} />);
+    show(<Password section='registration' settings={editable()} />);
     const select = screen.getByRole('combobox', { name: '邀请邮件' });
     expect(select).toHaveTextContent('默认发件服务（system）');
     fireEvent.click(select);
@@ -892,7 +481,8 @@ describe('the mailer these emails are sent through', () => {
     i18n.resource = enUS;
     const open = editable(['users.invitations.mailer']);
     show(
-      <RegistrationTab
+      <Password
+        section='registration'
         settings={{
           ...open,
           registration: {
@@ -925,7 +515,12 @@ describe('the mailer these emails are sent through', () => {
 
   it('shows the invitation mailer as text to those who may not change the settings', () => {
     i18n.resource = enUS;
-    show(<RegistrationTab settings={editable([], { canConfigure: false })} />);
+    show(
+      <Password
+        section='registration'
+        settings={editable([], { canConfigure: false })}
+      />,
+    );
     const row = screen
       .getByText('Invitation emails')
       .closest('[data-setting]')!;
@@ -938,7 +533,7 @@ describe('the mailer these emails are sent through', () => {
     permission.check = () => Promise.resolve(false);
     const denied = render(
       <MemoryRouter>
-        <RegistrationTab settings={withoutMailers()} />
+        <Password section='registration' settings={withoutMailers()} />
       </MemoryRouter>,
     );
     await act(() => Promise.resolve());
@@ -950,7 +545,7 @@ describe('the mailer these emails are sent through', () => {
     denied.unmount();
 
     permission.check = () => Promise.resolve(true);
-    show(<RegistrationTab settings={withoutMailers()} />);
+    show(<Password section='registration' settings={withoutMailers()} />);
     // Under email verification and on the invitation emails row.
     const links = await screen.findAllByRole('link', {
       name: 'Add an email channel in Notifications',
@@ -966,7 +561,7 @@ describe('the mailer these emails are sent through', () => {
   it('offers the default mailer to follow first, and every other mailer by name once', async () => {
     i18n.resource = zhCN;
     permission.check = () => Promise.resolve(true);
-    show(<PasswordTab settings={editable()} />);
+    show(<Password section='recovery' settings={editable()} />);
     const select = screen.getByRole('combobox', { name: '发件服务' });
     expect(select).toHaveTextContent('默认发件服务（system）');
     fireEvent.click(select);
@@ -983,7 +578,7 @@ describe('the mailer these emails are sent through', () => {
   it('shows only the link to adding an email channel in the mailer row when there is no mailer', async () => {
     i18n.resource = zhCN;
     permission.check = () => Promise.resolve(true);
-    show(<PasswordTab settings={withoutMailers()} />);
+    show(<Password section='recovery' settings={withoutMailers()} />);
     expect(
       await screen.findByRole('link', { name: '去「通知」添加邮件渠道' }),
     ).toHaveAttribute('href', '/settings/notifications?add=email');
@@ -996,7 +591,8 @@ describe('the mailer these emails are sent through', () => {
     permission.check = () => Promise.resolve(true);
     const open = withoutMailers();
     show(
-      <PasswordTab
+      <Password
+        section='recovery'
         settings={{
           ...open,
           passwordReset: {
@@ -1024,7 +620,8 @@ describe('the mailer these emails are sent through', () => {
     permission.check = () => Promise.resolve(true);
     const open = withoutMailers();
     show(
-      <PasswordTab
+      <Password
+        section='recovery'
         settings={{
           ...open,
           passwordReset: {
@@ -1056,10 +653,32 @@ describe('the password section', () => {
   // jsdom lays nothing out; the form scrolls to the input it focuses.
   Element.prototype.scrollIntoView ??= () => undefined;
 
+  it('keeps what was changed while another part of the password settings is shown, and goes back to a wrong value', () => {
+    i18n.resource = enUS;
+    api.request = vi.fn();
+    show(<Password section='rules' settings={editable()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Minimum length' }), {
+      target: { value: '200' },
+    });
+    fireEvent.click(
+      screen.getByRole('tab', { name: 'Registration & invitations' }),
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(saveBar()).toHaveTextContent('Unsaved changes');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Minimum length' })).toHaveValue(
+      '200',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The minimum length can’t be greater than the maximum length.',
+    );
+  });
+
   it('keeps the minimum length within the maximum before saving', () => {
     i18n.resource = enUS;
     api.request = vi.fn();
-    show(<PasswordTab settings={editable()} />);
+    show(<Password section='rules' settings={editable()} />);
     const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
     fireEvent.change(minimum, { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -1097,7 +716,7 @@ describe('the password section', () => {
           } as never,
         ),
       );
-    show(<PasswordTab settings={editable()} />);
+    show(<Password section='rules' settings={editable()} />);
     const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
     fireEvent.change(minimum, { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -1118,7 +737,9 @@ describe('the password section', () => {
         new ApiClientError('CONFIG_REVISION_CONFLICT' as never, {} as never),
       );
     const onReload = vi.fn();
-    show(<PasswordTab onReload={onReload} settings={editable()} />);
+    show(
+      <Password section='rules' onReload={onReload} settings={editable()} />,
+    );
     const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
     fireEvent.change(minimum, { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -1130,7 +751,7 @@ describe('the password section', () => {
 
   it('tells, in the reader’s language, where to change settings an application cannot save', () => {
     i18n.resource = zhCN;
-    show(<PasswordTab settings={settings} />);
+    show(<Password section='rules' settings={settings} />);
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(
       screen.getByText(

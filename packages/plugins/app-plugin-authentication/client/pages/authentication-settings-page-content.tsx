@@ -534,7 +534,7 @@ export function PasswordSettings({
             if (next) onSection(next);
           }}
         >
-          <div className='-mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0'>
+          <div className='-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'>
             <TabsList variant='line'>
               {PASSWORD_SECTIONS.map((name) => (
                 <TabsTrigger key={name} value={name}>

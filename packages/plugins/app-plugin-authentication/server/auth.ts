@@ -822,6 +822,11 @@ export class Auth {
     }
   }
 
+  /** Whether people can sign in with a password now, by email address or username. */
+  passwordSignInAvailable(): boolean {
+    return this.resetPolicy.diagnosis.passwordSignIn;
+  }
+
   passwordResetAvailable(): boolean {
     return this.resetPolicy.available;
   }

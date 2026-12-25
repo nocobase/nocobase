@@ -189,7 +189,7 @@ export function providerOf({
 
 /** What people know an authenticator by: its type when there is one of it, else its own label, provider or name. */
 export function authenticatorTitle(
-  authenticator: AuthenticatorView,
+  authenticator: Pick<AuthenticatorView, 'name' | 'typeLabel' | 'values'>,
   type: AuthenticatorTypeView | undefined,
 ): string {
   const { name, typeLabel, values } = authenticator;

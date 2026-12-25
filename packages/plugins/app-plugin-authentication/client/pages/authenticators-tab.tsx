@@ -687,7 +687,7 @@ export function AuthenticatorsTab({
           aria-label={
             creating ? addLabel : selected ? titleOf(selected) : undefined
           }
-          className='grid min-w-0 content-start gap-5 p-4 lg:p-6'
+          className='grid min-w-0 grid-cols-1 content-start gap-5 p-4 lg:p-6'
         >
           {pane}
         </section>

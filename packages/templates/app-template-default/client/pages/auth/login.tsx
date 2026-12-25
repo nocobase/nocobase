@@ -69,7 +69,7 @@ export default function LoginPage(): ReactElement {
   return (
     <AuthPage
       className='auth-login-page'
-      description={t('auth.loginDescription')}
+      description={passwordAvailable ? t('auth.loginDescription') : ''}
       title={t('auth.welcome')}
     >
       <AuthMethods

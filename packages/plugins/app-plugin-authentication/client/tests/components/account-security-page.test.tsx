@@ -712,7 +712,7 @@ describe('the devices section', () => {
 });
 
 describe('the linked accounts section', () => {
-  const github = { id: 'github', name: 'GitHub' };
+  const github = { type: 'social', id: 'github', name: 'GitHub' };
   const linked: LinkedAccount = {
     id: 'a1',
     providerId: 'github',
@@ -730,7 +730,7 @@ describe('the linked accounts section', () => {
     refetch: vi.fn(),
   };
 
-  it('shows a provider under its sign-in page name, with the icon of its authenticator type or a key', async () => {
+  it('shows a provider under its sign-in page name, with its own icon or a key', async () => {
     providers.current = {
       ...loaded,
       data: [
@@ -749,6 +749,12 @@ describe('the linked accounts section', () => {
         },
         // Configured by the application's code.
         github,
+        {
+          id: 'acme-id',
+          name: 'Acme ID',
+          label: 'Acme ID',
+          authenticatorType: 'acme-id',
+        },
       ],
     };
     render(
@@ -767,14 +773,17 @@ describe('the linked accounts section', () => {
     expect(acme).not.toHaveTextContent('Acme');
     expect(within(acme).getByTestId('acme-icon')).toHaveClass('size-4');
     expect(acme.querySelectorAll('svg')).toHaveLength(1);
-    for (const [id, name] of [
-      ['corp', 'Contoso'],
-      ['github', 'GitHub'],
+    for (const [id, name, plain] of [
+      ['corp', 'Contoso', false],
+      ['github', 'GitHub', false],
+      ['acme-id', 'Acme ID', true],
     ] as const) {
       const row = screen.getByTestId(`linked-account-${id}`);
       expect(row).toHaveTextContent(name);
       expect(row.querySelectorAll('svg')).toHaveLength(1);
-      expect(row.querySelector('svg')).toHaveClass('lucide-key-round');
+      expect(
+        row.querySelector('svg')?.classList.contains('lucide-key-round'),
+      ).toBe(plain);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
     expect(await screen.findByText('Unlink 艾克米?')).toBeInTheDocument();

@@ -34,6 +34,7 @@ import {
   withValue,
   type AuthenticatorValues,
 } from './authenticator-values.js';
+import { authenticatorTitle } from './authenticator-items.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { CopyValue } from './copy-value.js';
 import { useAuthenticationTranslation } from './i18n.js';
@@ -125,7 +126,8 @@ export function AuthenticatorForm({
   for (let index = 2; names.includes(suggested); index += 1)
     suggested = `${wanted}-${index}`;
   const name = authenticator?.name ?? (typedName ?? suggested).trim();
-  const shownName = title ?? name;
+  const shownName =
+    title ?? authenticatorTitle({ name, typeLabel: type.label, values }, type);
   const nameProblem = !creating
     ? undefined
     : !AUTHENTICATOR_NAME.test(name)

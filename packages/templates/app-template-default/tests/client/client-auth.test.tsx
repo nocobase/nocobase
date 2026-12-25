@@ -24,6 +24,7 @@ const passwordLoginAction = vi.hoisted(() => ({
   submit: vi.fn(),
 }));
 
+const passwordAvailable = vi.hoisted(() => ({ value: true }));
 const signUpAvailable = vi.hoisted(() => ({ value: true }));
 const resetCapability = vi.hoisted(() => ({
   data: { passwordResetAvailable: true } as
@@ -55,6 +56,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
     ...methods,
     ...authenticators.methods,
   ],
+  usePasswordSignInAvailable: () => passwordAvailable.value,
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
@@ -126,6 +128,24 @@ describe('application authentication pages', () => {
     } finally {
       authenticators.buttons = [];
       authenticators.methods = [];
+    }
+  });
+
+  it('leaves the password form out while password sign-in is off', () => {
+    passwordAvailable.value = false;
+    authenticators.buttons = [
+      { id: 'corp', label: 'Acme SSO', onClick: vi.fn() },
+    ];
+    try {
+      renderAt('/', <LoginPage />);
+      expect(screen.queryByLabelText('Password')).toBeNull();
+      expect(screen.queryByText(/email and password/u)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Continue with Acme SSO' }),
+      ).toBeVisible();
+    } finally {
+      passwordAvailable.value = true;
+      authenticators.buttons = [];
     }
   });
 

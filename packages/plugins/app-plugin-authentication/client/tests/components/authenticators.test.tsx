@@ -9,20 +9,22 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
 import { useLocale } from '@nocobase/i18n/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthentication } from '../../auth-provider.js';
-import type { ClientAuthenticatorType } from '../../authenticators.js';
+import type {
+  AuthenticatorPlaceholder,
+  AuthenticatorSettingsFormProps,
+  ClientAuthenticatorType,
+} from '../../authenticators.js';
 import {
   useAuthenticatorSignInButtons,
   useAuthenticatorSignInMethods,
 } from '../../authenticator-sign-in.js';
 import { AuthenticatorSecurityPanels } from '../../authenticator-security-panels.js';
-import { MethodsTab } from '../../pages/authentication-settings-page-content.js';
-import { AuthenticatorFormDialog } from '../../pages/authenticator-form-dialog.js';
+import AuthenticationSettingsPage from '../../pages/authentication-settings-page.js';
 import authentication from '../../plugin.js';
-import { useAuthenticatorList } from '../../settings/authenticators.js';
 import {
   useAuthenticationProviders,
   type AuthenticationSettings,
@@ -33,7 +35,11 @@ import type {
   AuthenticatorView,
   SignInEntryView,
 } from '../../../shared/authenticators.js';
-import { clientAuthenticatorTypesToken } from '../../tokens.js';
+import {
+  authenticatorPlaceholdersToken,
+  clientAuthenticatorTypesToken,
+} from '../../tokens.js';
+import { editable } from '../settings-fixture.js';
 
 const user = {
   id: 'u1',
@@ -80,22 +86,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A plugin that adds an authenticator type to the browser, as another package does. */
-function typePlugin(type: ClientAuthenticatorType) {
+/** A plugin that adds something to the browser at boot, as another package does. */
+function bootPlugin(boot: (app: ClientApplication) => void) {
   return defineClientPlugin({
     packageName: '@example/authenticator',
     serviceProviders: [
       class extends ServiceProvider<ClientApplication> {
         public readonly name: string = '@example/authenticator';
         public override boot(): void {
-          this.app.container
-            .resolve(clientAuthenticatorTypesToken)
-            .register(type);
+          boot(this.app);
         }
       },
     ],
   })();
 }
+
+const typePlugin = (type: ClientAuthenticatorType) =>
+  bootPlugin(({ container }) => {
+    container.resolve(clientAuthenticatorTypesToken).register(type);
+  });
+const placeholderPlugin = (placeholder: AuthenticatorPlaceholder) =>
+  bootPlugin(({ container }) => {
+    container.resolve(authenticatorPlaceholdersToken).register(placeholder);
+  });
 
 const fill = (input: HTMLElement, value: string) =>
   fireEvent.change(input, { target: { value } });
@@ -354,76 +367,55 @@ it('reads the names of the providers again when the person changes the language'
   expect(await screen.findByText('飞书')).toBeVisible();
 });
 
-/** Opens the form over the authenticators as the server lists them: `name` to change one, none to add one. */
-function FormHost({
-  name,
-  onSaved,
-}: {
-  readonly name?: string;
-  readonly onSaved: () => void;
-}): ReactElement | null {
-  const list = useAuthenticatorList();
-  const [open, setOpen] = useState(true);
-  if (!list.data || !open) return null;
-  return (
-    <AuthenticatorFormDialog
-      authBase='https://app.example.com/api/auth'
-      authenticator={list.data.data.find((item) => item.name === name)}
-      names={list.data.data.map((item) => item.name)}
-      meta={list.data.meta}
-      onClose={() => setOpen(false)}
-      onConflict={list.refetch}
-      onSaved={() => {
-        setOpen(false);
-        onSaved();
-      }}
-    />
-  );
-}
-
 describe('managing authenticators', () => {
   const field = {
     type: 'string',
     required: false,
     secret: false,
   } as const;
-  const types: AuthenticatorListMeta['authenticatorTypes'][number][] = [
-    {
-      type: 'oidc',
-      label: 'Single sign-on',
-      multiple: true,
-      addable: true,
-      testable: true,
-      identityFields: ['issuer'],
-      fields: [
-        { ...field, path: 'issuer', label: 'Issuer', required: true },
-        {
-          ...field,
-          path: 'clientSecret',
-          label: 'Client secret',
-          required: true,
-          secret: true,
-        },
-        {
-          ...field,
-          path: 'signUp',
-          label: 'Unknown accounts',
-          default: 'create',
-          options: [
-            { value: 'create', label: 'Create a user' },
-            { value: 'existing', label: 'Existing users only' },
-          ],
-        },
-        { ...field, path: 'scopes', type: 'array', label: 'Scopes' },
-        {
-          ...field,
-          path: 'advanced.timeout',
-          type: 'number',
-          label: 'Timeout',
-        },
-      ],
-    },
-  ];
+  const oidcType: AuthenticatorListMeta['authenticatorTypes'][number] = {
+    type: 'oidc',
+    label: 'Single sign-on',
+    multiple: true,
+    addable: true,
+    testable: true,
+    identityFields: ['issuer'],
+    fields: [
+      { ...field, path: 'issuer', label: 'Issuer', required: true },
+      {
+        ...field,
+        path: 'clientSecret',
+        label: 'Client secret',
+        required: true,
+        secret: true,
+      },
+      {
+        ...field,
+        path: 'signUp',
+        label: 'Unknown accounts',
+        default: 'create',
+        options: [
+          { value: 'create', label: 'Create a user' },
+          { value: 'existing', label: 'Existing users only' },
+        ],
+      },
+      {
+        ...field,
+        path: 'scopes',
+        type: 'array',
+        label: 'Scopes',
+        advanced: true,
+      },
+      {
+        ...field,
+        path: 'advanced.timeout',
+        type: 'number',
+        label: 'Timeout',
+        advanced: true,
+      },
+    ],
+  };
+  const types = [oidcType];
   const corp: AuthenticatorView = {
     name: 'corp',
     type: 'oidc',
@@ -480,87 +472,212 @@ describe('managing authenticators', () => {
     },
   });
 
-  async function setup({
-    edit,
-    items = [corp],
-    configuration = {},
-    answer = () => ({ data: { takesEffect: 'now', shadowed: [] } }),
-  }: {
-    /** The authenticator to open; one is added without it. */
-    readonly edit?: string;
-    readonly items?: readonly AuthenticatorView[];
-    readonly configuration?: Partial<AuthenticatorListMeta['configuration']>;
-    readonly answer?: (call: ApiCall) => unknown;
-  } = {}) {
-    const writes: ApiCall[] = [];
-    const onChanged = vi.fn();
-    const page = await renderWithApp(
-      <FormHost name={edit} onSaved={onChanged} />,
-      {
-        plugins: [authentication()],
-        namespaces,
-        fetch: answerApi((call) => {
-          if (call.method === 'GET') return list(items, configuration);
-          writes.push(call);
-          return answer(call) as object;
-        }),
-      },
-    );
-    const dialog = await screen.findByRole('dialog');
-    return { page, writes, onChanged, dialog };
-  }
-  const press = (name: string | RegExp, within_: HTMLElement = document.body) =>
-    fireEvent.click(within(within_).getByRole('button', { name }));
+  const named = (
+    name: string,
+    type: string,
+    typeLabel: string,
+  ): AuthenticatorView => ({
+    ...corp,
+    name,
+    type,
+    typeLabel,
+    source: 'code',
+    deletable: false,
+    values: {},
+    secrets: {},
+    callbackHints: [],
+    linkedAccountCount: 0,
+    testable: false,
+  });
+  const builtin = (
+    type: string,
+    label: string,
+    fields: AuthenticatorListMeta['authenticatorTypes'][number]['fields'] = [],
+  ): AuthenticatorListMeta['authenticatorTypes'][number] => ({
+    type,
+    label,
+    multiple: false,
+    addable: false,
+    testable: false,
+    identityFields: [],
+    fields,
+  });
+  const method = (
+    id: string,
+    more: Partial<AuthenticationSignInMethod> = {},
+  ): AuthenticationSignInMethod => ({
+    id,
+    title: {
+      key: `settings.methods.${id}.title`,
+      ns: '@nocobase/app-plugin-authentication',
+      defaultValue: id,
+    },
+    status: 'enabled',
+    signInEntry: false,
+    providers: [],
+    ...more,
+  });
+  const done = { data: { takesEffect: 'now', shadowed: [] } };
 
-  it('shows the address of a social sign-in only once its provider is chosen', async () => {
-    types.push({
-      type: 'social',
-      label: 'Social sign-in',
-      multiple: true,
-      addable: true,
-      testable: false,
-      identityFields: ['provider'],
-      fields: [{ ...field, path: 'provider', label: 'Provider' }],
-    });
-    try {
-      const { dialog } = await setup({
-        edit: 'code',
-        items: [{ ...corp, name: 'code', type: 'social', values: {} }],
-      });
-      expect(within(dialog).queryByText('Callback URL')).toBeNull();
-      fill(within(dialog).getByLabelText('Provider'), 'github');
-      expect(
-        within(dialog).getByText(
-          'https://app.example.com/api/auth/callback/github',
-        ),
-      ).toBeVisible();
-    } finally {
-      types.pop();
-    }
+  beforeEach(() => {
+    // jsdom lays nothing out; the page scrolls to what it moves to.
+    Element.prototype.scrollIntoView ??= () => undefined;
+    types.push(
+      builtin('username', 'Username sign-in'),
+      builtin('device-authorization', 'Command line sign-in', [
+        { ...field, path: 'interval', label: 'Interval' },
+      ]),
+      builtin('bearer', 'Bearer token'),
+    );
+  });
+  afterEach(() => {
+    types.splice(1);
   });
 
-  it('adds one from the fields of its type, sending only what was filled in', async () => {
-    const { writes, onChanged, page, dialog } = await setup();
+  const deviceItems = [
+    named('username', 'username', 'Username sign-in'),
+    named('device', 'device-authorization', 'Command line sign-in'),
+    named('bearer', 'bearer', 'Bearer token'),
+  ];
+
+  /** The page over a server that keeps its authenticators in `server.items`, as `answer` changes them. */
+  async function open({
+    items = [...deviceItems, corp],
+    at,
+    configuration = {},
+    settings: more = {},
+    answer = () => done,
+    listed,
+    plugins = [],
+    options,
+  }: {
+    readonly items?: readonly AuthenticatorView[];
+    /** The query of the page's address. */
+    readonly at?: string;
+    readonly configuration?: Partial<AuthenticatorListMeta['configuration']>;
+    readonly settings?: Partial<AuthenticationSettings>;
+    readonly answer?: (call: ApiCall) => unknown;
+    readonly listed?: () => unknown;
+    readonly plugins?: readonly ReturnType<typeof typePlugin>[];
+    readonly options?: Parameters<typeof authentication>[0];
+  } = {}) {
+    const server = { items, revision: 'r1' };
+    const writes: ApiCall[] = [];
+    const settings = (): AuthenticationSettings => ({
+      ...editable([], { ...configuration, revision: server.revision }),
+      methods: [
+        method('password'),
+        method('device'),
+        method('sso'),
+        method('social'),
+        method('twoFactor'),
+        method('passkey', { status: 'notConfigured' }),
+      ],
+      ...more,
+    });
+    const page = await renderWithApp(<AuthenticationSettingsPage />, {
+      plugins: [authentication(options), ...plugins],
+      route: `/settings/authentication${at ? `?${at}` : ''}`,
+      namespaces: {
+        ...namespaces,
+        '@example/ldap': { title: 'Company directory' },
+      },
+      fetch: answerApi((call) => {
+        if (call.method !== 'GET') {
+          writes.push(call);
+          return answer(call) as object;
+        }
+        switch (call.path) {
+          case 'authentication/settings':
+            return { data: settings() };
+          case 'authentication/settings/authenticators':
+            return (listed?.() ??
+              list(server.items, {
+                ...configuration,
+                revision: server.revision,
+              })) as object;
+          case 'authentication/signIn':
+            return { data: [oidc] };
+          default:
+            return undefined;
+        }
+      }),
+    });
+    await screen.findByRole('complementary');
+    return { page, writes, server };
+  }
+  /** The list beside the settings; on a phone a select replaces it. */
+  const sidebar = () => within(screen.getByRole('navigation'));
+  const choose = (name: string | RegExp) =>
+    fireEvent.click(sidebar().getByRole('link', { name }));
+  const pane = (name: string) => screen.findByRole('region', { name });
+  const press = (name: string | RegExp, within_: HTMLElement = document.body) =>
+    fireEvent.click(within(within_).getByRole('button', { name }));
+  const act = async (item: string, action: string) => {
+    fireEvent.click(
+      sidebar().getByRole('button', { name: `Actions for ${item}` }),
+    );
+    return screen.findByRole('menuitem', {
+      name: new RegExp(`^${action}`, 'u'),
+    });
+  };
+
+  it('lists every way to sign in once, and neither two-factor authentication nor passkeys', async () => {
+    await open({
+      items: [
+        ...deviceItems,
+        { ...corp, values: { ...corp.values, label: 'Contoso' } },
+        { ...corp, name: 'old', enabled: false, status: 'disabled' },
+      ],
+    });
+    expect(
+      sidebar()
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      'Email & passwordemail-passwordOn',
+      'Command line sign-indeviceOn',
+      'ContosocorpSingle sign-onOn',
+      'oldoldSingle sign-onOff',
+    ]);
+    expect(await pane('Email & password')).toBeVisible();
+    expect(screen.queryByText(/passkey|two-factor/iu)).toBeNull();
+  });
+
+  it('adds one in place from the fields of its type and shows it', async () => {
+    const { writes, page, server } = await open({
+      answer: ({ json }) => {
+        const { name } = json as { name: string };
+        server.items = [...server.items, { ...corp, name }];
+        server.revision = 'r2';
+        return done;
+      },
+    });
+    press('Add an authenticator');
+    const form = await pane('Add an authenticator');
     // The suggested name avoids the ones in use and shows in the address to register.
-    const name = within(dialog).getByLabelText(/^Name/u);
+    const name = within(form).getByLabelText(/^Name/u);
     expect(name).toHaveValue('oidc');
-    press('Save', dialog);
-    expect(within(dialog).getAllByRole('alert')).toHaveLength(2);
+    press('Add and turn on', form);
+    expect(within(form).getAllByRole('alert')).toHaveLength(2);
     expect(writes).toEqual([]);
     fill(name, 'corp');
-    expect(within(dialog).getByText('This name is taken.')).toBeVisible();
+    expect(within(form).getByText('This name is taken.')).toBeVisible();
     fill(name, 'corp-eu');
     expect(
-      within(dialog).getByText(
-        'https://app.example.com/api/auth/callback/corp-eu',
+      within(form).getByText(
+        'https://crm.example.com/api/auth/callback/corp-eu',
       ),
     ).toBeVisible();
-    fill(within(dialog).getByLabelText(/^Issuer/u), ' https://eu.example.com ');
-    fill(within(dialog).getByLabelText(/^Client secret/u), 's3cret');
-    fill(within(dialog).getByLabelText('Scopes'), 'openid\nemail\n');
-    fill(within(dialog).getByLabelText('Timeout'), '30');
-    press('Save', dialog);
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    fill(within(form).getByLabelText(/^Issuer/u), ' https://eu.example.com ');
+    fill(within(form).getByLabelText(/^Client secret/u), 's3cret');
+    // The settings most providers do not need stay out of sight.
+    expect(within(form).getByLabelText('Scopes')).not.toBeVisible();
+    fill(within(form).getByLabelText('Scopes'), 'openid\nemail\n');
+    fill(within(form).getByLabelText('Timeout'), '30');
+    press('Add and turn on', form);
+    const added = await pane('corp-eu');
+    expect(within(added).getByRole('switch')).toBeChecked();
     expect(writes).toMatchObject([
       {
         method: 'POST',
@@ -580,26 +697,45 @@ describe('managing authenticators', () => {
       },
     ]);
     expect(writes[0].json).not.toHaveProperty('values.signUp');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(page.toasts()).toMatchObject([{ title: 'corp-eu was saved' }]);
+    expect(page.toasts()).toMatchObject([{ title: 'corp-eu was added' }]);
+  });
+
+  it('shows the address of a social sign-in only once its provider is chosen', async () => {
+    types.push({
+      ...builtin('social', 'Social sign-in'),
+      multiple: true,
+      fields: [{ ...field, path: 'provider', label: 'Provider' }],
+    });
+    await open({
+      items: [{ ...corp, name: 'code', type: 'social', values: {} }],
+      at: 'item=authenticator:code',
+    });
+    const form = await pane('code');
+    expect(within(form).queryByText('Callback URL')).toBeNull();
+    fill(within(form).getByLabelText('Provider'), 'github');
+    expect(
+      within(form).getByText(
+        'https://crm.example.com/api/auth/callback/github',
+      ),
+    ).toBeVisible();
   });
 
   it('keeps a secret left empty and asks before the accounts are recognized differently', async () => {
-    const { writes, dialog } = await setup({
-      edit: 'corp',
+    const { writes } = await open({
+      at: 'item=authenticator:corp',
       answer: ({ json }) =>
         (json as { confirmIdentityChange?: boolean }).confirmIdentityChange
-          ? { data: { takesEffect: 'now', shadowed: [] } }
+          ? done
           : refusal(
               'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
               'Confirm it.',
               { linkedAccountCount: 3 },
             ),
     });
-    expect(within(dialog).getByLabelText('Client secret')).toHaveValue('');
-    const issuer = within(dialog).getByLabelText(/^Issuer/u);
-    fill(issuer, 'https://new.example.com');
-    press('Save', dialog);
+    const form = await pane('corp');
+    expect(within(form).getByLabelText('Client secret')).toHaveValue('');
+    fill(within(form).getByLabelText(/^Issuer/u), 'https://new.example.com');
+    press('Save', form);
     const confirm = await screen.findByRole('alertdialog');
     expect(confirm).toHaveTextContent('Accounts linked to corp: 3');
     press('Change anyway', confirm);
@@ -614,9 +750,9 @@ describe('managing authenticators', () => {
     ]);
   });
 
-  it('tests the draft without saving it, and keeps it when someone else saved first', async () => {
-    const { writes, dialog } = await setup({
-      edit: 'corp',
+  it('tests the draft without saving it, keeps it when someone else saved first, and asks before leaving it', async () => {
+    const { page, writes } = await open({
+      at: 'item=authenticator:corp',
       answer: ({ path }) =>
         path.endsWith('/test')
           ? {
@@ -633,44 +769,54 @@ describe('managing authenticators', () => {
               409,
             ),
     });
-    const issuer = within(dialog).getByLabelText(/^Issuer/u);
+    const titles = () => page.toasts().map(({ title }) => title);
+    const form = await pane('corp');
+    const issuer = within(form).getByLabelText(/^Issuer/u);
     fill(issuer, 'https://new.example.com');
-    press('Test connection', dialog);
-    expect(
-      await within(dialog).findByText('The provider could not be reached.'),
-    ).toBeVisible();
+    press('Test connection', form);
+    await waitFor(() =>
+      expect(titles()).toContain('The provider could not be reached.'),
+    );
     expect(writes).toMatchObject([
       {
         path: 'authentication/settings/authenticators/corp/test',
         json: { type: 'oidc', values: { issuer: 'https://new.example.com' } },
       },
     ]);
-    press('Save', dialog);
-    expect(
-      await within(dialog).findByText('Someone else changed it first.'),
-    ).toBeVisible();
-    expect(issuer).toHaveValue('https://new.example.com');
-    // Closing asks first.
-    press('Cancel', dialog);
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'Discard unsaved changes?',
+    press('Save', form);
+    await waitFor(() =>
+      expect(titles()).toContain('Someone else changed it first.'),
     );
+    expect(issuer).toHaveValue('https://new.example.com');
+
+    choose(/^Command line/u);
+    press('Keep editing', await screen.findByRole('alertdialog'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(issuer).toHaveValue('https://new.example.com');
+    press('Add an authenticator');
+    press(
+      'Discard changes',
+      await screen.findByRole('alertdialog', {
+        name: 'Discard unsaved changes?',
+      }),
+    );
+    expect(await pane('Add an authenticator')).toBeVisible();
   });
 
   it('restores the deployed settings after asking, twice when accounts are recognized differently', async () => {
-    const { writes, onChanged, page, dialog } = await setup({
-      edit: 'corp',
+    const { writes, page } = await open({
+      at: 'item=authenticator:corp',
       items: [{ ...corp, source: 'file', deletable: false, restorable: true }],
       answer: ({ json }) =>
         (json as { confirmIdentityChange?: boolean }).confirmIdentityChange
-          ? { data: { takesEffect: 'now', shadowed: [] } }
+          ? done
           : refusal(
               'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
               'Confirm it.',
               { linkedAccountCount: 3 },
             ),
     });
-    press('Restore the deployed settings', dialog);
+    press('Restore the deployed settings', await pane('corp'));
     expect(writes).toEqual([]);
     press(
       'Restore the deployed settings',
@@ -682,20 +828,21 @@ describe('managing authenticators', () => {
         name: 'Change how accounts are recognized?',
       }),
     );
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(page.toasts()).toMatchObject([{ title: 'corp was restored' }]),
+    );
     expect(writes.map(({ json }) => json)).toEqual([
       { revision: 'r1', restore: true },
       { revision: 'r1', restore: true, confirmIdentityChange: true },
     ]);
-    expect(page.toasts()).toMatchObject([{ title: 'corp was restored' }]);
   });
 
   it.each([
     [{ canConfigure: false }, /Configure permission/u],
     [{ storeEnabled: false }, /keeps no configuration store/u],
-  ])('only shows one with %j', async (configuration, reason) => {
-    const { dialog } = await setup({
-      edit: 'corp',
+  ])('only shows them with %j', async (configuration, reason) => {
+    await open({
+      at: 'item=authenticator:corp',
       configuration,
       items: [
         {
@@ -706,269 +853,383 @@ describe('managing authenticators', () => {
         },
       ],
     });
-    expect(within(dialog).getByText(reason)).toBeVisible();
-    expect(within(dialog).getByText('Bad address.')).toBeVisible();
-    expect(within(dialog).getByLabelText('Issuer')).toBeDisabled();
-    for (const name of ['Save', 'Restore the deployed settings'])
-      expect(within(dialog).queryByRole('button', { name })).toBeNull();
+    const form = await pane('corp');
+    expect(screen.getByText(reason)).toBeVisible();
+    expect(within(form).getByText('Bad address.')).toBeVisible();
+    expect(within(form).getByLabelText('Issuer')).toBeDisabled();
+    expect(within(form).getByRole('switch')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    for (const name of [
+      'Save',
+      'Restore the deployed settings',
+      'Add an authenticator',
+      'Actions for corp',
+    ])
+      expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
-  describe('from the sign-in methods', () => {
-    const single = (
-      name: string,
-      type: string,
-      typeLabel: string,
-      fields: AuthenticatorListMeta['authenticatorTypes'][number]['fields'] = [],
-    ) => {
-      types.push({
-        type,
-        label: typeLabel,
-        multiple: false,
-        addable: false,
-        testable: false,
-        identityFields: [],
-        fields,
-      });
-      return {
-        ...corp,
-        name,
-        type,
-        typeLabel,
-        source: 'code',
-        deletable: false,
-        values: {},
-        secrets: {},
-        callbackHints: [],
-        linkedAccountCount: 0,
-        testable: false,
-      } satisfies AuthenticatorView;
-    };
-    const row = (
-      id: string,
-      more: Partial<AuthenticationSignInMethod> = {},
-    ): AuthenticationSignInMethod => ({
-      id,
-      title: {
-        key: `settings.methods.${id}.title`,
-        ns: '@nocobase/app-plugin-authentication',
-        defaultValue: id,
+  it('turns one off at once and keeps what is being changed, which is then saved over the new revision', async () => {
+    const { writes, page, server } = await open({
+      at: 'item=authenticator:corp',
+      answer: ({ json }) => {
+        const { enabled } = json as { enabled?: boolean };
+        if (enabled !== undefined)
+          server.items = [{ ...corp, enabled, status: 'disabled' }];
+        server.revision = 'r2';
+        return done;
       },
-      status: 'enabled',
-      signInEntry: false,
-      providers: [],
-      ...more,
     });
-    const methods = [
-      row('password', {
-        config: 'auth.emailAndPassword · auth.authenticators.username',
-        authenticator: 'username',
-        origin: { path: 'auth.emailAndPassword.enabled', source: 'file' },
-      }),
-      row('device', { authenticator: 'device' }),
-      row('sso', { guide: 'sso', providers: ['corp'] }),
-      row('social', {
-        guide: 'social',
-        status: 'notConfigured',
-      }),
-      row('twoFactor', { guide: 'twoFactor' }),
-    ];
-    let items: AuthenticatorView[];
-    beforeEach(() => {
-      items = [
-        single('username', 'username', 'Username sign-in'),
-        single('device', 'device-authorization', 'Command line sign-in', [
-          { ...field, path: 'interval', label: 'Interval' },
-        ]),
-        single('bearer', 'bearer', 'Bearer token'),
-        corp,
-      ];
-    });
-    afterEach(() => {
-      types.splice(1);
-    });
+    const form = await pane('corp');
+    fill(within(form).getByLabelText(/^Issuer/u), 'https://new.example.com');
+    fireEvent.click(within(form).getByRole('switch', { name: 'Use corp' }));
+    await waitFor(() =>
+      expect(page.toasts()).toMatchObject([{ title: 'corp is off' }]),
+    );
+    await waitFor(() => expect(form).toHaveTextContent('Off'));
+    expect(within(form).getByLabelText(/^Issuer/u)).toHaveValue(
+      'https://new.example.com',
+    );
+    const save = within(form).getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes.map(({ json }) => json)).toEqual([
+      { revision: 'r1', enabled: false },
+      { revision: 'r2', values: { issuer: 'https://new.example.com' } },
+    ]);
+  });
 
-    async function open({
-      rows = methods,
-      canConfigure = true,
-      listed = () => list(items, { canConfigure }),
-    }: {
-      readonly rows?: readonly AuthenticationSignInMethod[];
-      readonly canConfigure?: boolean;
-      readonly listed?: () => object;
-    } = {}) {
-      const calls: ApiCall[] = [];
-      const onReload = vi.fn();
-      const page = await renderWithApp(
-        <MethodsTab
-          settings={
-            {
-              configuration: {
-                revision: 'r1',
-                storeEnabled: true,
-                canConfigure,
-              },
-              app: {
-                authBasePath: '/api/auth',
-                authBaseUrl: 'https://app.example.com/api/auth',
-              },
-              methods: rows,
-              signInPage: {
-                password: true,
-                signUp: true,
-                forgotPassword: true,
-              },
-            } as unknown as AuthenticationSettings
-          }
-          onReload={onReload}
-        />,
-        {
-          plugins: [authentication()],
-          namespaces,
-          fetch: answerApi((call) => {
-            calls.push(call);
-            if (call.method !== 'GET')
-              return { data: { takesEffect: 'now', shadowed: [] } };
-            return call.path === 'authentication/signIn'
-              ? { data: [] }
-              : (listed() as object);
-          }),
-        },
-      );
-      return { page, calls, onReload };
-    }
-    const rowOf = (id: string) => screen.getByTestId(`sign-in-method-${id}`);
-
-    it('has one table with an Actions column and no way to add an authenticator', async () => {
-      await open();
-      expect(
-        screen.getAllByRole('columnheader').map((cell) => cell.textContent),
-      ).toEqual(['Method', 'Configuration', 'Status', 'Actions']);
-      expect(screen.getAllByRole('table')).toHaveLength(1);
-      await waitFor(() =>
-        expect(
-          screen.getByRole('button', { name: 'Edit Password' }),
-        ).toBeEnabled(),
-      );
-      // Neither the bearer token nor a provider is edited here, and nothing is added.
-      expect(
-        screen.getAllByRole('button').map((button) => button.textContent),
-      ).toEqual(['Edit', 'Edit', 'How to enable', 'How to enable']);
-      expect(within(rowOf('sso')).getByRole('button')).toHaveAttribute(
-        'href',
-        expect.stringMatching(/sso\?type=sso$/u),
-      );
-      expect(within(rowOf('twoFactor')).queryByRole('button')).toBeNull();
-    });
-
-    it('changes the authenticator of a row and reads everything again', async () => {
-      const { page, calls, onReload } = await open();
-      const edit = screen.getByRole('button', {
-        name: 'Edit Command line sign-in',
-      });
-      await waitFor(() => expect(edit).toBeEnabled());
-      fireEvent.click(edit);
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Command line sign-in',
-      });
-      fill(within(dialog).getByLabelText('Interval'), '7s');
-      calls.length = 0;
-      press('Save', dialog);
-      await waitFor(() => expect(onReload).toHaveBeenCalled());
-      expect(screen.queryByRole('dialog')).toBeNull();
-      await waitFor(() => expect(calls).toHaveLength(3));
-      expect(calls[0]).toMatchObject({
-        method: 'PATCH',
-        path: 'authentication/settings/authenticators/device',
-        json: { revision: 'r1', values: { interval: '7s' } },
-      });
-      expect(
-        calls
-          .slice(1)
-          .map(({ path }) => path)
-          .sort(),
-      ).toEqual([
-        'authentication/settings/authenticators',
-        'authentication/signIn',
-      ]);
-      expect(page.toasts()).toMatchObject([
-        { title: 'Command line sign-in was saved' },
-      ]);
-    });
-
-    it('says that turning user names off leaves the email', async () => {
-      const { calls } = await open();
-      const edit = screen.getByRole('button', { name: 'Edit Password' });
-      await waitFor(() => expect(edit).toBeEnabled());
-      fireEvent.click(edit);
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Username sign-in',
-      });
-      const enabled = within(dialog).getByRole('switch');
-      expect(enabled).toHaveAccessibleDescription(
-        /only sign in with their email/u,
-      );
-      fireEvent.click(enabled);
-      press('Save', dialog);
-      await waitFor(() =>
-        expect(calls).toContainEqual(
-          expect.objectContaining({
-            method: 'PATCH',
-            path: 'authentication/settings/authenticators/username',
-            json: { revision: 'r1', enabled: false },
-          }),
+  it('turns password sign-in off apart from its form, and says why the last way to sign in stays', async () => {
+    const { writes, page } = await open({
+      answer: () =>
+        refusal(
+          'AUTHENTICATION_LAST_SIGN_IN_METHOD',
+          'This is the last way to sign in.',
         ),
+    });
+    const form = await pane('Email & password');
+    fill(within(form).getByLabelText('Minimum length'), '12');
+    fireEvent.click(
+      within(form).getByRole('switch', { name: 'Use Email & password' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts()).toMatchObject([
+        { type: 'error', title: 'This is the last way to sign in.' },
+      ]),
+    );
+    expect(writes).toMatchObject([
+      {
+        method: 'PATCH',
+        path: 'authentication/settings',
+        json: { revision: 'r1', passwordSignIn: false },
+      },
+    ]);
+    expect(within(form).getByLabelText('Minimum length')).toHaveValue('12');
+  });
+
+  it.each([
+    [undefined, 'Email & password', 'Sign-in with a username', 'username'],
+    [
+      'item=command-line',
+      'Command line sign-in',
+      'Bearer token access',
+      'bearer',
+    ],
+  ])(
+    'turns what belongs to a method on and off beside it (%s)',
+    async (at, title, label, name) => {
+      const { writes } = await open({ at });
+      fireEvent.click(
+        within(await pane(title)).getByRole('switch', { name: label }),
       );
-    });
+      await waitFor(() =>
+        expect(writes).toMatchObject([
+          {
+            method: 'PATCH',
+            path: `authentication/settings/authenticators/${name}`,
+            json: { revision: 'r1', enabled: false },
+          },
+        ]),
+      );
+    },
+  );
 
-    it('opens it read-only without the Configure permission', async () => {
-      await open({ canConfigure: false });
-      const view = screen.getByRole('button', {
-        name: 'View Command line sign-in',
-      });
-      await waitFor(() => expect(view).toBeEnabled());
-      fireEvent.click(view);
-      const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByLabelText('Interval')).toBeDisabled();
-      expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+  it('deletes one from its menu after asking, unless something uses it', async () => {
+    const { writes, page, server } = await open({
+      at: 'item=authenticator:corp',
+      items: [
+        corp,
+        {
+          ...corp,
+          name: 'feishu',
+          usedBy: [{ section: 'im', name: 'bot', label: 'Feishu bot' }],
+        },
+      ],
+      answer: () => {
+        server.items = server.items.filter(({ name }) => name !== 'corp');
+        return done;
+      },
     });
+    const refused = await act('feishu', 'Delete');
+    expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(refused).toHaveTextContent('Used by Feishu bot');
+    fireEvent.keyDown(refused, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
 
-    it('tells a method that is off or left out from one that is not configured', async () => {
-      await open({
-        rows: [
-          row('device', {
-            status: 'disabled',
-            authenticator: 'device',
+    fireEvent.click(await act('corp', 'Delete'));
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Delete corp?',
+    });
+    expect(confirm).toHaveTextContent('Linked accounts: 3.');
+    expect(writes).toEqual([]);
+    press('Delete', confirm);
+    // What the address names is gone, so the first one is shown.
+    expect(await pane('Email & password')).toBeVisible();
+    expect(writes).toMatchObject([
+      {
+        method: 'DELETE',
+        path: 'authentication/settings/authenticators/corp',
+      },
+    ]);
+    expect(page.toasts()).toMatchObject([{ title: 'corp was deleted' }]);
+  });
+
+  it('opens the part of the password settings an address from before or a problem names', async () => {
+    await open({
+      at: 'tab=registration',
+      settings: {
+        issues: [
+          { code: 'passwordResetUnavailable', path: 'auth.passwordReset' },
+        ],
+      },
+    });
+    const form = await pane('Email & password');
+    const selected = () =>
+      within(form).getByRole('tab', { selected: true }).textContent;
+    expect(selected()).toBe('Registration & invitations');
+    press('View');
+    await waitFor(() =>
+      expect(
+        within(form).getByRole('switch', { name: 'Recover by email' }),
+      ).toHaveFocus(),
+    );
+    expect(selected()).toBe('Password recovery');
+  });
+
+  it('shows a provider the application’s code configures without a way to change it', async () => {
+    await open({
+      items: [],
+      at: 'item=provider:github',
+      settings: {
+        methods: [
+          method('social', {
+            providers: ['github'],
+            codeProviders: [{ id: 'github', name: 'GitHub' }],
+            incompleteProviders: [{ id: 'github', missing: ['clientSecret'] }],
           }),
-          row('sso', {
-            status: 'error',
-            guide: 'sso',
-            failedAuthenticators: [
-              { name: 'corp', message: 'clientSecret must be set.' },
-            ],
+        ],
+      },
+    });
+    const shown = await pane('GitHub');
+    expect(shown).toHaveTextContent('github is missing clientSecret');
+    expect(shown).toHaveTextContent('configures this in auth.socialProviders');
+    expect(
+      within(shown).getByText(
+        'https://crm.example.com/api/auth/callback/github',
+      ),
+    ).toBeVisible();
+    expect(within(shown).queryByRole('switch')).toBeNull();
+  });
+
+  it('offers to read the authenticators again when that failed', async () => {
+    const listed = vi
+      .fn()
+      .mockReturnValueOnce(refusal('INTERNAL', 'Failed.', {}, 500));
+    await open({ listed });
+    expect(await pane('Email & password')).toBeVisible();
+    press('Retry');
+    expect(await sidebar().findByRole('link', { name: /corp/u })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('of a type another plugin adds', () => {
+    const ldap = {
+      ...method('ldap', {
+        title: {
+          key: 'title',
+          ns: '@example/ldap',
+          defaultValue: 'Company directory',
+        },
+        signInEntry: true,
+      }),
+    };
+
+    it.each([
+      ['without a declaration', undefined, false],
+      ['declaring it', { signInMethods: ['ldap'] }, false],
+      ['declaring none', { signInMethods: [] }, true],
+    ])(
+      'says when the sign-in page leaves it out, %s',
+      async (_case, options, left) => {
+        await open({
+          items: [],
+          at: 'item=method:ldap',
+          settings: { methods: [ldap] },
+          options,
+        });
+        const shown = await pane('Company directory');
+        expect(shown.textContent?.includes('your sign-in page')).toBe(left);
+      },
+    );
+
+    it('links only to a page in this application', async () => {
+      const { page } = await open({
+        items: [],
+        at: 'item=method:ldap',
+        settings: {
+          methods: [{ ...ldap, detailsPath: '/settings/authentication/ldap' }],
+        },
+      });
+      expect(
+        within(await pane('Company directory')).getByRole('button', {
+          name: 'Open settings',
+        }),
+      ).toHaveAttribute(
+        'href',
+        expect.stringMatching(/\/settings\/authentication\/ldap$/u),
+      );
+      page.unmount();
+      await open({
+        items: [],
+        at: 'item=method:ldap',
+        settings: { methods: [{ ...ldap, detailsPath: '/\t/evil.example' }] },
+      });
+      expect(
+        within(await pane('Company directory')).queryByRole('button'),
+      ).toBeNull();
+    });
+
+    it('gives its own form what the form is about', async () => {
+      const received = vi.fn();
+      await open({
+        at: 'item=authenticator:corp',
+        plugins: [
+          typePlugin({
+            type: 'oidc',
+            settingsForm: () =>
+              Promise.resolve({
+                default: (props: AuthenticatorSettingsFormProps) => {
+                  received(props);
+                  return (
+                    <button
+                      type='button'
+                      onClick={() =>
+                        props.onChange({ ...props.value, issuer: 'changed' })
+                      }
+                    >
+                      Own form
+                    </button>
+                  );
+                },
+              }),
           }),
         ],
       });
-      expect(rowOf('device')).toHaveTextContent('Off');
-      expect(rowOf('sso')).toHaveTextContent('Not in use');
-      expect(
-        within(rowOf('sso')).getByText('clientSecret must be set.'),
-      ).toBeVisible();
-      expect(rowOf('sso')).toHaveTextContent('How to enable');
+      const form = await pane('corp');
+      fireEvent.click(
+        await within(form).findByRole('button', { name: 'Own form' }),
+      );
+      expect(received).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          name: 'corp',
+          value: expect.objectContaining({ issuer: 'changed' }) as unknown,
+          disabled: false,
+          isCreate: false,
+          readOnly: false,
+          authenticator: corp,
+          typeMeta: types[0],
+          fields: types[0].fields,
+          secrets: { clientSecret: true },
+          problems: {},
+          callbackUrl: 'https://app.example.com/cb/corp',
+          authBase: 'https://crm.example.com/api/auth',
+        }),
+      );
+      expect(within(form).queryByLabelText(/^Issuer/u)).toBeNull();
     });
 
-    it('offers to read the authenticators again when that failed', async () => {
-      const listed = vi
-        .fn()
-        .mockReturnValueOnce(refusal('INTERNAL', 'Failed.', {}, 500))
-        .mockImplementation(() => list(items));
-      await open({ listed });
-      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-      await waitFor(() =>
-        expect(
-          screen.getByRole('button', { name: 'Edit Password' }),
-        ).toBeEnabled(),
-      );
-      expect(screen.queryByRole('alert')).toBeNull();
+    const placeholder = {
+      type: 'directory',
+      title: 'Company directory',
+      activationPrompt: 'Activate @example/directory',
+    };
+
+    it('says how to activate one that is not running, and offers its form once it is', async () => {
+      const { page } = await open({
+        at: 'item=new',
+        plugins: [placeholderPlugin(placeholder)],
+      });
+      const pick = async () => {
+        const form = await pane('Add an authenticator');
+        fireEvent.click(within(form).getByRole('combobox', { name: 'Type' }));
+        const option = await screen.findByRole('option', {
+          name: 'Company directory',
+        });
+        fireEvent.pointerDown(option, { pointerType: 'mouse' });
+        fireEvent.pointerUp(option, { pointerType: 'mouse' });
+        fireEvent.click(option);
+        return form;
+      };
+      const form = await pick();
+      expect(
+        await within(form).findByText('Activate @example/directory'),
+      ).toBeVisible();
+      expect(
+        within(form)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Copy Activate Company directory']);
+      page.unmount();
+
+      types.push({
+        ...builtin('directory', 'Company directory', [
+          { ...field, path: 'url', label: 'Server' },
+        ]),
+        addable: true,
+      });
+      await open({ at: 'item=new', plugins: [placeholderPlugin(placeholder)] });
+      const running = await pick();
+      expect(await within(running).findByLabelText('Server')).toBeEnabled();
+      expect(
+        within(running).queryByText('Activate @example/directory'),
+      ).toBeNull();
+    });
+
+    it('shows the component a placeholder brings instead', async () => {
+      types.splice(0, types.length, ...types.filter(({ addable }) => !addable));
+      try {
+        await open({
+          at: 'item=new',
+          items: [],
+          plugins: [
+            placeholderPlugin({
+              type: 'directory',
+              title: 'Company directory',
+              activation: () =>
+                Promise.resolve({
+                  default: ({ type }: { readonly type: string }) => (
+                    <p>How to get {type}</p>
+                  ),
+                }),
+            }),
+          ],
+        });
+        expect(await screen.findByText('How to get directory')).toBeVisible();
+      } finally {
+        types.unshift(oidcType);
+      }
     });
   });
 });

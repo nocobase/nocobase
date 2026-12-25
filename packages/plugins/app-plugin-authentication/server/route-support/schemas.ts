@@ -13,14 +13,27 @@ import { AUTH_NUMBER_LIMITS } from '../config.js';
 /** The public authentication capabilities returned without a session. */
 export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
+  /** Whether people can sign in with a password, by email address or username. */
+  readonly passwordSignInAvailable: boolean;
 }
 
 export const PasswordResetCapabilitySchema: z.ZodObject<{
   passwordResetAvailable: z.ZodBoolean;
-}> = z.object({ passwordResetAvailable: z.boolean() }).meta({
-  ref: 'AuthenticationPasswordResetCapability',
-  description: 'Whether email-based password reset is configured.',
-});
+  passwordSignInAvailable: z.ZodBoolean;
+}> = z
+  .object({
+    passwordResetAvailable: z.boolean().meta({
+      description: 'Whether password reset by email is configured.',
+    }),
+    passwordSignInAvailable: z.boolean().meta({
+      description:
+        'Whether people can sign in with a password, by email address or username.',
+    }),
+  })
+  .meta({
+    ref: 'AuthenticationPasswordResetCapability',
+    description: 'What people can do with a password.',
+  });
 
 const ConfigOriginSchema: z.ZodType<ConfigOrigin> = z
   .object({
