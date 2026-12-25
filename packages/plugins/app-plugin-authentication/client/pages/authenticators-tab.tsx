@@ -60,7 +60,7 @@ import { translated, useCreateChoices } from './authenticator-choices.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import { canEditSettings } from './settings-form.js';
-import { SettingsLoadError, SourceBadge } from './shared.js';
+import { SettingsLoadError } from './shared.js';
 import { providerEntries } from './sign-in-entries.js';
 import {
   NEW_ITEM,
@@ -457,7 +457,6 @@ export function AuthenticatorsTab({
   const paneOf = (item: AuthenticatorItem): ReactElement => {
     const toggle = switchOf(item);
     const authenticator = authenticatorOf(item);
-    const origin = settings.password.enabled.origin;
     return (
       <>
         <PaneHeader
@@ -477,19 +476,9 @@ export function AuthenticatorsTab({
             />
           ) : null}
         </PaneHeader>
-        {item.kind === 'password' &&
-        editable &&
-        settings.password.enabled.editable !== true ? (
-          <p className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
-            {t('settings.form.readOnlyFrom')}
-            <SourceBadge origin={origin} />
-          </p>
-        ) : null}
-        {authenticator ? (
+        {authenticator &&
+        (authenticator.linkedAccountCount || authenticator.usedBy.length) ? (
           <dl className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'>
-            <Fact label={t('settings.columns.source')}>
-              <SourceBadge origin={{ source: authenticator.source }} />
-            </Fact>
             {authenticator.linkedAccountCount ? (
               <Fact label={t('authenticatorUi.linkedAccounts')}>
                 {authenticator.linkedAccountCount}

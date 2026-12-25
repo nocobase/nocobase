@@ -25,7 +25,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.settings-read-only",
     "title": "A person looks at a setting they cannot change on the Authentication page",
-    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one line of text at the top says why.",
+    "expected": "A setting an environment variable or the code fixes cannot be changed and names what sets it. Without the Configure permission of Authentication, or without a configuration store, nothing can be changed and one line of text at the top says why; values under Sessions & security also name their source. No authenticator's settings show a Source line, whether it was saved here or comes from the code or the deployment.",
     "permission": true
   },
   {

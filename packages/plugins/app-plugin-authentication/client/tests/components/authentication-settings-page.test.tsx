@@ -290,10 +290,11 @@ describe('the registration section', () => {
     expect(
       screen.getByText(/that needs the Configure permission/u),
     ).toBeInTheDocument();
-    // The reason is told once at the top; each row only names where its value comes from.
+    // The reason is told once at the top; the rows neither repeat it nor name where a value comes from.
     expect(screen.queryByText(/Can’t be changed here/u)).toBeNull();
     const row = screen.getByText('Allowed').closest('[data-setting]');
-    expect(row).toHaveTextContent('Sourceconfig.yml');
+    expect(row).not.toHaveTextContent('Source');
+    expect(row).not.toHaveTextContent('config.yml');
   });
 
   it('saves only the changed setting with the revision it was read at', async () => {
@@ -813,6 +814,21 @@ describe('the accounts that cannot sign in', () => {
       expect(none).toHaveClass('text-muted-foreground');
     }
     expect(screen.queryByText('不能登录')).toBeNull();
+  });
+
+  it('names where each value comes from to those who may not change it', () => {
+    i18n.resource = enUS;
+    show(
+      <SessionTab
+        settings={{
+          ...sessionSettings(),
+          configuration: editable([], { canConfigure: false }).configuration,
+        }}
+      />,
+    );
+    expect(
+      screen.getByText('Stored in').closest('[data-setting]'),
+    ).toHaveTextContent('Sourceconfig.yml');
   });
 
   it('counts them, linking disabled people to the filtered user list for those who may open it', async () => {

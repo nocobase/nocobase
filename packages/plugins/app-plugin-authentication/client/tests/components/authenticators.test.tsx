@@ -673,6 +673,41 @@ describe('managing authenticators', () => {
     expect(screen.queryByText(/passkey|two-factor/iu)).toBeNull();
   });
 
+  it('does not say where an authenticator comes from, whatever its type', async () => {
+    const { password } = editable();
+    await open({
+      items: [
+        ...deviceItems,
+        corp,
+        { ...corp, name: 'deployed', source: 'file', restorable: true },
+        { ...corp, name: 'coded', source: 'code', linkedAccountCount: 0 },
+      ],
+      settings: {
+        password: {
+          ...password,
+          enabled: { ...password.enabled, editable: false },
+        },
+      },
+    });
+    for (const name of [
+      'Email & password',
+      'Command line sign-in',
+      'corp',
+      'deployed',
+      'coded',
+    ]) {
+      choose(new RegExp(`^${name}`, 'u'));
+      const shown = await pane(name);
+      expect(shown).not.toHaveTextContent(
+        /Source|Saved here|config\.yml|set by/u,
+      );
+      // The facts beside it stay, and leave no empty line without one.
+      expect(within(shown).queryAllByText('Linked accounts')).toHaveLength(
+        ['corp', 'deployed'].includes(name) ? 1 : 0,
+      );
+    }
+  });
+
   it('adds one in place from the fields of its type and shows it', async () => {
     const { writes, page, server } = await open({
       answer: ({ json }) => {

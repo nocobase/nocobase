@@ -1,5 +1,11 @@
 import { cn } from 'cn';
-import { use, useId, type ReactElement, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useId,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { Switch } from '../components/ui/switch.js';
 import type { ConfigOrigin } from '../settings/data.js';
@@ -32,6 +38,9 @@ export function SettingsCard({
   );
 }
 
+/** Whether a row stands among an authenticator's settings, which do not say where a value comes from. */
+const InGroupContext = createContext(false);
+
 /** Settings inside a card of their own, such as beside the list of authenticators: rows without another border. */
 export function SettingsGroup({
   title,
@@ -43,7 +52,9 @@ export function SettingsGroup({
   return (
     <section data-slot='authentication-settings-group'>
       {title ? <h3 className='pb-1 text-sm font-semibold'>{title}</h3> : null}
-      <dl className='divide-y *:px-0'>{children}</dl>
+      <InGroupContext value={true}>
+        <dl className='divide-y *:px-0'>{children}</dl>
+      </InGroupContext>
     </section>
   );
 }
@@ -58,8 +69,9 @@ export function SettingsPair({
 }
 
 /**
- * A setting's name on the left, its input or value on the right; stacked on a phone. A value that cannot be changed
- * here says where it comes from, as the source column used to.
+ * A setting's name on the left, its input or value on the right; stacked on a phone. A value locked among ones that can
+ * be changed says what sets it. When nothing on the page can be changed, only the cards of Sessions & security name
+ * where each value comes from.
  */
 export function SettingsRow({
   label,
@@ -85,6 +97,7 @@ export function SettingsRow({
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   const pageEditable = use(SettingsPageEditableContext);
+  const inGroup = use(InGroupContext);
   return (
     <div
       className={cn(
@@ -113,7 +126,7 @@ export function SettingsRow({
       </dt>
       <dd className='grid min-w-0 content-start justify-items-start gap-1.5 break-words'>
         {children}
-        {origin ? (
+        {origin && (pageEditable || !inGroup) ? (
           <span className='inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
             {pageEditable
               ? t('settings.form.readOnlyFrom')
