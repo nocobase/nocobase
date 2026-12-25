@@ -183,11 +183,13 @@ describe('reading the settings', () => {
   it('sends one read for the page and a guide opened over it, even once the page has read, and a new one on refetch', async () => {
     const request = vi.fn(() => Promise.resolve({ data: settings }));
     api.request = request;
-    let refetch!: () => void;
     function Reader({ name }: { readonly name: string }): ReactElement {
       const query = useAuthenticationSettings();
-      refetch = query.refetch;
-      return <p>{query.data ? `${name} read` : `${name} reading`}</p>;
+      return (
+        <button onClick={query.refetch}>
+          {query.data ? `${name} read` : `${name} reading`}
+        </button>
+      );
     }
     // The guide's page loads after the Authentication page has read the settings.
     const { rerender } = render(<Reader name='Page' />);
@@ -200,7 +202,7 @@ describe('reading the settings', () => {
     );
     expect(await screen.findByText('Guide read')).toBeInTheDocument();
     expect(request).toHaveBeenCalledOnce();
-    await act(async () => refetch());
+    await act(async () => screen.getByText('Page read').click());
     expect(request).toHaveBeenCalledTimes(2);
   });
 });

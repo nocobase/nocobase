@@ -1442,12 +1442,20 @@ describe('authenticators of a running application', () => {
             },
           },
         });
-        for (const { app } of [first, second])
+        for (const { app } of [first, second]) {
           expect(await statuses(app)).toEqual({
             email: 400,
             username: 404,
             signUp: 400,
           });
+          // The sign-in page asks this to leave its password form out.
+          const capabilities = await app.fetch(
+            new Request(`${ORIGIN}/api/authentication/capabilities`),
+          );
+          expect(await capabilities.json()).toMatchObject({
+            data: { passwordSignInAvailable: false },
+          });
+        }
         expect(await setPassword(true)).toMatchObject({ status: 200 });
         for (const { app } of [first, second])
           expect(await statuses(app)).toEqual({

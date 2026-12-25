@@ -8,6 +8,7 @@ import { AuthenticationServiceProvider } from '../../service-provider.js';
 import {
   authenticationClientSettingsToken,
   authenticationClientToken,
+  authenticatorPlaceholdersToken,
   clientAuthenticatorTypesToken,
 } from '../../tokens.js';
 
@@ -50,6 +51,22 @@ const example = (
 });
 
 describe('AuthenticationServiceProvider', () => {
+  it('offers no type to activate until one is registered', () => {
+    const placeholders = register().container.resolve(
+      authenticatorPlaceholdersToken,
+    );
+    expect(placeholders.list()).toEqual([]);
+    const placeholder = {
+      type: 'example',
+      title: 'Example',
+      activationPrompt: 'Activate Example.',
+    };
+    const remove = placeholders.register(placeholder);
+    expect(() => placeholders.register(placeholder)).toThrow('"example"');
+    remove();
+    expect(placeholders.list()).toEqual([]);
+  });
+
   it('creates one client, with the types registered until a page first asks for it', () => {
     const { container, types, client, pluginIds } = register();
     expect(createAuthClient).not.toHaveBeenCalled();

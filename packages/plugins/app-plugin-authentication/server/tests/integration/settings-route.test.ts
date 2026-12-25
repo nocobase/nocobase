@@ -299,11 +299,16 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       config: 'auth.plugins',
       status: 'enabled',
       providers: ['acme-sso'],
+      codeProviders: [{ id: 'acme-sso' }],
     });
     expect(methods.social).toMatchObject({
       config: 'auth.socialProviders',
       status: 'enabled',
       providers: ['github', 'google'],
+      codeProviders: [
+        { id: 'github', name: 'GitHub' },
+        { id: 'google', name: 'Google' },
+      ],
       incompleteProviders: [{ id: 'google', missing: ['clientSecret'] }],
     });
     expect(methods.sso?.incompleteProviders).toBeUndefined();

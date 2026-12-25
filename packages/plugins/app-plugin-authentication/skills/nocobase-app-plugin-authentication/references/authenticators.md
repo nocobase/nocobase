@@ -156,6 +156,24 @@ this.release = container.resolve(authenticatorTypesToken).register<AcmeEntry>({
 - For System settings › Authentication, a type declares `label`, `fields` (each with a `path`, `label`, `secret`, `options` and the like, and `validate(value)` to say in the person's language why a typed value cannot be used), `identityFields`, `callbackHints()` for values to register with the provider, and `test()`. Without `fields` its entries are listed but not edited there.
 - For the sign-in page, `build()` also returns `publicSignIn` (`{ label, provider?, mode: 'button' | 'form', inApp? }`). Without it the type has no entry on the sign-in page. It is public: put no secret in it.
 - In the browser, a type may add `icon`, drawn on its sign-in button and in the linked accounts of the Account and security page, `onSignInClick()` for its button (`signIn.social()` otherwise), and `inApp` (`match()` and `signIn()`) to sign in without a click inside the provider's own app. `signInForm`, `accountSecurityPanel` and `settingsForm` are loaders such as `() => import('./sign-in-form.js')`, so each component is fetched only when it is shown. Do not wrap them in `React.lazy()`.
+- `settingsForm` replaces the generated fields on System settings › Authentication, while the page keeps the name, the callback URL, "Test connection" and the save bar. It gets `AuthenticatorSettingsFormProps`: `value` and `onChange` for the settings, `disabled`, and, for a form that needs more, `isCreate`, `readOnly`, `authenticator`, `typeMeta`, `fields`, `secrets` (which are saved, never their values), `problems` by field path, `callbackUrl` and `authBase`.
+
+## Offer a type that is not running yet
+
+An authenticator type of a plugin the application has but does not register can still be offered when an administrator adds an authenticator, with how to activate it. Nothing is registered by default. Do it in `boot()` of a client service provider:
+
+```ts
+import { authenticatorPlaceholdersToken } from '@nocobase/app-plugin-authentication/client';
+
+container.resolve(authenticatorPlaceholdersToken).register({
+  type: 'acme',
+  title: 'Acme',
+  activationPrompt:
+    'Install @acme/app-plugin-sign-in and register it in client/plugins.ts and server/plugins.ts.',
+});
+```
+
+`title` and `activationPrompt` are text or a `{ key, ns, defaultValue }` of a client locale, and `icon` is optional. Give `activation`, a loader of a component that gets `{ type }`, instead of `activationPrompt` to show something else than a line to copy. Once the server runs the type, its settings form takes the place of the placeholder. `register()` returns a function that removes it.
 
 ## Provide a type from the application
 
