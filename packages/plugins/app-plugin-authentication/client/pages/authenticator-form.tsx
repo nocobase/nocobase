@@ -1,11 +1,6 @@
 import { ApiClientError, useService, useToaster } from '@nocobase/app-client';
 import { cn } from 'cn';
-import {
-  ChevronRightIcon,
-  PlugIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ChevronRightIcon, PlugIcon, RotateCcwIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -14,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { LazyComponent } from '../components/lazy-component.js';
 import { Button } from '../components/ui/button.js';
@@ -37,9 +33,11 @@ import {
   changedValues,
   fieldRows,
   initialValues,
+  isFieldUsed,
   missingFields,
   rebasedValues,
   valueAt,
+  withoutUnused,
   withValue,
   type AuthenticatorValues,
 } from './authenticator-values.js';
@@ -73,8 +71,8 @@ interface AuthenticatorFormProps {
   readonly authBase: string;
   /** After a save. */
   readonly onSaved: (saved: Pick<AuthenticatorView, 'name' | 'type'>) => void;
-  /** Asks before deleting it; absent for one that cannot be deleted. */
-  readonly onDelete?: () => void;
+  /** Where the button that tests the draft goes, in the header above the form; `null` until that is there. */
+  readonly testSlot: HTMLElement | null;
   /** Leaves adding an authenticator. */
   readonly onCancel?: () => void;
   /** Somebody else saved first: read the authenticators again. */
@@ -97,7 +95,7 @@ export function AuthenticatorForm({
   reloading,
   authBase,
   onSaved,
-  onDelete,
+  testSlot,
   onCancel,
   onConflict,
 }: AuthenticatorFormProps): ReactElement {
@@ -157,9 +155,14 @@ export function AuthenticatorForm({
       : names.includes(name)
         ? 'nameTaken'
         : undefined;
-  const missing = missingFields(fields, values, authenticator?.secrets);
-  const changes = changedValues(base, values);
-  const changed = Object.keys(changes).length > 0;
+  // A setting the others leave without use, such as the tenant of another provider than Microsoft, is not shown and is
+  // removed by the next save. The draft keeps it, in case the choice is taken back.
+  const used = (from: AuthenticatorValues): AuthenticatorValues =>
+    withoutUnused(type.type, fields, from, readonly);
+  const missing = missingFields(fields, used(values), authenticator?.secrets);
+  const changes = changedValues(base, used(values));
+  const changed =
+    Object.keys(changedValues(used(base), used(values))).length > 0;
   const dirty =
     added === undefined &&
     (changed || typedName !== undefined || companion?.dirty === true);
@@ -196,8 +199,11 @@ export function AuthenticatorForm({
       : undefined);
   const testable = editable && type.testable;
   const restorable = editable && authenticator?.restorable === true;
-  const shown = fields.filter(({ advanced }) => !advanced);
-  const advanced = fields.filter((field) => field.advanced);
+  const visible = fields.filter(({ path }) =>
+    isFieldUsed(type.type, path, values),
+  );
+  const shown = visible.filter(({ advanced }) => !advanced);
+  const advanced = visible.filter((field) => field.advanced);
 
   const problems = submitted
     ? Object.fromEntries(
@@ -249,7 +255,7 @@ export function AuthenticatorForm({
           ...(confirmIdentityChange ? { confirmIdentityChange } : {}),
         });
         // What was saved is what the server has until it is read again; a typed secret is not shown any longer.
-        const next = initialValues(fields, restoring ? base : values);
+        const next = initialValues(fields, restoring ? base : used(values));
         setBase(next);
         setValues(next);
         setSubmitted(false);
@@ -357,8 +363,8 @@ export function AuthenticatorForm({
     !fields.length &&
     !hints.length &&
     !restorable &&
-    !companion &&
-    !(editable && onDelete);
+    !testable &&
+    !companion;
   if (empty && !settingsForm) return <></>;
 
   const nameField =
@@ -467,45 +473,15 @@ export function AuthenticatorForm({
             waiting={reloading}
             onDiscard={discard}
             actions={
-              testable || restorable || onDelete ? (
-                <>
-                  {testable ? (
-                    <Button
-                      variant='outline'
-                      disabled={testing || saving}
-                      onClick={() => void test()}
-                    >
-                      {testing ? <Spinner /> : <PlugIcon aria-hidden />}
-                      {t('authenticatorUi.form.test')}
-                    </Button>
-                  ) : null}
-                  {restorable ? (
-                    <Button
-                      variant='outline'
-                      disabled={testing || saving || reloading}
-                      onClick={() => setAskingRestore(true)}
-                    >
-                      <RotateCcwIcon aria-hidden />
-                      {t('authenticatorUi.restore.action')}
-                    </Button>
-                  ) : null}
-                  {onDelete ? (
-                    <Button
-                      variant='destructive'
-                      // What uses it is named above the settings.
-                      disabled={
-                        testing ||
-                        saving ||
-                        reloading ||
-                        Boolean(authenticator?.usedBy.length)
-                      }
-                      onClick={onDelete}
-                    >
-                      <Trash2Icon aria-hidden />
-                      {t('authenticatorUi.remove.action')}
-                    </Button>
-                  ) : null}
-                </>
+              restorable ? (
+                <Button
+                  variant='outline'
+                  disabled={testing || saving || reloading}
+                  onClick={() => setAskingRestore(true)}
+                >
+                  <RotateCcwIcon aria-hidden />
+                  {t('authenticatorUi.restore.action')}
+                </Button>
               ) : undefined
             }
           >
@@ -523,6 +499,20 @@ export function AuthenticatorForm({
           </SaveBar>
         ) : null}
       </form>
+      {testable && testSlot
+        ? createPortal(
+            <Button
+              variant='outline'
+              aria-busy={testing || undefined}
+              disabled={testing || saving}
+              onClick={() => void test()}
+            >
+              {testing ? <Spinner /> : <PlugIcon aria-hidden />}
+              {t('authenticatorUi.form.test')}
+            </Button>,
+            testSlot,
+          )
+        : null}
       {leaveDialog}
       <ConfirmDialog
         open={confirming !== undefined}

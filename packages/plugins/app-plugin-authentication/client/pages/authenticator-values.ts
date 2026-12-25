@@ -53,6 +53,40 @@ export function initialValues(
   );
 }
 
+/** The settings of a type that only one choice of another setting uses, by type and path. */
+const USED_WITH: Readonly<
+  Record<
+    string,
+    Readonly<Record<string, { readonly path: string; readonly value: string }>>
+  >
+> = { social: { tenantId: { path: 'provider', value: 'microsoft' } } };
+
+/** Whether the other settings leave this one a use, such as the tenant of Microsoft alone. */
+export function isFieldUsed(
+  type: string,
+  path: string,
+  values: AuthenticatorValues,
+): boolean {
+  const condition = USED_WITH[type]?.[path];
+  return !condition || valueAt(values, condition.path) === condition.value;
+}
+
+/** The values with the unused settings empty, except for those that cannot be changed here. */
+export function withoutUnused(
+  type: string,
+  fields: readonly AuthenticatorFieldView[],
+  values: AuthenticatorValues,
+  readonlyFields: ReadonlySet<string>,
+): AuthenticatorValues {
+  return fields.reduce(
+    (kept, { path }) =>
+      isFieldUsed(type, path, values) || readonlyFields.has(path)
+        ? kept
+        : withValue(kept, path, ''),
+    values,
+  );
+}
+
 /** The required fields that hold nothing; a saved secret counts as filled. */
 export function missingFields(
   fields: readonly AuthenticatorFieldView[],

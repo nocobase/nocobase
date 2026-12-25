@@ -749,6 +749,102 @@ describe('managing authenticators', () => {
     ).toBeVisible();
   });
 
+  /** A social sign-in whose tenant only Microsoft uses. */
+  const social = {
+    ...builtin('social', 'Social sign-in'),
+    multiple: true,
+    addable: true,
+    fields: [
+      {
+        ...field,
+        path: 'provider',
+        label: 'Provider',
+        required: true,
+      },
+      { ...field, path: 'tenantId', label: 'Tenant ID' },
+    ],
+  };
+  const entra = {
+    ...corp,
+    name: 'entra',
+    type: 'social',
+    values: { provider: 'microsoft', tenantId: 'contoso' },
+    secrets: {},
+  };
+
+  it('shows the tenant for Microsoft alone, and removes it when another provider is saved', async () => {
+    types.push(social);
+    const { writes } = await open({
+      items: [entra],
+      at: 'item=authenticator:entra',
+    });
+    const form = await pane('entra');
+    const provider = within(form).getByLabelText(/^Provider/u);
+    const tenant = () => within(form).queryByLabelText('Tenant ID');
+    expect(tenant()).toHaveValue('contoso');
+    fill(provider, 'github');
+    expect(tenant()).toBeNull();
+    // Taken back before it is saved, nothing changed.
+    fill(provider, 'microsoft');
+    expect(tenant()).toHaveValue('contoso');
+    expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
+    fill(provider, 'github');
+    press('Save', form);
+    await waitFor(() =>
+      expect(writes.map(({ json }) => json)).toEqual([
+        { revision: 'r1', values: { provider: 'github', tenantId: null } },
+      ]),
+    );
+  });
+
+  it('leaves alone a tenant another provider never used until something is saved, and one the deployment sets', async () => {
+    types.push(social);
+    const { writes } = await open({
+      items: [
+        { ...entra, values: { provider: 'github', tenantId: 'contoso' } },
+        { ...entra, name: 'fixed', readonlyFields: ['tenantId'] },
+      ],
+      at: 'item=authenticator:entra',
+    });
+    const form = await pane('entra');
+    expect(within(form).queryByLabelText('Tenant ID')).toBeNull();
+    expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
+    choose(/^fixed/u);
+    const fixed = await pane('fixed');
+    fill(within(fixed).getByLabelText(/^Provider/u), 'google');
+    press('Save', fixed);
+    await waitFor(() =>
+      expect(writes.map(({ json }) => json)).toEqual([
+        { revision: 'r1', values: { provider: 'google' } },
+      ]),
+    );
+  });
+
+  it('adds a social sign-in without the tenant typed for Microsoft before', async () => {
+    types.push(social);
+    const { writes } = await open({ at: 'item=new' });
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Type' }));
+    const option = await screen.findByRole('option', {
+      name: 'Social sign-in',
+    });
+    fireEvent.pointerDown(option, { pointerType: 'mouse' });
+    fireEvent.pointerUp(option, { pointerType: 'mouse' });
+    fireEvent.click(option);
+    const form = await pane('Add an authenticator');
+    const provider = await within(form).findByLabelText(/^Provider/u);
+    expect(within(form).queryByLabelText('Tenant ID')).toBeNull();
+    fill(provider, 'microsoft');
+    fill(within(form).getByLabelText('Tenant ID'), 'contoso');
+    fill(provider, 'github');
+    press('Add and turn on', form);
+    await waitFor(() =>
+      expect(writes).toMatchObject([
+        { method: 'POST', json: { values: { provider: 'github' } } },
+      ]),
+    );
+    expect(writes[0].json).not.toHaveProperty('values.tenantId');
+  });
+
   it('completes an address the server knows only the path of', async () => {
     await open({
       items: [
@@ -821,10 +917,17 @@ describe('managing authenticators', () => {
     const form = await pane('corp');
     const issuer = within(form).getByLabelText(/^Issuer/u);
     fill(issuer, 'https://new.example.com');
-    press('Test connection', form);
+    // Above the settings, right before the switch.
+    const test = within(form).getByRole('button', { name: 'Test connection' });
+    expect(test.closest('header')).toContainElement(
+      within(form).getByRole('switch', { name: 'Use corp' }),
+    );
+    fireEvent.click(test);
+    expect(test).toBeDisabled();
     await waitFor(() =>
       expect(titles()).toContain('The provider could not be reached.'),
     );
+    expect(test).toBeEnabled();
     expect(writes).toMatchObject([
       {
         path: 'authentication/settings/authenticators/corp/test',
@@ -1167,8 +1270,14 @@ describe('managing authenticators', () => {
       },
     );
     await open({ at: 'item=authenticator:corp' });
-    const bar = within(await pane('corp'))
-      .getByRole('button', { name: 'Test connection' })
+    const form = await pane('corp');
+    // Nothing to save and nothing else to do with it: no bar.
+    expect(
+      form.querySelector('[data-slot="authentication-settings-save-bar"]'),
+    ).toBeNull();
+    fill(within(form).getByLabelText(/^Issuer/u), 'https://new.example.com');
+    const bar = within(form)
+      .getByRole('button', { name: 'Save' })
       .closest('[data-slot="authentication-settings-save-bar"]')!;
     expect(bar).not.toHaveClass('shadow-sm');
     reactAct(() => seen(false));
@@ -1199,13 +1308,11 @@ describe('managing authenticators', () => {
     fireEvent.keyDown(refused, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
 
-    // The same as in the save bar below its settings.
-    await act('corp', 'Delete');
-    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Delete' }), {
-      key: 'Escape',
-    });
-    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
-    press('Delete', await pane('corp'));
+    // Only the menu deletes it, not its settings.
+    expect(
+      within(await pane('corp')).queryByRole('button', { name: 'Delete' }),
+    ).toBeNull();
+    fireEvent.click(await act('corp', 'Delete'));
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Delete corp?',
     });

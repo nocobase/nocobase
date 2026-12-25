@@ -8,6 +8,7 @@ import {
   type ComponentType,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { Link } from 'react-router';
 
@@ -58,18 +59,22 @@ export function ItemIcon({
   return createElement(Icon, { className });
 }
 
-/** What a pane is about, with the switch that turns it on or off at once. */
+/** What a pane is about, with what can be done with it as a whole: testing it, and the switch that applies at once. */
 export function PaneHeader({
   icon,
   title,
   identifier,
   description,
+  testRef,
   children,
 }: {
   readonly icon: ReactNode;
   readonly title: string;
   readonly identifier?: string;
   readonly description?: ReactNode;
+  /** Takes the place the form below puts its button to test the draft in. */
+  readonly testRef?: Ref<HTMLDivElement>;
+  /** The switch. */
   readonly children?: ReactNode;
 }): ReactElement {
   return (
@@ -97,7 +102,10 @@ export function PaneHeader({
           ) : null}
         </div>
       </div>
-      {children}
+      <div className='ms-auto flex items-center gap-4'>
+        <div ref={testRef} className='contents' />
+        {children}
+      </div>
     </header>
   );
 }
@@ -210,13 +218,19 @@ export function CreatePane({
   readonly meta: AuthenticatorListMeta;
 } & Omit<
   Parameters<typeof AuthenticatorForm>[0],
-  'type' | 'typeField' | 'authenticator' | 'title' | 'configuration'
+  | 'type'
+  | 'typeField'
+  | 'authenticator'
+  | 'title'
+  | 'configuration'
+  | 'testSlot'
 >): ReactElement {
   const { t } = useAuthenticationTranslation();
   const id = useId();
   const types = useService(clientAuthenticatorTypesToken);
   const choices = useCreateChoices(meta);
   const [chosen, setChosen] = useState<string>();
+  const [testSlot, setTestSlot] = useState<HTMLElement | null>(null);
   const type = choices.types.find((item) => item.type === chosen);
   const placeholder = choices.placeholders.find((item) => item.type === chosen);
   const first = choices.types[0]?.type ?? choices.placeholders[0]?.type;
@@ -261,6 +275,7 @@ export function CreatePane({
         icon={createElement(Icon, { className: 'size-4' })}
         title={t('authenticatorUi.form.addTitle')}
         description={t('authenticatorUi.form.addDescription')}
+        testRef={setTestSlot}
       />
       {shownType ? (
         <AuthenticatorForm
@@ -268,6 +283,7 @@ export function CreatePane({
           {...form}
           type={shownType}
           typeField={typeField}
+          testSlot={testSlot}
           configuration={meta.configuration}
         />
       ) : (

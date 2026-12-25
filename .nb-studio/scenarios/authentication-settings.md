@@ -190,6 +190,12 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.social-tenant",
+    "title": "An administrator switches a social sign-in between Microsoft and another provider",
+    "expected": "Tenant ID shows only while Microsoft is the provider, both when adding and when changing one. Switching back before saving brings the typed tenant back; after another provider is saved, the tenant is gone.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.authenticator-secret-like-name",
     "title": "An administrator manages an authenticator whose name reads like a secret",
     "expected": "The built-in api-key and an authenticator added as corp-token are both listed with their state. corp-token can be turned off and deleted, api-key can be turned off and restored, and the other authenticators keep showing their settings and can still be deleted.",
@@ -204,7 +210,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.authenticator-test",
     "title": "An administrator tests an authenticator before saving it",
-    "expected": "Test connection says whether the identity provider can be reached and accepts the credentials typed in the form, and nothing is saved. Repeated tests are refused for a minute.",
+    "expected": "Test connection at the top of the settings says whether the identity provider can be reached and accepts the credentials typed in the form, and nothing is saved. Repeated tests are refused for a minute.",
     "permission": true
   },
   {
@@ -228,7 +234,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.authenticator-delete",
     "title": "An administrator deletes an authenticator",
-    "expected": "After confirming, it leaves the list and the sign-in page. One that a notification channel uses cannot be deleted and names that channel, and one from config.yml or the code offers no delete.",
+    "expected": "The menu of its row offers Delete. After confirming, it leaves the list and the sign-in page. One that a notification channel uses cannot be deleted and names that channel, and one from config.yml or the code offers no delete.",
     "permission": true
   },
   {

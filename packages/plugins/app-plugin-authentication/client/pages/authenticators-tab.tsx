@@ -115,6 +115,7 @@ export function AuthenticatorsTab({
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<AuthenticatorView>();
+  const [testSlot, setTestSlot] = useState<HTMLElement | null>(null);
   const { data: authenticators = [], meta } = list.data ?? {};
   const choices = useCreateChoices(meta);
 
@@ -355,11 +356,7 @@ export function AuthenticatorsTab({
         authenticator={authenticator}
         bearer={bearer}
         title={title}
-        onDelete={
-          listEditable && authenticator.deletable
-            ? () => setDeleting(authenticator)
-            : undefined
-        }
+        testSlot={testSlot}
         configuration={meta.configuration}
         onSaved={reload}
       />
@@ -468,6 +465,7 @@ export function AuthenticatorsTab({
           title={titleOf(item)}
           identifier={identifierOf(item)}
           description={descriptionOf(item)}
+          testRef={setTestSlot}
         >
           {toggle ? (
             <ImmediateSwitch
