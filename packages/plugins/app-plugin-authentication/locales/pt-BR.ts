@@ -116,6 +116,8 @@ const ptBR: AuditLocaleResource = {
         '{{name}} está em uso: {{labels}}. Escolha outro método lá primeiro.',
       identityChange:
         'Esta alteração pode impedir o acesso de {{total}} contas vinculadas. Confirme para continuar.',
+      lastSignInMethod:
+        'Esta é a última forma de entrar. Ative antes outro método de login.',
       secretRequired:
         'O endereço é de outro servidor, por isso é preciso informar o segredo novamente. Se a implantação define o segredo, altere o endereço nela.',
       testLimited: 'Muitos testes de conexão. Tente novamente em um minuto.',

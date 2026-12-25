@@ -120,6 +120,8 @@ const deDE: AuditLocaleResource = {
         '{{name}} wird verwendet: {{labels}}. Wählen Sie dort zuerst eine andere Anmeldemethode.',
       identityChange:
         'Diese Änderung kann {{total}} verknüpfte Konten von der Anmeldung ausschließen. Bestätigen Sie sie, um fortzufahren.',
+      lastSignInMethod:
+        'Dies ist die letzte Anmeldemöglichkeit. Aktivieren Sie zuerst eine andere Anmeldemethode.',
       secretRequired:
         'Die Adresse gehört zu einem anderen Server, daher muss das Secret erneut eingegeben werden. Wenn die Bereitstellung das Secret festlegt, ändern Sie die Adresse dort.',
       testLimited:

@@ -67,6 +67,10 @@ const FieldSchema: z.ZodType<AuthenticatorFieldView> = z
     secret: z.boolean(),
     default: z.unknown().optional(),
     placeholder: z.string().optional(),
+    advanced: z.boolean().optional().meta({
+      description:
+        'Whether the form keeps it under collapsed advanced settings.',
+    }),
     options: z
       .array(z.object({ value: z.string(), label: z.string() }))
       .optional(),

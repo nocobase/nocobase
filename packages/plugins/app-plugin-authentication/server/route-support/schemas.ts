@@ -165,6 +165,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         }),
     }),
     password: z.object({
+      enabled: setting(z.boolean()),
       minLength: setting(z.number()),
       maxLength: setting(z.number()),
       username: z
@@ -306,6 +307,10 @@ export const AuthenticationSettingsUpdateSchema: z.ZodType<AuthenticationSetting
       revision: z.string().meta({
         description:
           '`configuration.revision` as it was read; a change saved over an older revision is refused.',
+      }),
+      passwordSignIn: z.boolean().optional().meta({
+        description:
+          'Whether people sign in with a password, by email address or username. Refused as `false` while it is the last way to sign in.',
       }),
       selfSignUp: z.boolean().optional().meta({
         description:

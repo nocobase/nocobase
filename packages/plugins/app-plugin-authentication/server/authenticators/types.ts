@@ -39,6 +39,12 @@ export interface AuthenticatorPublicSignInInfo {
   readonly label?: SignInMethodText | string;
   /** The provider a sign-in or a link names, when it is not the entry's name, such as `github`. */
   readonly provider?: string;
+  /**
+   * Whether the entry alone lets people into the application; yes unless `false`. Set `false` for one that only helps
+   * somebody who already has another way in, such as a passkey they registered while signed in: the last method that
+   * counts cannot be turned off.
+   */
+  readonly countsAsFallbackSignIn?: boolean;
   /** Public values for signing in without a click inside the provider's own app, such as its application id. */
   readonly inApp?: Readonly<Record<string, unknown>> & {
     readonly enabled: boolean;
@@ -73,6 +79,8 @@ export interface AuthenticatorSettingField {
     | { readonly value: string; readonly label: SignInMethodText | string }
   )[];
   readonly placeholder?: string;
+  /** Shown below the other fields, under a collapsed "Advanced settings"; for what most providers do not need. */
+  readonly advanced?: boolean;
   /**
    * Why a value somebody typed cannot be used, or `null`; `{{label}}` in the text stands for the field's label. Checked
    * before a change is saved and before a test, so the answer is in their language. `build()` must still refuse a value

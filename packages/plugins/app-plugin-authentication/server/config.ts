@@ -122,6 +122,7 @@ export const DEFAULT_PASSWORD_LENGTH = { min: 8, max: 128 } as const;
  * Better Auth again with the new values (`Auth.reconfigure`) and selects the password reset mailer again.
  */
 export const AUTH_EDITABLE_PATHS: readonly string[] = [
+  'emailAndPassword.enabled',
   'emailAndPassword.disableSignUp',
   'emailAndPassword.autoSignIn',
   'emailAndPassword.requireEmailVerification',
@@ -457,6 +458,7 @@ export function defineAuthConfig(
       ...definition.variants,
     },
     fields: {
+      'emailAndPassword.enabled': { type: 'boolean', secret: false },
       'emailAndPassword.disableSignUp': { type: 'boolean' },
       'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
       'emailAndPassword.requireEmailVerification': {

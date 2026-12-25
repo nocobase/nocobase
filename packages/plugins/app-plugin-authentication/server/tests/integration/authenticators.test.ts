@@ -104,11 +104,12 @@ const unusable = (): BetterAuthPlugin => ({
 /** Two providers under one entry, of which the sign-in page shows the first under the type's translated name. */
 interface AcmeEntry extends AuthenticatorEntry {
   readonly clientId: string;
+  readonly fallback?: boolean;
 }
 const acme: AuthenticatorType<AcmeEntry> = {
   type: 'acme',
   label: serverText('authenticators.types.oidc'),
-  build: ({ clientId }, { name }) => {
+  build: ({ clientId, fallback }, { name }) => {
     const provider = (providerId: string, title: string) => ({
       providerId,
       name: title,
@@ -122,7 +123,7 @@ const acme: AuthenticatorType<AcmeEntry> = {
         genericOAuth({ config: [provider(`${name}-partners`, 'Partners')] }),
       ],
       oauth: provider(name, 'Acme'),
-      publicSignIn: { provider: name },
+      publicSignIn: { provider: name, countsAsFallbackSignIn: fallback },
     };
   },
 };
@@ -187,7 +188,10 @@ function testPlugins(directory: string) {
         defineAuthenticatorVariant({
           type: 'acme',
           multiple: true,
-          fields: { clientId: { type: 'string', writable: true } },
+          fields: {
+            clientId: { type: 'string', writable: true },
+            fallback: { type: 'boolean', writable: true },
+          },
         }),
       ],
       serviceProviders: [PingProvider],
@@ -1389,6 +1393,139 @@ describe('authenticators of a running application', () => {
         values: { 'not a name': 'x' },
       });
       expect(status).toBe(400);
+    });
+
+    describe('while password sign-in can be turned off', () => {
+      const LAST = {
+        status: 400,
+        body: { error: { reason: 'AUTHENTICATION_LAST_SIGN_IN_METHOD' } },
+      };
+      const setPassword = async (passwordSignIn: boolean) => {
+        const response = await first.app.fetch(
+          new Request(`${ORIGIN}/api/authentication/settings`, {
+            method: 'PATCH',
+            headers: {
+              cookie,
+              origin: ORIGIN,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ revision: revision(), passwordSignIn }),
+          }),
+        );
+        await second.config.reload();
+        return { status: response.status, body: await response.json() };
+      };
+      const statuses = async (app: Application) => ({
+        email: await passwordSignIn(app),
+        username: (await post(app, '/sign-in/username', ADA)).status,
+        signUp: (
+          await post(app, '/sign-up/email', {
+            ...ADA,
+            email: `${Math.random()}@example.com`,
+            username: undefined,
+          })
+        ).status,
+      });
+
+      it('closes and opens every password endpoint at once, and keeps the usernames', async () => {
+        expect(await setPassword(false)).toMatchObject({
+          status: 200,
+          body: {
+            data: {
+              settings: {
+                password: { enabled: { value: false, editable: true } },
+                signInPage: { password: false, signUp: false },
+                // What registration is set to does not change with it.
+                registration: { selfSignUp: { value: true } },
+              },
+              change: { takesEffect: 'now' },
+            },
+          },
+        });
+        for (const { app } of [first, second])
+          expect(await statuses(app)).toEqual({
+            email: 400,
+            username: 404,
+            signUp: 400,
+          });
+        expect(await setPassword(true)).toMatchObject({ status: 200 });
+        for (const { app } of [first, second])
+          expect(await statuses(app)).toEqual({
+            email: 200,
+            username: 200,
+            signUp: 200,
+          });
+      });
+
+      it('never takes away the last way to sign in', async () => {
+        for (const { name, deletable } of Object.values((await list()).entries))
+          if (deletable && name !== 'keycloak') await remove(name);
+        await setPassword(false);
+        // Keycloak is the only entry left: neither turned off nor deleted.
+        expect(
+          await write('PATCH', 'keycloak', { enabled: false }),
+        ).toMatchObject(LAST);
+        expect(await remove('keycloak')).toMatchObject(LAST);
+        // Turning off what nobody signs in with on its own is not affected.
+        expect(
+          await write('PATCH', 'device', { enabled: false }),
+        ).toMatchObject({ status: 200 });
+
+        // The deployment has `corp` off, so restoring it is turning it off.
+        expect(await write('PATCH', 'corp', { enabled: true })).toMatchObject({
+          status: 200,
+        });
+        expect(await remove('keycloak')).toMatchObject({ status: 200 });
+        expect(await write('PATCH', 'corp', { restore: true })).toMatchObject(
+          LAST,
+        );
+
+        await setPassword(true);
+        expect(await write('PATCH', 'corp', { restore: true })).toMatchObject({
+          status: 200,
+        });
+        expect(await setPassword(false)).toMatchObject(LAST);
+        expect(await passwordSignIn(first.app)).toBe(200);
+      });
+
+      it('counts only what lets people in by itself', async () => {
+        const acmeValues = { clientId: 'acme-id', fallback: false };
+        expect(
+          await write('POST', '', {
+            name: 'acme',
+            type: 'acme',
+            values: acmeValues,
+          }),
+        ).toMatchObject({ status: 201 });
+        const methods = first.app.container.resolve(signInMethodsToken);
+        // Only the partners' provider of the entry is left, which has no entry on the sign-in page.
+        expect(await setPassword(false)).toMatchObject(LAST);
+        await write('PATCH', 'acme', { values: { fallback: true } });
+        const show = methods.hideProvider('acme');
+        expect(await setPassword(false)).toMatchObject(LAST);
+        show();
+        await write('PATCH', 'acme', { enabled: false });
+
+        const title = {
+          key: 'directory',
+          ns: 'test',
+          defaultValue: 'Directory',
+        };
+        const offered = (signInEntry: boolean) =>
+          methods.add({
+            id: 'directory',
+            title,
+            signInEntry,
+            describe: () => ({ status: 'enabled' }),
+          });
+        let release = offered(false);
+        expect(await setPassword(false)).toMatchObject(LAST);
+        release();
+        release = offered(true);
+        expect(await setPassword(false)).toMatchObject({ status: 200 });
+        release();
+        expect(await setPassword(true)).toMatchObject({ status: 200 });
+      });
     });
 
     it('tests a draft that is not saved, and stops after ten tests a minute', async () => {

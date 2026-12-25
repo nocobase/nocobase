@@ -116,6 +116,8 @@ const idID: AuditLocaleResource = {
         '{{name}} sedang dipakai: {{labels}}. Pilih metode lain di sana terlebih dahulu.',
       identityChange:
         'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk. Konfirmasikan untuk melanjutkan.',
+      lastSignInMethod:
+        'Ini adalah cara masuk terakhir. Aktifkan metode masuk lain terlebih dahulu.',
       secretRequired:
         'Alamat berada di server lain, jadi rahasia harus dimasukkan lagi. Jika rahasia diatur oleh deployment, ubah alamatnya di sana.',
       testLimited: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',

@@ -431,13 +431,17 @@ export class Auth {
   ) {
     // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
     const resetServices = this.options.passwordResetServices ?? {};
-    const configuresUsername = (config.plugins ?? []).some(
-      (plugin) => Reflect.get(plugin, 'id') === 'username',
-    );
+    const isUsername = (plugin: BetterAuthPlugin): boolean =>
+      plugin.id === 'username';
+    const configuresUsername = (config.plugins ?? []).some(isUsername);
+    // Better Auth's own switch closes `/sign-in/email` only, so the plugin behind `/sign-in/username` goes with it.
+    const passwordSignIn = config.emailAndPassword?.enabled !== false;
     const hasUsername =
-      configuresUsername || this.options.defaultUsername !== false;
-    const plugins =
-      configuresUsername || !hasUsername
+      passwordSignIn &&
+      (configuresUsername || this.options.defaultUsername !== false);
+    const plugins = !passwordSignIn
+      ? config.plugins?.filter((plugin) => !isUsername(plugin))
+      : configuresUsername || !hasUsername
         ? config.plugins
         : [username({ displayUsername: false }), ...(config.plugins ?? [])];
     // The `username()` plugin declares this field. Without the plugin nobody signs in with a username, but people keep

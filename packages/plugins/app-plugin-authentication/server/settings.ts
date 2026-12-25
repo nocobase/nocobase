@@ -595,7 +595,8 @@ export async function collectAuthenticationSettings(
     registration: {
       selfSignUp: value(
         'auth.emailAndPassword.disableSignUp',
-        passwordSignIn && options.emailAndPassword?.disableSignUp !== true,
+        // As configured, so it reads the same while password sign-in, which `signInPage.signUp` counts in, is off.
+        options.emailAndPassword?.disableSignUp !== true,
       ),
       autoSignIn: value(
         'auth.emailAndPassword.autoSignIn',
@@ -619,6 +620,7 @@ export async function collectAuthenticationSettings(
         : null,
     },
     password: {
+      enabled: value('auth.emailAndPassword.enabled', passwordSignIn),
       minLength: value(
         'auth.emailAndPassword.minPasswordLength',
         context.password.config.minPasswordLength,

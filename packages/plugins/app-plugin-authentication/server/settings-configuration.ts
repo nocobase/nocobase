@@ -12,16 +12,24 @@ import type {
   AuthenticationSettingsUpdate,
 } from '../shared/settings.js';
 import { hasMailSender, type AuthConfig } from './config.js';
+import { lastSignInMethodError, type RequestText } from './request-text.js';
 
 /**
  * Saves the settings the settings page changed, as values in the configuration store over what the deployment and the
  * code give. Only the given fields are written; `passwordResetMailer: null` removes the saved mailer. Each setting is
  * declared `live`, so the provider applies it to the running application before this returns.
+ *
+ * Password sign-in is only turned off while `signIn` says that somebody can still sign in another way; without `signIn`
+ * nothing can tell, so it stays on.
  */
 export async function updateAuthenticationSettings(
   config: AppConfigAccessor,
   { revision, ...input }: AuthenticationSettingsUpdate,
   actor: string,
+  signIn?: {
+    readonly text: RequestText;
+    readonly hasOtherSignInMethod: () => Promise<boolean>;
+  },
 ): Promise<AuthenticationSettingsChange> {
   if (!config.update || !config.layers || !config.isStored)
     throw new ApiError({
@@ -30,6 +38,12 @@ export async function updateAuthenticationSettings(
       domain: 'authentication',
       message: 'This application cannot change its configuration at runtime.',
     });
+  if (
+    input.passwordSignIn === false &&
+    config.get<AuthConfig>('auth')?.emailAndPassword?.enabled !== false &&
+    !(await signIn?.hasOtherSignInMethod())
+  )
+    throw lastSignInMethodError(signIn?.text);
   if (input.passwordResetEnabled === true) {
     // Turning recovery on is refused while nothing can send the reset email, as email verification is.
     const auth = config.get<AuthConfig>('auth') ?? {};
@@ -66,6 +80,7 @@ export async function updateAuthenticationSettings(
   }
   const plan = planLeafPatch(config, 'auth', {
     emailAndPassword: {
+      enabled: input.passwordSignIn,
       disableSignUp:
         input.selfSignUp === undefined ? undefined : !input.selfSignUp,
       autoSignIn: input.autoSignIn,

@@ -158,6 +158,8 @@ export interface AuthenticationSettings {
     } | null;
   };
   readonly password: {
+    /** Whether people sign in with a password, by email address or username. */
+    readonly enabled: SettingValue<boolean>;
     readonly minLength: SettingValue<number>;
     readonly maxLength: SettingValue<number>;
     readonly username: {
@@ -241,6 +243,8 @@ export interface AuthenticationProviderSummary {
 export interface AuthenticationSettingsUpdate {
   /** `configuration.revision` as it was read. */
   readonly revision: string;
+  /** `false` closes password sign-in, by email address and by username; refused while it is the last way to sign in. */
+  readonly passwordSignIn?: boolean;
   readonly selfSignUp?: boolean;
   readonly autoSignIn?: boolean;
   readonly requireEmailVerification?: boolean;

@@ -116,6 +116,8 @@ const viVN: AuditLocaleResource = {
         '{{name}} đang được dùng: {{labels}}. Trước tiên hãy chọn phương thức khác ở đó.',
       identityChange:
         'Thay đổi này có thể khiến {{total}} tài khoản đã liên kết không đăng nhập được. Hãy xác nhận để tiếp tục.',
+      lastSignInMethod:
+        'Đây là cách đăng nhập cuối cùng. Hãy bật một phương thức đăng nhập khác trước.',
       secretRequired:
         'Địa chỉ thuộc một máy chủ khác, vì vậy cần nhập lại khóa bí mật. Nếu khóa bí mật do bản triển khai đặt, hãy đổi địa chỉ tại đó.',
       testLimited: 'Quá nhiều lần kiểm tra kết nối. Hãy thử lại sau một phút.',
