@@ -11,6 +11,7 @@ import type {
 import { LazyComponent } from './components/lazy-component.js';
 import { holdInAppSignIn, isInAppSignInHeld } from './in-app-gate.js';
 import { useAuthenticationTranslation } from './pages/i18n.js';
+import { authenticatorIcon } from './authenticator-icon.js';
 import { useSignInEntries } from './settings/data.js';
 import { clientAuthenticatorTypesToken } from './tokens.js';
 
@@ -182,7 +183,11 @@ export function useAuthenticatorSignInButtons(
       if (authenticator.mode !== 'button' || own.has(authenticator.name))
         return [];
       const type = types.get(authenticator.type);
-      const Icon = type?.icon;
+      const Icon = authenticatorIcon(
+        types,
+        authenticator.type,
+        authenticator.provider ?? authenticator.name,
+      );
       return [
         {
           id: authenticator.name,

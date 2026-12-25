@@ -3,6 +3,9 @@ import type { ComponentType } from 'react';
 
 import type {
   ActiveAuthenticatorView,
+  AuthenticatorFieldView,
+  AuthenticatorTypeView,
+  AuthenticatorView,
   SignInEntryView,
 } from '../shared/authenticators.js';
 import type { SignInMethodText } from '../shared/settings.js';
@@ -75,6 +78,29 @@ export interface AuthenticatorSettingsFormProps {
   readonly value: Readonly<Record<string, unknown>>;
   readonly disabled?: boolean;
   readonly onChange: (value: Readonly<Record<string, unknown>>) => void;
+  /** Whether an authenticator is being added rather than changed. */
+  readonly isCreate?: boolean;
+  /** Whether the reader may only look; `disabled` is also `true` while a save runs. */
+  readonly readOnly?: boolean;
+  /** The authenticator as saved; absent while one is added. */
+  readonly authenticator?: AuthenticatorView;
+  /** The type as the server describes it. */
+  readonly typeMeta?: AuthenticatorTypeView;
+  /** The type's fields as the server describes them, with their labels in the reader's language. */
+  readonly fields?: readonly AuthenticatorFieldView[];
+  /** Whether each secret is saved, by field path; never its value. */
+  readonly secrets?: Readonly<Record<string, boolean>>;
+  /** What is wrong with a field, by field path, once saving or testing was tried. */
+  readonly problems?: Readonly<Record<string, string>>;
+  /**
+   * The address to register with the identity provider. While an authenticator is added it is Better Auth's callback for
+   * the name as it is typed, absent while the name cannot be used. The page shows it only for `oidc` and `social`, so a
+   * form of another type shows it itself when its provider needs one. While one is changed it is the first of the type's
+   * `callbackHints`, which the page already shows above the form: do not show it again.
+   */
+  readonly callbackUrl?: string;
+  /** Better Auth's public address, such as `https://app.example.com/api/auth`. */
+  readonly authBase?: string;
 }
 
 /** What an authenticator type adds to the browser. */
@@ -104,6 +130,55 @@ export interface ClientAuthenticatorType<
   readonly accountSecurityPanel?: LazyComponentLoader<AccountSecurityPanelProps>;
   /** Replaces the type's generated settings form. */
   readonly settingsForm?: LazyComponentLoader<AuthenticatorSettingsFormProps>;
+}
+
+/** An authenticator type the application could offer once somebody activates it. */
+export type AuthenticatorPlaceholder = {
+  /** The `type` the server registers once it is active, from when on the placeholder is no longer shown. */
+  readonly type: string;
+  /** The type's name; as text, or a key of a client locale. */
+  readonly title: SignInMethodText | string;
+  readonly icon?: ComponentType<{ readonly className?: string }>;
+} & (
+  | {
+      /** One line to give a development agent, which activates the type; shown with a button that copies it. */
+      readonly activationPrompt: SignInMethodText | string;
+      readonly activation?: undefined;
+    }
+  | {
+      /** What to show instead of the line, loaded when somebody chooses the type. */
+      readonly activation: LazyComponentLoader<AuthenticatorActivationProps>;
+      readonly activationPrompt?: undefined;
+    }
+);
+
+export interface AuthenticatorActivationProps {
+  readonly type: string;
+}
+
+/** The registry behind `authenticatorPlaceholdersToken`. */
+export interface AuthenticatorPlaceholderRegistry {
+  /** Adds a placeholder and returns a function that removes it. A second one for the same type is refused. */
+  register(placeholder: AuthenticatorPlaceholder): () => void;
+  list(): readonly AuthenticatorPlaceholder[];
+}
+
+export function createAuthenticatorPlaceholderRegistry(): AuthenticatorPlaceholderRegistry {
+  const placeholders = new Map<string, AuthenticatorPlaceholder>();
+  return {
+    register(placeholder) {
+      const { type } = placeholder;
+      if (placeholders.has(type))
+        throw new Error(
+          `A placeholder for the authenticator type "${type}" is already registered.`,
+        );
+      placeholders.set(type, placeholder);
+      return () => {
+        if (placeholders.get(type) === placeholder) placeholders.delete(type);
+      };
+    },
+    list: () => [...placeholders.values()],
+  };
 }
 
 /** The registry behind `clientAuthenticatorTypesToken`: plugins add their authenticator types to it at boot. */

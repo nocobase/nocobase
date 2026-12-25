@@ -39,6 +39,8 @@ export function useAuthenticatorList(): AnswerQuery<AuthenticatorList> {
 }
 
 export interface AuthenticatorApi {
+  /** The configuration's revision as it is now, to save over a change that was just made. */
+  readonly revision: () => Promise<string>;
   readonly create: (
     input: AuthenticatorCreateInput,
   ) => Promise<AuthenticatorChange>;
@@ -74,6 +76,10 @@ export function useAuthenticatorApi(): AuthenticatorApi {
         .then(({ data }) => data);
     const at = (name: string) => `${PATH}/${encodeURIComponent(name)}`;
     return {
+      revision: () =>
+        api
+          .request<AuthenticatorList>({ path: PATH })
+          .then(({ meta }) => meta.configuration.revision),
       create: (input) => send('POST', PATH, input),
       update: (name, input) => send('PATCH', at(name), input),
       remove: (name, revision) =>

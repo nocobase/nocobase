@@ -43,6 +43,8 @@ vi.mock('../../settings/data.js', () => ({
   useAuthenticationSettings: () => settings.current,
 }));
 
+const { SsoGuideContent } =
+  await import('../../pages/sso-guide-page-content.js');
 const { default: SsoGuidePage } = await import('../../pages/sso-guide-page.js');
 
 const router = vi.hoisted(() => ({
@@ -63,7 +65,10 @@ function renderGuide(type: 'sso' | 'social' = 'social'): void {
     >
       <Navigator />
       <Routes>
-        <Route path='/settings/authentication/sso' element={<SsoGuidePage />} />
+        <Route
+          path='/settings/authentication/sso'
+          element={<SsoGuideContent t={translate as never} />}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -83,6 +88,18 @@ const read = {
 
 beforeEach(() => {
   i18n.resource = enUS;
+});
+
+it('leads from the guide’s former address to the Authentication page', () => {
+  render(
+    <MemoryRouter initialEntries={['/settings/authentication/sso?type=social']}>
+      <Routes>
+        <Route path='/settings/authentication' element={<p>Settings</p>} />
+        <Route path='/settings/authentication/sso' element={<SsoGuidePage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Settings')).toBeInTheDocument();
 });
 
 describe('the single sign-on guide in Chinese', () => {

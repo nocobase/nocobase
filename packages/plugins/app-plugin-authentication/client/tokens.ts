@@ -3,7 +3,10 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import type { ClientAuthenticatorTypeRegistry } from './authenticators.js';
+import type {
+  AuthenticatorPlaceholderRegistry,
+  ClientAuthenticatorTypeRegistry,
+} from './authenticators.js';
 
 export const authenticationClientToken: ServiceToken<unknown> =
   createServiceToken<unknown>('@nocobase/authentication/client');
@@ -35,6 +38,16 @@ export const authenticationClientSettingsToken: ServiceToken<AuthenticationClien
 export const clientAuthenticatorTypesToken: ServiceToken<ClientAuthenticatorTypeRegistry> =
   createServiceToken<ClientAuthenticatorTypeRegistry>(
     '@nocobase/authentication/client/authenticator-types',
+  );
+
+/**
+ * Authenticator types the application could offer once somebody activates them, such as those of a plugin that is
+ * installed but not registered. Empty unless the application or a plugin registers one at boot with
+ * `container.resolve(authenticatorPlaceholdersToken).register({...})`.
+ */
+export const authenticatorPlaceholdersToken: ServiceToken<AuthenticatorPlaceholderRegistry> =
+  createServiceToken<AuthenticatorPlaceholderRegistry>(
+    '@nocobase/authentication/client/authenticator-placeholders',
   );
 
 /** A permission the signed-in person may hold, in the shape client routes declare in `authz`. */

@@ -44,6 +44,8 @@ export interface AuthenticatorFieldView {
   readonly secret: boolean;
   readonly default?: unknown;
   readonly placeholder?: string;
+  /** Whether the form keeps it under a collapsed "Advanced settings". */
+  readonly advanced?: boolean;
   readonly options?: readonly {
     readonly value: string;
     readonly label: string;

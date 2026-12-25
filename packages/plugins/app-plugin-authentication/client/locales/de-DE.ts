@@ -76,11 +76,7 @@ const deDE: LocaleResource<typeof enUS> = {
       store: 'Hier gespeichert',
     },
     columns: {
-      actions: 'Aktionen',
       source: 'Quelle',
-      method: 'Methode',
-      config: 'Konfiguration',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} Tag',
@@ -93,21 +89,8 @@ const deDE: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} Sekunden',
     },
     tabs: {
-      methods: 'Anmeldemethoden',
-      registration: 'Registrierung',
-      password: 'Passwort und Wiederherstellung',
+      authenticators: 'Anmeldemethoden',
       session: 'Sitzungen und Sicherheit',
-    },
-    issues: {
-      title_one: '{{count}} Punkt braucht Aufmerksamkeit',
-      title_other: '{{count}} Punkte brauchen Aufmerksamkeit',
-      passwordResetUnavailable:
-        'Die Passwortwiederherstellung ist aus: Wer sein Passwort vergisst, muss einen Administrator bitten, es zurückzusetzen.',
-      publicOriginMissing:
-        'app.publicOrigin ist nicht gesetzt: Links in E-Mails und Callback-URLs für die Anmeldung über Drittanbieter können nicht erstellt werden.',
-      registrationFeedback:
-        'Wer sich mit einer E-Mail-Adresse registriert, die bereits ein Konto hat, erhält keinen Hinweis. Aktivieren Sie die Anmeldung nach der Registrierung, die E-Mail-Bestätigung oder einen Hinweis für bestehende Benutzer.',
-      view: 'Anzeigen',
     },
     status: {
       enabled: 'An',
@@ -117,14 +100,8 @@ const deDE: LocaleResource<typeof enUS> = {
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
-      details: 'Details',
-      howToEnable: 'So aktivieren Sie es',
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
-      noteMigration:
-        'Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen eine Datenbankmigration.',
-      noteUsers:
-        'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
         title: 'Passwort',
         descriptionEmail: 'E-Mail und Passwort',
@@ -158,17 +135,6 @@ const deDE: LocaleResource<typeof enUS> = {
           'Mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel anmelden',
       },
     },
-    signInPage: {
-      title: 'Inhalte der Anmeldeseite',
-      password: 'E-Mail oder Benutzername und Passwort',
-      signUp: 'Noch kein Konto? Registrieren',
-      forgotPassword: 'Passwort vergessen',
-      providers: 'Mit {{names}} anmelden',
-      noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
-      noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
-      notRendered: 'aktiviert, aber Ihre Anmeldeseite zeigt es nicht an',
-      hidden: 'nicht angezeigt',
-    },
     registration: {
       title: 'Selbstregistrierung',
       selfSignUp: 'Personen können sich selbst registrieren',
@@ -185,7 +151,6 @@ const deDE: LocaleResource<typeof enUS> = {
       inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
-      title: 'Passwortregeln',
       username: 'Benutzername',
       usernameValue:
         '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
@@ -194,8 +159,6 @@ const deDE: LocaleResource<typeof enUS> = {
       characters: 'Zeichen',
     },
     reset: {
-      title: 'Passwort vergessen (Wiederherstellung per E-Mail)',
-      off: 'Aus',
       enabled: 'Per E-Mail wiederherstellen',
       senderMailer: 'Verwendet den Mailer {{name}}',
       senderInline: 'Verwendet auth.email ({{provider}})',
@@ -204,7 +167,7 @@ const deDE: LocaleResource<typeof enUS> = {
       sender_none: 'Es ist kein E-Mail-Versand konfiguriert',
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
-        'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
+        'Nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
       customLabel: 'Zurücksetzungs-E-Mails',
       mailer: 'Versanddienst',
       mailerDefault: 'Standard-Versanddienst ({{name}})',
@@ -229,13 +192,13 @@ const deDE: LocaleResource<typeof enUS> = {
       signingKeys: 'Signaturschlüssel',
       keys_authSecret: 'Ein einzelnes auth.secret, ohne Versionen',
       keys_authSecrets_one:
-        'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Version behalten',
+        'Gesetzt in auth.secrets, aktuell v{{version}}, {{count}} ältere Version behalten',
       keys_authSecrets_other:
-        'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Versionen behalten',
+        'Gesetzt in auth.secrets, aktuell v{{version}}, {{count}} ältere Versionen behalten',
       keys_secretsKeys_one:
-        'Abgeleitet von secrets.keys · aktuell v{{version}}, {{count}} ältere Version behalten',
+        'Abgeleitet von secrets.keys, aktuell v{{version}}, {{count}} ältere Version behalten',
       keys_secretsKeys_other:
-        'Abgeleitet von secrets.keys · aktuell v{{version}}, {{count}} ältere Versionen behalten',
+        'Abgeleitet von secrets.keys, aktuell v{{version}}, {{count}} ältere Versionen behalten',
       oauthTokens: 'Tokens von Drittanbietern',
       encrypted: 'Verschlüsselt gespeichert',
       notEncrypted: 'Unverschlüsselt gespeichert',
@@ -268,7 +231,7 @@ const deDE: LocaleResource<typeof enUS> = {
       discardDescription:
         'Ihre Änderungen sind nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
       keepEditing: 'Weiter bearbeiten',
-      readOnlyFrom: 'Hier nicht änderbar · festgelegt durch',
+      readOnlyFrom: 'Hier nicht änderbar, festgelegt durch',
       unit: 'Einheit',
       units: {
         seconds: 'Sekunden',
@@ -302,6 +265,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Sie haben keine Berechtigung, diese Einstellungen zu ändern.',
         failed:
           'Die Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.',
+        partial: 'Nur ein Teil der Änderungen wurde gespeichert.',
       },
     },
   },
@@ -320,7 +284,7 @@ const deDE: LocaleResource<typeof enUS> = {
       note1:
         'Niemand wird gezwungen, sie zu nutzen: Jede Person richtet sie selbst unter „Konto und Sicherheit“ ein.',
       after:
-        'Unter „Anmeldemethoden“ zeigt die Zeile „An“, und „Konto und Sicherheit“ zeigt einen Abschnitt „Zwei-Faktor-Authentifizierung“.',
+        '„Konto und Sicherheit“ zeigt einen Abschnitt „Zwei-Faktor-Authentifizierung“.',
     },
     passkey: {
       title: 'Passkeys aktivieren',
@@ -331,7 +295,7 @@ const deDE: LocaleResource<typeof enUS> = {
       note2:
         'Wird die Domain nach der Bereitstellung geändert, werden alle bereits hinzugefügten Passkeys ungültig.',
       after:
-        'Unter „Anmeldemethoden“ zeigt die Zeile „An“, die Anmeldeseite bietet „Mit einem Passkey anmelden“ an, und „Konto und Sicherheit“ zeigt einen Abschnitt „Passkeys“.',
+        'Die Anmeldeseite bietet „Mit einem Passkey anmelden“ an, und „Konto und Sicherheit“ zeigt einen Abschnitt „Passkeys“.',
     },
   },
   prompt: {
@@ -472,11 +436,6 @@ const deDE: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
     loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
-    edit: 'Bearbeiten',
-    editNamed: '{{name}} bearbeiten',
-    view: 'Ansehen',
-    viewNamed: '{{name}} ansehen',
-    close: 'Schließen',
     copy: '{{name}} kopieren',
     copied: 'Kopiert',
     copyFailed:
@@ -484,6 +443,7 @@ const deDE: LocaleResource<typeof enUS> = {
     columns: {
       name: 'Name',
       type: 'Typ',
+      config: 'Konfiguriert in {{path}}',
     },
     signIn: {
       failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
@@ -495,14 +455,10 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Anmeldemethode hinzufügen',
-      editTitle: '{{name}} bearbeiten',
       addDescription:
         'Sie wird nach dem Speichern sofort verwendet, ohne Neustart.',
       nameHint:
         'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Später nicht mehr änderbar.',
-      enabled: 'Eingeschaltet',
-      usernameHint:
-        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
       callbackUrl: 'Callback-URL',
       callbackHint: 'Registrieren Sie diese Adresse beim Identitätsanbieter.',
       locked:
@@ -522,6 +478,9 @@ const deDE: LocaleResource<typeof enUS> = {
         name: 'Höchstens 32 Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.',
         nameTaken: 'Dieser Name ist bereits vergeben.',
       },
+      added: '{{name}} wurde hinzugefügt',
+      create: 'Hinzufügen und einschalten',
+      advanced: 'Erweiterte Einstellungen',
     },
     restore: {
       title: '{{name}} wiederherstellen?',
@@ -535,6 +494,55 @@ const deDE: LocaleResource<typeof enUS> = {
       description:
         'Mit {{name}} verknüpfte Konten: {{total}}. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
       action: 'Trotzdem ändern',
+    },
+    actionsFor: 'Aktionen für {{name}}',
+    use: '{{name}} verwenden',
+    turnOn: 'Einschalten',
+    turnOff: 'Ausschalten',
+    turnedOn: '{{name}} ist eingeschaltet',
+    turnedOff: '{{name}} ist ausgeschaltet',
+    toggleFailed:
+      '{{name}} konnte nicht geändert werden. Versuchen Sie es erneut.',
+    linkedAccounts: 'Verknüpfte Konten',
+    usedByLabel: 'Verwendet von',
+    usedBy: 'Verwendet von {{names}}',
+    inCode:
+      'Der Code der Anwendung konfiguriert dies in {{path}}. Hier wird es nur angezeigt.',
+    notOnPage: 'Eingeschaltet, aber Ihre Anmeldeseite zeigt es nicht an.',
+    openSettings: 'Einstellungen öffnen',
+    password: {
+      title: 'E-Mail und Passwort',
+      rules: 'Anmeldung und Passwort',
+      registration: 'Registrierung und Einladungen',
+      recovery: 'Passwortwiederherstellung',
+      off: 'Niemand kann sich mit einem Passwort anmelden, registrieren oder ein Passwort wiederherstellen. Passwörter, Benutzernamen und diese Einstellungen bleiben erhalten.',
+      username: 'Anmeldung mit Benutzername',
+      usernameHint:
+        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
+    },
+    commandLine: {
+      bearer: 'Zugriff mit Bearer-Token',
+      bearerHint:
+        'Befehlszeilenwerkzeuge rufen die API nach der Anmeldung mit diesem Token auf.',
+    },
+    apiKeys: {
+      description:
+        'Schlüssel werden auf der Seite „API-Schlüssel“ erstellt und widerrufen. Beim Ausschalten bleiben vorhandene Schlüssel erhalten, werden aber nicht akzeptiert.',
+      manage: 'API-Schlüssel verwalten',
+    },
+    activation: {
+      title: '{{name}} aktivieren',
+      hint: 'Geben Sie diese Zeile Ihrem Entwicklungs-Agenten. Nach dem erneuten Bereitstellen lässt sich dieser Typ hier hinzufügen.',
+    },
+    remove: {
+      title: '{{name}} löschen?',
+      description:
+        'Die Anmeldung damit ist sofort nicht mehr möglich, und die Einstellungen werden gelöscht.',
+      linked:
+        'Die Anmeldung damit ist sofort nicht mehr möglich, und die Einstellungen werden gelöscht. Verknüpfte Konten: {{total}}.',
+      action: 'Löschen',
+      done: '{{name}} wurde gelöscht',
+      failed: '{{name}} konnte nicht gelöscht werden. Versuchen Sie es erneut.',
     },
   },
   account: {

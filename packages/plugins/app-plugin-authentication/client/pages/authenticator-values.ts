@@ -53,6 +53,40 @@ export function initialValues(
   );
 }
 
+/** The settings of a type that only one choice of another setting uses, by type and path. */
+const USED_WITH: Readonly<
+  Record<
+    string,
+    Readonly<Record<string, { readonly path: string; readonly value: string }>>
+  >
+> = { social: { tenantId: { path: 'provider', value: 'microsoft' } } };
+
+/** Whether the other settings leave this one a use, such as the tenant of Microsoft alone. */
+export function isFieldUsed(
+  type: string,
+  path: string,
+  values: AuthenticatorValues,
+): boolean {
+  const condition = USED_WITH[type]?.[path];
+  return !condition || valueAt(values, condition.path) === condition.value;
+}
+
+/** The values with the unused settings empty, except for those that cannot be changed here. */
+export function withoutUnused(
+  type: string,
+  fields: readonly AuthenticatorFieldView[],
+  values: AuthenticatorValues,
+  readonlyFields: ReadonlySet<string>,
+): AuthenticatorValues {
+  return fields.reduce(
+    (kept, { path }) =>
+      isFieldUsed(type, path, values) || readonlyFields.has(path)
+        ? kept
+        : withValue(kept, path, ''),
+    values,
+  );
+}
+
 /** The required fields that hold nothing; a saved secret counts as filled. */
 export function missingFields(
   fields: readonly AuthenticatorFieldView[],
@@ -99,6 +133,25 @@ export function changedValues(
   return changes;
 }
 
+/** What was changed from `before`, over the values the server has now: the unchanged ones follow it. */
+export function rebasedValues(
+  before: AuthenticatorValues,
+  values: AuthenticatorValues,
+  after: AuthenticatorValues,
+): AuthenticatorValues {
+  return Object.fromEntries(
+    [...new Set([...Object.keys(after), ...Object.keys(values)])].map((key) => {
+      const [old, value, next] = [before[key], values[key], after[key]];
+      if (isGroup(value) && isGroup(next))
+        return [key, rebasedValues(isGroup(old) ? old : {}, value, next)];
+      return [
+        key,
+        JSON.stringify(old) === JSON.stringify(value) ? next : value,
+      ];
+    }),
+  );
+}
+
 /** A value as it is saved: text without the space around it, a list without its empty lines, and `null` for nothing. */
 function cleaned(value: unknown): unknown {
   const result: unknown =
@@ -121,4 +174,27 @@ function isEmpty(value: unknown): boolean {
 
 function isGroup(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Settings read together besides an identifier and its secret, by path. */
+const PAIRS: Readonly<Record<string, string>> = { expiresIn: 'interval' };
+
+/** The rows a type's fields are drawn in: one each, except for two that belong together, such as an id and its secret. */
+export function fieldRows(
+  fields: readonly AuthenticatorFieldView[],
+): readonly (readonly AuthenticatorFieldView[])[] {
+  const rows: AuthenticatorFieldView[][] = [];
+  for (const field of fields) {
+    const [before, second] = rows.at(-1) ?? [];
+    const paired =
+      before &&
+      !second &&
+      before.type === 'string' &&
+      field.type === 'string' &&
+      !before.options &&
+      ((field.secret && !before.secret) || PAIRS[before.path] === field.path);
+    if (paired) rows.at(-1)!.push(field);
+    else rows.push([field]);
+  }
+  return rows;
 }

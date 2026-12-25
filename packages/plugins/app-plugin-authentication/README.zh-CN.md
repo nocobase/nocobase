@@ -11,7 +11,7 @@
 | 单元                            | 内容                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `authenticationSettings`        | 页面：系统设置 › 身份认证（`/settings/authentication`）                  |
-| `authenticationSsoGuide`        | 页面：单点登录和社交登录指南（`/settings/authentication/sso`）           |
+| `authenticationSsoGuide`        | 旧的单点登录指南地址，跳转到「认证器」标签页                             |
 | `authenticationTwoFactorGuide`  | 页面：两步验证指南（`/settings/authentication/two-factor`）              |
 | `authenticationPasskeyGuide`    | 页面：通行密钥指南（`/settings/authentication/passkey`）                 |
 | `accountSecurity`               | 页面：个人设置 › 账号与安全（`/me/security`）                            |
@@ -53,8 +53,8 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 | `@nocobase/app-plugin-authentication/client/plugin`                                  | 只导入客户端注册函数 `authentication()`                                                                                                 |
 | `@nocobase/app-plugin-authentication/client/actions`                                 | 无页面依赖的认证动作 hooks 和 `useAuthenticationErrorResolver()`                                                                        |
 | `@nocobase/app-plugin-authentication/client/settings-components`                     | 设置页面通用组件：`PageContainer`、`PageHeader`、`Panel`、`SettingsPage`、`SettingsLoadError`、`RetryButton`                            |
-| `@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page` | 接管身份认证页面使用：`useAuthenticationSettingsPage`、`Issues`、`MethodsTab`、`RegistrationTab`、`PasswordTab`、`SessionTab`           |
-| `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 接管单点登录指南使用：`SsoGuideContent`                                                                                                 |
+| `@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page` | 接管身份认证页面使用：`useAuthenticationSettingsPage`、`AuthenticatorsTab`、`SessionTab`                                                |
+| `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 原单点登录指南的内容 `SsoGuideContent`，供仍使用它的应用保留；默认页面不再渲染它，而是跳转到「认证器」标签页                            |
 | `@nocobase/app-plugin-authentication/client/page-parts/method-guide-page`            | 接管两步验证或通行密钥指南使用：`MethodGuideContent`                                                                                    |
 | `@nocobase/app-plugin-authentication/client/page-parts/account-security-page`        | 接管账号与安全页面使用：`useAccountSecurity`、`ProfilePanel`、`PasswordPanel`、`DevicesPanel`、`LinkedAccountsPanel`                    |
 | `@nocobase/app-plugin-authentication/package.json`                                   | 包的清单                                                                                                                                |
@@ -67,7 +67,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 - 守卫：`AuthenticationGuard`、`RequiredAuthentication`、`GuestAuthentication`。访客路由在登录成功后跳转到 `?redirect=` 指定的应用内路径，没有时跳转到 `/`。
 - 路由 ID：`AUTHENTICATION_SETTINGS_ROUTE_ID`、`AUTHENTICATION_SSO_GUIDE_ROUTE_ID`、`AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`、`AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`、`ACCOUNT_SECURITY_ROUTE_ID`。
 - 认证动作：`usePasswordLogin`、`usePasswordRegistration`、`usePasswordResetRequest`、`usePasswordReset`，均返回 `{ submit, isPending, error }`，后三个还返回 `isSuccess`。`error` 为 `{ message, code }`：`code` 是服务端错误码，`message` 是插件按错误码给出的本地化文案，不会是服务端返回的英文消息。
-- 其他：`useSignUpAvailable()`、`usePasswordResetCapability()`、`useAuthenticationSettings()`、`useAuthenticationProviders()`、`createAuthClient`、`AuthConfig`（Better Auth 客户端选项类型）、`authenticationClientToken`、`authenticationPermissionCheckToken`。
+- 其他：`usePasswordSignInAvailable()`、`useSignUpAvailable()`、`usePasswordResetCapability()`、`useAuthenticationSettings()`、`useAuthenticationProviders()`、`createAuthClient`、`AuthConfig`（Better Auth 客户端选项类型）、`authenticationClientToken`、`authenticationPermissionCheckToken`、`authenticatorPlaceholdersToken`。
 
 ## API 文档
 
@@ -84,6 +84,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 - 页面在 `client/pages/auth/`，把插件的认证动作 hooks 接到通过 NocoBase UI Library 安装的展示组件上（`client/extensions/nocobase-auth-forms/`、`nocobase-auth-methods/`、`nocobase-auth-split-layout/`）。这些文件属于应用，可以直接修改，但优先通过页面和组件的 props 组合定制。
 - `/device` 页面（`client/pages/auth/device.tsx`，`auth: 'optional'`）配合 `client/extensions/nocobase-device-approval/`，让命令行工具通过浏览器完成登录确认；未登录的访问者会被带到 `/login?redirect=...`，登录后再回到该页面。
 - 登录页通过 `useAuthenticatorSignInButtons()` 和 `useAuthenticatorSignInMethods()` 显示已启用的登录方式，在「系统设置 › 身份认证 › 认证器」中添加或启用后，刷新登录页即可看到，无需修改代码。`client/plugins.ts` 以 `authentication()` 注册插件；只有自行编写按钮或表单、不使用这两个 hooks 的登录页，才需要传入 `signInButtons` 和 `signInMethods` 列出页面实际显示的内容。
+- 在「认证器」标签页关闭「邮箱和密码」（即 `auth.emailAndPassword.enabled: false`）后，邮箱登录、用户名登录和密码注册立即不可用，登录页通过 `usePasswordSignInAvailable()` 隐藏密码表单；用户名、密码和相关设置保留，重新启用即可恢复。自行编写的登录页也应使用这个 hook。
 - 关闭自助注册时设置 `auth.emailAndPassword.disableSignUp: true`；模板的登录表单会隐藏注册链接，`/register` 会跳转回 `/login`，页面和路由保留，改回设置即可恢复。
 
 ### 客户端会话准备
@@ -102,7 +103,9 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 
 部署密钥写在 `config.yml` 的 `secrets.keys` 或环境变量 `SECRETS_KEYS` 中：Better Auth 的密钥由它派生，已有的 `auth.secret` 作为旧密钥保留，用于解密之前加密的数据。更换当前密钥会让所有用户重新登录。
 
-单点登录或社交登录的提供方缺少必要配置（如缺少 client id、client secret，或 `genericOAuth()` 缺少 discovery 或 authorization URL）时，身份认证页面会在对应登录方式的行内列出该提供方和它缺少的配置项；该登录方式下没有任何一个配置完整的提供方时，状态显示为「待补全」。`GET /api/authentication/settings` 以 `incomplete` 状态和 `incompleteProviders` 字段返回这些信息。
+单点登录或社交登录的提供方缺少必要配置（如缺少 client id、client secret，或 `genericOAuth()` 缺少 discovery 或 authorization URL）时，身份认证页面会把该提供方标为异常，并在其右侧面板列出缺少的配置项。`GET /api/authentication/settings` 以 `incompleteProviders` 字段返回这些信息，没有任何一个配置完整的提供方时，该登录方式的状态为 `incomplete`。
+
+关闭、恢复或删除登录方式时，如果操作后没有其他可以单独登录的方式，`PATCH /api/authentication/settings` 以及更新、删除认证器的接口会返回 `400`，`error.reason` 为 `AUTHENTICATION_LAST_SIGN_IN_METHOD`，避免所有人都无法登录。
 
 ### 初始管理员
 

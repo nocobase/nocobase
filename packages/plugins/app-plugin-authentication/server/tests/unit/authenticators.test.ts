@@ -140,6 +140,23 @@ describe('compiled authenticators', () => {
     expect(validateClient('nocobase-cli')).toBe(false);
   });
 
+  it.each([
+    [undefined, 'GitHub'],
+    ['  ', 'GitHub'],
+    [' Staff sign-in ', 'Staff sign-in'],
+  ])(
+    'calls a social provider labeled %j %s on the sign-in page',
+    (label, shown) => {
+      const { snapshot, merged } = compile({
+        staff: { ...github, ...(label === undefined ? {} : { label }) },
+      });
+      expect(snapshot.publicSignIn).toMatchObject([
+        { name: 'staff', provider: 'github', label: shown },
+      ]);
+      expect(merged.socialProviders?.github).not.toHaveProperty('label');
+    },
+  );
+
   it('turns on only what is declared and not disabled', () => {
     expect(compile({}).merged).toEqual({});
     const disabled = compile({ github: { ...github, enabled: false } });

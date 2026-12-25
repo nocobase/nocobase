@@ -13,12 +13,14 @@ import type {
 import { createAuthClient, type AuthConfig } from './auth-client.js';
 import {
   clientAuthenticatorPlugins,
+  createAuthenticatorPlaceholderRegistry,
   createClientAuthenticatorTypeRegistry,
   type ClientAuthenticatorEntry,
 } from './authenticators.js';
 import {
   authenticationClientSettingsToken,
   authenticationClientToken,
+  authenticatorPlaceholdersToken,
   clientAuthenticatorTypesToken,
 } from './tokens.js';
 
@@ -60,6 +62,10 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
       clientPlugin: () => deviceAuthorizationClient(),
     });
     container.instance(clientAuthenticatorTypesToken, types);
+    container.instance(
+      authenticatorPlaceholdersToken,
+      createAuthenticatorPlaceholderRegistry(),
+    );
     // Created when the first page asks for it, once every plugin has booted and registered its types.
     container.singleton(authenticationClientToken, () => {
       const { authenticators, plugins, ...config } =

@@ -53,6 +53,7 @@ const zhCN: AuditLocaleResource = {
         '使用尚未关联的外部账号登录时，自动创建用户，或仅允许已有用户登录。',
       label: '登录页名称',
       labelHint: '登录按钮上的文字。留空时使用认证器名称。',
+      socialLabelHint: '登录按钮上的文字。留空时使用提供方名称，如 GitHub。',
       discoveryUrl: '发现地址',
       discoveryUrlHint:
         '提供方的 OpenID Connect 配置地址，其他地址会自动获取。',
@@ -101,6 +102,7 @@ const zhCN: AuditLocaleResource = {
       inUse: '{{name}} 正在使用中：{{labels}}。请先在那里换用其他认证器。',
       identityChange:
         '此修改可能导致 {{total}} 个已关联账号无法登录。请确认后继续。',
+      lastSignInMethod: '这是最后一种可用的登录方式，请先启用其他登录方式。',
       secretRequired:
         '地址指向了另一台服务器，请重新填写密钥。如果密钥由部署设置，请在部署配置中修改地址。',
       testLimited: '连接测试过于频繁，请一分钟后再试。',

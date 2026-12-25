@@ -57,6 +57,8 @@ const idID: AuditLocaleResource = {
         'Apakah masuk dengan akun yang belum ditautkan membuat pengguna baru, atau hanya pengguna yang sudah ada yang boleh masuk.',
       label: 'Nama di halaman masuk',
       labelHint: 'Teks tombol masuk. Nama metode jika kosong.',
+      socialLabelHint:
+        'Teks tombol masuk. Nama penyedia, seperti GitHub, jika kosong.',
       discoveryUrl: 'URL penemuan',
       discoveryUrlHint:
         'Alamat konfigurasi OpenID Connect milik penyedia. Alamat lain ditemukan secara otomatis.',
@@ -116,6 +118,8 @@ const idID: AuditLocaleResource = {
         '{{name}} sedang dipakai: {{labels}}. Pilih metode lain di sana terlebih dahulu.',
       identityChange:
         'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk. Konfirmasikan untuk melanjutkan.',
+      lastSignInMethod:
+        'Ini adalah cara masuk terakhir. Aktifkan metode masuk lain terlebih dahulu.',
       secretRequired:
         'Alamat berada di server lain, jadi rahasia harus dimasukkan lagi. Jika rahasia diatur oleh deployment, ubah alamatnya di sana.',
       testLimited: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',

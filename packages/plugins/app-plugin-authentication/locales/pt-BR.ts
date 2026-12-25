@@ -58,6 +58,8 @@ const ptBR: AuditLocaleResource = {
         'Define se o acesso com uma conta ainda não vinculada cria um usuário ou se somente usuários existentes podem acessar.',
       label: 'Nome na página de acesso',
       labelHint: 'Texto do botão de acesso. O nome do método quando vazio.',
+      socialLabelHint:
+        'Texto do botão de acesso. O nome do provedor, como GitHub, quando vazio.',
       discoveryUrl: 'URL de descoberta',
       discoveryUrlHint:
         'O endereço da configuração OpenID Connect do provedor. Os outros endereços são encontrados automaticamente.',
@@ -116,6 +118,8 @@ const ptBR: AuditLocaleResource = {
         '{{name}} está em uso: {{labels}}. Escolha outro método lá primeiro.',
       identityChange:
         'Esta alteração pode impedir o acesso de {{total}} contas vinculadas. Confirme para continuar.',
+      lastSignInMethod:
+        'Esta é a última forma de entrar. Ative antes outro método de login.',
       secretRequired:
         'O endereço é de outro servidor, por isso é preciso informar o segredo novamente. Se a implantação define o segredo, altere o endereço nela.',
       testLimited: 'Muitos testes de conexão. Tente novamente em um minuto.',

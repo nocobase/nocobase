@@ -53,6 +53,7 @@ const zhTW: AuditLocaleResource = {
         '使用尚未關聯的外部帳號登入時，自動建立使用者，或僅允許現有使用者登入。',
       label: '登入頁名稱',
       labelHint: '登入按鈕上的文字。留空時使用驗證器名稱。',
+      socialLabelHint: '登入按鈕上的文字。留空時使用提供者名稱，如 GitHub。',
       discoveryUrl: '探索網址',
       discoveryUrlHint:
         '提供者的 OpenID Connect 設定網址，其他網址會自動取得。',
@@ -102,6 +103,7 @@ const zhTW: AuditLocaleResource = {
       inUse: '{{name}} 正在使用中：{{labels}}。請先在那裡換用其他驗證器。',
       identityChange:
         '此修改可能導致 {{total}} 個已連結帳號無法登入。請確認後繼續。',
+      lastSignInMethod: '這是最後一種可用的登入方式，請先啟用其他登入方式。',
       secretRequired:
         '位址指向另一台伺服器，請重新填寫密鑰。如果密鑰由部署設定，請在部署設定中修改位址。',
       testLimited: '連線測試過於頻繁，請一分鐘後再試。',

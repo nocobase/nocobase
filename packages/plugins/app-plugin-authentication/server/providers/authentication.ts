@@ -397,6 +397,16 @@ export class AuthenticationProvider<
               .increment(userId, 1, 60_000),
           hiddenProviders: () =>
             container.resolve(signInMethodsToken).hiddenProviders(),
+          passwordSignIn: () =>
+            this.app.config.get<AuthConfig>('auth')?.emailAndPassword
+              ?.enabled !== false,
+          completeProviders: async () =>
+            (
+              await container
+                .resolve(authenticationSettingsServiceToken)
+                .providers()
+            ).map(({ id }) => id),
+          signInMethods: () => container.resolve(signInMethodsToken).list(),
         }),
     );
     this.app.container.instance(beforeUserRemovalToken, new Set());

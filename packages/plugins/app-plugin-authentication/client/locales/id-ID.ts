@@ -71,11 +71,7 @@ const idID: LocaleResource<typeof enUS> = {
       store: 'Disimpan di sini',
     },
     columns: {
-      actions: 'Tindakan',
       source: 'Sumber',
-      method: 'Metode',
-      config: 'Konfigurasi',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} hari',
@@ -88,21 +84,8 @@ const idID: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} detik',
     },
     tabs: {
-      methods: 'Cara masuk',
-      registration: 'Pendaftaran',
-      password: 'Kata sandi dan pemulihan',
+      authenticators: 'Cara masuk',
       session: 'Sesi dan keamanan',
-    },
-    issues: {
-      title_one: '{{count}} item perlu diperhatikan',
-      title_other: '{{count}} item perlu diperhatikan',
-      passwordResetUnavailable:
-        'Pemulihan kata sandi nonaktif: orang yang lupa kata sandi harus meminta administrator untuk meresetnya.',
-      publicOriginMissing:
-        'app.publicOrigin belum diatur: tautan di email dan URL callback masuk pihak ketiga tidak dapat dibuat.',
-      registrationFeedback:
-        'Mendaftar dengan email yang sudah memiliki akun tidak memberi petunjuk apa pun kepada orang tersebut. Aktifkan masuk setelah pendaftaran, verifikasi email, atau pemberitahuan pengguna yang sudah ada.',
-      view: 'Lihat',
     },
     status: {
       enabled: 'Aktif',
@@ -112,14 +95,8 @@ const idID: LocaleResource<typeof enUS> = {
       notConfigured: 'Belum dikonfigurasi',
     },
     methods: {
-      details: 'Detail',
-      howToEnable: 'Cara mengaktifkan',
       missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
-      noteMigration:
-        'Metode yang butuh tabel baru (autentikasi dua faktor, passkey) butuh migrasi basis data.',
-      noteUsers:
-        'Nonaktifkan pengguna, reset kata sandi, atau cabut sesinya dari menu tindakan pada barisnya di Pengguna.',
       password: {
         title: 'Kata sandi',
         descriptionEmail: 'Email dan kata sandi',
@@ -152,18 +129,6 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Masuk dengan sidik jari, wajah, atau kunci keamanan',
       },
     },
-    signInPage: {
-      title: 'Konten halaman masuk',
-      password: 'Email atau nama pengguna dan kata sandi',
-      signUp: 'Belum punya akun? Daftar',
-      forgotPassword: 'Lupa kata sandi',
-      providers: 'Masuk dengan {{names}}',
-      noProviders: 'Tombol masuk pihak ketiga',
-      noButton: 'sudah dikonfigurasi, tidak ada tombol di halaman masuk',
-      notRendered:
-        'sudah diaktifkan, tetapi halaman masuk Anda tidak menampilkannya',
-      hidden: 'tidak ditampilkan',
-    },
     registration: {
       title: 'Pendaftaran mandiri',
       selfSignUp: 'Orang dapat mendaftar sendiri',
@@ -180,7 +145,6 @@ const idID: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email undangan',
     },
     password: {
-      title: 'Aturan kata sandi',
       username: 'Nama pengguna',
       usernameValue:
         '{{min}}–{{max}} huruf, angka, garis bawah, atau titik, tidak membedakan huruf besar/kecil',
@@ -189,8 +153,6 @@ const idID: LocaleResource<typeof enUS> = {
       characters: 'karakter',
     },
     reset: {
-      title: 'Lupa kata sandi (pemulihan lewat email)',
-      off: 'Nonaktif',
       enabled: 'Pulihkan lewat email',
       senderMailer: 'Menggunakan mailer {{name}}',
       senderInline: 'Menggunakan auth.email ({{provider}})',
@@ -199,7 +161,7 @@ const idID: LocaleResource<typeof enUS> = {
       sender_none: 'Pengirim email belum dikonfigurasi',
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
-        'belum diatur, sehingga tautan reset tidak dapat dibuat',
+        'Belum diatur, sehingga tautan reset tidak dapat dibuat',
       customLabel: 'Email atur ulang',
       mailer: 'Layanan pengirim',
       mailerDefault: 'Layanan pengirim default ({{name}})',
@@ -224,13 +186,13 @@ const idID: LocaleResource<typeof enUS> = {
       signingKeys: 'Kunci penandatanganan',
       keys_authSecret: 'Satu auth.secret tanpa versi',
       keys_authSecrets_one:
-        'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diatur di auth.secrets, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_authSecrets_other:
-        'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diatur di auth.secrets, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_secretsKeys_one:
-        'Diturunkan dari secrets.keys · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diturunkan dari secrets.keys, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_secretsKeys_other:
-        'Diturunkan dari secrets.keys · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diturunkan dari secrets.keys, saat ini v{{version}}, {{count}} versi lama disimpan',
       oauthTokens: 'Token pihak ketiga',
       encrypted: 'Disimpan terenkripsi',
       notEncrypted: 'Disimpan tanpa enkripsi',
@@ -262,7 +224,7 @@ const idID: LocaleResource<typeof enUS> = {
       discardDescription:
         'Perubahan Anda belum disimpan. Jika dilanjutkan, perubahan akan hilang.',
       keepEditing: 'Lanjutkan mengedit',
-      readOnlyFrom: 'Tidak bisa diubah di sini · diatur oleh',
+      readOnlyFrom: 'Tidak bisa diubah di sini, diatur oleh',
       unit: 'Satuan',
       units: {
         seconds: 'detik',
@@ -293,6 +255,7 @@ const idID: LocaleResource<typeof enUS> = {
           'Pengaturan yang Anda ubah dikunci oleh konfigurasi penerapan dan tidak bisa diubah di sini.',
         forbidden: 'Anda tidak punya izin untuk mengubah pengaturan ini.',
         failed: 'Pengaturan tidak bisa disimpan. Coba lagi.',
+        partial: 'Hanya sebagian perubahan yang tersimpan.',
       },
     },
   },
@@ -310,8 +273,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Setelah aktif, orang menyiapkan aplikasi autentikator di Akun dan keamanan, lalu setelah kata sandi mereka memasukkan kode 6 digit. Ini memerlukan perubahan kode, migrasi database, dan deploy ulang: berikan prompt di bawah ini kepada agen pengembangan Anda (Claude Code, Codex, dan sejenisnya, di repositori aplikasi). Halaman ini tidak menyimpan apa pun.',
       note1:
         'Tidak ada yang dipaksa menggunakannya: setiap orang menyiapkannya sendiri di Akun dan keamanan.',
-      after:
-        'Di Cara masuk, barisnya menampilkan Aktif, dan Akun dan keamanan menampilkan bagian Autentikasi dua faktor.',
+      after: 'Akun dan keamanan menampilkan bagian Autentikasi dua faktor.',
     },
     passkey: {
       title: 'Aktifkan passkey',
@@ -322,7 +284,7 @@ const idID: LocaleResource<typeof enUS> = {
       note2:
         'Mengganti domain setelah deployment membuat semua passkey yang sudah ditambahkan tidak berlaku.',
       after:
-        'Di Cara masuk, barisnya menampilkan Aktif, halaman masuk menawarkan “Masuk dengan passkey”, dan Akun dan keamanan menampilkan bagian Passkey.',
+        'Halaman masuk menawarkan “Masuk dengan passkey”, dan Akun dan keamanan menampilkan bagian Passkey.',
     },
   },
   prompt: {
@@ -462,17 +424,13 @@ const idID: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Tidak dapat memuat metode.',
     loadFailed: 'Bagian halaman ini tidak dapat dimuat.',
-    edit: 'Edit',
-    editNamed: 'Edit {{name}}',
-    view: 'Lihat',
-    viewNamed: 'Lihat {{name}}',
-    close: 'Tutup',
     copy: 'Salin {{name}}',
     copied: 'Disalin',
     copyFailed: 'Tidak dapat menyalin. Pilih teks lalu salin sendiri.',
     columns: {
       name: 'Nama',
       type: 'Jenis',
+      config: 'Dikonfigurasi di {{path}}',
     },
     signIn: {
       failed: 'Tidak dapat masuk. Coba lagi.',
@@ -484,13 +442,9 @@ const idID: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Tambah metode',
-      editTitle: 'Edit {{name}}',
       addDescription: 'Langsung dipakai setelah disimpan, tanpa memulai ulang.',
       nameHint:
         'Huruf kecil, angka, dan tanda hubung, diawali huruf. Tidak dapat diubah nanti.',
-      enabled: 'Aktif',
-      usernameHint:
-        'Jika dinonaktifkan, orang hanya dapat masuk dengan email dan kata sandi.',
       callbackUrl: 'URL callback',
       callbackHint: 'Daftarkan alamat ini di penyedia identitas.',
       locked: 'Ditetapkan oleh deployment, jadi tidak dapat diubah di sini.',
@@ -507,6 +461,9 @@ const idID: LocaleResource<typeof enUS> = {
         name: 'Gunakan maksimal 32 huruf kecil, angka, dan tanda hubung, diawali huruf.',
         nameTaken: 'Nama ini sudah dipakai.',
       },
+      added: '{{name}} telah ditambahkan',
+      create: 'Tambah dan aktifkan',
+      advanced: 'Pengaturan lanjutan',
     },
     restore: {
       title: 'Pulihkan {{name}}?',
@@ -520,6 +477,54 @@ const idID: LocaleResource<typeof enUS> = {
       description:
         '{{name}} memiliki {{total}} akun tertaut. Setelah perubahan ini, penyedia mungkin mengenali orang-orang ini secara berbeda dan mereka mungkin tidak dapat masuk lagi.',
       action: 'Tetap ubah',
+    },
+    actionsFor: 'Tindakan untuk {{name}}',
+    use: 'Gunakan {{name}}',
+    turnOn: 'Aktifkan',
+    turnOff: 'Nonaktifkan',
+    turnedOn: '{{name}} aktif',
+    turnedOff: '{{name}} nonaktif',
+    toggleFailed: '{{name}} tidak dapat diubah. Coba lagi.',
+    linkedAccounts: 'Akun tertaut',
+    usedByLabel: 'Digunakan oleh',
+    usedBy: 'Digunakan oleh {{names}}',
+    inCode:
+      'Kode aplikasi mengatur ini di {{path}}, jadi di sini hanya ditampilkan.',
+    notOnPage: 'Ini aktif, tetapi halaman masuk Anda tidak menampilkannya.',
+    openSettings: 'Buka pengaturan',
+    password: {
+      title: 'Email dan kata sandi',
+      rules: 'Masuk dan kata sandi',
+      registration: 'Pendaftaran dan undangan',
+      recovery: 'Pemulihan kata sandi',
+      off: 'Tidak ada yang dapat masuk, mendaftar, atau memulihkan akun dengan kata sandi. Kata sandi, nama pengguna, dan pengaturan ini tetap disimpan.',
+      username: 'Masuk dengan nama pengguna',
+      usernameHint:
+        'Jika dinonaktifkan, orang hanya dapat masuk dengan email dan kata sandi.',
+    },
+    commandLine: {
+      bearer: 'Akses token Bearer',
+      bearerHint:
+        'Alat baris perintah memanggil API dengan token ini setelah masuk.',
+    },
+    apiKeys: {
+      description:
+        'Kunci dibuat dan dicabut di halaman kunci API. Saat ini nonaktif, kunci yang ada tetap disimpan tetapi tidak diterima.',
+      manage: 'Kelola kunci API',
+    },
+    activation: {
+      title: 'Aktifkan {{name}}',
+      hint: 'Berikan baris ini kepada agen pengembangan Anda. Setelah aplikasi di-deploy ulang, jenis ini dapat ditambahkan di sini.',
+    },
+    remove: {
+      title: 'Hapus {{name}}?',
+      description:
+        'Mulai sekarang orang tidak dapat lagi masuk dengannya, dan pengaturannya dihapus.',
+      linked:
+        'Mulai sekarang orang tidak dapat lagi masuk dengannya, dan pengaturannya dihapus. Akun tertaut: {{total}}.',
+      action: 'Hapus',
+      done: '{{name}} telah dihapus',
+      failed: '{{name}} tidak dapat dihapus. Coba lagi.',
     },
   },
   account: {

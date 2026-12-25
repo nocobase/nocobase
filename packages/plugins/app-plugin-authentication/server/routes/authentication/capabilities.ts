@@ -23,7 +23,8 @@ const authenticationGetCapabilities: AppApiRouteContribution<AppPluginApplicatio
         operationId: 'authenticationGetCapabilities',
         security: [],
         summary: 'Read public authentication capabilities',
-        description: 'Returns whether password reset by email is configured.',
+        description:
+          'Returns whether people can sign in with a password, and whether password reset by email is configured.',
         tags: ['Authentication'],
         responses: {
           200: dataResponse(
@@ -34,7 +35,10 @@ const authenticationGetCapabilities: AppApiRouteContribution<AppPluginApplicatio
       }),
       (context) =>
         context.json({
-          data: { passwordResetAvailable: auth.passwordResetAvailable() },
+          data: {
+            passwordResetAvailable: auth.passwordResetAvailable(),
+            passwordSignInAvailable: auth.passwordSignInAvailable(),
+          },
         }),
     );
   });

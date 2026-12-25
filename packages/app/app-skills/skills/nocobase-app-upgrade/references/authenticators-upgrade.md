@@ -140,7 +140,19 @@ import { AuthenticatorSecurityPanels } from '@nocobase/app-plugin-authentication
 />;
 ```
 
-`accounts` is `{ items }` with what `client.listAccounts()` answers, and may be left out. An ejected System settings › Authentication page shows the Authenticators list without a change, because it comes with `MethodsTab`; pass it `onReload={settings.refetch}`, so the methods above the list follow a change at once.
+`accounts` is `{ items }` with what `client.listAccounts()` answers, and may be left out. An ejected System settings › Authentication page has to be ejected again: `client/page-parts/authentication-settings-page` now exports `AuthenticatorsTab`, which holds every authenticator with the password, registration and recovery settings, in place of `MethodsTab`, `RegistrationTab` and `PasswordTab`. Eject the page anew and move the project's own changes over.
+
+A login page the project keeps hides its password form while an administrator has password sign-in off:
+
+```tsx
+import { usePasswordSignInAvailable } from '@nocobase/app-plugin-authentication/client';
+
+const passwordAvailable = usePasswordSignInAvailable();
+// Pass [] instead of the password method, and leave out the text and links that belong to it, while it is `false`.
+const methods = useAuthenticatorSignInMethods(
+  passwordAvailable ? [passwordMethod] : [],
+);
+```
 
 ## Linked accounts
 

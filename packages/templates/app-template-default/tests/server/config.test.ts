@@ -429,6 +429,7 @@ describe('application config', () => {
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
         'auth.passwordReset.enabled': false,
+        'auth.emailAndPassword.enabled': false,
         'auth.emailAndPassword.disableSignUp': true,
       };
       const restart = {
@@ -453,7 +454,6 @@ describe('application config', () => {
         'client.app.logo',
         'client.layout.sidebarFooter',
         'client.layout.settingsMenuStyle',
-        'auth.emailAndPassword.enabled',
         'auth.secret',
         'agents.app.id',
         'agents.cli.name',

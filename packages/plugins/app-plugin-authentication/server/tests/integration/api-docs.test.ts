@@ -134,11 +134,11 @@ describe('API documentation access and the Better Auth fragment', () => {
     }
   });
 
-  it('publishes password-reset availability without exposing authentication configuration', async () => {
+  it('publishes what a password can do without exposing authentication configuration', async () => {
     const response = await request('/api/authentication/capabilities');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { passwordResetAvailable: false },
+      data: { passwordResetAvailable: false, passwordSignInAvailable: true },
     });
   });
 

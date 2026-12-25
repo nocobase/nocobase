@@ -72,11 +72,7 @@ const esES: LocaleResource<typeof enUS> = {
       store: 'Guardado aquí',
     },
     columns: {
-      actions: 'Acciones',
       source: 'Origen',
-      method: 'Método',
-      config: 'Configuración',
-      status: 'Estado',
     },
     duration: {
       days_one: '{{count}} día',
@@ -93,22 +89,8 @@ const esES: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} segundos',
     },
     tabs: {
-      methods: 'Métodos de inicio de sesión',
-      registration: 'Registro',
-      password: 'Contraseña y recuperación',
+      authenticators: 'Métodos de inicio de sesión',
       session: 'Sesiones y seguridad',
-    },
-    issues: {
-      title_one: '{{count}} elemento requiere atención',
-      title_many: '{{count}} de elementos requieren atención',
-      title_other: '{{count}} elementos requieren atención',
-      passwordResetUnavailable:
-        'La recuperación de contraseña está desactivada: quien olvide su contraseña debe pedir a un administrador que la restablezca.',
-      publicOriginMissing:
-        'app.publicOrigin no está definido: no se pueden construir los enlaces de los correos ni las URL de retorno del inicio de sesión de terceros.',
-      registrationFeedback:
-        'Registrarse con un correo que ya tiene cuenta no ofrece ninguna indicación a la persona. Activa el inicio de sesión tras el registro, la verificación del correo o un aviso de usuario existente.',
-      view: 'Ver',
     },
     status: {
       enabled: 'Activado',
@@ -118,14 +100,8 @@ const esES: LocaleResource<typeof enUS> = {
       notConfigured: 'Sin configurar',
     },
     methods: {
-      details: 'Detalles',
-      howToEnable: 'Cómo activarlo',
       missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
-      noteMigration:
-        'Los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) requieren una migración de la base de datos.',
-      noteUsers:
-        'Desactiva a un usuario, restablece su contraseña o revoca sus sesiones desde el menú de acciones de su fila en Usuarios.',
       password: {
         title: 'Contraseña',
         descriptionEmail: 'Correo electrónico y contraseña',
@@ -159,17 +135,6 @@ const esES: LocaleResource<typeof enUS> = {
           'Inicia sesión con una huella dactilar, el rostro o una llave de seguridad',
       },
     },
-    signInPage: {
-      title: 'Contenido de la página de inicio de sesión',
-      password: 'Correo electrónico o nombre de usuario y contraseña',
-      signUp: '¿No tienes cuenta? Regístrate',
-      forgotPassword: 'He olvidado mi contraseña',
-      providers: 'Iniciar sesión con {{names}}',
-      noProviders: 'Botones de inicio de sesión de terceros',
-      noButton: 'configurado, sin botón en la página de inicio de sesión',
-      notRendered: 'activado, pero tu página de inicio de sesión no lo muestra',
-      hidden: 'no se muestra',
-    },
     registration: {
       title: 'Autorregistro',
       selfSignUp: 'Las personas pueden registrarse por sí mismas',
@@ -186,7 +151,6 @@ const esES: LocaleResource<typeof enUS> = {
       inviteEmail: 'Correos de invitación',
     },
     password: {
-      title: 'Reglas de contraseña',
       username: 'Nombre de usuario',
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, guiones bajos o puntos, sin distinguir mayúsculas de minúsculas',
@@ -195,8 +159,6 @@ const esES: LocaleResource<typeof enUS> = {
       characters: 'caracteres',
     },
     reset: {
-      title: 'Contraseña olvidada (recuperación por correo)',
-      off: 'Desactivada',
       enabled: 'Recuperar por correo',
       senderMailer: 'Usa el servicio de correo {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -205,7 +167,7 @@ const esES: LocaleResource<typeof enUS> = {
       sender_none: 'No hay ningún remitente de correo configurado',
       publicOrigin: 'Dirección pública de la aplicación',
       publicOriginMissing:
-        'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
+        'Sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
       customLabel: 'Correos de restablecimiento',
       mailer: 'Servicio de envío',
       mailerDefault: 'Servicio de envío predeterminado ({{name}})',
@@ -230,17 +192,17 @@ const esES: LocaleResource<typeof enUS> = {
       signingKeys: 'Claves de firma',
       keys_authSecret: 'Un único auth.secret, sin versiones',
       keys_authSecrets_one:
-        'Definidas en auth.secrets · actual v{{version}}, se conserva {{count}} versión anterior',
+        'Definidas en auth.secrets, actual v{{version}}, se conserva {{count}} versión anterior',
       keys_authSecrets_many:
-        'Definidas en auth.secrets · actual v{{version}}, se conservan {{count}} de versiones anteriores',
+        'Definidas en auth.secrets, actual v{{version}}, se conservan {{count}} de versiones anteriores',
       keys_authSecrets_other:
-        'Definidas en auth.secrets · actual v{{version}}, se conservan {{count}} versiones anteriores',
+        'Definidas en auth.secrets, actual v{{version}}, se conservan {{count}} versiones anteriores',
       keys_secretsKeys_one:
-        'Derivadas de secrets.keys · actual v{{version}}, se conserva {{count}} versión anterior',
+        'Derivadas de secrets.keys, actual v{{version}}, se conserva {{count}} versión anterior',
       keys_secretsKeys_many:
-        'Derivadas de secrets.keys · actual v{{version}}, se conservan {{count}} de versiones anteriores',
+        'Derivadas de secrets.keys, actual v{{version}}, se conservan {{count}} de versiones anteriores',
       keys_secretsKeys_other:
-        'Derivadas de secrets.keys · actual v{{version}}, se conservan {{count}} versiones anteriores',
+        'Derivadas de secrets.keys, actual v{{version}}, se conservan {{count}} versiones anteriores',
       oauthTokens: 'Tokens de terceros',
       encrypted: 'Almacenados cifrados',
       notEncrypted: 'Almacenados sin cifrar',
@@ -273,7 +235,7 @@ const esES: LocaleResource<typeof enUS> = {
       discardDescription:
         'Tus cambios no se han guardado. Si continúas, se perderán.',
       keepEditing: 'Seguir editando',
-      readOnlyFrom: 'No se puede cambiar aquí · definido por',
+      readOnlyFrom: 'No se puede cambiar aquí, definido por',
       unit: 'Unidad',
       units: {
         seconds: 'segundos',
@@ -305,6 +267,7 @@ const esES: LocaleResource<typeof enUS> = {
           'Un ajuste que cambiaste está fijado por el despliegue y no se puede cambiar aquí.',
         forbidden: 'No tienes permiso para cambiar estos ajustes.',
         failed: 'No se pudieron guardar los ajustes. Inténtalo de nuevo.',
+        partial: 'Solo se guardaron algunos de los cambios.',
       },
     },
   },
@@ -323,7 +286,7 @@ const esES: LocaleResource<typeof enUS> = {
       note1:
         'Nadie está obligado a usarla: cada persona la configura por sí misma en Cuenta y seguridad.',
       after:
-        'En Métodos de inicio de sesión la fila muestra Activado, y Cuenta y seguridad muestra una sección de Autenticación de dos factores.',
+        'Cuenta y seguridad muestra una sección de Autenticación de dos factores.',
     },
     passkey: {
       title: 'Activar las claves de acceso',
@@ -334,7 +297,7 @@ const esES: LocaleResource<typeof enUS> = {
       note2:
         'Cambiar el dominio después del despliegue invalida todas las claves de acceso ya añadidas.',
       after:
-        'En Métodos de inicio de sesión la fila muestra Activado, la página de inicio de sesión ofrece «Iniciar sesión con una clave de acceso» y Cuenta y seguridad muestra una sección de Claves de acceso.',
+        'La página de inicio de sesión ofrece «Iniciar sesión con una clave de acceso» y Cuenta y seguridad muestra una sección de Claves de acceso.',
     },
   },
   prompt: {
@@ -474,17 +437,13 @@ const esES: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'No se pudieron cargar los métodos.',
     loadFailed: 'No se pudo cargar esta parte de la página.',
-    edit: 'Editar',
-    editNamed: 'Editar {{name}}',
-    view: 'Ver',
-    viewNamed: 'Ver {{name}}',
-    close: 'Cerrar',
     copy: 'Copiar {{name}}',
     copied: 'Copiado',
     copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo usted.',
     columns: {
       name: 'Nombre',
       type: 'Tipo',
+      config: 'Configurado en {{path}}',
     },
     signIn: {
       failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
@@ -496,13 +455,9 @@ const esES: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Añadir un método',
-      editTitle: 'Editar {{name}}',
       addDescription: 'Se usa en cuanto se guarda, sin reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos y guiones, empezando por una letra. No se puede cambiar después.',
-      enabled: 'Activado',
-      usernameHint:
-        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre esta dirección en el proveedor de identidad.',
       locked: 'Lo fija el despliegue, así que no se puede cambiar aquí.',
@@ -519,6 +474,9 @@ const esES: LocaleResource<typeof enUS> = {
         name: 'Use hasta 32 letras minúsculas, dígitos y guiones, empezando por una letra.',
         nameTaken: 'Este nombre ya está en uso.',
       },
+      added: '{{name}}: añadido',
+      create: 'Añadir y activar',
+      advanced: 'Ajustes avanzados',
     },
     restore: {
       title: '¿Restaurar {{name}}?',
@@ -532,6 +490,55 @@ const esES: LocaleResource<typeof enUS> = {
       description:
         'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
       action: 'Cambiar de todos modos',
+    },
+    actionsFor: 'Acciones de {{name}}',
+    use: 'Usar {{name}}',
+    turnOn: 'Activar',
+    turnOff: 'Desactivar',
+    turnedOn: '{{name}}: activado',
+    turnedOff: '{{name}}: desactivado',
+    toggleFailed: 'No se pudo cambiar {{name}}. Inténtalo de nuevo.',
+    linkedAccounts: 'Cuentas vinculadas',
+    usedByLabel: 'Usado por',
+    usedBy: 'Usado por {{names}}',
+    inCode:
+      'El código de la aplicación lo configura en {{path}}, así que aquí solo se muestra.',
+    notOnPage:
+      'Está activado, pero tu página de inicio de sesión no lo muestra.',
+    openSettings: 'Abrir la configuración',
+    password: {
+      title: 'Correo y contraseña',
+      rules: 'Inicio de sesión y contraseña',
+      registration: 'Registro e invitaciones',
+      recovery: 'Recuperación de contraseña',
+      off: 'Nadie puede iniciar sesión, registrarse ni recuperar una cuenta con contraseña. Las contraseñas, los nombres de usuario y estos ajustes se conservan.',
+      username: 'Inicio de sesión con nombre de usuario',
+      usernameHint:
+        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
+    },
+    commandLine: {
+      bearer: 'Acceso con token Bearer',
+      bearerHint:
+        'Las herramientas de línea de comandos llaman a la API con este token tras iniciar sesión.',
+    },
+    apiKeys: {
+      description:
+        'Las claves se crean y revocan en la página de claves de API. Mientras está desactivado, las claves se conservan pero no se aceptan.',
+      manage: 'Gestionar claves de API',
+    },
+    activation: {
+      title: 'Activar {{name}}',
+      hint: 'Entrega esta línea a tu agente de desarrollo. Cuando se vuelva a desplegar la aplicación, este tipo podrá añadirse aquí.',
+    },
+    remove: {
+      title: '¿Eliminar {{name}}?',
+      description:
+        'Desde ese momento nadie podrá iniciar sesión con él y su configuración se eliminará.',
+      linked:
+        'Desde ese momento nadie podrá iniciar sesión con él y su configuración se eliminará. Cuentas vinculadas: {{total}}.',
+      action: 'Eliminar',
+      done: '{{name}}: eliminado',
+      failed: 'No se pudo eliminar {{name}}. Inténtalo de nuevo.',
     },
   },
   account: {

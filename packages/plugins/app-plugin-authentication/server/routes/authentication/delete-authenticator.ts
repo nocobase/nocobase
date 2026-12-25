@@ -57,7 +57,7 @@ const authenticationDeleteAuthenticator: AppApiRouteContribution<AppPluginApplic
               ...apiErrorResponses,
               400: apiErrorResponse(
                 400,
-                'The deployment defines the authenticator (`AUTHENTICATION_AUTHENTICATOR_NOT_DELETABLE`; turn it off instead), another setting names it (`AUTHENTICATION_AUTHENTICATOR_IN_USE`, with `metadata.usedBy`), or the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`).',
+                'The deployment defines the authenticator (`AUTHENTICATION_AUTHENTICATOR_NOT_DELETABLE`; turn it off instead), another setting names it (`AUTHENTICATION_AUTHENTICATOR_IN_USE`, with `metadata.usedBy`), it is the last way to sign in (`AUTHENTICATION_LAST_SIGN_IN_METHOD`), or the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`).',
               ),
               404: apiErrorResponse(
                 404,

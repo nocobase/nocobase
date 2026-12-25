@@ -73,11 +73,7 @@ const viVN: LocaleResource<typeof enUS> = {
       store: 'Lưu tại đây',
     },
     columns: {
-      actions: 'Thao tác',
       source: 'Nguồn',
-      method: 'Phương thức',
-      config: 'Cấu hình',
-      status: 'Trạng thái',
     },
     duration: {
       days_one: '{{count}} ngày',
@@ -90,21 +86,8 @@ const viVN: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} giây',
     },
     tabs: {
-      methods: 'Cách đăng nhập',
-      registration: 'Đăng ký',
-      password: 'Mật khẩu và khôi phục',
+      authenticators: 'Cách đăng nhập',
       session: 'Phiên và bảo mật',
-    },
-    issues: {
-      title_one: '{{count}} mục cần chú ý',
-      title_other: '{{count}} mục cần chú ý',
-      passwordResetUnavailable:
-        'Khôi phục mật khẩu đang tắt: người quên mật khẩu phải nhờ quản trị viên đặt lại.',
-      publicOriginMissing:
-        'app.publicOrigin chưa được đặt: không thể tạo liên kết trong email và URL callback đăng nhập của bên thứ ba.',
-      registrationFeedback:
-        'Đăng ký bằng email đã có tài khoản sẽ không đưa ra hướng dẫn nào cho người dùng. Hãy bật đăng nhập sau khi đăng ký, xác minh email hoặc thông báo cho người dùng hiện có.',
-      view: 'Xem',
     },
     status: {
       enabled: 'Bật',
@@ -114,14 +97,8 @@ const viVN: LocaleResource<typeof enUS> = {
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
-      details: 'Chi tiết',
-      howToEnable: 'Cách bật',
       missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
-      noteMigration:
-        'Các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) cần di chuyển cơ sở dữ liệu.',
-      noteUsers:
-        'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
         title: 'Mật khẩu',
         descriptionEmail: 'Email và mật khẩu',
@@ -154,17 +131,6 @@ const viVN: LocaleResource<typeof enUS> = {
         description: 'Đăng nhập bằng vân tay, khuôn mặt hoặc khóa bảo mật',
       },
     },
-    signInPage: {
-      title: 'Nội dung trang đăng nhập',
-      password: 'Email hoặc tên người dùng và mật khẩu',
-      signUp: 'Chưa có tài khoản? Đăng ký',
-      forgotPassword: 'Quên mật khẩu',
-      providers: 'Đăng nhập bằng {{names}}',
-      noProviders: 'Nút đăng nhập bằng bên thứ ba',
-      noButton: 'đã cấu hình, không có nút trên trang đăng nhập',
-      notRendered: 'đã bật, nhưng trang đăng nhập của bạn không hiển thị',
-      hidden: 'không hiển thị',
-    },
     registration: {
       title: 'Tự đăng ký',
       selfSignUp: 'Mọi người có thể tự đăng ký',
@@ -181,7 +147,6 @@ const viVN: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email lời mời',
     },
     password: {
-      title: 'Quy tắc mật khẩu',
       username: 'Tên người dùng',
       usernameValue:
         '{{min}}–{{max}} chữ cái, chữ số, dấu gạch dưới hoặc dấu chấm, không phân biệt hoa thường',
@@ -190,8 +155,6 @@ const viVN: LocaleResource<typeof enUS> = {
       characters: 'ký tự',
     },
     reset: {
-      title: 'Quên mật khẩu (khôi phục qua email)',
-      off: 'Tắt',
       enabled: 'Khôi phục qua email',
       senderMailer: 'Dùng trình gửi thư {{name}}',
       senderInline: 'Dùng auth.email ({{provider}})',
@@ -199,7 +162,7 @@ const viVN: LocaleResource<typeof enUS> = {
       sender_custom: 'Callback riêng của ứng dụng',
       sender_none: 'Chưa cấu hình trình gửi thư',
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
-      publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
+      publicOriginMissing: 'Chưa đặt nên không thể tạo liên kết đặt lại',
       customLabel: 'Email đặt lại mật khẩu',
       mailer: 'Dịch vụ gửi thư',
       mailerDefault: 'Dịch vụ gửi thư mặc định ({{name}})',
@@ -224,13 +187,13 @@ const viVN: LocaleResource<typeof enUS> = {
       signingKeys: 'Khóa ký',
       keys_authSecret: 'Một auth.secret duy nhất, không có phiên bản',
       keys_authSecrets_one:
-        'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_authSecrets_other:
-        'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_secretsKeys_one:
-        'Lấy từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Lấy từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_secretsKeys_other:
-        'Lấy từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Lấy từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       oauthTokens: 'Token của bên thứ ba',
       encrypted: 'Lưu trữ đã mã hóa',
       notEncrypted: 'Lưu trữ không mã hóa',
@@ -262,7 +225,7 @@ const viVN: LocaleResource<typeof enUS> = {
       discardDescription:
         'Thay đổi của bạn chưa được lưu. Nếu tiếp tục, chúng sẽ bị mất.',
       keepEditing: 'Tiếp tục chỉnh sửa',
-      readOnlyFrom: 'Không thể đổi tại đây · đặt bởi',
+      readOnlyFrom: 'Không thể đổi tại đây, đặt bởi',
       unit: 'Đơn vị',
       units: {
         seconds: 'giây',
@@ -293,6 +256,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Một cài đặt bạn đổi bị cấu hình triển khai cố định và không thể đổi tại đây.',
         forbidden: 'Bạn không có quyền thay đổi các cài đặt này.',
         failed: 'Không lưu được cài đặt. Hãy thử lại.',
+        partial: 'Chỉ một phần thay đổi đã được lưu.',
       },
     },
   },
@@ -310,8 +274,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Khi bật, mọi người thiết lập ứng dụng xác thực trong Tài khoản và bảo mật, và sau mật khẩu họ nhập mã gồm 6 chữ số. Việc này cần thay đổi mã, di chuyển cơ sở dữ liệu và triển khai lại: hãy đưa lời nhắc bên dưới cho tác nhân phát triển của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì cả.',
       note1:
         'Không ai bị buộc phải dùng: mỗi người tự thiết lập trong Tài khoản và bảo mật.',
-      after:
-        'Trong Cách đăng nhập, dòng này hiển thị Bật, và Tài khoản và bảo mật có thêm mục Xác thực hai yếu tố.',
+      after: 'Tài khoản và bảo mật có thêm mục Xác thực hai yếu tố.',
     },
     passkey: {
       title: 'Bật khóa truy cập',
@@ -322,7 +285,7 @@ const viVN: LocaleResource<typeof enUS> = {
       note2:
         'Đổi tên miền sau khi triển khai sẽ làm mọi khóa truy cập đã thêm mất hiệu lực.',
       after:
-        'Trong Cách đăng nhập, dòng này hiển thị Bật, trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”, và Tài khoản và bảo mật có thêm mục Khóa truy cập.',
+        'Trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”, và Tài khoản và bảo mật có thêm mục Khóa truy cập.',
     },
   },
   prompt: {
@@ -460,17 +423,13 @@ const viVN: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Không thể tải các phương thức.',
     loadFailed: 'Không thể tải phần này của trang.',
-    edit: 'Sửa',
-    editNamed: 'Sửa {{name}}',
-    view: 'Xem',
-    viewNamed: 'Xem {{name}}',
-    close: 'Đóng',
     copy: 'Sao chép {{name}}',
     copied: 'Đã sao chép',
     copyFailed: 'Không thể sao chép. Hãy chọn văn bản và tự sao chép.',
     columns: {
       name: 'Tên',
       type: 'Loại',
+      config: 'Cấu hình trong {{path}}',
     },
     signIn: {
       failed: 'Không thể đăng nhập. Vui lòng thử lại.',
@@ -482,12 +441,9 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Thêm phương thức',
-      editTitle: 'Sửa {{name}}',
       addDescription: 'Được dùng ngay sau khi lưu, không cần khởi động lại.',
       nameHint:
         'Chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái. Không thể đổi về sau.',
-      enabled: 'Bật',
-      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
       callbackUrl: 'URL gọi lại',
       callbackHint: 'Đăng ký địa chỉ này với nhà cung cấp danh tính.',
       locked: 'Do cấu hình triển khai quy định nên không thể đổi ở đây.',
@@ -504,6 +460,9 @@ const viVN: LocaleResource<typeof enUS> = {
         name: 'Dùng tối đa 32 chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái.',
         nameTaken: 'Tên này đã được dùng.',
       },
+      added: 'Đã thêm {{name}}',
+      create: 'Thêm và bật',
+      advanced: 'Cài đặt nâng cao',
     },
     restore: {
       title: 'Khôi phục {{name}}?',
@@ -517,6 +476,52 @@ const viVN: LocaleResource<typeof enUS> = {
       description:
         '{{name}} có {{total}} tài khoản đã liên kết. Sau thay đổi này, nhà cung cấp có thể nhận diện những người này theo cách khác và họ có thể không đăng nhập được nữa.',
       action: 'Vẫn thay đổi',
+    },
+    actionsFor: 'Thao tác với {{name}}',
+    use: 'Dùng {{name}}',
+    turnOn: 'Bật',
+    turnOff: 'Tắt',
+    turnedOn: 'Đã bật {{name}}',
+    turnedOff: 'Đã tắt {{name}}',
+    toggleFailed: 'Không thể thay đổi {{name}}. Vui lòng thử lại.',
+    linkedAccounts: 'Tài khoản đã liên kết',
+    usedByLabel: 'Được dùng bởi',
+    usedBy: 'Được dùng bởi {{names}}',
+    inCode:
+      'Mã của ứng dụng cấu hình mục này trong {{path}} nên tại đây chỉ hiển thị.',
+    notOnPage: 'Đang bật nhưng trang đăng nhập của bạn không hiển thị.',
+    openSettings: 'Mở cài đặt',
+    password: {
+      title: 'Email và mật khẩu',
+      rules: 'Đăng nhập và mật khẩu',
+      registration: 'Đăng ký và lời mời',
+      recovery: 'Khôi phục mật khẩu',
+      off: 'Không ai có thể đăng nhập, đăng ký hoặc khôi phục tài khoản bằng mật khẩu. Mật khẩu, tên người dùng và các cài đặt này vẫn được giữ.',
+      username: 'Đăng nhập bằng tên người dùng',
+      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
+    },
+    commandLine: {
+      bearer: 'Truy cập bằng token Bearer',
+      bearerHint: 'Công cụ dòng lệnh gọi API bằng token này sau khi đăng nhập.',
+    },
+    apiKeys: {
+      description:
+        'Khóa được tạo và thu hồi trên trang khóa API. Khi tắt, các khóa hiện có vẫn được giữ nhưng không được chấp nhận.',
+      manage: 'Quản lý khóa API',
+    },
+    activation: {
+      title: 'Kích hoạt {{name}}',
+      hint: 'Đưa dòng này cho agent phát triển của bạn. Sau khi triển khai lại ứng dụng, bạn có thể thêm loại này tại đây.',
+    },
+    remove: {
+      title: 'Xóa {{name}}?',
+      description:
+        'Từ giờ mọi người không thể đăng nhập bằng cách này nữa và các cài đặt của nó sẽ bị xóa.',
+      linked:
+        'Từ giờ mọi người không thể đăng nhập bằng cách này nữa và các cài đặt của nó sẽ bị xóa. Tài khoản đã liên kết: {{total}}.',
+      action: 'Xóa',
+      done: 'Đã xóa {{name}}',
+      failed: 'Không thể xóa {{name}}. Vui lòng thử lại.',
     },
   },
   account: {

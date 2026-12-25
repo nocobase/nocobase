@@ -59,6 +59,8 @@ const frFR: AuditLocaleResource = {
       label: 'Nom sur la page de connexion',
       labelHint:
         'Texte du bouton de connexion. Le nom de la méthode si le champ est vide.',
+      socialLabelHint:
+        'Texte du bouton de connexion. Le nom du fournisseur, par exemple GitHub, si le champ est vide.',
       discoveryUrl: 'URL de découverte',
       discoveryUrlHint:
         'Adresse de la configuration OpenID Connect du fournisseur. Les autres adresses sont alors trouvées automatiquement.',
@@ -119,6 +121,8 @@ const frFR: AuditLocaleResource = {
         '{{name}} est utilisé : {{labels}}. Choisissez-y d’abord une autre méthode.',
       identityChange:
         'Cette modification peut empêcher {{total}} comptes liés de se connecter. Confirmez-la pour continuer.',
+      lastSignInMethod:
+        'C’est le dernier moyen de se connecter. Activez d’abord une autre méthode de connexion.',
       secretRequired:
         'L’adresse est celle d’un autre serveur : saisissez à nouveau le secret. Si le déploiement définit le secret, modifiez-y l’adresse.',
       testLimited: 'Trop de tests de connexion. Réessayez dans une minute.',

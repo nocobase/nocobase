@@ -33,6 +33,7 @@ type SignUpPolicy = 'create' | 'existing';
 
 interface SocialEntry extends AuthenticatorEntry {
   readonly provider: string;
+  readonly label?: string;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly tenantId?: string;
@@ -263,6 +264,7 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
           writable: true,
           enum: SOCIAL_PROVIDERS,
         },
+        label: { type: 'string', writable: true },
         clientId: { type: 'string', required: true, writable: true },
         clientSecret: {
           type: 'string',
@@ -375,6 +377,9 @@ export function registerBuiltinAuthenticators(
           label: SOCIAL_PROVIDER_NAMES[value],
         })),
       }),
+      field('label', {
+        description: serverText('authenticators.fields.socialLabelHint'),
+      }),
       ...CREDENTIAL_FIELDS,
       field('tenantId', { hint: true }),
       SIGN_UP_SETTING,
@@ -385,7 +390,7 @@ export function registerBuiltinAuthenticators(
       provider ? callbackHint(provider, context) : [],
     build(entry) {
       requireText(entry, 'provider', 'clientId', 'clientSecret');
-      checkTypes(entry, { tenantId: 'string' });
+      checkTypes(entry, { label: 'string', tenantId: 'string' });
       checkSignUp(entry.signUp);
       if (!SOCIAL_PROVIDERS.some((provider) => provider === entry.provider))
         throw new Error(
@@ -404,6 +409,7 @@ export function registerBuiltinAuthenticators(
         publicSignIn: {
           provider: entry.provider,
           label:
+            entry.label?.trim() ||
             SOCIAL_PROVIDER_NAMES[
               entry.provider as keyof typeof SOCIAL_PROVIDER_NAMES
             ],
@@ -422,12 +428,12 @@ export function registerBuiltinAuthenticators(
         placeholder: 'https://sso.example.com/.well-known/openid-configuration',
       }),
       ...CREDENTIAL_FIELDS,
-      field('authorizationUrl', { hint: true }),
-      field('tokenUrl'),
-      field('userInfoUrl'),
-      field('scopes', { type: 'array', hint: true }),
-      field('pkce', { type: 'boolean', hint: true }),
       SIGN_UP_SETTING,
+      field('authorizationUrl', { hint: true, advanced: true }),
+      field('tokenUrl', { advanced: true }),
+      field('userInfoUrl', { advanced: true }),
+      field('scopes', { type: 'array', hint: true, advanced: true }),
+      field('pkce', { type: 'boolean', hint: true, advanced: true }),
     ],
     identityFields: ['discoveryUrl', 'authorizationUrl', 'clientId'],
     callbackHints: (_entry, context) => callbackHint(context.name, context),

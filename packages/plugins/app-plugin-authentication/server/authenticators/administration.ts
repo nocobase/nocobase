@@ -31,6 +31,7 @@ import type {
 import type { AuthenticationProviderSummary } from '../../shared/settings.js';
 import {
   authenticatorError,
+  lastSignInMethodError,
   serverText,
   type RequestText,
 } from '../request-text.js';
@@ -39,6 +40,7 @@ import {
   type AuthenticatorCompileSnapshot,
 } from './compile.js';
 import { secretsToEnterAgain, valueAt } from './kept-secrets.js';
+import type { SignInMethodDefinition } from '../sign-in-methods.js';
 import type {
   AuthenticatorBuildContext,
   AuthenticatorEntry,
@@ -74,6 +76,12 @@ export interface AuthenticatorAdministrationOptions {
   /** Counts a connection test and returns how many the person has run in the current minute. */
   readonly countTest: (userId: string) => Promise<number>;
   readonly hiddenProviders: () => ReadonlySet<string>;
+  /** Whether people sign in with a password now. */
+  readonly passwordSignIn: () => boolean;
+  /** The complete single sign-on and social providers in use, from the authenticators and the application's code. */
+  readonly completeProviders: () => Promise<readonly string[]>;
+  /** The sign-in methods other plugins added. */
+  readonly signInMethods: () => readonly SignInMethodDefinition[];
 }
 
 /** What the `/api/authentication/settings/authenticators` routes and `GET /api/authentication/signIn` do. */
@@ -107,6 +115,13 @@ export interface AuthenticatorAdministration {
     name: string,
     input: AuthenticatorTestInput,
   ): Promise<AuthenticatorTestOutcome>;
+  /**
+   * Whether somebody could still sign in without an authenticator, or without the password form when none is named:
+   * through the password form, another entry of the sign-in page, a complete provider in the application's code or an
+   * enabled method of another plugin. An entry that needs another way in first (`countsAsFallbackSignIn: false`) does
+   * not count.
+   */
+  hasOtherSignInMethod(excludingAuthenticator?: string): Promise<boolean>;
   /** Refuses a person's connection tests beyond the limit. */
   admitTest(text: RequestText, userId: string): Promise<void>;
   /** The entries of the sign-in page. */
@@ -413,7 +428,75 @@ export function createAuthenticatorAdministration(
       );
   };
 
+  /** The authenticators people sign in with, leaving out hidden ones and those that need another way in first. */
+  const primaryEntries = () => {
+    const hidden = options.hiddenProviders();
+    return options
+      .running()
+      .snapshot.publicSignIn.filter(
+        ({ name, provider, countsAsFallbackSignIn }) =>
+          countsAsFallbackSignIn !== false && !hidden.has(provider ?? name),
+      );
+  };
+  /** The enabled methods of other plugins with an entry on the sign-in page, with the authenticators behind each. */
+  const externalMethods = () => {
+    const { entries, publicSignIn } = options.running().snapshot;
+    return options
+      .signInMethods()
+      .filter(
+        (method) =>
+          method.signInEntry &&
+          method.describe().status === 'enabled' &&
+          !publicSignIn.some(
+            ({ type, countsAsFallbackSignIn }) =>
+              type === method.authenticatorType &&
+              countsAsFallbackSignIn === false,
+          ),
+      )
+      .map(({ authenticatorType }) =>
+        [...entries.values()]
+          .filter(
+            ({ type, status }) =>
+              type === authenticatorType && status === 'active',
+          )
+          .map(({ name }) => name),
+      );
+  };
+  const hasOtherSignInMethod = async (
+    excludingAuthenticator?: string,
+  ): Promise<boolean> => {
+    if (excludingAuthenticator !== undefined && options.passwordSignIn())
+      return true;
+    if (primaryEntries().some(({ name }) => name !== excludingAuthenticator))
+      return true;
+    if (
+      externalMethods().some(
+        (names) =>
+          !names.length ||
+          names.some((name) => name !== excludingAuthenticator),
+      )
+    )
+      return true;
+    const { managedProviderIds } = options.running().snapshot;
+    return (await options.completeProviders()).some(
+      (id) => !managedProviderIds.has(id),
+    );
+  };
+  /** Refuses to take away the authenticator that is the last way to sign in. */
+  const keepSignInPossible = async (
+    text: RequestText,
+    name: string,
+  ): Promise<void> => {
+    const signsIn =
+      primaryEntries().some((entry) => entry.name === name) ||
+      externalMethods().some((names) => names.includes(name));
+    if (signsIn && !(await hasOtherSignInMethod(name)))
+      throw lastSignInMethodError(text);
+  };
+
   return {
+    hasOtherSignInMethod,
+
     async list(text, { canConfigure }) {
       const items = new Map(config.items?.().map((item) => [item.path, item]));
       const inspections = new Map(
@@ -540,6 +623,7 @@ export function createAuthenticatorAdministration(
           key: 'secretRequired',
           metadata: { fields: secrets },
         });
+      if (next.enabled === false) await keepSignInPossible(text, name);
       if (!input.confirmIdentityChange) {
         const fields = (types.get(entry.type)?.identityFields ?? []).filter(
           (path) =>
@@ -584,6 +668,7 @@ export function createAuthenticatorAdministration(
           params: { name, labels: usedBy.map(({ label }) => label).join(', ') },
           metadata: { usedBy },
         });
+      await keepSignInPossible(text, name);
       return save(text, name, plan, revision, actor);
     },
 
@@ -743,6 +828,7 @@ function describeField(
     secret: declared.secret ?? false,
     ...(declared.default === undefined ? {} : { default: declared.default }),
     ...(described?.placeholder ? { placeholder: described.placeholder } : {}),
+    ...(described?.advanced ? { advanced: true } : {}),
     ...(choices?.length
       ? {
           options: choices.map((option) =>

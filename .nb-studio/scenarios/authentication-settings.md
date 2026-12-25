@@ -7,13 +7,13 @@ function: Authentication settings
   {
     "key": "authentication-settings.configure-password",
     "title": "An administrator changes the password rules and password recovery in place",
-    "expected": "After saving from the bar on Password & recovery, the new minimum and maximum lengths apply to the next registration or password change without a restart, a minimum above the maximum is refused under its input, and reopening the page shows the saved values.",
+    "expected": "After saving Email & password under Authenticators, the new minimum and maximum lengths apply to the next registration or password change without a restart, a minimum above the maximum is refused under its input, and reopening the page shows the saved values.",
     "permission": true
   },
   {
     "key": "authentication-settings.configure-registration",
     "title": "An administrator turns self-registration off in place",
-    "expected": "After saving on the Registration tab, the sign-in page no longer offers sign-up and the server refuses registrations without a restart; turning it on again brings both back. Email verification cannot be turned on while the application has no verification email sender.",
+    "expected": "After saving on Registration & invitations of Email & password, the sign-in page no longer offers sign-up and the server refuses registrations without a restart; turning it on again brings both back. Email verification cannot be turned on while the application has no verification email sender.",
     "permission": true
   },
   {
@@ -25,19 +25,19 @@ function: Authentication settings
   {
     "key": "authentication-settings.settings-read-only",
     "title": "A person looks at a setting they cannot change on the Authentication page",
-    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one note at the top says why.",
+    "expected": "A setting an environment variable or the code fixes cannot be changed and names what sets it. Without the Configure permission of Authentication, or without a configuration store, nothing can be changed and one line of text at the top says why; values under Sessions & security also name their source. No authenticator's settings show a Source line, whether it was saved here or comes from the code or the deployment.",
     "permission": true
   },
   {
     "key": "authentication-settings.settings-unsaved",
     "title": "An administrator leaves or saves the Authentication settings with changes someone else saved first",
-    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds.",
+    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds. Turning an authenticator on or off with the switch at its top or from its menu applies at once and keeps what is typed in its form.",
     "permission": true
   },
   {
-    "key": "authentication-settings.issue-view",
-    "title": "An administrator follows a problem listed at the top of the Authentication page",
-    "expected": "View opens the tab of the setting to fix and moves to it; after the fix is saved, the problem is no longer listed.",
+    "key": "authentication-settings.form-switches",
+    "title": "An administrator changes a switch inside an authenticator's form",
+    "expected": "Sign-in with a username under Email & password and Bearer token access under Command line sign-in change only once Save is chosen, together with the other changes of the form, and Discard changes puts them back. When only a part could be saved, the page says so and keeps the rest unsaved.",
     "permission": true
   },
   {
@@ -103,15 +103,9 @@ function: Authentication settings
     "permission": true
   },
   {
-    "key": "authentication-settings.add-provider",
-    "title": "An administrator adds another sign-in provider when single sign-on and social sign-in are already on",
-    "expected": "Add a provider on the single sign-on or social row opens its guide, with System settings › Authentication › the guide's title in the breadcrumb.",
-    "permission": true
-  },
-  {
     "key": "authentication-settings.open-method-guide",
-    "title": "An administrator opens the guide to turn on a sign-in method that is not configured",
-    "expected": "How to enable on the single sign-on, social account, two-factor or passkey row shows that method's guide in place of the sign-in method list, matching the address and breadcrumb; going back shows the sign-in method list again."
+    "title": "An administrator opens the two-factor or passkey guide by its address",
+    "expected": "The guide shows in place of the Authentication page, matching the address and breadcrumb; going back shows the Authentication page. The page itself offers neither method."
   },
   {
     "key": "authentication-settings.linkable-providers",
@@ -121,40 +115,28 @@ function: Authentication settings
   {
     "key": "authentication-settings.provider-incomplete",
     "title": "An administrator checks a provider configured without its client secret",
-    "expected": "With GitHub configured without clientSecret as the only social provider, the Social accounts row shows Incomplete instead of On and says github is missing clientSecret; once clientSecret is set and the application restarted, the row shows On without the warning."
+    "expected": "With GitHub configured in code without clientSecret, GitHub is marked as having a problem in the list and its details say clientSecret is missing; once clientSecret is set and the application restarted, the mark and the text are gone."
   },
   {
     "key": "authentication-settings.users-link-permission",
     "title": "An administrator who can open Authentication settings looks for where to invite users",
-    "expected": "On the Registration tab, an identity that may also read users sees Invite in Users, which opens User management; an identity that may open Authentication settings but not read users sees no such entry.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.guide-choose-provider",
-    "title": "An administrator chooses another provider in a single sign-on or social sign-in guide",
-    "expected": "Only the chosen provider is selected, and the identifier, callback URL and prompt all name it.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.guide-switch-type",
-    "title": "An administrator switches a provider guide between single sign-on and social sign-in in the address",
-    "expected": "The guide starts over with the first provider of the new type, nothing stays locked, and its title and breadcrumb name the new type.",
+    "expected": "On Registration & invitations of Email & password, an identity that may also read users sees Invite in Users, which opens User management; an identity that may open Authentication settings but not read users sees no such entry.",
     "permission": true
   },
   {
     "key": "authentication-settings.sign-in-page-entries",
-    "title": "An administrator checks which sign-in options the sign-in page offers",
-    "expected": "Sign-in page contents lists each authenticator in use that adds a button or a form, by its name, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+    "title": "An administrator checks whether an authenticator in use appears on the sign-in page",
+    "expected": "An authenticator that is on but has no button or form on the sign-in page says so in its details; one the sign-in page shows says nothing."
   },
   {
     "key": "authentication-settings.sign-in-page-declared-methods",
     "title": "An administrator checks whether an enabled sign-in method appears on the sign-in page",
-    "expected": "With LDAP enabled, Sign-in page contents lists the LDAP tab under its configured name when the application declares it in authentication({ signInMethods }), and as enabled but not shown on the sign-in page when the application declares other methods only."
+    "expected": "With LDAP enabled, its details say nothing when the application declares it in authentication({ signInMethods }), and that it is on but not shown on the sign-in page when the application declares other methods only."
   },
   {
     "key": "authentication-settings.unlink-account",
     "title": "A user unlinks an external account",
-    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked.",
+    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked. The last account the person can still sign in with cannot be unlinked, including while password sign-in is off and they only have a password besides it.",
     "permission": true
   },
   {
@@ -170,89 +152,14 @@ function: Authentication settings
   },
   {
     "key": "auth.settings-access",
-    "title": "A member opens the authentication setup guides",
-    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
+    "title": "A member opens the Authentication settings",
+    "expected": "One Authentication entry opens the settings. Without page access its URL and those of the two-factor and passkey guides show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
     "permission": true
   },
   {
     "key": "auth.own-sessions",
     "title": "A member sees and ends only their own sessions",
     "expected": "Account and security lists only the signed-in member's own sessions and devices. Ending one of them signs that session out on its next request, while sessions of other members stay signed in; no other member's sessions are listed or can be ended from this page.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-hot-switch",
-    "title": "An administrator turns an authenticator off and on again in the application's configuration",
-    "expected": "With auth.authenticators.device.enabled saved as false, asking for a device code is refused without a restart, on every running instance, and Device authorization is no longer On; restoring the value brings it back. Signed-in sessions, password sign-in and API keys keep working throughout."
-  },
-  {
-    "key": "authentication-settings.authenticator-broken-entry",
-    "title": "An application starts with one broken authenticator among working ones",
-    "expected": "The application starts, the log names the broken authenticator and what is wrong without showing its secret, and every other way to sign in works. config check reports the entry as an error."
-  },
-  {
-    "key": "authentication-settings.authenticator-code-first",
-    "title": "A developer configures the same sign-in method in code and as an authenticator",
-    "expected": "The plugin or provider in server/config/auth.ts is the one in use, it stays on when the authenticator is turned off, and the other authenticators are unaffected."
-  },
-  {
-    "key": "authentication-settings.authenticator-add",
-    "title": "An administrator adds an authenticator",
-    "expected": "The form shows the fields of the chosen type and the callback URL to register. After saving, the authenticator is listed as On with Saved here as its source, and its client secret is never shown again; the form only says that one is saved.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-secret-like-name",
-    "title": "An administrator manages an authenticator whose name reads like a secret",
-    "expected": "The built-in api-key and an authenticator added as corp-token are both listed with their type and state. corp-token can be turned off and deleted, api-key can be turned off and restored, and the other authenticators keep showing their settings and can still be deleted.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-invalid-duration",
-    "title": "An administrator enters a code lifetime that is not a length of time",
-    "expected": "Saving Command line sign-in is refused with one sentence that names the field and gives examples such as 10m, and the saved value stays in use.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-test",
-    "title": "An administrator tests an authenticator before saving it",
-    "expected": "Test connection says whether the identity provider can be reached and accepts the credentials typed in the form, and nothing is saved. Repeated tests are refused for a minute.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-edit-secret",
-    "title": "An administrator changes an authenticator without typing its secret again",
-    "expected": "The other settings change at once, the saved secret stays in use, and people keep signing in with the provider.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-secret-other-server",
-    "title": "An administrator points an authenticator at another server without typing its secret again",
-    "expected": "Testing and saving are both refused with a message asking for the secret again, and the saved settings stay as they were.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-identity-change",
-    "title": "An administrator changes the issuer of an authenticator people have linked",
-    "expected": "A dialog says how many linked accounts may no longer sign in. Cancelling keeps the saved settings; confirming saves the change.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-delete",
-    "title": "An administrator deletes an authenticator",
-    "expected": "After confirming, it leaves the list and the sign-in page. One that a notification channel uses cannot be deleted and names that channel, and one from config.yml or the code offers no delete.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-restore",
-    "title": "An administrator restores an authenticator from config.yml they had changed",
-    "expected": "After confirming, the values saved here are removed and the ones from config.yml are in use again.",
-    "permission": true
-  },
-  {
-    "key": "authentication-settings.authenticator-conflict",
-    "title": "An administrator saves an authenticator someone else changed first",
-    "expected": "The save is refused with the reason, the typed values stay in the form, and saving again succeeds.",
     "permission": true
   },
   {
@@ -280,6 +187,24 @@ function: Authentication settings
     "key": "authentication-settings.sign-in-after-sign-out",
     "title": "A person signs out inside an identity provider's own app",
     "expected": "The sign-in page stays open instead of signing them in again at once; the provider's button signs them in."
+  },
+  {
+    "key": "authentication-settings.password-off",
+    "title": "An administrator turns password sign-in off and on again",
+    "expected": "Turned off while another way to sign in is on, signing in by email or username and registering with a password are refused at once and the sign-in page shows no password form. Turned on again, everyone signs in with the same username and password as before.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.last-sign-in-method",
+    "title": "An administrator tries to remove the last way to sign in",
+    "expected": "Turning off password sign-in, or turning off or deleting the only identity provider while password sign-in is off, is refused with a message to enable another way first, and it stays in use.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.former-addresses",
+    "title": "An administrator opens a saved address of the former Authentication page",
+    "expected": "The address of the former registration or password tab opens that part of Email & password, and the one of the single sign-on guide opens the Authenticators tab.",
+    "permission": true
   }
 ]
 ```

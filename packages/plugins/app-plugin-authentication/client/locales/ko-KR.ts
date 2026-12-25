@@ -70,11 +70,7 @@ const koKR: LocaleResource<typeof enUS> = {
       store: '이 화면에서 저장',
     },
     columns: {
-      actions: '관리',
       source: '설정 위치',
-      method: '방식',
-      config: '설정',
-      status: '상태',
     },
     duration: {
       days_one: '{{count}}일',
@@ -87,21 +83,8 @@ const koKR: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}}초',
     },
     tabs: {
-      methods: '로그인 방식',
-      registration: '가입',
-      password: '비밀번호 및 재설정',
+      authenticators: '로그인 방식',
       session: '세션과 보안',
-    },
-    issues: {
-      title_one: '확인이 필요한 항목 {{count}}개',
-      title_other: '확인이 필요한 항목 {{count}}개',
-      passwordResetUnavailable:
-        '비밀번호 찾기가 꺼져 있습니다. 비밀번호를 잊은 사용자는 관리자에게 재설정을 요청해야 합니다.',
-      publicOriginMissing:
-        'app.publicOrigin이 설정되지 않아 이메일에 넣을 링크와 외부 서비스 로그인용 콜백 URL을 만들 수 없습니다.',
-      registrationFeedback:
-        '이미 계정이 있는 이메일로 가입하면 아무런 안내도 표시되지 않습니다. 가입 후 자동 로그인, 이메일 인증, 기존 사용자 알림 중 하나를 켜세요.',
-      view: '보기',
     },
     status: {
       enabled: '켜짐',
@@ -111,14 +94,8 @@ const koKR: LocaleResource<typeof enUS> = {
       notConfigured: '설정 안 됨',
     },
     methods: {
-      details: '자세히',
-      howToEnable: '켜는 방법',
       missingSettings: '{{provider}}에 필요한 설정이 없습니다: {{settings}}',
       migration: '데이터베이스 마이그레이션',
-      noteMigration:
-        '새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션이 필요합니다.',
-      noteUsers:
-        '사용자 비활성화, 비밀번호 재설정, 세션 종료는 “사용자” 목록에서 해당 행의 관리 메뉴로 할 수 있습니다.',
       password: {
         title: '비밀번호',
         descriptionEmail: '이메일과 비밀번호',
@@ -149,17 +126,6 @@ const koKR: LocaleResource<typeof enUS> = {
         description: '지문, 얼굴, 보안 키로 로그인',
       },
     },
-    signInPage: {
-      title: '로그인 페이지 내용',
-      password: '이메일 또는 사용자 이름과 비밀번호',
-      signUp: '계정이 없나요? 가입',
-      forgotPassword: '비밀번호 찾기',
-      providers: '외부 계정으로 로그인: {{names}}',
-      noProviders: '외부 서비스 로그인 버튼',
-      noButton: '설정되었지만 로그인 페이지에 버튼이 없음',
-      notRendered: '켜져 있지만 로그인 페이지에 표시되지 않음',
-      hidden: '표시 안 함',
-    },
     registration: {
       title: '직접 가입',
       selfSignUp: '사용자가 직접 가입',
@@ -176,7 +142,6 @@ const koKR: LocaleResource<typeof enUS> = {
       inviteEmail: '초대 이메일',
     },
     password: {
-      title: '비밀번호 규칙',
       username: '사용자 이름',
       usernameValue:
         '영문자, 숫자, 밑줄, 마침표 {{min}}~{{max}}자(대소문자 구분 안 함)',
@@ -185,8 +150,6 @@ const koKR: LocaleResource<typeof enUS> = {
       characters: '자',
     },
     reset: {
-      title: '비밀번호 찾기(이메일로 재설정)',
-      off: '꺼짐',
       enabled: '이메일로 재설정',
       senderMailer: '“{{name}}” 발송 서비스 사용',
       senderInline: 'auth.email({{provider}}) 사용',
@@ -219,13 +182,13 @@ const koKR: LocaleResource<typeof enUS> = {
       signingKeys: '서명 키',
       keys_authSecret: 'auth.secret 하나만 사용(버전 없음)',
       keys_authSecrets_one:
-        'auth.secrets에서 설정 · 현재 v{{version}}, 이전 버전 {{count}}개 보관',
+        'auth.secrets에서 설정, 현재 v{{version}}, 이전 버전 {{count}}개 보관',
       keys_authSecrets_other:
-        'auth.secrets에서 설정 · 현재 v{{version}}, 이전 버전 {{count}}개 보관',
+        'auth.secrets에서 설정, 현재 v{{version}}, 이전 버전 {{count}}개 보관',
       keys_secretsKeys_one:
-        'secrets.keys에서 생성 · 현재 v{{version}}, 이전 버전 {{count}}개 보관',
+        'secrets.keys에서 생성, 현재 v{{version}}, 이전 버전 {{count}}개 보관',
       keys_secretsKeys_other:
-        'secrets.keys에서 생성 · 현재 v{{version}}, 이전 버전 {{count}}개 보관',
+        'secrets.keys에서 생성, 현재 v{{version}}, 이전 버전 {{count}}개 보관',
       oauthTokens: '외부 서비스 토큰',
       encrypted: '암호화하여 저장',
       notEncrypted: '암호화하지 않고 저장',
@@ -257,7 +220,7 @@ const koKR: LocaleResource<typeof enUS> = {
       discardDescription:
         '변경 사항이 아직 저장되지 않았습니다. 계속하면 사라집니다.',
       keepEditing: '계속 편집',
-      readOnlyFrom: '여기서 변경할 수 없음 · 설정 위치:',
+      readOnlyFrom: '여기서 변경할 수 없습니다. 설정 위치:',
       unit: '단위',
       units: {
         seconds: '초',
@@ -288,6 +251,7 @@ const koKR: LocaleResource<typeof enUS> = {
           '변경한 설정 중 배포 설정으로 고정된 항목이 있어 여기서 변경할 수 없습니다.',
         forbidden: '이 설정을 변경할 권한이 없습니다.',
         failed: '설정을 저장하지 못했습니다. 다시 시도해 주세요.',
+        partial: '변경 사항 중 일부만 저장되었습니다.',
       },
     },
   },
@@ -305,8 +269,7 @@ const koKR: LocaleResource<typeof enUS> = {
         '켜면 사용자가 “계정 및 보안”에서 인증 앱을 설정하고, 비밀번호를 입력한 후 6자리 코드를 입력합니다. 코드 변경, 데이터베이스 마이그레이션, 재배포가 필요합니다. 아래 프롬프트를 애플리케이션 저장소에서 사용하는 개발 에이전트(Claude Code, Codex 등)에 전달하세요. 이 페이지에서는 아무것도 저장되지 않습니다.',
       note1:
         '사용은 선택 사항입니다. 원하는 사용자가 “계정 및 보안”에서 직접 설정합니다.',
-      after:
-        '“로그인 방식”의 해당 행이 “켜짐”으로 표시되고, “계정 및 보안”에 “2단계 인증” 항목이 나타납니다.',
+      after: '“계정 및 보안”에 “2단계 인증” 항목이 나타납니다.',
     },
     passkey: {
       title: '패스키 켜기',
@@ -317,7 +280,7 @@ const koKR: LocaleResource<typeof enUS> = {
       note2:
         '배포한 후 도메인을 변경하면 이미 추가한 패스키를 모두 사용할 수 없게 됩니다.',
       after:
-        '“로그인 방식”의 해당 행이 “켜짐”으로 표시되고, 로그인 페이지에 “패스키로 로그인”이, “계정 및 보안”에 “패스키” 항목이 나타납니다.',
+        '로그인 페이지에 “패스키로 로그인”이, “계정 및 보안”에 “패스키” 항목이 나타납니다.',
     },
   },
   prompt: {
@@ -456,17 +419,13 @@ const koKR: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: '인증 방법을 불러올 수 없습니다.',
     loadFailed: '페이지의 이 부분을 불러올 수 없습니다.',
-    edit: '편집',
-    editNamed: '{{name}} 편집',
-    view: '보기',
-    viewNamed: '{{name}} 보기',
-    close: '닫기',
     copy: '{{name}} 복사',
     copied: '복사됨',
     copyFailed: '복사할 수 없습니다. 텍스트를 선택해 직접 복사하세요.',
     columns: {
       name: '이름',
       type: '유형',
+      config: '설정 위치: {{path}}',
     },
     signIn: {
       failed: '로그인할 수 없습니다. 다시 시도하세요.',
@@ -478,12 +437,9 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: '인증 방법 추가',
-      editTitle: '{{name}} 편집',
       addDescription: '저장하면 재시작 없이 바로 사용됩니다.',
       nameHint:
         '소문자, 숫자, 하이픈을 사용하고 문자로 시작합니다. 나중에 바꿀 수 없습니다.',
-      enabled: '사용',
-      usernameHint: '끄면 이메일과 비밀번호로만 로그인할 수 있습니다.',
       callbackUrl: '콜백 URL',
       callbackHint: '이 주소를 ID 공급자에 등록하세요.',
       locked: '배포 설정에서 정한 값이라 여기에서 바꿀 수 없습니다.',
@@ -500,6 +456,9 @@ const koKR: LocaleResource<typeof enUS> = {
         name: '소문자, 숫자, 하이픈을 32자까지 사용하고 문자로 시작하세요.',
         nameTaken: '이미 사용 중인 이름입니다.',
       },
+      added: '{{name}}: 추가됨',
+      create: '추가하고 켜기',
+      advanced: '고급 설정',
     },
     restore: {
       title: '{{name}}을(를) 복원할까요?',
@@ -512,6 +471,51 @@ const koKR: LocaleResource<typeof enUS> = {
       description:
         '{{name}}에 연결된 계정이 {{total}}개 있습니다. 변경 후 공급자가 이 사람들을 다르게 식별할 수 있으며, 로그인하지 못할 수 있습니다.',
       action: '변경',
+    },
+    actionsFor: '{{name}} 작업',
+    use: '{{name}} 사용',
+    turnOn: '켜기',
+    turnOff: '끄기',
+    turnedOn: '{{name}}: 켜짐',
+    turnedOff: '{{name}}: 꺼짐',
+    toggleFailed: '{{name}} 설정을 변경하지 못했습니다. 다시 시도하세요.',
+    linkedAccounts: '연결된 계정',
+    usedByLabel: '사용 중인 곳',
+    usedBy: '사용 중: {{names}}',
+    inCode:
+      '애플리케이션 코드가 {{path}}에서 설정하므로 여기서는 보기만 할 수 있습니다.',
+    notOnPage: '켜져 있지만 로그인 페이지에 표시되지 않습니다.',
+    openSettings: '설정 열기',
+    password: {
+      title: '이메일 및 비밀번호',
+      rules: '로그인 및 비밀번호',
+      registration: '가입 및 초대',
+      recovery: '비밀번호 재설정',
+      off: '비밀번호로 로그인, 가입, 계정 복구를 할 수 없습니다. 비밀번호, 사용자 이름, 이 설정은 그대로 유지됩니다.',
+      username: '사용자 이름으로 로그인',
+      usernameHint: '끄면 이메일과 비밀번호로만 로그인할 수 있습니다.',
+    },
+    commandLine: {
+      bearer: 'Bearer 토큰 액세스',
+      bearerHint: '명령줄 도구는 로그인 후 이 토큰으로 API를 호출합니다.',
+    },
+    apiKeys: {
+      description:
+        '키는 API 키 페이지에서 만들고 해지합니다. 꺼져 있는 동안 기존 키는 유지되지만 허용되지 않습니다.',
+      manage: 'API 키 관리',
+    },
+    activation: {
+      title: '{{name}} 활성화',
+      hint: '이 줄을 개발 에이전트에게 전달하세요. 애플리케이션을 다시 배포하면 여기서 이 유형을 추가할 수 있습니다.',
+    },
+    remove: {
+      title: '{{name}} 항목을 삭제할까요?',
+      description: '이제부터 이 방법으로 로그인할 수 없으며 설정도 삭제됩니다.',
+      linked:
+        '이제부터 이 방법으로 로그인할 수 없으며 설정도 삭제됩니다. 연결된 계정: {{total}}.',
+      action: '삭제',
+      done: '{{name}}: 삭제됨',
+      failed: '{{name}} 항목을 삭제하지 못했습니다. 다시 시도하세요.',
     },
   },
   account: {

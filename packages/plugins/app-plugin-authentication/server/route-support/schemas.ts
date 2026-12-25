@@ -13,14 +13,27 @@ import { AUTH_NUMBER_LIMITS } from '../config.js';
 /** The public authentication capabilities returned without a session. */
 export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
+  /** Whether people can sign in with a password, by email address or username. */
+  readonly passwordSignInAvailable: boolean;
 }
 
 export const PasswordResetCapabilitySchema: z.ZodObject<{
   passwordResetAvailable: z.ZodBoolean;
-}> = z.object({ passwordResetAvailable: z.boolean() }).meta({
-  ref: 'AuthenticationPasswordResetCapability',
-  description: 'Whether email-based password reset is configured.',
-});
+  passwordSignInAvailable: z.ZodBoolean;
+}> = z
+  .object({
+    passwordResetAvailable: z.boolean().meta({
+      description: 'Whether password reset by email is configured.',
+    }),
+    passwordSignInAvailable: z.boolean().meta({
+      description:
+        'Whether people can sign in with a password, by email address or username.',
+    }),
+  })
+  .meta({
+    ref: 'AuthenticationPasswordResetCapability',
+    description: 'What people can do with a password.',
+  });
 
 const ConfigOriginSchema: z.ZodType<ConfigOrigin> = z
   .object({
@@ -125,6 +138,13 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         incompleteProviders: z
           .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
           .optional(),
+        codeProviders: z
+          .array(z.object({ id: z.string(), name: z.string() }))
+          .optional()
+          .meta({
+            description:
+              "The providers the application's code configures, rather than an authenticator.",
+          }),
         authenticator: z.string().optional().meta({
           description:
             'The entry of `auth.authenticators` that is edited for this method.',
@@ -165,6 +185,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         }),
     }),
     password: z.object({
+      enabled: setting(z.boolean()),
       minLength: setting(z.number()),
       maxLength: setting(z.number()),
       username: z
@@ -306,6 +327,10 @@ export const AuthenticationSettingsUpdateSchema: z.ZodType<AuthenticationSetting
       revision: z.string().meta({
         description:
           '`configuration.revision` as it was read; a change saved over an older revision is refused.',
+      }),
+      passwordSignIn: z.boolean().optional().meta({
+        description:
+          'Whether people sign in with a password, by email address or username. Refused as `false` while it is the last way to sign in.',
       }),
       selfSignUp: z.boolean().optional().meta({
         description:

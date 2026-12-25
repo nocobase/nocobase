@@ -95,6 +95,11 @@ export interface AuthenticationSignInMethod {
     readonly id: string;
     readonly missing: readonly string[];
   }[];
+  /** For single sign-on and social sign-in: the providers the application's code configures, not an authenticator. */
+  readonly codeProviders?: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
   /** The entry of `auth.authenticators` edited from the method's row, by name. */
   readonly authenticator?: string;
   /** The method's authenticators the application leaves out, each with the reason, without any secret. */
@@ -158,6 +163,8 @@ export interface AuthenticationSettings {
     } | null;
   };
   readonly password: {
+    /** Whether people sign in with a password, by email address or username. */
+    readonly enabled: SettingValue<boolean>;
     readonly minLength: SettingValue<number>;
     readonly maxLength: SettingValue<number>;
     readonly username: {
@@ -241,6 +248,8 @@ export interface AuthenticationProviderSummary {
 export interface AuthenticationSettingsUpdate {
   /** `configuration.revision` as it was read. */
   readonly revision: string;
+  /** `false` closes password sign-in, by email address and by username; refused while it is the last way to sign in. */
+  readonly passwordSignIn?: boolean;
   readonly selfSignUp?: boolean;
   readonly autoSignIn?: boolean;
   readonly requireEmailVerification?: boolean;
