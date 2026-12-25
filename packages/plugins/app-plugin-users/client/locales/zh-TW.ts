@@ -50,11 +50,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '重試',
     retrying: '正在重試…',
     signIn: '登入',
-    empty: '尚無資料',
-    noResults: '沒有結果',
     forbidden: '無權存取',
     unauthenticated: '工作階段已過期',
-    failed: '清單載入失敗',
   },
   pendingFeedback: {
     longWait: '耗時比平常更長，您可以繼續等待。',
@@ -68,6 +65,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     refreshing: '正在重新整理',
   },
   management: {
+    noMatch: '沒有符合搜尋或篩選條件的使用者。',
+    loadFailed: '無法載入使用者',
     outcomeRetryRefused:
       '重試上次儲存時遭到拒絕，原因如下，因此仍無法確定先前的儲存是否成功。請先在使用者清單中確認；若沒有，請選擇「未儲存，繼續」後修改表單並重新儲存。',
     assignRoleRequired:

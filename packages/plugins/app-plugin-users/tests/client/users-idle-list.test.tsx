@@ -61,7 +61,7 @@ it('keeps a cold users child route silent and starts real loading on return', as
     ).toHaveLength(0);
     expect(document.querySelector('[data-slot="loading"]')).toBeNull();
     expect(screen.queryByText(enUS.pendingFeedback.longWait)).toBeNull();
-    expect(screen.queryByText(enUS.listFeedback.empty)).toBeNull();
+    expect(document.querySelector('[data-slot="list-placeholder"]')).toBeNull();
     await act(async () => {
       fireEvent.click(close);
     });

@@ -52,11 +52,8 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     retrying: 'Đang thử lại…',
     signIn: 'Đăng nhập',
-    empty: 'Chưa có dữ liệu',
-    noResults: 'Không có kết quả',
     forbidden: 'Bị từ chối truy cập',
     unauthenticated: 'Phiên đã hết hạn',
-    failed: 'Không thể tải danh sách',
   },
   pendingFeedback: {
     longWait: 'Việc này đang lâu hơn bình thường. Bạn có thể tiếp tục chờ.',
@@ -70,6 +67,8 @@ const viVN: LocaleResource<typeof enUS> = {
     refreshing: 'Đang làm mới',
   },
   management: {
+    noMatch: 'Không có người dùng nào khớp với tìm kiếm hoặc bộ lọc.',
+    loadFailed: 'Không thể tải người dùng',
     outcomeRetryRefused:
       'Lần thử lại lần lưu gần nhất đã bị từ chối vì lý do bên dưới, nên vẫn chưa biết lần lưu trước có thành công hay không. Hãy kiểm tra danh sách Người dùng trước. Nếu không có, hãy chọn “Chưa lưu, tiếp tục” để sửa biểu mẫu và lưu lại.',
     assignRoleRequired:

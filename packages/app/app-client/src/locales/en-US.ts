@@ -1,4 +1,4 @@
-/** The default titles of what app-client declares for every application: the built-in settings categories. */
+/** The default titles of what app-client declares for every application: the built-in settings categories and the list placeholders. */
 export default {
   settings: {
     categories: {
@@ -17,5 +17,19 @@ export default {
         integrations: 'Integrations',
       },
     },
+  },
+  list: {
+    empty: { title: 'No data yet' },
+    noResults: {
+      title: 'No matching results',
+      description: 'Adjust the search or filters and try again.',
+    },
+    error: {
+      title: 'Unable to load data',
+      description: 'Check your network connection and try again.',
+    },
+    clearFilters: 'Clear filters',
+    retry: 'Retry',
+    retrying: 'Retrying…',
   },
 };

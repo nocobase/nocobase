@@ -284,44 +284,17 @@ export const dataTableBaseline: Readonly<Record<string, string>> = {
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
     <button type="button"> Status
-    <span class="ml-auto hidden text-sm text-muted-foreground md:inline" data-slot="data-table-summary">
-      <span> 23 tickets
-    <button class="group/button inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2" data-slot="button" type="button"> Clear filters
-      <svg aria-hidden="true" class="lucide lucide-x">
-        <path>
-        <path>
-  <div class="relative overflow-hidden rounded-lg border">
-    <div class="relative w-full overflow-x-auto" data-slot="table-container">
-      <table class="w-full caption-bottom text-sm" data-slot="table">
-        <thead class="[&_tr]:border-b" data-slot="table-header">
-          <tr class="border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted" data-slot="table-row">
-            <th aria-sort="none" class="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0" colspan="1" data-slot="table-head">
-              <div class="flex items-center gap-2">
-                <button aria-expanded="false" aria-haspopup="menu" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-sm in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 -ml-3 h-8" data-slot="dropdown-menu-trigger" type="button">
-                  <span> Code
-                  <svg class="lucide lucide-chevrons-up-down">
-                    <path>
-                    <path>
-            <th aria-sort="none" class="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0" colspan="1" data-slot="table-head">
-              <div class="flex items-center gap-2">
-                <button aria-expanded="false" aria-haspopup="menu" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-sm in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 -ml-3 h-8" data-slot="dropdown-menu-trigger" type="button">
-                  <span> Title
-                  <svg class="lucide lucide-chevrons-up-down">
-                    <path>
-                    <path>
-            <th class="h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0" colspan="1" data-slot="table-head"> Status
-        <tbody class="[&_tr:last-child]:border-0" data-slot="table-body">
-          <tr class="border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted" data-slot="table-row">
-            <td class="align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 p-0" colspan="3" data-slot="table-cell">
-              <div class="min-w-0">
-                <div class="flex w-full min-w-0 items-center justify-center border-dashed p-6 text-center min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground" data-slot="empty" role="status">
-                  <div class="flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0 bg-transparent mb-0 size-4 text-muted-foreground" data-slot="empty-icon">
-                    <svg aria-hidden="true" class="lucide lucide-inbox size-4">
-                      <polyline>
-                      <path>
-                  <div class="font-heading tracking-tight text-sm font-medium text-muted-foreground" data-slot="empty-title"> No data yet
-                <div class="flex w-full min-w-0 flex-col items-center gap-2.5 text-sm text-balance max-w-full px-4 pb-4 text-center" data-slot="empty-content">
-                  <div class="text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary max-w-md wrap-anywhere" data-slot="empty-description"> No tickets`,
+  <div class="flex w-full min-w-0 flex-col items-center justify-center px-4 text-center min-h-[max(340px,55svh)] py-12" data-slot="list-placeholder" data-state="no-results">
+    <div class="flex max-w-md min-w-0 flex-col items-center" role="status">
+      <div aria-hidden="true" class="mb-4 flex size-[40px] shrink-0 items-center justify-center rounded-lg border shadow-2xs [&_svg]:size-[20px] border-border bg-card/90 text-muted-foreground" data-slot="list-placeholder-icon">
+        <svg class="lucide lucide-search-x">
+          <path>
+          <path>
+          <circle>
+          <path>
+      <p class="text-sm font-medium wrap-anywhere text-foreground"> No matching results
+      <div class="mt-2 text-sm text-pretty wrap-anywhere text-muted-foreground"> Adjust the search or filters and try again.
+    <button class="mt-4 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background bg-clip-padding px-2.5 text-sm font-medium whitespace-nowrap text-foreground transition-all outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none dark:border-input dark:bg-input/30 dark:hover:bg-input/50" type="button"> Clear filters`,
   'renders the loading table as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">

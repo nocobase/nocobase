@@ -159,6 +159,9 @@ export const clientMocks = {
     return {
       createUuid: actual.createUuid,
       RequiredMark: actual.RequiredMark,
+      ListEmpty: actual.ListEmpty,
+      ListError: actual.ListError,
+      ListNoResults: actual.ListNoResults,
       createRealtimeRefresh: actual.createRealtimeRefresh,
       refreshRealtimeQueries: actual.refreshRealtimeQueries,
       useRealtimeReadiness: () => true,
