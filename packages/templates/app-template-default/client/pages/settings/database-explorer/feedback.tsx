@@ -1,15 +1,22 @@
+import {
+  ListEmpty,
+  ListError,
+  type ListPlaceholderDensity,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CircleAlert,
   Clock,
+  Database,
   DatabaseZap,
   FileWarning,
-  Inbox,
   LockKeyhole,
   LogIn,
   RefreshCw,
   SearchX,
   ShieldAlert,
+  Table2,
+  TableProperties,
   Unplug,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,42 +26,79 @@ import { Loading } from '#components/loading';
 import { Button, buttonVariants } from '#components/ui/button';
 import { canRetry, type Failure } from './read.js';
 
-export type Notice =
-  Failure | 'noConnections' | 'noTables' | 'noFields' | 'noResults';
-
-const notices: Record<Notice, readonly [LucideIcon, boolean]> = {
-  unauthenticated: [LogIn, true],
-  forbidden: [LockKeyhole, true],
-  connectionNotFound: [Unplug, true],
-  tableNotFound: [SearchX, true],
-  unresolvable: [FileWarning, true],
-  nameConflict: [FileWarning, true],
-  tableNameConflict: [FileWarning, true],
-  readDenied: [ShieldAlert, true],
-  invalidRequest: [CircleAlert, true],
-  timeout: [Clock, true],
-  unavailable: [DatabaseZap, true],
-  failed: [CircleAlert, true],
-  noConnections: [Inbox, false],
-  noTables: [Inbox, false],
-  noFields: [Inbox, false],
-  noResults: [SearchX, false],
+const failureIcons: Record<Failure, LucideIcon> = {
+  unauthenticated: LogIn,
+  forbidden: LockKeyhole,
+  connectionNotFound: Unplug,
+  tableNotFound: SearchX,
+  unresolvable: FileWarning,
+  nameConflict: FileWarning,
+  tableNameConflict: FileWarning,
+  readDenied: ShieldAlert,
+  invalidRequest: CircleAlert,
+  timeout: Clock,
+  unavailable: DatabaseZap,
+  failed: CircleAlert,
 };
 
-/** One short status line with its icon; failures are announced as alerts, empty states as statuses. */
-export function StatusLine({ notice }: { notice: Notice }): ReactElement {
+/** A read that failed with nothing to show: why, and the recovery that can help. */
+export function FailureNotice({
+  failure,
+  density = 'inline',
+  retrying,
+  onRetry,
+}: {
+  failure: Failure;
+  density?: ListPlaceholderDensity;
+  retrying?: boolean;
+  /** Leave it out when there is nothing to read again. */
+  onRetry?: () => void;
+}): ReactElement {
   const { t } = useTranslation();
-  const [Icon, isError] = notices[notice];
+  const Icon = failureIcons[failure];
   return (
-    <div
-      role={isError ? 'alert' : 'status'}
-      className='flex min-h-24 items-center justify-center gap-2 px-4 py-6 text-center text-sm font-medium text-muted-foreground'
-    >
-      <Icon aria-hidden='true' className='size-4 shrink-0' />
-      <p className='min-w-0 wrap-anywhere'>
-        {t(`databaseExplorer.notice.${notice}`)}
-      </p>
+    <div className='flex flex-col items-center'>
+      <ListError
+        // The full height would push the sign-in link below the message far down the page.
+        density={failure === 'unauthenticated' ? 'inline' : density}
+        icon={<Icon />}
+        title={t('databaseExplorer.notice.failed')}
+        description={
+          failure === 'failed'
+            ? undefined
+            : t(`databaseExplorer.notice.${failure}`)
+        }
+        onRetry={canRetry(failure) ? onRetry : undefined}
+        retrying={retrying}
+      />
+      {failure === 'unauthenticated' ? <SignIn /> : null}
     </div>
+  );
+}
+
+const emptyIcons = {
+  noConnections: Database,
+  noTables: Table2,
+  noFields: TableProperties,
+} as const;
+
+/** What a list says while the database has none of what it lists. */
+export function EmptyNotice({
+  notice,
+  density = 'inline',
+}: {
+  notice: keyof typeof emptyIcons;
+  density?: ListPlaceholderDensity;
+}): ReactElement {
+  const { t } = useTranslation();
+  const Icon = emptyIcons[notice];
+  return (
+    <ListEmpty
+      density={density}
+      icon={<Icon />}
+      title={t(`databaseExplorer.notice.${notice}`)}
+      description={t(`databaseExplorer.hint.${notice}`)}
+    />
   );
 }
 
@@ -75,7 +119,17 @@ export function LoadingLine({
   );
 }
 
-/** The recovery a failure offers: sign in again, or retry when retrying can help. */
+function SignIn(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Link to='/login' className={buttonVariants({ variant: 'outline' })}>
+      <LogIn aria-hidden='true' />
+      {t('databaseExplorer.signIn')}
+    </Link>
+  );
+}
+
+/** The recovery a failure beside loaded data offers: sign in again, or retry when retrying can help. */
 export function Recovery({
   failure,
   onRetry,
@@ -84,13 +138,7 @@ export function Recovery({
   onRetry: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
-  if (failure === 'unauthenticated')
-    return (
-      <Link to='/login' className={buttonVariants({ variant: 'outline' })}>
-        <LogIn aria-hidden='true' />
-        {t('databaseExplorer.signIn')}
-      </Link>
-    );
+  if (failure === 'unauthenticated') return <SignIn />;
   if (!canRetry(failure)) return null;
   return (
     <Button variant='outline' onClick={onRetry}>
