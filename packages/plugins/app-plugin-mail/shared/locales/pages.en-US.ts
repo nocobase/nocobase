@@ -159,7 +159,7 @@ const pagesEnUS = {
       memberAccount: 'Member · account',
       counterpart: 'With',
       selectAll: 'Select all on this page',
-      empty: 'No synchronized mail matches.',
+      empty: 'No synchronized mail matches',
       readOnly: 'Read only. Opening it does not mark it read.',
       applied: '{{succeeded}} updated, {{failed}} failed.',
       actions: {
@@ -396,7 +396,7 @@ const pagesEnUS = {
         status: 'Status',
         showRuns: 'Sync logs',
         showRunsOf: 'Sync logs of {{address}}',
-        empty: 'No member has connected an account yet.',
+        empty: 'No member has connected an account yet',
         note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
         emptyHint: 'Accounts appear here once members connect their mailboxes.',
       },
@@ -404,7 +404,7 @@ const pagesEnUS = {
         accountFilter: 'Account: {{address}}',
         removeAccountFilter: 'Remove the account filter',
         asOf: 'As of {{time}}; paging keeps it',
-        empty: 'No records in this period.',
+        empty: 'No records in this period',
         keep: 'Back',
         retrySyncTitle: 'Retry this synchronization?',
         retrySyncDescription:

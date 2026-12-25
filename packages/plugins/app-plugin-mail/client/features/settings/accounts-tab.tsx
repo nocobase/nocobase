@@ -404,7 +404,7 @@ export function AccountsTab({
               })}
               icon={<Mail />}
               title={t('pages.settings.accounts.empty', {
-                defaultValue: 'No member has connected an account yet.',
+                defaultValue: 'No member has connected an account yet',
               })}
             />
           ) : (

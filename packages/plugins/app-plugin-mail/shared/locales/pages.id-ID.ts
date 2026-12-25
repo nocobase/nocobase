@@ -156,7 +156,7 @@ const pagesIdID: MailPagesResource = {
       memberAccount: 'Anggota · akun',
       counterpart: 'Dengan',
       selectAll: 'Pilih semua di halaman ini',
-      empty: 'Tidak ada surat tersinkron yang cocok.',
+      empty: 'Tidak ada surat tersinkron yang cocok',
       readOnly: 'Hanya baca. Membukanya tidak menandainya telah dibaca.',
       applied: '{{succeeded}} diperbarui, {{failed}} gagal.',
       actions: {
@@ -393,7 +393,7 @@ const pagesIdID: MailPagesResource = {
         status: 'Status',
         showRuns: 'Log sinkronisasi',
         showRunsOf: 'Log sinkronisasi {{address}}',
-        empty: 'Belum ada anggota yang menghubungkan akun.',
+        empty: 'Belum ada anggota yang menghubungkan akun',
         note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Kotak surat › Pengaturan email.',
         emptyHint:
           'Akun muncul di sini setelah anggota menghubungkan kotak suratnya.',
@@ -402,7 +402,7 @@ const pagesIdID: MailPagesResource = {
         accountFilter: 'Akun: {{address}}',
         removeAccountFilter: 'Hapus filter akun',
         asOf: 'Per {{time}}; tidak berubah saat berpindah halaman',
-        empty: 'Tidak ada catatan pada periode ini.',
+        empty: 'Tidak ada catatan pada periode ini',
         keep: 'Kembali',
         retrySyncTitle: 'Coba lagi sinkronisasi ini?',
         retrySyncDescription:

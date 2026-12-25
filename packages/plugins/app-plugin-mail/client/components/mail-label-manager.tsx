@@ -215,7 +215,7 @@ export function MailLabelManager({
                 defaultValue: 'Create one to organize messages visually.',
               })}
               icon={<Tag aria-hidden='true' />}
-              title={t('labels.empty', { defaultValue: 'No labels yet.' })}
+              title={t('labels.empty', { defaultValue: 'No labels yet' })}
             />
           ) : visibleLabels.length === 0 ? (
             <ListNoResults density='inline' onClear={() => setQuery('')} />

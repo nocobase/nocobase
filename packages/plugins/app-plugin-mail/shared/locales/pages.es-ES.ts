@@ -159,7 +159,7 @@ const pagesEsES: MailPagesResource = {
       memberAccount: 'Miembro · cuenta',
       counterpart: 'Con',
       selectAll: 'Seleccionar todo en esta página',
-      empty: 'Ningún correo sincronizado coincide.',
+      empty: 'Ningún correo sincronizado coincide',
       readOnly: 'Solo lectura. Abrirlo no lo marca como leído.',
       applied: '{{succeeded}} actualizados, {{failed}} con error.',
       actions: {
@@ -413,7 +413,7 @@ const pagesEsES: MailPagesResource = {
         status: 'Estado',
         showRuns: 'Registros de sincronización',
         showRunsOf: 'Registros de sincronización de {{address}}',
-        empty: 'Ningún miembro ha conectado una cuenta todavía.',
+        empty: 'Ningún miembro ha conectado una cuenta todavía',
         note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Buzones › Configuración de correo.',
         emptyHint:
           'Las cuentas aparecerán aquí cuando los miembros conecten sus buzones.',
@@ -422,7 +422,7 @@ const pagesEsES: MailPagesResource = {
         accountFilter: 'Cuenta: {{address}}',
         removeAccountFilter: 'Quitar el filtro de cuenta',
         asOf: 'Hasta las {{time}}; no cambia al paginar',
-        empty: 'No hay registros en este periodo.',
+        empty: 'No hay registros en este periodo',
         keep: 'Volver',
         retrySyncTitle: '¿Reintentar esta sincronización?',
         retrySyncDescription:

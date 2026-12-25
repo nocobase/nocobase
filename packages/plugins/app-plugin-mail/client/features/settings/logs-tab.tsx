@@ -409,7 +409,7 @@ function LogPlaceholder({
       })}
       icon={<History />}
       title={t('pages.settings.logs.empty', {
-        defaultValue: 'No records in this period.',
+        defaultValue: 'No records in this period',
       })}
     />
   );

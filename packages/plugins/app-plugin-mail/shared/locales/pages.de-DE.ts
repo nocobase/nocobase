@@ -156,7 +156,7 @@ const pagesDeDE: MailPagesResource = {
       memberAccount: 'Mitglied · Konto',
       counterpart: 'Mit',
       selectAll: 'Alle auf dieser Seite auswählen',
-      empty: 'Keine passenden synchronisierten E-Mails.',
+      empty: 'Keine passenden synchronisierten E-Mails',
       readOnly: 'Nur lesend. Das Öffnen markiert sie nicht als gelesen.',
       applied: '{{succeeded}} aktualisiert, {{failed}} fehlgeschlagen.',
       actions: {
@@ -398,7 +398,7 @@ const pagesDeDE: MailPagesResource = {
         status: 'Status',
         showRuns: 'Synchronisierungsprotokolle',
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
-        empty: 'Noch hat kein Mitglied ein Konto verbunden.',
+        empty: 'Noch hat kein Mitglied ein Konto verbunden',
         note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Postfächer › E-Mail-Einstellungen selbst neu.',
         emptyHint:
           'Konten erscheinen hier, sobald Mitglieder ihre Postfächer verbinden.',
@@ -407,7 +407,7 @@ const pagesDeDE: MailPagesResource = {
         accountFilter: 'Konto: {{address}}',
         removeAccountFilter: 'Kontofilter entfernen',
         asOf: 'Stand {{time}}; bleibt beim Blättern gleich',
-        empty: 'Keine Einträge in diesem Zeitraum.',
+        empty: 'Keine Einträge in diesem Zeitraum',
         keep: 'Zurück',
         retrySyncTitle: 'Diese Synchronisierung wiederholen?',
         retrySyncDescription:

@@ -173,10 +173,10 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Labels unavailable',
     );
-    expect(screen.queryByText('No labels yet.')).toBeNull();
+    expect(screen.queryByText('No labels yet')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('No labels yet.')).toBeVisible();
+    expect(await screen.findByText('No labels yet')).toBeVisible();
     await app.unmount();
 
     mail.listSignatures.mockRejectedValueOnce(new Error('Signatures down'));
@@ -189,9 +189,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Signatures down',
     );
-    expect(screen.queryByText('No signatures yet.')).toBeNull();
+    expect(screen.queryByText('No signatures yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('No signatures yet.')).toBeVisible();
+    expect(await screen.findByText('No signatures yet')).toBeVisible();
     await app.unmount();
   });
 

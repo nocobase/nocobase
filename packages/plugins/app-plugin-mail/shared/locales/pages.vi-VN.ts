@@ -154,7 +154,7 @@ const pagesViVN: MailPagesResource = {
       memberAccount: 'Thành viên · tài khoản',
       counterpart: 'Với',
       selectAll: 'Chọn tất cả trên trang này',
-      empty: 'Không có thư đã đồng bộ nào phù hợp.',
+      empty: 'Không có thư đã đồng bộ nào phù hợp',
       readOnly: 'Chỉ đọc. Mở thư không đánh dấu là đã đọc.',
       applied: 'Đã cập nhật {{succeeded}}, {{failed}} thất bại.',
       actions: {
@@ -388,7 +388,7 @@ const pagesViVN: MailPagesResource = {
         status: 'Trạng thái',
         showRuns: 'Nhật ký đồng bộ',
         showRunsOf: 'Nhật ký đồng bộ của {{address}}',
-        empty: 'Chưa có thành viên nào kết nối tài khoản.',
+        empty: 'Chưa có thành viên nào kết nối tài khoản',
         note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Hộp thư › Cài đặt thư.',
         emptyHint:
           'Tài khoản sẽ hiển thị tại đây sau khi thành viên kết nối hộp thư.',
@@ -397,7 +397,7 @@ const pagesViVN: MailPagesResource = {
         accountFilter: 'Tài khoản: {{address}}',
         removeAccountFilter: 'Bỏ bộ lọc tài khoản',
         asOf: 'Tính đến {{time}}; không đổi khi chuyển trang',
-        empty: 'Không có bản ghi trong khoảng thời gian này.',
+        empty: 'Không có bản ghi trong khoảng thời gian này',
         keep: 'Quay lại',
         retrySyncTitle: 'Thử lại lần đồng bộ này?',
         retrySyncDescription:

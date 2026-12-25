@@ -317,7 +317,7 @@ const esES: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Plantillas',
     loading: 'Cargando plantillas…',
-    empty: 'Aún no hay plantillas.',
+    empty: 'Aún no hay plantillas',
     emptyHint: 'Cree una plantilla para reutilizarla en el editor de correo.',
     new: 'Nueva plantilla',
     edit: 'Editar plantilla',
@@ -338,7 +338,7 @@ const esES: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiquetas',
     loading: 'Cargando etiquetas…',
-    empty: 'Aún no hay etiquetas.',
+    empty: 'Aún no hay etiquetas',
     emptyHint: 'Cree uno para organizar los mensajes visualmente.',
     new: 'Nueva etiqueta',
     edit: 'Editar etiqueta',
@@ -506,7 +506,7 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Firmas de cuentas',
       list: 'Firmas',
       loading: 'Cargando firmas…',
-      empty: 'Aún no hay firmas.',
+      empty: 'Aún no hay firmas',
       emptyHint: 'Cree una para una cuenta de correo conectada.',
       new: 'Nueva firma',
       edit: 'Editar firma',

@@ -207,7 +207,7 @@ export function MailTemplateManager({
               })}
               icon={<FileText aria-hidden='true' />}
               title={t('templates.empty', {
-                defaultValue: 'No templates yet.',
+                defaultValue: 'No templates yet',
               })}
             />
           ) : visibleTemplates.length === 0 ? (

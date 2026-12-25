@@ -159,7 +159,7 @@ const pagesFrFR: MailPagesResource = {
       memberAccount: 'Membre · compte',
       counterpart: 'Avec',
       selectAll: 'Tout sélectionner sur cette page',
-      empty: 'Aucun courrier synchronisé ne correspond.',
+      empty: 'Aucun courrier synchronisé ne correspond',
       readOnly: "Lecture seule. L'ouvrir ne le marque pas comme lu.",
       applied: '{{succeeded}} mis à jour, {{failed}} en échec.',
       actions: {
@@ -417,7 +417,7 @@ const pagesFrFR: MailPagesResource = {
         status: 'État',
         showRuns: 'Journaux de synchronisation',
         showRunsOf: 'Journaux de synchronisation de {{address}}',
-        empty: "Aucun membre n'a encore connecté de compte.",
+        empty: "Aucun membre n'a encore connecté de compte",
         note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Boîtes mail › Paramètres de messagerie.',
         emptyHint:
           'Les comptes apparaissent ici dès que les membres connectent leur boîte mail.',
@@ -426,7 +426,7 @@ const pagesFrFR: MailPagesResource = {
         accountFilter: 'Compte : {{address}}',
         removeAccountFilter: 'Retirer le filtre de compte',
         asOf: 'Au {{time}} ; inchangé en changeant de page',
-        empty: 'Aucun enregistrement sur cette période.',
+        empty: 'Aucun enregistrement sur cette période',
         keep: 'Retour',
         retrySyncTitle: 'Relancer cette synchronisation ?',
         retrySyncDescription:

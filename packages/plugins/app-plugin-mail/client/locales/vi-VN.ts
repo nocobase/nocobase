@@ -308,7 +308,7 @@ const viVN: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Mẫu',
     loading: 'Đang tải mẫu…',
-    empty: 'Chưa có mẫu nào.',
+    empty: 'Chưa có mẫu nào',
     emptyHint: 'Tạo mẫu để sử dụng lại trong trình soạn thư.',
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
@@ -329,7 +329,7 @@ const viVN: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Nhãn',
     loading: 'Đang tải nhãn…',
-    empty: 'Chưa có nhãn.',
+    empty: 'Chưa có nhãn',
     emptyHint: 'Tạo một cái để sắp xếp các thông điệp một cách trực quan.',
     new: 'Nhãn mới',
     edit: 'Chỉnh sửa nhãn',
@@ -491,7 +491,7 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Chữ ký tài khoản',
       list: 'Chữ ký',
       loading: 'Đang tải chữ ký…',
-      empty: 'Chưa có chữ ký.',
+      empty: 'Chưa có chữ ký',
       emptyHint: 'Tạo một tài khoản cho tài khoản thư được kết nối.',
       new: 'Chữ ký mới',
       edit: 'Chỉnh sửa chữ ký',

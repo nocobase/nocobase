@@ -345,7 +345,7 @@ export function MailSignatureManager({
               })}
               icon={<PenLine />}
               title={t('settings.identities.empty', {
-                defaultValue: 'No signatures yet.',
+                defaultValue: 'No signatures yet',
               })}
             />
           ) : visibleAccounts.length === 0 ? (
@@ -408,7 +408,7 @@ export function MailSignatureManager({
                       {signatures.length === 0 ? (
                         <p className='px-3 py-2 text-xs text-muted-foreground'>
                           {t('settings.identities.empty', {
-                            defaultValue: 'No signatures yet.',
+                            defaultValue: 'No signatures yet',
                           })}
                         </p>
                       ) : (

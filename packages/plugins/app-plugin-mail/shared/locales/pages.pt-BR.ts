@@ -159,7 +159,7 @@ const pagesPtBR: MailPagesResource = {
       memberAccount: 'Membro · conta',
       counterpart: 'Com',
       selectAll: 'Selecionar tudo nesta página',
-      empty: 'Nenhum e-mail sincronizado corresponde.',
+      empty: 'Nenhum e-mail sincronizado corresponde',
       readOnly: 'Somente leitura. Abrir não marca como lida.',
       applied: '{{succeeded}} atualizados, {{failed}} com falha.',
       actions: {
@@ -413,7 +413,7 @@ const pagesPtBR: MailPagesResource = {
         status: 'Status',
         showRuns: 'Registros de sincronização',
         showRunsOf: 'Registros de sincronização de {{address}}',
-        empty: 'Nenhum membro conectou uma conta ainda.',
+        empty: 'Nenhum membro conectou uma conta ainda',
         note: 'Administradores não podem autorizar nem remover contas de membros. Cada membro reconecta a própria conta em Caixas de correio › Configurações de e-mail.',
         emptyHint:
           'As contas aparecem aqui depois que os membros conectam suas caixas de correio.',
@@ -422,7 +422,7 @@ const pagesPtBR: MailPagesResource = {
         accountFilter: 'Conta: {{address}}',
         removeAccountFilter: 'Remover o filtro de conta',
         asOf: 'Até {{time}}; não muda ao paginar',
-        empty: 'Nenhum registro neste período.',
+        empty: 'Nenhum registro neste período',
         keep: 'Voltar',
         retrySyncTitle: 'Tentar esta sincronização novamente?',
         retrySyncDescription:

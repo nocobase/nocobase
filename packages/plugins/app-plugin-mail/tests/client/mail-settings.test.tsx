@@ -1084,7 +1084,7 @@ describe('[UI] Mail settings page', () => {
       expect(mail.listManagedAccountsPage).toHaveBeenCalled(),
     );
     expect(
-      await screen.findAllByText('No member has connected an account yet.'),
+      await screen.findAllByText('No member has connected an account yet'),
     ).not.toHaveLength(0);
     expect(screen.queryByRole('tablist', { name: 'Status' })).toBe(null);
 

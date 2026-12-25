@@ -283,7 +283,7 @@ describe('template management interactions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'List unavailable',
     );
-    expect(screen.queryByText('No templates yet.')).toBeNull();
+    expect(screen.queryByText('No templates yet')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Templates 0' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -296,7 +296,7 @@ describe('template management interactions', () => {
   it('leaves the search out of an empty list and clears one that matches nothing', async () => {
     mail.listTemplates.mockResolvedValueOnce([]);
     const { unmount } = render(<MailTemplateManager />);
-    expect(await screen.findByText('No templates yet.')).toBeVisible();
+    expect(await screen.findByText('No templates yet')).toBeVisible();
     expect(screen.queryByLabelText('Search templates')).toBeNull();
     unmount();
 
@@ -306,7 +306,7 @@ describe('template management interactions', () => {
       target: { value: 'nothing like it' },
     });
     expect(screen.getByText('No matching results')).toBeVisible();
-    expect(screen.queryByText('No templates yet.')).toBeNull();
+    expect(screen.queryByText('No templates yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('region', { name: 'Templates' })).toBeVisible();
   });

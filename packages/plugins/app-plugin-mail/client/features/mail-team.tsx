@@ -523,7 +523,7 @@ export function MailTeamView({
           empty={
             <ListNoResults
               title={t('pages.team.empty', {
-                defaultValue: 'No synchronized mail matches.',
+                defaultValue: 'No synchronized mail matches',
               })}
             />
           }
