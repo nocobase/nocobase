@@ -10,6 +10,7 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
+import { overlayEntryDepth } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { FileText, ListChecks, Search } from 'lucide-react';
@@ -21,7 +22,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '#components/ui/button';
 import {
@@ -57,7 +58,13 @@ import { CenterRow } from './center-row.js';
 import { ListScrollArea } from './list-scroll-area.js';
 import { documentRow, taskRow, type CenterRowData } from './row-data.js';
 import { DocumentDetail } from './document-content.js';
-import { MINE_QUERY_KEY, TASKS_QUERY_KEY, useCopyFocus } from './shared.js';
+import {
+  MINE_QUERY_KEY,
+  OPENED_FROM_LIST,
+  openedFromList,
+  TASKS_QUERY_KEY,
+  useCopyFocus,
+} from './shared.js';
 import {
   PAGE_SIZE,
   useListSearch,
@@ -271,6 +278,8 @@ function BoxWorkspace({
   const { t: tGlobal } = useTranslation();
   const { centerNavItems, preload } = useApprovalSlots();
   const [search, setSearch] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const wide = useIsWide();
   const counts = useTaskCounts();
   const groups = useTaskGroups();
@@ -293,6 +302,7 @@ function BoxWorkspace({
   const update = (
     next: Readonly<Record<string, string>>,
     replace: boolean,
+    state?: Readonly<Record<string, unknown>>,
   ): void =>
     setSearch(
       (current) => {
@@ -302,7 +312,7 @@ function BoxWorkspace({
           else params.delete(name);
         return params;
       },
-      { replace },
+      { replace, state },
     );
 
   // On a wide screen the first document shows without being chosen. It is held here rather than read from the list each
@@ -334,13 +344,34 @@ function BoxWorkspace({
   const select = (row: CenterRowData, open?: CenterRowData['open']): void => {
     setOperation(open);
     // Moving along the list is not a step back through it; on a phone the document is a page of its own.
-    update({ item: row.document.id, task: row.taskId ?? '' }, wide);
+    update(
+      { item: row.document.id, task: row.taskId ?? '' },
+      wide,
+      wide ? undefined : OPENED_FROM_LIST,
+    );
   };
+  // A decision closes the document while its dialog still owns a history entry on a phone. The dialog removes that
+  // entry itself once it has closed; only then is the entry before this one the list.
+  const [closing, setClosing] = useState<object>();
+  const closed = useRef<object>(undefined);
+  const overlaid = overlayEntryDepth(location.state) > 0;
   const close = (): void => {
     setHeld(undefined);
     setOperation(undefined);
-    update({ item: '', task: '' }, true);
+    setClosing({});
   };
+  const toList = useRef<() => void>(() => undefined);
+  useLayoutEffect(() => {
+    toList.current = () => {
+      if (openedFromList(location.state)) void navigate(-1);
+      else update({ item: '', task: '' }, true);
+    };
+  });
+  useLayoutEffect(() => {
+    if (!closing || overlaid || closed.current === closing) return;
+    closed.current = closing;
+    toList.current();
+  }, [closing, overlaid]);
   const index = rows.findIndex((row) => row.key === selectedKey);
   const leave = (keys: readonly string[]): void =>
     setDecided((previous) => new Set([...previous, ...keys]));
@@ -384,6 +415,12 @@ function BoxWorkspace({
   };
 
   const listRef = useRef<HTMLDivElement | null>(null);
+  // A hidden list loses its scroll position, so it is put back when a narrow window shows the list again.
+  const listTop = useRef(0);
+  useLayoutEffect(() => {
+    if (!showsDetail && listRef.current)
+      listRef.current.scrollTop = listTop.current;
+  }, [showsDetail]);
   // J and K move along the list while nothing is being typed and no dialog or menu is open.
   const move = useRef<(step: number) => void>(() => undefined);
   useLayoutEffect(() => {
@@ -534,6 +571,9 @@ function BoxWorkspace({
         ) : null}
         <ListScrollArea
           viewportRef={listRef}
+          onScroll={(event) => {
+            listTop.current = event.currentTarget.scrollTop;
+          }}
           className={cn(list.refreshing && 'opacity-70')}
         >
           {list.pending ? (

@@ -5,15 +5,17 @@
  */
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { cn } from 'cn';
-import type { ReactElement, ReactNode, Ref } from 'react';
+import type { ReactElement, ReactNode, Ref, UIEventHandler } from 'react';
 
 export function ListScrollArea({
   viewportRef,
+  onScroll,
   className,
   children,
 }: {
   /** The element that scrolls. */
   readonly viewportRef: Ref<HTMLDivElement>;
+  readonly onScroll?: UIEventHandler<HTMLDivElement>;
   readonly className?: string;
   readonly children: ReactNode;
 }): ReactElement {
@@ -24,6 +26,7 @@ export function ListScrollArea({
       {/* Tab moves from row to row, which scrolls the list, so the scroller is no stop of its own. */}
       <ScrollArea.Viewport
         ref={viewportRef}
+        onScroll={onScroll}
         tabIndex={-1}
         className='peer no-scrollbar size-full overscroll-contain outline-none'
         data-slot='approval-list'
