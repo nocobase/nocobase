@@ -660,7 +660,10 @@ export function AuthenticatorsTab({
                       </span>
                       <span className='flex min-w-0 items-center gap-2 text-xs font-normal text-muted-foreground'>
                         <span
-                          className='max-w-2/3 shrink-0 truncate font-mono'
+                          className={cn(
+                            'truncate font-mono',
+                            type ? 'max-w-2/3 shrink-0' : 'min-w-0',
+                          )}
                           title={identifierOf(item)}
                         >
                           {identifierOf(item)}
