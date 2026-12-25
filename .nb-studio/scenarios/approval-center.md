@@ -69,7 +69,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.phone-navigation",
     "title": "A person opens another list or approval from the drawer on a phone",
-    "expected": "The drawer opens with the current list unfolded. Tapping a list that holds approvals only folds or unfolds it: the page and the drawer stay as they are. All, the first entry under it with the list's number, and each approval open their items and close the drawer. A list without approvals opens at once and closes the drawer."
+    "expected": "The drawer opens with the current list unfolded. Tapping a list that holds approvals only folds or unfolds it: the page and the drawer stay as they are. All, the first entry under it, and each approval open their items and close the drawer. All carries no number, because the list's own row shows it. Only one row is highlighted: All or the chosen approval while the list is unfolded, the list itself once it is folded. A list without approvals opens and closes the drawer, also when it is already the current one."
   },
   {
     "key": "approvals.document-header",

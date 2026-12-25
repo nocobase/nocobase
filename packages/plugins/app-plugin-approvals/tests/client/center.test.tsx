@@ -1547,7 +1547,12 @@ describe("the center's sidebar", () => {
         }),
       });
       const location = await screen.findByRole('status', { name: 'Location' });
-      // The current list is unfolded, with All and its number first.
+      const marked = () =>
+        [...document_().querySelectorAll('nav [aria-current]')].map((item) => {
+          expect(item).toHaveClass('bg-sidebar-primary');
+          return item.textContent;
+        });
+      // The current list is unfolded, with All first; only its own row carries its number.
       const pending = await screen.findByRole('button', {
         name: /^Waiting for me/,
       });
@@ -1555,9 +1560,13 @@ describe("the center's sidebar", () => {
         within(pending.closest('li')!)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['All3', 'Business trip2', 'Leave1']);
+      ).toEqual(['All', 'Business trip2', 'Leave1']);
+      // One row is marked: the approval while the list is unfolded, the list itself once folded.
+      expect(marked()).toEqual(['Business trip2']);
+      expect(pending).not.toHaveClass('bg-sidebar-primary');
       fireEvent.click(pending);
       expect(pending).toHaveAttribute('aria-expanded', 'false');
+      expect(marked()).toEqual(['Waiting for me3']);
       expect(screen.queryByRole('link', { name: /^Leave/ })).toBeNull();
 
       const copies = screen.getByRole('button', { name: /^Copied to me/ });
@@ -1571,18 +1580,22 @@ describe("the center's sidebar", () => {
         expect(location).toHaveTextContent(/^\/approvals\/cc$/),
       );
       expect(closeMobile).toHaveBeenCalledTimes(1);
+      expect(marked()).toEqual(['All']);
       fireEvent.click(screen.getByRole('link', { name: /^Business trip/ }));
       await waitFor(() =>
         expect(location).toHaveTextContent('/approvals/cc?approval=trip'),
       );
       expect(closeMobile).toHaveBeenCalledTimes(2);
 
-      // A list without approvals opens at once.
+      // A list without approvals opens at once, and closes the drawer again when chosen again.
       fireEvent.click(screen.getByRole('link', { name: /^Handled by me/ }));
       await waitFor(() =>
         expect(location).toHaveTextContent(/^\/approvals\/done$/),
       );
       expect(closeMobile).toHaveBeenCalledTimes(3);
+      expect(marked()).toEqual(['Handled by me']);
+      fireEvent.click(screen.getByRole('link', { name: /^Handled by me/ }));
+      expect(closeMobile).toHaveBeenCalledTimes(4);
     } finally {
       vi.unstubAllGlobals();
     }

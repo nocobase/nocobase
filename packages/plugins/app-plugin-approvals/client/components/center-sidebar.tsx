@@ -192,7 +192,8 @@ export default function ApprovalCenterSidebar({
                   : {})}
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-                  if (selected && onList && !approvalKey) {
+                  // In the drawer this row holds no approvals: choosing it again closes the drawer like any other.
+                  if (!drawer && selected && onList && !approvalKey) {
                     event.preventDefault();
                     unfold(source.key, !expanded);
                     return;
@@ -222,7 +223,6 @@ export default function ApprovalCenterSidebar({
                         <span className='min-w-0 flex-1 truncate'>
                           {t('center.statusTabs.all')}
                         </span>
-                        <BoxCount {...source.totals} />
                       </Link>
                     </li>
                   ) : null}
@@ -304,7 +304,8 @@ function SourceRow({
       <button
         type='button'
         aria-expanded={expanded}
-        // Unfolded, the list or approval below it is marked instead.
+        // Unfolded, "All" or the approval below it is marked instead.
+        aria-current={selected && !expanded ? 'true' : undefined}
         className={cn(ROW, selected && !expanded && SELECTED)}
         data-box={source.key}
         onClick={onToggle}
