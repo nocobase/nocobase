@@ -7,13 +7,10 @@ export function ApprovalForm({
   ui,
   uiUnavailable,
   state,
-  columns = 1,
 }: {
   ui: ApprovalPageAssets | null;
   uiUnavailable?: boolean | undefined;
   state: ApprovalFormState;
-  /** The default form's columns; an approval's own page lays itself out. */
-  columns?: 1 | 2;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
   const fallback = (
@@ -25,7 +22,6 @@ export function ApprovalForm({
       errors={state.errors}
       readOnly={state.readOnly}
       onChange={state.onChange}
-      columns={columns}
     />
   );
   const Renderer = approvalClientSlots.stepRenderer;

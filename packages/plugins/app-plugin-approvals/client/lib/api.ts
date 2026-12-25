@@ -14,14 +14,14 @@ import type {
   ApprovalPathStepView,
   ApprovalStartForm,
   ApprovalTaskGroups,
-  ApprovalTaskListItem,
   ApprovalTaskView,
   ApprovalUserRef,
   DocumentPage,
   DocumentSort,
   DocumentActionName,
   TaskOperation,
-  TaskBox,
+  TaskPage,
+  TaskResult,
 } from '../../shared/views.js';
 
 export type { DocumentActionName, TaskOperation } from '../../shared/views.js';
@@ -103,13 +103,16 @@ export interface ApprovalApi {
   ): Promise<ApprovalDocument>;
   tasks(query: {
     locale?: string;
-    box: TaskBox;
+    box: string;
     pageToken?: string;
     approvalKey?: string;
     q?: string;
     read?: boolean;
+    result?: TaskResult;
+    status?: string;
+    page?: number;
     pageSize?: number;
-  }): Promise<CursorList<ApprovalTaskListItem>>;
+  }): Promise<TaskPage>;
   counts(): Promise<TaskCounts>;
   taskGroups(locale?: string): Promise<ApprovalTaskGroups>;
   documents(query: DocumentsQuery): Promise<DocumentPage>;
@@ -253,15 +256,8 @@ export function approvalApi(client: ApiClient): ApprovalApi {
           json: body,
         }),
       ),
-    tasks: (query: {
-      box: TaskBox;
-      pageToken?: string;
-      approvalKey?: string;
-      q?: string;
-      read?: boolean;
-      pageSize?: number;
-    }) =>
-      client.request<CursorList<ApprovalTaskListItem>>({
+    tasks: (query: Parameters<ApprovalApi['tasks']>[0]) =>
+      client.request<TaskPage>({
         path: 'approvalFlows/tasks',
         query: { pageSize: 20, ...query },
       }),

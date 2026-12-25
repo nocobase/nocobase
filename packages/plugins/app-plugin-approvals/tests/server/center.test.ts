@@ -1164,7 +1164,7 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
     await data(await get(staff.session, '/approvalFlows/tasks/groups')),
   ).toMatchObject({
     pending: [],
-    mine: [expect.objectContaining({ ...leave, count: 0 })],
+    mine: [expect.objectContaining({ ...leave, count: 1, alert: 0 })],
   });
   const tasks = await data<{ task: { id: string } }[]>(
     await get(lead.session, '/approvalFlows/tasks?box=pending'),
@@ -1362,9 +1362,11 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
     toRevise: 1,
   });
   expect(
-    (await data(await get(staff.session, '/approvalFlows/tasks/groups')))
-      .pending,
-  ).toMatchObject([{ approvalKey: 'leave', count: 1 }]);
+    await data(await get(staff.session, '/approvalFlows/tasks/groups')),
+  ).toMatchObject({
+    pending: [],
+    mine: [{ approvalKey: 'leave', count: 1, alert: 1 }],
+  });
   const toRevise = async () =>
     data(
       await get(

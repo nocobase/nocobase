@@ -9,6 +9,8 @@ const centerRuRU: LocaleResource<typeof center> = {
     markRead: 'Отметить как прочитанное',
     markUnread: 'Отметить как непрочитанное',
     round: 'Подача № {{seq}}',
+    unreadHint:
+      'Эта копия не прочитана. Открытие не помечает её прочитанной; нажмите кнопку выше, когда закончите.',
   },
   tabs: {
     pending: 'Ждут меня',
@@ -29,6 +31,8 @@ const centerRuRU: LocaleResource<typeof center> = {
     searchApprovals: 'Найти вид заявки',
     selectedApproval: 'Выбранный вид заявки',
     clear: 'Сбросить фильтры',
+    searchIn: 'Поиск в «{{name}}»',
+    clearSearch: 'Очистить поиск',
   },
   emptyHint: {
     pending: 'Здесь появятся заявки, ожидающие ваших действий.',
@@ -44,10 +48,49 @@ const centerRuRU: LocaleResource<typeof center> = {
     inProgress: 'В работе',
     finished: 'Завершённые',
     draft: 'Черновики',
+    all: 'Все',
+    returned: 'Возвращено',
+  },
+  count: {
+    withAlert: 'Требуют внимания: {{alert}}, активных: {{count}}',
+    active: 'Активных: {{count}}',
+  },
+  resultTabs: {
+    approved: 'Одобрено',
+    rejected: 'Отклонено',
+    returned: 'Возвращено',
+  },
+  batch: {
+    enter: 'Пакетно',
+    exit: 'Выйти',
+    selectAll: 'Выбрать доступные ({{count}})',
+    selected: 'Выбрано: {{count}}',
+    clear: 'Очистить',
+    approve: 'Одобрить ({{count}})',
+    return: 'Вернуть ({{count}})',
+    reject: 'Отклонить ({{count}})',
+    confirm: {
+      approve: 'Одобрить выбранные согласования ({{count}})?',
+      return: 'Вернуть выбранные согласования ({{count}})?',
+      reject: 'Отклонить выбранные согласования ({{count}})?',
+    },
+    hint: {
+      approve: 'Каждое согласование перейдёт к следующему шагу.',
+      return: 'Каждое согласование вернётся заявителю на доработку.',
+      reject:
+        'Отклонение завершает согласование. Чтобы запросить изменения, верните его.',
+    },
+    skipped: 'Пропущено, так как шаг этого не допускает: {{count}}.',
+    opinion: 'Общий комментарий',
+    opinionRequired: 'Обязательно; добавляется к каждому согласованию',
+    opinionOptional: 'Необязательно; добавляется к каждому согласованию',
+    progress: '{{done}} из {{count}}',
+    done: '{{action}}: выполнено {{count}}',
+    needsDocument:
+      'Откройте согласование: шаг требует ввода или другого выбора.',
   },
   list: {
     toSubmit: 'Нужно отправить',
-    toRevise: 'Нужно исправить',
     view: 'Открыть',
     unread: 'Не прочитано',
     loadMore: 'Показать ещё',
@@ -63,6 +106,15 @@ const centerRuRU: LocaleResource<typeof center> = {
     applicant: 'Инициатор',
     number: 'Номер',
     submitted: 'Дата подачи',
+    field: '{{label}}: {{value}}',
+    actingFor: 'за {{name}}',
+    label: 'Список согласований',
+    total: 'Всего: {{count}}',
+    loadMoreCount: 'Загрузить ещё (осталось: {{count}})',
+    switch: 'Переключить',
+    shownOf: 'Показано {{shown}} из {{total}}',
+    shown: 'Показано: {{shown}}',
+    showAll: 'Показать все',
   },
   start: {
     action: 'Создать заявку',
@@ -72,6 +124,9 @@ const centerRuRU: LocaleResource<typeof center> = {
     emptyAdmin: 'Создайте маршрут в разделе «Администрирование».',
     toAdmin: 'Перейти к администрированию',
     uncategorized: 'Прочее',
+    hint: 'Доступно для запуска: {{count}}. Выберите согласование и заполните форму.',
+    categories: 'Категории',
+    back: 'К выбору согласования',
   },
   form: {
     reviewCurrent:
@@ -119,6 +174,8 @@ const centerRuRU: LocaleResource<typeof center> = {
     noFields: 'Здесь ничего заполнять не нужно.',
     dropped:
       'Форма заявки изменилась, поэтому эти поля не будут отправлены: {{fields}}',
+    title: 'Заполните форму',
+    hint: 'После отправки согласование появится среди ваших и перейдёт к первому шагу.',
   },
   leave: {
     title: 'Покинуть страницу?',
@@ -128,11 +185,13 @@ const centerRuRU: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'Определится, когда заявка дойдёт до этого этапа',
-    title: 'Маршрут согласования',
-    titleCount_one: 'Маршрут согласования ({{count}} этап)',
-    titleCount_few: 'Маршрут согласования ({{count}} этапа)',
-    titleCount_many: 'Маршрут согласования ({{count}} этапов)',
-    titleCount_other: 'Маршрут согласования ({{count}} этапа)',
+    title: 'Ожидаемый маршрут согласования',
+    hint: 'Этапы в таком порядке: {{count}}',
+    filling: 'Заполняется',
+    titleCount_one: 'Ожидаемый маршрут согласования ({{count}} этап)',
+    titleCount_few: 'Ожидаемый маршрут согласования ({{count}} этапа)',
+    titleCount_many: 'Ожидаемый маршрут согласования ({{count}} этапов)',
+    titleCount_other: 'Ожидаемый маршрут согласования ({{count}} этапа)',
     failed: 'Не удалось рассчитать предполагаемый маршрут.',
     empty: 'Заполните форму, чтобы увидеть исполнителей.',
     stale: 'Не удалось обновить маршрут, показан предыдущий вариант.',
@@ -284,6 +343,14 @@ const centerRuRU: LocaleResource<typeof center> = {
     send: 'Отправить',
     more: 'Ещё',
     nextItem: 'Следующая заявка',
+    none: 'Выберите согласование для просмотра',
+    backToList: 'К списку',
+    print: 'Печать',
+    sides: {
+      progress: 'Ход',
+      activity: 'События',
+      info: 'Сведения',
+    },
   },
   withdraw: {
     never: 'Эту заявку нельзя отозвать',
@@ -300,6 +367,7 @@ const centerRuRU: LocaleResource<typeof center> = {
     record: 'Связанный документ',
     submitted: 'Дата подачи',
     ended: 'Дата завершения',
+    status: 'Статус',
   },
   done: 'Действие «{{action}}» выполнено',
   op: {

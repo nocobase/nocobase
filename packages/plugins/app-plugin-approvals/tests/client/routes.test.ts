@@ -8,6 +8,7 @@ import {
   useApprovalTodoBadge,
   useCcUnreadBadge,
   usePendingBadge,
+  useReturnedBadge,
 } from '../../client/hooks/use-task-counts.js';
 import approvals from '../../client/plugin.js';
 import routes, { adminRoutes, centerRoutes } from '../../client/routes.js';
@@ -99,7 +100,7 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
       ]),
     ).toEqual([
       ['approvals-pending', 'pending', 10, usePendingBadge],
-      ['approvals-mine', 'mine', 20, undefined],
+      ['approvals-mine', 'mine', 20, useReturnedBadge],
       ['approvals-done', 'done', 30, undefined],
       ['approvals-cc', 'cc', 40, useCcUnreadBadge],
     ]);

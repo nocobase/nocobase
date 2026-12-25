@@ -10,6 +10,8 @@ const centerJaJP: LocaleResource<typeof center> = {
     markRead: '既読にする',
     markUnread: '未読にする',
     round: '{{seq}}回目の申請',
+    unreadHint:
+      'この写しは未読です。開いても既読にはなりません。確認後に上のボタンで既読にしてください。',
   },
   tabs: {
     pending: '対応待ち',
@@ -30,6 +32,8 @@ const centerJaJP: LocaleResource<typeof center> = {
     searchApprovals: '承認フローを絞り込む',
     selectedApproval: '選択中の承認フロー',
     clear: '絞り込みを解除',
+    searchIn: '{{name}} 内を検索',
+    clearSearch: '検索をクリア',
   },
   emptyHint: {
     pending: '対応が必要な申請が届くと、ここに表示されます。',
@@ -44,10 +48,49 @@ const centerJaJP: LocaleResource<typeof center> = {
     inProgress: '進行中',
     finished: '終了',
     draft: '下書き',
+    all: 'すべて',
+    returned: '差し戻し',
+  },
+  count: {
+    withAlert: '要対応 {{alert}} 件、進行中 {{count}} 件',
+    active: '進行中 {{count}} 件',
+  },
+  resultTabs: {
+    approved: '承認',
+    rejected: '却下',
+    returned: '差し戻し',
+  },
+  batch: {
+    enter: '一括処理',
+    exit: '一括処理を終了',
+    selectAll: '対象をすべて選択（{{count}}）',
+    selected: '{{count}} 件選択',
+    clear: 'クリア',
+    approve: '一括承認（{{count}}）',
+    return: '一括差し戻し（{{count}}）',
+    reject: '一括却下（{{count}}）',
+    confirm: {
+      approve: '選択した {{count}} 件を承認しますか？',
+      return: '選択した {{count}} 件を差し戻しますか？',
+      reject: '選択した {{count}} 件を却下しますか？',
+    },
+    hint: {
+      approve: '各案件は次のステップに進みます。',
+      return: '各案件は修正のため申請者に戻ります。',
+      reject:
+        '却下すると案件は終了します。修正を求める場合は差し戻してください。',
+    },
+    skipped: 'ステップが対応していない {{count}} 件はスキップします。',
+    opinion: '共通コメント',
+    opinionRequired: '必須。選択した各案件に記録されます',
+    opinionOptional: '任意。選択した各案件に記録されます',
+    progress: '処理中 {{done}} / {{count}}',
+    done: '{{action}}：{{count}} 件完了',
+    needsDocument:
+      '入力または別の選択が必要です。案件を開いて処理してください。',
   },
   list: {
     toSubmit: '提出待ち',
-    toRevise: '修正待ち',
     view: '表示',
     unread: '未読',
     loadMore: 'さらに読み込む',
@@ -63,6 +106,15 @@ const centerJaJP: LocaleResource<typeof center> = {
     applicant: '申請者',
     number: '番号',
     submitted: '提出日時',
+    field: '{{label}}：{{value}}',
+    actingFor: '{{name}} の代理',
+    label: '承認一覧',
+    total: '全 {{count}} 件',
+    loadMoreCount: 'さらに読み込む（残り {{count}} 件）',
+    switch: '案件を切り替え',
+    shownOf: '{{total}} 件中 {{shown}} 件を表示',
+    shown: '{{shown}} 件を表示',
+    showAll: 'すべて表示',
   },
   start: {
     action: '新規申請',
@@ -72,6 +124,9 @@ const centerJaJP: LocaleResource<typeof center> = {
     emptyAdmin: '承認の管理で承認フローを作成してください。',
     toAdmin: '承認の管理へ',
     uncategorized: 'その他',
+    hint: '申請できるフローは {{count}} 件です。選択してフォームに入力します。',
+    categories: 'カテゴリ',
+    back: 'フローの選択に戻る',
   },
   form: {
     reviewCurrent:
@@ -115,6 +170,8 @@ const centerJaJP: LocaleResource<typeof center> = {
     invalid: '入力内容が正しくありません',
     noFields: '入力が必要な項目はありません。',
     dropped: '承認フローが変更されたため、次の項目は送信されません：{{fields}}',
+    title: '申請内容の入力',
+    hint: '提出後は自分が申請した一覧に表示され、最初のステップに進みます。',
   },
   leave: {
     title: 'このページを離れますか？',
@@ -124,9 +181,11 @@ const centerJaJP: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'このステップに進んだ時点で決まります',
-    title: '承認フロー',
-    titleCount_one: '承認フロー（{{count}}ステップ）',
-    titleCount_other: '承認フロー（{{count}}ステップ）',
+    title: '予定の承認フロー',
+    hint: '提出後、次の順に進みます（全{{count}}ステップ）',
+    filling: '入力中',
+    titleCount_one: '予定の承認フロー（{{count}}ステップ）',
+    titleCount_other: '予定の承認フロー（{{count}}ステップ）',
     failed: '予定の承認フローを計算できませんでした。',
     empty: 'フォームに入力すると、担当者の予定が表示されます。',
     stale: '承認フローを更新できませんでした。前回の結果を表示しています。',
@@ -270,6 +329,14 @@ const centerJaJP: LocaleResource<typeof center> = {
     send: '送信',
     more: 'その他',
     nextItem: '次の申請へ',
+    none: '案件を選択すると詳細が表示されます',
+    backToList: '一覧に戻る',
+    print: '印刷',
+    sides: {
+      progress: '進捗',
+      activity: '履歴',
+      info: '案件情報',
+    },
   },
   withdraw: {
     never: 'この申請は取り下げできません',
@@ -285,6 +352,7 @@ const centerJaJP: LocaleResource<typeof center> = {
     record: '業務レコード',
     submitted: '提出日時',
     ended: '終了日時',
+    status: '状態',
   },
   done: '「{{action}}」を実行しました',
   op: {

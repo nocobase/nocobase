@@ -15,7 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Send } from 'lucide-react';
 import {
   Children,
   useEffect,
@@ -27,13 +27,21 @@ import {
 import { useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
+import { ButtonLink } from '#components/button-link';
 import { ApprovalMark } from '#components/approval-mark';
 import { useLeaveGuard } from '#components/leave-guard';
 import { PathPreview } from '#components/path-preview';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -76,7 +84,8 @@ import type {
 } from '../../../shared/views.js';
 import {
   CENTER_PATH,
-  documentPagePath,
+  boxTabPath,
+  selectedPath,
   startPath,
   tasksPath,
 } from '../../paths.js';
@@ -168,10 +177,16 @@ function usePathPreview(
 export function StartForm({
   approvalKey,
   draft,
+  onBack,
+  onRemoved,
 }: {
   approvalKey: string;
   /** A saved draft: opened by the current version, with what it holds. */
   draft?: ApprovalDocument;
+  /** Beside a list, which names the page: shows the list again on a narrow screen. */
+  onBack?: () => void;
+  /** Beside a list: the draft was deleted, and the list decides what to show instead. */
+  onRemoved?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -191,24 +206,27 @@ export function StartForm({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  usePageBreadcrumb([
-    {
-      label: t('nav.center'),
-      to: tasksPath(draft && !draft.pluginDraft ? 'mine' : 'pending'),
-    },
-    ...(draft ? [] : [{ label: t('center.start.title'), to: startPath() }]),
-    { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
-  ]);
+  usePageBreadcrumb(
+    onBack
+      ? undefined
+      : [
+          { label: t('nav.center'), to: tasksPath(draft ? 'mine' : 'pending') },
+          ...(draft
+            ? []
+            : [{ label: t('center.start.title'), to: startPath() }]),
+          { label: form.data?.name ?? draft?.name ?? t('center.start.title') },
+        ],
+  );
   if (form.isPending || (form.data && form.data.key !== approvalKey))
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6'>
+      <div className='mx-auto w-full max-w-6xl space-y-4 p-5 md:p-6'>
         <Skeleton className='h-8 w-64' />
         <Skeleton className='h-64 w-full' />
       </div>
     );
   if (form.isError && !form.data)
     return (
-      <div className='mx-auto w-full max-w-5xl p-4 md:p-6'>
+      <div className='mx-auto w-full max-w-6xl p-5 md:p-6'>
         <Empty className='border'>
           <EmptyHeader>
             <EmptyTitle>{errorMessage(t, form.error)}</EmptyTitle>
@@ -236,6 +254,8 @@ export function StartForm({
       key={JSON.stringify([form.data.viewerId, approvalKey, draft?.id])}
       form={form.data}
       {...(draft ? { draft } : {})}
+      {...(onBack ? { onBack } : {})}
+      {...(onRemoved ? { onRemoved } : {})}
     />
   );
 }
@@ -274,9 +294,13 @@ function sameValues(a: FormValues, b: FormValues) {
 function StartFormBody({
   form: openedForm,
   draft,
+  onBack,
+  onRemoved,
 }: {
   form: ApprovalStartForm;
   draft?: ApprovalDocument;
+  onBack?: () => void;
+  onRemoved?: () => void;
 }): ReactElement {
   const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
@@ -347,7 +371,7 @@ function StartFormBody({
   // Someone was asked to fill in and submit this one, so it is discarded rather than deleted.
   const requested = draft?.pluginDraft === true;
   // The list that shows this draft.
-  const draftsPath = tasksPath(requested ? 'pending' : 'mine');
+  const draftsPath = boxTabPath('mine', requested ? 'returned' : 'draft');
   const preview = usePathPreview(
     form.key,
     values,
@@ -406,7 +430,7 @@ function StartFormBody({
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY }),
-      // A draft a plugin asked for is listed under «Waiting for me».
+      // The numbers of the drafts and of each approval.
       queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
     ]);
@@ -481,7 +505,8 @@ function StartFormBody({
         [...DOCUMENT_QUERY_KEY, result.id, i18n.language],
         result,
       );
-    void navigate(documentPagePath(result.id), { replace });
+    // It opens beside "Started by me", which now holds it.
+    void navigate(selectedPath('mine', result.id), { replace });
   };
   const accept = (result: ApprovalDocument, sent?: StartIntent) => {
     remember();
@@ -504,7 +529,10 @@ function StartFormBody({
     if (result.status === 'draft') {
       guard.release();
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
-      void navigate(draftsPath);
+      void navigate(
+        selectedPath('mine', result.id, requested ? 'returned' : 'draft'),
+        { replace: Boolean(onBack) },
+      );
     } else {
       toaster.show({
         type: 'success',
@@ -655,7 +683,8 @@ function StartFormBody({
           requested ? 'center.form.discarded' : 'center.form.draftDeleted',
         ),
       });
-      void navigate(draftsPath, { replace: true });
+      if (onRemoved) onRemoved();
+      else void navigate(draftsPath, { replace: true });
     } catch (error) {
       setConfirmDelete(false);
       fail(error);
@@ -664,18 +693,27 @@ function StartFormBody({
     }
   };
 
-  const skipped =
-    preview.steps?.filter((step) => step.empty === 'autoApprove').length ?? 0;
+  // Filling in the form is the first step.
+  const stepCount = (preview.steps?.length ?? 0) + 1;
   const pathCard = (
     <Card>
-      <CardHeader>
-        <CardTitle>{t('center.path.title')}</CardTitle>
-      </CardHeader>
+      {/* On a phone the button that unfolds the card already says this. */}
+      {mobile ? null : (
+        <CardHeader className='border-b'>
+          <CardTitle>{t('center.path.title')}</CardTitle>
+          {preview.steps ? (
+            <CardDescription>
+              {t('center.path.hint', { count: stepCount })}
+            </CardDescription>
+          ) : null}
+        </CardHeader>
+      )}
       <CardContent>
         <PathPreview
           steps={preview.steps}
           loading={preview.loading}
           failed={preview.failed}
+          filling
         />
       </CardContent>
     </Card>
@@ -692,6 +730,15 @@ function StartFormBody({
           {t(requested ? 'center.form.discard' : 'center.form.deleteDraft')}
         </Button>
       ) : null}
+      {draft ? null : (
+        <Button
+          variant='ghost'
+          disabled={busy !== null}
+          onClick={() => void navigate(startPath())}
+        >
+          {t('center.dialog.cancel')}
+        </Button>
+      )}
       {form.draftAllowed ? (
         <Button
           variant='outline'
@@ -706,13 +753,34 @@ function StartFormBody({
         disabled={busy !== null || formStale || submission.pending || closed}
         onClick={() => void save(true)}
       >
-        {busy === 'submit' ? <Spinner /> : null}
+        {busy === 'submit' ? <Spinner /> : <Send aria-hidden />}
         {t('center.form.submit')}
       </Button>
     </>
   );
   return (
-    <div className='mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 pb-24 md:p-6 md:pb-6'>
+    <div className='@container/start mx-auto flex w-full max-w-6xl flex-col gap-4 p-5 pb-24 md:p-6'>
+      {onBack ? (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-ml-2 w-fit lg:hidden'
+          onClick={onBack}
+        >
+          <ArrowLeft aria-hidden />
+          {t('center.detail.backToList')}
+        </Button>
+      ) : (
+        <ButtonLink
+          variant='ghost'
+          size='sm'
+          className='-ml-2 w-fit'
+          to={draft ? tasksPath('mine') : startPath()}
+        >
+          <ArrowLeft aria-hidden />
+          {t(draft ? 'center.detail.backToList' : 'center.start.back')}
+        </ButtonLink>
+      )}
       {draft &&
         banners.map(({ component: Banner, key }) => (
           <Banner key={key} document={draft} />
@@ -727,6 +795,12 @@ function StartFormBody({
                 {t(requested ? 'center.list.toSubmit' : 'center.status.draft')}
               </Badge>
             ) : null}
+            <span className='ml-auto flex gap-1.5'>
+              {form.category ? (
+                <Badge variant='outline'>{form.category}</Badge>
+              ) : null}
+              <Badge variant='outline'>V{form.versionNo}</Badge>
+            </span>
           </div>
           {form.description ? (
             <p className='mt-1 text-sm text-muted-foreground'>
@@ -801,7 +875,7 @@ function StartFormBody({
             })}
             <Button
               variant='link'
-              onClick={() => void navigate(documentPagePath(confirmed.id))}
+              onClick={() => void navigate(selectedPath('mine', confirmed.id))}
             >
               {t('center.list.view')}
             </Button>
@@ -822,9 +896,9 @@ function StartFormBody({
             aria-expanded={pathOpen}
             onClick={() => setPathOpen(!pathOpen)}
           >
-            {t('center.path.titleCount', {
-              count: preview.steps ? preview.steps.length - skipped : 0,
-            })}
+            {preview.steps
+              ? t('center.path.titleCount', { count: stepCount })
+              : t('center.path.title')}
             <ChevronDown
               aria-hidden
               className={pathOpen ? 'size-4 rotate-180' : 'size-4'}
@@ -833,9 +907,13 @@ function StartFormBody({
           {pathOpen ? <div className='mt-2'>{pathCard}</div> : null}
         </div>
       ) : null}
-      <div className='grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]'>
+      <div className='grid items-start gap-4 @[52rem]/start:grid-cols-[minmax(0,1fr)_20rem]'>
         <Card>
-          <CardContent>
+          <CardHeader className='border-b'>
+            <CardTitle>{t('center.form.title')}</CardTitle>
+            <CardDescription>{t('center.form.hint')}</CardDescription>
+          </CardHeader>
+          <CardContent className='@container/content'>
             <div ref={formRef}>
               <ApprovalForm
                 ui={form.ui}
@@ -872,9 +950,9 @@ function StartFormBody({
               />
             </div>
           </CardContent>
-          <div className='hidden justify-end gap-2 border-t px-6 pt-4 md:flex'>
+          <CardFooter className='hidden justify-end gap-2 md:flex'>
             {buttons}
-          </div>
+          </CardFooter>
         </Card>
         {mobile ? null : pathCard}
       </div>

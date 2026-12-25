@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { Skeleton } from '#components/ui/skeleton';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import type { ApprovalPathStepView } from '../../shared/views.js';
+import { StepRail } from './flow-steps.js';
 import { People } from './person-name.js';
 
 /** The expected path of a document being filled in (ui.md 4.2). */
@@ -12,10 +13,13 @@ export function PathPreview({
   steps,
   loading,
   failed,
+  filling = false,
 }: {
   steps: readonly ApprovalPathStepView[] | undefined;
   loading: boolean;
   failed: boolean;
+  /** Beside the form being filled in: that is the first step, and the card's header counts them. */
+  filling?: boolean;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const slots = useApprovalSlots();
@@ -59,31 +63,31 @@ export function PathPreview({
       {failed ? (
         <p className='text-xs text-destructive'>{t('center.path.stale')}</p>
       ) : null}
-      <ol className='space-y-3'>
-        {steps.map((step) => (
-          <li
-            key={step.nodeKey}
-            className={step.auto ? 'flex gap-3 opacity-60' : 'flex gap-3'}
-          >
-            <span
-              aria-hidden
-              className='mt-1.5 size-2 shrink-0 rounded-full bg-primary'
-            />
-            <div className='min-w-0 space-y-0.5 text-sm'>
-              <div className='font-medium'>
-                {step.name}
-                <span className='ml-2 text-xs font-normal text-muted-foreground'>
-                  {describe(step)}
-                </span>
-              </div>
-              <div className='text-muted-foreground'>
+      <StepRail
+        label={t('center.path.title')}
+        steps={[
+          ...(filling
+            ? [
+                {
+                  key: '__start',
+                  name: t('center.steps.submit'),
+                  tone: 'active' as const,
+                  caption: t('center.path.filling'),
+                },
+              ]
+            : []),
+          ...steps.map((step) => ({
+            key: step.nodeKey,
+            name: step.name,
+            kind: describe(step),
+            tone: step.auto ? ('skipped' as const) : ('planned' as const),
+            caption: (
+              <>
                 {step.description ??
                   slots.nodeTypes.find((item) => item.type === step.type)
                     ?.description ??
                   (step.deferred ? (
-                    t('center.path.deferred', {
-                      defaultValue: 'Determined when this step starts',
-                    })
+                    t('center.path.deferred')
                   ) : step.assignees.length ? (
                     <People people={step.assignees} />
                   ) : step.empty === 'admin' ? (
@@ -93,19 +97,17 @@ export function PathPreview({
                   ) : (
                     t('center.path.later')
                   ))}
-              </div>
-              {step.auto ? (
-                <div className='text-xs text-muted-foreground'>
-                  {valueLabel('auto', step.auto)}
-                </div>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p className='text-xs text-muted-foreground'>
-        {t('center.path.total', { count: steps.length, skipped })}
-      </p>
+                {step.auto ? <div>{valueLabel('auto', step.auto)}</div> : null}
+              </>
+            ),
+          })),
+        ]}
+      />
+      {filling ? null : (
+        <p className='text-xs text-muted-foreground'>
+          {t('center.path.total', { count: steps.length, skipped })}
+        </p>
+      )}
     </div>
   );
 }

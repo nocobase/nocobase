@@ -169,12 +169,30 @@ export interface TaskBoxProvider {
   page(
     ctx: TaskQueryContext,
     viewer: { id: string; canManage?: boolean },
-    query: { cursor?: string; pageSize: number; approvalKey?: string },
+    query: {
+      cursor?: string;
+      pageSize: number;
+      approvalKey?: string;
+      /** The tab the viewer chose (`CenterBoxTab.value`); absent on "All". */
+      status?: string;
+    },
   ): Promise<{ taskIds: string[]; nextCursor?: string }>;
   badges?(
     ctx: TaskQueryContext,
     viewer: { id: string; canManage?: boolean },
   ): Promise<Record<string, number>>;
+  /**
+   * The box's approvals in the center's sidebar, by approval key: `count` its active items and `alert` those needing the
+   * viewer first. Without it the sidebar lists no approvals under the box.
+   */
+  groups?(
+    ctx: TaskQueryContext,
+    viewer: { id: string; canManage?: boolean },
+  ): Promise<
+    Readonly<
+      Record<string, { readonly count: number; readonly alert?: number }>
+    >
+  >;
 }
 /**
  * Hook for commercial external database connections and async HookOutbox delivery.

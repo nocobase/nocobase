@@ -106,6 +106,9 @@ export async function startForm(
     versionNo: await versionNo(ctx, model.versionId),
     name: modelText(model, model.approval.name, viewer.locale),
     icon: model.approval.icon ?? 'file-check',
+    category: model.approval.category
+      ? modelText(model, model.approval.category, viewer.locale)
+      : '',
     ...(description ? { description } : {}),
     fields: formFields.map((field) => {
       if (actor && usesActor(field))

@@ -9,6 +9,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     markRead: 'Marquer comme lu',
     markUnread: 'Marquer comme non lu',
     round: 'Envoi {{seq}}',
+    unreadHint:
+      'Cette copie est non lue. L’ouvrir ne la marque pas comme lue ; utilisez le bouton ci-dessus une fois terminé.',
   },
   tabs: {
     pending: 'À traiter',
@@ -29,6 +31,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     searchApprovals: 'Filtrer les approbations',
     selectedApproval: 'Approbation sélectionnée',
     clear: 'Effacer les filtres',
+    searchIn: 'Rechercher dans {{name}}',
+    clearSearch: 'Effacer la recherche',
   },
   emptyHint: {
     pending: 'Les demandes s’affichent ici dès qu’elles vous parviennent.',
@@ -44,10 +48,49 @@ const centerFrFR: LocaleResource<typeof center> = {
     inProgress: 'En cours',
     finished: 'Terminées',
     draft: 'Brouillons',
+    all: 'Toutes',
+    returned: 'Renvoyées',
+  },
+  count: {
+    withAlert: '{{alert}} à traiter en priorité, {{count}} en cours',
+    active: '{{count}} en cours',
+  },
+  resultTabs: {
+    approved: 'Approuvées',
+    rejected: 'Rejetées',
+    returned: 'Renvoyées',
+  },
+  batch: {
+    enter: 'Par lot',
+    exit: 'Quitter le lot',
+    selectAll: 'Sélectionner les éligibles ({{count}})',
+    selected: '{{count}} sélectionnées',
+    clear: 'Effacer',
+    approve: 'Approuver ({{count}})',
+    return: 'Renvoyer ({{count}})',
+    reject: 'Rejeter ({{count}})',
+    confirm: {
+      approve: 'Approuver les demandes sélectionnées ({{count}}) ?',
+      return: 'Renvoyer les demandes sélectionnées ({{count}}) ?',
+      reject: 'Rejeter les demandes sélectionnées ({{count}}) ?',
+    },
+    hint: {
+      approve: 'Chaque demande passe à son étape suivante.',
+      return: 'Chaque demande revient à son auteur pour correction.',
+      reject:
+        'Un rejet met fin à chaque demande. Pour demander des modifications, renvoyez-la.',
+    },
+    skipped: 'Ignorées, car leur étape ne le permet pas : {{count}}.',
+    opinion: 'Commentaire commun',
+    opinionRequired: 'Obligatoire ; ajouté à chaque demande',
+    opinionOptional: 'Facultatif ; ajouté à chaque demande',
+    progress: '{{done}} sur {{count}}',
+    done: '{{action}} : {{count}} traitées',
+    needsDocument:
+      'Ouvrez cette demande pour la traiter : son étape exige une saisie ou propose d’autres choix.',
   },
   list: {
     toSubmit: 'À soumettre',
-    toRevise: 'À modifier',
     view: 'Voir',
     unread: 'Non lu',
     loadMore: 'Afficher plus',
@@ -63,6 +106,15 @@ const centerFrFR: LocaleResource<typeof center> = {
     applicant: 'Demandeur',
     number: 'Numéro',
     submitted: 'Soumise le',
+    field: '{{label}} : {{value}}',
+    actingFor: 'pour {{name}}',
+    label: 'Liste des approbations',
+    total: 'Total : {{count}}',
+    loadMoreCount: 'Charger plus ({{count}} restantes)',
+    switch: 'Changer d’approbation',
+    shownOf: '{{shown}} sur {{total}} affichées',
+    shown: '{{shown}} affichées',
+    showAll: 'Tout afficher',
   },
   start: {
     action: 'Lancer une approbation',
@@ -72,6 +124,9 @@ const centerFrFR: LocaleResource<typeof center> = {
     emptyAdmin: 'Créez-en une dans l’administration des approbations.',
     toAdmin: 'Ouvrir l’administration des approbations',
     uncategorized: 'Autres',
+    hint: 'Demandes que vous pouvez lancer : {{count}}. Choisissez-en une pour remplir son formulaire.',
+    categories: 'Catégories',
+    back: 'Retour au choix de la demande',
   },
   form: {
     reviewCurrent:
@@ -118,6 +173,8 @@ const centerFrFR: LocaleResource<typeof center> = {
     noFields: 'Il n’y a rien à remplir ici.',
     dropped:
       'L’approbation a changé. Ces champs ne seront pas envoyés : {{fields}}',
+    title: 'Remplir le formulaire',
+    hint: 'Une fois envoyée, elle apparaît parmi vos demandes et passe à la première étape.',
   },
   leave: {
     title: 'Quitter cette page ?',
@@ -127,10 +184,12 @@ const centerFrFR: LocaleResource<typeof center> = {
   },
   path: {
     deferred: 'Déterminé à l’arrivée à cette étape',
-    title: 'Circuit d’approbation',
-    titleCount_one: 'Circuit d’approbation ({{count}} étape)',
-    titleCount_many: 'Circuit d’approbation ({{count}} étapes)',
-    titleCount_other: 'Circuit d’approbation ({{count}} étapes)',
+    title: 'Circuit d’approbation prévu',
+    hint: 'Étapes dans cet ordre : {{count}}',
+    filling: 'En cours de saisie',
+    titleCount_one: 'Circuit d’approbation prévu ({{count}} étape)',
+    titleCount_many: 'Circuit d’approbation prévu ({{count}} étapes)',
+    titleCount_other: 'Circuit d’approbation prévu ({{count}} étapes)',
     failed: 'Impossible de calculer le circuit d’approbation prévu.',
     empty: 'Remplissez le formulaire pour voir les personnes chargées.',
     stale:
@@ -281,6 +340,14 @@ const centerFrFR: LocaleResource<typeof center> = {
     send: 'Envoyer',
     more: 'Plus',
     nextItem: 'Demande suivante',
+    none: 'Sélectionnez une demande pour l’afficher ici',
+    backToList: 'Retour à la liste',
+    print: 'Imprimer',
+    sides: {
+      progress: 'Progression',
+      activity: 'Activité',
+      info: 'Détails',
+    },
   },
   withdraw: {
     never: 'Cette demande ne peut pas être retirée',
@@ -297,6 +364,7 @@ const centerFrFR: LocaleResource<typeof center> = {
     record: 'Enregistrement métier',
     submitted: 'Soumise le',
     ended: 'Terminée le',
+    status: 'Statut',
   },
   done: 'Action effectuée : {{action}}',
   op: {

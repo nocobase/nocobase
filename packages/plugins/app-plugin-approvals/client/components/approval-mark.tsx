@@ -11,7 +11,7 @@ export function ApprovalMark({
 }: {
   name: string;
   icon?: string;
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
 }): ReactElement {
   const Icon = approvalIcon(icon);
   return (
@@ -20,12 +20,17 @@ export function ApprovalMark({
       data-icon={Icon ? icon : undefined}
       className={cn(
         'flex shrink-0 items-center justify-center rounded-md bg-accent font-semibold text-accent-foreground',
-        size === 'lg' ? 'size-12 rounded-lg text-lg' : 'size-9 text-sm',
+        size === 'lg'
+          ? 'size-12 rounded-lg text-lg'
+          : size === 'sm'
+            ? 'size-6 text-xs'
+            : 'size-9 text-sm',
       )}
     >
       {Icon
         ? createElement(Icon, {
-            className: size === 'lg' ? 'size-6' : 'size-5',
+            className:
+              size === 'lg' ? 'size-6' : size === 'sm' ? 'size-3.5' : 'size-5',
           })
         : (Array.from(name.trim())[0] ?? '—')}
     </span>

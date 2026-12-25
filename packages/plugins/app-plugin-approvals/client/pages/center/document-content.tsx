@@ -18,17 +18,20 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
+  ArrowLeft,
   CheckCircle2,
   ChevronDown,
   CircleSlash,
   CornerUpLeft,
+  Link2,
+  Mail,
   Undo2,
   MoreHorizontal,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useHref, useLocation, useNavigate, useParams } from 'react-router';
 
-import { CopyStatus } from './copy-status.js';
+import { CopyStatus, CopyToggle } from './copy-status.js';
 import {
   actionLabel,
   buttons as actionRegistry,
@@ -39,10 +42,12 @@ import { ApprovalForm } from '#components/approval-form';
 import { DefaultForm } from '#components/default-form';
 import { ApprovalMark } from '#components/approval-mark';
 
+import { Avatar } from '#components/flow-diagram/node-visuals';
 import { FlowSteps } from '#components/flow-steps';
 import { FlowTimeline } from '#components/flow-timeline';
 import { useLeaveGuard } from '#components/leave-guard';
 import { People } from '#components/person-name';
+import { PrintDocument } from '#components/print-document';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
@@ -59,7 +64,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
@@ -94,7 +98,7 @@ import {
   createEventPollInterval,
   returnedChanges,
 } from '#lib/document-history';
-import { formatTime } from '#lib/format';
+import { formatTime, formatWaited } from '#lib/format';
 import {
   combineContributions,
   type Operation,
@@ -163,12 +167,10 @@ export default function ApprovalDocumentPage(): ReactElement {
 }
 
 function DocumentPage({ id }: { id: string }): ReactElement {
-  const { t, i18n } = useApprovalFlowsTranslation();
+  const { t } = useApprovalFlowsTranslation();
   const { t: tGlobal } = useTranslation();
-  const api = useApprovalApi();
   const location = useLocation();
   const { centerNavItems } = useApprovalSlots();
-  const history = useHistory();
   const source = linkState(location.state);
   const inAdmin = location.pathname.startsWith(ADMIN_PATH);
   const back =
@@ -210,6 +212,34 @@ function DocumentPage({ id }: { id: string }): ReactElement {
         ]),
     { label: t('center.detail.title') },
   ]);
+  return <DocumentDetail id={id} source={source} back={back} />;
+}
+
+export interface DocumentDetailProps {
+  readonly id: string;
+  readonly source: Partial<DocumentLinkState> | null;
+  /** Where the way back leads, for a document on a page of its own. */
+  readonly back?: string;
+  /** Beside a list: shows the list again, on a screen that has room for one of the two. */
+  readonly onBack?: () => void;
+  /** Beside a list: the viewer has nothing left to do on this document. */
+  readonly onHandled?: () => void;
+  /** Beside a list: the viewer deleted this draft. */
+  readonly onRemoved?: () => void;
+}
+
+/** A document with what the viewer may do on it, on its own page or beside the list it was chosen in. */
+export function DocumentDetail({
+  id,
+  source,
+  back = tasksPath('pending'),
+  onBack,
+  onHandled,
+  onRemoved,
+}: DocumentDetailProps): ReactElement {
+  const { t, i18n } = useApprovalFlowsTranslation();
+  const api = useApprovalApi();
+  const history = useHistory();
   const document = useQuery({
     queryKey: [...DOCUMENT_QUERY_KEY, id, i18n.language],
     gcTime: 0,
@@ -250,13 +280,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
       return all;
     },
   });
-  if (document.isPending)
-    return (
-      <div className='grid w-full gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_24rem]'>
-        <Skeleton className='h-80' />
-        <Skeleton className='h-80' />
-      </div>
-    );
+  if (document.isPending) return <DetailSkeleton />;
   if (document.isError) {
     const status = errorStatus(document.error);
     const title =
@@ -266,15 +290,13 @@ function DocumentPage({ id }: { id: string }): ReactElement {
           ? t('center.detail.notFound')
           : errorMessage(t, document.error);
     return (
-      <div className='mx-auto w-full max-w-3xl p-4 md:p-6'>
+      <div className='mx-auto w-full max-w-6xl p-5 md:p-6'>
         <Empty className='border'>
           <EmptyHeader>
             <EmptyTitle>{title}</EmptyTitle>
           </EmptyHeader>
           <EmptyContent className='flex-row justify-center'>
-            <ButtonLink variant='outline' to={back}>
-              {t('center.detail.back')}
-            </ButtonLink>
+            <Back to={back} onBack={onBack} />
             {status !== 403 && status !== 404 ? (
               <Button onClick={() => void document.refetch()}>
                 {t('center.list.retry')}
@@ -287,30 +309,76 @@ function DocumentPage({ id }: { id: string }): ReactElement {
   }
   const data = document.data;
   if (source?.op && events.isPending && data.status !== 'draft')
-    return (
-      <div className='grid w-full gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_24rem]'>
-        <Skeleton className='h-80' />
-        <Skeleton className='h-80' />
-      </div>
-    );
+    return <DetailSkeleton />;
   if (
     data.status === 'draft' &&
     data.approvalKey &&
     (data.actions.edit || data.actions.submit)
   )
-    return <StartForm approvalKey={data.approvalKey} draft={data} />;
+    return (
+      <StartForm
+        key={data.id}
+        approvalKey={data.approvalKey}
+        draft={data}
+        {...(onBack ? { onBack } : {})}
+        {...(onRemoved ? { onRemoved } : {})}
+      />
+    );
   return (
     <DocumentView
       key={data.run?.id}
       document={data}
       events={events.data ?? []}
       back={back}
+      onBack={onBack}
+      onHandled={onHandled}
       source={source}
       onReload={() => {
         void document.refetch();
         void events.refetch();
       }}
     />
+  );
+}
+
+function DetailSkeleton(): ReactElement {
+  return (
+    <div className='flex w-full flex-col gap-4 p-5 md:p-6'>
+      <Skeleton className='h-16' />
+      <Skeleton className='h-40' />
+      <Skeleton className='h-60' />
+    </div>
+  );
+}
+
+/** Beside a list the way back only shows where the list does not. */
+function Back({
+  to,
+  onBack,
+}: {
+  to: string;
+  onBack: (() => void) | undefined;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const content = (
+    <>
+      <ArrowLeft aria-hidden />
+      {t('center.detail.backToList')}
+    </>
+  );
+  return onBack ? (
+    <Button
+      variant='ghost'
+      size='sm'
+      className='-ml-2 w-fit lg:hidden'
+      onClick={onBack}
+    >
+      {content}
+    </Button>
+  ) : (
+    <ButtonLink variant='ghost' size='sm' className='-ml-2 w-fit' to={to}>
+      {content}
+    </ButtonLink>
   );
 }
 
@@ -409,13 +477,17 @@ function DocumentView({
   document,
   events,
   back,
+  onBack,
+  onHandled,
   source,
   onReload,
 }: {
   document: ApprovalDocument;
   events: readonly ApprovalEventView[];
   back: string;
-  source: DocumentLinkState | null;
+  onBack: (() => void) | undefined;
+  onHandled: (() => void) | undefined;
+  source: Partial<DocumentLinkState> | null;
   onReload: () => void;
 }): ReactElement {
   const approvalClientSlots = useApprovalSlots();
@@ -437,7 +509,10 @@ function DocumentView({
   const pending = document.myTasks.filter(
     (task) => task.status === 'pending' && task.kind !== 'cc',
   );
-  const [selectedId, setSelectedId] = useState(pending[0]?.id);
+  // The row it was opened from names the seat, when the viewer holds several.
+  const [selectedId, setSelectedId] = useState(
+    pending.find((item) => item.id === source?.taskId)?.id ?? pending[0]?.id,
+  );
   const task = pending.find((item) => item.id === selectedId) ?? pending[0];
   const resubmitting = document.actions.resubmit;
   const extra = combineContributions(
@@ -598,7 +673,10 @@ function DocumentView({
       });
       return;
     }
-    if (next && next.documentId !== document.id) {
+    if (onHandled) {
+      toaster.show({ type: 'success', title: done });
+      onHandled();
+    } else if (next && next.documentId !== document.id) {
       const to = documentPagePath(next.documentId);
       toaster.show({
         type: 'success',
@@ -607,7 +685,7 @@ function DocumentView({
           label: t('center.detail.nextItem'),
           onClick: () =>
             void navigate(to, {
-              state: source
+              state: source?.from
                 ? {
                     from: source.from,
                     ...(source.box ? { box: source.box } : {}),
@@ -918,11 +996,18 @@ function DocumentView({
   const returned =
     document.status === 'returned' ? returnedBy(document) : undefined;
 
-  const unassigned = (document.run?.nodes ?? []).some((node) =>
-    node.tasks.some((item) => item.status === 'unassigned'),
-  );
   const nodes = document.run?.nodes ?? [];
   const currentNode = nodes.find((node) => node.status === 'active');
+  const unassigned = nodes.some((node) =>
+    node.tasks.some((item) => item.status === 'unassigned'),
+  );
+  // The viewer's own task, or for everyone else the one that has been open longest at the current step.
+  const waitingSince = task
+    ? (task.workStartedAt ?? task.createdAt)
+    : currentNode?.tasks
+        .filter((item) => ['pending', 'unassigned'].includes(item.status))
+        .map((item) => item.workStartedAt ?? item.createdAt)
+        .sort()[0];
   const activeIndex = currentNode ? nodes.indexOf(currentNode) : -1;
   const nextNode =
     activeIndex >= 0
@@ -989,7 +1074,6 @@ function DocumentView({
       errors={formState.errors}
       readOnly={readOnly}
       onChange={formState.onChange}
-      columns={2}
     />
   );
 
@@ -1042,9 +1126,7 @@ function DocumentView({
               {task.nodeName}
             </Badge>
             {extra?.badge}
-            <CardDescription className='basis-full md:basis-auto'>
-              {hint}
-            </CardDescription>
+            <CardDescription className='basis-full'>{hint}</CardDescription>
           </div>
         </CardHeader>
         <CardContent className='flex flex-col gap-4 py-2'>
@@ -1064,6 +1146,11 @@ function DocumentView({
         </CardContent>
         {!mobile && (taskButtons.length || moreButtons.length) ? (
           <CardFooter className='flex flex-wrap gap-2'>
+            {nextNode && task.allowed?.includes('approve') ? (
+              <span className='min-w-0 text-xs text-muted-foreground'>
+                {t('center.detail.nextStep', { node: nextNode.name })}
+              </span>
+            ) : null}
             {moreButtons.length ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -1089,11 +1176,6 @@ function DocumentView({
               </DropdownMenu>
             ) : null}
             <div className='ml-auto flex flex-wrap items-center gap-2'>
-              {nextNode && task.allowed?.includes('approve') ? (
-                <span className='text-xs text-muted-foreground'>
-                  {t('center.detail.nextStep', { node: nextNode.name })}
-                </span>
-              ) : null}
               <ActionButtons
                 buttons={[...taskButtons].reverse()}
                 busy={busy}
@@ -1149,220 +1231,275 @@ function DocumentView({
       ? t('center.detail.adminView')
       : null;
 
+  const copies = document.myCopies ?? [];
+  // The copy the row stands for; a link names none, so the first one still unread, then the latest.
+  const copy =
+    copies.find((item) => item.taskId === source?.taskId) ??
+    copies.find((item) => item.status === 'unread') ??
+    copies.at(-1);
+  const documentHref = useHref(documentPagePath(document.id));
+  const Print = approvalClientSlots.documentPrint ?? PrintDocument;
+  const slotProps = {
+    document,
+    loadAllEvents,
+    busy,
+    setBusy,
+    toast: (title: string) => toaster.show({ type: 'error', title }),
+  };
+
   return (
-    <div
-      ref={pageRef}
-      className='flex w-full flex-col gap-4 p-4 pb-28 md:p-6 md:pb-6'
-    >
-      <Link
-        to={back}
-        className='text-sm text-muted-foreground hover:underline md:hidden'
-      >
-        ← {t('center.detail.back')}
-      </Link>
-      {approvalClientSlots.documentBanners.map(({ component: Banner, key }) => (
-        <Banner key={key} document={document} />
-      ))}
-      <header className='flex items-start gap-3'>
-        <ApprovalMark name={document.name} icon={document.icon} />
-        <div className='min-w-0 flex-1'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='min-w-0 truncate text-xl font-semibold'>
-              {document.title}
-            </h1>
-            <StatusBadge
-              status={documentStatusKey(document)}
-              nodeName={currentNode?.name ?? null}
-              unassigned={unassigned}
-            />
+    <article ref={pageRef} className='@container/detail w-full'>
+      <header className='sticky top-0 z-20 flex flex-col gap-2 border-b bg-background/95 px-4 py-4 backdrop-blur md:px-6'>
+        <Back to={back} onBack={onBack} />
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-2'>
+          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-muted-foreground'>
+            <ApprovalMark name={document.name} icon={document.icon} size='sm' />
+            <span className='truncate'>{document.name}</span>
+            <span className='font-mono text-xs'>#{document.id}</span>
           </div>
-          <p className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground'>
-            <span>{document.name}</span>
-            {document.initiator ? (
-              <span>
-                <People people={[document.initiator]} />
-              </span>
+          <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
+            {copy ? (
+              <CopyToggle
+                key={copy.taskId + copy.status}
+                copy={copy}
+                documentId={document.id}
+                variant={copy.status === 'unread' ? 'default' : 'outline'}
+              />
+            ) : null}
+            {!mobile ? (
+              <ActionButtons
+                buttons={headerButtons}
+                busy={busy}
+                size='sm'
+                onRun={run}
+              />
             ) : null}
             {document.run ? (
-              <span>
-                {t('center.detail.submittedAt', {
-                  time: formatTime(document.run.startedAt).text,
-                })}
-              </span>
-            ) : null}
-            <span className='font-mono text-xs'>#{document.id}</span>
-          </p>
-        </div>
-        <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
-          {!mobile ? (
-            <ActionButtons buttons={headerButtons} busy={busy} onRun={run} />
-          ) : null}
-          {document.run &&
-            approvalClientSlots.documentHeaderActions.map((Action) => (
-              <Action
-                document={document}
-                loadAllEvents={loadAllEvents}
-                busy={busy}
-                setBusy={setBusy}
-                toast={(title) => toaster.show({ type: 'error', title })}
-                key={Action.displayName || Action.name}
-              />
-            ))}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant='outline'
-                  size='icon'
-                  aria-label={t('center.detail.moreActions')}
-                />
-              }
-            >
-              <MoreHorizontal aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
-              <DropdownMenuItem
-                onClick={() => {
-                  void copyText(window.location.href).then((ok) => {
-                    if (ok)
-                      toaster.show({
-                        type: 'success',
-                        title: t('center.detail.linkCopied'),
-                      });
-                  });
-                }}
-              >
-                {t('center.detail.copyLink')}
-              </DropdownMenuItem>
-              {!mobile && tuckedButtons.length ? (
-                <>
-                  <DropdownMenuSeparator />
-                  {tuckedButtons.map((button) => (
-                    <DropdownMenuItem
-                      key={button.id}
-                      disabled={busy !== null}
-                      variant={
-                        button.variant === 'destructive'
-                          ? 'destructive'
-                          : 'default'
-                      }
-                      onClick={() => run(button.id)}
-                    >
-                      {button.label}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              ) : null}
-              {document.run &&
-                approvalClientSlots.documentDetailActions.map((Action) => (
+              <>
+                <Print {...slotProps} />
+                {approvalClientSlots.documentHeaderActions.map((Action) => (
                   <Action
-                    document={document}
-                    loadAllEvents={loadAllEvents}
-                    busy={busy}
-                    setBusy={setBusy}
-                    toast={(title) => toaster.show({ type: 'error', title })}
+                    {...slotProps}
                     key={Action.displayName || Action.name}
                   />
                 ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-      {!mobile ? <DisabledReasons buttons={headerButtons} align /> : null}
-      {changed ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {t('center.errors.DOCUMENT_CHANGED')}
-          </AlertDescription>
-          <AlertAction>
+              </>
+            ) : null}
             <Button
-              size='sm'
-              variant='outline'
+              variant='ghost'
+              size='icon-sm'
+              aria-label={t('center.detail.copyLink')}
+              title={t('center.detail.copyLink')}
               onClick={() => {
-                setChanged(false);
-                onReload();
+                // The document's own address works for everyone who may see it, whichever list it is open in.
+                void copyText(
+                  new URL(documentHref, window.location.href).href,
+                ).then((ok) => {
+                  if (ok)
+                    toaster.show({
+                      type: 'success',
+                      title: t('center.detail.linkCopied'),
+                    });
+                });
               }}
             >
-              {t('center.detail.refresh')}
+              <Link2 aria-hidden />
             </Button>
-          </AlertAction>
-        </Alert>
-      ) : null}
-      {resubmission.pending && busy !== 'resubmit' && resubmitting ? (
-        <Alert>
-          <AlertDescription>
-            {t('center.form.uncertain')}
-            <Button
-              className='mt-2 w-fit'
-              size='sm'
-              variant='outline'
-              onClick={onReload}
-            >
-              {t('center.form.check')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {failure && !changed ? (
-        <Alert variant='destructive' role='alert'>
-          <AlertDescription>{failure}</AlertDescription>
-        </Alert>
-      ) : null}
-      {!task ? extra?.readOnlyNotice : null}
-      <FlowSteps document={document} />
-      <Outcome document={document} returned={returned} />
-      <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]'>
-        <div className='flex min-w-0 flex-col gap-4'>
-          {taskCard}
-          {document.myCopies?.length ? (
-            <Card>
-              <CardHeader className='border-b'>
-                <CardTitle>{t('center.tabs.cc')}</CardTitle>
-              </CardHeader>
-              <CardContent className='divide-y'>
-                {document.myCopies.map((copy) => (
-                  <CopyStatus
-                    key={copy.taskId + copy.status}
-                    copy={copy}
-                    documentId={document.id}
-                  />
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-          {!split || otherFields.length ? (
-            <Card className='min-w-0'>
-              <CardHeader className='border-b'>
-                <CardTitle>{t('center.detail.content')}</CardTitle>
-                {contentDescription ? (
-                  <CardDescription>{contentDescription}</CardDescription>
-                ) : null}
-              </CardHeader>
-              <CardContent className='overflow-x-auto'>
-                {split ? (
-                  defaultForm(otherFields, true)
-                ) : (
-                  <ApprovalForm
-                    key={formKey}
-                    ui={document.ui}
-                    uiUnavailable={document.uiUnavailable}
-                    state={formState}
-                    columns={2}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          ) : null}
+            {(!mobile && tuckedButtons.length) ||
+            (document.run &&
+              approvalClientSlots.documentDetailActions.length) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      aria-label={t('center.detail.moreActions')}
+                    />
+                  }
+                >
+                  <MoreHorizontal aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  {!mobile
+                    ? tuckedButtons.map((button) => (
+                        <DropdownMenuItem
+                          key={button.id}
+                          disabled={busy !== null}
+                          variant={
+                            button.variant === 'destructive'
+                              ? 'destructive'
+                              : 'default'
+                          }
+                          onClick={() => run(button.id)}
+                        >
+                          {button.label}
+                        </DropdownMenuItem>
+                      ))
+                    : null}
+                  {document.run
+                    ? approvalClientSlots.documentDetailActions.map(
+                        (Action) => (
+                          <Action
+                            {...slotProps}
+                            key={Action.displayName || Action.name}
+                          />
+                        ),
+                      )
+                    : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         </div>
-        <ActivityCard
-          document={document}
-          events={events}
-          currentNode={currentNode?.name ?? null}
-          note={note}
-          busy={busy === 'comment'}
-          onNote={setNote}
-          onSend={sendNote}
-        />
+        <div className='flex items-start gap-2'>
+          <h1 className='min-w-0 text-lg font-semibold break-words'>
+            {document.title}
+          </h1>
+          <StatusBadge status={documentStatusKey(document)} className='mt-1' />
+        </div>
+        <p className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+          {document.initiator ? (
+            <span className='flex items-center gap-1.5 text-foreground'>
+              <Avatar person={document.initiator} />
+              <People people={[document.initiator]} />
+            </span>
+          ) : null}
+          {document.run ? (
+            <span>
+              {t('center.detail.submittedAt', {
+                time: formatTime(document.run.startedAt).text,
+              })}
+            </span>
+          ) : null}
+          {currentNode ? (
+            <span>
+              {t('center.list.field', {
+                label: t('center.info.current'),
+                value: currentNode.name,
+              })}
+              {unassigned ? (
+                <span className='text-(--status-warning)'>
+                  {t('center.flow.separator') + t('center.status.unassigned')}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {waitingSince ? (
+            <span className='text-(--status-warning)'>
+              {t('center.wait.label', {
+                duration: formatWaited(t, waitingSince),
+              })}
+            </span>
+          ) : null}
+        </p>
+      </header>
+      <div className='flex flex-col gap-4 p-4 pb-28 md:p-6'>
+        {approvalClientSlots.documentBanners.map(
+          ({ component: Banner, key }) => (
+            <Banner key={key} document={document} />
+          ),
+        )}
+        {!mobile ? <DisabledReasons buttons={headerButtons} align /> : null}
+        {changed ? (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {t('center.errors.DOCUMENT_CHANGED')}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => {
+                  setChanged(false);
+                  onReload();
+                }}
+              >
+                {t('center.detail.refresh')}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
+        {resubmission.pending && busy !== 'resubmit' && resubmitting ? (
+          <Alert>
+            <AlertDescription>
+              {t('center.form.uncertain')}
+              <Button
+                className='mt-2 w-fit'
+                size='sm'
+                variant='outline'
+                onClick={onReload}
+              >
+                {t('center.form.check')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {failure && !changed ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
+        ) : null}
+        {!task ? extra?.readOnlyNotice : null}
+        {copy?.status === 'unread' ? (
+          <Alert data-slot='approval-copy-unread'>
+            <Mail aria-hidden />
+            <AlertDescription>{t('center.copy.unreadHint')}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Outcome document={document} returned={returned} />
+        <div className='grid grid-cols-1 items-start gap-4 lg:@[860px]/detail:grid-cols-[minmax(0,1fr)_20rem] lg:@[1100px]/detail:grid-cols-[minmax(0,1fr)_22.5rem]'>
+          <div className='flex min-w-0 flex-col gap-4'>
+            {taskCard}
+            {copies.length > 1 ? (
+              <Card>
+                <CardHeader className='border-b'>
+                  <CardTitle>{t('center.tabs.cc')}</CardTitle>
+                </CardHeader>
+                <CardContent className='divide-y'>
+                  {copies.map((item) => (
+                    <CopyStatus
+                      key={item.taskId + item.status}
+                      copy={item}
+                      documentId={document.id}
+                    />
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
+            {!split || otherFields.length ? (
+              <Card className='min-w-0'>
+                <CardHeader className='border-b'>
+                  <CardTitle>{t('center.detail.content')}</CardTitle>
+                  {contentDescription ? (
+                    <CardDescription>{contentDescription}</CardDescription>
+                  ) : null}
+                </CardHeader>
+                <CardContent className='@container/content overflow-x-auto'>
+                  {split ? (
+                    defaultForm(otherFields, true)
+                  ) : (
+                    <ApprovalForm
+                      key={formKey}
+                      ui={document.ui}
+                      uiUnavailable={document.uiUnavailable}
+                      state={formState}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+          <ProcessCard
+            document={document}
+            events={events}
+            currentNode={currentNode?.name ?? null}
+            note={note}
+            busy={busy === 'comment'}
+            onNote={setNote}
+            onSend={sendNote}
+          />
+        </div>
       </div>
       {buttons.length && mobile ? (
         <MobileBar buttons={buttons} busy={busy} onRun={run} />
@@ -1393,7 +1530,7 @@ function DocumentView({
         }}
       />
       {guard.dialog}
-    </div>
+    </article>
   );
 }
 
@@ -1467,10 +1604,12 @@ function Outcome({
 function ActionButtons({
   buttons,
   busy,
+  size = 'default',
   onRun,
 }: {
   buttons: readonly Button[];
   busy: string | null;
+  size?: 'default' | 'sm';
   onRun: (id: string) => void;
 }): ReactElement {
   return (
@@ -1479,6 +1618,7 @@ function ActionButtons({
         <Button
           key={button.id}
           variant={button.variant}
+          size={size}
           disabled={busy !== null || Boolean(button.disabledReason)}
           title={button.disabledReason}
           data-action={button.id}
@@ -1590,8 +1730,10 @@ function MobileBar({
   );
 }
 
-/** The right column: the activity (flow and events in time order) with a comment box, or the document's facts. */
-function ActivityCard({
+const SIDES = ['progress', 'activity', 'info'] as const;
+
+/** The right column: where the document stands step by step, what happened with a comment box, or its facts. */
+function ProcessCard({
   document,
   events,
   currentNode,
@@ -1609,26 +1751,28 @@ function ActivityCard({
   onSend: () => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const [side, setSide] = useState<'activity' | 'info'>('activity');
+  const [side, setSide] = useState<(typeof SIDES)[number]>('progress');
   return (
     <Card className='min-w-0'>
       <CardHeader className='border-b'>
         <Tabs
           value={side}
-          onValueChange={(value) =>
-            setSide(value === 'info' ? 'info' : 'activity')
-          }
+          onValueChange={(value) => setSide(value as (typeof SIDES)[number])}
         >
-          <TabsList>
-            <TabsTrigger value='activity'>
-              {t('center.detail.activity')}
-            </TabsTrigger>
-            <TabsTrigger value='info'>{t('center.info.title')}</TabsTrigger>
+          {/* As tall as the content card's title, so the two headers line up. */}
+          <TabsList className='-my-1'>
+            {SIDES.map((item) => (
+              <TabsTrigger key={item} value={item} className='px-2.5'>
+                {t(`center.detail.sides.${item}`)}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
       </CardHeader>
       <CardContent>
-        {side === 'activity' ? (
+        {side === 'progress' ? (
+          <FlowSteps document={document} />
+        ) : side === 'activity' ? (
           <FlowTimeline document={document} events={events} />
         ) : (
           <InfoList document={document} currentNode={currentNode} />
