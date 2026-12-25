@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { RequiredMark } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import { PEOPLE, personName } from '../../shared/people.js';
@@ -108,9 +109,9 @@ export function Field({
       aria-label={label}
       className={cn('min-w-0 space-y-1.5', wide && 'sm:col-span-2')}
     >
-      <div className='text-sm font-medium'>
+      <div className='flex items-center gap-1 text-sm font-medium'>
         {label}
-        {required ? <span className='ml-0.5 text-destructive'>*</span> : null}
+        {required ? <RequiredMark /> : null}
       </div>
       {children}
       {error ? <p className='text-xs text-destructive'>{error}</p> : null}

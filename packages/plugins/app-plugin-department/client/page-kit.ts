@@ -16,8 +16,10 @@ export { NotFoundView } from './views/not-found/index.js';
 export {
   useDepartmentApi,
   type DepartmentApi,
+  type MemberOrder,
   type MemberRow,
   type JobTitle,
+  type JobTitleOrder,
 } from './lib/api.js';
 /** The frames of the drawers and dialogs, for windows of another plugin that open beside them. */
 export {

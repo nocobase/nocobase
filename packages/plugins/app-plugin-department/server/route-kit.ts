@@ -21,6 +21,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { getRequestLocale } from '@nocobase/i18n/server';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -139,6 +140,7 @@ export function managementRoute<K extends Operation>(
           ctx.get('auth')!.user.id,
           id,
           values,
+          getRequestLocale(ctx),
         );
         return status === 204
           ? ctx.body(null, 204)

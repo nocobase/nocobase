@@ -14,7 +14,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEPARTMENT_ACCESS, DEPARTMENT_PAGE } from '../../shared/access.js';
 import {
@@ -92,6 +92,19 @@ function takenOver(answers: DepartmentEditorResult[]) {
     },
   });
   return { ...source, opened, submitted };
+}
+
+/** Opens a row's menu and answers its actions. */
+async function rowActions(name: string) {
+  await userEvent.click(
+    await screen.findByRole('button', { name: `More actions for ${name}` }),
+  );
+  return within(await screen.findByRole('menu')).getAllByRole('menuitem');
+}
+
+async function chooseRowAction(name: string, action: string) {
+  const items = await rowActions(name);
+  await userEvent.click(items.find((item) => item.textContent === action)!);
 }
 
 const titles = (rendered: {
@@ -199,10 +212,31 @@ describe('workspace', () => {
     });
   });
 
+  it('sorts the lists in the supplied source', async () => {
+    const { directory, wrap } = archive();
+    const members = vi.spyOn(directory, 'members');
+    const jobTitles = vi.spyOn(directory, 'jobTitlesList');
+    const { history } = await renderDepartmentPage(
+      `${MEMBERS}?orderBy=name+desc`,
+      { wrap },
+    );
+    await waitFor(() =>
+      expect(members.mock.lastCall?.[0].orderBy).toBe('name desc'),
+    );
+    await history.open(`${JOB_TITLES}?orderBy=activeCount+desc`);
+    await waitFor(() =>
+      expect(jobTitles.mock.lastCall?.[0].orderBy).toBe('activeCount desc'),
+    );
+  });
+
   it('offers a manager nothing to change when read-only, while search still works', async () => {
     const { wrap } = archive({ readOnly: true });
     const { history } = await renderDepartmentPage(MEMBERS, { wrap });
     await screen.findByRole('treeitem', { name: 'People Archive' });
+    const labels = (items: HTMLElement[]) =>
+      items.map((item) => item.textContent);
+    expect(labels(await rowActions('Avery Collins'))).toEqual(['View']);
+    await userEvent.keyboard('{Escape}');
     for (const name of [/^Add/, /^Edit/])
       expect(screen.queryByRole('button', { name })).toBeNull();
     await userEvent.type(
@@ -216,6 +250,8 @@ describe('workspace', () => {
     await history.open(`${MEMBERS}/add`);
     const drawer = await screen.findByRole('dialog', { name: 'Add members' });
     expect(within(drawer).queryByRole('button', { name: 'Add' })).toBeNull();
+    await history.open(JOB_TITLES);
+    expect(labels(await rowActions('Department Manager'))).toEqual(['View']);
   });
 
   it.each(['primary', 'outline'] as const)(
@@ -316,20 +352,18 @@ describe('workspace', () => {
     expect(directory.department('d-ops-hr').name).toBe('Human Resources');
   });
 
-  it('asks again before deleting a job title its session has not deleted yet, and saves its switch', async () => {
+  it('asks again before deleting a job title its session has not deleted yet, and saves disabling it', async () => {
     const { directory, wrap, opened, submitted } = takenOver([
       { status: 'open' },
       { status: 'saved', message: 'Noted' },
-      { status: 'saved', message: 'Switched' },
+      { status: 'saved', message: 'Disabled there' },
     ]);
     directory.createJobTitle('Robot Wrangler');
     const { rendered } = await renderDepartmentPage(
       `${JOB_TITLES}?pageSize=50`,
       { wrap },
     );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Delete Robot Wrangler' }),
-    );
+    await chooseRowAction('Robot Wrangler', 'Delete');
     for (const count of [1, 2]) {
       const question = await screen.findByRole('alertdialog');
       expect(
@@ -342,11 +376,9 @@ describe('workspace', () => {
     }
     await waitFor(() => expect(titles(rendered)).toEqual(['Noted']));
 
-    await userEvent.click(
-      screen.getByRole('switch', { name: /Robot Wrangler/ }),
-    );
+    await chooseRowAction('Robot Wrangler', 'Disable');
     await waitFor(() =>
-      expect(titles(rendered)).toEqual(['Noted', 'Switched']),
+      expect(titles(rendered)).toEqual(['Noted', 'Disabled there']),
     );
     expect(submitted.at(-1)).toEqual({ enabled: false });
     expect(opened.map(({ kind, mode }) => [kind, mode])).toEqual([
@@ -377,10 +409,10 @@ describe('overlay scope', () => {
 
   it('keeps a panel to the region, usable beside what is outside it', async () => {
     await renderDepartmentPage(MEMBERS, split);
-    const edit = await screen.findByRole('button', {
-      name: 'Edit Avery Collins',
+    await chooseRowAction('Avery Collins', 'Edit');
+    const menu = screen.getByRole('button', {
+      name: 'More actions for Avery Collins',
     });
-    await userEvent.click(edit);
     const save = await screen.findByRole('button', { name: 'Save' });
     const drawer = save.closest('[role="dialog"]')!;
     expect(region().contains(drawer)).toBe(true);
@@ -397,10 +429,10 @@ describe('overlay scope', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(content().hasAttribute('inert')).toBe(false);
-    await waitFor(() => expect(document.activeElement).toBe(edit));
+    await waitFor(() => expect(document.activeElement).toBe(menu));
 
     // Off now, the next panel covers the page again.
-    await userEvent.click(edit);
+    await chooseRowAction('Avery Collins', 'Edit');
     await screen.findByRole('button', { name: 'Save' });
     expect(region().contains(screen.getByRole('dialog'))).toBe(false);
   });

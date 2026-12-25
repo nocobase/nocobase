@@ -49,15 +49,6 @@ interface InvitationMessage {
   readonly values?: Readonly<Record<string, unknown>>;
 }
 
-/** The red mark after a required field's label; the field itself carries `aria-required`. */
-function RequiredMark(): ReactElement {
-  return (
-    <span aria-hidden='true' className='text-destructive'>
-      *
-    </span>
-  );
-}
-
 /** The invitation page's language switch; renders nothing when the application has one language. */
 export function InvitationLanguageSelect(): ReactElement | null {
   const { t } = useTranslation(USERS_NAMESPACE);
@@ -480,9 +471,8 @@ export function InvitationAcceptForm({
       {!invitedSession ? (
         <>
           <div className='space-y-2'>
-            <Label htmlFor='invite-name'>
+            <Label htmlFor='invite-name' required>
               {t('accept.name')}
-              <RequiredMark />
             </Label>
             <Input
               id='invite-name'
@@ -530,9 +520,8 @@ export function InvitationAcceptForm({
             ) : null}
           </div>
           <div className='space-y-2'>
-            <Label htmlFor='invite-password'>
+            <Label htmlFor='invite-password' required>
               {t('accept.password')}
-              <RequiredMark />
             </Label>
             <Input
               id='invite-password'

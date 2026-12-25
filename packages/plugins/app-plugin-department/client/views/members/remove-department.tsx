@@ -28,7 +28,7 @@ import {
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { submitEditor } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required, SessionHeader } from './shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 const LEAVE = '$leave';
@@ -449,8 +449,7 @@ function RemovePanel({
           </ToggleGroup>
           {records === 'transfer' ? (
             <div className='space-y-2'>
-              <Label id='remove-records-to'>
-                <Required />
+              <Label id='remove-records-to' required>
                 {t('remove.transferTo')}
               </Label>
               <DepartmentField

@@ -8,6 +8,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { Button } from './ui/button.js';
 import { Card } from './ui/card.js';
+import { FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 import { plainTextToMailHtml } from '../lib/mail-template.js';
 import { mailErrorMessage, type MailTemplate } from '../mail-client.js';
@@ -283,15 +284,9 @@ export function MailTemplateManager({
             <MailFormError message={error} />
 
             <div className='grid gap-2'>
-              <label
-                className='flex items-center gap-2 text-sm font-medium'
-                htmlFor='mail-template-name'
-              >
+              <FieldLabel htmlFor='mail-template-name' required>
                 {t('templates.name', { defaultValue: 'Template name' })}
-                <span aria-hidden='true' className='text-destructive'>
-                  *
-                </span>
-              </label>
+              </FieldLabel>
               <Input
                 aria-required='true'
                 disabled={busy}

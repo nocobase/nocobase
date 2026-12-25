@@ -61,7 +61,7 @@ export type DepartmentEditorResult =
   | { readonly status: 'saved'; readonly message?: string }
   /**
    * Nothing was saved yet: the editor stays open with everything the viewer entered. Deleting a job title asks its
-   * question again, and the enable switch of the list, which has no editor, stays as it was.
+   * question again, and enabling or disabling one from the list, which has no editor, changes nothing.
    */
   | { readonly status: 'open' };
 

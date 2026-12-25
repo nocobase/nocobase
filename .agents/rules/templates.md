@@ -31,3 +31,5 @@ After authentication, put `authz.guard(check)` before validation. Use `await ctx
 For creating or editing theme presets, read `packages/app/app-skills/skills/nocobase-app-development/references/frontend/references/theme.md` from the repository root.
 
 For application UI styling, including plugin UI rendered in an App, use the shared color, font, size, spacing, radius and shadow contract in `packages/app/app-skills/skills/nocobase-app-development/references/frontend/references/theme.md` from the repository root. Prefer its Tailwind utilities so components respond to theme changes; keep deliberate fixed-size exceptions explicit.
+
+Mark a required field with the `required` prop of `Label` or `FieldLabel`, or with `RequiredMark` from `@nocobase/app-client` where the name is not in one of them; never write the `*` by hand. Every copy of `ui/label.tsx` in this repository carries the prop, so restore it after replacing one with the registry's. The rules of the mark are in [form.md](../../packages/app/app-skills/skills/nocobase-app-development/references/frontend/references/form.md#the-required-mark).

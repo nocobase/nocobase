@@ -52,6 +52,15 @@ const resource: DemoModeResource = {
         'Sie haben keine Berechtigung, die Demo-Einstellungen anzuzeigen.',
     },
     data: {
+      reset: 'Demodaten zurücksetzen',
+      warning:
+        'Alle Demodaten werden durch die ursprünglichen Beispieldaten ersetzt.',
+      passphrase: 'Passphrase zum Zurücksetzen',
+      confirm: 'Zurücksetzen bestätigen',
+      cancel: 'Abbrechen',
+      invalid: 'Falsche Passphrase.',
+      locked:
+        'Zu viele Versuche. Zurücksetzen per Passphrase ist auf dieser Website 15 Minuten lang gesperrt.',
       viewOnly: 'Schreibgeschützt',
       title: 'Demo-Daten',
       state: {

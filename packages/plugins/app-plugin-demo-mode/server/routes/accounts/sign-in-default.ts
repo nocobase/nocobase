@@ -36,7 +36,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         operationId: 'demoModeSignInDefaultAccount',
         security: [],
         description:
-          'Creates a session without demo management access for an existing enabled Super Admin when an anonymous visitor opens the home page or a protected application route in Demo Mode. Existing sessions are retained. Does nothing outside Demo Mode, with quick sign-in disabled or when no enabled Super Admin exists.',
+          'Creates a session without demo management access for an existing enabled Super Admin when an anonymous visitor opens the home page, a protected route or a guest route in Demo Mode. Existing sessions are retained. Does nothing outside Demo Mode, with quick sign-in disabled or when no enabled Super Admin exists.',
         responses: {
           200: dataResponse(DemoDefaultSignInSchema),
           400: apiErrorResponse(400),

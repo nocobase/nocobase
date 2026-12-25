@@ -95,11 +95,8 @@ export function RuleSubjects({
       aria-describedby={described}
       className='flex flex-col gap-1.5'
     >
-      <Label id={`${kind.key}-subjects`}>
+      <Label id={`${kind.key}-subjects`} required>
         {t(`settings.${kind.texts}.subjects`)}
-        <span aria-hidden='true' className='text-destructive'>
-          *
-        </span>
       </Label>
       <span id={`${kind.key}-subjects-required`} className='sr-only'>
         {t('settings.ruleSubjects.required')}

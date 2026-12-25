@@ -50,6 +50,15 @@ const resource: DemoModeResource = {
       denied: 'No tiene permiso para ver la configuración de demostración.',
     },
     data: {
+      reset: 'Restablecer datos de demostración',
+      warning:
+        'Los datos iniciales sustituirán a todos los datos de demostración actuales.',
+      passphrase: 'Frase de acceso',
+      confirm: 'Confirmar restablecimiento',
+      cancel: 'Cancelar',
+      invalid: 'Frase de acceso incorrecta.',
+      locked:
+        'Demasiados intentos. El restablecimiento con frase de acceso se bloqueó en todo el sitio durante 15 minutos.',
       viewOnly: 'Solo lectura',
       title: 'Datos de demostración',
       state: {

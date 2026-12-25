@@ -80,7 +80,7 @@ export default function PersonalKeysPage(): ReactElement {
           )}
           <section
             data-slot='api-key-list'
-            className='min-w-0 rounded-xl border bg-card text-card-foreground'
+            className='min-w-0 rounded-xl border'
           >
             <div className='flex items-center gap-2 border-b px-4 py-3'>
               <h2 className='text-sm font-semibold'>{t('personal.myKeys')}</h2>

@@ -6,6 +6,15 @@ interface Page {
   departmentId?: string;
   includeDescendants?: 'true' | 'false';
 }
+export const MEMBER_ORDERS = ['name', 'name desc'] as const;
+export const JOB_TITLE_ORDERS = [
+  'name',
+  'name desc',
+  'activeCount',
+  'activeCount desc',
+  'departmentCount',
+  'departmentCount desc',
+] as const;
 type Target = 'leave' | { departmentId: string };
 interface Requests {
   GetTree: object;
@@ -17,6 +26,7 @@ interface Requests {
     userId?: string;
     search?: string;
     assignment?: 'assigned' | 'unassigned' | 'all';
+    orderBy?: (typeof MEMBER_ORDERS)[number];
   };
   ListPeople: Page & {
     search?: string;
@@ -25,6 +35,7 @@ interface Requests {
   ListJobTitles: Pick<Page, 'page' | 'pageSize'> & {
     search?: string;
     status?: 'enabled' | 'disabled';
+    orderBy?: (typeof JOB_TITLE_ORDERS)[number];
   };
   CreateDepartment: { name: string; parentId: string | null };
   UpdateDepartment: {
@@ -166,6 +177,10 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
       .enum(['all', 'assigned', 'unassigned'])
       .optional()
       .meta({ description: 'Assignment status.' }),
+    orderBy: z.enum(MEMBER_ORDERS).optional().meta({
+      description:
+        'Sort every match by name, ascending or descending. Omitted, people are listed by primary department path and then name.',
+    }),
   }),
   ListPeople: z.object({
     ...paging,
@@ -190,6 +205,10 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
       .enum(['enabled', 'disabled'])
       .optional()
       .meta({ description: 'Job title availability.' }),
+    orderBy: z.enum(JOB_TITLE_ORDERS).optional().meta({
+      description:
+        'Sort every match by name, current holders or departments covered, ascending or with ` desc` descending. Omitted, job titles are listed by name.',
+    }),
   }),
   CreateDepartment: z.strictObject({ name, parentId: id.nullable() }),
   UpdateDepartment: z.strictObject({

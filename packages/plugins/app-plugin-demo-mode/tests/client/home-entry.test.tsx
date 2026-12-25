@@ -45,6 +45,7 @@ const business = defineClientPlugin({
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
+  '/login?redirect=%2Fprojects',
   '/?view=board#today',
   '/projects?view=board#today',
   '/projects/42?view=board#today',
@@ -144,7 +145,7 @@ it.each([false, 'failure'])(
 
 it.each([
   { route: '/', enabled: false },
-  { route: '/login', enabled: true },
+  { route: '/login', enabled: false },
   { route: '/demo-sign-in?as=ann', enabled: true },
   { route: '/projects', enabled: false },
   { route: '/device', enabled: true },

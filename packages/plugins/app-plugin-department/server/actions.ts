@@ -22,6 +22,8 @@ export type Actions = {
     actor: string,
     id: string,
     input: Input<K>,
+    /** The request's language, which decides how names sort. */
+    locale?: string,
   ) => Promise<unknown>;
 };
 function connection(c: ServiceContainer) {
@@ -33,9 +35,9 @@ export const actions: Actions = {
   GetMember: (c, _, id) =>
     editor(connection(c), id, c.resolve(departmentExtensionsToken)),
   ListPeople: (c, _, _id, q) => list(connection(c), q, true),
-  ListMembers: (c, _, _id, q) => list(connection(c), q, false),
+  ListMembers: (c, _, _id, q, locale) => list(connection(c), q, false, locale),
   SearchDirectory: (c, _, _id, q) => search(connection(c), q),
-  ListJobTitles: (c, _, _id, q) => jobTitles(connection(c), q),
+  ListJobTitles: (c, _, _id, q, locale) => jobTitles(connection(c), q, locale),
   async CreateDepartment(c, actor, _, input) {
     const id = randomUUID();
     await mutate(

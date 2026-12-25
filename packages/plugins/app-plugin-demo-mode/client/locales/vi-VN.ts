@@ -50,6 +50,15 @@ const resource: DemoModeResource = {
       denied: 'Bạn không có quyền xem cài đặt demo.',
     },
     data: {
+      reset: 'Đặt lại dữ liệu demo',
+      warning:
+        'Toàn bộ dữ liệu demo hiện tại sẽ được thay bằng dữ liệu mẫu ban đầu.',
+      passphrase: 'Mật khẩu đặt lại',
+      confirm: 'Xác nhận đặt lại',
+      cancel: 'Hủy',
+      invalid: 'Mật khẩu đặt lại không đúng.',
+      locked:
+        'Quá nhiều lần thử. Đặt lại bằng mật khẩu bị khóa trên toàn trang trong 15 phút.',
       viewOnly: 'Chỉ xem',
       title: 'Dữ liệu demo',
       state: {
