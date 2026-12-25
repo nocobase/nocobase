@@ -1084,7 +1084,8 @@ function UsageView({
         onRetry={() => void usage.refetch()}
       />
     );
-  else if (!usage.data) content = <AgListSkeleton rows={4} />;
+  else if (!usage.data)
+    content = <AgListSkeleton rows={4} className='bg-transparent' />;
   else {
     const report = usage.data;
     content = (
