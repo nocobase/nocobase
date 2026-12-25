@@ -26,7 +26,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       '{{count}} plugins precisam de atenção e aparecem primeiro.',
     search: 'Pesquisar por nome ou pacote',
     refresh: 'Atualizar',
-    empty: 'Nenhum plugin corresponde.',
+    empty: 'Nenhum plugin corresponde',
+    loadFailed: 'Não foi possível carregar os plugins',
+    noPlugins: 'Nenhum plugin',
+    noPluginsHint: 'Os plugins registrados neste aplicativo aparecem aqui.',
   },
   filters: {
     label: 'Mostrar',
@@ -170,11 +173,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',
     signIn: 'Entrar',
-    empty: 'Nenhum plugin',
-    noResults: 'Nenhum plugin corresponde',
     forbidden: 'Você não tem permissão para visualizar plugins',
     unauthenticated: 'Sua sessão expirou; entre novamente',
-    failed: 'Não foi possível carregar os plugins',
   },
   pendingFeedback: {
     longWait:

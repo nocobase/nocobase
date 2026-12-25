@@ -23,7 +23,11 @@ const viVN: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} plugin cần chú ý và được xếp lên đầu.',
     search: 'Tìm theo tên hoặc gói',
     refresh: 'Làm mới',
-    empty: 'Không có plugin nào phù hợp.',
+    empty: 'Không có plugin nào phù hợp',
+    loadFailed: 'Không tải được danh sách plugin',
+    noPlugins: 'Không có plugin',
+    noPluginsHint:
+      'Các plugin đã đăng ký trong ứng dụng này sẽ hiển thị tại đây.',
   },
   filters: {
     label: 'Hiển thị',
@@ -149,11 +153,8 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     retrying: 'Đang thử lại…',
     signIn: 'Đăng nhập',
-    empty: 'Không có plugin',
-    noResults: 'Không có plugin nào phù hợp',
     forbidden: 'Bạn không có quyền xem plugin',
     unauthenticated: 'Phiên đăng nhập đã hết hạn; hãy đăng nhập lại',
-    failed: 'Không tải được danh sách plugin',
   },
   pendingFeedback: {
     longWait:

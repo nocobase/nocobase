@@ -24,6 +24,9 @@ const koKR: LocaleResource<typeof enUS> = {
     search: '이름 또는 패키지 이름으로 검색',
     refresh: '새로 고침',
     empty: '조건에 맞는 플러그인이 없습니다',
+    loadFailed: '플러그인을 불러오지 못했습니다',
+    noPlugins: '플러그인이 없습니다',
+    noPluginsHint: '이 앱에 등록된 플러그인이 여기에 표시됩니다.',
   },
   filters: {
     label: '표시',
@@ -154,11 +157,8 @@ const koKR: LocaleResource<typeof enUS> = {
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
-    empty: '플러그인이 없습니다',
-    noResults: '조건에 맞는 플러그인이 없습니다',
     forbidden: '플러그인을 볼 권한이 없습니다',
     unauthenticated: '세션이 만료되었습니다. 다시 로그인해 주세요.',
-    failed: '플러그인을 불러오지 못했습니다',
   },
   pendingFeedback: {
     longWait: '평소보다 오래 걸리고 있습니다. 조금 더 기다려 주세요.',

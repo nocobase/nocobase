@@ -1,4 +1,4 @@
-import { copyText } from '@nocobase/app-client';
+import { copyText, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -10,7 +10,13 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { FOUNDATION_PACKAGE } from '../../shared/access.js';
 import type { FoundationPackageManager } from '../../shared/plugins.js';
@@ -85,6 +91,7 @@ export function PluginFilters({
   setSearch,
   filtered,
   clearFilters,
+  searchRef,
 }: Pick<
   PluginCatalogState,
   'filter' | 'filters' | 'counts' | 'search' | 'setFilter' | 'setSearch'
@@ -101,6 +108,8 @@ export function PluginFilters({
     >
   > & {
     t: Translate;
+    /** The search box, for a page that moves the focus to it. */
+    searchRef?: Ref<HTMLInputElement>;
   }): ReactElement {
   const isPhone = useIsPhone();
   if (isPhone) {
@@ -124,6 +133,7 @@ export function PluginFilters({
             className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
           />
           <Input
+            ref={searchRef}
             type='search'
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -171,6 +181,7 @@ export function PluginFilters({
           className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
         />
         <Input
+          ref={searchRef}
           type='search'
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -277,9 +288,11 @@ export function PluginList({
   empty,
 }: Pick<PluginCatalogState, 'groups' | 'rows' | 'setOpen'> & {
   t: Translate;
-  /** Shown instead of the list when no plugin matches, such as a way to clear the filters. */
+  /** Shown in place of the list, its frame and its headings while it has no rows; says that no plugin matches by default. */
   empty?: ReactNode;
 }): ReactElement {
+  if (groups.length === 0)
+    return <>{empty ?? <ListNoResults title={t('page.empty')} />}</>;
   return (
     <div className='overflow-hidden rounded-xl border text-sm'>
       {/* Marked as a table heading so that the application's table style applies to this grid too. */}
@@ -296,26 +309,20 @@ export function PluginList({
         <span>{t('columns.status')}</span>
         <span className='sr-only'>{t('columns.actions')}</span>
       </div>
-      {groups.length === 0 ? (
-        (empty ?? (
-          <p className='px-3 py-6 text-muted-foreground'>{t('page.empty')}</p>
-        ))
-      ) : (
-        <ul className='divide-y'>
-          {groups
-            .flatMap((group) => group.rows)
-            .map((row) => (
-              <PluginListItem
-                key={row.plugin.packageName}
-                row={row}
-                rows={rows}
-                onOpen={(kind) =>
-                  setOpen({ kind, packageName: row.plugin.packageName })
-                }
-              />
-            ))}
-        </ul>
-      )}
+      <ul className='divide-y'>
+        {groups
+          .flatMap((group) => group.rows)
+          .map((row) => (
+            <PluginListItem
+              key={row.plugin.packageName}
+              row={row}
+              rows={rows}
+              onOpen={(kind) =>
+                setOpen({ kind, packageName: row.plugin.packageName })
+              }
+            />
+          ))}
+      </ul>
     </div>
   );
 }

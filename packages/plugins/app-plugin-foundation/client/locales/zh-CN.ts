@@ -22,7 +22,10 @@ const zhCN: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} 个插件需要注意，已排在最前面。',
     search: '搜索名称或包名',
     refresh: '刷新',
-    empty: '没有符合条件的插件。',
+    empty: '没有符合条件的插件',
+    loadFailed: '无法加载插件',
+    noPlugins: '没有插件',
+    noPluginsHint: '注册到本应用的插件会显示在这里。',
   },
   filters: {
     label: '显示',
@@ -144,11 +147,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     retry: '重试',
     retrying: '正在重试…',
     signIn: '登录',
-    empty: '没有插件',
-    noResults: '没有符合条件的插件',
     forbidden: '你没有查看插件的权限',
     unauthenticated: '登录已过期，请重新登录',
-    failed: '无法加载插件',
   },
   pendingFeedback: {
     longWait: '耗时比平常久，可以继续等待。',

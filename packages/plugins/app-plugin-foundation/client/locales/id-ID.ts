@@ -25,7 +25,10 @@ const idID: LocaleResource<typeof enUS> = {
       '{{count}} plugin perlu perhatian dan ditampilkan paling atas.',
     search: 'Cari berdasarkan nama atau paket',
     refresh: 'Muat ulang',
-    empty: 'Tidak ada plugin yang cocok.',
+    empty: 'Tidak ada plugin yang cocok',
+    loadFailed: 'Plugin tidak dapat dimuat',
+    noPlugins: 'Tidak ada plugin',
+    noPluginsHint: 'Plugin yang terdaftar di aplikasi ini muncul di sini.',
   },
   filters: {
     label: 'Tampilkan',
@@ -155,11 +158,8 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
     signIn: 'Masuk',
-    empty: 'Tidak ada plugin',
-    noResults: 'Tidak ada plugin yang cocok',
     forbidden: 'Anda tidak memiliki izin untuk melihat plugin',
     unauthenticated: 'Sesi Anda telah berakhir; masuk lagi',
-    failed: 'Plugin tidak dapat dimuat',
   },
   pendingFeedback: {
     longWait:
