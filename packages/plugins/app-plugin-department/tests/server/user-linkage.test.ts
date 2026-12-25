@@ -549,3 +549,73 @@ test('commits child and parent removals with new assignments, record recipients 
   ).rejects.toThrow('referenced resource not found');
   expect((await read()).departments.has(first)).toBe(true);
 });
+
+test('saves distinct names, parents and dispositions across batches in one transaction', async ({
+  testApp,
+}) => {
+  const db = testApp.connection,
+    container = testApp.application.container;
+  const ext = container.resolve(departmentExtensionsToken);
+  const actor = (await account(testApp, 'Directory editor')).user.id;
+  const ids = Array.from({ length: 201 }, () => randomUUID());
+  const parent = randomUUID();
+  await ext.mutate(actor, async (d) => {
+    for (const id of [parent, ...ids])
+      ops.createDepartment(d, id, { name: id, parentId: null });
+  });
+  const save = () =>
+    ext.mutate(actor, async (d) => {
+      for (const [i, id] of ids.entries()) {
+        if (i < 101)
+          ops.updateDepartment(d, id, {
+            name: "Team ' " + i,
+            parentId: i % 2 ? parent : null,
+          });
+        else
+          ext.removeDepartment(d, id, {
+            members: new Map(),
+            records:
+              i % 2
+                ? { mode: 'archive' }
+                : { mode: 'transfer', departmentId: parent },
+          });
+      }
+    });
+  const release = ext.changeListeners.add(async () => {
+    throw new Error('reject directory write');
+  });
+  try {
+    await expect(save()).rejects.toThrow('reject directory write');
+    const before = await readDirectory(container, db);
+    for (const id of ids) expect(before.departments.get(id)?.name).toBe(id);
+  } finally {
+    release();
+  }
+  await save();
+  const rows = await db
+    .repository('departments')
+    .findMany({ filter: (f) => f.string('id').in(ids) });
+  const saved = new Map(rows.map((row) => [row.id, row]));
+  for (const [i, id] of ids.entries()) {
+    if (i < 101)
+      expect(saved.get(id)).toMatchObject({
+        name: "Team ' " + i,
+        parentId: i % 2 ? parent : null,
+        deletedAt: null,
+      });
+    else
+      expect(saved.get(id)).toMatchObject({
+        deletedById: actor,
+        recordsDisposition: i % 2 ? 'archive' : 'transfer',
+        recordsTransferredToId: i % 2 ? null : parent,
+      });
+  }
+  expect(
+    new Set(
+      ids
+        .slice(0, 101)
+        .filter((_, i) => i % 2)
+        .map((id) => saved.get(id)?.sort),
+    ).size,
+  ).toBe(50);
+});

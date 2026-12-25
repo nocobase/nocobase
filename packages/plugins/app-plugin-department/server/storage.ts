@@ -72,6 +72,29 @@ export function batches<T>(rows: T[], size = 900): T[][] {
     groups.push(rows.slice(i, i + size));
   return groups;
 }
+// The query builder handles table naming and temporal fields but has no CASE expression.
+// The only identifiers in the expression are id and sort, unchanged by snake casing.
+export async function batchValues<T extends { id: string }>(
+  db: DatabaseConnection,
+  rows: T[],
+): Promise<(field: keyof T) => unknown> {
+  const client = await db.client<{
+    raw(sql: string, bindings: unknown[]): unknown;
+  }>();
+  return (field) => {
+    const first = rows[0][field];
+    if (rows.every((row) => row[field] === first)) return first;
+    // PostgreSQL infers the integer parameter type from the fallback column.
+    const fallback = field === 'sort' ? ' else ??' : '';
+    const bindings: unknown[] = ['id'];
+    for (const row of rows) bindings.push(row.id, row[field]);
+    if (fallback) bindings.push('sort');
+    return client.raw(
+      `case ??${' when ? then ?'.repeat(rows.length)}${fallback} end`,
+      bindings,
+    );
+  };
+}
 export function version(rows: Assignment[]): string {
   return createHash('sha256')
     .update(
