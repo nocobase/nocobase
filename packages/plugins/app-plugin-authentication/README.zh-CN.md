@@ -2,7 +2,9 @@
 
 `@nocobase/app-plugin-authentication` 是 NocoBase 应用的认证基础包。它把 Better Auth 接入 NocoBase 的数据库和缓存，提供 Hono 中间件、浏览器认证客户端、React 上下文、路由守卫和不依赖页面的认证动作 hooks，并注册「系统设置 › 身份认证」和「个人设置 › 账号与安全」两个页面。
 
-内置的默认登录方式是邮箱或用户名加密码。其他登录方式（社交登录、OIDC、设备登录、两步验证、通行密钥等）通过 Better Auth 的配置和插件扩展。
+内置的默认登录方式是邮箱或用户名加密码。社交登录、OIDC、设备登录等其他登录方式通过 Better Auth 的配置和插件扩展。
+
+两步验证已经内置，默认关闭：管理员在「系统设置 › 身份认证」打开「两步验证」后立即生效，不需要重启，也不需要写代码。之后每个人可以在「个人设置 › 账号与安全」用身份验证器应用自行开启，并保存备用码；没有开启的人登录方式不变。开启的人用密码登录时要再输入 6 位验证码或一个备用码，可以选择信任当前设备。单点登录、社交登录和 LDAP 登录不经过这一步。
 
 ## 接管页面和接口
 
@@ -12,7 +14,6 @@
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `authenticationSettings`        | 页面：系统设置 › 身份认证（`/settings/authentication`）                  |
 | `authenticationSsoGuide`        | 旧的单点登录指南地址，跳转到「认证器」标签页                             |
-| `authenticationTwoFactorGuide`  | 页面：两步验证指南（`/settings/authentication/two-factor`）              |
 | `authenticationPasskeyGuide`    | 页面：通行密钥指南（`/settings/authentication/passkey`）                 |
 | `accountSecurity`               | 页面：个人设置 › 账号与安全（`/me/security`）                            |
 | `authenticationGetCapabilities` | 接口：`GET /api/authentication/capabilities`，登录前读取，保持匿名可访问 |

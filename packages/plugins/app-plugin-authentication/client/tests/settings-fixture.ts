@@ -43,8 +43,8 @@ export const settings = {
     method('sso', 'sso', ['acme-sso']),
     method('social', 'social', ['github']),
     {
-      ...method('twoFactor', 'twoFactor', []),
-      config: 'twoFactor()',
+      ...method('passkey', 'passkey', []),
+      config: 'passkey()',
       configNote: {
         key: 'settings.methods.migration',
         ns: 'x',

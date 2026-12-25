@@ -55,6 +55,7 @@ Creating an entry in the store writes the whole object, with `config set --json-
 | `bearer`               | no                           | none                                                                                                                                                                                                                               |
 | `social`               | yes, one for each `provider` | `provider` (github, google, microsoft, apple, gitlab, discord, slack, wechat or line), `clientId`, `clientSecret`, `label` (the button's name; the provider's own when empty), `tenantId` (microsoft, shown only for it), `signUp` |
 | `oidc`                 | yes                          | `discoveryUrl`, or `authorizationUrl` and `tokenUrl`, with an optional `userInfoUrl`; `clientId`, `clientSecret`, `label` (the button's name), `scopes` (`openid profile email`), `pkce` (`true`), `signUp`                        |
+| `two-factor`           | no                           | `issuer` (`NocoBase`), the name authenticator apps show; `trustDeviceDays` (`30`), from 0 to 365, where 0 asks for a code at every sign-in                                                                                         |
 | `api-key`              | no                           | none; provided by `@nocobase/app-plugin-api-keys`                                                                                                                                                                                  |
 
 `signUp: create`, the default, creates a user for an unknown account; `signUp: existing` refuses it.
@@ -68,7 +69,21 @@ The name of an `oidc` entry is its Better Auth provider id. It is stored in the 
 - **One bad entry never stops the others.** An entry with a missing setting, an unknown type or a conflict is left out and logged by name, and the application starts. `pnpm nocobase config check` reports it as an error, except an unknown type, and saving a new invalid value is refused. Of two entries that conflict, the first stays active.
 - **A silent identity provider does not hold up sign-in.** An `oidc` entry's discovery document is read on the first request that needs it, not at startup.
 
-An authenticator changes no database. `device-authorization` needs the application's `deviceCode` table ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli)) and `api-key` the API keys plugin's migration.
+An authenticator changes no database. The table `two-factor` uses comes with the authentication plugin's own migration. `device-authorization` needs the application's `deviceCode` table ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli)) and `api-key` the API keys plugin's migration.
+
+## Two-factor authentication
+
+The `two-factor` authenticator is Better Auth's `twoFactor()` with its table, pages and texts. It is off until `enabled: true`: an administrator turns on "Two-factor authentication" in System settings › Authentication, without a restart, or the deployment sets `auth.authenticators.two-factor.enabled`. The Default template lists the entry; an application without one adds `'two-factor': { type: 'two-factor', enabled: false }` to `server/config/auth.ts`, so that the page shows its switch, or adds it there with `+`.
+
+- **Nobody has to use it.** Each person sets it up on Account and security with their password, an authenticator app and a first code, and saves the backup codes. People without a password cannot, and everybody else signs in as before.
+- **It follows the password only.** Sign-in by email and by username answers `twoFactorRedirect: true` without a session, and the sign-in page asks for the six-digit code or a backup code. Social, OIDC and LDAP sign-in and sessions created by server code do not ask: the identity provider has its own second factor. It is no way to sign in by itself, so it does not count when the last one is turned off.
+- **Trusted devices.** "Trust this device" leaves out the code for `trustDeviceDays`. With 0 the choice is gone and devices trusted before are asked again at once; another shorter period applies to devices trusted from then on.
+- **Turning it off** for everybody keeps what people set up, and asks them again once it is back on. A person turns it off for themselves with their password.
+- **A person who lost both the app and the backup codes** cannot sign in with the password. No page resets it: remove their `twoFactor` row and set `twoFactorEnabled` of their user to `false` in the database.
+- `secret` and `backupCodes` are stored encrypted with the application's authentication secret and are never returned after setup, so changing that secret ends every enrollment. The QR code is drawn in the browser. Never log or send either.
+- An application that has `twoFactor()` in `plugins` keeps it: code wins, the authenticator then has no effect, and the migration leaves the application's own `twoFactor` table as it is. To move over, remove the plugin and its client plugin and the application's own sign-in step and account section, then turn the authenticator on; the people enrolled stay enrolled.
+
+The sign-in step is drawn by `useAuthenticatorSignInMethods()` in place of every tab and button. A page that shows its own heading above takes it from `useTwoFactorChallenge()`, which returns `{ title }` while a code is asked for and `null` otherwise; see [the client reference](client-session-and-pages.md#the-second-step-of-a-sign-in).
 
 ## The browser side
 
@@ -78,7 +93,7 @@ The sign-in page shows the authenticators in use through two hooks; see [offerin
 
 ## Manage them over HTTP
 
-System settings › Authentication edits the `username`, `device-authorization` and `api-key` entries; these routes manage every entry. They take a browser session, never an API key or an agent token; reading takes the `read` action of `authentication.settings` and the rest its `configure` action.
+System settings › Authentication edits the entries of the types that declare their fields; these routes manage every entry. They take a browser session, never an API key or an agent token; reading takes the `read` action of `authentication.settings` and the rest its `configure` action.
 
 | Route                                                         | Purpose                                                                                             |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |

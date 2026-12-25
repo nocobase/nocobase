@@ -1,7 +1,11 @@
 // @vitest-environment node
 
-import { describeMigration } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import {
+  createTestDatabase,
+  describeMigration,
+} from '@nocobase/app-testing/server';
+import { createMigrator, loadMigrations } from '@nocobase/db';
+import { expect, it } from 'vitest';
 
 import { authenticationMigrations } from './support.js';
 
@@ -245,4 +249,115 @@ describeMigration('202612180003_add_user_last_disabled_at', {
       },
     ]);
   },
+});
+
+const person = {
+  id: 'existing',
+  name: 'Existing',
+  email: 'existing@example.com',
+  emailVerified: false,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+const enrollment = {
+  id: 'factor-1',
+  secret: 'encrypted-secret',
+  backupCodes: 'encrypted-codes',
+  userId: person.id,
+};
+
+describeMigration('202612250001_create_two_factor', {
+  sources: authenticationMigrations,
+  before: async ({ connection }) => {
+    await connection.query.insertInto('user').values(person).execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('user').toHaveField('twoFactorEnabled');
+    const { foreignKeys } = await expectCollection('twoFactor').toExist();
+    expect(foreignKeys).toEqual([
+      expect.objectContaining({ onDelete: 'cascade' }),
+    ]);
+    const { indexes } = (await connection.collections.get('twoFactor'))!;
+    expect(indexes?.map(({ fields }) => fields)).toEqual(
+      expect.arrayContaining([['secret'], ['userId']]),
+    );
+    // Nobody is enrolled by the upgrade.
+    const user = await connection.query
+      .selectFrom('user')
+      .select('twoFactorEnabled')
+      .executeTakeFirstOrThrow();
+    expect(Boolean(user.twoFactorEnabled)).toBe(false);
+
+    await connection.query.insertInto('twoFactor').values(enrollment).execute();
+    expect(
+      await connection.query
+        .selectFrom('twoFactor')
+        .select(['failedVerificationCount', 'lockedUntil'])
+        .execute(),
+    ).toEqual([{ failedVerificationCount: 0, lockedUntil: null }]);
+    await expect(
+      connection.query
+        .insertInto('twoFactor')
+        .values({ ...enrollment, id: 'factor-2', userId: 'nobody' })
+        .execute(),
+    ).rejects.toThrow();
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('twoFactor').not.toExist();
+    await expectCollection('user').not.toHaveField('twoFactorEnabled');
+    // The people stay, and so does everything added before.
+    await expectCollection('user').toHaveField('lastDisabledAt');
+    expect(
+      await connection.query.selectFrom('user').select('id').execute(),
+    ).toEqual([{ id: person.id }]);
+  },
+});
+
+it('leaves the two-factor table of an application that created its own as it is', async () => {
+  const name = '202612250001_create_two_factor';
+  const testDatabase = await createTestDatabase({});
+  try {
+    const { database, connection } = testDatabase;
+    const { builder, query } = connection;
+    const migrator = createMigrator({
+      database,
+      sources: authenticationMigrations,
+    });
+    const names = (await loadMigrations({ sources: authenticationMigrations }))
+      .map((migration) => migration.name)
+      .filter((other) => other < name);
+    await migrator.upTo(names.at(-1)!);
+    // What the former guide had the application create: the same columns without the foreign key.
+    await builder.alterCollection('user', (collection) => {
+      collection.boolean('twoFactorEnabled').nullable().defaultTo(false);
+    });
+    await builder.createCollection('twoFactor', (collection) => {
+      collection.string('id', { length: 64 }).notNull();
+      collection.string('secret', { length: 255 }).notNull();
+      collection.text('backupCodes').notNull();
+      collection.string('userId', { length: 64 }).notNull();
+      collection.primary('id', { name: 'pk_two_factor' });
+      collection.index('userId', { name: 'idx_two_factor_user' });
+    });
+    await query
+      .insertInto('user')
+      .values({ ...person, twoFactorEnabled: true })
+      .execute();
+    await query.insertInto('twoFactor').values(enrollment).execute();
+    const enrolled = () =>
+      query
+        .selectFrom('user')
+        .innerJoin('twoFactor', 'twoFactor.userId', 'user.id')
+        .select(['user.id', 'user.twoFactorEnabled', 'twoFactor.secret'])
+        .execute();
+    const before = await enrolled();
+    expect(before).toHaveLength(1);
+
+    await migrator.upTo(name);
+    expect(await enrolled()).toEqual(before);
+    expect((await migrator.rollback()).rolledBack).toEqual([name]);
+    expect(await enrolled()).toEqual(before);
+  } finally {
+    await testDatabase.destroy();
+  }
 });

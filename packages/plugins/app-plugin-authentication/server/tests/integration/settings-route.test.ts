@@ -314,8 +314,8 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(methods.sso?.incompleteProviders).toBeUndefined();
     expect(methods.twoFactor?.status).toBe('notConfigured');
     // Code stays code; the migration it also needs is a translatable note.
-    expect(methods.twoFactor).toMatchObject({
-      config: 'twoFactor()',
+    expect(methods.passkey).toMatchObject({
+      config: 'passkey()',
       configNote: { key: 'settings.methods.migration' },
     });
     // Only the API keys plugin adds its row; this application does not register it.
