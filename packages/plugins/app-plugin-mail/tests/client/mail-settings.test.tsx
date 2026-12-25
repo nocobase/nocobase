@@ -170,7 +170,7 @@ describe('[UI] Mail settings page', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('accounts down');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findAllByText('lina@example.com')).not.toHaveLength(0);
     expect(mail.getSettingsOverview).toHaveBeenCalledTimes(1);
 
@@ -1084,7 +1084,7 @@ describe('[UI] Mail settings page', () => {
       expect(mail.listManagedAccountsPage).toHaveBeenCalled(),
     );
     expect(
-      await screen.findAllByText('No member has connected an account yet.'),
+      await screen.findAllByText('No member has connected an account yet'),
     ).not.toHaveLength(0);
     expect(screen.queryByRole('tablist', { name: 'Status' })).toBe(null);
 
@@ -1120,6 +1120,10 @@ describe('[UI] Mail settings page', () => {
       ),
     );
     const kept = await screen.findByRole('tab', { name: /^Active\s*0$/ });
+    // Only the message in place of the list clears the filters then.
+    expect(
+      screen.getAllByRole('button', { name: 'Clear filters' }),
+    ).toHaveLength(1);
     fireEvent.click(
       within(screen.getByRole('tablist', { name: 'Status' })).getByRole('tab', {
         name: /^All/,

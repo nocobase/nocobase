@@ -25,6 +25,7 @@ import ApprovalAdminHomePage from '../../client/pages/admin/home.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
+import { withoutRetries } from '../helpers/without-retries.js';
 import { BOB, document, summary, task } from './center-fixtures.js';
 
 const DOCUMENTS_PATH = '/settings/approvals/items';
@@ -71,8 +72,12 @@ const grants = (documents: string[], flows: string[] = ['view']) => ({
   },
 });
 
-async function open(route: string, handler: (call: ApiCall) => unknown) {
-  return renderWithApp(<Pages />, {
+async function open(
+  route: string,
+  handler: (call: ApiCall) => unknown,
+  element: ReactElement = <Pages />,
+) {
+  return renderWithApp(element, {
     route,
     namespace: PACKAGE_NAME,
     plugins: [approvalFlows()],
@@ -306,6 +311,62 @@ describe('documents management', () => {
           ?.query,
       ).not.toHaveProperty('q'),
     );
+  });
+
+  it('keeps a failed first read apart from an empty tab, and the tabs with both', async () => {
+    let fail = true;
+    let data: unknown[] = [];
+    const { container } = await open(
+      DOCUMENTS_PATH,
+      (call) => {
+        if (call.path === 'authorization/permissions') return grants(['view']);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 0, ccUnread: 0 } };
+        if (call.path === 'approvalFlows') return flowList;
+        if (call.path === 'approvalFlows/documents')
+          return fail
+            ? Response.json({}, { status: 503 })
+            : {
+                data,
+                meta: {
+                  total: data.length,
+                  page: 1,
+                  pageSize: 20,
+                  counts: COUNTS,
+                },
+              };
+        return Response.json({}, { status: 404 });
+      },
+      withoutRetries(<Pages />),
+    );
+    const placeholder = () =>
+      container.ownerDocument.querySelector<HTMLElement>(
+        '[data-slot="list-placeholder"]',
+      );
+    await waitFor(() =>
+      expect(placeholder()).toHaveAttribute('data-state', 'error'),
+    );
+    expect(placeholder()).toHaveTextContent('The list could not be loaded');
+    expect(screen.queryByText('No approvals in progress')).toBeNull();
+    fail = false;
+    fireEvent.click(
+      within(placeholder()!).getByRole('button', { name: 'Retry' }),
+    );
+    expect(
+      await screen.findByText('No approvals in progress'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    expect(screen.getByRole('tab', { name: /^All/ })).toBeInTheDocument();
+    // A refresh that fails later keeps the rows it cannot replace.
+    data = [summary()];
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await screen.findByRole('link', { name: 'Trip to Berlin' });
+    fail = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The list could not be loaded',
+    );
+    expect(screen.getByRole('link', { name: 'Trip to Berlin' })).toBeVisible();
   });
 });
 describe('an administrator on a document', () => {

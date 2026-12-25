@@ -1,4 +1,9 @@
-import { resolveListState, useService } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListError,
+  resolveListState,
+  useService,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -10,7 +15,13 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -23,10 +34,7 @@ import {
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
 import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
 import { RefreshButton } from '../../components/refresh-button.js';
-import {
-  DirectoryEmpty,
-  DirectoryLoading,
-} from '../../components/directory-empty.js';
+import { DirectoryLoading } from '../../components/directory-loading.js';
 import { DataTable } from '../../components/data-table/index.js';
 import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { StatusBadge } from '../../components/status-badge.js';
@@ -132,6 +140,12 @@ export function MembersView(): ReactElement {
   const extensions = useService(departmentClientExtensionsToken);
   const list = useListParams();
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    setQuery('');
+    // The button that cleared the search leaves with it.
+    searchRef.current?.focus();
+  };
   const [sheet, setSheet] = useState(false);
   const tree = useLoad(() => api.tree(), 'tree', {
     enabled: access.read,
@@ -196,18 +210,49 @@ export function MembersView(): ReactElement {
     reloadTree();
     reloadMembers();
   }, [reloadTree, reloadMembers]);
+  // Members can be added once a list of them has been read; a later one that loads or fails keeps the button.
+  const [membersRead, setMembersRead] = useState(false);
+  if (members.data && !membersRead) setMembersRead(true);
+  // The organization has no department the viewer can read.
+  const noDepartments = knownTree?.departments.length === 0 && !tree.failure;
+  // A department belongs in a tree that has been read; without one nobody knows what it is added to.
+  const canAddDepartment = access.manage && Boolean(knownTree);
+  const { search: listSearch } = location;
+  const addDepartment = useCallback(
+    () => void navigate({ pathname: 'departments/new', search: listSearch }),
+    [navigate, listSearch],
+  );
+  const addLabel = t('department.add');
   const refreshLabel = t('common.refresh');
   const refreshing = tree.loading || members.loading;
   const headerActions = useMemo(
     () =>
       access.read ? (
-        <RefreshButton
-          label={refreshLabel}
-          refreshing={refreshing}
-          onRefresh={reload}
-        />
+        <>
+          {/* The first department is added from the header; later ones beside the tree they join. */}
+          {canAddDepartment && noDepartments ? (
+            <Button onClick={addDepartment}>
+              <PlusIcon />
+              {addLabel}
+            </Button>
+          ) : null}
+          <RefreshButton
+            label={refreshLabel}
+            refreshing={refreshing}
+            onRefresh={reload}
+          />
+        </>
       ) : null,
-    [access.read, refreshLabel, refreshing, reload],
+    [
+      access.read,
+      addDepartment,
+      addLabel,
+      canAddDepartment,
+      noDepartments,
+      refreshLabel,
+      refreshing,
+      reload,
+    ],
   );
   useDepartmentFrameActions(headerActions);
   const select = useCallback(
@@ -244,7 +289,6 @@ export function MembersView(): ReactElement {
   // Drawers keep the list's query, so closing one returns to the same department, filter and page.
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
-  const addDepartment = () => open('departments/new');
   const addMembers = () => open('add');
 
   // What the list shows, named once for the desktop toolbar and the phone's department bar; the pager states the count.
@@ -341,7 +385,7 @@ export function MembersView(): ReactElement {
           })}
         </span>
       ))}
-      {access.manage ? (
+      {access.manage && membersRead ? (
         <Button onClick={addMembers} className={cn(mobile && 'w-full')}>
           <UserPlusIcon />
           {t('addMembers.title')}
@@ -351,10 +395,20 @@ export function MembersView(): ReactElement {
   );
 
   const rows = members.data?.data ?? [];
-  const emptyText =
-    selection.kind === 'all' && list.assignment === 'unassigned'
-      ? t('empty.allAssigned')
-      : t('empty.noMembers');
+  // What narrows the list below everyone in the scope; Clear filters undoes it.
+  const narrowed =
+    selection.kind === 'person' ||
+    (selection.kind === 'all'
+      ? list.assignment !== 'all'
+      : hasChildren && !list.includeDescendants);
+  const clearFilters = () =>
+    list.update({
+      person: null,
+      personName: null,
+      assignment: null,
+      descendants: null,
+      page: null,
+    });
   const body = (
     <DataTable
       {...table}
@@ -375,13 +429,23 @@ export function MembersView(): ReactElement {
       listState={resolveListState(
         {
           data: members.data,
-          error: table.error ?? members.error,
+          error: table.error ?? members.failure,
           isPending: members.loading && !members.data,
         },
         members.data?.meta.total ?? 0,
+        narrowed,
       )}
+      placeholder={{
+        empty: { icon: <UsersIcon />, title: t('empty.noMembers') },
+        noResults:
+          selection.kind === 'all' && list.assignment === 'unassigned'
+            ? { title: t('empty.allAssigned'), description: null }
+            : selection.kind === 'department'
+              ? { title: t('empty.noMembers') }
+              : undefined,
+      }}
       onRetry={members.reload}
-      emptyMessage={emptyText}
+      onClearFilters={narrowed && !rows.length ? clearFilters : undefined}
       // A phone has no header to sort from: its filter leads the row that holds the table's own Sort menu.
       search={mobile ? filter : undefined}
       getColumnLabel={() => t('members.columns.name')}
@@ -429,13 +493,8 @@ export function MembersView(): ReactElement {
     />
   );
 
-  const treeBody = tree.error ? (
-    <div className='space-y-2 p-4 text-center text-sm'>
-      <p className='text-destructive'>{t('common.loadFailed')}</p>
-      <Button variant='outline' size='sm' onClick={tree.reload}>
-        {t('common.retry')}
-      </Button>
-    </div>
+  const treeBody = tree.failure ? (
+    <ListError density='inline' onRetry={tree.reload} retrying={tree.loading} />
   ) : !tree.data ? (
     <LoadingRows rows={8} />
   ) : (
@@ -451,27 +510,19 @@ export function MembersView(): ReactElement {
 
   let layout: ReactElement;
   // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
-  // flash. The organization has no department the viewer can read: the page's whole content becomes one box offering
-  // the first department. A filter, a reload, a failure or departments without people keep the page as it is; a failed
+  // flash. The organization has no department the viewer can read: one message replaces the page's whole content, and
+  // its header offers the first department. A filter, a reload, a failure or departments without people keep the page as it is; a failed
   // reload shows the tree's retry even when the last known tree was empty.
-  if (!knownTree && !tree.error) {
+  if (!knownTree && !tree.failure) {
     layout = <DirectoryLoading label={t('common.loading')} />;
-  } else if (knownTree && knownTree.departments.length === 0 && !tree.error) {
+  } else if (noDepartments) {
     layout = (
-      <DirectoryEmpty
-        icon={<Building2Icon className='size-5' />}
+      <ListEmpty
+        icon={<Building2Icon />}
         title={t('empty.departmentsTitle')}
         description={t(
           access.manage ? 'empty.departmentsHint' : 'empty.departmentsReadOnly',
         )}
-        action={
-          access.manage ? (
-            <Button onClick={addDepartment}>
-              <PlusIcon />
-              {t('department.add')}
-            </Button>
-          ) : undefined
-        }
       />
     );
   } else if (mobile) {
@@ -497,7 +548,7 @@ export function MembersView(): ReactElement {
               canManage={access.manage}
             />
           ) : null}
-          {access.manage ? (
+          {canAddDepartment ? (
             <Button
               variant='outline'
               size='icon'
@@ -508,13 +559,17 @@ export function MembersView(): ReactElement {
             </Button>
           ) : null}
         </div>
-        <DirectorySearchBox value={query} onChange={setQuery} />
+        <DirectorySearchBox
+          inputRef={searchRef}
+          value={query}
+          onChange={setQuery}
+        />
         {query.trim() ? (
           <div className='rounded-xl border bg-card p-2'>
             <DirectorySearchResults
               query={query}
               onSelect={select}
-              onClear={() => setQuery('')}
+              onClear={clearSearch}
             />
           </div>
         ) : (
@@ -533,7 +588,7 @@ export function MembersView(): ReactElement {
             <SheetHeader className='flex-row items-center justify-between border-b px-4 py-3'>
               <SheetTitle className='text-lg'>{t('tree.title')}</SheetTitle>
               <div className='flex items-center gap-2'>
-                {access.manage ? (
+                {canAddDepartment ? (
                   <Button
                     onClick={() => {
                       setSheet(false);
@@ -569,7 +624,7 @@ export function MembersView(): ReactElement {
         >
           <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
             <h2 className='font-semibold'>{t('tree.title')}</h2>
-            {access.manage ? (
+            {canAddDepartment ? (
               <Button variant='outline' size='sm' onClick={addDepartment}>
                 <PlusIcon />
                 {t('department.add')}
@@ -577,14 +632,18 @@ export function MembersView(): ReactElement {
             ) : null}
           </div>
           <div className='p-3 pb-2'>
-            <DirectorySearchBox value={query} onChange={setQuery} />
+            <DirectorySearchBox
+              inputRef={searchRef}
+              value={query}
+              onChange={setQuery}
+            />
           </div>
           <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
             {query.trim() ? (
               <DirectorySearchResults
                 query={query}
                 onSelect={select}
-                onClear={() => setQuery('')}
+                onClear={clearSearch}
               />
             ) : (
               treeBody

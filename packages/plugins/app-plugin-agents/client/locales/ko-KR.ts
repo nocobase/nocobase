@@ -205,7 +205,9 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: '에이전트를 불러오지 못했습니다',
     loadMore: '더 불러오기',
     emptyTitle: '등록된 에이전트가 없습니다',
-    noneInFilter: '해당하는 에이전트가 없습니다',
+    noneEnabled: '활성화된 에이전트가 없습니다',
+    noneEnabledHint:
+      '모든 에이전트가 비활성화되어 있습니다. 상태 필터를 바꾸면 볼 수 있습니다.',
     columns: {
       agent: '에이전트',
       goodAt: '적합한 작업',
@@ -851,6 +853,8 @@ const koKR: LocaleResource<typeof enUS> = {
     groupBy: '집계 기준',
     groupByValue: '집계 기준: {{group}}',
     empty: '이 기간의 사용량이 없습니다',
+    emptyHint: '기간을 더 길게 선택하면 이전 사용량을 볼 수 있습니다.',
+    noMatch: '이 기간에 필터와 일치하는 사용량이 없습니다.',
     total: '합계',
     noGroup: '없음',
     unknown: '알 수 없음',
@@ -2669,7 +2673,9 @@ const koKR: LocaleResource<typeof enUS> = {
       askAdmin: '실행 환경을 추가하려면 관리자에게 문의해 주세요.',
       add: '실행 환경 추가',
       shared: '팀과 공유됨',
-      none: '추가한 실행 환경이 없습니다.',
+      none: '추가한 실행 환경이 없습니다',
+      noneHint:
+        '실행 환경을 추가하면 에이전트가 내 기기에서 작업할 수 있습니다.',
       loadFailed: '내 실행 환경을 불러오지 못했습니다',
       status: {
         online: '온라인',
@@ -2692,7 +2698,8 @@ const koKR: LocaleResource<typeof enUS> = {
       unknownAgent: '삭제된 에이전트',
       unpriced:
         '예상 비용은 실행 {{total}}건 중 {{priced}}건을 기준으로 계산했습니다. 나머지는 가격이 설정되지 않은 모델을 사용했습니다.',
-      none: '최근 30일 동안의 실행 기록이 없습니다.',
+      none: '최근 30일 동안의 실행 기록이 없습니다',
+      noneHint: '에이전트를 사용하면 실행 사용량이 여기에 표시됩니다.',
       loadFailed: '내 사용량을 불러오지 못했습니다',
     },
   },
@@ -2819,7 +2826,8 @@ const koKR: LocaleResource<typeof enUS> = {
       viewActions: '작업 보기',
       hideActions: '작업 숨기기',
       noMatch: '일치하는 모듈이 없습니다.',
-      empty: '작업을 제공하는 모듈이 없습니다.',
+      empty: '작업을 제공하는 모듈이 없습니다',
+      emptyHint: '설치된 플러그인이 작업을 제공하면 모듈이 여기에 표시됩니다.',
       read: '읽기',
       write: '쓰기',
     },
@@ -2945,7 +2953,9 @@ const koKR: LocaleResource<typeof enUS> = {
       viewCommands: '명령 보기',
       hideCommands: '명령 숨기기',
       noMatch: '일치하는 모듈이나 명령이 없습니다.',
-      empty: 'CLI 명령을 제공하는 모듈이 아직 없습니다.',
+      empty: 'CLI 명령을 제공하는 모듈이 아직 없습니다',
+      emptyHint:
+        '설치된 플러그인이 CLI 명령을 제공하면 모듈이 여기에 표시됩니다.',
       read: '읽기',
       write: '쓰기',
     },

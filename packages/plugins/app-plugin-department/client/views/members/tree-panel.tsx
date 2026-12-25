@@ -1,4 +1,4 @@
-import { useToaster } from '@nocobase/app-client';
+import { ListError, ListNoResults, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -19,6 +19,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type Ref,
   type SyntheticEvent,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -41,14 +42,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '../../components/ui/empty.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import {
@@ -623,9 +616,11 @@ function useDebounced(value: string, delay = 300): string {
 }
 
 export function DirectorySearchBox({
+  inputRef,
   value,
   onChange,
 }: {
+  readonly inputRef?: Ref<HTMLInputElement>;
   readonly value: string;
   readonly onChange: (value: string) => void;
 }): ReactElement {
@@ -636,6 +631,7 @@ export function DirectorySearchBox({
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
+        ref={inputRef}
         type='search'
         // Where a member list panel returns focus when searching on a phone hid the entry that opened it.
         data-directory-search=''
@@ -681,14 +677,13 @@ export function DirectorySearchResults({
   // Results show only for the words in the box: while typing, or while the new query loads, the old ones are gone.
   const stale = settled !== query.trim();
   const waiting = stale || result.loading;
-  if (result.error && !stale)
+  if (result.failure && !stale)
     return (
-      <div className='space-y-2 p-4 text-sm'>
-        <p className='text-destructive'>{t('common.loadFailed')}</p>
-        <Button variant='outline' size='sm' onClick={result.reload}>
-          {t('common.retry')}
-        </Button>
-      </div>
+      <ListError
+        density='inline'
+        onRetry={result.reload}
+        retrying={result.loading}
+      />
     );
   if (stale || !result.data)
     return (
@@ -700,24 +695,14 @@ export function DirectorySearchResults({
   if (!data) return <></>;
   if (data.departments.total === 0 && data.people.total === 0)
     return (
-      <Empty className={cn('gap-3 p-6', waiting && 'opacity-60')}>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <SearchIcon />
-          </EmptyMedia>
-          <EmptyTitle className='text-sm'>
-            {t('search.noMatchTitle')}
-          </EmptyTitle>
-          <EmptyDescription className='text-xs'>
-            {t('search.noMatchHint')}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button variant='outline' size='sm' onClick={onClear}>
-            {t('search.clear')}
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <div className={cn(waiting && 'opacity-60')}>
+        <ListNoResults
+          density='inline'
+          title={t('search.noMatchTitle')}
+          description={t('search.noMatchHint')}
+          onClear={onClear}
+        />
+      </div>
     );
   const section = (
     key: 'departments' | 'people',

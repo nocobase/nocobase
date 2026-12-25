@@ -41,11 +41,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: 'Carregando',
-    empty: 'Ainda não há dados',
-    noResults: 'Nenhum resultado',
     forbidden: 'Acesso negado',
     unauthenticated: 'Sessão expirada',
-    failed: 'Não foi possível carregar a lista',
     refreshFailed: 'Falha ao atualizar; exibindo os dados anteriores',
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',

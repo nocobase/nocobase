@@ -1,4 +1,9 @@
-import { useToaster } from '@nocobase/app-client';
+import {
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
 import { FileText, PenLine } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,11 +24,7 @@ import { MailFormError } from './mail-form-error.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
 import { MailManagementListHeader } from './mail-management-list-header.js';
-import {
-  MailManagementListEmpty,
-  MailManagementListLoading,
-  MailManagementListNoMatches,
-} from './mail-management-list-state.js';
+import { MailManagementListLoading } from './mail-management-list-state.js';
 import { matchesMailSearch } from '../lib/mail-search.js';
 import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
 import { useMailEmbeddedImage } from '../hooks/use-mail-embedded-image.js';
@@ -70,6 +71,8 @@ export function MailTemplateManager({
   const [busy, setBusy] = useState(false);
   const [templateToDelete, setTemplateToDelete] = useState<MailTemplate>();
   const [deleteError, setDeleteError] = useState<string>();
+  // Until the first read succeeds nothing is known about the templates, so neither a count nor an empty state is shown.
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string>();
   const [error, setError] = useState<string>();
   const saved = templates.find((template) => template.id === draft.id);
@@ -94,12 +97,13 @@ export function MailTemplateManager({
   );
   const refresh = useCallback((): void => {
     setLoading(true);
-    setLoadError(undefined);
     void mail
       .listTemplates()
-      .then((nextTemplates) =>
-        setTemplates([...nextTemplates].sort(compareTemplates)),
-      )
+      .then((nextTemplates) => {
+        setTemplates([...nextTemplates].sort(compareTemplates));
+        setLoaded(true);
+        setLoadError(undefined);
+      })
       .catch((cause: unknown) => setLoadError(describeError(cause)))
       .finally(() => setLoading(false));
   }, [mail, describeError]);
@@ -159,6 +163,11 @@ export function MailTemplateManager({
     setError(undefined);
   };
 
+  if (!loaded && loadError)
+    return (
+      <ListError description={loadError} onRetry={refresh} retrying={loading} />
+    );
+
   return (
     <>
       <Card className='grid min-h-0 w-full overflow-hidden lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
@@ -167,7 +176,7 @@ export function MailTemplateManager({
             clearSearchLabel={t('personal.clearSearch', {
               defaultValue: 'Clear search',
             })}
-            count={templates.length}
+            count={loaded ? templates.length : undefined}
             newDisabled={busy}
             newLabel={t('templates.new', { defaultValue: 'New template' })}
             onNew={() => discard.confirm(resetDraft)}
@@ -184,26 +193,25 @@ export function MailTemplateManager({
               <MailFormError message={loadError} />
             </div>
           ) : null}
-          {loading && templates.length === 0 ? (
+          {!loaded || (loading && templates.length === 0) ? (
             <MailManagementListLoading
               label={t('templates.loading', {
                 defaultValue: 'Loading templates…',
               })}
             />
           ) : templates.length === 0 ? (
-            <MailManagementListEmpty
+            <ListEmpty
+              density='inline'
               description={t('templates.emptyHint', {
                 defaultValue: 'Create one to reuse it in the composer.',
               })}
               icon={<FileText aria-hidden='true' />}
               title={t('templates.empty', {
-                defaultValue: 'No templates yet.',
+                defaultValue: 'No templates yet',
               })}
             />
           ) : visibleTemplates.length === 0 ? (
-            <MailManagementListNoMatches>
-              {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
-            </MailManagementListNoMatches>
+            <ListNoResults density='inline' onClear={() => setQuery('')} />
           ) : (
             <div
               aria-label={t('templates.list', { defaultValue: 'Templates' })}

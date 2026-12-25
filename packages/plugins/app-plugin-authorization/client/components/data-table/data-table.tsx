@@ -1,4 +1,4 @@
-import type { ListState } from '@nocobase/app-client';
+import type { ListPlaceholderOptions, ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
@@ -78,6 +78,12 @@ export interface DataTableProps<TData, TValue = unknown> {
    */
   readonly filtered?: boolean;
   readonly emptyAction?: ReactNode;
+  /**
+   * How the table looks with no records, no matching records or a failed first load. Those states replace the whole
+   * frame, header and pagination: `density` is `page` by default, or `inline` for a table inside a card, drawer or
+   * panel, and `empty`, `noResults` and `error` take the page's own icon, title and description.
+   */
+  readonly placeholder?: ListPlaceholderOptions;
   readonly className?: string;
   /**
    * The list's search box. It leads the toolbar row and takes its remaining width, on phones as on desktop
@@ -108,7 +114,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
    */
   readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
-  /** Shown in the table body when no row survives filtering. */
+  /** One sentence shown when the list has no records at all. */
   readonly emptyMessage?: ReactNode;
   /** Set to `false` to render every row and hide the pagination footer. */
   readonly pagination?: boolean;
@@ -233,6 +239,7 @@ export function DataTable<TData, TValue = unknown>({
   onClearFilters,
   filtered = false,
   emptyAction,
+  placeholder,
   search,
   filters,
   filterCount = 0,
@@ -308,19 +315,17 @@ export function DataTable<TData, TValue = unknown>({
             header.column.getIsVisible(),
         )
     : undefined;
+  // Zero rows under any applied condition mean nothing matched, never that the collection is empty.
+  const noRows = columnFilters.length > 0 || filtered ? 'no-results' : 'empty';
   const requestedState =
-    (listState === 'ready' && rows.length === 0
-      ? columnFilters.length > 0
-        ? 'no-results'
-        : 'empty'
-      : listState) ??
-    (loading && data.length === 0
-      ? 'loading'
-      : rows.length
-        ? 'ready'
-        : columnFilters.length
-          ? 'no-results'
-          : 'empty');
+    listState === 'empty' || (listState === 'ready' && rows.length === 0)
+      ? noRows
+      : (listState ??
+        (loading && data.length === 0
+          ? 'loading'
+          : rows.length
+            ? 'ready'
+            : noRows));
   const state =
     (requestedState === 'empty' || requestedState === 'no-results') &&
     ((manualPagination && columnFilters.length === 0 && (rowCount ?? 0) > 0) ||
@@ -335,14 +340,18 @@ export function DataTable<TData, TValue = unknown>({
   // The host's applied search or filters keep "Clear filters" beside its controls while rows show.
   const clearsWithResults = filtered && onClearFilters !== undefined;
   const hasStateActions =
-    (state === 'no-results' &&
-      (columnFilters.length > 0 || onClearFilters !== undefined)) ||
     (clearsWithResults &&
+      state !== 'no-results' &&
       state !== 'forbidden' &&
       state !== 'unauthenticated') ||
-    ((state === 'failed' || state === 'refresh-failed') &&
-      onRetry !== undefined) ||
+    (state === 'refresh-failed' && onRetry !== undefined) ||
     state === 'unauthenticated';
+  // These states replace the table and carry their own Clear filters or Retry.
+  const replaced =
+    state === 'empty' || state === 'no-results' || state === 'failed';
+  // Nothing to search in a list its host reports as truly empty. A state the table derived itself may hide a search
+  // the host never declared, so the controls stay then.
+  const hideControls = state === 'empty' && listState === 'empty' && !filtered;
   const showRows =
     rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
   const showFeedback = !showRows || state === 'refresh-failed';
@@ -384,22 +393,22 @@ export function DataTable<TData, TValue = unknown>({
     <div className={cn('flex flex-col gap-4', className)}>
       {toolbar ||
       hasStateActions ||
-      search !== undefined ||
-      filters !== undefined ||
-      summary != null ||
-      phoneSort ? (
+      (search !== undefined && !hideControls) ||
+      (filters !== undefined && !hideControls) ||
+      (summary != null && !replaced) ||
+      (phoneSort && !hideControls) ? (
         // One row on every width (ui-rules.md T1.13): the search box takes the remaining width, then the filters (or the
         // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
         <div
           data-slot='data-table-toolbar'
           className='flex flex-wrap items-center gap-2'
         >
-          {search !== undefined ? (
+          {search !== undefined && !hideControls ? (
             <div className='flex min-w-0 flex-1 basis-40 md:max-w-sm'>
               {search}
             </div>
           ) : null}
-          {filters === undefined ? null : phone ? (
+          {filters === undefined || hideControls ? null : phone ? (
             <DataTableFilterSheet
               count={filterCount}
               onClear={
@@ -414,7 +423,7 @@ export function DataTable<TData, TValue = unknown>({
           ) : (
             <DataTableInlineFilters>{filters}</DataTableInlineFilters>
           )}
-          {phoneSort ? (
+          {phoneSort && !hideControls ? (
             <DataTableSortMenu
               table={table}
               compact
@@ -422,7 +431,7 @@ export function DataTable<TData, TValue = unknown>({
             />
           ) : null}
           {toolbar?.(table)}
-          {summary != null ? (
+          {summary != null && !replaced ? (
             <span
               data-slot='data-table-summary'
               className='ml-auto hidden text-sm text-muted-foreground md:inline'
@@ -433,7 +442,8 @@ export function DataTable<TData, TValue = unknown>({
           <ListFeedbackActions
             state={state}
             onClear={
-              columnFilters.length > 0 || onClearFilters
+              state !== 'no-results' &&
+              (columnFilters.length > 0 || onClearFilters)
                 ? clearFilters
                 : undefined
             }
@@ -442,12 +452,26 @@ export function DataTable<TData, TValue = unknown>({
                 ? false
                 : clearsWithResults
             }
-            onRetry={onRetry}
+            onRetry={state === 'failed' ? undefined : onRetry}
             busy={loading}
           />
         </div>
       ) : null}
-      {cards ? (
+      {replaced ? (
+        <ListFeedback
+          state={state}
+          empty={emptyMessage}
+          emptyAction={emptyAction}
+          placeholder={placeholder}
+          onClear={
+            columnFilters.length > 0 || onClearFilters
+              ? clearFilters
+              : undefined
+          }
+          onRetry={onRetry}
+          busy={loading}
+        />
+      ) : cards ? (
         <div className='relative'>
           <RefreshIndicator
             pending={Boolean(loading && showRows && state !== 'refresh-failed')}
@@ -463,12 +487,7 @@ export function DataTable<TData, TValue = unknown>({
               }
             >
               {state !== 'loading' || loading !== false ? (
-                <ListFeedback
-                  state={state}
-                  identity={loadingIdentity}
-                  empty={emptyMessage}
-                  emptyAction={emptyAction}
-                />
+                <ListFeedback state={state} identity={loadingIdentity} />
               ) : null}
             </div>
           ) : null}
@@ -559,12 +578,7 @@ export function DataTable<TData, TValue = unknown>({
                   >
                     {/* Readiness may stay unresolved while the parent query is paused. */}
                     {state !== 'loading' || loading !== false ? (
-                      <ListFeedback
-                        state={state}
-                        identity={loadingIdentity}
-                        empty={emptyMessage}
-                        emptyAction={emptyAction}
-                      />
+                      <ListFeedback state={state} identity={loadingIdentity} />
                     ) : null}
                   </TableCell>
                 </TableRow>

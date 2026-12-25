@@ -83,7 +83,7 @@ export function NotificationSettingsPage(): ReactElement {
                 </span>
               </Button>
             ) : null}
-            {tab === 'kinds' ? (
+            {tab === 'kinds' && kinds.state === 'ready' ? (
               <Button
                 className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
                 aria-label={t('templates.add')}

@@ -49,12 +49,9 @@ const pages = {
   },
   listFeedback: {
     clear: 'Clear filters',
-    empty: 'No data yet',
-    failed: 'Unable to load list',
     forbidden: 'Access denied',
     listChanged: 'The list has changed. Please retry.',
     loading: 'Loading',
-    noResults: 'No results',
     refreshFailed: 'Refresh failed; showing previous data',
     retry: 'Retry',
     retrying: 'Retrying…',
@@ -108,7 +105,6 @@ const pages = {
       'Add the first job title, then give it to people in their departments.',
     jobTitlesReadOnly:
       'No job titles have been added yet. Ask someone who manages departments to add them.',
-    addJobTitle: 'Add job title',
   },
   tree: {
     title: 'Departments',
@@ -122,7 +118,6 @@ const pages = {
   search: {
     noMatchTitle: 'No matching departments or people',
     noMatchHint: 'The current member scope remains unchanged.',
-    clear: 'Clear search',
     placeholder: 'Search departments, names or usernames',
     departments: 'Departments',
     people: 'People',

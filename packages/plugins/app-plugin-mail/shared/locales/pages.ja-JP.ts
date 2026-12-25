@@ -65,7 +65,15 @@ const pagesJaJP: MailPagesResource = {
         activity: '履歴',
       },
     },
-    activity: { sends: '送信', syncs: '同期' },
+    activity: {
+      sends: '送信',
+      syncs: '同期',
+      emptySends: '送信記録はまだありません',
+      emptySendsHint:
+        'このアプリから送信したメールとその結果がここに表示されます。',
+      emptySyncs: '同期記録はまだありません',
+      emptySyncsHint: 'アカウントの同期ごとに結果がここに表示されます。',
+    },
     logs: {
       started: '開始日時',
       time: '日時',
@@ -242,7 +250,6 @@ const pagesJaJP: MailPagesResource = {
         search: 'プロバイダーを検索',
         allTypes: 'すべての種類',
         allStatuses: 'すべての状態',
-        noMatches: '条件に一致するプロバイダーがありません',
         actionsFor: '「{{name}}」を管理',
         edit: '編集',
         enable: '有効にする',
@@ -265,6 +272,8 @@ const pagesJaJP: MailPagesResource = {
           '接続済みのアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
         inUseDescription_other:
           '接続済みのアカウントが{{count}}件あります。先にメンバーがアカウントを削除する必要があります。',
+        emptyHint:
+          'プロバイダーを追加すると、メンバーが自分のメールボックスを接続できます。',
       },
       provider: {
         title: 'プロバイダーの設定',
@@ -375,9 +384,10 @@ const pagesJaJP: MailPagesResource = {
         status: '状態',
         showRuns: '同期ログ',
         showRunsOf: '{{address}} の同期ログ',
-        noMatches: '条件に一致するアカウントがありません',
         empty: 'アカウントを接続しているメンバーはいません',
         note: '管理者がメンバーのアカウントを認証または削除することはできません。メンバー本人がメールボックス › メール設定で再接続する必要があります。',
+        emptyHint:
+          'メンバーがメールボックスを接続すると、ここにアカウントが表示されます。',
       },
       logs: {
         accountFilter: 'アカウント：{{address}}',
@@ -406,6 +416,7 @@ const pagesJaJP: MailPagesResource = {
           'メールは送信されません。メンバーは引き続き送信ログで確認できます。',
         cancelSend: '送信をキャンセル',
         cancelSendDone: '送信をキャンセルしました。',
+        emptyHint: '期間を長くすると、以前の記録を表示できます。',
       },
       runtime: {
         groups: {

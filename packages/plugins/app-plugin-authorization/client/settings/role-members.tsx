@@ -1,6 +1,11 @@
-import { ApiClientError, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListError,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, UsersIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import {
   useCallback,
@@ -180,7 +185,19 @@ export function RoleMembers({
       </div>
     ) : null;
 
-  if (error) return <SettingsError error={error} retry={reload} />;
+  if (error)
+    return (
+      <ListError
+        density='inline'
+        description={<SettingsError error={error} inline />}
+        onRetry={
+          error instanceof ApiClientError &&
+          [401, 403, 404].includes(error.status)
+            ? undefined
+            : reload
+        }
+      />
+    );
   if (!members) return <SettingsLoading />;
   return (
     <div className='flex flex-col gap-3' data-slot='role-members'>
@@ -193,9 +210,11 @@ export function RoleMembers({
         </div>
       )}
       {members.length === 0 ? (
-        <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
-          {t('settings.members.empty')}
-        </p>
+        <ListEmpty
+          density='inline'
+          icon={<UsersIcon />}
+          title={t('settings.members.empty')}
+        />
       ) : phone ? (
         // A phone lists each member as a card with its actions under it, so nothing scrolls sideways.
         <ul

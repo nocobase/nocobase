@@ -1,5 +1,6 @@
 import {
   copyText,
+  ListEmpty,
   resolveListState,
   usePendingFeedback,
   type ListState,
@@ -13,6 +14,7 @@ import {
   CodeXml,
   Copy,
   FolderOpen,
+  HardDrive,
   Info,
   Minus,
   ShieldCheck,
@@ -114,25 +116,20 @@ export function FileStorageStatus({
     { data: storage.data, error: storage.error, isPending: storage.loading },
     storage.data?.disks.length ?? 0,
   );
-  const actions = (
-    <ListFeedbackActions
-      state={state}
-      onRetry={storage.reload}
-      busy={storage.loading}
-    />
-  );
   return (
-    <div
-      className='rounded-xl border bg-card text-card-foreground'
-      aria-label={t('storage.title')}
-      role='region'
-    >
-      <ListFeedback state={state} identity='file-storage' />
-      {state === 'loading' ? null : (
-        <div className='flex justify-center gap-2 px-4 pb-4 empty:hidden'>
-          {actions}
+    <div aria-label={t('storage.title')} role='region'>
+      <ListFeedback
+        state={state}
+        identity='file-storage'
+        placeholder={{ error: { title: t('storage.loadFailed') } }}
+        onRetry={storage.reload}
+        busy={storage.loading}
+      />
+      {state === 'unauthenticated' ? (
+        <div className='flex justify-center px-4 pb-4'>
+          <ListFeedbackActions state={state} />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -310,7 +307,13 @@ export function FileStorageOverview({
         </TabsContent>
         <TabsContent value='usages' className='space-y-4'>
           {view.usages.length === 0 ? (
-            <EmptyUsages view={view} t={t} />
+            <ListEmpty
+              icon={<FolderOpen />}
+              title={t('storage.empty.title')}
+              description={t('storage.empty.defaultDisk', {
+                disk: view.defaultDisk,
+              })}
+            />
           ) : (
             <>
               <UsageList
@@ -391,12 +394,11 @@ function DiskList({
 }): ReactElement {
   if (view.disks.length === 0)
     return (
-      <div className={tableFrame}>
-        <ListFeedback
-          state='empty'
-          empty={<CodeText text={t('storage.emptyDisks')} />}
-        />
-      </div>
+      <ListEmpty
+        icon={<HardDrive />}
+        title={t('storage.noDisks.title')}
+        description={<CodeText text={t('storage.noDisks.description')} />}
+      />
     );
   return (
     <div className={tableFrame}>
@@ -667,32 +669,6 @@ function UsageList({
   );
 }
 
-function EmptyUsages({
-  view,
-  t,
-}: {
-  readonly view: FileStorageView;
-  readonly t: Translate;
-}): ReactElement {
-  return (
-    <div className='space-y-3'>
-      <div
-        role='status'
-        className='flex flex-col items-center gap-2 rounded-xl border bg-card px-5 py-10 text-center text-card-foreground'
-      >
-        <FolderOpen className='size-8 text-muted-foreground' aria-hidden />
-        <p className='font-semibold'>{t('storage.empty.title')}</p>
-        <p className='max-w-xl text-sm text-muted-foreground'>
-          {t('storage.empty.description')}
-        </p>
-      </div>
-      <p className='text-sm text-muted-foreground'>
-        {t('storage.empty.defaultDisk', { disk: view.defaultDisk })}
-      </p>
-    </div>
-  );
-}
-
 /** A way back from a disk's details to the list of disks: a link, drawn as a quiet button. */
 function BackToList({ t }: { readonly t: Translate }): ReactElement {
   return (
@@ -815,9 +791,11 @@ function DiskDetail({
           </span>
         </div>
         {usages.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('storage.noUsagesOnDisk')}
-          </p>
+          <ListEmpty
+            density='inline'
+            icon={<FolderOpen />}
+            title={t('storage.noUsagesOnDisk')}
+          />
         ) : (
           <UsageList
             label={t('storage.usedBy')}

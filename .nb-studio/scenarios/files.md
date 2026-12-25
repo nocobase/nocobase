@@ -75,6 +75,11 @@ function: File upload and storage
     "title": "File storage opens read-only unless the role may check a storage",
     "expected": "A member with page access and Read sees disks but no check control. A read-only key cannot run checks. A key with Check alone can run a disk check without opening the page or listing storage.",
     "permission": true
+  },
+  {
+    "key": "files.storage-load-failed",
+    "title": "An administrator opens File storage while the disks cannot be loaded",
+    "expected": "The page says the storage could not be loaded and offers Retry, without a zero count or the text for no disks. Retry keeps the message until the disks appear."
   }
 ]
 ```

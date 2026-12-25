@@ -3,6 +3,12 @@
  * each a standard select, followed by Reset while any differs from its default. The range starts when it is chosen,
  * so paging does not shift it as time passes.
  */
+import {
+  ListEmpty,
+  ListNoResults,
+  type ListPlaceholderDensity,
+} from '@nocobase/app-client';
+import { HistoryIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import {
@@ -24,6 +30,8 @@ import {
   ALL,
   HISTORY_RANGES,
   initialFilters,
+  narrowed,
+  showsAllRuns,
   withRange,
   type HistoryFilterState,
   type HistoryRange,
@@ -71,13 +79,61 @@ function FilterSelect({
   );
 }
 
+/** What a history without a run says: none yet, none in the time range, or none matching the filters. */
+export function HistoryEmpty({
+  filters,
+  density,
+}: {
+  readonly filters: HistoryFilters;
+  readonly density?: ListPlaceholderDensity;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  const { state, setState, defaultRange } = filters;
+  const clear = () => setState(initialFilters(defaultRange));
+  if (narrowed(state))
+    return (
+      <ListNoResults
+        density={density}
+        title={t('runs.noRuns')}
+        onClear={clear}
+      />
+    );
+  if (showsAllRuns(filters))
+    return (
+      <ListEmpty
+        density={density}
+        icon={<HistoryIcon />}
+        title={t('runs.empty')}
+        description={t('runs.emptyHint')}
+      />
+    );
+  // Earlier runs may exist. Clearing helps only where it widens the range.
+  return (
+    <ListNoResults
+      density={density}
+      icon={<HistoryIcon />}
+      title={t('runs.emptyInRange')}
+      description={t('runs.emptyInRangeHint')}
+      onClear={emptyClears(filters) ? clear : undefined}
+    />
+  );
+}
+
+/** Whether `HistoryEmpty` offers to clear the filters. */
+function emptyClears({ state, defaultRange }: HistoryFilters): boolean {
+  return narrowed(state) || (state.range !== 'all' && defaultRange === 'all');
+}
+
 export function HistoryFilterBar({
   filters,
   schedules,
+  empty = false,
 }: {
   readonly filters: HistoryFilters;
   /** Offers the task select when given. */
   readonly schedules?: readonly ScheduleView[];
+  /** `HistoryEmpty` shows below, so the bar leaves the reset to it where it offers one. */
+  readonly empty?: boolean;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
   const isPhone = useIsPhone();
@@ -223,7 +279,7 @@ export function HistoryFilterBar({
         }}
         options={rangeOptions}
       />
-      {changed ? (
+      {changed && !(empty && emptyClears(filters)) ? (
         <ResetButton onClick={() => setState(initialFilters(defaultRange))} />
       ) : null}
     </div>

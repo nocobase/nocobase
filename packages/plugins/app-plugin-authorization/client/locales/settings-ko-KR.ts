@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '이 규칙으로 추가된 접근 범위가 사라집니다. 역할에서 부여한 권한과 다른 규칙은 그대로 유지됩니다. 이 작업은 되돌릴 수 없습니다.',
     back: '기본 범위 목록으로',
     open: '보기 / 편집',
+    emptyTitle: '기본 접근 범위가 아직 없습니다',
+    emptyHint:
+      '추가하면 작업 권한이 있는 모든 사용자가 선택한 레코드에 접근할 수 있습니다.',
   },
   sharingRules: {
     title: '공유 규칙',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '편집하는 동안 이 규칙이 변경되었거나 삭제되었습니다. 규칙을 다시 불러온 후 저장해 주세요. 편집 중인 내용은 저장되지 않았습니다.',
     duplicate: '이미 사용 중인 식별자입니다. 다른 식별자를 사용해 주세요.',
+    emptyTitle: '공유 규칙이 아직 없습니다',
+    emptyHint:
+      '추가하면 역할 범위 밖의 레코드를 특정 사용자에게 공유할 수 있습니다.',
   },
   restrictionRules: {
     title: '제한 규칙',
@@ -148,6 +154,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       '편집하는 동안 이 규칙이 변경되었거나 삭제되었습니다. 규칙을 다시 불러온 후 저장해 주세요. 편집 중인 내용은 저장되지 않았습니다.',
     duplicate: '이미 사용 중인 식별자입니다. 다른 식별자를 사용해 주세요.',
+    emptyTitle: '제한 규칙이 아직 없습니다',
+    emptyHint:
+      '추가하면 특정 사용자가 접근할 수 있는 레코드를 제한할 수 있습니다.',
   },
   permissionCheck: {
     key: {

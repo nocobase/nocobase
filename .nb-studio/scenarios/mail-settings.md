@@ -148,7 +148,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.empty-providers",
     "title": "An administrator adds the first mail Provider",
-    "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Mailboxes › Mail settings without a restart. A name in use and missing fields are refused below their field."
+    "expected": "Before any Provider exists the page says there is none yet, without a search box or column headers. Add Provider in the page header opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Mailboxes › Mail settings without a restart. A name in use and missing fields are refused below their field."
   },
   {
     "key": "mail-settings.provider-preset",
@@ -189,6 +189,11 @@ function: Mail settings and operations
     "key": "mail-settings.partial-failure",
     "title": "An administrator keeps working when one part of the page fails to load",
     "expected": "When one list fails to load, only its tab shows the error with Retry while the other tabs keep their data. Refresh, the icon button after Add Provider with a \"Refresh\" tooltip on hover and keyboard focus, reloads every tab; its icon spins and further presses do nothing until the page the current tab shows has loaded again, and it can be pressed again after that page loads or fails."
+  },
+  {
+    "key": "mail-settings.logs-no-match",
+    "title": "An administrator opens a mail log with nothing in its time range",
+    "expected": "The log says nothing matches and suggests a longer time range, and its filters stay in place; it never says that no mail was ever sent or synchronized. Clear filters returns to the default range."
   }
 ]
 ```

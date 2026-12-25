@@ -450,7 +450,6 @@ const adminZhTW: LocaleResource<typeof admin> = {
     noMatchesHint: '「{{tab}}」中沒有符合的項目。請試試「全部」或其他關鍵字。',
     noMatchesHintAll: '沒有符合的項目。請試試其他關鍵字或篩選條件。',
     showAll: '顯示全部',
-    clearFilters: '清除篩選',
     search: '搜尋編號、標題或申請人',
     version: '版本',
     allVersions: '所有版本',
@@ -482,6 +481,8 @@ const adminZhTW: LocaleResource<typeof admin> = {
     shown: '已顯示 {{shown}} / {{total}} 件',
     denied: '您沒有檢視簽核的權限',
     deniedHint: '檢視所有簽核需要「檢視所有簽核」權限。',
+    emptyHint: '切換到「{{tab}}」可以查看其他狀態的簽核。',
+    emptyAllHint: '有人發起簽核後，會顯示在這裡。',
   },
   notice: {
     event: '通知事件',

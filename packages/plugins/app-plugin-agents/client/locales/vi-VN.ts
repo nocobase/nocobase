@@ -205,7 +205,8 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải các Agents',
     loadMore: 'Tải thêm',
     emptyTitle: 'Chưa có Agents',
-    noneInFilter: 'Không có Agent ở đây.',
+    noneEnabled: 'Không có Agent nào đang bật',
+    noneEnabledHint: 'Tất cả Agent đều đã tắt. Đổi bộ lọc trạng thái để xem.',
     columns: {
       agent: 'Tác nhân',
       goodAt: 'Giỏi',
@@ -851,7 +852,10 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải việc sử dụng',
     groupBy: 'Nhóm theo',
     groupByValue: 'Nhóm bởi {{group}}',
-    empty: 'Không có mức sử dụng trong khoảng thời gian này.',
+    empty: 'Không có mức sử dụng trong khoảng thời gian này',
+    emptyHint: 'Chọn khoảng thời gian dài hơn để xem mức sử dụng trước đó.',
+    noMatch:
+      'Không có mức sử dụng nào khớp với bộ lọc trong khoảng thời gian này.',
     total: 'Tổng cộng',
     noGroup: 'Không có',
     unknown: 'Không rõ',
@@ -2685,7 +2689,8 @@ const viVN: LocaleResource<typeof enUS> = {
       askAdmin: 'Để thêm môi trường chạy, hãy liên hệ quản trị viên.',
       add: 'Thêm môi trường chạy',
       shared: 'Đã chia sẻ với nhóm',
-      none: 'Bạn chưa thêm môi trường chạy nào.',
+      none: 'Bạn chưa thêm môi trường chạy nào',
+      noneHint: 'Thêm môi trường chạy để Agent làm việc trên thiết bị của bạn.',
       loadFailed: 'Không thể tải môi trường chạy của bạn',
       status: {
         online: 'Trực tuyến',
@@ -2709,7 +2714,9 @@ const viVN: LocaleResource<typeof enUS> = {
       unknownAgent: 'Tác nhân đã xóa',
       unpriced:
         'Chi phí dự kiến tính cho {{priced}} trên {{total}} lượt chạy; các lượt còn lại dùng mô hình chưa có giá.',
-      none: 'Bạn không có lượt chạy nào trong 30 ngày qua.',
+      none: 'Bạn không có lượt chạy nào trong 30 ngày qua',
+      noneHint:
+        'Mức sử dụng của các lượt chạy sẽ hiển thị tại đây khi bạn làm việc với Agent.',
       loadFailed: 'Không thể tải mức sử dụng của bạn',
     },
   },
@@ -2835,7 +2842,9 @@ const viVN: LocaleResource<typeof enUS> = {
       viewActions: 'Xem thao tác',
       hideActions: 'Ẩn thao tác',
       noMatch: 'Không có mô-đun phù hợp.',
-      empty: 'Chưa có mô-đun nào cung cấp thao tác.',
+      empty: 'Chưa có mô-đun nào cung cấp thao tác',
+      emptyHint:
+        'Mô-đun sẽ hiển thị tại đây khi một plugin đã cài đặt cung cấp thao tác.',
       read: 'ĐỌC',
       write: 'GHI',
     },
@@ -2961,7 +2970,9 @@ const viVN: LocaleResource<typeof enUS> = {
       viewCommands: 'Xem lệnh',
       hideCommands: 'Ẩn lệnh',
       noMatch: 'Không có mô-đun hoặc lệnh phù hợp.',
-      empty: 'Chưa có mô-đun nào cung cấp lệnh CLI.',
+      empty: 'Chưa có mô-đun nào cung cấp lệnh CLI',
+      emptyHint:
+        'Mô-đun sẽ hiển thị tại đây khi một plugin đã cài đặt cung cấp lệnh CLI.',
       read: 'ĐỌC',
       write: 'GHI',
     },

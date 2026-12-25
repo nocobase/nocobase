@@ -85,6 +85,7 @@ const koKR: LocaleResource<typeof enUS> = {
     unknownVariables:
       '알 수 없는 변수: {{variables}}. 수정한 후 저장해 주세요.',
     unsaved: '저장하지 않은 변경 사항',
+    emptyHint: '플러그인이 코드에서 템플릿을 등록하면 여기에 표시됩니다.',
   },
   logs: {
     deliveryOperations: '전송 현황',
@@ -470,6 +471,9 @@ const koKR: LocaleResource<typeof enUS> = {
       timeout: '요청 시간이 초과되었습니다',
       unknown: '전송에 실패했습니다',
     },
+    emptyInRange: '이 기간의 전송 기록이 없습니다',
+    emptyInRangeHint:
+      '기간을 더 길게 선택하면 이전 전송 기록을 볼 수 있습니다.',
   },
   preferences: {
     title: '알림',

@@ -11,6 +11,7 @@ import { actionAccess } from '@nocobase/authorization/core';
  * only reads sees the same rows and forms, unchangeable.
  */
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -30,11 +31,8 @@ import type {
 } from '../../shared/models.js';
 import { useModelProviders } from './use-model-providers.js';
 import { agentsKeys } from '../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../components/ag-states.js';
+import { useFirstLoadFailure } from '../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../components/ag-tag.js';
 import { ListPagination } from '../components/list-pagination.js';
 import { useClientPage } from '../hooks/use-client-page.js';
@@ -134,8 +132,6 @@ export function ModelServicesContent({
   const needle = search.trim().toLowerCase();
   const filterCount =
     (providerFilter !== ALL ? 1 : 0) + (statusFilter !== ALL ? 1 : 0);
-  const filtered =
-    needle !== '' || providerFilter !== ALL || statusFilter !== ALL;
   const matching = sortServices(services.data ?? [], providers).filter(
     (service) =>
       (providerFilter === ALL || service.provider === providerFilter) &&
@@ -174,19 +170,16 @@ export function ModelServicesContent({
     })),
   ];
 
+  const failure = useFirstLoadFailure(services);
   let content: ReactElement;
-  if (services.isError && !services.data)
+  if (failure)
     content = (
-      <AgLoadError
-        title={t('services.loadFailed')}
-        error={services.error}
-        onRetry={() => void services.refetch()}
-      />
+      <AgListError title={t('services.loadFailed')} failure={failure} />
     );
   else if (!services.data) content = <AgListSkeleton rows={2} />;
   else if (services.data.length === 0)
     content = (
-      <AgEmpty
+      <ListEmpty
         icon={<BrainCircuitIcon />}
         title={t('services.empty.title')}
         description={
@@ -333,25 +326,14 @@ export function ModelServicesContent({
           </div>
         )}
         {matching.length === 0 ? (
-          <div
-            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-            data-testid='services-no-match'
-          >
-            <p>{t('services.noMatch')}</p>
-            {filtered ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setSearch('');
-                  setProviderFilter(ALL);
-                  setStatusFilter(ALL);
-                }}
-              >
-                {t('services.filters.clear')}
-              </Button>
-            ) : null}
-          </div>
+          <ListNoResults
+            description={t('services.noMatch')}
+            onClear={() => {
+              setSearch('');
+              setProviderFilter(ALL);
+              setStatusFilter(ALL);
+            }}
+          />
         ) : (
           <div className='min-w-0 overflow-x-auto rounded-lg border'>
             <Table aria-label={t('services.list')}>

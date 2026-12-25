@@ -295,7 +295,7 @@ const zhCN: MailResource = {
   templates: {
     list: '模板',
     loading: '正在加载模板…',
-    empty: '暂无模板。',
+    empty: '暂无模板',
     emptyHint: '创建模板后，可以在写信时重复使用。',
     new: '新建模板',
     edit: '编辑模板',
@@ -315,7 +315,7 @@ const zhCN: MailResource = {
   labels: {
     list: '标签',
     loading: '正在加载标签…',
-    empty: '暂无标签。',
+    empty: '暂无标签',
     emptyHint: '创建标签后，可以更直观地整理邮件。',
     new: '新建标签',
     edit: '编辑标签',
@@ -466,7 +466,7 @@ const zhCN: MailResource = {
       title: '账号签名',
       list: '签名',
       loading: '正在加载签名…',
-      empty: '暂无签名。',
+      empty: '暂无签名',
       emptyHint: '为已连接的邮箱账号创建签名。',
       new: '新建签名',
       edit: '编辑签名',

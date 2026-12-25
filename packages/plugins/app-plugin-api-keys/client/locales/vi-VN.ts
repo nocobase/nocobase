@@ -46,6 +46,11 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không tải được. Hãy thử lại.',
     retry: 'Thử lại',
     notFound: 'Khóa này không tồn tại hoặc không phải của bạn.',
+    signedOut: 'Phiên đăng nhập đã hết hạn',
+    signedOutHint: 'Hãy đăng nhập lại để xem các khóa này.',
+    forbidden: 'Không có quyền truy cập',
+    forbiddenHint:
+      'Bạn không có quyền xem các khóa này. Hãy liên hệ quản trị viên.',
   },
   personal: {
     title: 'Khóa API cá nhân',
@@ -56,8 +61,7 @@ const viVN: LocaleResource<typeof enUS> = {
     count_other: '{{count}} khóa',
     newKey: 'Tạo khóa cá nhân',
     empty: 'Bạn chưa có khóa API nào',
-    emptyCannotCreate:
-      'Bạn chưa có khóa API nào và vai trò của bạn không cho phép tạo khóa.',
+    emptyCannotCreate: 'Vai trò của bạn không cho phép tạo khóa.',
     cannotCreate:
       'Vai trò của bạn không cho phép tạo khóa. Bạn vẫn có thể xem và thu hồi các khóa hiện có.',
     columns: {
@@ -83,6 +87,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Giá trị cũ ngừng hoạt động ngay. Tên và quyền được giữ nguyên. Thời hạn được tính lại từ lúc xoay vòng và có thể ngắn hơn do giới hạn hiện tại.',
     rotateFailed: 'Không xoay vòng được khóa.',
     rotated: 'Giá trị mới của “{{name}}”',
+    emptyHint:
+      'Tạo một khóa để gọi API với tư cách của bạn từ tập lệnh hoặc công cụ.',
   },
   system: {
     title: 'Khóa API',
@@ -191,6 +197,8 @@ const viVN: LocaleResource<typeof enUS> = {
       rotatedPrefix: 'Tiền tố khóa mới:',
       disabledIdle: 'Tự động tắt sau {{days}} ngày không dùng',
     },
+    emptyHint:
+      'Tạo một khóa để hệ thống tích hợp gọi API mà không cần tài khoản cá nhân.',
   },
   members: {
     hint: 'Xem tóm tắt quyền và lần dùng cuối của khóa cá nhân thuộc mọi thành viên. Người có quyền quản lý có thể thu hồi khóa. Giá trị khóa được ẩn và không thể thay đổi quyền.',
@@ -206,13 +214,14 @@ const viVN: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Thành viên',
     },
-    empty: 'Không có khóa nào phù hợp',
+    empty: 'Chưa có khóa nào của thành viên',
     previous: 'Trước',
     next: 'Sau',
     revokeTitle: 'Thu hồi “{{name}}” của {{member}}?',
     revokeDescription:
       'Các tích hợp đang dùng khóa này sẽ ngừng hoạt động ngay và {{member}} không thể khôi phục khóa. Không thể hoàn tác thao tác này.',
     revoked: 'Đã thu hồi khóa',
+    emptyHint: 'Khóa cá nhân do thành viên tạo sẽ hiển thị tại đây để xem xét.',
   },
   rules: {
     newKeysOnly:

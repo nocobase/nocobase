@@ -26,6 +26,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     search: '名前またはパッケージ名で検索',
     refresh: '再読み込み',
     empty: '条件に一致するプラグインはありません',
+    loadFailed: 'プラグインを読み込めませんでした',
+    noPlugins: 'プラグインはありません',
+    noPluginsHint: 'このアプリに登録したプラグインがここに表示されます。',
   },
   filters: {
     label: '表示',
@@ -158,11 +161,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
-    empty: 'プラグインはありません',
-    noResults: '条件に一致するプラグインはありません',
     forbidden: 'プラグインを表示する権限がありません',
     unauthenticated: 'セッションが切れました。もう一度サインインしてください。',
-    failed: 'プラグインを読み込めませんでした',
   },
   pendingFeedback: {
     longWait: '通常より時間がかかっています。このままお待ちください。',

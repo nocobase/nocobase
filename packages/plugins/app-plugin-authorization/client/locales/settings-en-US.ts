@@ -82,6 +82,9 @@ const settings = {
       'This removes the baseline access supplied by this rule. Existing role grants and other rules remain. This cannot be undone.',
     back: 'Back to default scopes',
     open: 'View / edit',
+    emptyTitle: 'No default access yet',
+    emptyHint:
+      'Add one to let everyone allowed an operation reach the records you choose.',
   },
   sharingRules: {
     title: 'Sharing rules',
@@ -113,6 +116,9 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No sharing rules yet',
+    emptyHint:
+      'Add one to give particular people records their roles do not cover.',
   },
   restrictionRules: {
     title: 'Restriction rules',
@@ -144,6 +150,8 @@ const settings = {
     changed:
       'This rule changed or was removed while you were editing. Reload it before saving. Your draft has not been saved.',
     duplicate: 'This key is already in use. Use a different key.',
+    emptyTitle: 'No restriction rules yet',
+    emptyHint: 'Add one to limit the records particular people can reach.',
   },
   permissionCheck: {
     key: {

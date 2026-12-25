@@ -4743,6 +4743,25 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       });
     });
 
+    it('tells no synchronized mail from filters without a match, and clears them from the message', async () => {
+      const user = userEvent.setup();
+      mail.listManagedMessages.mockResolvedValue({ items: [], total: 0 });
+      await renderPage(<MailTeamPage />);
+      expect(await screen.findByText('No data yet')).toBeInTheDocument();
+      await user.click(screen.getByRole('checkbox', { name: 'Starred only' }));
+      expect(
+        await screen.findByText('No matching results'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Reset filters' }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(await screen.findByText('No data yet')).toBeInTheDocument();
+      expect(
+        screen.getByRole('checkbox', { name: 'Starred only' }),
+      ).not.toBeChecked();
+    });
+
     it('filters by read status, folder and star, validates the participant and resets', async () => {
       await renderPage(<MailTeamPage />);
       await screen.findAllByRole('button', { name: 'one' });

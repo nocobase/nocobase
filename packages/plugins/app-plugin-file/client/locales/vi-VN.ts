@@ -10,11 +10,8 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     retrying: 'Đang thử lại…',
     signIn: 'Đăng nhập',
-    empty: 'Chưa có dữ liệu',
-    noResults: 'Không có kết quả',
     forbidden: 'Bị từ chối truy cập',
     unauthenticated: 'Phiên đã hết hạn',
-    failed: 'Không thể tải danh sách',
   },
   pendingFeedback: {
     longWait: 'Việc này đang lâu hơn bình thường. Bạn có thể tiếp tục chờ.',
@@ -39,8 +36,6 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     justNow: 'vừa xong',
     back: 'Quay lại lưu trữ tệp',
-    emptyDisks:
-      'Chưa cấu hình ổ đĩa nào. Thêm ổ đĩa trong `drive.disks` của `config.yml` rồi triển khai lại.',
     tabs: { disks: 'Lưu trữ', usages: 'Tính năng' },
     hints: {
       title_one: '{{count}} thông báo',
@@ -205,8 +200,6 @@ const viVN: LocaleResource<typeof enUS> = {
     filesUnavailable: 'Không thể đếm',
     empty: {
       title: 'Chưa có tính năng nào lưu tệp',
-      description:
-        'Bảng tệp do plugin hoặc mã ứng dụng tạo ra. Khi cài một plugin có tệp đính kèm (như dự án, cơ sở tri thức hoặc tác tử), nó sẽ xuất hiện ở đây mà không cần thiết lập thêm.',
       defaultDisk:
         'Thiết lập lưu trữ vẫn có hiệu lực: các bảng tệp thêm sau sẽ lưu tệp trên {{disk}} theo mặc định.',
     },
@@ -220,6 +213,12 @@ const viVN: LocaleResource<typeof enUS> = {
         'Không có trình duyệt tệp toàn cục: tệp thuộc về tính năng của chúng và được xem theo quyền của từng tính năng.',
       readOnly:
         'Các tính năng được khai báo bởi mã plugin hoặc ứng dụng (bảng tệp, đĩa, cách tải xuống). Danh sách này chỉ đọc; không thể tạo bảng tệp tại đây.',
+    },
+    loadFailed: 'Không thể tải phần lưu trữ tệp',
+    noDisks: {
+      title: 'Chưa cấu hình ổ đĩa nào',
+      description:
+        'Thêm ổ đĩa trong `drive.disks` của `config.yml` rồi triển khai lại.',
     },
   },
   'files.ooxmlLoadFailed': 'Không thể hiển thị tệp Office Open XML này.',

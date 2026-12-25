@@ -476,7 +476,6 @@ const adminKoKR: LocaleResource<typeof admin> = {
     noMatchesHintAll:
       '일치하는 문서가 없습니다. 다른 검색어나 필터를 사용해 보세요.',
     showAll: '전체 보기',
-    clearFilters: '필터 지우기',
     search: '번호, 제목 또는 기안자 검색',
     version: '버전',
     allVersions: '모든 버전',
@@ -511,6 +510,9 @@ const adminKoKR: LocaleResource<typeof admin> = {
     denied: '결재 문서를 볼 권한이 없습니다',
     deniedHint:
       '모든 결재 문서를 보려면 “모든 결재 문서 보기” 권한이 필요합니다.',
+    emptyHint:
+      '“{{tab}}” 탭으로 전환하면 다른 상태의 결재 문서를 볼 수 있습니다.',
+    emptyAllHint: '결재 문서가 제출되면 여기에 표시됩니다.',
   },
   notice: {
     event: '이벤트',

@@ -40,12 +40,9 @@ const koKR: DepartmentClientResource = {
   },
   listFeedback: {
     clear: '필터 지우기',
-    empty: '데이터가 없습니다',
-    failed: '목록을 불러오지 못했습니다',
     forbidden: '접근 권한이 없습니다',
     listChanged: '목록이 변경되었습니다. 다시 시도해 주세요.',
     loading: '불러오는 중',
-    noResults: '결과가 없습니다',
     refreshFailed: '새로 고치지 못했습니다. 이전 데이터를 표시합니다.',
     retry: '다시 시도',
     retrying: '다시 시도 중…',
@@ -96,7 +93,6 @@ const koKR: DepartmentClientResource = {
     jobTitlesHint: '첫 직책을 추가한 다음 부서의 구성원에게 지정하세요.',
     jobTitlesReadOnly:
       '등록된 직책이 없습니다. 부서 관리 권한이 있는 담당자에게 추가를 요청해 주세요.',
-    addJobTitle: '직책 추가',
   },
   tree: {
     title: '부서',
@@ -110,7 +106,6 @@ const koKR: DepartmentClientResource = {
   search: {
     noMatchTitle: '일치하는 부서나 구성원이 없습니다',
     noMatchHint: '현재 표시 중인 구성원 목록은 그대로 유지됩니다.',
-    clear: '검색어 지우기',
     placeholder: '부서, 이름, 사용자 이름 검색',
     departments: '부서',
     people: '구성원',

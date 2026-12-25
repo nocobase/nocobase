@@ -8,7 +8,13 @@ import {
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import {
+  DatabaseIcon,
+  PlusIcon,
+  Share2Icon,
+  ShieldBanIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -47,6 +53,13 @@ import {
 import { useSettingsData } from './hooks.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+
+/** The icon a kind of rule shows while there is none of it. */
+const EMPTY_ICONS: Record<DataRuleKind['texts'], LucideIcon> = {
+  defaultAccess: DatabaseIcon,
+  sharingRules: Share2Icon,
+  restrictionRules: ShieldBanIcon,
+};
 
 /** The search that opens the editor over the list (`create=1` or `edit=<key>`), keeping the list's own query. */
 function editorSearch(
@@ -107,19 +120,6 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
       catalog.reload();
     };
   });
-  const refreshLabel = t('settings.refresh');
-  const refreshing = rules.loading || catalog.loading;
-  const pageActions = useMemo(
-    () => (
-      <RefreshButton
-        label={refreshLabel}
-        refreshing={refreshing}
-        onRefresh={() => reloadRef.current()}
-      />
-    ),
-    [refreshLabel, refreshing],
-  );
-  useAuthorizationPageActions(pageActions);
   const settingsResource = { type: 'resource', id: kind.settings };
   const createPermission = useCan({
     resource: settingsResource,
@@ -413,30 +413,59 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
       settings.workspace,
       kind.onePerResource ? all : [],
     ).length > 0;
-  const create =
-    canCreate && rules.data && catalog.data ? (
-      eligible ? (
-        <Button
-          nativeButton={false}
-          render={
-            <Link to={{ search: editorSearch(params, { create: true }) }} />
-          }
-        >
-          <PlusIcon />
-          {k('new')}
-        </Button>
-      ) : (
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-sm text-muted-foreground'>
-            {t('settings.defaultAccess.noResourcesShort')}
-          </span>
-          <Button disabled>
+  const createLabel = k('new');
+  const createSearch = editorSearch(params, { create: true });
+  const createUnavailable = t('settings.defaultAccess.noResourcesShort');
+  const refreshLabel = t('settings.refresh');
+  const refreshing = rules.loading || catalog.loading;
+  // The page header holds the create button, so an empty list offers it once, in the same place as a filled one.
+  const pageActions = useMemo(
+    () => (
+      <>
+        {!canShowCreate ? null : eligible ? (
+          <Button
+            nativeButton={false}
+            render={<Link to={{ search: createSearch }} />}
+          >
             <PlusIcon />
-            {k('new')}
+            {createLabel}
           </Button>
-        </div>
-      )
-    ) : null;
+        ) : (
+          <>
+            <span className='text-sm text-muted-foreground'>
+              {createUnavailable}
+            </span>
+            <Button disabled>
+              <PlusIcon />
+              {createLabel}
+            </Button>
+          </>
+        )}
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={refreshing}
+          onRefresh={() => reloadRef.current()}
+        />
+      </>
+    ),
+    [
+      canShowCreate,
+      createLabel,
+      createSearch,
+      createUnavailable,
+      eligible,
+      refreshLabel,
+      refreshing,
+    ],
+  );
+  const inHeader = useAuthorizationPageActions(pageActions);
+  // Deleting the last rule takes the search box away, so the focus it held moves to the list itself.
+  const deletedRef = useRef(false);
+  useEffect(() => {
+    if (listState !== 'empty' || !deletedRef.current) return;
+    deletedRef.current = false;
+    listRef.current?.focus();
+  }, [listState]);
   const afterDelete = () => {
     rules.reload();
     if (
@@ -490,6 +519,7 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
         title: k('deleted', { name: name(removing) }),
       });
       setRemoving(undefined);
+      deletedRef.current = true;
       afterDelete();
       requestAnimationFrame(() =>
         listRef.current
@@ -529,8 +559,14 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
     });
     rules.reload();
   };
+  const EmptyIcon = EMPTY_ICONS[kind.texts];
   return (
-    <div ref={listRef} className='space-y-6'>
+    <div ref={listRef} tabIndex={-1} className='space-y-6 outline-none'>
+      {inHeader ? null : (
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          {pageActions}
+        </div>
+      )}
       <p className='text-sm text-muted-foreground'>{k('description')}</p>
       {kind.onePerResource &&
         rows.filter(hasWideDefault).map((rule) => (
@@ -569,8 +605,7 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
             }
           />
         }
-        toolbar={canShowCreate && create ? () => create : undefined}
-        filtered={Boolean(search)}
+        filtered={Boolean(search.trim())}
         getColumnLabel={(column) =>
           column.id === nameColumn
             ? kind.subjects
@@ -584,6 +619,14 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
         pageSize={20}
         loading={active && (rules.loading || catalog.loading)}
         listState={listState}
+        placeholder={{
+          empty: {
+            icon: <EmptyIcon />,
+            title: k('emptyTitle'),
+            description: k('emptyHint'),
+          },
+          error: { description: <SettingsError error={listError} inline /> },
+        }}
         onRetry={() => {
           rules.reload();
           catalog.reload();

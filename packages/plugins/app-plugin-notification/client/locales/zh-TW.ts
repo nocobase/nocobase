@@ -80,6 +80,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     text: '文案',
     unknownVariables: '範本含有未知變數 {{variables}}，修正後才能儲存。',
     unsaved: '有未儲存的變更',
+    emptyHint: '外掛在程式碼中註冊範本後，會顯示在這裡。',
   },
   logs: {
     deliveryOperations: '傳送作業',
@@ -445,6 +446,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       timeout: '請求逾時',
       unknown: '傳送失敗',
     },
+    emptyInRange: '此時間範圍內沒有傳送記錄',
+    emptyInRangeHint: '選擇更長的時間範圍，可以查看更早的傳送記錄。',
   },
   preferences: {
     title: '通知',

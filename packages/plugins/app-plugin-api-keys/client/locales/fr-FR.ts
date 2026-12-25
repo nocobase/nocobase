@@ -52,6 +52,11 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: 'Chargement impossible. Réessayez.',
     retry: 'Réessayer',
     notFound: 'Cette clé n’existe pas ou ne vous appartient pas.',
+    signedOut: 'Session expirée',
+    signedOutHint: 'Reconnectez-vous pour voir ces clés.',
+    forbidden: 'Accès refusé',
+    forbiddenHint:
+      'Vous n’avez pas l’autorisation de voir ces clés. Contactez un administrateur.',
   },
   personal: {
     title: 'Clés API personnelles',
@@ -63,8 +68,7 @@ const frFR: LocaleResource<typeof enUS> = {
     count_other: '{{count}} clés',
     newKey: 'Nouvelle clé personnelle',
     empty: 'Vous n’avez pas encore de clé API',
-    emptyCannotCreate:
-      'Vous n’avez pas de clé API et votre rôle ne vous permet pas d’en créer.',
+    emptyCannotCreate: 'Votre rôle ne vous permet pas d’en créer.',
     cannotCreate:
       'Votre rôle ne vous permet pas de créer des clés. Vous pouvez toujours consulter et révoquer celles que vous avez.',
     columns: {
@@ -90,6 +94,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'L’ancienne valeur cesse immédiatement de fonctionner. Le nom et les autorisations sont conservés. La durée de validité repart de zéro et peut être réduite par la limite actuelle.',
     rotateFailed: 'Impossible de renouveler la clé.',
     rotated: 'Nouvelle valeur de « {{name}} »',
+    emptyHint:
+      'Créez-en une pour appeler l’API en votre nom depuis un script ou un outil.',
   },
   system: {
     title: 'Clés API',
@@ -200,6 +206,8 @@ const frFR: LocaleResource<typeof enUS> = {
       disabledIdle:
         'Désactivée automatiquement après {{days}} jours sans utilisation',
     },
+    emptyHint:
+      'Créez-en une pour qu’une intégration appelle l’API sans le compte d’une personne.',
   },
   members: {
     hint: 'Consultez le résumé des autorisations et la dernière utilisation des clés personnelles de tous les membres. Les utilisateurs ayant l’autorisation de gestion peuvent révoquer des clés. Les valeurs des clés sont masquées et leurs autorisations ne sont pas modifiables.',
@@ -215,13 +223,15 @@ const frFR: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Membre',
     },
-    empty: 'Aucune clé ne correspond',
+    empty: 'Aucune clé de membre pour l’instant',
     previous: 'Précédent',
     next: 'Suivant',
     revokeTitle: 'Révoquer « {{name}} » de {{member}} ?',
     revokeDescription:
       'Tout ce qui utilise cette clé cesse immédiatement de fonctionner, et {{member}} ne pourra pas la rétablir. Cette action est irréversible.',
     revoked: 'Clé révoquée',
+    emptyHint:
+      'Les clés personnelles créées par les membres apparaissent ici pour contrôle.',
   },
   rules: {
     newKeysOnly:

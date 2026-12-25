@@ -7,6 +7,7 @@
  */
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
@@ -15,11 +16,8 @@ import { Outlet, useNavigate } from 'react-router';
 
 import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import {
   MobileFilterField,
@@ -113,7 +111,7 @@ export function RunnerAgentsSection({
   const teamDefaultId = useTeamDefaultAgentId() ?? null;
   const needle = query.trim().toLowerCase();
   const filterCount = (kind !== 'all' ? 1 : 0) + (shown !== 'enabled' ? 1 : 0);
-  const filtered = needle !== '' || kind !== 'all';
+  const filtered = needle !== '' || filterCount > 0;
   const visible = (agents.data ?? []).filter(
     (agent) =>
       agent.status === shown &&
@@ -124,26 +122,25 @@ export function RunnerAgentsSection({
           .toLowerCase()
           .includes(needle)),
   );
-  const addButton = (compact = false) =>
-    canManage ? (
-      <Button
-        className={compact ? PHONE_ICON : undefined}
-        aria-label={compact ? t('agents.available.open') : undefined}
-        onClick={() => setAdding(true)}
-        data-testid='agents-available-open'
-      >
-        <PlusIcon data-icon='inline-start' />
-        <span className={compact ? 'max-sm:sr-only' : undefined}>
-          {t('agents.available.open')}
-        </span>
-      </Button>
-    ) : null;
-  const empty = agents.data?.length === 0;
+  const failure = useFirstLoadFailure(agents);
+  const hasAgents = (agents.data?.length ?? 0) > 0;
   return (
     <Layout
       actions={
         <>
-          {empty ? null : addButton(true)}
+          {agents.data && canManage ? (
+            <Button
+              className={PHONE_ICON}
+              aria-label={t('agents.available.open')}
+              onClick={() => setAdding(true)}
+              data-testid='agents-available-open'
+            >
+              <PlusIcon data-icon='inline-start' />
+              <span className='max-sm:sr-only'>
+                {t('agents.available.open')}
+              </span>
+            </Button>
+          ) : null}
           <RefreshButton
             refreshing={agents.isFetching}
             onRefresh={() => agents.refetch()}
@@ -152,8 +149,10 @@ export function RunnerAgentsSection({
       }
     >
       <section className='min-w-0 space-y-3' aria-label={t('agents.title')}>
-        {agents.data && !empty ? <TeamDefaultBar agents={agents.data} /> : null}
-        {empty ? null : isPhone ? (
+        {agents.data && hasAgents ? (
+          <TeamDefaultBar agents={agents.data} />
+        ) : null}
+        {!hasAgents ? null : isPhone ? (
           <div className='flex items-center gap-2'>
             <InputGroup className='h-9 min-w-0 flex-1'>
               <InputGroupAddon>
@@ -299,16 +298,12 @@ export function RunnerAgentsSection({
             </div>
           </div>
         )}
-        {agents.isError && !agents.data ? (
-          <AgLoadError
-            title={t('agents.loadFailed')}
-            error={agents.error}
-            onRetry={() => void agents.refetch()}
-          />
+        {failure ? (
+          <AgListError title={t('agents.loadFailed')} failure={failure} />
         ) : !agents.data ? (
           <AgListSkeleton />
-        ) : empty ? (
-          <AgEmpty
+        ) : agents.data.length === 0 ? (
+          <ListEmpty
             icon={<BotIcon />}
             title={t('agents.emptyTitle')}
             description={
@@ -316,27 +311,24 @@ export function RunnerAgentsSection({
                 ? t('agents.emptyDescription')
                 : t('agents.emptyReadOnly')
             }
-            action={addButton(false)}
           />
         ) : visible.length === 0 ? (
-          <div
-            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-            data-testid='agents-none'
-          >
-            <p>{filtered ? t('agents.noMatch') : t('agents.noneInFilter')}</p>
-            {filtered ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setQuery('');
-                  setKind('all');
-                }}
-              >
-                {t('agents.clearFilters')}
-              </Button>
-            ) : null}
-          </div>
+          filtered ? (
+            <ListNoResults
+              description={t('agents.noMatch')}
+              onClear={() => {
+                setQuery('');
+                setKind('all');
+                setShown('enabled');
+              }}
+            />
+          ) : (
+            // Only the default state filter applies, which hides the disabled agents: the list is not empty.
+            <ListNoResults
+              title={t('agents.noneEnabled')}
+              description={t('agents.noneEnabledHint')}
+            />
+          )
         ) : (
           <AgentTable
             agents={ordered(visible)}

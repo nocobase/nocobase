@@ -20,10 +20,10 @@ const list = (
 );
 
 describe.each([
-  ['en-US', enUS],
-  ['zh-CN', zhCN],
-] as const)('%s', (language, copy) => {
-  it('keeps the compact empty status and hides creation for a read-only role list', async () => {
+  ['en-US', enUS, 'No data yet', 'No matching results'],
+  ['zh-CN', zhCN, '暂无数据', '未找到匹配项'],
+] as const)('%s', (language, copy, empty, noResults) => {
+  it('shows the empty status and hides creation for a read-only role list', async () => {
     await renderWithApp(list, {
       route: '/settings/roles',
       locale: language,
@@ -34,15 +34,11 @@ describe.each([
         return { data: [], meta: { total: 0 } };
       }),
     });
-    expect((await screen.findByRole('status')).textContent).toBe(
-      copy.listFeedback.empty,
-    );
+    expect((await screen.findByRole('status')).textContent).toBe(empty);
     expect(
       screen.queryByRole('button', { name: copy.settings.newRole }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(copy.listFeedback.noResults),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(noResults)).not.toBeInTheDocument();
   });
 
   it('keeps a single creation entry for an authorized empty role list', async () => {
@@ -59,9 +55,16 @@ describe.each([
     const create = await screen.findByRole('button', {
       name: copy.settings.newRole,
     });
-    expect(screen.getByRole('status').textContent).toBe(
-      copy.listFeedback.empty,
-    );
+    expect(screen.getByRole('status').textContent).toBe(empty);
+    // The message takes the page: no search, role select or second pane, and the header holds the only create button.
+    expect(document.querySelector('[data-density=page]')).not.toBeNull();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(
+      create.compareDocumentPosition(
+        screen.getByRole('button', { name: copy.settings.refresh }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // A new role is named in a dialog, like the other role actions.
     await userEvent.click(create);
     expect(

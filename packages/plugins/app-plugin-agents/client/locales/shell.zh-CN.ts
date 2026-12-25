@@ -400,7 +400,8 @@ const shellZhCN: typeof shellEnUS = {
         '个人运行环境只运行你自己的工作；你共享给团队的运行环境也运行团队的工作。',
       askAdmin: '如需添加运行环境，请联系管理员。',
       add: '添加运行环境',
-      none: '你还没有添加运行环境。',
+      none: '你还没有添加运行环境',
+      noneHint: '添加运行环境后，Agent 就可以在你自己的设备上工作。',
       shared: '已共享给团队',
       loadFailed: '无法加载你的运行环境',
       status: {
@@ -424,7 +425,8 @@ const shellZhCN: typeof shellEnUS = {
       unknownAgent: '已删除的 Agent',
       unpriced:
         '估算费用涵盖 {{total}} 次运行中的 {{priced}} 次；其余运行使用的模型没有价格。',
-      none: '你最近 30 天没有运行。',
+      none: '你最近 30 天没有运行',
+      noneHint: '使用 Agent 后，你的运行用量会显示在这里。',
       loadFailed: '无法加载你的用量',
     },
   },

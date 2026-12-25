@@ -10,11 +10,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
-    empty: 'データはまだありません',
-    noResults: '条件に一致する結果はありません',
     forbidden: 'アクセス権限がありません',
     unauthenticated: 'セッションが切れました',
-    failed: '一覧を読み込めませんでした',
   },
   pendingFeedback: {
     longWait: '通常より時間がかかっています。このままお待ちください。',
@@ -42,8 +39,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     justNow: 'たった今',
     back: 'ファイルストレージに戻る',
-    emptyDisks:
-      'ディスクが設定されていません。`config.yml` の `drive.disks` に追加し、再デプロイしてください。',
     tabs: { disks: 'ストレージ', usages: '利用機能' },
     hints: {
       title_one: '確認事項：{{count}}件',
@@ -209,8 +204,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     filesUnavailable: '集計できませんでした',
     empty: {
       title: 'ファイルを保存している機能はまだありません',
-      description:
-        'ファイルテーブルは、プラグインやアプリケーションのコードで作成します。プロジェクト、ナレッジベース、エージェントなど、添付ファイルを扱うプラグインをインストールすると、特別な設定をしなくてもここに表示されます。',
       defaultDisk:
         'ストレージの設定はすでに有効です。今後追加されるファイルテーブルは、既定で「{{disk}}」にファイルを保存します。',
     },
@@ -225,6 +218,12 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すべてのファイルを一覧できる画面はありません。ファイルは各機能に属しており、その機能の権限に従って表示されます。',
       readOnly:
         '利用機能（ファイルテーブル、ディスク、ダウンロード方法）は、プラグインやアプリケーションのコードで定義されます。この一覧は読み取り専用で、ここからファイルテーブルを作成することはできません。',
+    },
+    loadFailed: 'ファイルストレージを読み込めませんでした',
+    noDisks: {
+      title: 'ディスクが設定されていません',
+      description:
+        '`config.yml` の `drive.disks` に追加し、再デプロイしてください。',
     },
   },
   'files.ooxmlLoadFailed':

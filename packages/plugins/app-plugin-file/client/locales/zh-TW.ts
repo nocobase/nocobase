@@ -10,11 +10,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '重試',
     retrying: '正在重試…',
     signIn: '登入',
-    empty: '尚無資料',
-    noResults: '沒有結果',
     forbidden: '無權存取',
     unauthenticated: '工作階段已過期',
-    failed: '清單載入失敗',
   },
   pendingFeedback: {
     longWait: '耗時比平常更長，您可以繼續等待。',
@@ -38,8 +35,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     justNow: '剛剛',
     back: '返回檔案儲存',
-    emptyDisks:
-      '尚未設定任何磁碟。請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
     tabs: { disks: '儲存', usages: '使用方' },
     hints: {
       title_one: '{{count}} 則提示',
@@ -200,8 +195,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     filesUnavailable: '無法統計',
     empty: {
       title: '還沒有功能在存檔案',
-      description:
-        '檔案資料表由外掛或應用程式程式碼建立。安裝帶附件的外掛（如專案、知識庫或 Agent）後，它會自動出現在這裡，無須額外設定。',
       defaultDisk:
         '儲存設定依然生效：之後新增的檔案資料表預設把檔案存到 {{disk}}。',
     },
@@ -213,6 +206,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       noBrowser: '沒有全域檔案瀏覽器：檔案屬於各自的功能，依各功能的權限檢視。',
       readOnly:
         '使用方由外掛或應用程式程式碼宣告（檔案資料表、磁碟、下載方式）。此清單唯讀，不能在這裡建立檔案資料表。',
+    },
+    loadFailed: '無法載入檔案儲存',
+    noDisks: {
+      title: '尚未設定任何磁碟',
+      description:
+        '請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
     },
   },
   'files.ooxmlLoadFailed': '無法呈現此 Office Open XML 檔案。',

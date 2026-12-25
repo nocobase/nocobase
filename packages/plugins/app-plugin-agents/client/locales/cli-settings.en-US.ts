@@ -66,7 +66,9 @@ const cliSettingsEnUS = {
       viewCommands: 'View commands',
       hideCommands: 'Hide commands',
       noMatch: 'No module or command matches.',
-      empty: 'No module offers CLI commands yet.',
+      empty: 'No module offers CLI commands yet',
+      emptyHint:
+        'Modules appear here once an installed plugin offers CLI commands.',
       read: 'READ',
       write: 'WRITE',
     },

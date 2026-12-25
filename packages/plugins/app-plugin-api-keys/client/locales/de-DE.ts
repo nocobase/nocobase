@@ -47,6 +47,11 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Laden fehlgeschlagen. Versuchen Sie es erneut.',
     retry: 'Erneut versuchen',
     notFound: 'Dieser Schlüssel existiert nicht oder gehört Ihnen nicht.',
+    signedOut: 'Sitzung abgelaufen',
+    signedOutHint: 'Melden Sie sich erneut an, um diese Schlüssel zu sehen.',
+    forbidden: 'Zugriff verweigert',
+    forbiddenHint:
+      'Sie haben keine Berechtigung, diese Schlüssel anzuzeigen. Wenden Sie sich an einen Administrator.',
   },
   personal: {
     title: 'Persönliche API-Schlüssel',
@@ -57,8 +62,7 @@ const deDE: LocaleResource<typeof enUS> = {
     count_other: '{{count}} Schlüssel',
     newKey: 'Neuer persönlicher Schlüssel',
     empty: 'Sie haben noch keine API-Schlüssel',
-    emptyCannotCreate:
-      'Sie haben keine API-Schlüssel, und Ihre Rolle erlaubt Ihnen nicht, einen zu erstellen.',
+    emptyCannotCreate: 'Ihre Rolle erlaubt Ihnen nicht, einen zu erstellen.',
     cannotCreate:
       'Ihre Rolle erlaubt Ihnen nicht, Schlüssel zu erstellen. Vorhandene Schlüssel können Sie weiterhin anzeigen und widerrufen.',
     columns: {
@@ -84,6 +88,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Der alte Wert wird sofort ungültig. Name und Berechtigungen bleiben erhalten. Die Gültigkeitsdauer beginnt von vorn und kann sich durch die aktuelle Obergrenze verkürzen.',
     rotateFailed: 'Der Schlüssel konnte nicht rotiert werden.',
     rotated: 'Neuer Wert für „{{name}}“',
+    emptyHint:
+      'Erstellen Sie einen, um die API aus einem Skript oder Tool in Ihrem Namen aufzurufen.',
   },
   system: {
     title: 'API-Schlüssel',
@@ -192,6 +198,8 @@ const deDE: LocaleResource<typeof enUS> = {
       rotatedPrefix: 'Neues Schlüsselpräfix:',
       disabledIdle: 'Nach {{days}} Tagen ohne Nutzung automatisch deaktiviert',
     },
+    emptyHint:
+      'Erstellen Sie einen, damit eine Integration die API ohne das Konto einer Person aufrufen kann.',
   },
   members: {
     hint: 'Hier sehen Sie zu den persönlichen Schlüsseln aller Mitglieder eine Übersicht der Berechtigungen und die letzte Verwendung. Benutzer mit Verwaltungsberechtigung können Schlüssel widerrufen. Die Schlüsselwerte sind verborgen, die Berechtigungen lassen sich nicht ändern.',
@@ -207,13 +215,15 @@ const deDE: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Mitglied',
     },
-    empty: 'Keine passenden Schlüssel',
+    empty: 'Noch keine Mitgliederschlüssel',
     previous: 'Zurück',
     next: 'Weiter',
     revokeTitle: '„{{name}}“ von {{member}} widerrufen?',
     revokeDescription:
       'Alles, was diesen Schlüssel verwendet, funktioniert sofort nicht mehr. Auch {{member}} kann ihn nicht wiederherstellen. Dies kann nicht rückgängig gemacht werden.',
     revoked: 'Schlüssel widerrufen',
+    emptyHint:
+      'Persönliche Schlüssel, die Mitglieder erstellen, erscheinen hier zur Prüfung.',
   },
   rules: {
     newKeysOnly:

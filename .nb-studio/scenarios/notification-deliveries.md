@@ -24,6 +24,11 @@ function: Notification delivery log
     "key": "notifications.deliveries-source",
     "title": "An administrator finds the deliveries of a business record by its number",
     "expected": "Searching the record's number, such as PO-000005, lists its deliveries; the list and the drawer show that number as a link that opens the record's page, while deliveries sent without a number still show the source type and ID."
+  },
+  {
+    "key": "notifications.deliveries-default-range",
+    "title": "An administrator opens the delivery log when nothing was sent in the last 7 days",
+    "expected": "The page says there are no deliveries in this time range and suggests a longer one, and the time range and filters stay in place. It says that there are no deliveries at all only with the range All and no filter."
   }
 ]
 ```

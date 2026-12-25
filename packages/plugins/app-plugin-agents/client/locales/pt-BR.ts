@@ -207,7 +207,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar os Agents',
     loadMore: 'Carregar mais',
     emptyTitle: 'Nenhum Agent ainda',
-    noneInFilter: 'Nenhum Agent aqui.',
+    noneEnabled: 'Nenhum agente ativado',
+    noneEnabledHint:
+      'Todos os agentes estão desativados. Mude o filtro de estado para vê-los.',
     columns: {
       agent: 'Agente',
       goodAt: 'Bom em',
@@ -880,7 +882,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar o uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Agrupar por {{group}}',
-    empty: 'Nenhum uso neste período.',
+    empty: 'Nenhum uso neste período',
+    emptyHint: 'Escolha um período maior para ver o uso anterior.',
+    noMatch: 'Nenhum uso deste período corresponde aos filtros.',
     total: 'Total',
     noGroup: 'Nenhum',
     unknown: 'Desconhecido',
@@ -2774,7 +2778,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Para adicionar um ambiente de execução, fale com um administrador.',
       add: 'Adicionar um ambiente de execução',
       shared: 'Compartilhado com a equipe',
-      none: 'Você ainda não adicionou um ambiente de execução.',
+      none: 'Você ainda não adicionou um ambiente de execução',
+      noneHint:
+        'Adicione um ambiente de execução para que os agentes trabalhem no seu próprio dispositivo.',
       loadFailed: 'Não foi possível carregar seus ambientes de execução',
       status: {
         online: 'Online',
@@ -2797,7 +2803,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       unknownAgent: 'Agente excluído',
       unpriced:
         'O custo estimado cobre {{priced}} de {{total}} execuções; as demais usaram modelos sem preço.',
-      none: 'Você não tem execuções nos últimos 30 dias.',
+      none: 'Você não tem execuções nos últimos 30 dias',
+      noneHint:
+        'O uso das suas execuções aparece aqui quando você trabalha com um agente.',
       loadFailed: 'Não foi possível carregar seu consumo',
     },
   },
@@ -2928,7 +2936,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       viewActions: 'Ver ações',
       hideActions: 'Ocultar ações',
       noMatch: 'Nenhum módulo corresponde.',
-      empty: 'Nenhum módulo oferece ações ainda.',
+      empty: 'Nenhum módulo oferece ações ainda',
+      emptyHint:
+        'Os módulos aparecem aqui quando um plugin instalado oferece ações.',
       read: 'LEITURA',
       write: 'GRAVAÇÃO',
     },
@@ -3059,7 +3069,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       viewCommands: 'Ver comandos',
       hideCommands: 'Ocultar comandos',
       noMatch: 'Nenhum módulo ou comando corresponde.',
-      empty: 'Nenhum módulo oferece comandos CLI ainda.',
+      empty: 'Nenhum módulo oferece comandos CLI ainda',
+      emptyHint:
+        'Os módulos aparecem aqui quando um plugin instalado oferece comandos CLI.',
       read: 'LEITURA',
       write: 'GRAVAÇÃO',
     },

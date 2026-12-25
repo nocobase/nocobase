@@ -11,12 +11,7 @@
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
-import {
-  ApiClientError,
-  ListEmpty,
-  ListError,
-  ListNoResults,
-} from '@nocobase/app-client';
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -33,7 +28,8 @@ import { Link, Outlet, useSearchParams } from 'react-router';
 import { WorkspaceDiskTag } from './workspace-diagnostics.js';
 import type { RunnerListItem } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgListSkeleton } from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { ListPagination } from '../../components/list-pagination.js';
 import {
@@ -151,16 +147,7 @@ export function RuntimesContent({
     queryKey: agentsKeys.runners,
     queryFn: () => api.runners(),
   });
-  // A retry of a failed first load clears the query's error while it runs; keep showing the failure until it settles.
-  const [retriedError, setRetriedError] = useState<unknown>();
-  const loadError = runners.data ? null : (runners.error ?? retriedError);
-  const loadStatus =
-    loadError instanceof ApiClientError ? loadError.status : undefined;
-  const retryLoad = async (): Promise<void> => {
-    setRetriedError(runners.error);
-    await runners.refetch();
-    setRetriedError(undefined);
-  };
+  const failure = useFirstLoadFailure(runners);
   const settled = (): void => {
     void queryClient.invalidateQueries({ queryKey: agentsKeys.runners });
     void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -248,21 +235,9 @@ export function RuntimesContent({
   };
 
   let content: ReactElement;
-  if (loadError)
+  if (failure)
     content = (
-      <ListError
-        title={t('runtimes.loadFailed')}
-        description={t(
-          loadStatus === 403
-            ? 'common.forbidden'
-            : loadStatus === 404
-              ? 'common.notFound'
-              : 'common.requestFailed',
-        )}
-        // Retrying cannot fix a refusal.
-        onRetry={loadStatus === 403 ? undefined : () => void retryLoad()}
-        retrying={runners.isFetching}
-      />
+      <AgListError title={t('runtimes.loadFailed')} failure={failure} />
     );
   else if (!runners.data) content = <AgListSkeleton />;
   else if (runners.data.length === 0)

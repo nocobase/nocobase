@@ -88,6 +88,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Se retira el acceso base que aporta esta regla. Los permisos de los roles y las demás reglas se mantienen. Esta acción no se puede deshacer.',
     back: 'Volver a los alcances predeterminados',
     open: 'Ver o editar',
+    emptyTitle: 'Aún no hay accesos predeterminados',
+    emptyHint:
+      'Añada uno para que quienes tengan permiso de operación accedan a los registros que elija.',
   },
   sharingRules: {
     title: 'Reglas de uso compartido',
@@ -120,6 +123,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
+    emptyTitle: 'Aún no hay reglas de uso compartido',
+    emptyHint:
+      'Añada una para dar a ciertas personas registros que sus roles no cubren.',
   },
   restrictionRules: {
     title: 'Reglas de restricción',
@@ -152,6 +158,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
+    emptyTitle: 'Aún no hay reglas de restricción',
+    emptyHint:
+      'Añada una para limitar los registros a los que pueden acceder ciertas personas.',
   },
   permissionCheck: {
     key: {

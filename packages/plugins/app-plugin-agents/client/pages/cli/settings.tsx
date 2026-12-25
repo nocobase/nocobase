@@ -3,7 +3,12 @@
  * the active command name (`bin`) and display name (`displayName`), and which modules are open (`excludedModules`).
  * Mirrors System settings › AI › MCP while showing live per-command rows on module expansion.
  */
-import { ApiClientError, useUnsavedChanges } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  ListEmpty,
+  ListNoResults,
+  useUnsavedChanges,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenIcon,
@@ -31,7 +36,8 @@ import {
   type CliSettingsChange,
   type CliSettingsView,
 } from '../../../shared/cli-access.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   Accordion,
@@ -113,20 +119,15 @@ export function CliSettingsContent({
   const data = settings.data;
   const [guideOpen, setGuideOpen] = useState(false);
 
-  if (settings.isPending)
-    return (
-      <Layout>
-        <AgListSkeleton rows={6} />
-      </Layout>
-    );
+  const failure = useFirstLoadFailure(settings);
   if (!data)
     return (
       <Layout>
-        <AgLoadError
-          title={t('cliSettings.loadFailed')}
-          error={settings.error}
-          onRetry={() => void settings.refetch()}
-        />
+        {failure ? (
+          <AgListError title={t('cliSettings.loadFailed')} failure={failure} />
+        ) : (
+          <AgListSkeleton rows={6} />
+        )}
       </Layout>
     );
   return (
@@ -617,39 +618,45 @@ function ModulesCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <InputGroup className='max-w-xs'>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            data-testid='agents-cli-module-search'
-            value={query}
-            placeholder={t('cliSettings.modules.search')}
-            aria-label={t('cliSettings.modules.search')}
-            onChange={(event) => search(event.target.value)}
-          />
-          {query ? (
-            <InputGroupAddon align='inline-end'>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                aria-label={t('cliSettings.modules.clearSearch')}
-                onClick={() => search('')}
-              >
-                <XIcon aria-hidden />
-              </Button>
+        {modules.length === 0 ? null : (
+          <InputGroup className='max-w-xs'>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
             </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+            <InputGroupInput
+              data-testid='agents-cli-module-search'
+              value={query}
+              placeholder={t('cliSettings.modules.search')}
+              aria-label={t('cliSettings.modules.search')}
+              onChange={(event) => search(event.target.value)}
+            />
+            {query ? (
+              <InputGroupAddon align='inline-end'>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={t('cliSettings.modules.clearSearch')}
+                  onClick={() => search('')}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+        )}
         {modules.length === 0 ? (
-          <p className='py-6 text-center text-sm text-muted-foreground'>
-            {t('cliSettings.modules.empty')}
-          </p>
+          <ListEmpty
+            density='inline'
+            title={t('cliSettings.modules.empty')}
+            description={t('cliSettings.modules.emptyHint')}
+          />
         ) : visible.length === 0 ? (
-          <p className='py-4 text-center text-sm text-muted-foreground'>
-            {t('cliSettings.modules.noMatch')}
-          </p>
+          <ListNoResults
+            density='inline'
+            description={t('cliSettings.modules.noMatch')}
+            onClear={() => search('')}
+          />
         ) : (
           <Accordion
             multiple

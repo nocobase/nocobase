@@ -86,6 +86,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Akses bawaan dari aturan ini akan dihapus. Izin dari peran dan aturan lain tetap berlaku. Tindakan ini tidak dapat dibatalkan.',
     back: 'Kembali ke cakupan bawaan',
     open: 'Lihat / edit',
+    emptyTitle: 'Belum ada akses default',
+    emptyHint:
+      'Tambahkan agar semua orang dengan izin operasi dapat mengakses data yang Anda pilih.',
   },
   sharingRules: {
     title: 'Aturan berbagi',
@@ -117,6 +120,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
+    emptyTitle: 'Belum ada aturan berbagi',
+    emptyHint:
+      'Tambahkan untuk memberi orang tertentu data yang tidak dicakup perannya.',
   },
   restrictionRules: {
     title: 'Aturan pembatasan',
@@ -149,6 +155,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
+    emptyTitle: 'Belum ada aturan pembatasan',
+    emptyHint:
+      'Tambahkan untuk membatasi data yang dapat diakses orang tertentu.',
   },
   permissionCheck: {
     key: {

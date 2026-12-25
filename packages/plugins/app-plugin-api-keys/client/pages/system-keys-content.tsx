@@ -18,6 +18,11 @@ interface SystemKeysState {
   search: string;
   setSearch: Dispatch<SetStateAction<string>>;
   keys: SystemKey[] | undefined;
+  /** Nothing is known about the current search: it has not been read, or reading it failed. */
+  unread: boolean;
+  /** The search applies to the shown answer or to the one being read. */
+  filtered: boolean;
+  clearFilters: () => void;
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   error: unknown;
@@ -38,12 +43,13 @@ export function useSystemKeys(): SystemKeysState {
   const [keys, setKeys] = useState<SystemKey[]>();
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [readSearch, setReadSearch] = useState('');
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const reload = useCallback(() => {
-    setError(undefined);
+    // The last failure stays on the page until this read settles.
     setLoading(true);
     setRevision((value) => value + 1);
   }, []);
@@ -70,6 +76,7 @@ export function useSystemKeys(): SystemKeysState {
             setError(undefined);
             setKeys(found.data);
             setTotal(found.total);
+            setReadSearch(search.trim());
             setLoading(false);
           },
           (failure: unknown) => {
@@ -86,12 +93,21 @@ export function useSystemKeys(): SystemKeysState {
   }, [admin, search, page, revision, location.pathname]);
   const pages = Math.max(1, Math.ceil(total / SYSTEM_KEYS_PAGE));
   const shown = keys ?? [];
+  const sought = search.trim();
+  const unread = !keys || (Boolean(error) && readSearch !== sought);
+  const clearFilters = () => {
+    setSearch('');
+    setPage(1);
+  };
 
   return {
     mayManage,
     search,
     setSearch,
     keys,
+    unread,
+    filtered: sought !== '' || readSearch !== '',
+    clearFilters,
     page,
     setPage,
     error,

@@ -84,6 +84,8 @@ const mail = vi.hoisted(() => ({
 
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
 
+import { MailLabelManager } from '../../client/components/mail-label-manager.js';
+import { MailSignatureManager } from '../../client/components/mail-signature-manager.js';
 import MailAccountsPage from '../../client/pages/mail-accounts-page.js';
 import MailAccountsLegacyPage from '../../client/pages/mail-accounts-legacy-page.js';
 
@@ -146,6 +148,51 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       createdAt: '2026-09-08T00:00:00.000Z',
       updatedAt: '2026-09-08T00:00:00.000Z',
     });
+  });
+
+  it('shows failed first reads of accounts, labels and signatures instead of empty ones', async () => {
+    mail.listAccounts.mockRejectedValueOnce(new Error('Accounts unavailable'));
+    let app = await renderPage(<MailAccountsPage embedded />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Accounts unavailable',
+    );
+    expect(screen.queryByText('No accounts connected')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Connect account' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await findAccountTable();
+    expect(
+      screen.getByRole('button', { name: 'Connect account' }),
+    ).toBeVisible();
+    await app.unmount();
+
+    mail.listLabels.mockRejectedValueOnce(new Error('Labels unavailable'));
+    app = await renderPage(<MailLabelManager />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Labels unavailable',
+    );
+    expect(screen.queryByText('No labels yet')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No labels yet')).toBeVisible();
+    await app.unmount();
+
+    mail.listSignatures.mockRejectedValueOnce(new Error('Signatures down'));
+    app = await renderPage(
+      <MailSignatureManager
+        accounts={await mail.listAccounts()}
+        onError={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Signatures down',
+    );
+    expect(screen.queryByText('No signatures yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No signatures yet')).toBeVisible();
+    await app.unmount();
   });
 
   it('refreshes sync progress after transient errors exhaust automatic retries', async () => {

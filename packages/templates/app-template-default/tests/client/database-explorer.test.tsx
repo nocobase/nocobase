@@ -240,7 +240,7 @@ it('reads every page of tables, searches the whole list and shows key and refere
     screen.getByRole('searchbox', { name: /Search by field/ }),
     'missing',
   );
-  expect(screen.getByText('No results')).toBeInTheDocument();
+  expect(screen.getByText('No matching results')).toBeInTheDocument();
   expect(search().get('fieldQ')).toBe('missing');
 });
 
@@ -424,13 +424,22 @@ it('explains connections, tables and searches that have nothing to show', async 
     screen.getByRole('searchbox', { name: /Search by table/ }),
     'zzz',
   );
-  expect(screen.getByText('No results')).toBeInTheDocument();
+  expect(screen.getByText('No matching results')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(
+    within(tableList()).getByRole('link', { name: 'orders' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('searchbox', { name: /Search by table/ }),
+  ).toHaveFocus();
 
   await user.click(screen.getByRole('combobox', { name: 'Connection' }));
   await user.click(await screen.findByRole('option', { name: /external/ }));
   expect(
     await screen.findByText('This connection has no tables'),
   ).toBeInTheDocument();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  expect(screen.queryByText('0 tables')).not.toBeInTheDocument();
 });
 
 it('reports a connection named in the URL that does not exist', async () => {
@@ -448,14 +457,25 @@ it('reports a connection named in the URL that does not exist', async () => {
 
 it('offers retry for a failed or unavailable read and handles an empty connection list', async () => {
   let attempts = 0;
+  let answer = (): void => undefined;
   const user = userEvent.setup();
   await mount(() =>
-    ++attempts === 1 ? apiError(503, 'CONNECTION_UNAVAILABLE') : { data: [] },
+    ++attempts === 1
+      ? apiError(503, 'CONNECTION_UNAVAILABLE')
+      : new Promise((resolve) => {
+          answer = () => resolve({ data: [] });
+        }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'The database is unavailable right now',
   );
   await user.click(screen.getByRole('button', { name: 'Retry' }));
+  await vi.waitFor(() => expect(attempts).toBe(2));
+  // The failure stays in place until the retry is answered.
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'The database is unavailable right now',
+  );
+  answer();
   expect(
     await screen.findByText('No database connections are configured'),
   ).toBeInTheDocument();

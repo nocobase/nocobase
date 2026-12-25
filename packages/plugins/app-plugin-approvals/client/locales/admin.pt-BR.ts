@@ -502,7 +502,6 @@ const adminPtBR: LocaleResource<typeof admin> = {
       'Nenhum resultado em “{{tab}}”. Tente “Todas” ou outras palavras.',
     noMatchesHintAll: 'Nenhum resultado. Tente outras palavras ou filtros.',
     showAll: 'Mostrar todas',
-    clearFilters: 'Limpar filtros',
     search: 'Pesquisar por número, título ou solicitante',
     version: 'Versão',
     allVersions: 'Todas as versões',
@@ -536,6 +535,8 @@ const adminPtBR: LocaleResource<typeof admin> = {
     denied: 'Você não pode ver as solicitações de aprovação',
     deniedHint:
       'Ver todas as solicitações exige a permissão “Ver todas as solicitações”.',
+    emptyHint: 'Mude para “{{tab}}” para ver solicitações em outros estados.',
+    emptyAllHint: 'As solicitações aparecem aqui depois que alguém envia uma.',
   },
   notice: {
     event: 'Evento',

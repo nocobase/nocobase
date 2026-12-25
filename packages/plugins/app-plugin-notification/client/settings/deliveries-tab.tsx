@@ -1,9 +1,21 @@
-import { copyText, useToaster } from '@nocobase/app-client';
+import {
+  copyText,
+  ListEmpty,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { CopyIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  SearchIcon,
+  SendIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react';
 import {
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactElement,
@@ -64,7 +76,7 @@ import {
   useSettingsApi,
 } from './hooks.js';
 import { useChannelTypeDisplay } from './channel-display.js';
-import { EmptyState, LoadState, StatusBadge } from './shared.js';
+import { LoadState, RefreshFailure, StatusBadge } from './shared.js';
 
 const RANGES = ['24h', '7d', '30d', 'all'] as const;
 type Range = (typeof RANGES)[number];
@@ -290,10 +302,33 @@ export function DeliveriesTab({
     key,
   );
   useReportLoading(onLoadingChange, loading);
-  // The last page shown stays, dimmed, while the next one loads, so the table does not jump.
-  const [kept, setKept] = useState<NotificationDeliveryPage>();
-  if (loaded.state === 'ready' && kept !== loaded.data) setKept(loaded.data);
-  const shown = loaded.state === 'ready' ? loaded.data : kept;
+  // The last rows shown stay, dimmed, while the next page loads, so the table does not jump. A failure keeps them only
+  // for the same filters and page: under other filters they would be the wrong rows, and no rows say nothing then.
+  const identity = JSON.stringify([
+    filter.status,
+    filter.channel,
+    filter.kind,
+    filter.q,
+    range,
+    page,
+    pageSize,
+  ]);
+  const [kept, setKept] = useState<{
+    readonly identity: string;
+    readonly data: NotificationDeliveryPage;
+  }>();
+  if (
+    loaded.state === 'ready' &&
+    (kept?.data !== loaded.data || kept.identity !== identity)
+  )
+    setKept({ identity, data: loaded.data });
+  const shown =
+    loaded.state === 'ready'
+      ? loaded.data
+      : kept?.data.data.length &&
+          (loaded.state === 'loading' || kept.identity === identity)
+        ? kept.data
+        : undefined;
   const [ownChannels] = useLoaded<
     Awaited<ReturnType<NotificationSettingsApi['channels']>> | undefined
   >(
@@ -313,6 +348,7 @@ export function DeliveriesTab({
     (ownKinds.state === 'ready' ? ownKinds.data : undefined) ??
     [];
   const [search, setSearch] = useState(filter.q ?? '');
+  const searchRef = useRef<HTMLInputElement>(null);
   // Follow a search the URL changes (back, a link) without an effect.
   const [searched, setSearched] = useState(filter.q);
   if (searched !== filter.q) {
@@ -349,13 +385,11 @@ export function DeliveriesTab({
     (filter.channel ? 1 : 0) +
     (filter.kind ? 1 : 0) +
     (filter.range && filter.range !== '7d' ? 1 : 0);
-  const filtered = Boolean(
-    filter.status ||
-    filter.channel ||
-    filter.kind ||
-    filter.q ||
-    (filter.range && filter.range !== '7d'),
+  // What narrows the log besides its time range, which always applies unless it is "All".
+  const conditioned = Boolean(
+    filter.status || filter.channel || filter.kind || filter.q,
   );
+  const filtered = conditioned || range !== '7d';
   const channelValue = filter.channel ?? 'all';
   const kindValue = filter.kind ?? 'all';
   const tableMeta: DeliveryTableMeta = {
@@ -383,6 +417,7 @@ export function DeliveriesTab({
               className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
             />
             <Input
+              ref={searchRef}
               className='pr-8 pl-8'
               aria-label={t('deliveries.search')}
               placeholder={t('deliveries.search')}
@@ -649,6 +684,7 @@ export function DeliveriesTab({
                 className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
               />
               <Input
+                ref={searchRef}
                 className='pr-8 pl-8'
                 aria-label={t('deliveries.search')}
                 placeholder={t('deliveries.search')}
@@ -676,7 +712,8 @@ export function DeliveriesTab({
                 </Button>
               ) : null}
             </form>
-            {filtered ? (
+            {/* Without a match the message below the filters clears them. */}
+            {filtered && !(conditioned && shown && total === 0) ? (
               <Button
                 variant='ghost'
                 onClick={() => {
@@ -691,15 +728,39 @@ export function DeliveriesTab({
         </div>
       )}
       {!shown ? (
-        loaded.state === 'error' ? (
-          <LoadState loaded={loaded} onRetry={reload} />
+        <LoadState
+          loaded={loaded.state === 'error' ? loaded : { state: 'loading' }}
+          onRetry={reload}
+        />
+      ) : total === 0 ? (
+        conditioned ? (
+          <ListNoResults
+            title={t('deliveries.noResults')}
+            onClear={() => {
+              setSearch('');
+              onFilterChange({});
+              // The button that cleared the filters leaves with them.
+              requestAnimationFrame(() => searchRef.current?.focus());
+            }}
+          />
+        ) : range === 'all' ? (
+          <ListEmpty
+            icon={<SendIcon />}
+            title={t('deliveries.emptyTitle')}
+            description={t('deliveries.emptyHint')}
+          />
         ) : (
-          <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
+          // The time range still applies, so earlier deliveries may exist.
+          <ListNoResults
+            icon={<SendIcon />}
+            title={t('deliveries.emptyInRange')}
+            description={t('deliveries.emptyInRangeHint')}
+          />
         )
       ) : (
         <>
           {loaded.state === 'error' ? (
-            <LoadState loaded={loaded} onRetry={reload} />
+            <RefreshFailure loaded={loaded} onRetry={reload} />
           ) : null}
           <DataTable
             columns={DELIVERY_COLUMNS}
@@ -726,29 +787,6 @@ export function DeliveriesTab({
             getRowId={(row) => row.delivery.id}
             selectedRowId={selectedId}
             onRowClick={(row) => onSelect(row.original.delivery.id)}
-            empty={
-              <EmptyState
-                title={t(
-                  filtered ? 'deliveries.noResults' : 'deliveries.emptyTitle',
-                )}
-                action={
-                  filtered ? (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => {
-                        setSearch('');
-                        onFilterChange({});
-                      }}
-                    >
-                      {t('deliveries.clearFilters')}
-                    </Button>
-                  ) : undefined
-                }
-              >
-                {filtered ? undefined : t('deliveries.emptyHint')}
-              </EmptyState>
-            }
           />
         </>
       )}
@@ -905,7 +943,7 @@ function DeliveryDetail({
       </SheetHeader>
       <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
         {loaded.state !== 'ready' ? (
-          <LoadState loaded={loaded} onRetry={reload} />
+          <LoadState density='inline' loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
             {error && status !== 'accepted' ? (

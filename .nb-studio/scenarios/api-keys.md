@@ -214,6 +214,21 @@ function: Personal and system API keys
     "title": "An agent looks up the personal keys of the person it works for",
     "expected": "An agent given Create personal API keys, working for a person who holds it too, reads that person's keys, each key's details and permission catalog, and what a new key may be given. It never sees a key's secret or another person's keys. An agent that was not given that permission is refused all of these, even though its person can open them.",
     "permission": true
+  },
+  {
+    "key": "api-keys.list-empty",
+    "title": "A person opens a list of API keys that has none",
+    "expected": "System keys, Review member keys and Personal API keys each say there are none yet, without a search box, filters or a zero count. A new key is offered once, in the page header, only to someone who may create one."
+  },
+  {
+    "key": "api-keys.list-load-failed",
+    "title": "A person opens a list of API keys while it cannot be loaded",
+    "expected": "The page says the keys could not be loaded and offers Retry, without the empty-list text or the button for a new key. Retry keeps the message on screen until the keys appear. When the list is refused because the sign-in expired or the person lacks the permission, the message says that instead and offers no Retry."
+  },
+  {
+    "key": "api-keys.member-keys-no-match",
+    "title": "An administrator filters member keys down to nothing",
+    "expected": "The search box and the filter stay in place, and Clear filters under the message resets both and lists the keys again."
   }
 ]
 ```

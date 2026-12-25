@@ -89,6 +89,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'O acesso padrão concedido por esta regra será removido. As permissões dos papéis e as outras regras continuam valendo. Esta ação não pode ser desfeita.',
     back: 'Voltar aos escopos padrão',
     open: 'Ver ou editar',
+    emptyTitle: 'Nenhum acesso padrão ainda',
+    emptyHint:
+      'Adicione um para que todos com permissão de operação acessem os registros escolhidos.',
   },
   sharingRules: {
     title: 'Regras de compartilhamento',
@@ -121,6 +124,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Suas alterações não foram salvas.',
     duplicate: 'Este identificador já está em uso. Use outro.',
+    emptyTitle: 'Nenhuma regra de compartilhamento ainda',
+    emptyHint:
+      'Adicione uma para dar a pessoas específicas registros que suas funções não abrangem.',
   },
   restrictionRules: {
     title: 'Regras de restrição',
@@ -152,6 +158,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     changed:
       'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Suas alterações não foram salvas.',
     duplicate: 'Este identificador já está em uso. Use outro.',
+    emptyTitle: 'Nenhuma regra de restrição ainda',
+    emptyHint:
+      'Adicione uma para limitar os registros que pessoas específicas podem acessar.',
   },
   permissionCheck: {
     key: {

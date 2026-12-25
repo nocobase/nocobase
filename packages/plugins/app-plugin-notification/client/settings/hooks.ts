@@ -52,12 +52,15 @@ export type Loaded<T> =
   | {
       readonly state: 'error';
       readonly error: RequestFailure;
+      /** The same request is being sent again; its failure stays until that settles. */
+      readonly retrying?: boolean;
     }
   | { readonly state: 'ready'; readonly data: T };
 
 /**
  * Loads `load()` once per `key`, with a way to load it again. While it loads again for the same `key`, the last result
- * stays, so a reload does not blank what is shown; the third value tells whether the latest load is still running.
+ * or failure stays, so a reload does not blank what is shown; the third value tells whether the latest load is still
+ * running.
  */
 export function useLoaded<T>(
   load: () => Promise<T>,
@@ -100,14 +103,14 @@ export function useLoaded<T>(
       current = false;
     };
   }, [id]);
-  return [
-    result?.key === id ||
-    (result?.base === key && result.value.state === 'ready')
-      ? result.value
-      : { state: 'loading' },
-    reload,
-    result?.key !== id,
-  ] as const;
+  const loading = result?.key !== id;
+  const value: Loaded<T> =
+    result?.base !== key
+      ? { state: 'loading' }
+      : loading && result.value.state === 'error'
+        ? { ...result.value, retrying: true }
+        : result.value;
+  return [value, reload, loading] as const;
 }
 
 /** Tells `onLoadingChange` whether `loading`, and that nothing loads any more once the component unmounts. */
