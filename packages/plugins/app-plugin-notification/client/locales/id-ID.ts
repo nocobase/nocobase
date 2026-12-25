@@ -86,6 +86,8 @@ const idID: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
     unsaved: 'Ada perubahan yang belum disimpan',
+    emptyHint:
+      'Templat muncul di sini setelah plugin mendaftarkannya dalam kode.',
   },
   logs: {
     deliveryOperations: 'Operasi pengiriman',
@@ -475,6 +477,9 @@ const idID: LocaleResource<typeof enUS> = {
       timeout: 'Waktu permintaan habis',
       unknown: 'Pengiriman gagal',
     },
+    emptyInRange: 'Tidak ada pengiriman dalam rentang waktu ini',
+    emptyInRangeHint:
+      'Pilih rentang waktu yang lebih panjang untuk melihat pengiriman sebelumnya.',
   },
   preferences: {
     title: 'Notifikasi',

@@ -462,9 +462,15 @@ describe('notification template directory', () => {
       'Search notification templates',
     );
     fireEvent.change(search, { target: { value: 'missing' } });
-    expect(screen.getByText('No templates match these filters.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No templates match these filters')).toBeVisible();
+    // The filters stay above, with the button that clears them under the message.
+    expect(search).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
+    );
     expect(screen.getByRole('rowgroup', { name: 'Tasks' })).toBeVisible();
+    await waitFor(() => expect(search).toHaveFocus());
     fireEvent.change(search, { target: { value: 'missing' } });
     fireEvent.change(search, { target: { value: 'invitation' } });
     expect(screen.queryByRole('rowgroup', { name: 'Tasks' })).toBeNull();
@@ -513,8 +519,9 @@ describe('notification template directory', () => {
   it('distinguishes an empty registry from denied access and a retryable failure', async () => {
     await renderPage({ list: { data: [] } });
     expect(
-      await screen.findByText('There are no notification templates yet.'),
+      await screen.findByText('No notification templates yet'),
     ).toBeVisible();
+    expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
   it('does not offer retry on a permission denial', async () => {

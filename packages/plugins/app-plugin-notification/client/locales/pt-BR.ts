@@ -87,6 +87,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Variáveis desconhecidas {{variables}}. Corrija antes de salvar.',
     unsaved: 'Alterações não salvas',
+    emptyHint:
+      'Os modelos aparecem aqui quando um plugin os registra no código.',
   },
   logs: {
     deliveryOperations: 'Operações de envio',
@@ -485,6 +487,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       timeout: 'O tempo da solicitação esgotou',
       unknown: 'Falha no envio',
     },
+    emptyInRange: 'Nenhum envio neste período',
+    emptyInRangeHint: 'Escolha um período maior para ver envios anteriores.',
   },
   preferences: {
     title: 'Notificações',

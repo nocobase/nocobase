@@ -89,6 +89,8 @@ const frFR: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Variables inconnues {{variables}}. Corrigez-les avant d’enregistrer.',
     unsaved: 'Modifications non enregistrées',
+    emptyHint:
+      'Les modèles apparaissent ici dès qu’un plugin les enregistre dans son code.',
   },
   logs: {
     deliveryOperations: 'Suivi des envois',
@@ -494,6 +496,9 @@ const frFR: LocaleResource<typeof enUS> = {
       timeout: 'Délai de la requête dépassé',
       unknown: 'Échec de l’envoi',
     },
+    emptyInRange: 'Aucun envoi sur cette période',
+    emptyInRangeHint:
+      'Choisissez une période plus longue pour voir les envois antérieurs.',
   },
   preferences: {
     title: 'Notifications',

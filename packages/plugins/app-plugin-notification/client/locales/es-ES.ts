@@ -86,6 +86,8 @@ const esES: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Variables desconocidas {{variables}}. Corrígelas antes de guardar.',
     unsaved: 'Cambios sin guardar',
+    emptyHint:
+      'Las plantillas aparecen aquí cuando un plugin las registra en el código.',
   },
   logs: {
     deliveryOperations: 'Operaciones de envío',
@@ -486,6 +488,9 @@ const esES: LocaleResource<typeof enUS> = {
       timeout: 'Se agotó el tiempo de espera de la solicitud',
       unknown: 'El envío falló',
     },
+    emptyInRange: 'No hay envíos en este intervalo',
+    emptyInRangeHint:
+      'Elija un intervalo más largo para ver envíos anteriores.',
   },
   preferences: {
     title: 'Notificaciones',

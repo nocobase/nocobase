@@ -85,6 +85,7 @@ const viVN: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
     unsaved: 'Có thay đổi chưa lưu',
+    emptyHint: 'Mẫu sẽ hiển thị tại đây sau khi plugin đăng ký trong mã.',
   },
   logs: {
     deliveryOperations: 'Hoạt động gửi',
@@ -470,6 +471,9 @@ const viVN: LocaleResource<typeof enUS> = {
       timeout: 'Yêu cầu đã hết thời gian chờ',
       unknown: 'Gửi thất bại',
     },
+    emptyInRange: 'Không có lần gửi nào trong khoảng thời gian này',
+    emptyInRangeHint:
+      'Chọn khoảng thời gian dài hơn để xem các lần gửi trước đó.',
   },
   preferences: {
     title: 'Thông báo',

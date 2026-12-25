@@ -90,6 +90,8 @@ const deDE: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
     unsaved: 'Ungespeicherte Änderungen',
+    emptyHint:
+      'Vorlagen erscheinen hier, sobald ein Plugin sie im Code registriert.',
   },
   logs: {
     deliveryOperations: 'Zustellungen',
@@ -491,6 +493,9 @@ const deDE: LocaleResource<typeof enUS> = {
       timeout: 'Zeitüberschreitung bei der Anfrage',
       unknown: 'Zustellung fehlgeschlagen',
     },
+    emptyInRange: 'Keine Zustellungen in diesem Zeitraum',
+    emptyInRangeHint:
+      'Wählen Sie einen längeren Zeitraum, um ältere Zustellungen zu sehen.',
   },
   preferences: {
     title: 'Benachrichtigungen',

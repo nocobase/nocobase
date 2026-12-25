@@ -393,10 +393,15 @@ describe('delivery source', () => {
 });
 
 describe('delivery log pages', () => {
-  function Log({ onChanged }: { onChanged: () => void }): ReactElement {
-    const [filter, setFilter] = useState<Record<string, string | undefined>>({
-      pageSize: '10',
-    });
+  function Log({
+    onChanged,
+    initial = { pageSize: '10' },
+  }: {
+    onChanged: () => void;
+    initial?: Record<string, string | undefined>;
+  }): ReactElement {
+    const [filter, setFilter] =
+      useState<Record<string, string | undefined>>(initial);
     const [selected, setSelected] = useState<string | null>(null);
     return (
       <DeliveriesTab
@@ -414,6 +419,65 @@ describe('delivery log pages', () => {
   const row = (id: string, status = 'accepted') => ({
     ...failed,
     delivery: { ...failed.delivery, id, status },
+  });
+
+  it('tells an empty time range, unmatched filters and an empty log apart, keeping the filters', async () => {
+    const { unmount } = await render(
+      <Log onChanged={() => {}} initial={{ q: 'missing' }} />,
+      ({ path }) =>
+        path === 'notifications/deliveries'
+          ? { data: [], meta: { statusCounts: {}, total: 0 } }
+          : permissions(['read']),
+      [],
+    );
+    expect(await screen.findByText(enUS.deliveries.noResults)).toBeVisible();
+    expect(screen.queryByText(/in total|^Page /u)).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
+    );
+    // The default time range still applies, so this is not an empty log.
+    expect(await screen.findByText(enUS.deliveries.emptyInRange)).toBeVisible();
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    unmount();
+    await render(
+      <Log onChanged={() => {}} initial={{ range: 'all' }} />,
+      ({ path }) =>
+        path === 'notifications/deliveries'
+          ? { data: [], meta: { statusCounts: {}, total: 0 } }
+          : permissions(['read']),
+      [],
+    );
+    expect(await screen.findByText(enUS.deliveries.emptyTitle)).toBeVisible();
+    expect(screen.getByRole('toolbar')).toBeVisible();
+  });
+
+  it('shows only the failure of a first read, and never the rows of other filters', async () => {
+    let failing = true;
+    await render(
+      <Log onChanged={() => {}} />,
+      ({ path }) =>
+        path !== 'notifications/deliveries'
+          ? permissions(['read'])
+          : failing
+            ? new Response(null, { status: 503 })
+            : { data: [row('d1')], meta: { statusCounts: {}, total: 1 } },
+      [],
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      enUS.settings.errors.failed,
+    );
+    expect(screen.queryByText(/in total/u)).toBeNull();
+    expect(screen.queryByText(enUS.deliveries.emptyInRange)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('1 in total')).toBeVisible();
+    failing = true;
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'other' } });
+    fireEvent.submit(search);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('pages by number from the server and retries a failed delivery on the current page', async () => {
@@ -1091,6 +1155,59 @@ describe('notification settings page', () => {
     fireEvent.click(refresh);
     await waitFor(() => expect(pending).toHaveLength(2));
     expect(refresh).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('hides the filters without a channel, and offers to clear them when none matches', async () => {
+    const { unmount } = await renderSettings(['read'], [], []);
+    expect(await screen.findByText(enUS.channels.emptyTitle)).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText(/in total/u)).toBeNull();
+    unmount();
+    await renderSettings(['read'], [channel({})], []);
+    await rowOf('mail');
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText(enUS.channels.noMatches)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
+    );
+    await rowOf('mail');
+    await waitFor(() => expect(search).toHaveFocus());
+  });
+
+  it('keeps the reason of a failed first read during a retry, without a create button', async () => {
+    const pending: ((response: Response) => void)[] = [];
+    let reads = 0;
+    await renderSettings(['read', 'manage', 'configure'], [channel({})], [], {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      answer: ({ method, path }) => {
+        if (method !== 'GET' || path !== 'notifications/channels')
+          return undefined;
+        reads += 1;
+        if (reads === 1) return new Response(null, { status: 503 });
+        return reads === 2
+          ? new Promise<Response>((resolve) => pending.push(resolve))
+          : undefined;
+      },
+    });
+    expect(await screen.findByText(enUS.settings.errors.failed)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add channel' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(screen.getByText(enUS.settings.errors.failed)).toBeVisible();
+    pending[0]!(new Response(null, { status: 503 }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await rowOf('mail');
+    expect(screen.getByRole('button', { name: 'Add channel' })).toBeVisible();
   });
 
   it('keeps Refresh busy until the delivery log opened after another tab arrives', async () => {

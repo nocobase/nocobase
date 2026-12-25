@@ -1,4 +1,9 @@
-import { copyText, useToaster } from '@nocobase/app-client';
+import {
+  copyText,
+  ListEmpty,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowRightIcon,
@@ -6,11 +11,12 @@ import {
   CircleAlertIcon,
   CopyIcon,
   EllipsisVerticalIcon,
+  RadioTowerIcon,
   SearchIcon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import { DataTable } from '../components/data-table/index.js';
 import {
@@ -84,7 +90,6 @@ import {
 import { OptionSelect } from './setting-fields.js';
 import {
   ChannelTypeIcon,
-  EmptyState,
   LoadState,
   ToneBadge,
   type SettingsLinkTarget,
@@ -252,6 +257,7 @@ export function ChannelsTab({
   const [restoring, setRestoring] = useState<NotificationChannelView | null>(
     null,
   );
+  const searchRef = useRef<HTMLInputElement>(null);
   if (loaded.state !== 'ready')
     return <LoadState loaded={loaded} onRetry={reload} />;
   const { data: channels, meta } = loaded.data;
@@ -302,6 +308,7 @@ export function ChannelsTab({
         <SearchIcon aria-hidden='true' />
       </InputGroupAddon>
       <InputGroupInput
+        ref={searchRef}
         aria-label={t('channels.search')}
         placeholder={t('channels.search')}
         value={query}
@@ -338,7 +345,7 @@ export function ChannelsTab({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      {isPhone ? (
+      {channels.length === 0 ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           {searchInput('min-w-0 flex-1')}
           <MobileFilterSheet
@@ -403,40 +410,41 @@ export function ChannelsTab({
           ) : null}
         </div>
       )}
-      <DataTable
-        columns={CHANNEL_COLUMNS}
-        meta={tableMeta}
-        data={rows}
-        rowCount={matches.length}
-        pagination={{ pageIndex, pageSize: page.pageSize }}
-        onPaginationChange={(next) =>
-          setPage(
-            next.pageSize === page.pageSize
-              ? next
-              : { pageIndex: 0, pageSize: next.pageSize },
-          )
-        }
-        pageSizeOptions={PAGE_SIZES}
-        columnClassName={{ actions: 'w-px text-right' }}
-        summary={t('channels.total', { count: matches.length })}
-        getRowId={(row) => row.name}
-        empty={
-          filtered ? (
-            <EmptyState
-              title={t('channels.noMatches')}
-              action={
-                <Button variant='outline' size='sm' onClick={clear}>
-                  {t('deliveries.clearFilters')}
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState title={t('channels.emptyTitle')}>
-              {t('channels.emptyHint')}
-            </EmptyState>
-          )
-        }
-      />
+      {channels.length === 0 ? (
+        <ListEmpty
+          icon={<RadioTowerIcon />}
+          title={t('channels.emptyTitle')}
+          description={t('channels.emptyHint')}
+        />
+      ) : matches.length === 0 ? (
+        <ListNoResults
+          title={t('channels.noMatches')}
+          onClear={() => {
+            clear();
+            // The button that cleared the filters leaves with them.
+            requestAnimationFrame(() => searchRef.current?.focus());
+          }}
+        />
+      ) : (
+        <DataTable
+          columns={CHANNEL_COLUMNS}
+          meta={tableMeta}
+          data={rows}
+          rowCount={matches.length}
+          pagination={{ pageIndex, pageSize: page.pageSize }}
+          onPaginationChange={(next) =>
+            setPage(
+              next.pageSize === page.pageSize
+                ? next
+                : { pageIndex: 0, pageSize: next.pageSize },
+            )
+          }
+          pageSizeOptions={PAGE_SIZES}
+          columnClassName={{ actions: 'w-px text-right' }}
+          summary={t('channels.total', { count: matches.length })}
+          getRowId={(row) => row.name}
+        />
+      )}
       {adding || openChannel ? (
         <ChannelFormDialog
           key={adding ? 'new' : openChannel?.name}

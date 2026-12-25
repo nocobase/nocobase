@@ -88,6 +88,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     unknownVariables:
       '不明な変数があります：{{variables}}。修正してから保存してください。',
     unsaved: '未保存の変更があります',
+    emptyHint:
+      'プラグインがコードでテンプレートを登録すると、ここに表示されます。',
   },
   logs: {
     deliveryOperations: '配信状況',
@@ -474,6 +476,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       timeout: 'リクエストがタイムアウトしました',
       unknown: '配信に失敗しました',
     },
+    emptyInRange: 'この期間の配信はありません',
+    emptyInRangeHint: '期間を長くすると、以前の配信を表示できます。',
   },
   preferences: {
     title: '通知',
