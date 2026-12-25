@@ -83,6 +83,7 @@ export function ArchivedMembers({ archiveId }: { archiveId: string }) {
 - `api` answers the management calls of the pages and drawers, `directory` those of the pickers and names. Memoize both; the `key` starts a new source from fresh pages. Names are cached per source.
 - `readOnly` hides every control that changes something, even from a viewer with `department.manage`; browsing and search stay. It is not a permission: refuse writes on the server behind `api`. Buttons registered through `memberListActions` are not hidden; read `useDepartmentWorkspace().readOnly` in them.
 - `createButton: 'primary' | 'outline'` sets the look of Add department and Add job title and draws Add members as an outline button. Leave it out to keep the usual look.
+- `createDepartmentApi(client)` from `@nocobase/app-plugin-department/client` builds `api` over any client with `request()`. When your source answers the same requests under another path, pass one that rewrites `path`, then replace the calls that differ.
 - `revision` names the state of the source. A new value reads the department tree, the members and the job titles again while what is on screen stays, and leaves an open dialog or drawer as it is. Keep `api` and `directory` the same objects then.
 - `highlight: { kind: 'department' | 'person' | 'jobTitle', id }` scrolls to that row and tints it for a moment, opening the departments above it first. Pass a new object each time; the URL (`?department=`, `?person=&personName=`, `?q=`) is what selects or searches.
 - The page and permission checks of the pages still apply: the viewer needs `department.read`, and `department.manage` to change anything.
@@ -148,7 +149,7 @@ Give the route the same `navigation.order` as the tab: the Departments entry of 
 - It reaches only panels the page opens itself. The application opens the panel of a route that declares `presentation`, over the whole page, so drop it from the children: `departmentPageChildren('members').map(({ presentation: _, ...route }) => route)`.
 - `returnFocus` names where focus goes when the element that opened the panel is gone.
 
-Windows of your own that open beside them use `RouteDrawer` and `RouteDialog` from the `page-kit` entry, which follow the same region.
+Windows of your own that open beside them use `RouteDrawer` and `RouteDialog` from the `page-kit` entry, which follow the same region, and `useDiscardGuard` to ask before unsaved input is lost. A list of your own beside them can use `DataTable`, `DataTableColumnHeader`, `DataTableSearch`, `RecordLink`, `RowActions` and `useTableUrlState` from the same entry.
 
 ## Reuse the components in an ejected copy
 

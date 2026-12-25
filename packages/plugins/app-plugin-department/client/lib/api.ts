@@ -270,7 +270,13 @@ function query(
   );
 }
 
-export function createDepartmentApi(api: ApiClient): DepartmentApi {
+/**
+ * The management calls of the pages over `api`. A workspace whose source answers the same requests under another path
+ * passes a client that rewrites the path, and replaces the calls that work differently there.
+ */
+export function createDepartmentApi(
+  api: Pick<ApiClient, 'request'>,
+): DepartmentApi {
   const data = async <T>(
     request: Parameters<ApiClient['request']>[0],
   ): Promise<T> => (await api.request<{ data: T }>(request)).data;
