@@ -10,11 +10,8 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',
     signIn: 'Masuk',
-    empty: 'Belum ada data',
-    noResults: 'Tidak ada hasil',
     forbidden: 'Akses ditolak',
     unauthenticated: 'Sesi berakhir',
-    failed: 'Tidak dapat memuat daftar',
   },
   pendingFeedback: {
     longWait:
@@ -42,8 +39,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     justNow: 'baru saja',
     back: 'Kembali ke penyimpanan file',
-    emptyDisks:
-      'Belum ada disk yang dikonfigurasi. Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
     tabs: { disks: 'Penyimpanan', usages: 'Fitur' },
     hints: {
       title_one: '{{count}} pemberitahuan',
@@ -208,8 +203,6 @@ const idID: LocaleResource<typeof enUS> = {
     filesUnavailable: 'Tidak dapat dihitung',
     empty: {
       title: 'Belum ada fitur yang menyimpan file',
-      description:
-        'Tabel file dibuat oleh plugin atau kode aplikasi. Setelah plugin dengan lampiran dipasang (seperti proyek, basis pengetahuan, atau agen), plugin itu muncul di sini tanpa pengaturan tambahan.',
       defaultDisk:
         'Pengaturan penyimpanan tetap berlaku: tabel file yang ditambahkan kemudian menyimpan file di {{disk}} secara default.',
     },
@@ -223,6 +216,12 @@ const idID: LocaleResource<typeof enUS> = {
         'Tidak ada penjelajah file global: file adalah milik fiturnya masing-masing dan dilihat sesuai izin setiap fitur.',
       readOnly:
         'Fitur dideklarasikan oleh kode plugin atau aplikasi (tabel file, disk, metode unduhan). Daftar ini hanya-baca; tabel file tidak dapat dibuat di sini.',
+    },
+    loadFailed: 'Penyimpanan file tidak dapat dimuat',
+    noDisks: {
+      title: 'Belum ada disk yang dikonfigurasi',
+      description:
+        'Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
     },
   },
   'files.ooxmlLoadFailed': 'Tidak dapat merender file Office Open XML ini.',

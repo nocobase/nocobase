@@ -10,11 +10,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     retrying: 'Tentando novamente…',
     signIn: 'Entrar',
-    empty: 'Ainda não há dados',
-    noResults: 'Nenhum resultado',
     forbidden: 'Acesso negado',
     unauthenticated: 'Sessão expirada',
-    failed: 'Não foi possível carregar a lista',
   },
   pendingFeedback: {
     longWait:
@@ -42,8 +39,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     justNow: 'agora mesmo',
     back: 'Voltar ao armazenamento de arquivos',
-    emptyDisks:
-      'Nenhum disco está configurado. Adicione um em `drive.disks` no `config.yml` e implante novamente.',
     tabs: { disks: 'Armazenamento', usages: 'Recursos' },
     hints: {
       title_one: '{{count}} aviso',
@@ -216,8 +211,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     filesUnavailable: 'Não foi possível contar',
     empty: {
       title: 'Nenhum recurso armazena arquivos ainda',
-      description:
-        'As tabelas de arquivos são criadas por plugins ou pelo código da aplicação. Quando um plugin com anexos é instalado (como projetos, bases de conhecimento ou agentes), ele aparece aqui sem configuração adicional.',
       defaultDisk:
         'As configurações de armazenamento continuam valendo: tabelas de arquivos adicionadas depois armazenam arquivos em {{disk}} por padrão.',
     },
@@ -230,6 +223,12 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Não há um navegador de arquivos global: os arquivos pertencem aos seus recursos e são visualizados conforme as permissões de cada recurso.',
       readOnly:
         'Os recursos são declarados pelo código do plugin ou da aplicação (tabela de arquivos, disco, método de download). Esta lista é somente leitura; não é possível criar tabelas de arquivos aqui.',
+    },
+    loadFailed: 'Não foi possível carregar o armazenamento de arquivos',
+    noDisks: {
+      title: 'Nenhum disco está configurado',
+      description:
+        'Adicione um em `drive.disks` no `config.yml` e implante novamente.',
     },
   },
   'files.ooxmlLoadFailed':

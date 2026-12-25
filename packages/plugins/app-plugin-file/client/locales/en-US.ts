@@ -6,11 +6,8 @@ export default {
     retry: 'Retry',
     retrying: 'Retrying…',
     signIn: 'Sign in',
-    empty: 'No data yet',
-    noResults: 'No results',
     forbidden: 'Access denied',
     unauthenticated: 'Session expired',
-    failed: 'Unable to load list',
   },
   pendingFeedback: {
     longWait: 'This is taking longer than usual. You can keep waiting.',
@@ -36,8 +33,6 @@ export default {
     },
     justNow: 'just now',
     back: 'Back to file storage',
-    emptyDisks:
-      'No disk is configured. Add one under `drive.disks` in `config.yml` and redeploy.',
     tabs: { disks: 'Storage', usages: 'Features' },
     hints: {
       title_one: '{{count}} notice',
@@ -206,8 +201,6 @@ export default {
     filesUnavailable: 'Could not be counted',
     empty: {
       title: 'No feature stores files yet',
-      description:
-        'File tables are created by plugins or application code. Once a plugin with attachments is installed (such as projects, knowledge bases or agents), it appears here without further setup.',
       defaultDisk:
         'Storage settings still apply: file tables added later store files on {{disk}} by default.',
     },
@@ -221,6 +214,11 @@ export default {
         'There is no global file browser: files belong to their features and are viewed under each feature’s permissions.',
       readOnly:
         'Features are declared by plugin or application code (file table, disk, download method). This list is read-only; file tables cannot be created here.',
+    },
+    loadFailed: 'Unable to load file storage',
+    noDisks: {
+      title: 'No disk is configured',
+      description: 'Add one under `drive.disks` in `config.yml` and redeploy.',
     },
   },
   'files.ooxmlLoadFailed': 'Unable to render this Office Open XML file.',

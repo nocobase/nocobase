@@ -11,11 +11,8 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayer',
     retrying: 'Nouvelle tentative…',
     signIn: 'Se connecter',
-    empty: 'Aucune donnée pour le moment',
-    noResults: 'Aucun résultat',
     forbidden: 'Accès refusé',
     unauthenticated: 'Session expirée',
-    failed: 'Impossible de charger la liste',
   },
   pendingFeedback: {
     longWait:
@@ -44,8 +41,6 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     justNow: 'à l’instant',
     back: 'Retour au stockage des fichiers',
-    emptyDisks:
-      'Aucun disque n’est configuré. Ajoutez-en un sous `drive.disks` dans `config.yml`, puis redéployez.',
     tabs: { disks: 'Stockage', usages: 'Fonctionnalités' },
     hints: {
       title_one: '{{count}} avertissement',
@@ -221,8 +216,6 @@ const frFR: LocaleResource<typeof enUS> = {
     filesUnavailable: 'Impossible de compter',
     empty: {
       title: 'Aucune fonctionnalité ne stocke encore de fichiers',
-      description:
-        'Les tables de fichiers sont créées par des plugins ou par le code de l’application. Une fois un plugin avec pièces jointes installé (projets, bases de connaissances ou agents, par exemple), il apparaît ici sans autre configuration.',
       defaultDisk:
         'Les paramètres de stockage s’appliquent toujours : les tables de fichiers ajoutées plus tard stockent leurs fichiers sur {{disk}} par défaut.',
     },
@@ -237,6 +230,12 @@ const frFR: LocaleResource<typeof enUS> = {
         'Il n’existe pas d’explorateur de fichiers global : les fichiers appartiennent à leurs fonctionnalités et se consultent selon les autorisations de chacune.',
       readOnly:
         'Les fonctionnalités sont déclarées par le code des plugins ou de l’application (table de fichiers, disque, mode de téléchargement). Cette liste est en lecture seule ; aucune table de fichiers ne peut être créée ici.',
+    },
+    loadFailed: 'Impossible de charger le stockage des fichiers',
+    noDisks: {
+      title: 'Aucun disque n’est configuré',
+      description:
+        'Ajoutez-en un sous `drive.disks` dans `config.yml`, puis redéployez.',
     },
   },
   'files.ooxmlLoadFailed':
