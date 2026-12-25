@@ -248,7 +248,12 @@ function DetailBody({
             {t('detail.runsHint')}
           </span>
         </div>
-        {neverRan ? null : <HistoryFilterBar filters={filters} />}
+        {neverRan ? null : (
+          <HistoryFilterBar
+            filters={filters}
+            empty={!runs.loading && !runs.error && runs.items.length === 0}
+          />
+        )}
         {runs.error ? (
           <LoadError
             title={t('runs.loadFailed')}

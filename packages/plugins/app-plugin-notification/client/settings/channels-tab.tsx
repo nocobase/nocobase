@@ -403,7 +403,8 @@ export function ChannelsTab({
             }}
             options={healthOptions}
           />
-          {filtered ? (
+          {/* Without a match the message below the filters clears them. */}
+          {filtered && matches.length > 0 ? (
             <Button variant='ghost' onClick={clear}>
               {t('deliveries.clearFilters')}
             </Button>

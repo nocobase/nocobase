@@ -712,7 +712,8 @@ export function DeliveriesTab({
                 </Button>
               ) : null}
             </form>
-            {filtered ? (
+            {/* Without a match the message below the filters clears them. */}
+            {filtered && !(conditioned && shown && total === 0) ? (
               <Button
                 variant='ghost'
                 onClick={() => {

@@ -267,7 +267,10 @@ export function TasksTab({
               ))}
             </SelectContent>
           </Select>
-          {filtered ? <ResetButton onClick={clear} /> : null}
+          {/* Without a match the message below the filters clears them. */}
+          {filtered && shown.length > 0 ? (
+            <ResetButton onClick={clear} />
+          ) : null}
           <div className='relative w-full sm:ml-auto sm:w-72'>
             <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
             <Input

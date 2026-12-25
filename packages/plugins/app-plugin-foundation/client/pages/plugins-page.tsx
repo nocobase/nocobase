@@ -112,7 +112,8 @@ export default function PluginsPage(): ReactElement {
             search,
             setFilter,
             setSearch,
-            filtered,
+            // Without a match the message below the filters clears them.
+            filtered: filtered && groups.length > 0,
             clearFilters,
             searchRef,
           }}

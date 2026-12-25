@@ -334,7 +334,7 @@ export function MailSignatureManager({
               density='inline'
               icon={<Mail />}
               title={t('settings.accounts.emptyTitle', {
-                defaultValue: 'No accounts connected.',
+                defaultValue: 'No accounts connected',
               })}
             />
           ) : signatureCount === 0 ? (

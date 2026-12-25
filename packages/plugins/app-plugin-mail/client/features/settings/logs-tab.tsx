@@ -187,6 +187,8 @@ function LogFiltersBar({
     label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
   }));
   const filterCount = (state.status ? 1 : 0) + (state.userId ? 1 : 0);
+  const { page } = state;
+  const unmatched = !page.loading && !page.error && page.items.length === 0;
   const accountChip = state.account ? (
     <span
       className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
@@ -298,7 +300,8 @@ function LogFiltersBar({
           options={windowOptions}
           value={state.timeWindow}
         />
-        {state.filtered ? (
+        {/* Without a match the message below the filters clears them. */}
+        {state.filtered && !unmatched ? (
           <Button onClick={state.clear} variant='ghost'>
             {t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',

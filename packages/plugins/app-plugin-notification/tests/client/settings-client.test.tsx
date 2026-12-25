@@ -432,9 +432,7 @@ describe('delivery log pages', () => {
     );
     expect(await screen.findByText(enUS.deliveries.noResults)).toBeVisible();
     expect(screen.queryByText(/in total|^Page /u)).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     // The default time range still applies, so this is not an empty log.
     expect(await screen.findByText(enUS.deliveries.emptyInRange)).toBeVisible();
     expect(screen.getByRole('toolbar')).toBeVisible();
@@ -1169,9 +1167,7 @@ describe('notification settings page', () => {
     fireEvent.change(search, { target: { value: 'missing' } });
     expect(screen.getByText(enUS.channels.noMatches)).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await rowOf('mail');
     await waitFor(() => expect(search).toHaveFocus());
   });

@@ -460,6 +460,8 @@ describe('Schedules page', () => {
     await waitFor(() => hasText(enUS.tasks.noMatch) || undefined);
     expect(document.querySelector('table')).toBeNull();
     expect(search.isConnected).toBe(true);
+    // The message clears the filters, so the toolbar offers no second button for it.
+    expect(control(enUS.page.reset)).toBeUndefined();
     await click(await waitFor(() => control('Clear filters')));
     await waitFor(() => titles().includes('Task a') || undefined);
     unmount?.();

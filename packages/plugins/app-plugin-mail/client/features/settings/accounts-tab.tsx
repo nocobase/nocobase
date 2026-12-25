@@ -136,6 +136,13 @@ export function AccountsTab({
   };
   const isEmpty =
     !accounts.loading && !accounts.error && accounts.total === 0 && !filtered;
+  // The message in place of the list clears the filters then.
+  const unmatched =
+    !accounts.loading && !accounts.error && accounts.items.length === 0;
+  // A first read that failed leaves nothing to search or filter; a page read before keeps its filters.
+  const [everRead, setEverRead] = useState(false);
+  if (!everRead && !accounts.loading && !accounts.error) setEverRead(true);
+  const unread = Boolean(accounts.error) && !everRead;
   const statusOptions = [
     {
       value: '',
@@ -170,7 +177,7 @@ export function AccountsTab({
   ];
   return (
     <div className='space-y-4'>
-      {isEmpty ? null : isPhone ? (
+      {isEmpty || unread ? null : isPhone ? (
         <div className='flex items-center gap-2'>
           <InputGroup className='min-w-0 flex-1'>
             <InputGroupAddon>
@@ -308,7 +315,7 @@ export function AccountsTab({
               searchable
               value={provider}
             />
-            {filtered ? (
+            {filtered && !unmatched ? (
               <Button onClick={clearFilters} variant='ghost'>
                 {t('pages.settings.clearFilters', {
                   defaultValue: 'Clear filters',

@@ -114,18 +114,26 @@ export function HistoryEmpty({
       icon={<HistoryIcon />}
       title={t('runs.emptyInRange')}
       description={t('runs.emptyInRangeHint')}
-      onClear={defaultRange === 'all' ? clear : undefined}
+      onClear={emptyClears(filters) ? clear : undefined}
     />
   );
+}
+
+/** Whether `HistoryEmpty` offers to clear the filters. */
+function emptyClears({ state, defaultRange }: HistoryFilters): boolean {
+  return narrowed(state) || (state.range !== 'all' && defaultRange === 'all');
 }
 
 export function HistoryFilterBar({
   filters,
   schedules,
+  empty = false,
 }: {
   readonly filters: HistoryFilters;
   /** Offers the task select when given. */
   readonly schedules?: readonly ScheduleView[];
+  /** `HistoryEmpty` shows below, so the bar leaves the reset to it where it offers one. */
+  readonly empty?: boolean;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
   const isPhone = useIsPhone();
@@ -271,7 +279,7 @@ export function HistoryFilterBar({
         }}
         options={rangeOptions}
       />
-      {changed ? (
+      {changed && !(empty && emptyClears(filters)) ? (
         <ResetButton onClick={() => setState(initialFilters(defaultRange))} />
       ) : null}
     </div>

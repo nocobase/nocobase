@@ -1,4 +1,4 @@
-import { ListNoResults } from '@nocobase/app-client';
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDownLeft,
@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleAlert,
   Filter,
+  Mail,
   Paperclip,
   Search,
   Star,
@@ -149,6 +150,8 @@ export function MailTeamView({
     defaultValue: 'Subject keyword',
   });
   /** The filters beside the search: inline on a wide screen, under their labels in the bottom sheet on a phone. */
+  const unmatched =
+    !messages.loading && !messages.error && messages.items.length === 0;
   const filters = (place: 'bar' | 'sheet'): ReactElement => {
     // Beside the search a list is as wide as its choice needs, so no translation is cut off.
     const listWidth = place === 'sheet' ? 'w-full' : 'w-fit min-w-32';
@@ -301,7 +304,8 @@ export function MailTeamView({
             {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
           </label>
         </div>
-        {filtered ? (
+        {/* Without a match the message in place of the list clears the filters; the phone's sheet covers it. */}
+        {filtered && (place === 'sheet' || !unmatched) ? (
           <Button
             className={place === 'sheet' ? 'self-start' : undefined}
             onClick={resetFilters}
@@ -521,11 +525,11 @@ export function MailTeamView({
         <MailDataList
           columns={columns}
           empty={
-            <ListNoResults
-              title={t('pages.team.empty', {
-                defaultValue: 'No synchronized mail matches',
-              })}
-            />
+            filtered ? (
+              <ListNoResults onClear={resetFilters} />
+            ) : (
+              <ListEmpty icon={<Mail />} />
+            )
           }
           error={messages.error}
           loading={messages.loading}

@@ -280,7 +280,7 @@ describe('plugins page', () => {
       });
       await waitFor(() => expect(titles()).toEqual([]));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
       await waitFor(() => expect(titles()).toHaveLength(4));
       expect(
         screen.getByRole('combobox', { name: 'Source' }),
@@ -900,6 +900,8 @@ describe('plugins page', () => {
       await screen.findByRole('tab', { name: 'Needs attention 0' }),
     ).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('No plugins match')).toBeInTheDocument();
+    // The message clears the filters, so the filters offer no second button for it.
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() =>
       expect(screen.getAllByRole('listitem')).toHaveLength(6),

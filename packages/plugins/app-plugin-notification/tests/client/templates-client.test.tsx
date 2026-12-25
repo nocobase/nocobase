@@ -466,9 +466,7 @@ describe('notification template directory', () => {
     // The filters stay above, with the button that clears them under the message.
     expect(search).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('rowgroup', { name: 'Tasks' })).toBeVisible();
     await waitFor(() => expect(search).toHaveFocus());
     fireEvent.change(search, { target: { value: 'missing' } });

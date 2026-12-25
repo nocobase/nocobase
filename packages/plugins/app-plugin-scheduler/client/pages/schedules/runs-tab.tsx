@@ -54,7 +54,11 @@ export function RunsTab({
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <HistoryFilterBar filters={filters} schedules={schedules} />
+        <HistoryFilterBar
+          filters={filters}
+          schedules={schedules}
+          empty={!runs.loading && !runs.error && runs.items.length === 0}
+        />
         {typeof retention === 'number' ? (
           <span className='text-xs text-muted-foreground'>
             {t('runs.kept', { count: retention })}

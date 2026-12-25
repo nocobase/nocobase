@@ -1120,6 +1120,10 @@ describe('[UI] Mail settings page', () => {
       ),
     );
     const kept = await screen.findByRole('tab', { name: /^Active\s*0$/ });
+    // Only the message in place of the list clears the filters then.
+    expect(
+      screen.getAllByRole('button', { name: 'Clear filters' }),
+    ).toHaveLength(1);
     fireEvent.click(
       within(screen.getByRole('tablist', { name: 'Status' })).getByRole('tab', {
         name: /^All/,

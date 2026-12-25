@@ -266,7 +266,8 @@ export function ProvidersTab({
             options={statusOptions}
             value={status}
           />
-          {filtered ? (
+          {/* Without a match the message below the filters clears them. */}
+          {filtered && matches.length > 0 ? (
             <Button onClick={clearFilters} variant='ghost'>
               {t('pages.settings.clearFilters', {
                 defaultValue: 'Clear filters',

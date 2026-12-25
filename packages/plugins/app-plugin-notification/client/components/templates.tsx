@@ -381,7 +381,8 @@ export function NotificationKinds({
                   ))}
                 </SelectContent>
               </Select>
-              {filtered ? (
+              {/* Without a match the message below the filters clears them. */}
+              {filtered && groups.length > 0 ? (
                 <Button
                   variant='ghost'
                   onClick={() => {

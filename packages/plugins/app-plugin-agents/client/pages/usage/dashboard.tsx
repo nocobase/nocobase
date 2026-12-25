@@ -271,6 +271,7 @@ function Toolbar({
   groupTitle,
   groupLabel,
   fetching,
+  unmatched,
   exportReport,
 }: {
   readonly params: ReturnType<typeof useParams>[0];
@@ -278,6 +279,8 @@ function Toolbar({
   readonly groupTitle: string;
   readonly groupLabel: (group: UsageGroupBy) => string;
   readonly fetching: boolean;
+  /** No use matches the filters: the message below offers to clear them. */
+  readonly unmatched: boolean;
   readonly exportReport: ((format: 'csv' | 'json') => void) | null;
 }): ReactElement {
   const { t } = useTranslation();
@@ -474,7 +477,8 @@ function Toolbar({
           onChange={(value) => update({ group: value })}
         />
       ) : null}
-      {filtered ? (
+      {/* Without a match the message below the filters clears them. */}
+      {filtered && !unmatched ? (
         <Button
           variant='ghost'
           className='justify-start sm:justify-center'
@@ -1148,6 +1152,7 @@ function UsageView({
         groupTitle={groupTitle}
         groupLabel={groupLabel}
         fetching={usage.isFetching && Boolean(usage.data)}
+        unmatched={!failure && usage.data?.rows.length === 0}
         exportReport={exportReport}
       />
       {usage.isError && current ? (

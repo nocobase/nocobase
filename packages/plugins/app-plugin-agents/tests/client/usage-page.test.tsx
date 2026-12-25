@@ -346,6 +346,9 @@ describe('Agent management › Usage', () => {
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
     expect(await screen.findByText('usage.noMatch')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'usage.filters.reset' }),
+    ).toBeNull();
     await userEvent.click(
       screen.getByRole('button', { name: 'list.clearFilters' }),
     );
