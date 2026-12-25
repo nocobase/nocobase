@@ -284,7 +284,7 @@ export const dataTableBaseline: Readonly<Record<string, string>> = {
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
     <button type="button"> Status
-  <div class="flex w-full min-w-0 flex-col items-center justify-center px-4 text-center min-h-[max(340px,55svh)] py-12" data-slot="list-placeholder" data-state="no-results">
+  <div class="flex w-full min-w-0 flex-col items-center justify-center px-4 text-center min-h-[max(340px,50svh)] py-12" data-slot="list-placeholder" data-state="no-results">
     <div class="flex max-w-md min-w-0 flex-col items-center" role="status">
       <div aria-hidden="true" class="mb-4 flex size-[40px] shrink-0 items-center justify-center rounded-lg border shadow-2xs [&_svg]:size-[20px] border-border bg-card/90 text-muted-foreground" data-slot="list-placeholder-icon">
         <svg class="lucide lucide-search-x">

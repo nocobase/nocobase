@@ -172,6 +172,10 @@ export function ProjectFiles({
           state={state}
           identity={`${base}/attachments`}
           empty={t('uiReference.noFiles')}
+          // Inside a card, so the short density.
+          placeholder={{ density: 'inline' }}
+          onRetry={files.reload}
+          busy={files.loading}
         >
           <AttachmentList files={attachments} labels={labels} locale={locale} />
         </ListFeedback>

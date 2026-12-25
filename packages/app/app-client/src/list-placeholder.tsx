@@ -52,8 +52,8 @@ export interface ListPlaceholderOptions {
 }
 
 const DENSITY = {
-  // Tall enough to put the content slightly above the middle of the main area.
-  page: 'min-h-[max(340px,55svh)] py-12',
+  // Half the viewport under a page header puts the content slightly above the middle of the main area.
+  page: 'min-h-[max(340px,50svh)] py-12',
   inline: 'min-h-[140px] py-8',
 } as const;
 
