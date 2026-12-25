@@ -47,6 +47,7 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ListError,
   resolveAppUrl,
   usePageBreadcrumb,
   useRealtimeRefresh,
@@ -207,6 +208,7 @@ export function MailWorkspaceView({
     labelId,
     smartView,
     loadingAccounts,
+    accountsError,
     composeAccountId,
     composerRequest,
     counts,
@@ -216,6 +218,8 @@ export function MailWorkspaceView({
     reauthorizationAccounts,
     openComposer,
   } = navigation;
+  // Nothing is known about the person's mailboxes, so neither a list nor connecting a first one is offered.
+  const accountsUnknown = Boolean(accountsError) && accounts.length === 0;
   const { query, setQuery, debouncedQuery } = search;
   const [participant, setParticipant] = useState('');
   const [debouncedParticipant, setDebouncedParticipant] = useState('');
@@ -908,7 +912,7 @@ export function MailWorkspaceView({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [accountsUnknown]);
 
   const syncing = Object.values(syncRuns).some(isActiveSyncRun);
   const accountNames = useMemo(
@@ -1026,64 +1030,85 @@ export function MailWorkspaceView({
   const accountsTarget = inRouteSidebar
     ? MAIL_ACCOUNTS_PAGE_PATH
     : accountsHref;
-  return (
-    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0'>
-      <PageHeader
-        title={title ?? t('workspace.title', { defaultValue: 'Mailboxes' })}
-        description={description}
-        actions={
-          <div className='flex flex-wrap items-center justify-end gap-2'>
+  const retry = (): void => {
+    setError(undefined);
+    navigation.reload();
+    setReloadVersion((version) => version + 1);
+    syncRefresh.retry();
+  };
+  const header = (
+    <PageHeader
+      title={title ?? t('workspace.title', { defaultValue: 'Mailboxes' })}
+      description={description}
+      actions={
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          <Button
+            aria-label={syncLabel}
+            disabled={
+              !canSync ||
+              syncing ||
+              loadingAccounts ||
+              loadingMessages ||
+              loadingConversation
+            }
+            onClick={startSync}
+            variant='outline'
+          >
+            <RefreshCw
+              aria-hidden='true'
+              className={syncing ? 'animate-spin' : undefined}
+            />
+            <span>
+              {syncing
+                ? t('workspace.syncing', {
+                    defaultValue: 'Synchronizing…',
+                  })
+                : syncLabel}
+            </span>
+          </Button>
+          {!inRouteSidebar && accountsHref && accounts.length > 0 ? (
             <Button
-              aria-label={syncLabel}
-              disabled={
-                !canSync ||
-                syncing ||
-                loadingAccounts ||
-                loadingMessages ||
-                loadingConversation
-              }
-              onClick={startSync}
+              render={<a href={resolveAppUrl(accountsHref)} />}
+              nativeButton={false}
+              role='link'
               variant='outline'
             >
-              <RefreshCw
-                aria-hidden='true'
-                className={syncing ? 'animate-spin' : undefined}
-              />
-              <span>
-                {syncing
-                  ? t('workspace.syncing', {
-                      defaultValue: 'Synchronizing…',
-                    })
-                  : syncLabel}
-              </span>
+              {t('nav.devAccounts', { defaultValue: 'Mail settings' })}
             </Button>
-            {!inRouteSidebar && accountsHref && accounts.length > 0 ? (
-              <Button
-                render={<a href={resolveAppUrl(accountsHref)} />}
-                nativeButton={false}
-                role='link'
-                variant='outline'
-              >
-                {t('nav.devAccounts', { defaultValue: 'Mail settings' })}
-              </Button>
-            ) : null}
-            {headerActions}
-            {extensions.slots.workspaceActions.list().map((action) => (
-              <MailSlotBoundary key={action.name}>
-                <action.component
-                  accounts={accounts}
-                  accountId={accountId}
-                  selectedMessage={selectedFullMessage}
-                  reload={() => {
-                    navigation.reload(false);
-                    setReloadVersion((version) => version + 1);
-                  }}
-                />
-              </MailSlotBoundary>
-            ))}
-          </div>
-        }
-      />
+          ) : null}
+          {headerActions}
+          {extensions.slots.workspaceActions.list().map((action) => (
+            <MailSlotBoundary key={action.name}>
+              <action.component
+                accounts={accounts}
+                accountId={accountId}
+                selectedMessage={selectedFullMessage}
+                reload={() => {
+                  navigation.reload(false);
+                  setReloadVersion((version) => version + 1);
+                }}
+              />
+            </MailSlotBoundary>
+          ))}
+        </div>
+      }
+    />
+  );
+  if (accountsUnknown)
+    return (
+      <PageContainer>
+        {header}
+        <ListError
+          description={accountsError}
+          onRetry={retry}
+          retrying={loadingAccounts}
+        />
+      </PageContainer>
+    );
+  const alert = error ?? navigation.error ?? accountsError;
+  return (
+    <PageContainer className='flex h-full min-h-0 min-w-0 flex-col gap-4 space-y-0 sm:gap-6 sm:space-y-0'>
+      {header}
       {reauthorizationAccounts.length > 0 ? (
         <MailReauthorizationNotice
           action={
@@ -1110,21 +1135,12 @@ export function MailWorkspaceView({
           })}
         />
       ) : null}
-      {error || navigation.error ? (
+      {alert ? (
         <Alert variant='destructive'>
           <CircleAlert aria-hidden='true' />
-          <AlertTitle>{error ?? navigation.error}</AlertTitle>
+          <AlertTitle>{alert}</AlertTitle>
           <AlertAction>
-            <Button
-              onClick={() => {
-                setError(undefined);
-                navigation.reload();
-                setReloadVersion((version) => version + 1);
-                syncRefresh.retry();
-              }}
-              size='sm'
-              variant='outline'
-            >
+            <Button onClick={retry} size='sm' variant='outline'>
               {t('workspace.retry', { defaultValue: 'Try again' })}
             </Button>
           </AlertAction>

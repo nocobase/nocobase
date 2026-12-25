@@ -108,6 +108,7 @@ import { mailRoutes } from '../../client/routes.js';
 import MailRouteSidebar from '../../client/components/mail-route-sidebar.js';
 import { useMailComposeAction } from '../../client/hooks/use-mail-compose-action.js';
 import { MailWorkspaceProvider } from '../../client/components/mail-workspace-provider.js';
+import { notifyMailNavigationChanged } from '../../client/hooks/use-mail-navigation.js';
 import { MAIL_ROUTE_ID } from '../../client/hooks/use-mail-workspace.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../../client/components/mail-navigation-icon.js';
 
@@ -340,6 +341,81 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       screen.queryByRole('button', { name: 'Compose' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('says the accounts could not be read, without offering to connect a first one, until a retry reads them', async () => {
+    const accounts = await mail.listAccounts();
+    mail.listAccounts.mockRejectedValue(new Error('Accounts unavailable.'));
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
+
+    expect(await screen.findByText('Accounts unavailable.')).toBeVisible();
+    const expectOnlyFailure = () => {
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText('Connect your first mailbox')).toBeNull();
+      expect(
+        screen.queryByRole('link', { name: 'Connect mail account' }),
+      ).toBeNull();
+      expect(screen.queryByLabelText('Search mail')).toBeNull();
+    };
+    expectOnlyFailure();
+
+    // The failure stays while the accounts are read again, and when that fails too.
+    let fail!: (cause: Error) => void;
+    mail.listAccounts.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.getByRole('button', { name: /Retry/ })).toBeDisabled();
+    expectOnlyFailure();
+    await act(async () => fail(new Error('Still unavailable.')));
+    expect(await screen.findByText('Still unavailable.')).toBeVisible();
+    expectOnlyFailure();
+
+    mail.listAccounts.mockResolvedValue(accounts);
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('button', { name: 'Compose' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mail.listConversations).toHaveBeenCalled();
+  });
+
+  it('offers to connect a first account once a retry finds none', async () => {
+    mail.listAccounts.mockRejectedValueOnce(new Error('Accounts unavailable.'));
+    mail.listAccounts.mockResolvedValue([]);
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('link', { name: 'Connect mail account' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('still offers to connect a first account when only the Providers cannot be read', async () => {
+    mail.listAccounts.mockResolvedValue([]);
+    mail.listProviders.mockRejectedValue(new Error('Providers unavailable.'));
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
+    expect(
+      await screen.findByRole('link', { name: 'Connect mail account' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Providers unavailable.',
+    );
+  });
+
+  it('keeps the mailboxes it has when a later read of the accounts fails', async () => {
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: 'Compose' });
+    mail.listAccounts.mockRejectedValueOnce(new Error('Accounts unavailable.'));
+    act(() => notifyMailNavigationChanged());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Accounts unavailable.',
+    );
+    expect(screen.getByRole('button', { name: 'Compose' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it('offers only connecting an account on a phone while there is no mailbox', async () => {

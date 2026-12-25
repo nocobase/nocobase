@@ -11,6 +11,11 @@ function: Mailbox and message management
     "permission": true
   },
   {
+    "key": "mail-inbox.load-failure",
+    "title": "A user opens Mailboxes while their mail accounts cannot be read",
+    "expected": "The page says the data could not be loaded and why, offers only Retry instead of connecting a first mailbox, and shows the user's mailboxes, or the offer to connect one when they have none, once a retry succeeds."
+  },
+  {
     "key": "mail-inbox.team",
     "title": "A team member opens an authorized shared mailbox",
     "expected": "The team member can read the intended shared message under the assigned access.",

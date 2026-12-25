@@ -52,7 +52,12 @@ export interface MailNavigationState {
   readonly providers: readonly MailProviderView[];
   readonly customLabels: readonly MailLabel[];
   readonly loadingAccounts: boolean;
-  /** The latest failure loading accounts, providers, labels or folders. */
+  /**
+   * Why the latest read of the accounts failed, kept until one succeeds. While `accounts` is empty too, whether the
+   * person has any is unknown.
+   */
+  readonly accountsError: string | undefined;
+  /** The latest failure loading providers, labels or folders. */
   readonly error: string | undefined;
   readonly clearError: () => void;
   /** Accounts the person must reconnect before they synchronize or send again. */
@@ -118,6 +123,7 @@ export function useMailNavigation({
   const [providers, setProviders] = useState<readonly MailProviderView[]>([]);
   const [customLabels, setCustomLabels] = useState<readonly MailLabel[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [accountsError, setAccountsError] = useState<string>();
   const [error, setError] = useState<string>();
   const [accountId, setAccountId] = useState('');
   const accountIdRef = useRef('');
@@ -138,16 +144,17 @@ export function useMailNavigation({
   const [composerRequest, setComposerRequest] = useState<MailComposerRequest>();
   const [completedVersion, setCompletedVersion] = useState(0);
 
-  const requestError = useCallback(
-    (cause: unknown): void => {
-      setError(
-        mailErrorMessage(
-          cause,
-          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-        ),
-      );
-    },
+  const errorMessage = useCallback(
+    (cause: unknown): string =>
+      mailErrorMessage(
+        cause,
+        t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+      ),
     [t],
+  );
+  const requestError = useCallback(
+    (cause: unknown): void => setError(errorMessage(cause)),
+    [errorMessage],
   );
 
   // Only the latest load applies, so a slow earlier answer never replaces a newer one.
@@ -166,9 +173,10 @@ export function useMailNavigation({
         .then(([accountsResult, providersResult, labelsResult]) => {
           if (requestId !== accountsRequestRef.current) return;
           if (accountsResult.status === 'rejected') {
-            requestError(accountsResult.reason);
+            setAccountsError(errorMessage(accountsResult.reason));
             return;
           }
+          setAccountsError(undefined);
           if (providersResult.status === 'rejected')
             requestError(providersResult.reason);
           if (labelsResult.status === 'rejected')
@@ -236,7 +244,7 @@ export function useMailNavigation({
             setLoadingAccounts(false);
         });
     },
-    [mail, requestError],
+    [errorMessage, mail, requestError],
   );
 
   useEffect(() => {
@@ -523,6 +531,7 @@ export function useMailNavigation({
       providers,
       customLabels,
       loadingAccounts,
+      accountsError,
       error,
       clearError,
       reauthorizationAccounts,
@@ -556,6 +565,7 @@ export function useMailNavigation({
       accountFolderGroups,
       accountId,
       accounts,
+      accountsError,
       canSend,
       clearError,
       closeComposer,
