@@ -31,6 +31,7 @@ const idID: AuditLocaleResource = {
       username: 'Masuk dengan nama pengguna',
       deviceAuthorization: 'Masuk dari baris perintah',
       bearer: 'Token Bearer',
+      twoFactor: 'Autentikasi dua faktor',
       social: 'Masuk dengan media sosial',
       oidc: 'Sistem masuk tunggal (OIDC)',
     },
@@ -73,6 +74,12 @@ const idID: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Mencegah orang lain memakai kode masuk. Matikan hanya jika penyedia tidak mendukungnya.',
+      issuer: 'Nama di aplikasi autentikator',
+      issuerHint:
+        'Ditampilkan di samping kode di Google Authenticator, 1Password, dan aplikasi lain. NocoBase jika kosong.',
+      trustDeviceDays: 'Percayai perangkat selama (hari)',
+      trustDeviceDaysHint:
+        'Dari 0 sampai 365. Selama waktu ini, perangkat tepercaya tidak meminta kode; 0 berarti selalu diminta setiap kali masuk.',
     },
     signUp: {
       create: 'Buat pengguna',
@@ -100,6 +107,8 @@ const idID: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} harus berupa durasi, misalnya 30s, 10m, atau 1h.',
+      trustDeviceDays:
+        '{{label}} harus berupa bilangan bulat dari 0 sampai 365.',
     },
     errors: {
       readOnly:

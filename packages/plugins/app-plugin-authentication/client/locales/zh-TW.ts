@@ -41,6 +41,15 @@ const zhTW: LocaleResource<typeof enUS> = {
     SOCIAL_ACCOUNT_ALREADY_LINKED: '這個外部帳號已連結到其他使用者。',
     LINKED_ACCOUNT_ALREADY_EXISTS: '您已經連結過這個帳號。',
     CREDENTIAL_ACCOUNT_NOT_FOUND: '您的帳號尚未設定密碼。',
+    INVALID_CODE: '驗證碼不正確。請確認手機時間正確，並輸入目前顯示的驗證碼。',
+    INVALID_BACKUP_CODE: '備用碼不正確或已使用過。',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      '驗證碼錯誤次數過多，請重新輸入密碼登入。',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      '驗證碼錯誤次數過多，帳號已暫時鎖定，請 15 分鐘後再試。',
+    INVALID_TWO_FACTOR_COOKIE: '等待時間過長，請重新輸入密碼登入。',
+    TWO_FACTOR_NOT_ENABLED: '此帳號沒有啟用兩步驟驗證。',
+    TOTP_ALREADY_ENABLED: '兩步驟驗證已經啟用，請重新整理頁面。',
   },
   settings: {
     title: '身分驗證',
@@ -245,13 +254,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       '未設定 app.publicOrigin，因此提示詞使用您目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
     notes: '注意事項',
     after: '部署後',
-    twoFactor: {
-      title: '開啟兩步驟驗證',
-      description:
-        '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
-      note1: '不會強制任何人使用：每個人在帳號與安全中自行設定。',
-      after: '帳號與安全中會出現兩步驟驗證區塊。',
-    },
     passkey: {
       title: '開啟通行金鑰',
       description:
@@ -329,19 +331,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       '完成後，告訴我你修改了哪些檔案，以及部署時必須設定哪些環境變數。',
-    twoFactor: {
-      intro:
-        '在這個 NocoBase 應用程式中開啟兩步驟驗證（Better Auth 官方外掛 twoFactor）。',
-      add: '在 server/config/auth.ts 中，將 better-auth/plugins 的 twoFactor({ issuer: {{appName}} }) 加入 plugins；並在 client/config/auth.ts 中加入 better-auth/client/plugins 的 twoFactorClient()，保留已有的外掛。',
-      migration:
-        '在 database/main/migrations/ 中新增遷移，遵循已安裝 better-auth 版本的 twoFactor 結構（Skill 中有 1.7.21 的版本）：建立 twoFactor 資料表，並在 user 中新增 twoFactorEnabled，同時寫好 down。不要執行 better-auth 自己的 migrate 或結構產生。',
-      account:
-        '在帳號與安全中新增兩步驟驗證區塊（擴充該頁面，或用 authentication({ accountSecurityComponentLoader }) 取代）：使用者用密碼開啟，用驗證器應用程式掃描驗證碼並驗證，保存備用碼，也可以再次關閉。對所有人都保持選用。',
-      signIn:
-        '在登入頁面，當登入回應 twoFactorRedirect 時，要求輸入驗證碼並用 twoFactor.verifyTotp 完成；備用碼則用 twoFactor.verifyBackupCode。',
-      tests:
-        '確認帳號與安全顯示兩步驟驗證區塊。新增遷移測試和登入流程測試，並執行 lint、typecheck、test、build。',
-    },
     passkey: {
       intro:
         '在這個 NocoBase 應用程式中開啟通行金鑰（Better Auth 官方外掛 passkey，來自 @better-auth/passkey 套件）。',
@@ -474,6 +463,10 @@ const zhTW: LocaleResource<typeof enUS> = {
         '金鑰在「API 金鑰」頁面建立和撤銷。停用期間，現有金鑰會保留，但不被接受。',
       manage: '管理 API 金鑰',
     },
+    twoFactor: {
+      description:
+        '輸入密碼後再輸入一次性驗證碼。不強制任何人使用，使用者在「帳號與安全」中自行設定。',
+    },
     activation: {
       title: '啟用「{{name}}」',
       hint: '將這行內容交給你的開發代理程式。應用重新部署後，即可在此新增這個類型。',
@@ -487,6 +480,18 @@ const zhTW: LocaleResource<typeof enUS> = {
       done: '已刪除「{{name}}」',
       failed: '無法刪除「{{name}}」，請重試。',
     },
+  },
+  twoFactorSignIn: {
+    title: '兩步驟驗證',
+    description: '請輸入驗證器應用程式顯示的 6 位數驗證碼。',
+    code: '驗證碼',
+    backupDescription: '請輸入一個您儲存的備用碼，每個只能使用一次。',
+    backupCode: '備用碼',
+    trust: '{{duration}}內信任此裝置',
+    submit: '驗證',
+    useBackup: '使用備用碼',
+    useApp: '使用驗證器應用程式',
+    back: '返回登入',
   },
   account: {
     title: '帳號與安全',
@@ -522,6 +527,39 @@ const zhTW: LocaleResource<typeof enUS> = {
       revokeOthers: '登出其他裝置',
       revokeOthersCount_one: '登出其他裝置（{{count}}）',
       revokeOthersCount_other: '登出其他裝置（{{count}}）',
+    },
+    twoFactor: {
+      title: '兩步驟驗證',
+      descriptionOn: '登入時，輸入密碼後還需要輸入驗證器應用程式中的驗證碼。',
+      descriptionOff:
+        '登入時，輸入密碼後再輸入驗證器應用程式中的驗證碼，即使密碼外洩，他人也無法登入。',
+      noPassword: '您的帳號沒有設定密碼，無需啟用兩步驟驗證。',
+      setUp: '設定',
+      newCodes: '重新產生備用碼',
+      turnOff: '關閉',
+      setUpTitle: '設定兩步驟驗證',
+      setUpDescription:
+        '請先在手機上安裝驗證器應用程式，例如 Google Authenticator、Microsoft Authenticator 或 1Password，然後輸入密碼繼續。',
+      continue: '繼續',
+      scan: '使用驗證器應用程式掃描 QR 碼，再輸入應用程式顯示的驗證碼。',
+      qrCode: '用於驗證器應用程式的 QR 碼',
+      keyHint: '無法掃描？可以在應用程式中手動輸入金鑰：',
+      key: '金鑰',
+      code: '6 位數驗證碼',
+      verify: '驗證並啟用',
+      codesTitle: '儲存備用碼',
+      codesDescription:
+        '手機不在身邊時，每個備用碼可以登入一次。備用碼只在此時顯示，請妥善保存。',
+      copyCodes: '複製備用碼',
+      done: '我已儲存',
+      newCodesTitle: '重新產生備用碼？',
+      newCodesDescription: '目前的備用碼會立即失效。請輸入密碼繼續。',
+      createCodes: '重新產生',
+      turnOffTitle: '關閉兩步驟驗證？',
+      turnOffDescription:
+        '之後登入只需要密碼，備用碼也會失效。請輸入密碼繼續。',
+      turnedOn: '兩步驟驗證已啟用',
+      turnedOff: '兩步驟驗證已關閉',
     },
     devices: {
       title: '已登入的裝置',

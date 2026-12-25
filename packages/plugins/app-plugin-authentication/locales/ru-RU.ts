@@ -31,6 +31,7 @@ const ruRU: AuditLocaleResource = {
       username: 'Вход по имени пользователя',
       deviceAuthorization: 'Вход из командной строки',
       bearer: 'Bearer-токен',
+      twoFactor: 'Двухфакторная аутентификация',
       social: 'Вход через соцсети',
       oidc: 'Единый вход (OIDC)',
     },
@@ -73,6 +74,12 @@ const ruRU: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Не даёт другим использовать код входа. Отключайте, только если провайдер это не поддерживает.',
+      issuer: 'Название в приложении-аутентификаторе',
+      issuerHint:
+        'Показывается рядом с кодом в Google Authenticator, 1Password и других приложениях. Если не указано, NocoBase.',
+      trustDeviceDays: 'Доверять устройствам (дней)',
+      trustDeviceDaysHint:
+        'От 0 до 365. Всё это время доверенное устройство не запрашивает код; при 0 код нужен при каждом входе.',
     },
     signUp: {
       create: 'Создать пользователя',
@@ -99,6 +106,7 @@ const ruRU: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}: укажите длительность, например 30s, 10m или 1h.',
+      trustDeviceDays: '{{label}}: укажите целое число от 0 до 365.',
     },
     errors: {
       readOnly: 'Это приложение не может менять конфигурацию во время работы.',

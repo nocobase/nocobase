@@ -53,6 +53,20 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta cuenta externa ya está vinculada a otro usuario.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Ya has vinculado esta cuenta.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tu cuenta no tiene contraseña.',
+    INVALID_CODE:
+      'Código incorrecto. Comprueba que la hora del teléfono sea correcta e introduce el código actual.',
+    INVALID_BACKUP_CODE:
+      'Este código de respaldo es incorrecto o ya se ha usado.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Demasiados códigos incorrectos. Vuelve a iniciar sesión con tu contraseña.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Demasiados códigos incorrectos. La cuenta está bloqueada temporalmente. Inténtalo de nuevo en 15 minutos.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Ha pasado demasiado tiempo. Vuelve a iniciar sesión con tu contraseña.',
+    TWO_FACTOR_NOT_ENABLED:
+      'Esta cuenta no tiene configurada la autenticación de dos factores.',
+    TOTP_ALREADY_ENABLED:
+      'La autenticación de dos factores ya está configurada. Recarga la página.',
   },
   settings: {
     title: 'Autenticación',
@@ -279,15 +293,6 @@ const esES: LocaleResource<typeof enUS> = {
       'app.publicOrigin no está definido, así que el prompt usa la dirección que estás visitando ({{origin}}). Confirma que es la dirección pública.',
     notes: 'Notas',
     after: 'Tras el despliegue',
-    twoFactor: {
-      title: 'Activar la autenticación de dos factores',
-      description:
-        'Una vez activada, las personas configuran una aplicación de autenticación en Cuenta y seguridad y, tras la contraseña, introducen un código de 6 dígitos. Requiere un cambio de código, una migración de la base de datos y un nuevo despliegue: entrega el prompt siguiente a tu agente de desarrollo (Claude Code, Codex y similares, en el repositorio de la aplicación). Esta página no guarda nada.',
-      note1:
-        'Nadie está obligado a usarla: cada persona la configura por sí misma en Cuenta y seguridad.',
-      after:
-        'Cuenta y seguridad muestra una sección de Autenticación de dos factores.',
-    },
     passkey: {
       title: 'Activar las claves de acceso',
       description:
@@ -369,19 +374,6 @@ const esES: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Cuando termines, dime qué archivos has cambiado y qué variables de entorno debe definir el despliegue.',
-    twoFactor: {
-      intro:
-        'Activa la autenticación de dos factores en esta aplicación NocoBase (el plugin oficial de Better Auth twoFactor).',
-      add: 'En server/config/auth.ts, añade twoFactor({ issuer: {{appName}} }) de better-auth/plugins a los plugins y, en client/config/auth.ts, añade twoFactorClient() de better-auth/client/plugins, conservando los plugins que ya haya.',
-      migration:
-        'Añade una migración en database/main/migrations/ que siga el esquema twoFactor de la versión instalada de better-auth (la Skill incluye el de la 1.7.21): crea la tabla twoFactor y añade twoFactorEnabled a user, con su down. No ejecutes el migrate propio de better-auth ni la generación de esquemas.',
-      account:
-        'Añade una sección de Autenticación de dos factores a Cuenta y seguridad (amplía la página o sustitúyela con authentication({ accountSecurityComponentLoader })): las personas la activan con su contraseña, escanean el código con una aplicación de autenticación, lo verifican, guardan sus códigos de respaldo y pueden desactivarla de nuevo. Sigue siendo opcional para todos.',
-      signIn:
-        'En la página de inicio de sesión, cuando el inicio de sesión responda twoFactorRedirect, pide el código y termina con twoFactor.verifyTotp, o con twoFactor.verifyBackupCode para un código de respaldo.',
-      tests:
-        'Confirma que Cuenta y seguridad muestra la sección de Autenticación de dos factores. Añade una prueba de la migración y una del flujo de inicio de sesión, y ejecuta lint, typecheck, test y build.',
-    },
     passkey: {
       intro:
         'Activa las claves de acceso en esta aplicación NocoBase (el plugin oficial de Better Auth passkey, del paquete @better-auth/passkey).',
@@ -526,6 +518,10 @@ const esES: LocaleResource<typeof enUS> = {
         'Las claves se crean y revocan en la página de claves de API. Mientras está desactivado, las claves se conservan pero no se aceptan.',
       manage: 'Gestionar claves de API',
     },
+    twoFactor: {
+      description:
+        'Pide un código de un solo uso después de la contraseña. Nadie está obligado a usarla: cada persona la configura en Cuenta y seguridad.',
+    },
     activation: {
       title: 'Activar {{name}}',
       hint: 'Entrega esta línea a tu agente de desarrollo. Cuando se vuelva a desplegar la aplicación, este tipo podrá añadirse aquí.',
@@ -540,6 +536,20 @@ const esES: LocaleResource<typeof enUS> = {
       done: '{{name}}: eliminado',
       failed: 'No se pudo eliminar {{name}}. Inténtalo de nuevo.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Autenticación de dos factores',
+    description:
+      'Introduce el código de seis dígitos de tu aplicación de autenticación.',
+    code: 'Código de verificación',
+    backupDescription:
+      'Introduce uno de los códigos de respaldo que guardaste. Cada uno sirve una sola vez.',
+    backupCode: 'Código de respaldo',
+    trust: 'Confiar en este dispositivo durante {{duration}}',
+    submit: 'Verificar',
+    useBackup: 'Usar un código de respaldo',
+    useApp: 'Usar la aplicación de autenticación',
+    back: 'Volver al inicio de sesión',
   },
   account: {
     title: 'Cuenta y seguridad',
@@ -581,6 +591,42 @@ const esES: LocaleResource<typeof enUS> = {
         'Cerrar sesión en los demás dispositivos ({{count}})',
       revokeOthersCount_other:
         'Cerrar sesión en los demás dispositivos ({{count}})',
+    },
+    twoFactor: {
+      title: 'Autenticación de dos factores',
+      descriptionOn:
+        'Al iniciar sesión, después de la contraseña se pide un código de tu aplicación de autenticación.',
+      descriptionOff:
+        'Al iniciar sesión, después de la contraseña se pide un código de una aplicación de autenticación, así que nadie puede entrar solo con tu contraseña.',
+      noPassword:
+        'Tu cuenta no tiene contraseña, así que no necesita un segundo paso.',
+      setUp: 'Configurar',
+      newCodes: 'Nuevos códigos de respaldo',
+      turnOff: 'Desactivar',
+      setUpTitle: 'Configurar la autenticación de dos factores',
+      setUpDescription:
+        'Necesitas una aplicación de autenticación en el teléfono, como Google Authenticator, Microsoft Authenticator o 1Password. Introduce tu contraseña para empezar.',
+      continue: 'Continuar',
+      scan: 'Escanea el código QR con tu aplicación de autenticación e introduce el código que muestra.',
+      qrCode: 'Código QR para tu aplicación de autenticación',
+      keyHint: '¿No puedes escanearlo? Introduce esta clave en la aplicación:',
+      key: 'Clave de configuración',
+      code: 'Código de seis dígitos',
+      verify: 'Verificar y activar',
+      codesTitle: 'Guarda tus códigos de respaldo',
+      codesDescription:
+        'Sin tu teléfono, cada código te permite iniciar sesión una vez. Solo se muestran ahora, así que guárdalos en un lugar seguro.',
+      copyCodes: 'Copiar códigos',
+      done: 'Los he guardado',
+      newCodesTitle: '¿Crear nuevos códigos de respaldo?',
+      newCodesDescription:
+        'Tus códigos de respaldo actuales dejarán de funcionar. Introduce tu contraseña para continuar.',
+      createCodes: 'Crear nuevos códigos',
+      turnOffTitle: '¿Desactivar la autenticación de dos factores?',
+      turnOffDescription:
+        'Para iniciar sesión bastará con la contraseña y tus códigos de respaldo dejarán de funcionar. Introduce tu contraseña para continuar.',
+      turnedOn: 'La autenticación de dos factores está activada',
+      turnedOff: 'La autenticación de dos factores está desactivada',
     },
     devices: {
       title: 'Dispositivos con sesión iniciada',

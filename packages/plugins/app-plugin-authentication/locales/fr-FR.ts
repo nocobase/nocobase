@@ -31,6 +31,7 @@ const frFR: AuditLocaleResource = {
       username: 'Connexion par nom d’utilisateur',
       deviceAuthorization: 'Connexion en ligne de commande',
       bearer: 'Jeton Bearer',
+      twoFactor: 'Authentification à deux facteurs',
       social: 'Connexion via un réseau social',
       oidc: 'Authentification unique (OIDC)',
     },
@@ -75,6 +76,12 @@ const frFR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Empêche une autre personne d’utiliser le code de connexion. À désactiver seulement si le fournisseur ne le prend pas en charge.',
+      issuer: 'Nom dans l’application d’authentification',
+      issuerHint:
+        'Affiché à côté du code dans Google Authenticator, 1Password et d’autres applications. NocoBase si le champ est vide.',
+      trustDeviceDays: 'Faire confiance aux appareils (jours)',
+      trustDeviceDaysHint:
+        'De 0 à 365. Pendant cette durée, un appareil de confiance ne demande pas de code ; avec 0, il est demandé à chaque connexion.',
     },
     signUp: {
       create: 'Créer un utilisateur',
@@ -103,6 +110,7 @@ const frFR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} doit être une durée, par exemple 30s, 10m ou 1h.',
+      trustDeviceDays: '{{label}} doit être un nombre entier de 0 à 365.',
     },
     errors: {
       readOnly:

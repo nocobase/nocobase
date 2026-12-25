@@ -14,6 +14,7 @@ import { useAuthenticationTranslation } from './pages/i18n.js';
 import { authenticatorIcon } from './authenticator-icon.js';
 import { useSignInEntries } from './settings/data.js';
 import { clientAuthenticatorTypesToken } from './tokens.js';
+import { useTwoFactorChallengeState } from './two-factor-challenge.js';
 
 /** A form of the sign-in page, as the template's `AuthMethods` takes its `methods`. */
 export interface AuthenticatorSignInMethod {
@@ -31,6 +32,8 @@ export interface AuthenticatorSignInButton {
   readonly onClick?: () => void;
 }
 
+const loadTwoFactorForm = () =>
+  import('./components/two-factor-sign-in-form.js');
 const NO_ENTRIES: readonly AuthenticatorReference[] = [];
 const NO_BUTTONS: readonly AuthenticatorSignInButton[] = [];
 
@@ -59,7 +62,7 @@ function useSignedIn(): () => void {
 /**
  * The forms of the sign-in page: the application's own `methods`, then one for each authenticator in use that signs in
  * with a form. An authenticator whose id the application lists itself is not added again. Each form is loaded when its
- * tab is shown.
+ * tab is shown. Once a password was accepted that needs a second factor, the only form is the one that asks for it.
  */
 export function useAuthenticatorSignInMethods(
   methods: readonly AuthenticatorSignInMethod[] = [],
@@ -67,6 +70,16 @@ export function useAuthenticatorSignInMethods(
   const types = useService(clientAuthenticatorTypesToken);
   const entries = useSignInEntries().data ?? NO_ENTRIES;
   const onSuccess = useSignedIn();
+  const { t } = useAuthenticationTranslation();
+  const { open: secondStep } = useTwoFactorChallengeState();
+  if (secondStep)
+    return [
+      {
+        id: 'two-factor',
+        label: t('twoFactorSignIn.title'),
+        content: <LazyComponent loader={loadTwoFactorForm} props={{}} />,
+      },
+    ];
   const own = new Set(methods.map(({ id }) => id));
   return [
     ...methods,
@@ -97,7 +110,8 @@ export function useAuthenticatorSignInMethods(
 /**
  * The buttons of the sign-in page: the application's own `buttons`, then one for each authenticator in use that signs in
  * with a button. Inside an identity provider's own app it also signs the person in without a click, once, unless they
- * signed out just before; and it says why a provider sent the person back without signing them in.
+ * signed out just before; and it says why a provider sent the person back without signing them in. There are none while
+ * a password sign-in waits for its second factor.
  */
 export function useAuthenticatorSignInButtons(
   buttons: readonly AuthenticatorSignInButton[] = NO_BUTTONS,
@@ -113,6 +127,7 @@ export function useAuthenticatorSignInButtons(
   const navigate = useNavigate();
   const onSuccess = useSignedIn();
   const [busy, setBusy] = useState<string>();
+  const { open: secondStep } = useTwoFactorChallengeState();
   const callbackError = new URLSearchParams(search).get('error');
 
   const start = async (
@@ -176,6 +191,7 @@ export function useAuthenticatorSignInButtons(
     }
   }, [callbackError, data, isPending, session, types]);
 
+  if (secondStep) return NO_BUTTONS;
   const own = new Set(buttons.map(({ id }) => id));
   return [
     ...buttons,

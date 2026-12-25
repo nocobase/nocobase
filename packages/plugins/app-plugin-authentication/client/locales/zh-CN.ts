@@ -39,6 +39,15 @@ const zhCN: AuthenticationResource = {
     SOCIAL_ACCOUNT_ALREADY_LINKED: '这个外部账号已关联到其他用户。',
     LINKED_ACCOUNT_ALREADY_EXISTS: '你已经关联过这个账号。',
     CREDENTIAL_ACCOUNT_NOT_FOUND: '你的账号还没有设置密码。',
+    INVALID_CODE: '验证码不正确。请确认手机时间准确，并输入当前显示的验证码。',
+    INVALID_BACKUP_CODE: '备用码不正确或已使用过。',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      '验证码错误次数过多，请重新输入密码登录。',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      '验证码错误次数过多，账号已暂时锁定，请 15 分钟后再试。',
+    INVALID_TWO_FACTOR_COOKIE: '等待时间过长，请重新输入密码登录。',
+    TWO_FACTOR_NOT_ENABLED: '此账号没有开启两步验证。',
+    TOTP_ALREADY_ENABLED: '两步验证已经开启，请刷新页面。',
   },
   settings: {
     title: '身份认证',
@@ -242,13 +251,6 @@ const zhCN: AuthenticationResource = {
       '没有设置 app.publicOrigin，提示词按当前访问地址（{{origin}}）填写，请确认是正式访问域名。',
     notes: '注意',
     after: '部署后',
-    twoFactor: {
-      title: '开启两步验证',
-      description:
-        '开启后，用户在「账号与安全」里绑定验证器 App；之后登录时，输完密码还要再输入一次 6 位验证码。开启要改代码、加数据库迁移并重新部署：把下面的提示词交给你的开发 Agent（Claude Code、Codex 等，在应用代码仓库里运行）即可。本页不保存任何内容。',
-      note1: '开启后不会强制所有人使用：每个用户在「账号与安全」里自己绑定。',
-      after: '「账号与安全」出现「两步验证」区块。',
-    },
     passkey: {
       title: '开启通行密钥',
       description:
@@ -325,19 +327,6 @@ const zhCN: AuthenticationResource = {
         '不要返回企业的 access token：Better Auth 会把它当成这个人自己的 token 保存。',
     },
     doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
-    twoFactor: {
-      intro:
-        '请在这个 NocoBase 应用里开启两步验证（Better Auth 官方插件 twoFactor）。',
-      add: '在 server/config/auth.ts 的 plugins 里加 better-auth/plugins 的 twoFactor({ issuer: {{appName}} })，在 client/config/auth.ts 里加 better-auth/client/plugins 的 twoFactorClient()，保留已有插件。',
-      migration:
-        '按已安装 better-auth 版本的 twoFactor schema（Skill 里有 1.7.21 对应的迁移），在 database/main/migrations/ 加一个迁移：新建 twoFactor 表，user 表加 twoFactorEnabled 字段，写好 down。不要用 better-auth 自带的 migrate 或 schema 生成。',
-      account:
-        '在「账号与安全」加「两步验证」区块（扩展页面，或用 authentication({ accountSecurityComponentLoader }) 整页替换）：用户输入密码开启，用验证器 App 扫码并校验，保存备用码，也能关闭。不强制所有人使用。',
-      signIn:
-        '登录页在登录返回 twoFactorRedirect 时要求输入验证码，用 twoFactor.verifyTotp 完成登录，备用码走 twoFactor.verifyBackupCode。',
-      tests:
-        '确认「账号与安全」出现「两步验证」区块。补上迁移测试和登录流程测试，跑通 lint、typecheck、test、build。',
-    },
     passkey: {
       intro:
         '请在这个 NocoBase 应用里开启通行密钥（Better Auth 官方插件 passkey，在 @better-auth/passkey 包里）。',
@@ -471,6 +460,10 @@ const zhCN: AuthenticationResource = {
         '密钥在「API 密钥」页面创建和吊销。停用期间，已有密钥会保留，但不被接受。',
       manage: '管理 API 密钥',
     },
+    twoFactor: {
+      description:
+        '输完密码后再输入一次性验证码。不强制所有人使用，用户在「账号与安全」里自行绑定。',
+    },
     activation: {
       title: '激活「{{name}}」',
       hint: '把这行内容交给你的开发智能体。应用重新部署后，即可在此添加这个类型。',
@@ -484,6 +477,18 @@ const zhCN: AuthenticationResource = {
       done: '已删除「{{name}}」',
       failed: '无法删除「{{name}}」，请重试。',
     },
+  },
+  twoFactorSignIn: {
+    title: '两步验证',
+    description: '请输入验证器 App 里显示的 6 位验证码。',
+    code: '验证码',
+    backupDescription: '请输入一个你保存的备用码，每个只能使用一次。',
+    backupCode: '备用码',
+    trust: '{{duration}}内信任此设备',
+    submit: '验证',
+    useBackup: '使用备用码',
+    useApp: '使用验证器 App',
+    back: '返回登录',
   },
   account: {
     title: '账号与安全',
@@ -518,6 +523,39 @@ const zhCN: AuthenticationResource = {
       revokeOthers: '同时退出其他设备',
       revokeOthersCount_one: '同时退出其他设备（{{count}} 个）',
       revokeOthersCount_other: '同时退出其他设备（{{count}} 个）',
+    },
+    twoFactor: {
+      title: '两步验证',
+      descriptionOn: '登录时，输完密码后还需要输入验证器 App 里的验证码。',
+      descriptionOff:
+        '登录时，输完密码后再输入验证器 App 里的验证码，即使密码泄露，别人也无法登录。',
+      noPassword: '你的账号没有设置密码，无需开启两步验证。',
+      setUp: '开启',
+      newCodes: '重新生成备用码',
+      turnOff: '关闭',
+      setUpTitle: '开启两步验证',
+      setUpDescription:
+        '请先在手机上安装验证器 App，例如 Google Authenticator、Microsoft Authenticator 或 1Password，然后输入密码继续。',
+      continue: '继续',
+      scan: '用验证器 App 扫描二维码，再输入 App 里显示的验证码。',
+      qrCode: '用于验证器 App 的二维码',
+      keyHint: '无法扫码？可以在 App 里手动输入密钥：',
+      key: '密钥',
+      code: '6 位验证码',
+      verify: '验证并开启',
+      codesTitle: '保存备用码',
+      codesDescription:
+        '手机不在身边时，每个备用码可以登录一次。备用码只在此时显示，请妥善保存。',
+      copyCodes: '复制备用码',
+      done: '我已保存',
+      newCodesTitle: '重新生成备用码？',
+      newCodesDescription: '现有的备用码会立即失效。请输入密码继续。',
+      createCodes: '重新生成',
+      turnOffTitle: '关闭两步验证？',
+      turnOffDescription:
+        '之后登录只需要密码，备用码也会失效。请输入密码继续。',
+      turnedOn: '两步验证已开启',
+      turnedOff: '两步验证已关闭',
     },
     devices: {
       title: '登录过的设备',

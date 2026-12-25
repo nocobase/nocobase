@@ -46,6 +46,7 @@ import {
   itemKeyOf,
   itemOf,
   providerOf,
+  TWO_FACTOR,
   type AuthenticatorItem,
 } from './authenticator-items.js';
 import {
@@ -427,7 +428,9 @@ export function AuthenticatorsTab({
         : item.kind === 'method'
           ? translated(t, item.method.description)
           : item.kind === 'authenticator'
-            ? item.authenticator.typeLabel
+            ? item.authenticator.type === TWO_FACTOR
+              ? t('authenticatorUi.twoFactor.description')
+              : item.authenticator.typeLabel
             : t('authenticatorUi.columns.config', { path: item.path });
 
   /** What to know about an item before its settings: why it is not used, and where the sign-in page leaves it out. */

@@ -31,6 +31,7 @@ const ptBR: AuditLocaleResource = {
       username: 'Acesso com nome de usuário',
       deviceAuthorization: 'Acesso pela linha de comando',
       bearer: 'Token Bearer',
+      twoFactor: 'Autenticação em duas etapas',
       social: 'Acesso com rede social',
       oidc: 'Logon único (OIDC)',
     },
@@ -74,6 +75,12 @@ const ptBR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Impede que outra pessoa use o código de acesso. Desative somente se o provedor não oferecer suporte.',
+      issuer: 'Nome no aplicativo autenticador',
+      issuerHint:
+        'Aparece ao lado do código no Google Authenticator, 1Password e outros aplicativos. NocoBase se estiver vazio.',
+      trustDeviceDays: 'Confiar nos dispositivos (dias)',
+      trustDeviceDaysHint:
+        'De 0 a 365. Durante esse período, um dispositivo confiável não pede o código; com 0, ele é pedido em cada login.',
     },
     signUp: {
       create: 'Criar um usuário',
@@ -101,6 +108,7 @@ const ptBR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} deve ser uma duração, por exemplo 30s, 10m ou 1h.',
+      trustDeviceDays: '{{label}} deve ser um número inteiro de 0 a 365.',
     },
     errors: {
       readOnly:

@@ -55,6 +55,20 @@ const frFR: LocaleResource<typeof enUS> = {
       'Ce compte externe est déjà associé à un autre utilisateur.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Vous avez déjà associé ce compte.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: "Votre compte n'a pas de mot de passe.",
+    INVALID_CODE:
+      'Code incorrect. Vérifiez que l’heure de votre téléphone est juste et saisissez le code actuel.',
+    INVALID_BACKUP_CODE:
+      'Ce code de secours est incorrect ou a déjà été utilisé.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Trop de codes incorrects. Reconnectez-vous avec votre mot de passe.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Trop de codes incorrects : le compte est temporairement verrouillé. Réessayez dans 15 minutes.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Trop de temps s’est écoulé. Reconnectez-vous avec votre mot de passe.',
+    TWO_FACTOR_NOT_ENABLED:
+      'L’authentification à deux facteurs n’est pas configurée pour ce compte.',
+    TOTP_ALREADY_ENABLED:
+      'L’authentification à deux facteurs est déjà configurée. Rechargez la page.',
   },
   settings: {
     title: 'Authentification',
@@ -282,15 +296,6 @@ const frFR: LocaleResource<typeof enUS> = {
       "app.publicOrigin n'est pas défini, le prompt utilise donc l'adresse que vous consultez ({{origin}}). Vérifiez qu'il s'agit bien de l'adresse publique.",
     notes: 'Remarques',
     after: 'Après le déploiement',
-    twoFactor: {
-      title: "Activer l'authentification à deux facteurs",
-      description:
-        "Une fois activée, les personnes configurent une application d'authentification dans Compte et sécurité et, après leur mot de passe, saisissent un code à 6 chiffres. Cela demande une modification du code, une migration de base de données et un redéploiement : donnez le prompt ci-dessous à votre agent de développement (Claude Code, Codex, etc., dans le dépôt de l'application). Cette page n'enregistre rien.",
-      note1:
-        "Personne n'est obligé de l'utiliser : chacun la configure pour soi dans Compte et sécurité.",
-      after:
-        'Compte et sécurité affiche une section Authentification à deux facteurs.',
-    },
     passkey: {
       title: "Activer les clés d'accès",
       description:
@@ -373,19 +378,6 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Une fois terminé, indiquez-moi les fichiers que vous avez modifiés et les variables d’environnement que le déploiement doit définir.',
-    twoFactor: {
-      intro:
-        "Activez l'authentification à deux facteurs dans cette application NocoBase (le plugin officiel Better Auth twoFactor).",
-      add: 'Dans server/config/auth.ts, ajoutez twoFactor({ issuer: {{appName}} }) de better-auth/plugins aux plugins, et dans client/config/auth.ts ajoutez twoFactorClient() de better-auth/client/plugins, en conservant les plugins déjà présents.',
-      migration:
-        "Ajoutez une migration dans database/main/migrations/ qui suit le schéma twoFactor de la version installée de better-auth (le Skill fournit celui de la 1.7.21) : créez la table twoFactor et ajoutez twoFactorEnabled à user, avec un down. N'exécutez pas le migrate ni la génération de schéma propres à better-auth.",
-      account:
-        "Ajoutez une section Authentification à deux facteurs à Compte et sécurité (étendez la page ou remplacez-la avec authentication({ accountSecurityComponentLoader })) : les personnes l'activent avec leur mot de passe, scannent le code avec une application d'authentification, le vérifient, conservent leurs codes de secours et peuvent la désactiver. Elle reste facultative pour tout le monde.",
-      signIn:
-        'Sur la page de connexion, lorsque la connexion répond twoFactorRedirect, demandez le code et terminez avec twoFactor.verifyTotp, ou twoFactor.verifyBackupCode pour un code de secours.',
-      tests:
-        'Vérifiez que Compte et sécurité affiche la section Authentification à deux facteurs. Ajoutez un test de migration et un test du parcours de connexion, puis exécutez lint, typecheck, test et build.',
-    },
     passkey: {
       intro:
         "Activez les clés d'accès dans cette application NocoBase (le plugin officiel Better Auth passkey, du paquet @better-auth/passkey).",
@@ -532,6 +524,10 @@ const frFR: LocaleResource<typeof enUS> = {
         'Les clés sont créées et révoquées sur la page des clés d’API. Lorsque c’est désactivé, les clés existantes sont conservées mais refusées.',
       manage: 'Gérer les clés d’API',
     },
+    twoFactor: {
+      description:
+        'Demande un code à usage unique après le mot de passe. Personne n’est obligé de l’utiliser : chacun la configure dans Compte et sécurité.',
+    },
     activation: {
       title: 'Activer {{name}}',
       hint: 'Donnez cette ligne à votre agent de développement. Une fois l’application redéployée, ce type pourra être ajouté ici.',
@@ -546,6 +542,20 @@ const frFR: LocaleResource<typeof enUS> = {
       done: '{{name}} : supprimé',
       failed: 'Impossible de supprimer {{name}}. Réessayez.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Authentification à deux facteurs',
+    description:
+      'Saisissez le code à six chiffres de votre application d’authentification.',
+    code: 'Code de vérification',
+    backupDescription:
+      'Saisissez l’un des codes de secours que vous avez enregistrés. Chacun ne sert qu’une fois.',
+    backupCode: 'Code de secours',
+    trust: 'Faire confiance à cet appareil pendant {{duration}}',
+    submit: 'Vérifier',
+    useBackup: 'Utiliser un code de secours',
+    useApp: 'Utiliser l’application d’authentification',
+    back: 'Retour à la connexion',
   },
   account: {
     title: 'Compte et sécurité',
@@ -585,6 +595,43 @@ const frFR: LocaleResource<typeof enUS> = {
       revokeOthersCount_many: 'Se déconnecter des autres appareils ({{count}})',
       revokeOthersCount_other:
         'Se déconnecter des autres appareils ({{count}})',
+    },
+    twoFactor: {
+      title: 'Authentification à deux facteurs',
+      descriptionOn:
+        'À la connexion, un code de votre application d’authentification est demandé après le mot de passe.',
+      descriptionOff:
+        'À la connexion, un code d’une application d’authentification est demandé après le mot de passe : votre mot de passe seul ne suffit plus pour se connecter.',
+      noPassword:
+        'Votre compte n’a pas de mot de passe, une seconde étape est donc inutile.',
+      setUp: 'Configurer',
+      newCodes: 'Nouveaux codes de secours',
+      turnOff: 'Désactiver',
+      setUpTitle: 'Configurer l’authentification à deux facteurs',
+      setUpDescription:
+        'Il vous faut une application d’authentification sur votre téléphone, comme Google Authenticator, Microsoft Authenticator ou 1Password. Saisissez votre mot de passe pour commencer.',
+      continue: 'Continuer',
+      scan: 'Scannez le QR code avec votre application d’authentification, puis saisissez le code affiché.',
+      qrCode: 'QR code pour votre application d’authentification',
+      keyHint:
+        'Impossible de le scanner ? Saisissez cette clé dans l’application :',
+      key: 'Clé de configuration',
+      code: 'Code à six chiffres',
+      verify: 'Vérifier et activer',
+      codesTitle: 'Enregistrez vos codes de secours',
+      codesDescription:
+        'Sans votre téléphone, chaque code permet de vous connecter une fois. Ils ne sont affichés que maintenant : conservez-les en lieu sûr.',
+      copyCodes: 'Copier les codes',
+      done: 'Je les ai enregistrés',
+      newCodesTitle: 'Créer de nouveaux codes de secours ?',
+      newCodesDescription:
+        'Vos codes de secours actuels ne fonctionneront plus. Saisissez votre mot de passe pour continuer.',
+      createCodes: 'Créer de nouveaux codes',
+      turnOffTitle: 'Désactiver l’authentification à deux facteurs ?',
+      turnOffDescription:
+        'Votre mot de passe suffira pour vous connecter et vos codes de secours ne fonctionneront plus. Saisissez votre mot de passe pour continuer.',
+      turnedOn: 'L’authentification à deux facteurs est activée',
+      turnedOff: 'L’authentification à deux facteurs est désactivée',
     },
     devices: {
       title: 'Appareils connectés',

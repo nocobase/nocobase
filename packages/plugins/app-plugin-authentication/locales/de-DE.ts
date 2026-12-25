@@ -31,6 +31,7 @@ const deDE: AuditLocaleResource = {
       username: 'Anmeldung mit Benutzernamen',
       deviceAuthorization: 'Anmeldung über die Befehlszeile',
       bearer: 'Bearer-Token',
+      twoFactor: 'Zwei-Faktor-Authentifizierung',
       social: 'Social-Anmeldung',
       oidc: 'Single Sign-on (OIDC)',
     },
@@ -75,6 +76,12 @@ const deDE: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Verhindert, dass andere den Anmeldecode verwenden. Nur ausschalten, wenn der Anbieter es nicht unterstützt.',
+      issuer: 'Name in der Authentifizierungs-App',
+      issuerHint:
+        'Steht in Google Authenticator, 1Password und anderen Apps neben dem Code. Ohne Angabe NocoBase.',
+      trustDeviceDays: 'Geräten vertrauen (Tage)',
+      trustDeviceDaysHint:
+        '0 bis 365. So lange fragt ein vertrautes Gerät nicht nach einem Code; bei 0 wird bei jeder Anmeldung gefragt.',
     },
     signUp: {
       create: 'Benutzer anlegen',
@@ -104,6 +111,7 @@ const deDE: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}} muss eine Zeitdauer sein, zum Beispiel 30s, 10m oder 1h.',
+      trustDeviceDays: '{{label}} muss eine ganze Zahl von 0 bis 365 sein.',
     },
     errors: {
       readOnly:

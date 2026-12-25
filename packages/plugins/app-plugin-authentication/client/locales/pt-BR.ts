@@ -52,6 +52,20 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Esta conta externa já está vinculada a outro usuário.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Você já vinculou esta conta.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Sua conta não tem senha.',
+    INVALID_CODE:
+      'Código incorreto. Confira se a hora do celular está certa e informe o código atual.',
+    INVALID_BACKUP_CODE:
+      'Este código de backup está incorreto ou já foi usado.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Muitos códigos incorretos. Faça login com sua senha novamente.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Muitos códigos incorretos. A conta está bloqueada temporariamente. Tente novamente em 15 minutos.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Passou muito tempo. Faça login com sua senha novamente.',
+    TWO_FACTOR_NOT_ENABLED:
+      'A autenticação em duas etapas não está configurada para esta conta.',
+    TOTP_ALREADY_ENABLED:
+      'A autenticação em duas etapas já está configurada. Recarregue a página.',
   },
   settings: {
     title: 'Autenticação',
@@ -277,15 +291,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'app.publicOrigin não está definido, então o prompt usa o endereço que você está acessando ({{origin}}). Confirme que é o endereço público.',
     notes: 'Observações',
     after: 'Após a implantação',
-    twoFactor: {
-      title: 'Ativar a autenticação em duas etapas',
-      description:
-        'Depois de ativada, as pessoas configuram um aplicativo autenticador em Conta e segurança e, após a senha, informam um código de 6 dígitos. Exige uma alteração de código, uma migração do banco de dados e uma reimplantação: passe o prompt abaixo ao seu agente de desenvolvimento (Claude Code, Codex e similares, no repositório do aplicativo). Esta página não salva nada.',
-      note1:
-        'Ninguém é obrigado a usá-la: cada pessoa a configura por conta própria em Conta e segurança.',
-      after:
-        'Conta e segurança mostra uma seção de Autenticação em duas etapas.',
-    },
     passkey: {
       title: 'Ativar passkeys',
       description:
@@ -367,19 +372,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Quando terminar, diga-me quais arquivos você alterou e quais variáveis de ambiente a implantação deve definir.',
-    twoFactor: {
-      intro:
-        'Ative a autenticação em duas etapas neste aplicativo NocoBase (o plugin oficial do Better Auth twoFactor).',
-      add: 'Em server/config/auth.ts, adicione twoFactor({ issuer: {{appName}} }) de better-auth/plugins aos plugins e, em client/config/auth.ts, adicione twoFactorClient() de better-auth/client/plugins, mantendo os plugins que já estão lá.',
-      migration:
-        'Adicione uma migração em database/main/migrations/ que siga o esquema twoFactor da versão instalada do better-auth (a Skill traz o da 1.7.21): crie a tabela twoFactor e adicione twoFactorEnabled a user, com um down. Não execute o migrate nem a geração de esquema do próprio better-auth.',
-      account:
-        'Adicione uma seção de Autenticação em duas etapas a Conta e segurança (estenda a página ou substitua-a com authentication({ accountSecurityComponentLoader })): as pessoas a ativam com a senha, leem o código com um aplicativo autenticador, o verificam, guardam os códigos de backup e podem desativá-la de novo. Continua opcional para todos.',
-      signIn:
-        'Na página de login, quando o login responder twoFactorRedirect, peça o código e conclua com twoFactor.verifyTotp, ou twoFactor.verifyBackupCode para um código de backup.',
-      tests:
-        'Confirme que Conta e segurança mostra a seção de Autenticação em duas etapas. Adicione um teste de migração e um teste do fluxo de login, e execute lint, typecheck, test e build.',
-    },
     passkey: {
       intro:
         'Ative as passkeys neste aplicativo NocoBase (o plugin oficial do Better Auth passkey, do pacote @better-auth/passkey).',
@@ -524,6 +516,10 @@ const ptBR: LocaleResource<typeof enUS> = {
         'As chaves são criadas e revogadas na página de chaves de API. Enquanto estiver desativado, as chaves existentes são mantidas, mas não aceitas.',
       manage: 'Gerenciar chaves de API',
     },
+    twoFactor: {
+      description:
+        'Pede um código de uso único após a senha. Ninguém é obrigado a usá-la: cada pessoa a configura em Conta e segurança.',
+    },
     activation: {
       title: 'Ativar {{name}}',
       hint: 'Entregue esta linha ao seu agente de desenvolvimento. Depois de reimplantar a aplicação, este tipo poderá ser adicionado aqui.',
@@ -538,6 +534,20 @@ const ptBR: LocaleResource<typeof enUS> = {
       done: '{{name}}: excluído',
       failed: 'Não foi possível excluir {{name}}. Tente novamente.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Autenticação em duas etapas',
+    description:
+      'Informe o código de seis dígitos do seu aplicativo autenticador.',
+    code: 'Código de verificação',
+    backupDescription:
+      'Informe um dos códigos de backup que você salvou. Cada um funciona uma única vez.',
+    backupCode: 'Código de backup',
+    trust: 'Confiar neste dispositivo por {{duration}}',
+    submit: 'Verificar',
+    useBackup: 'Usar um código de backup',
+    useApp: 'Usar o aplicativo autenticador',
+    back: 'Voltar ao login',
   },
   account: {
     title: 'Conta e segurança',
@@ -575,6 +585,42 @@ const ptBR: LocaleResource<typeof enUS> = {
       revokeOthersCount_one: 'Sair dos outros dispositivos ({{count}})',
       revokeOthersCount_many: 'Sair dos outros dispositivos ({{count}})',
       revokeOthersCount_other: 'Sair dos outros dispositivos ({{count}})',
+    },
+    twoFactor: {
+      title: 'Autenticação em duas etapas',
+      descriptionOn:
+        'No login, após a senha, é pedido um código do seu aplicativo autenticador.',
+      descriptionOff:
+        'No login, após a senha, é pedido um código de um aplicativo autenticador, então ninguém consegue entrar só com a sua senha.',
+      noPassword:
+        'Sua conta não tem senha, portanto não precisa de uma segunda etapa.',
+      setUp: 'Configurar',
+      newCodes: 'Novos códigos de backup',
+      turnOff: 'Desativar',
+      setUpTitle: 'Configurar a autenticação em duas etapas',
+      setUpDescription:
+        'Você precisa de um aplicativo autenticador no celular, como Google Authenticator, Microsoft Authenticator ou 1Password. Informe sua senha para começar.',
+      continue: 'Continuar',
+      scan: 'Escaneie o QR code com o aplicativo autenticador e informe o código exibido.',
+      qrCode: 'QR code para o aplicativo autenticador',
+      keyHint: 'Não consegue escanear? Informe esta chave no aplicativo:',
+      key: 'Chave de configuração',
+      code: 'Código de seis dígitos',
+      verify: 'Verificar e ativar',
+      codesTitle: 'Salve seus códigos de backup',
+      codesDescription:
+        'Sem o celular, cada código permite fazer login uma vez. Eles só são exibidos agora, então guarde-os em um lugar seguro.',
+      copyCodes: 'Copiar códigos',
+      done: 'Já salvei os códigos',
+      newCodesTitle: 'Criar novos códigos de backup?',
+      newCodesDescription:
+        'Seus códigos de backup atuais deixarão de funcionar. Informe sua senha para continuar.',
+      createCodes: 'Criar novos códigos',
+      turnOffTitle: 'Desativar a autenticação em duas etapas?',
+      turnOffDescription:
+        'O login pedirá apenas a senha e seus códigos de backup deixarão de funcionar. Informe sua senha para continuar.',
+      turnedOn: 'A autenticação em duas etapas está ativada',
+      turnedOff: 'A autenticação em duas etapas está desativada',
     },
     devices: {
       title: 'Dispositivos conectados',

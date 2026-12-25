@@ -54,6 +54,18 @@ const viVN: LocaleResource<typeof enUS> = {
       'Tài khoản bên ngoài này đã được liên kết với người dùng khác.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Bạn đã liên kết tài khoản này rồi.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tài khoản của bạn chưa có mật khẩu.',
+    INVALID_CODE:
+      'Mã không đúng. Hãy kiểm tra giờ trên điện thoại và nhập mã đang hiển thị.',
+    INVALID_BACKUP_CODE: 'Mã dự phòng này không đúng hoặc đã được dùng.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Nhập sai mã quá nhiều lần. Hãy đăng nhập lại bằng mật khẩu.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Nhập sai mã quá nhiều lần nên tài khoản tạm thời bị khóa. Hãy thử lại sau 15 phút.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Đã quá thời gian chờ. Hãy đăng nhập lại bằng mật khẩu.',
+    TWO_FACTOR_NOT_ENABLED: 'Tài khoản này chưa thiết lập xác thực hai yếu tố.',
+    TOTP_ALREADY_ENABLED:
+      'Xác thực hai yếu tố đã được thiết lập. Hãy tải lại trang.',
   },
   settings: {
     title: 'Xác thực',
@@ -268,14 +280,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'app.publicOrigin chưa được đặt, nên lời nhắc dùng địa chỉ bạn đang truy cập ({{origin}}). Hãy xác nhận đó là địa chỉ công khai.',
     notes: 'Ghi chú',
     after: 'Sau khi triển khai',
-    twoFactor: {
-      title: 'Bật xác thực hai yếu tố',
-      description:
-        'Khi bật, mọi người thiết lập ứng dụng xác thực trong Tài khoản và bảo mật, và sau mật khẩu họ nhập mã gồm 6 chữ số. Việc này cần thay đổi mã, di chuyển cơ sở dữ liệu và triển khai lại: hãy đưa lời nhắc bên dưới cho tác nhân phát triển của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì cả.',
-      note1:
-        'Không ai bị buộc phải dùng: mỗi người tự thiết lập trong Tài khoản và bảo mật.',
-      after: 'Tài khoản và bảo mật có thêm mục Xác thực hai yếu tố.',
-    },
     passkey: {
       title: 'Bật khóa truy cập',
       description:
@@ -355,19 +359,6 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và quá trình triển khai phải đặt những biến môi trường nào.',
-    twoFactor: {
-      intro:
-        'Bật xác thực hai yếu tố trong ứng dụng NocoBase này (plugin Better Auth chính thức twoFactor).',
-      add: 'Trong server/config/auth.ts, thêm twoFactor({ issuer: {{appName}} }) từ better-auth/plugins vào plugins, và trong client/config/auth.ts thêm twoFactorClient() từ better-auth/client/plugins, giữ nguyên các plugin đã có.',
-      migration:
-        'Thêm một migration trong database/main/migrations/ theo lược đồ twoFactor của phiên bản better-auth đã cài (Skill có bản cho 1.7.21): tạo bảng twoFactor và thêm twoFactorEnabled vào user, kèm down. Không chạy migrate hay tạo lược đồ của chính better-auth.',
-      account:
-        'Thêm mục Xác thực hai yếu tố vào Tài khoản và bảo mật (mở rộng trang hoặc thay thế bằng authentication({ accountSecurityComponentLoader })): mọi người bật bằng mật khẩu, quét mã bằng ứng dụng xác thực, xác minh mã, giữ mã dự phòng và có thể tắt lại. Tính năng này vẫn là tùy chọn với mọi người.',
-      signIn:
-        'Trên trang đăng nhập, khi đăng nhập trả về twoFactorRedirect, hãy yêu cầu mã và hoàn tất bằng twoFactor.verifyTotp, hoặc twoFactor.verifyBackupCode với mã dự phòng.',
-      tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test và build.',
-    },
     passkey: {
       intro:
         'Bật khóa truy cập trong ứng dụng NocoBase này (plugin Better Auth chính thức passkey, từ gói @better-auth/passkey).',
@@ -509,6 +500,10 @@ const viVN: LocaleResource<typeof enUS> = {
         'Khóa được tạo và thu hồi trên trang khóa API. Khi tắt, các khóa hiện có vẫn được giữ nhưng không được chấp nhận.',
       manage: 'Quản lý khóa API',
     },
+    twoFactor: {
+      description:
+        'Yêu cầu mã dùng một lần sau mật khẩu. Không bắt buộc: mỗi người tự thiết lập trong Tài khoản và bảo mật.',
+    },
     activation: {
       title: 'Kích hoạt {{name}}',
       hint: 'Đưa dòng này cho agent phát triển của bạn. Sau khi triển khai lại ứng dụng, bạn có thể thêm loại này tại đây.',
@@ -523,6 +518,19 @@ const viVN: LocaleResource<typeof enUS> = {
       done: 'Đã xóa {{name}}',
       failed: 'Không thể xóa {{name}}. Vui lòng thử lại.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Xác thực hai yếu tố',
+    description: 'Nhập mã gồm 6 chữ số từ ứng dụng xác thực của bạn.',
+    code: 'Mã xác minh',
+    backupDescription:
+      'Nhập một trong các mã dự phòng bạn đã lưu. Mỗi mã chỉ dùng được một lần.',
+    backupCode: 'Mã dự phòng',
+    trust: 'Tin cậy thiết bị này trong {{duration}}',
+    submit: 'Xác minh',
+    useBackup: 'Dùng mã dự phòng',
+    useApp: 'Dùng ứng dụng xác thực',
+    back: 'Quay lại đăng nhập',
   },
   account: {
     title: 'Tài khoản và bảo mật',
@@ -559,6 +567,42 @@ const viVN: LocaleResource<typeof enUS> = {
       revokeOthers: 'Đăng xuất khỏi các thiết bị khác',
       revokeOthersCount_one: 'Đăng xuất khỏi các thiết bị khác ({{count}})',
       revokeOthersCount_other: 'Đăng xuất khỏi các thiết bị khác ({{count}})',
+    },
+    twoFactor: {
+      title: 'Xác thực hai yếu tố',
+      descriptionOn:
+        'Khi đăng nhập, sau mật khẩu bạn cần nhập mã từ ứng dụng xác thực.',
+      descriptionOff:
+        'Khi đăng nhập, sau mật khẩu bạn cần nhập mã từ ứng dụng xác thực, nên không ai có thể đăng nhập chỉ bằng mật khẩu của bạn.',
+      noPassword:
+        'Tài khoản của bạn chưa có mật khẩu nên không cần bước thứ hai.',
+      setUp: 'Thiết lập',
+      newCodes: 'Tạo mã dự phòng mới',
+      turnOff: 'Tắt',
+      setUpTitle: 'Thiết lập xác thực hai yếu tố',
+      setUpDescription:
+        'Bạn cần một ứng dụng xác thực trên điện thoại, chẳng hạn Google Authenticator, Microsoft Authenticator hoặc 1Password. Nhập mật khẩu để bắt đầu.',
+      continue: 'Tiếp tục',
+      scan: 'Quét mã QR bằng ứng dụng xác thực, rồi nhập mã mà ứng dụng hiển thị.',
+      qrCode: 'Mã QR cho ứng dụng xác thực',
+      keyHint: 'Không quét được? Nhập khóa này vào ứng dụng:',
+      key: 'Khóa thiết lập',
+      code: 'Mã gồm 6 chữ số',
+      verify: 'Xác minh và bật',
+      codesTitle: 'Lưu mã dự phòng',
+      codesDescription:
+        'Khi không có điện thoại, mỗi mã cho phép đăng nhập một lần. Mã chỉ hiển thị lúc này, hãy cất ở nơi an toàn.',
+      copyCodes: 'Sao chép mã',
+      done: 'Tôi đã lưu',
+      newCodesTitle: 'Tạo mã dự phòng mới?',
+      newCodesDescription:
+        'Các mã dự phòng hiện tại sẽ không còn dùng được. Nhập mật khẩu để tiếp tục.',
+      createCodes: 'Tạo mã mới',
+      turnOffTitle: 'Tắt xác thực hai yếu tố?',
+      turnOffDescription:
+        'Khi đăng nhập sẽ chỉ cần mật khẩu, và các mã dự phòng không còn dùng được. Nhập mật khẩu để tiếp tục.',
+      turnedOn: 'Đã bật xác thực hai yếu tố',
+      turnedOff: 'Đã tắt xác thực hai yếu tố',
     },
     devices: {
       title: 'Thiết bị đang đăng nhập',

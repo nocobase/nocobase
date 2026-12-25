@@ -19,12 +19,11 @@ import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
 
 const NOTES: Record<MethodGuide, readonly string[]> = {
-  twoFactor: ['note1'],
   passkey: ['note1', 'note2'],
 };
 
 /**
- * The guide to turning on two-factor authentication or passkeys: a prompt for a development agent, filled in from this
+ * The guide to turning on passkeys: a prompt for a development agent, filled in from this
  * application's configuration, and what to expect once it is deployed. It saves nothing.
  */
 export function MethodGuideContent({

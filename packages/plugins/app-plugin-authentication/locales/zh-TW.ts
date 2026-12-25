@@ -31,6 +31,7 @@ const zhTW: AuditLocaleResource = {
       username: '使用者名稱登入',
       deviceAuthorization: '命令列登入',
       bearer: 'Bearer 權杖',
+      twoFactor: '兩步驟驗證',
       social: '社群登入',
       oidc: '單一登入（OIDC）',
     },
@@ -67,6 +68,12 @@ const zhTW: AuditLocaleResource = {
         '應用程式向提供者申請的範圍。留空時為 openid、profile 和 email。',
       pkce: 'PKCE',
       pkceHint: '防止登入授權碼被他人使用。僅在提供者不支援時關閉。',
+      issuer: '驗證器中顯示的名稱',
+      issuerHint:
+        '使用者在 Google Authenticator、1Password 等應用程式中看到的名稱。留空時為 NocoBase。',
+      trustDeviceDays: '信任裝置時長（天）',
+      trustDeviceDaysHint:
+        '0 到 365。在此期間，受信任的裝置登入時不再要求驗證碼；0 表示每次登入都驗證。',
     },
     signUp: {
       create: '建立使用者',
@@ -91,6 +98,7 @@ const zhTW: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}必須是時間長度，例如 30s、10m 或 1h。',
+      trustDeviceDays: '{{label}}必須是 0 到 365 之間的整數。',
     },
     errors: {
       readOnly: '此應用程式無法在執行時修改設定。',

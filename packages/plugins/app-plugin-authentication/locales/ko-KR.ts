@@ -31,6 +31,7 @@ const koKR: AuditLocaleResource = {
       username: '사용자 이름 로그인',
       deviceAuthorization: '명령줄 로그인',
       bearer: 'Bearer 토큰',
+      twoFactor: '2단계 인증',
       social: '소셜 로그인',
       oidc: '통합 로그인(OIDC)',
     },
@@ -71,6 +72,12 @@ const koKR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         '다른 사람이 로그인 코드를 사용하지 못하게 합니다. 제공자가 지원하지 않을 때만 끄세요.',
+      issuer: '인증 앱에 표시되는 이름',
+      issuerHint:
+        'Google Authenticator, 1Password 등의 앱에서 코드 옆에 표시됩니다. 비워 두면 NocoBase입니다.',
+      trustDeviceDays: '기기 신뢰 기간(일)',
+      trustDeviceDaysHint:
+        '0~365. 이 기간 동안 신뢰할 수 있는 기기에서는 코드를 요구하지 않습니다. 0이면 로그인할 때마다 요구합니다.',
     },
     signUp: {
       create: '사용자 생성',
@@ -98,6 +105,7 @@ const koKR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}은(는) 30s, 10m, 1h와 같은 시간 길이여야 합니다.',
+      trustDeviceDays: '{{label}}은(는) 0~365 사이의 정수여야 합니다.',
     },
     errors: {
       readOnly: '이 애플리케이션은 실행 중에 구성을 변경할 수 없습니다.',

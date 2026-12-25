@@ -25,6 +25,10 @@ export type {
   SignInEntryView,
 } from '../shared/authenticators.js';
 export { usePasswordSignInAvailable, useSignUpAvailable } from './sign-up.js';
+export {
+  useTwoFactorChallenge,
+  type TwoFactorChallenge,
+} from './two-factor-challenge.js';
 export { usePasswordResetCapability } from './password-reset-capability.js';
 
 export {

@@ -52,6 +52,18 @@ const koKR: LocaleResource<typeof enUS> = {
       '이미 다른 사용자에게 연결된 외부 계정입니다.',
     LINKED_ACCOUNT_ALREADY_EXISTS: '이미 연결된 계정입니다.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: '계정에 비밀번호가 설정되어 있지 않습니다.',
+    INVALID_CODE:
+      '코드가 올바르지 않습니다. 휴대폰 시간이 정확한지 확인하고 현재 코드를 입력하세요.',
+    INVALID_BACKUP_CODE: '백업 코드가 올바르지 않거나 이미 사용되었습니다.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      '잘못된 코드를 너무 많이 입력했습니다. 비밀번호로 다시 로그인하세요.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      '잘못된 코드를 너무 많이 입력하여 계정이 일시적으로 잠겼습니다. 15분 후에 다시 시도하세요.',
+    INVALID_TWO_FACTOR_COOKIE:
+      '시간이 초과되었습니다. 비밀번호로 다시 로그인하세요.',
+    TWO_FACTOR_NOT_ENABLED: '이 계정에는 2단계 인증이 설정되어 있지 않습니다.',
+    TOTP_ALREADY_ENABLED:
+      '2단계 인증이 이미 설정되어 있습니다. 페이지를 새로 고치세요.',
   },
   settings: {
     title: '인증',
@@ -263,14 +275,6 @@ const koKR: LocaleResource<typeof enUS> = {
       'app.publicOrigin이 설정되지 않아 프롬프트에 현재 접속한 주소({{origin}})를 사용했습니다. 공개 주소가 맞는지 확인하세요.',
     notes: '참고 사항',
     after: '배포 후',
-    twoFactor: {
-      title: '2단계 인증 켜기',
-      description:
-        '켜면 사용자가 “계정 및 보안”에서 인증 앱을 설정하고, 비밀번호를 입력한 후 6자리 코드를 입력합니다. 코드 변경, 데이터베이스 마이그레이션, 재배포가 필요합니다. 아래 프롬프트를 애플리케이션 저장소에서 사용하는 개발 에이전트(Claude Code, Codex 등)에 전달하세요. 이 페이지에서는 아무것도 저장되지 않습니다.',
-      note1:
-        '사용은 선택 사항입니다. 원하는 사용자가 “계정 및 보안”에서 직접 설정합니다.',
-      after: '“계정 및 보안”에 “2단계 인증” 항목이 나타납니다.',
-    },
     passkey: {
       title: '패스키 켜기',
       description:
@@ -352,19 +356,6 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       '작업이 끝나면 변경한 파일과 배포할 때 설정해야 할 환경 변수를 알려 주세요.',
-    twoFactor: {
-      intro:
-        '이 NocoBase 애플리케이션에서 2단계 인증을 켜세요(Better Auth 공식 플러그인 twoFactor).',
-      add: 'server/config/auth.ts의 plugins에 better-auth/plugins의 twoFactor({ issuer: {{appName}} })를 추가하고, client/config/auth.ts에 better-auth/client/plugins의 twoFactorClient()를 추가하세요. 기존 플러그인은 그대로 둡니다.',
-      migration:
-        '설치된 better-auth 버전의 twoFactor 스키마(1.7.21용은 스킬에 있음)에 맞는 마이그레이션을 database/main/migrations/에 추가하세요. twoFactor 테이블을 만들고 user에 twoFactorEnabled를 추가하며 down도 작성하세요. better-auth 자체의 migrate나 스키마 생성은 실행하지 마세요.',
-      account:
-        '“계정 및 보안”에 “2단계 인증” 항목을 추가하세요(페이지를 확장하거나 authentication({ accountSecurityComponentLoader })로 교체). 사용자가 비밀번호를 입력해 켜고, 인증 앱으로 코드를 스캔해 확인하고, 백업 코드를 보관하고, 다시 끌 수 있게 하세요. 사용은 모두에게 선택 사항으로 둡니다.',
-      signIn:
-        '로그인 페이지에서는 로그인 응답이 twoFactorRedirect이면 코드를 입력받고 twoFactor.verifyTotp로 완료하세요. 백업 코드는 twoFactor.verifyBackupCode를 사용합니다.',
-      tests:
-        '“계정 및 보안”에 “2단계 인증” 항목이 표시되는지 확인하세요. 마이그레이션 테스트와 로그인 흐름 테스트를 추가하고 lint, typecheck, test, build를 실행하세요.',
-    },
     passkey: {
       intro:
         '이 NocoBase 애플리케이션에서 패스키를 켜세요(Better Auth 공식 플러그인 passkey, @better-auth/passkey 패키지).',
@@ -504,6 +495,10 @@ const koKR: LocaleResource<typeof enUS> = {
         '키는 API 키 페이지에서 만들고 해지합니다. 꺼져 있는 동안 기존 키는 유지되지만 허용되지 않습니다.',
       manage: 'API 키 관리',
     },
+    twoFactor: {
+      description:
+        '비밀번호를 입력한 후 일회용 코드를 입력합니다. 필수가 아니며, 사용자가 “계정 및 보안”에서 직접 설정합니다.',
+    },
     activation: {
       title: '{{name}} 활성화',
       hint: '이 줄을 개발 에이전트에게 전달하세요. 애플리케이션을 다시 배포하면 여기서 이 유형을 추가할 수 있습니다.',
@@ -517,6 +512,19 @@ const koKR: LocaleResource<typeof enUS> = {
       done: '{{name}}: 삭제됨',
       failed: '{{name}} 항목을 삭제하지 못했습니다. 다시 시도하세요.',
     },
+  },
+  twoFactorSignIn: {
+    title: '2단계 인증',
+    description: '인증 앱에 표시된 6자리 코드를 입력하세요.',
+    code: '인증 코드',
+    backupDescription:
+      '저장한 백업 코드 중 하나를 입력하세요. 각 코드는 한 번만 사용할 수 있습니다.',
+    backupCode: '백업 코드',
+    trust: '{{duration}} 동안 이 기기 신뢰',
+    submit: '확인',
+    useBackup: '백업 코드 사용',
+    useApp: '인증 앱 사용',
+    back: '로그인으로 돌아가기',
   },
   account: {
     title: '계정 및 보안',
@@ -553,6 +561,41 @@ const koKR: LocaleResource<typeof enUS> = {
       revokeOthers: '다른 기기에서 로그아웃',
       revokeOthersCount_one: '다른 기기에서 로그아웃({{count}}대)',
       revokeOthersCount_other: '다른 기기에서 로그아웃({{count}}대)',
+    },
+    twoFactor: {
+      title: '2단계 인증',
+      descriptionOn:
+        '로그인할 때 비밀번호를 입력한 후 인증 앱의 코드도 입력합니다.',
+      descriptionOff:
+        '로그인할 때 비밀번호를 입력한 후 인증 앱의 코드도 입력하므로 비밀번호만으로는 아무도 로그인할 수 없습니다.',
+      noPassword: '계정에 비밀번호가 없으므로 2단계 인증이 필요하지 않습니다.',
+      setUp: '설정',
+      newCodes: '백업 코드 새로 만들기',
+      turnOff: '끄기',
+      setUpTitle: '2단계 인증 설정',
+      setUpDescription:
+        '휴대폰에 Google Authenticator, Microsoft Authenticator, 1Password 같은 인증 앱이 필요합니다. 시작하려면 비밀번호를 입력하세요.',
+      continue: '계속',
+      scan: '인증 앱으로 QR 코드를 스캔한 후 앱에 표시된 코드를 입력하세요.',
+      qrCode: '인증 앱용 QR 코드',
+      keyHint: '스캔할 수 없나요? 앱에 이 키를 입력하세요:',
+      key: '설정 키',
+      code: '6자리 코드',
+      verify: '확인하고 켜기',
+      codesTitle: '백업 코드 저장',
+      codesDescription:
+        '휴대폰이 없을 때 코드 하나로 한 번 로그인할 수 있습니다. 지금만 표시되므로 안전한 곳에 보관하세요.',
+      copyCodes: '코드 복사',
+      done: '저장했습니다',
+      newCodesTitle: '백업 코드를 새로 만드시겠습니까?',
+      newCodesDescription:
+        '현재 백업 코드는 더 이상 사용할 수 없습니다. 계속하려면 비밀번호를 입력하세요.',
+      createCodes: '새로 만들기',
+      turnOffTitle: '2단계 인증을 끄시겠습니까?',
+      turnOffDescription:
+        '로그인할 때 비밀번호만 입력하게 되고 백업 코드는 사용할 수 없게 됩니다. 계속하려면 비밀번호를 입력하세요.',
+      turnedOn: '2단계 인증을 켰습니다',
+      turnedOff: '2단계 인증을 껐습니다',
     },
     devices: {
       title: '로그인된 기기',

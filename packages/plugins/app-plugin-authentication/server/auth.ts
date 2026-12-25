@@ -55,6 +55,7 @@ import {
   guardSessionLookups,
   isInactiveUser,
 } from './account-state.js';
+import { trustDeviceDaysOf } from './authenticators/two-factor.js';
 import { managedLinkingPlugin } from './managed-linking.js';
 import { configuredProviders } from './settings.js';
 import { unlinkGuardPlugin } from './unlink-guard.js';
@@ -836,6 +837,11 @@ export class Auth {
   /** Whether people can sign in with a password now, by email address or username. */
   passwordSignInAvailable(): boolean {
     return this.resetPolicy.diagnosis.passwordSignIn;
+  }
+
+  /** For how many days a person can trust a device, which then skips the two-factor code; `0` when they cannot. */
+  trustDeviceDays(): number {
+    return trustDeviceDaysOf(this.plugin('two-factor'));
   }
 
   passwordResetAvailable(): boolean {

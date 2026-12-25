@@ -13,6 +13,8 @@ const DEVICE = 'device-authorization';
 const BEARER = 'bearer';
 /** Adds user names to password sign-in, where it is changed. */
 const USERNAME = 'username';
+/** The second step of password sign-in, listed right after it. */
+export const TWO_FACTOR = 'two-factor';
 
 /** The methods this plugin describes itself; any other one is listed as its plugin describes it. */
 const OWN_METHODS: ReadonlySet<string> = new Set([
@@ -117,6 +119,14 @@ export function authenticatorItems(
       username: ofType(USERNAME),
     },
   ];
+  const single = (authenticator: AuthenticatorView): AuthenticatorItem => ({
+    key: itemKeyOf(authenticator, methods),
+    kind: 'authenticator',
+    status: authenticator.status,
+    authenticator,
+  });
+  const twoFactor = ofType(TWO_FACTOR);
+  if (twoFactor) items.push(single(twoFactor));
   const device = ofType(DEVICE);
   const bearer = ofType(BEARER);
   const commandLine = method('device');
@@ -144,14 +154,9 @@ export function authenticatorItems(
     });
   }
   for (const authenticator of authenticators) {
-    const key = itemKeyOf(authenticator, methods);
-    if (key.startsWith('authenticator:'))
-      items.push({
-        key,
-        kind: 'authenticator',
-        status: authenticator.status,
-        authenticator,
-      });
+    if (authenticator === twoFactor) continue;
+    const item = single(authenticator);
+    if (item.key.startsWith('authenticator:')) items.push(item);
   }
   for (const [id, type, path] of [
     ['sso', 'oidc', 'auth.plugins'],

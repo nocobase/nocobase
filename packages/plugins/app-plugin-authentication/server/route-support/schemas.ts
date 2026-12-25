@@ -15,11 +15,14 @@ export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
   /** Whether people can sign in with a password, by email address or username. */
   readonly passwordSignInAvailable: boolean;
+  /** For how many days a device can be trusted to skip the two-factor code; 0 when it cannot. */
+  readonly trustDeviceDays: number;
 }
 
 export const PasswordResetCapabilitySchema: z.ZodObject<{
   passwordResetAvailable: z.ZodBoolean;
   passwordSignInAvailable: z.ZodBoolean;
+  trustDeviceDays: z.ZodNumber;
 }> = z
   .object({
     passwordResetAvailable: z.boolean().meta({
@@ -28,6 +31,10 @@ export const PasswordResetCapabilitySchema: z.ZodObject<{
     passwordSignInAvailable: z.boolean().meta({
       description:
         'Whether people can sign in with a password, by email address or username.',
+    }),
+    trustDeviceDays: z.number().meta({
+      description:
+        'For how many days a person can trust a device, which then skips the two-factor code; 0 when every sign-in asks for it or two-factor authentication is off.',
     }),
   })
   .meta({
@@ -156,7 +163,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
             description:
               'The authenticators of this method the application leaves out, with the reason.',
           }),
-        guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
+        guide: z.enum(['sso', 'social', 'passkey']).optional(),
       }),
     ),
     signInPage: z.object({
