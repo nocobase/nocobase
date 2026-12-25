@@ -201,6 +201,7 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "react-router": "^7.0.0",
     "@nocobase/caching": "workspace:^",
     "@nocobase/i18n": "workspace:^",
