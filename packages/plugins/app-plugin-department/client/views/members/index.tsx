@@ -1,4 +1,4 @@
-import { useService } from '@nocobase/app-client';
+import { resolveListState, useService } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
@@ -10,13 +10,7 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import {
-  Fragment,
-  useCallback,
-  useMemo,
-  useState,
-  type ReactElement,
-} from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   Outlet,
   useLocation,
@@ -33,16 +27,10 @@ import {
   DirectoryEmpty,
   DirectoryLoading,
 } from '../../components/directory-empty.js';
-import { Pager } from '../../components/pager.js';
-import { pageSizeParam, parsePageSize } from '../../lib/pagination.js';
+import { DataTable } from '../../components/data-table/index.js';
+import { SegmentedFilter } from '../../components/segmented-filter.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '../../components/ui/empty.js';
 import {
   Sheet,
   SheetContent,
@@ -50,31 +38,26 @@ import {
   SheetTitle,
 } from '../../components/ui/sheet.js';
 import { Switch } from '../../components/ui/switch.js';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table.js';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '../../components/ui/toggle-group.js';
 import { departmentClientExtensionsToken } from '../../extensions.js';
 import { useDepartmentWorkspace } from '../../hooks/use-department-workspace.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
+import {
+  readTableUrlState,
+  useTableUrlState,
+} from '../../hooks/use-table-url-state.js';
 import { useDepartmentAccess } from '../../lib/access.js';
 import {
   useDepartmentApi,
   useLoad,
   type AssignmentFilter,
-  type MemberRow,
+  type MemberOrder,
 } from '../../lib/api.js';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../lib/pagination.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { createButtonVariant } from '../../lib/workspace.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
+import { MemberName } from './member-cells.js';
+import { useMemberColumns } from './use-member-columns.js';
 import type { MembersOutletContext } from './context.js';
 import {
   DepartmentActions,
@@ -86,7 +69,14 @@ import {
 
 const FILTERS: readonly AssignmentFilter[] = ['all', 'assigned', 'unassigned'];
 
-/** The list's state in the URL, so a link, a refresh and Back restore the selected department, filter and page. */
+const TABLE_URL = {
+  defaultPageSize: DEFAULT_PAGE_SIZE,
+  pageSizeOptions: PAGE_SIZES,
+  sortColumns: ['name'],
+  sortFormat: 'orderBy',
+} as const;
+
+/** The list's state in the URL, so a link, a refresh and Back restore the selected department, filter, sort and page. */
 function useListParams() {
   const [params, setParams] = useSearchParams();
   const department = params.get('department');
@@ -98,8 +88,15 @@ function useListParams() {
     ? (assignmentParam as AssignmentFilter)
     : 'all';
   const includeDescendants = params.get('descendants') !== '0';
-  const page = Math.max(1, Number(params.get('page')) || 1);
-  const pageSize = parsePageSize(params.get('pageSize'));
+  const { paginationState, sortingState } = readTableUrlState(
+    params,
+    TABLE_URL,
+  );
+  const orderBy: MemberOrder | undefined = sortingState[0]
+    ? sortingState[0].desc
+      ? 'name desc'
+      : 'name'
+    : undefined;
   const update = useCallback(
     (changes: Record<string, string | null>, options: NavigateOptions = {}) => {
       setParams((current) => {
@@ -118,24 +115,11 @@ function useListParams() {
     personName: params.get('personName'),
     assignment,
     includeDescendants,
-    page,
-    pageSize,
+    page: paginationState.pageIndex + 1,
+    pageSize: paginationState.pageSize,
+    orderBy,
     update,
   };
-}
-
-/** Lets a department path wrap after each "/", so a deep one does not widen its column. */
-function breakable(path: string): ReactElement[] {
-  return path.split('/').map((name, position, names) => (
-    <Fragment key={names.slice(0, position + 1).join('/')}>
-      {position > 0 ? (
-        <>
-          /<wbr />
-        </>
-      ) : null}
-      {name}
-    </Fragment>
-  ));
 }
 
 export function MembersView(): ReactElement {
@@ -179,6 +163,7 @@ export function MembersView(): ReactElement {
     list.includeDescendants,
     list.page,
     list.pageSize,
+    list.orderBy,
   ]);
   const members = useLoad(
     () =>
@@ -189,11 +174,13 @@ export function MembersView(): ReactElement {
             ? {
                 departmentId: selection.id,
                 includeDescendants: list.includeDescendants,
+                orderBy: list.orderBy,
                 page: list.page,
                 pageSize: list.pageSize,
               }
             : {
                 assignment: list.assignment,
+                orderBy: list.orderBy,
                 page: list.page,
                 pageSize: list.pageSize,
               },
@@ -201,6 +188,11 @@ export function MembersView(): ReactElement {
     membersKey,
     { enabled: access.read },
   );
+  const table = useTableUrlState({
+    ...TABLE_URL,
+    rowCount:
+      members.loading || members.error ? undefined : members.data?.meta.total,
+  });
   const reloadTree = tree.reload;
   const reloadMembers = members.reload;
   const reload = useCallback(() => {
@@ -242,6 +234,7 @@ export function MembersView(): ReactElement {
     canManage: access.manage,
     listPath,
   };
+  const columns = useMemberColumns(access.manage, department);
   if (!access.loading && !access.read) return <NoAccess />;
 
   const hasChildren = department
@@ -256,8 +249,6 @@ export function MembersView(): ReactElement {
     void navigate({ pathname, search: location.search });
   const addDepartment = () => open('departments/new');
   const addMembers = () => open('add');
-  const editMember = (row: MemberRow) =>
-    open(`users/${encodeURIComponent(row.user.id)}`);
 
   // What the list shows, named once for the desktop toolbar and the phone's department bar; the pager states the count.
   const scopeName =
@@ -322,35 +313,22 @@ export function MembersView(): ReactElement {
         </Button>
       </div>
     ) : (
-      <ToggleGroup
-        aria-label={t('members.filter.label')}
-        value={[list.assignment]}
-        onValueChange={(next: string[]) => {
-          if (next[0])
-            list.update({
-              assignment: next[0] === 'all' ? null : next[0],
-              page: null,
-            });
-        }}
-        variant='outline'
-        className={cn('rounded-lg bg-muted p-0.5', mobile && 'w-full')}
-      >
-        {FILTERS.map((key) => (
-          <ToggleGroupItem
-            key={key}
-            value={key}
-            className={cn(
-              'border-0 data-pressed:bg-background data-pressed:shadow-sm',
-              mobile && 'flex-1',
-            )}
-          >
-            {t(`members.filter.${key}`)}
-            <span className='ms-1 text-xs text-muted-foreground'>
-              {tree.data?.totals[key] ?? ''}
-            </span>
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <SegmentedFilter
+        label={t('members.filter.label')}
+        value={list.assignment}
+        options={FILTERS.map((value) => ({
+          value,
+          label: t(`members.filter.${value}`),
+          count: tree.data?.totals[value],
+        }))}
+        onChange={(value) =>
+          list.update({
+            assignment: value === 'all' ? null : value,
+            page: null,
+          })
+        }
+        className={cn(mobile && 'w-full')}
+      />
     );
 
   const toolbarActions = (
@@ -381,199 +359,82 @@ export function MembersView(): ReactElement {
   );
 
   const rows = members.data?.data ?? [];
-  const leaderHere = (row: MemberRow) =>
-    selection.kind === 'department' &&
-    row.assignments.some(
-      (item) => item.departmentId === selection.id && item.isLeader,
-    );
   const emptyText =
     selection.kind === 'all' && list.assignment === 'unassigned'
       ? t('empty.allAssigned')
       : t('empty.noMembers');
-  const body = members.error ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
-        <EmptyDescription>
-          <Button variant='outline' onClick={members.reload}>
-            {t('common.retry')}
-          </Button>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  ) : !members.data ? (
-    <LoadingRows />
-  ) : rows.length === 0 ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{emptyText}</EmptyTitle>
-      </EmptyHeader>
-    </Empty>
-  ) : mobile ? (
-    <ul
-      aria-label={t('members.listLabel')}
-      className={cn('divide-y', members.loading && 'opacity-60')}
-    >
-      {rows.map((row) => (
-        // ui-component-exception: phone card list paired with the department bar; the plugin has no DataTable dependency
-        <li key={row.user.id}>
-          {/* ui-component-exception: a whole card opens the editor on a phone, as the design asks */}
-          <div
-            role='button'
-            tabIndex={0}
-            onClick={() => editMember(row)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') editMember(row);
-            }}
-            className='flex items-start gap-3 px-4 py-3 active:bg-muted'
-          >
-            <div className='min-w-0 flex-1 space-y-1'>
-              <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                <span className='font-medium'>{row.user.name}</span>
-                <span className='font-mono text-sm text-muted-foreground'>
-                  {row.user.username}
-                </span>
-                {leaderHere(row) ? (
-                  <StatusBadge tone='info'>
-                    {t('members.leaderTag')}
-                  </StatusBadge>
-                ) : null}
-                {row.user.disabled ? (
-                  <StatusBadge>{t('members.disabledTag')}</StatusBadge>
-                ) : null}
-              </div>
-              {row.assignments.length === 0 ? (
-                <p className='text-sm text-muted-foreground'>
-                  {t('people.noDepartment')}
-                </p>
-              ) : (
-                row.assignments.map((item, position) => (
-                  <p
-                    key={item.id}
-                    className={cn(
-                      'flex flex-wrap items-center gap-1 text-sm',
-                      position > 0 && 'text-muted-foreground',
-                    )}
-                  >
-                    <span>{item.departmentPath}</span>
-                    {item.jobTitleName ? (
-                      <span className='text-muted-foreground'>
-                        · {item.jobTitleName}
-                      </span>
-                    ) : null}
-                    {!item.isPrimary ? (
-                      <StatusBadge>{t('members.concurrentTag')}</StatusBadge>
-                    ) : null}
-                  </p>
-                ))
-              )}
-            </div>
-            <Button
-              variant='ghost'
-              className='shrink-0'
-              aria-label={t(
-                access.manage ? 'members.editOf' : 'members.viewOf',
-                { name: row.user.name },
-              )}
-              onClick={(event) => {
-                event.stopPropagation();
-                editMember(row);
-              }}
-            >
-              {access.manage ? t('common.edit') : t('common.view')}
-            </Button>
-          </div>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <Table className={cn(members.loading && 'opacity-60')}>
-      <TableHeader>
-        <TableRow>
-          {/* The minimal width shrinks a column to its unwrapped content; department and job title share the rest. */}
-          <TableHead className='w-px'>{t('members.columns.name')}</TableHead>
-          <TableHead className='w-px'>
-            {t('members.columns.username')}
-          </TableHead>
-          <TableHead>{t('members.columns.department')}</TableHead>
-          <TableHead>{t('members.columns.jobTitle')}</TableHead>
-          <TableHead className='w-px'>
-            <span className='sr-only'>{t('common.actions')}</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.user.id} className='align-top'>
-            <TableCell>
-              <span className='inline-flex items-center gap-2'>
-                {row.user.name}
-                {leaderHere(row) ? (
-                  <StatusBadge tone='info'>
-                    {t('members.leaderTag')}
-                  </StatusBadge>
-                ) : null}
-                {row.user.disabled ? (
-                  <StatusBadge>{t('members.disabledTag')}</StatusBadge>
-                ) : null}
+  const body = (
+    <DataTable
+      {...table}
+      columns={columns}
+      data={rows}
+      getRowId={(row) => row.user.id}
+      manualPagination
+      manualSorting
+      rowCount={members.data?.meta.total ?? 0}
+      showSelectedCount={false}
+      paginationSummary={
+        members.data
+          ? t('pager.total.people', { count: members.data.meta.total })
+          : undefined
+      }
+      loading={members.loading}
+      loadingIdentity={membersKey}
+      listState={resolveListState(
+        {
+          data: members.data,
+          error: table.error ?? members.error,
+          isPending: members.loading && !members.data,
+        },
+        members.data?.meta.total ?? 0,
+      )}
+      onRetry={members.reload}
+      emptyMessage={emptyText}
+      // A phone has no header to sort from: its filter leads the row that holds the table's own Sort menu.
+      search={mobile ? filter : undefined}
+      getColumnLabel={() => t('members.columns.name')}
+      renderCard={({ original: row }, card) => (
+        <article
+          aria-label={row.user.name}
+          className='flex items-start gap-3 rounded-lg border p-4'
+        >
+          <div className='min-w-0 flex-1 space-y-1'>
+            <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+              <MemberName row={row} departmentId={department} />
+              <span className='font-mono text-sm text-muted-foreground'>
+                {row.user.username}
               </span>
-            </TableCell>
-            <TableCell>{row.user.username}</TableCell>
-            <TableCell className='whitespace-normal'>
-              {row.assignments.length === 0 ? (
-                <span className='text-muted-foreground'>
-                  {t('people.noDepartment')}
-                </span>
-              ) : (
-                row.assignments.map((item, position) => (
-                  // ui-component-exception: lines of one cell, one per assignment
-                  <div
-                    key={item.id}
-                    className={cn(position > 0 && 'text-muted-foreground')}
-                  >
-                    {breakable(item.departmentPath)}
-                  </div>
-                ))
-              )}
-            </TableCell>
-            <TableCell className='whitespace-normal'>
-              {row.assignments.map((item, position) => (
-                // ui-component-exception: lines of one cell, one per assignment
-                <div
+            </div>
+            {row.assignments.length === 0 ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('people.noDepartment')}
+              </p>
+            ) : (
+              row.assignments.map((item, position) => (
+                <p
                   key={item.id}
-                  // The title asks for its own width up to 12rem, so a usual one keeps one line, and then fills the column;
-                  // one that still does not fit wraps, inside a long word if need be.
                   className={cn(
-                    'w-max max-w-48 min-w-full wrap-anywhere',
+                    'flex flex-wrap items-center gap-1 text-sm',
                     position > 0 && 'text-muted-foreground',
                   )}
                 >
-                  {item.jobTitleName ?? '—'}
-                  {item.jobTitleName && !item.jobTitleEnabled ? (
-                    <span className='ms-1 text-xs text-muted-foreground'>
-                      ({t('jobTitle.disabledSuffix')})
+                  <span>{item.departmentPath}</span>
+                  {item.jobTitleName ? (
+                    <span className='text-muted-foreground'>
+                      · {item.jobTitleName}
                     </span>
                   ) : null}
-                </div>
-              ))}
-            </TableCell>
-            <TableCell className='text-end'>
-              <Button
-                variant='ghost'
-                size='sm'
-                aria-label={t(
-                  access.manage ? 'members.editOf' : 'members.viewOf',
-                  { name: row.user.name },
-                )}
-                onClick={() => editMember(row)}
-              >
-                {access.manage ? t('common.edit') : t('common.view')}
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+                  {!item.isPrimary ? (
+                    <StatusBadge>{t('members.concurrentTag')}</StatusBadge>
+                  ) : null}
+                </p>
+              ))
+            )}
+          </div>
+          {card.actions}
+        </article>
+      )}
+    />
   );
 
   const treeBody = tree.error ? (
@@ -595,19 +456,6 @@ export function MembersView(): ReactElement {
       onAction={() => setSheet(false)}
     />
   );
-
-  const pager = members.data ? (
-    <Pager
-      unit='people'
-      total={members.data.meta.total}
-      page={list.page}
-      pageSize={list.pageSize}
-      onPage={(page) => list.update({ page: page === 1 ? null : String(page) })}
-      onPageSize={(size) =>
-        list.update({ pageSize: pageSizeParam(size), page: null })
-      }
-    />
-  ) : null;
 
   let layout: ReactElement;
   // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
@@ -681,14 +529,10 @@ export function MembersView(): ReactElement {
             />
           </div>
         ) : (
-          <div className='overflow-hidden rounded-xl border bg-card'>
-            <div className='space-y-3 border-b p-4'>
-              {filter}
-              {toolbarActions}
-            </div>
+          <section aria-label={t('members.listLabel')} className='space-y-3'>
+            <div className='space-y-3 empty:hidden'>{toolbarActions}</div>
             {body}
-            {pager}
-          </div>
+          </section>
         )}
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent
@@ -763,7 +607,7 @@ export function MembersView(): ReactElement {
             )}
           </div>
         </section>
-        {/* Framed like the Users list: the toolbar above, the table in its own bordered box, the pager below it. */}
+        {/* Laid out like the Users list: the toolbar above the table, its pagination below. */}
         <section
           aria-label={t('members.listLabel')}
           className='flex min-w-0 flex-col gap-4'
@@ -781,8 +625,7 @@ export function MembersView(): ReactElement {
               {toolbarActions}
             </div>
           </div>
-          <div className='overflow-hidden rounded-lg border'>{body}</div>
-          {pager}
+          {body}
         </section>
       </div>
     );

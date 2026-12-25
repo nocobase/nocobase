@@ -74,6 +74,7 @@ const view = (
 
 const status = {
   canManage: false,
+  canResetWithPassphrase: false,
   available: true,
   datasetId: 'crm',
   languages: ['zh-CN', 'en-US'],
@@ -349,4 +350,15 @@ it('shows the server schedule and next reset in English', async () => {
       `Next reset: ${new Date(configuration.nextRun!).toLocaleString()}`,
     ),
   ).toBeInTheDocument();
+});
+
+it('asks for a masked passphrase and lets the viewer cancel without resetting', async () => {
+  await renderSettings(
+    demoApi({ data: { ...status, canResetWithPassphrase: true } }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '重置演示数据' }));
+  expect(screen.getByLabelText('重置口令')).toHaveAttribute('type', 'password');
+  expect(screen.getByRole('button', { name: '确认重置' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(screen.queryByLabelText('重置口令')).toBeNull();
 });

@@ -49,6 +49,15 @@ const resource = {
       denied: 'You do not have permission to view the demo settings.',
     },
     data: {
+      reset: 'Reset demo data',
+      warning:
+        'This replaces all current demo data with the original sample data.',
+      passphrase: 'Reset passphrase',
+      confirm: 'Confirm reset',
+      cancel: 'Cancel',
+      invalid: 'Incorrect reset passphrase.',
+      locked:
+        'Too many attempts. Passphrase resets are locked for 15 minutes across this site.',
       viewOnly: 'View only',
       title: 'Demo data',
       state: {

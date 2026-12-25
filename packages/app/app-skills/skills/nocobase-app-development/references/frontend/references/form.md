@@ -73,9 +73,27 @@ Validation messages are translated, and `t` is only available inside a component
 
 - `Controller` wraps the field; `render` receives `field` (`value`, `onChange`, `onBlur`, `ref`, `name`) and `fieldState` (`invalid`, `error`).
 - `Field` gets `data-invalid={fieldState.invalid}` and the control `aria-invalid={fieldState.invalid}`.
-- `FieldLabel`'s `htmlFor` matches the control's `id`, prefixed with `formId` (`${formId}-name`). A required field adds `<span aria-hidden='true' className='text-destructive'>*</span>` after the label and `aria-required='true'` on the control.
+- `FieldLabel`'s `htmlFor` matches the control's `id`, prefixed with `formId` (`${formId}-name`). A required field sets `required` on `FieldLabel`, which adds [the required mark](#the-required-mark), and `aria-required='true'` on the control.
 - Help text is a `FieldDescription` below the control. `<FieldError errors={[fieldState.error]} />` renders nothing without an error and has `role='alert'`.
 - `field.ref` goes to a focusable element: `Input` and `Textarea` get it from `{...field}`; `SelectTrigger`, `Checkbox` and `Switch` need `ref={field.ref}`.
+
+### The required mark
+
+Every required field shows the same mark (T3.2), and only the shared component draws it; never write a `*` by hand.
+
+| Property      | Rule                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Position      | Always after the label text, vertically centered with it                                   |
+| Symbol        | An ASCII `*`                                                                               |
+| Color         | `text-destructive`                                                                         |
+| Size, weight  | `text-xs` (12px), `font-normal` (400)                                                      |
+| Gap           | `gap-1`, or `ms-1` after inline text: 3.6px in the Compact preset, 4px in the Spacious one |
+| Accessibility | The mark is `aria-hidden='true'`; the control carries `aria-required='true'`               |
+| Optional      | No mark                                                                                    |
+
+- By default, set `required` on the label: `<FieldLabel htmlFor={id} required>{t('…')}</FieldLabel>`, or `<Label required>`. It sets the position and the gap, and it does not make the control required: validation and `aria-required` stay on the control.
+- Where the field's name is not in a `Label` or `FieldLabel`, use `RequiredMark` from `@nocobase/app-client` after it, in a `flex items-center gap-1` row, or with `className='ms-1'` after inline text.
+- An application created before `Label` had `required`, or one whose `label.tsx` was replaced by the registry's, does not compile with the prop: copy it from the template's `client/components/ui/label.tsx`, or put `RequiredMark` inside the label with `className='gap-1'` on the label.
 
 ### Optional text
 

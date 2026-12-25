@@ -53,6 +53,14 @@ const koKR: LocaleResource<typeof enUS> = {
       denied: '데모 설정을 볼 권한이 없습니다.',
     },
     data: {
+      reset: '데모 데이터 초기화',
+      warning: '모든 데모 데이터를 초기 샘플 데이터로 교체합니다.',
+      passphrase: '초기화 암호',
+      confirm: '초기화 확인',
+      cancel: '취소',
+      invalid: '초기화 암호가 올바르지 않습니다.',
+      locked:
+        '시도 횟수가 너무 많아 사이트 전체에서 암호를 통한 초기화가 15분 동안 차단됩니다.',
       viewOnly: '읽기 전용',
       title: '데모 데이터',
       state: {

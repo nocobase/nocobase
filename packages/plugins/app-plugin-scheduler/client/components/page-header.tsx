@@ -31,7 +31,7 @@ export function PageHeader({
             <Heading
               className={
                 level === 1
-                  ? 'font-heading text-2xl font-semibold tracking-[-0.035em] break-words'
+                  ? 'font-heading text-2xl font-semibold tracking-[-0.035em] break-words max-md:py-0.5 max-md:text-xl'
                   : 'font-heading text-xl font-semibold tracking-tight break-words'
               }
             >

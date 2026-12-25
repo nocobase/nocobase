@@ -183,7 +183,7 @@ function: Agent configuration and runs
   {
     "key": "agents.prices",
     "title": "An administrator updates model usage prices",
-    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
+    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model, or adds a rule for a coding tool; the model and every price show a red asterisk after the label, the currency and the note do not; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
     "permission": true
   },
   {

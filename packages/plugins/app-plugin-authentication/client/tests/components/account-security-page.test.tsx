@@ -62,6 +62,8 @@ vi.mock('@nocobase/app-client', async (importOriginal) => ({
   useOverlayBackDismiss: (
     await importOriginal<typeof import('@nocobase/app-client')>()
   ).useOverlayBackDismiss,
+  RequiredMark: (await importOriginal<typeof import('@nocobase/app-client')>())
+    .RequiredMark,
   useToaster: () => ({ show: toast }),
   useService: () => authenticatorTypes,
   useClientApplication: () => ({

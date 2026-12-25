@@ -22,7 +22,7 @@ import { nameProblem } from '../../lib/validation.js';
 import { submitEditor } from '../../lib/workspace.js';
 import { usePersonNameStore } from '../../lib/person-names.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required, SessionHeader } from './shared.js';
+import { ErrorBar, OverlayFooter, SessionHeader } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 /**
@@ -218,9 +218,8 @@ function DepartmentEditor({
       <SessionHeader session={session} />
       <div className='space-y-5'>
         <div className='space-y-2'>
-          <Label htmlFor='department-name'>
+          <Label htmlFor='department-name' required>
             {t('department.name')}
-            <Required />
           </Label>
           <Input
             id='department-name'

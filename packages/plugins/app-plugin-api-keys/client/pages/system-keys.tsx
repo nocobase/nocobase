@@ -99,7 +99,7 @@ export default function SystemKeysPage(): ReactElement {
           ) : null}
         </InputGroup>
       </div>
-      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
+      <section className='min-w-0 rounded-xl border'>
         {error ? (
           <div className='p-4'>
             <ErrorAlert error={error} onRetry={reload} />

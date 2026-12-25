@@ -268,11 +268,8 @@ function ExportsCard({
         }}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor={`${formId}-prefix`}>
+            <FieldLabel htmlFor={`${formId}-prefix`} required>
               {t('uiReference.exportPrefix')}
-              <span aria-hidden='true' className='text-destructive'>
-                *
-              </span>
             </FieldLabel>
             <Input
               {...field}

@@ -281,14 +281,14 @@ export function PluginList({
   empty?: ReactNode;
 }): ReactElement {
   return (
-    <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+    <div className='overflow-hidden rounded-xl border text-sm'>
       {/* Marked as a table heading so that the application's table style applies to this grid too. */}
       <div
         aria-hidden='true'
         data-slot='table-head'
         className={cn(
           GRID,
-          'hidden h-12 border-b px-3 font-semibold text-foreground lg:grid',
+          'hidden h-12 border-b bg-hover px-3 font-semibold text-foreground lg:grid',
         )}
       >
         <span>{t('columns.plugin')}</span>

@@ -1009,7 +1009,7 @@ function DocumentList({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10',
+        'overflow-hidden rounded-xl ring-1 ring-foreground/10',
         busy && 'opacity-70',
       )}
     >

@@ -243,6 +243,14 @@ test('publication gate isolates npm from inherited scope config while checking b
       },
     ],
   };
+  const authorizationRegistry = {
+    items: [
+      {
+        name: 'default-access-editor',
+        dependencies: [`${packageName}@^${avatarVersion}`],
+      },
+    ],
+  };
   const formRuntime =
     'export class FormFeedback {}\nexport function formFeedbackErrors() {}\nexport function usePendingFeedback() {}';
   const formDeclarations =
@@ -251,6 +259,8 @@ test('publication gate isolates npm from inherited scope config while checking b
     'export function getAvatarInitials(name) { return name; }';
   const avatarDeclarations =
     'export interface AvatarInitialsOptions {}\nexport declare function getAvatarInitials(name: string, options?: AvatarInitialsOptions): string;';
+  const markRuntime = 'export function RequiredMark() {}';
+  const markDeclarations = 'export declare function RequiredMark(): void;';
 
   function tarball(version, runtime, declarations) {
     const dir = path.join(work, version);
@@ -271,13 +281,13 @@ test('publication gate isolates npm from inherited scope config while checking b
     writeFileSync(
       path.join(dir, 'package/dist/index.js'),
       version === avatarVersion
-        ? "export { getAvatarInitials } from './runtime.js';"
+        ? "export { getAvatarInitials, RequiredMark } from './runtime.js';"
         : "export * from './runtime.js';",
     );
     writeFileSync(
       path.join(dir, 'package/dist/index.d.ts'),
       version === avatarVersion
-        ? "export { getAvatarInitials, type AvatarInitialsOptions } from './runtime.js';"
+        ? "export { getAvatarInitials, RequiredMark, type AvatarInitialsOptions } from './runtime.js';"
         : "export * from './runtime.js';",
     );
     writeFileSync(path.join(dir, 'package/dist/runtime.js'), runtime);
@@ -327,12 +337,17 @@ test('publication gate isolates npm from inherited scope config while checking b
     await once(server, 'listening');
     const registryUrl = `http://127.0.0.1:${server.address().port}`;
     const registryFile = path.join(work, 'registry.json');
+    const authorizationRegistryFile = path.join(work, 'authorization.json');
     const inheritedConfig = path.join(work, 'inherited-npmrc');
     const isolatedConfig = path.join(work, 'isolated-npmrc');
     const globalConfig = path.join(work, 'global-npmrc');
     const marker = path.join(work, 'upload-allowed');
     const runner = path.join(work, 'check.mjs');
     writeFileSync(registryFile, JSON.stringify(registry));
+    writeFileSync(
+      authorizationRegistryFile,
+      JSON.stringify(authorizationRegistry),
+    );
     writeFileSync(
       inheritedConfig,
       '@nocobase:registry=https://registry.npmjs.org\n',
@@ -346,7 +361,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 process.env.NPM_CONFIG_USERCONFIG = process.argv[5];
 process.env.NPM_CONFIG_GLOBALCONFIG = process.argv[6];
 process.chdir(process.argv[7]);
-checkRelease(process.argv[2], JSON.parse(readFileSync(process.argv[3], 'utf8')), { items: [] });
+checkRelease(process.argv[2], JSON.parse(readFileSync(process.argv[3], 'utf8')), { items: [] }, JSON.parse(readFileSync(process.argv[8], 'utf8')));
 writeFileSync(process.argv[4], 'allowed');
 `,
     );
@@ -364,7 +379,24 @@ writeFileSync(process.argv[4], 'allowed');
         'export interface AvatarInitialsOptions {}',
         /lacks getAvatarInitials in .*index.d.ts/,
       ],
-      ['complete published package', avatarRuntime, avatarDeclarations, null],
+      [
+        'missing required mark',
+        avatarRuntime,
+        avatarDeclarations,
+        /default-access-editor requires a published .*lacks RequiredMark in .*index.js/,
+      ],
+      [
+        'missing required mark declaration',
+        `${avatarRuntime}\n${markRuntime}`,
+        avatarDeclarations,
+        /default-access-editor requires a published .*lacks RequiredMark in .*index.d.ts/,
+      ],
+      [
+        'complete published package',
+        `${avatarRuntime}\n${markRuntime}`,
+        `${avatarDeclarations}\n${markDeclarations}`,
+        null,
+      ],
     ];
     for (const [outerConfigName, outerUserConfig] of [
       ['default npm config', null],
@@ -388,6 +420,7 @@ writeFileSync(process.argv[4], 'allowed');
               isolatedConfig,
               globalConfig,
               work,
+              authorizationRegistryFile,
             ],
             {
               env: {
@@ -420,6 +453,10 @@ writeFileSync(process.argv[4], 'allowed');
             assert.match(output, /property-fields registry release allowed/);
             assert.match(output, /loading registry release allowed/);
             assert.match(output, /pending-button registry release allowed/);
+            assert.match(
+              output,
+              /default-access-editor registry release allowed/,
+            );
           }
         });
       }

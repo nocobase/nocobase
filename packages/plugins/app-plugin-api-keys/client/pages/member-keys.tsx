@@ -181,7 +181,7 @@ export default function MemberKeysPage(): ReactElement {
           ) : null}
         </div>
       )}
-      <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
+      <section className='min-w-0 rounded-xl border'>
         {error ? (
           <div className='p-4'>
             <ErrorAlert error={error} onRetry={reload} />

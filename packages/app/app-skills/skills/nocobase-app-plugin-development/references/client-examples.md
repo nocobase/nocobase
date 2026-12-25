@@ -431,7 +431,9 @@ export default function AuditLogPage(): ReactElement {
   return (
     <section className='space-y-6'>
       <header>
-        <h1 className='text-2xl font-semibold'>{t('auditLog.title')}</h1>
+        <h1 className='text-2xl font-semibold max-md:text-xl'>
+          {t('auditLog.title')}
+        </h1>
       </header>
       <Tabs value={activeTab} onValueChange={selectTab}>
         <TabsList aria-label={t('auditLog.tabs.label')}>

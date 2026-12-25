@@ -161,11 +161,8 @@ function TaskForm({
       {question.dialog}
       <BusinessFailure error={failure} />
       <div className='flex flex-col gap-2'>
-        <Label htmlFor='task-title'>
+        <Label htmlFor='task-title' required>
           {t('business.form.title')}
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
         </Label>
         <Input
           ref={titleRef}
@@ -184,11 +181,8 @@ function TaskForm({
         ) : null}
       </div>
       <div className='flex flex-col gap-2'>
-        <Label htmlFor='task-description'>
+        <Label htmlFor='task-description' required>
           {t('business.form.description')}
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
         </Label>
         <Textarea
           ref={descriptionRef}
@@ -209,11 +203,8 @@ function TaskForm({
         ) : null}
       </div>
       <div className='flex flex-col gap-2'>
-        <Label htmlFor='task-assignee'>
+        <Label htmlFor='task-assignee' required>
           {t('business.assignee')}
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
         </Label>
         <BusinessFailure
           error={users.error}
