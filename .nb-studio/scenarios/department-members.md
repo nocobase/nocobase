@@ -74,6 +74,21 @@ function: Departments and members
     "key": "department-members.leave-unsaved",
     "title": "A department manager presses browser Back with unsaved department or member changes",
     "expected": "With changes in Add department, Department details, Add members or the member editor, Back asks \"Discard unsaved changes?\" once. Cancel keeps the drawer, its values and its address; Discard returns to the list. Without changes, or right after a save, Back does not ask."
+  },
+  {
+    "key": "department-members.empty",
+    "title": "A department manager opens Departments & members before any department exists",
+    "expected": "The page says there are no departments yet and what to do first, on the page background without a frame, tree or member list. Add department appears once, in the page header before Refresh; a reader sees no button and is told whom to ask."
+  },
+  {
+    "key": "department-members.load-failed",
+    "title": "A department manager opens Departments & members while the departments cannot be loaded",
+    "expected": "The tree says it could not be loaded and offers Retry, and Add department is not offered until it has loaded."
+  },
+  {
+    "key": "department-members.search-no-match",
+    "title": "A person searches the department tree for something that is not there",
+    "expected": "The tree gives way to a message that no department or person matches; the member list keeps showing the selected department. Clear filters empties the search and brings the tree back."
   }
 ]
 ```

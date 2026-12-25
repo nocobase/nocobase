@@ -35,6 +35,16 @@ function: Database Explorer
     "title": "A member browses database structures within their role",
     "expected": "Page access opens Database Explorer but reveals no table names without Read. Read alone lets an authorized key list connections without granting a menu entry. A member with both sees the read-only tables and fields.",
     "permission": true
+  },
+  {
+    "key": "database-explorer.table-no-match",
+    "title": "A developer searches a connection for a table that does not exist",
+    "expected": "The table list says nothing matches and keeps the search box; Clear filters empties it and lists every table again."
+  },
+  {
+    "key": "database-explorer.load-failed",
+    "title": "A developer opens the database page while the connections cannot be loaded",
+    "expected": "The page says the connections could not be loaded, with Retry under the message. After Retry succeeds the connections and tables appear."
   }
 ]
 ```

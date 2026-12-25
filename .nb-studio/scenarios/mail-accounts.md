@@ -132,6 +132,11 @@ function: Connected mail accounts
     "key": "mail-accounts.template-use-now",
     "title": "A user writes a message from a saved template on Mail settings",
     "expected": "Use now on the template opens the composer with the template's subject and body and the default signature, without leaving Mail settings."
+  },
+  {
+    "key": "mail-accounts.load-failed",
+    "title": "A user opens Mail settings while accounts, templates or labels cannot be loaded",
+    "expected": "The part that failed says its data could not be loaded and offers Retry; it shows no count of 0, no empty-list text, no way to add an entry and, for accounts, no guide to connecting the first mailbox. Retry keeps the message until the list loads, and then the entries and their count appear."
   }
 ]
 ```
