@@ -388,6 +388,12 @@ it('announces a slow retry after the role list fails to load, from the retry but
     },
   );
   await screen.findByText('Unable to load data');
+  expect(document.querySelector('[data-density=page]')).not.toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: enUS.settings.newRole }),
+  ).toBeNull();
   vi.useFakeTimers();
   try {
     await act(async () => {
