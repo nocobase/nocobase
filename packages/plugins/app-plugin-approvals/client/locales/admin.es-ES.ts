@@ -506,7 +506,6 @@ const adminEsES: LocaleResource<typeof admin> = {
     noMatchesHintAll:
       'No hay coincidencias. Prueba con otras palabras o filtros.',
     showAll: 'Ver todas',
-    clearFilters: 'Borrar filtros',
     search: 'Buscar por número, título o solicitante',
     version: 'Versión',
     allVersions: 'Todas las versiones',
@@ -540,6 +539,8 @@ const adminEsES: LocaleResource<typeof admin> = {
     denied: 'No puedes ver las solicitudes de aprobación',
     deniedHint:
       'Ver todas las solicitudes requiere el permiso «Ver todas las solicitudes».',
+    emptyHint: 'Cambia a «{{tab}}» para ver las solicitudes en otros estados.',
+    emptyAllHint: 'Las solicitudes aparecerán aquí cuando alguien envíe una.',
   },
   notice: {
     event: 'Evento',

@@ -481,7 +481,6 @@ const adminIdID: LocaleResource<typeof admin> = {
       'Tidak ada yang cocok di “{{tab}}”. Coba “Semua” atau kata lain.',
     noMatchesHintAll: 'Tidak ada yang cocok. Coba kata atau filter lain.',
     showAll: 'Tampilkan semua',
-    clearFilters: 'Hapus filter',
     search: 'Cari nomor, judul, atau pemohon',
     version: 'Versi',
     allVersions: 'Semua versi',
@@ -514,6 +513,9 @@ const adminIdID: LocaleResource<typeof admin> = {
     denied: 'Anda tidak dapat melihat pengajuan persetujuan',
     deniedHint:
       'Melihat semua pengajuan memerlukan izin “Lihat semua pengajuan”.',
+    emptyHint:
+      'Beralih ke “{{tab}}” untuk melihat pengajuan dengan status lain.',
+    emptyAllHint: 'Pengajuan muncul di sini setelah seseorang mengirimkannya.',
   },
   notice: {
     event: 'Peristiwa',
