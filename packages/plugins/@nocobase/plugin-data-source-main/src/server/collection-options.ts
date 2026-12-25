@@ -11,8 +11,9 @@ import { isPlainObject } from 'lodash';
 
 type Rule = (value: unknown, path: string) => string | undefined;
 const writes = new Set(['create', 'update', 'apply', 'firstOrCreate', 'updateOrCreate']);
-const identifierPattern = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$]*)*$/u;
-const componentPattern = /^@?[\p{L}\p{N}_$-]+(?:[./:][\p{L}\p{N}_$-]+)*$/u;
+// Collections and fields use UidField and the database package's 63-character logical name limit.
+const isUid = (name: string) => /^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/.test(name);
+const physicalName = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_$ -]*$/u;
 
 function text(valid: (value: string) => boolean): Rule {
   return (value, path) => (typeof value === 'string' && valid(value) ? undefined : path);
@@ -57,10 +58,15 @@ function booleanOr(check: Rule): Rule {
   return (value, path) => (typeof value === 'boolean' ? undefined : check(value, path));
 }
 
-// Validate values without filtering or flattening the request passed to the collection and field plugins.
+// Only apply actions merge settings into the definition. Other actions store it as custom metadata.
+function withSettings(rules: Record<string, Rule>): Rule {
+  return object({ ...rules, settings: object(rules) });
+}
+
+// Inspect known metadata without flattening the request or traversing arbitrary plugin options.
 export function createCollectionOptionValidator(dialect: string) {
   const isIdentifier = (value: string) => {
-    if (!identifierPattern.test(value)) return false;
+    if (!physicalName.test(value) || value.endsWith(' ') || value.includes('--')) return false;
     if (dialect === 'postgres') return Buffer.byteLength(value, 'utf8') <= 63;
     if (dialect === 'mysql' || dialect === 'mariadb') return Array.from(value).length <= 64;
     return true;
@@ -68,8 +74,11 @@ export function createCollectionOptionValidator(dialect: string) {
   const isSchema = (name: string) =>
     isIdentifier(name) && !(dialect === 'postgres' && /^(pg_|information_schema$)/i.test(name));
   const identifier = text(isIdentifier);
+  const logicalName = text(isUid);
+  // Keep unquoted option tokens separate from quoted table and column names.
+  const token = (name: string) => !name.includes(' ') && isIdentifier(name);
+  const qualifiedToken = text((name) => name.split('.').every(token));
   const schema = text((name) => name === '' || isSchema(name));
-  const component = text((name) => componentPattern.test(name));
   const qualified = text((name) => name.split('.').every(isIdentifier));
   const tableName = (separator: string) =>
     text((name) => {
@@ -93,26 +102,25 @@ export function createCollectionOptionValidator(dialect: string) {
     attribute: identifier,
     field: identifier,
     order: text((value) => /^(ASC|DESC)$/i.test(value)),
-    collate: qualified,
-    operator: qualified,
+    collate: qualifiedToken,
+    operator: qualifiedToken,
   });
   const index = object({
     name: identifier,
     fields: list(stringOr(identifier, indexColumn)),
-    using: identifier,
-    type: identifier,
-    operator: qualified,
+    using: text(token),
+    type: text(token),
+    operator: qualifiedToken,
   });
 
   const nestedField: Rule = (value, path) => field(value, path);
-  const field = object({
-    name: qualified,
+  const fieldRules = {
+    // fields.beforeValidate maps dots to underscores before UidField checks the logical name.
+    name: text((name) => name === '' || isUid(name.replace(/\./g, '_'))),
     field: qualified,
     fieldName: identifier,
     columnName: identifier,
-    collectionName: identifier,
-    type: component,
-    interface: component,
+    collectionName: logicalName,
     alias: identifier,
     scopeKey: identifier,
     uniqueKey: identifier,
@@ -120,7 +128,7 @@ export function createCollectionOptionValidator(dialect: string) {
     schema,
     tableName: identifier,
     source: qualified,
-    target: identifier,
+    target: logicalName,
     through: stringOr(identifier, object({ model: tableRef, name: identifier, tableName: identifier, schema })),
     as: stringOr(identifier, object({ singular: identifier, plural: identifier })),
     sourceKey: identifier,
@@ -134,31 +142,27 @@ export function createCollectionOptionValidator(dialect: string) {
     unique: booleanOr(column),
     onDelete: onChange,
     onUpdate: onChange,
-    collate: qualified,
+    collate: qualifiedToken,
     reverseField: nestedField,
     children: list(nestedField),
     options: nestedField,
-    settings: nestedField,
-  });
+  };
+  const field = object(fieldRules);
+  const applyField = withSettings(fieldRules);
   const nestedCollection: Rule = (value, path) => collection(value, path);
-  const collection = object({
-    name: identifier,
+  const collectionRules = {
+    name: text((name) => name === '' || isUid(name)),
     tableName: identifier,
     schema,
     schemaDelimiter: delimiter,
     viewName: identifier,
     databaseView: tableName('@'),
-    model: component,
-    repository: component,
-    template: component,
-    origin: component,
-    from: component,
     modelName: identifier,
     tableAlias: identifier,
     inherits: oneOrMany(identifier),
     sources: list(qualified),
     filterTargetKey: oneOrMany(qualified),
-    titleField: qualified,
+    titleField: text((name) => name === '' || name.split('.').every(isIdentifier)),
     fieldSort: list(qualified),
     sortable: booleanOr(stringOr(identifier, field)),
     sortBy,
@@ -168,26 +172,34 @@ export function createCollectionOptionValidator(dialect: string) {
     createdAt: booleanOr(identifier),
     updatedAt: booleanOr(identifier),
     deletedAt: booleanOr(identifier),
-    charset: identifier,
-    collate: qualified,
-    engine: identifier,
+    charset: text(token),
+    collate: qualifiedToken,
+    engine: text(token),
     indexes: list(index),
     fields: list(field),
     options: nestedCollection,
-    settings: nestedCollection,
-  });
+  };
+  const collection = object(collectionRules);
+  const applyCollection = withSettings({ ...collectionRules, fields: list(applyField) });
   const collections = oneOrMany(collection);
   const fields = oneOrMany(field);
+  const setFields = object({ fields: collectionRules.fields });
+  const setSqlFields = object({ fields: collectionRules.fields, sources: collectionRules.sources });
   return (resource: string, action: string, values: unknown, filterByTk?: unknown) => {
-    if (resource === 'collections' && (writes.has(action) || action === 'setFields')) {
-      if (action === 'apply' && filterByTk != null && identifier(filterByTk, 'filterByTk')) return 'filterByTk';
+    if (resource === 'collections' && writes.has(action)) {
+      if (action === 'apply') {
+        if (filterByTk != null && logicalName(filterByTk, 'filterByTk')) return 'filterByTk';
+        return applyCollection(values, 'values');
+      }
       return collections(values, 'values');
     }
     if ((resource === 'collections.fields' || resource === 'fields') && writes.has(action)) {
-      return fields(values, 'values');
+      return (action === 'apply' ? applyField : fields)(values, 'values');
     }
-    if (resource === 'sqlCollection' && (action === 'update' || action === 'setFields')) {
-      return collections(values, 'values');
+    if (resource === 'sqlCollection' && action === 'update') return collections(values, 'values');
+    if (action === 'setFields') {
+      if (resource === 'collections') return setFields(values, 'values');
+      if (resource === 'sqlCollection') return setSqlFields(values, 'values');
     }
   };
 }

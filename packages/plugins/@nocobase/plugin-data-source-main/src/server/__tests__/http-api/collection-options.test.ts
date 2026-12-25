@@ -7,7 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import type { MockServer } from '@nocobase/test';
+import { isPg, type MockServer } from '@nocobase/test';
+import { uid } from '@nocobase/utils';
 import { createApp } from '..';
 import { createCollectionOptionValidator } from '../../collection-options';
 
@@ -39,8 +40,6 @@ describe('collection metadata identifier values', () => {
     ['engine', { engine: invalid }],
     ['charset', { charset: invalid }],
     ['collate', { collate: invalid }],
-    ['repository', { repository: invalid }],
-    ['model', { model: invalid }],
     ['settings.options.schema', { settings: { options: { schema: invalid } } }],
     ['options.tableName', { 'options.tableName': invalid }],
     ['fields[0].field', { fields: [{ field: invalid }] }],
@@ -79,14 +78,65 @@ describe('collection metadata identifier values', () => {
     expect(check('fields', 'apply', { settings: { field: invalid } })).toBe('values.settings.field');
     expect(check('collections', 'apply', {}, invalid)).toBe('filterByTk');
     expect(check('sqlCollection', 'update', { fields: [{ name: invalid }] })).toBe('values.fields[0].name');
+    expect(check('sqlCollection', 'setFields', { fields: [{ name: 'total-' }] })).toBeUndefined();
+    expect(check('sqlCollection', 'setFields', { fields: [], sources: [invalid] })).toBe('values.sources[0]');
+    expect(check('collections', 'setFields', { fields: [], sources: [invalid] })).toBeUndefined();
   });
 
   it('rejects malformed single identifiers, including types other than strings', () => {
-    for (const input of [' ', 'bad name', 'a;b', 'a"b', 'a\nb', 'a--b', 'a/b', 'a.b', 1, false, [], {}]) {
+    for (const input of [' ', ' a', 'b ', 'a;b', 'a"b', 'a\nb', 'a--b', 'a/b', 'a.b', 1, false, [], {}]) {
       for (const key of ['schema', 'tableName', 'viewName']) {
         expect(check('collections', 'create', { [key]: input })).toBe('values.' + key);
       }
     }
+  });
+
+  it('distinguishes logical names from physical names and preserves field name normalization', () => {
+    for (const dialect of ['postgres', 'mysql', 'mariadb']) {
+      const validate = createCollectionOptionValidator(dialect);
+      for (const name of ['销售', 'two words', 'a'.repeat(64)]) {
+        expect(validate('collections', 'create', { name })).toBe('values.name');
+        expect(validate('fields', 'create', { name })).toBe('values.name');
+      }
+      expect(
+        validate('collections', 'create', {
+          name: 'a'.repeat(63),
+          tableName: 'Sales Orders',
+          schema: '销售',
+          titleField: '',
+          fields: [{ name: 'order.total', field: 'Order Total' }, { name: 'product-' }],
+        }),
+      ).toBeUndefined();
+      expect(validate('fields', 'create', { name: 'a'.repeat(32) + '.' + 'b'.repeat(31) })).toBe('values.name');
+    }
+    expect(check('collections', 'create', { name: '', fields: [{ name: '' }] })).toBeUndefined();
+    expect(check('collections', 'create', { engine: 'two words' })).toBe('values.engine');
+  });
+
+  it('only interprets settings as modeling overrides in apply actions', () => {
+    const settings = { name: 'Daily report' };
+    const field = { name: 'label', settings, interface: '@example/input@2', type: 'custom type' };
+    const values = {
+      settings,
+      fields: [field],
+      origin: '@example/plugin@1.2.3',
+      from: 'file import',
+      model: 'Plugin Model',
+      repository: 'Plugin Repository',
+      template: 'custom template',
+    };
+    for (const action of ['create', 'update', 'firstOrCreate', 'updateOrCreate']) {
+      expect(check('collections', action, values)).toBeUndefined();
+      expect(check('collections.fields', action, field)).toBeUndefined();
+    }
+    expect(check('collections', 'apply', { fields: [{ settings: { field: invalid } }] })).toBe(
+      'values.fields[0].settings.field',
+    );
+    expect(check('collections', 'apply', { settings: { fields: [{ settings: { field: invalid } }] } })).toBe(
+      'values.settings.fields[0].settings.field',
+    );
+    expect(check('collections', 'create', { options: { settings } })).toBeUndefined();
+    expect(check('fields', 'apply', { settings: { field: invalid } })).toBe('values.settings.field');
   });
 
   it('checks identifier length in the units used by each dialect', () => {
@@ -167,7 +217,10 @@ describe('collection metadata identifier values', () => {
         .create({
           values: {
             name,
-            tableName: 'order_book',
+            tableName: 'Order Book',
+            origin: '@example/orders@1.2.3',
+            from: 'import file',
+            settings: { name: 'Daily report' },
             title: 'A;B',
             description: '字;句',
             inherit: false,
@@ -176,8 +229,8 @@ describe('collection metadata identifier values', () => {
         });
       expect(created.status).toBe(200);
       const row = await app.db.getRepository('collections').findOne({ filterByTk: name });
-      expect(row.get('tableName')).toBe('order_book');
-      expect(app.db.getCollection(name).tableName()).toBe('order_book');
+      expect(row.get('tableName')).toBe('Order Book');
+      expect(app.db.getCollection(name).tableName()).toBe('Order Book');
       expect(row.get('customLabel')).toBe('x;y');
       expect(row.get('description')).toBe('字;句');
       const api = app.agent().resource('collections');
@@ -185,8 +238,95 @@ describe('collection metadata identifier values', () => {
       expect(edit.status).toBe(200);
       await row.reload();
       expect(row.get('title')).toBe('Orders');
-      expect(row.get('tableName')).toBe('order_book');
+      expect(row.get('tableName')).toBe('Order Book');
+      expect(row.get('origin')).toBe('@example/orders@1.2.3');
+      expect(row.get('from')).toBe('import file');
+      expect(row.get('settings')).toEqual({ name: 'Daily report' });
       expect(row.get('customLabel')).toBe('x;y');
+    });
+
+    it('allows an unchanged legacy mapping on edit but validates changes and other properties', async () => {
+      const name = 'archivedOrders';
+      const tableName = 'Orders (archive)';
+      const field = { name: 'note', field: 'Note (old)', type: 'string' };
+      const row = await app.db.getRepository('collections').create({
+        values: { name, tableName, title: 'Original', fields: [field] },
+        context: {},
+      });
+      const api = app.agent().resource('collections');
+      const values = { name, tableName, title: 'Edited' };
+      expect((await api.update({ filterByTk: name, values })).status).toBe(200);
+      await row.reload();
+      expect(row.get('title')).toBe('Edited');
+      expect(row.get('tableName')).toBe(tableName);
+      const fields = app.agent().resource('collections.fields', name);
+      const update = await fields.update({ filterByTk: field.name, values: { ...field, description: 'Notes' } });
+      expect(update.status).toBe(200);
+      const saved = await app.db
+        .getRepository('fields')
+        .findOne({ filter: { collectionName: name, name: field.name } });
+      expect(saved.get('field')).toBe(field.field);
+      expect(saved.get('description')).toBe('Notes');
+      for (const change of [{ tableName: invalid }, { schema: invalid }]) {
+        const result = await api.update({ filterByTk: name, values: { ...values, ...change, title: 'Rejected' } });
+        expect(result.status).toBe(400);
+        expect(result.body.errors[0].message).toContain('values.' + Object.keys(change)[0]);
+      }
+      await row.reload();
+      expect(row.get('title')).toBe('Edited');
+      expect(row.get('tableName')).toBe(tableName);
+    });
+
+    it('preserves existing field names and returns 400 for invalid logical names before saving', async () => {
+      const api = app.agent().resource('collections');
+      const name = 'orderLines';
+      for (const badName of ['销售', 'x'.repeat(64)]) {
+        const result = await api.create({ values: { name: badName } });
+        expect(result.status).toBe(400);
+        expect(result.body.errors[0].message).toContain('values.name');
+      }
+      expect((await api.create({ values: { name } })).status).toBe(200);
+      const fields = app.agent().resource('collections.fields', name);
+      const values = { name: 'product-', type: 'string', field: 'Product Name', settings: { name: 'Display label' } };
+      expect((await fields.create({ values })).status).toBe(200);
+      expect((await fields.create({ values: { name: '金额', type: 'integer' } })).status).toBe(400);
+      const saved = await app.db
+        .getRepository('fields')
+        .findOne({ filter: { collectionName: name, name: values.name } });
+      expect(saved.get('settings')).toEqual(values.settings);
+      expect(saved.get('field')).toBe(values.field);
+      expect(app.db.getCollection(name).getField('金额')).toBeUndefined();
+    });
+
+    it.runIf(isPg())('uses an existing schema and view whose names contain spaces', async () => {
+      const schema = 'Sales ' + uid(6);
+      const viewName = 'Monthly Totals';
+      const db = app.db.sequelize;
+      await db.createSchema(schema, {});
+      try {
+        const view = app.db.utils.quoteTable(app.db.utils.addSchema(viewName, schema));
+        await db.query(`CREATE VIEW ${view} AS SELECT 42 AS id`);
+        const name = 'monthlyReport';
+        const response = await app
+          .agent()
+          .resource('collections')
+          .create({
+            values: {
+              name,
+              template: 'view',
+              view: true,
+              schema,
+              viewName,
+              databaseView: schema + '@' + viewName,
+              autoGenId: false,
+              fields: [{ name: 'id', type: 'integer', primaryKey: true }],
+            },
+          });
+        expect(response.status).toBe(200);
+        expect((await app.db.getCollection(name).repository.findOne()).get('id')).toBe(42);
+      } finally {
+        await db.dropSchema(schema, {});
+      }
     });
 
     it('validates creation including apply, wrappers and compound actions before saving', async () => {

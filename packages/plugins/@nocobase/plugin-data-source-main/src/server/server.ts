@@ -411,9 +411,32 @@ export class PluginDataSourceMainServer extends Plugin {
     this.app.on('beforeStart', loadCollections);
 
     const validateOptions = createCollectionOptionValidator(this.db.sequelize.getDialect());
+    const mappings = ['tableName', 'schema', 'viewName', 'databaseView', 'remoteTableName', 'field', 'columnName'];
     this.app.resourceManager.use(async function validateCollectionOptions(ctx, next) {
-      const { resourceName, actionName, params } = ctx.action;
-      const path = validateOptions(resourceName, actionName, params.values ?? ctx.request.body, params.filterByTk);
+      const { resourceName, actionName, params, sourceId } = ctx.action;
+      const { filterByTk } = params;
+      const values = params.values ?? ctx.request.body;
+      let path = validateOptions(resourceName, actionName, values, filterByTk);
+      // Older editors echo physical mappings on title-only edits. Never write a legacy value back
+      // or exempt another field, a new mapping, or a multi-row update from validation.
+      if (
+        path &&
+        actionName === 'update' &&
+        typeof filterByTk === 'string' &&
+        filterByTk &&
+        mappings.some((key) => path === 'values.' + key && typeof values[key] === 'string')
+      ) {
+        const resource = resourceName === 'sqlCollection' ? 'collections' : resourceName;
+        const stored = await ctx.db.getRepository(resource, sourceId).findOne({ filterByTk });
+        if (stored) {
+          const changes = lodash.omitBy(
+            values,
+            (value, key) => mappings.includes(key) && typeof value === 'string' && value === stored.get(key),
+          );
+          path = validateOptions(resourceName, actionName, changes, filterByTk);
+          if (!path) params.values = changes;
+        }
+      }
       if (path) {
         return ctx.throw(400, ctx.i18n.t('Invalid collection option at {{path}}', { ns: 'data-source-main', path }));
       }
