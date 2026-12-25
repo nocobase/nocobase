@@ -161,7 +161,7 @@ function: Agent runtime administration
   {
     "key": "agent-runtimes.empty",
     "title": "An administrator opens Runtimes before any runtime is connected",
-    "expected": "The page says that there are no runtimes yet and how to add one, without column headers, filters or a zero count, and Add runtime appears once, in the page header."
+    "expected": "The page says that no runtimes are connected yet and what connecting one allows, without column headers, filters or a zero count, and Add runtime appears once, in the page header."
   },
   {
     "key": "agent-runtimes.load-failed",
