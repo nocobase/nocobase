@@ -996,7 +996,7 @@ export default function ApprovalAdminListPage(): ReactElement {
     );
   else
     body = (
-      <div className='overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10'>
+      <div className='overflow-hidden rounded-xl ring-1 ring-foreground/10'>
         <Table>
           <TableHeader>
             <TableRow className='bg-muted/40'>

@@ -758,7 +758,7 @@ function UsageTable({
     </>
   );
   return (
-    <div className='overflow-x-auto rounded-lg border bg-card'>
+    <div className='overflow-x-auto rounded-lg border'>
       <Table>
         <TableHeader>
           <TableRow>

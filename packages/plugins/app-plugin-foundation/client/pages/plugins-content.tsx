@@ -281,7 +281,7 @@ export function PluginList({
   empty?: ReactNode;
 }): ReactElement {
   return (
-    <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+    <div className='overflow-hidden rounded-xl border text-sm'>
       {/* Marked as a table heading so that the application's table style applies to this grid too. */}
       <div
         aria-hidden='true'
