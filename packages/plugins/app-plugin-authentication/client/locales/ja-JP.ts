@@ -77,11 +77,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       store: 'この画面で保存',
     },
     columns: {
-      actions: '操作',
       source: '設定元',
-      method: '方法',
-      config: '設定',
-      status: '状態',
     },
     duration: {
       days_one: '{{count}}日',
@@ -94,9 +90,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}}秒',
     },
     tabs: {
-      methods: 'サインイン方法',
-      registration: '登録',
-      password: 'パスワードと再設定',
+      authenticators: 'サインイン方法',
       session: 'セッションとセキュリティ',
     },
     issues: {
@@ -118,14 +112,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       notConfigured: '未設定',
     },
     methods: {
-      details: '詳細',
-      howToEnable: '有効にする方法',
       missingSettings: '「{{provider}}」に不足している設定：{{settings}}',
       migration: 'データベースのマイグレーション',
-      noteMigration:
-        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースのマイグレーションが必要です。',
-      noteUsers:
-        'ユーザーを無効にする、パスワードをリセットする、セッションを終了するには、「ユーザー」で該当する行の操作メニューを使います。',
       password: {
         title: 'パスワード',
         descriptionEmail: 'メールアドレスとパスワード',
@@ -158,17 +146,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         description: '指紋、顔、セキュリティキーでサインイン',
       },
     },
-    signInPage: {
-      title: 'サインインページの内容',
-      password: 'メールアドレスまたはユーザー名とパスワード',
-      signUp: 'アカウントをお持ちでない場合は登録',
-      forgotPassword: 'パスワードを忘れた場合',
-      providers: '「{{names}}」でサインイン',
-      noProviders: '外部サービスのサインインボタン',
-      noButton: '設定済みですが、サインインページにボタンがありません',
-      notRendered: '有効ですが、サインインページに表示されていません',
-      hidden: '非表示',
-    },
     registration: {
       title: 'セルフ登録',
       selfSignUp: 'ユーザー自身による登録',
@@ -185,7 +162,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       inviteEmail: '招待メール',
     },
     password: {
-      title: 'パスワードのルール',
       username: 'ユーザー名',
       usernameValue:
         '半角の英数字、アンダースコア、ピリオドで{{min}}〜{{max}}文字（大文字と小文字は区別しません）',
@@ -228,13 +204,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       signingKeys: '署名キー',
       keys_authSecret: 'auth.secret を1つだけ使用（バージョン管理なし）',
       keys_authSecrets_one:
-        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'auth.secrets で設定、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_authSecrets_other:
-        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'auth.secrets で設定、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_one:
-        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'secrets.keys から生成、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_other:
-        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'secrets.keys から生成、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       oauthTokens: '外部サービスのトークン',
       encrypted: '暗号化して保存',
       notEncrypted: '暗号化せずに保存',
@@ -267,7 +243,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       discardDescription:
         '変更はまだ保存されていません。このまま続けると失われます。',
       keepEditing: '編集を続ける',
-      readOnlyFrom: 'ここでは変更できません · 設定元：',
+      readOnlyFrom: 'ここでは変更できません。設定元：',
       unit: '単位',
       units: {
         seconds: '秒',
@@ -315,8 +291,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         '有効にすると、「アカウントとセキュリティ」で認証アプリを設定し、パスワードに続けて6桁のコードを入力できるようになります。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
       note1:
         '利用は任意です。使いたい人が「アカウントとセキュリティ」で各自設定します。',
-      after:
-        '「サインイン方法」の該当する行が「有効」になり、「アカウントとセキュリティ」に「2要素認証」が表示されます。',
+      after: '「アカウントとセキュリティ」に「2要素認証」が表示されます。',
     },
     passkey: {
       title: 'パスキーを有効にする',
@@ -327,7 +302,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       note2:
         'デプロイ後にドメインを変更すると、追加済みのパスキーはすべて使えなくなります。',
       after:
-        '「サインイン方法」の該当する行が「有効」になります。サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
+        'サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
     },
   },
   prompt: {
@@ -468,11 +443,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: '認証方法を読み込めませんでした。',
     loadFailed: 'ページのこの部分を読み込めませんでした。',
-    edit: '編集',
-    editNamed: '{{name}} を編集',
-    view: '表示',
-    viewNamed: '{{name}} を表示',
-    close: '閉じる',
     copy: '{{name}}をコピー',
     copied: 'コピーしました',
     copyFailed:
@@ -480,6 +450,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     columns: {
       name: '名前',
       type: 'タイプ',
+      config: '設定場所：{{path}}',
     },
     signIn: {
       failed: 'サインインできませんでした。もう一度お試しください。',
@@ -491,13 +462,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: '認証方法を追加',
-      editTitle: '{{name}} を編集',
       addDescription: '保存するとすぐに使用されます。再起動は不要です。',
       nameHint:
         '英小文字、数字、ハイフンを使用し、英字で始めます。後から変更できません。',
-      enabled: '有効にする',
-      usernameHint:
-        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
       callbackUrl: 'コールバック URL',
       callbackHint: 'この URL を ID プロバイダーに登録してください。',
       locked: 'デプロイで設定されているため、ここでは変更できません。',
@@ -514,6 +481,9 @@ const jaJP: LocaleResource<typeof enUS> = {
         name: '英小文字、数字、ハイフンを 32 文字以内で使用し、英字で始めてください。',
         nameTaken: 'この名前はすでに使用されています。',
       },
+      added: '{{name}} を追加しました',
+      create: '追加して有効にする',
+      advanced: '詳細設定',
     },
     restore: {
       title: '{{name}} を元に戻しますか？',
@@ -527,6 +497,54 @@ const jaJP: LocaleResource<typeof enUS> = {
       description:
         '{{name}} には連携済みのアカウントが {{total}} 件あります。変更後はプロバイダーがこれらの人を別の ID で識別し、サインインできなくなる可能性があります。',
       action: '変更する',
+    },
+    actionsFor: '{{name}} の操作',
+    use: '{{name}} を使用',
+    turnOn: '有効にする',
+    turnOff: '無効にする',
+    turnedOn: '{{name}} を有効にしました',
+    turnedOff: '{{name}} を無効にしました',
+    toggleFailed: '{{name}} を変更できませんでした。もう一度お試しください。',
+    linkedAccounts: '連携済みアカウント',
+    usedByLabel: '使用元',
+    usedBy: '使用元：{{names}}',
+    inCode:
+      'アプリケーションのコードが {{path}} で設定しているため、ここでは表示のみです。',
+    notOnPage: '有効ですが、サインインページには表示されません。',
+    openSettings: '設定を開く',
+    password: {
+      title: 'メールとパスワード',
+      rules: 'サインインとパスワード',
+      registration: '登録と招待',
+      recovery: 'パスワードの再設定',
+      off: 'パスワードによるサインイン、登録、アカウントの再設定はできません。パスワード、ユーザー名、この設定は保持されます。',
+      username: 'ユーザー名でのサインイン',
+      usernameHint:
+        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
+    },
+    commandLine: {
+      bearer: 'Bearer トークンによるアクセス',
+      bearerHint:
+        'コマンドラインツールはサインイン後、このトークンで API を呼び出します。すぐに反映されます。',
+    },
+    apiKeys: {
+      description:
+        'キーの作成と失効は API キーのページで行います。無効の間、既存のキーは保持されますが受け付けられません。',
+      manage: 'API キーを管理',
+    },
+    activation: {
+      title: '{{name}} を利用できるようにする',
+      hint: 'この行を開発エージェントに渡してください。アプリケーションを再デプロイすると、この種類をここで追加できます。',
+    },
+    remove: {
+      title: '{{name}} を削除しますか？',
+      description:
+        'すぐにこの方法ではサインインできなくなり、設定も削除されます。',
+      linked:
+        'すぐにこの方法ではサインインできなくなり、設定も削除されます。連携済みアカウント：{{total}}。',
+      action: '削除',
+      done: '{{name}} を削除しました',
+      failed: '{{name}} を削除できませんでした。もう一度お試しください。',
     },
   },
   account: {

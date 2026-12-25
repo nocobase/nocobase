@@ -58,11 +58,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       store: '本頁設定',
     },
     columns: {
-      actions: '操作',
       source: '來源',
-      method: '方式',
-      config: '設定',
-      status: '狀態',
     },
     duration: {
       days_one: '{{count}} 天',
@@ -75,9 +71,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} 秒',
     },
     tabs: {
-      methods: '登入方式',
-      registration: '註冊',
-      password: '密碼與找回',
+      authenticators: '驗證器',
       session: '登入狀態與安全',
     },
     issues: {
@@ -99,14 +93,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       notConfigured: '未設定',
     },
     methods: {
-      details: '詳情',
-      howToEnable: '如何開啟',
       missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '資料庫遷移',
-      noteMigration:
-        '需要新資料表的方式（兩步驟驗證、通行金鑰）要執行資料庫遷移。',
-      noteUsers:
-        '停用使用者、重設密碼或撤銷登入狀態，可在使用者頁面中該使用者所在列的操作選單進行。',
       password: {
         title: '密碼',
         descriptionEmail: '電子郵件和密碼',
@@ -137,17 +125,6 @@ const zhTW: LocaleResource<typeof enUS> = {
         description: '使用指紋、臉部或安全金鑰登入',
       },
     },
-    signInPage: {
-      title: '登入頁面展示內容',
-      password: '電子郵件或使用者名稱和密碼',
-      signUp: '沒有帳號？註冊',
-      forgotPassword: '忘記密碼',
-      providers: '使用 {{names}} 登入',
-      noProviders: '第三方登入按鈕',
-      noButton: '已設定，登入頁面上沒有按鈕',
-      notRendered: '已啟用，但登入頁面沒有顯示',
-      hidden: '不顯示',
-    },
     registration: {
       title: '自行註冊',
       selfSignUp: '使用者可以自行註冊',
@@ -164,7 +141,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       inviteEmail: '邀請郵件',
     },
     password: {
-      title: '密碼規則',
       username: '使用者名稱',
       usernameValue: '{{min}}–{{max}} 個字母、數字、底線或點，不分大小寫',
       minLength: '最短長度',
@@ -206,13 +182,13 @@ const zhTW: LocaleResource<typeof enUS> = {
       signingKeys: '簽署金鑰',
       keys_authSecret: '單一 auth.secret，沒有版本',
       keys_authSecrets_one:
-        '設定於 auth.secrets · 目前 v{{version}}，保留 {{count}} 個舊版本',
+        '設定於 auth.secrets，目前 v{{version}}，保留 {{count}} 個舊版本',
       keys_authSecrets_other:
-        '設定於 auth.secrets · 目前 v{{version}}，保留 {{count}} 個舊版本',
+        '設定於 auth.secrets，目前 v{{version}}，保留 {{count}} 個舊版本',
       keys_secretsKeys_one:
-        '由 secrets.keys 衍生 · 目前 v{{version}}，保留 {{count}} 個舊版本',
+        '由 secrets.keys 衍生，目前 v{{version}}，保留 {{count}} 個舊版本',
       keys_secretsKeys_other:
-        '由 secrets.keys 衍生 · 目前 v{{version}}，保留 {{count}} 個舊版本',
+        '由 secrets.keys 衍生，目前 v{{version}}，保留 {{count}} 個舊版本',
       oauthTokens: '第三方權杖',
       encrypted: '加密儲存',
       notEncrypted: '未加密儲存',
@@ -242,7 +218,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       discardTitle: '捨棄未儲存的變更？',
       discardDescription: '您的變更尚未儲存，繼續操作將會遺失。',
       keepEditing: '繼續編輯',
-      readOnlyFrom: '此處無法修改 · 來源',
+      readOnlyFrom: '此處無法修改，來源',
       unit: '單位',
       units: {
         seconds: '秒',
@@ -286,8 +262,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       description:
         '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的儲存庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
       note1: '不會強制任何人使用：每個人在帳號與安全中自行設定。',
-      after:
-        '在登入方式中，該列顯示為已開啟，帳號與安全中會出現兩步驟驗證區塊。',
+      after: '帳號與安全中會出現兩步驟驗證區塊。',
     },
     passkey: {
       title: '開啟通行金鑰',
@@ -297,7 +272,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '通行金鑰只能在 HTTPS 下使用（localhost 除外），否則瀏覽器會拒絕。',
       note2: '部署後更換網域，會使已新增的所有通行金鑰失效。',
       after:
-        '在登入方式中，該列顯示為已開啟，登入頁面提供「使用通行金鑰登入」，帳號與安全中會出現通行金鑰區塊。',
+        '登入頁面提供「使用通行金鑰登入」，帳號與安全中會出現通行金鑰區塊。',
     },
   },
   prompt: {
@@ -423,23 +398,19 @@ const zhTW: LocaleResource<typeof enUS> = {
     promptHint: '會隨上面的選擇更新；如有需要，複製前可以修改。',
     deploy: '4. 部署',
     deployDescription:
-      '在部署環境中設定 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 並重新部署。在登入方式中，該列顯示為已開啟，登入頁面會顯示「使用 {{name}} 登入」。',
+      '在部署環境中設定 {{prefix}}_CLIENT_ID 和 {{prefix}}_CLIENT_SECRET 並重新部署。在驗證器中，該列顯示為已開啟，登入頁面會顯示「使用 {{name}} 登入」。',
     back: '返回',
   },
   authenticatorUi: {
     listFailed: '無法載入驗證器。',
     loadFailed: '無法載入頁面的這個部分。',
-    edit: '編輯',
-    editNamed: '編輯 {{name}}',
-    view: '檢視',
-    viewNamed: '檢視 {{name}}',
-    close: '關閉',
     copy: '複製{{name}}',
     copied: '已複製',
     copyFailed: '複製失敗，請選取文字手動複製。',
     columns: {
       name: '名稱',
       type: '類型',
+      config: '設定於 {{path}}',
     },
     signIn: {
       failed: '登入失敗，請重試。',
@@ -450,11 +421,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: '新增驗證器',
-      editTitle: '編輯 {{name}}',
       addDescription: '儲存後立即生效，無需重新啟動。',
       nameHint: '小寫字母、數字和連字號，以字母開頭。之後不能修改。',
-      enabled: '啟用',
-      usernameHint: '關閉後只能用電子郵件和密碼登入',
       callbackUrl: '回呼網址',
       callbackHint: '請在身分提供者處登記這個網址。',
       locked: '由部署設定決定，不能在此修改。',
@@ -471,6 +439,9 @@ const zhTW: LocaleResource<typeof enUS> = {
         name: '最多 32 個小寫字母、數字和連字號，以字母開頭。',
         nameTaken: '這個名稱已被使用。',
       },
+      added: '已新增「{{name}}」',
+      create: '新增並啟用',
+      advanced: '進階設定',
     },
     restore: {
       title: '還原「{{name}}」？',
@@ -483,6 +454,50 @@ const zhTW: LocaleResource<typeof enUS> = {
       description:
         '{{name}} 有 {{total}} 個已綁定帳號。變更後，提供者可能以不同的識別碼識別這些人，他們可能無法再登入。',
       action: '仍要變更',
+    },
+    actionsFor: '「{{name}}」的操作',
+    use: '啟用「{{name}}」',
+    turnOn: '啟用',
+    turnOff: '停用',
+    turnedOn: '已啟用「{{name}}」',
+    turnedOff: '已停用「{{name}}」',
+    toggleFailed: '無法變更「{{name}}」，請重試。',
+    linkedAccounts: '已連結帳號',
+    usedByLabel: '引用來源',
+    usedBy: '被 {{names}} 使用',
+    inCode: '由應用程式碼在 {{path}} 中設定，此處僅供檢視。',
+    notOnPage: '已啟用，但你的登入頁面沒有顯示它。',
+    openSettings: '開啟設定',
+    password: {
+      title: '電子郵件與密碼',
+      rules: '登入與密碼',
+      registration: '註冊與邀請',
+      recovery: '找回密碼',
+      off: '目前無法使用密碼登入、註冊或找回帳號。密碼、使用者名稱和這些設定都會保留。',
+      username: '使用者名稱登入',
+      usernameHint: '關閉後只能用電子郵件和密碼登入',
+    },
+    commandLine: {
+      bearer: 'Bearer 權杖存取',
+      bearerHint: '命令列工具登入後以此權杖呼叫 API。變更立即生效。',
+    },
+    apiKeys: {
+      description:
+        '金鑰在「API 金鑰」頁面建立和撤銷。停用期間，現有金鑰會保留，但不被接受。',
+      manage: '管理 API 金鑰',
+    },
+    activation: {
+      title: '啟用「{{name}}」',
+      hint: '將這行內容交給你的開發代理程式。應用重新部署後，即可在此新增這個類型。',
+    },
+    remove: {
+      title: '刪除「{{name}}」？',
+      description: '刪除後立即無法再用它登入，它的設定也會被刪除。',
+      linked:
+        '刪除後立即無法再用它登入，它的設定也會被刪除。已連結帳號：{{total}} 個。',
+      action: '刪除',
+      done: '已刪除「{{name}}」',
+      failed: '無法刪除「{{name}}」，請重試。',
     },
   },
   account: {

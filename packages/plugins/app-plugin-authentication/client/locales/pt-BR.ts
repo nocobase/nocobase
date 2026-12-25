@@ -71,11 +71,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       store: 'Salvo aqui',
     },
     columns: {
-      actions: 'Ações',
       source: 'Origem',
-      method: 'Método',
-      config: 'Configuração',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} dia',
@@ -92,9 +88,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} segundos',
     },
     tabs: {
-      methods: 'Métodos de login',
-      registration: 'Cadastro',
-      password: 'Senha e recuperação',
+      authenticators: 'Métodos de login',
       session: 'Sessões e segurança',
     },
     issues: {
@@ -117,14 +111,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       notConfigured: 'Não configurado',
     },
     methods: {
-      details: 'Detalhes',
-      howToEnable: 'Como ativar',
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
-      noteMigration:
-        'Os métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) exigem uma migração do banco de dados.',
-      noteUsers:
-        'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
         title: 'Senha',
         descriptionEmail: 'E-mail e senha',
@@ -158,17 +146,6 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Faça login com impressão digital, rosto ou chave de segurança',
       },
     },
-    signInPage: {
-      title: 'Conteúdo da página de login',
-      password: 'E-mail ou nome de usuário e senha',
-      signUp: 'Não tem conta? Cadastre-se',
-      forgotPassword: 'Esqueci a senha',
-      providers: 'Entrar com {{names}}',
-      noProviders: 'Botões de login de terceiros',
-      noButton: 'configurado, sem botão na página de login',
-      notRendered: 'ativado, mas sua página de login não o exibe',
-      hidden: 'não exibido',
-    },
     registration: {
       title: 'Autocadastro',
       selfSignUp: 'As pessoas podem se cadastrar sozinhas',
@@ -185,7 +162,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       inviteEmail: 'E-mails de convite',
     },
     password: {
-      title: 'Regras de senha',
       username: 'Nome de usuário',
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
@@ -229,17 +205,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       signingKeys: 'Chaves de assinatura',
       keys_authSecret: 'Um único auth.secret, sem versões',
       keys_authSecrets_one:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} versão anterior mantida',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} versão anterior mantida',
       keys_authSecrets_many:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} de versões anteriores mantidas',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} de versões anteriores mantidas',
       keys_authSecrets_other:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} versões anteriores mantidas',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} versões anteriores mantidas',
       keys_secretsKeys_one:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} versão anterior mantida',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} versão anterior mantida',
       keys_secretsKeys_many:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} de versões anteriores mantidas',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} de versões anteriores mantidas',
       keys_secretsKeys_other:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} versões anteriores mantidas',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} versões anteriores mantidas',
       oauthTokens: 'Tokens de terceiros',
       encrypted: 'Armazenados criptografados',
       notEncrypted: 'Armazenados sem criptografia',
@@ -272,7 +248,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       discardDescription:
         'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
       keepEditing: 'Continuar editando',
-      readOnlyFrom: 'Não pode ser alterado aqui · definido por',
+      readOnlyFrom: 'Não pode ser alterado aqui, definido por',
       unit: 'Unidade',
       units: {
         seconds: 'segundos',
@@ -321,7 +297,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       note1:
         'Ninguém é obrigado a usá-la: cada pessoa a configura por conta própria em Conta e segurança.',
       after:
-        'Em Métodos de login, a linha mostra Ativado, e Conta e segurança mostra uma seção de Autenticação em duas etapas.',
+        'Conta e segurança mostra uma seção de Autenticação em duas etapas.',
     },
     passkey: {
       title: 'Ativar passkeys',
@@ -332,7 +308,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       note2:
         'Mudar o domínio após a implantação invalida todas as passkeys já adicionadas.',
       after:
-        'Em Métodos de login, a linha mostra Ativado, a página de login oferece “Entrar com uma passkey”, e Conta e segurança mostra uma seção de Passkeys.',
+        'A página de login oferece “Entrar com uma passkey”, e Conta e segurança mostra uma seção de Passkeys.',
     },
   },
   prompt: {
@@ -472,11 +448,6 @@ const ptBR: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Não foi possível carregar os métodos.',
     loadFailed: 'Não foi possível carregar esta parte da página.',
-    edit: 'Editar',
-    editNamed: 'Editar {{name}}',
-    view: 'Ver',
-    viewNamed: 'Ver {{name}}',
-    close: 'Fechar',
     copy: 'Copiar {{name}}',
     copied: 'Copiado',
     copyFailed:
@@ -484,6 +455,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     columns: {
       name: 'Nome',
       type: 'Tipo',
+      config: 'Configurado em {{path}}',
     },
     signIn: {
       failed: 'Não foi possível entrar. Tente novamente.',
@@ -495,13 +467,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Adicionar um método',
-      editTitle: 'Editar {{name}}',
       addDescription: 'Passa a ser usado assim que é salvo, sem reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos e hifens, começando com uma letra. Não pode ser alterado depois.',
-      enabled: 'Ativado',
-      usernameHint:
-        'Quando desativado, só é possível entrar com e-mail e senha.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre este endereço no provedor de identidade.',
       locked: 'Definido pela implantação, por isso não pode ser alterado aqui.',
@@ -518,6 +486,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         name: 'Use até 32 letras minúsculas, dígitos e hifens, começando com uma letra.',
         nameTaken: 'Este nome já está em uso.',
       },
+      added: '{{name}}: adicionado',
+      create: 'Adicionar e ativar',
+      advanced: 'Configurações avançadas',
     },
     restore: {
       title: 'Restaurar {{name}}?',
@@ -531,6 +502,54 @@ const ptBR: LocaleResource<typeof enUS> = {
       description:
         'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
       action: 'Mudar mesmo assim',
+    },
+    actionsFor: 'Ações de {{name}}',
+    use: 'Usar {{name}}',
+    turnOn: 'Ativar',
+    turnOff: 'Desativar',
+    turnedOn: '{{name}}: ativado',
+    turnedOff: '{{name}}: desativado',
+    toggleFailed: 'Não foi possível alterar {{name}}. Tente novamente.',
+    linkedAccounts: 'Contas vinculadas',
+    usedByLabel: 'Usado por',
+    usedBy: 'Usado por {{names}}',
+    inCode:
+      'O código da aplicação configura isto em {{path}}; aqui é apenas exibido.',
+    notOnPage: 'Está ativado, mas a sua página de login não o mostra.',
+    openSettings: 'Abrir configurações',
+    password: {
+      title: 'E-mail e senha',
+      rules: 'Login e senha',
+      registration: 'Cadastro e convites',
+      recovery: 'Recuperação de senha',
+      off: 'Ninguém pode entrar, se cadastrar ou recuperar a conta com senha. As senhas, os nomes de usuário e estas configurações são mantidos.',
+      username: 'Login com nome de usuário',
+      usernameHint:
+        'Quando desativado, só é possível entrar com e-mail e senha.',
+    },
+    commandLine: {
+      bearer: 'Acesso com token Bearer',
+      bearerHint:
+        'As ferramentas de linha de comando chamam a API com este token após o login. Aplica-se de imediato.',
+    },
+    apiKeys: {
+      description:
+        'As chaves são criadas e revogadas na página de chaves de API. Enquanto estiver desativado, as chaves existentes são mantidas, mas não aceitas.',
+      manage: 'Gerenciar chaves de API',
+    },
+    activation: {
+      title: 'Ativar {{name}}',
+      hint: 'Entregue esta linha ao seu agente de desenvolvimento. Depois de reimplantar a aplicação, este tipo poderá ser adicionado aqui.',
+    },
+    remove: {
+      title: 'Excluir {{name}}?',
+      description:
+        'A partir de agora ninguém poderá entrar com ele, e suas configurações serão excluídas.',
+      linked:
+        'A partir de agora ninguém poderá entrar com ele, e suas configurações serão excluídas. Contas vinculadas: {{total}}.',
+      action: 'Excluir',
+      done: '{{name}}: excluído',
+      failed: 'Não foi possível excluir {{name}}. Tente novamente.',
     },
   },
   account: {

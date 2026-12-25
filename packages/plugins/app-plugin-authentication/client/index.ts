@@ -2,6 +2,7 @@ export * from './auth-client.js';
 export {
   authenticationClientToken,
   authenticationPermissionCheckToken,
+  authenticatorPlaceholdersToken,
   clientAuthenticatorTypesToken,
   type AuthenticationPermissionCheck,
   type AuthenticationPermissionRequirement,
@@ -18,9 +19,12 @@ export {
 export { AuthenticatorSecurityPanels } from './authenticator-security-panels.js';
 export type {
   ActiveAuthenticatorView,
+  AuthenticatorFieldView,
+  AuthenticatorTypeView,
+  AuthenticatorView,
   SignInEntryView,
 } from '../shared/authenticators.js';
-export { useSignUpAvailable } from './sign-up.js';
+export { usePasswordSignInAvailable, useSignUpAvailable } from './sign-up.js';
 export { usePasswordResetCapability } from './password-reset-capability.js';
 
 export {

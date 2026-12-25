@@ -99,6 +99,25 @@ export function changedValues(
   return changes;
 }
 
+/** What was changed from `before`, over the values the server has now: the unchanged ones follow it. */
+export function rebasedValues(
+  before: AuthenticatorValues,
+  values: AuthenticatorValues,
+  after: AuthenticatorValues,
+): AuthenticatorValues {
+  return Object.fromEntries(
+    [...new Set([...Object.keys(after), ...Object.keys(values)])].map((key) => {
+      const [old, value, next] = [before[key], values[key], after[key]];
+      if (isGroup(value) && isGroup(next))
+        return [key, rebasedValues(isGroup(old) ? old : {}, value, next)];
+      return [
+        key,
+        JSON.stringify(old) === JSON.stringify(value) ? next : value,
+      ];
+    }),
+  );
+}
+
 /** A value as it is saved: text without the space around it, a list without its empty lines, and `null` for nothing. */
 function cleaned(value: unknown): unknown {
   const result: unknown =

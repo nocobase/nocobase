@@ -253,6 +253,17 @@ export function providersStatus(
     : 'incomplete';
 }
 
+/** The providers the application's code configures, which only the code can change. */
+function codeProviders(
+  providers: readonly ConfiguredProvider[],
+  managed: ReadonlySet<string> | undefined,
+): Pick<AuthenticationSignInMethod, 'codeProviders'> {
+  const own = providers
+    .filter(({ id }) => !managed?.has(id))
+    .map(({ id, name }) => ({ id, name }));
+  return own.length ? { codeProviders: own } : {};
+}
+
 function incompleteProviders(
   providers: readonly ConfiguredProvider[],
 ): Pick<AuthenticationSignInMethod, 'incompleteProviders'> {
@@ -493,6 +504,7 @@ export async function collectAuthenticationSettings(
       signInEntry: true,
       providers: oidcProviders.map((provider) => provider.id),
       ...incompleteProviders(oidcProviders),
+      ...codeProviders(oidcProviders, input.authenticators?.managedProviderIds),
       guide: 'sso',
     },
     {
@@ -518,6 +530,10 @@ export async function collectAuthenticationSettings(
       signInEntry: true,
       providers: socialProviders.map((provider) => provider.id),
       ...incompleteProviders(socialProviders),
+      ...codeProviders(
+        socialProviders,
+        input.authenticators?.managedProviderIds,
+      ),
       guide: 'social',
     },
     {

@@ -29,6 +29,29 @@ export function SettingsCard({
   );
 }
 
+/** Settings inside a card of their own, such as beside the list of authenticators: rows without another border. */
+export function SettingsGroup({
+  title,
+  action,
+  children,
+}: {
+  readonly title?: ReactNode;
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section data-slot='authentication-settings-group'>
+      {title || action ? (
+        <header className='flex flex-wrap items-center justify-between gap-3 pb-1'>
+          <h3 className='text-sm font-semibold'>{title}</h3>
+          {action}
+        </header>
+      ) : null}
+      <dl className='divide-y *:px-0'>{children}</dl>
+    </section>
+  );
+}
+
 /**
  * A setting's name on the left, its input or value on the right; stacked on a phone. A value that cannot be changed
  * here says where it comes from, as the source column used to.

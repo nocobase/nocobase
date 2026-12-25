@@ -444,12 +444,13 @@ export function createAuthenticatorAdministration(
     return options
       .signInMethods()
       .filter(
-        ({ signInEntry, authenticatorType, describe }) =>
-          signInEntry &&
-          describe().status === 'enabled' &&
+        (method) =>
+          method.signInEntry &&
+          method.describe().status === 'enabled' &&
           !publicSignIn.some(
             ({ type, countsAsFallbackSignIn }) =>
-              type === authenticatorType && countsAsFallbackSignIn === false,
+              type === method.authenticatorType &&
+              countsAsFallbackSignIn === false,
           ),
       )
       .map(({ authenticatorType }) =>

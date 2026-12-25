@@ -36,6 +36,7 @@ import {
   useAuthenticationProviders,
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
+import { authenticatorIcon } from '../authenticator-icon.js';
 import { clientAuthenticatorTypesToken } from '../tokens.js';
 import { describeDevice } from './device.js';
 import {
@@ -783,9 +784,12 @@ export function LinkedAccountsPanel({
             (item) => item.providerId === provider.id,
           );
           const Icon =
-            (provider.authenticatorType !== undefined &&
-              types.get(provider.authenticatorType)?.icon) ||
-            KeyRoundIcon;
+            authenticatorIcon(
+              types,
+              // A provider the application's code configures has no authenticator, only its kind.
+              provider.authenticatorType ?? provider.type,
+              provider.id,
+            ) ?? KeyRoundIcon;
           return (
             <li
               key={provider.id}

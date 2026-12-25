@@ -95,6 +95,11 @@ export interface AuthenticationSignInMethod {
     readonly id: string;
     readonly missing: readonly string[];
   }[];
+  /** For single sign-on and social sign-in: the providers the application's code configures, not an authenticator. */
+  readonly codeProviders?: readonly {
+    readonly id: string;
+    readonly name: string;
+  }[];
   /** The entry of `auth.authenticators` edited from the method's row, by name. */
   readonly authenticator?: string;
   /** The method's authenticators the application leaves out, each with the reason, without any secret. */

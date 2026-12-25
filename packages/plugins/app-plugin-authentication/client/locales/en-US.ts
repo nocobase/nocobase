@@ -21,11 +21,7 @@ const messages = {
       store: 'Saved here',
     },
     columns: {
-      actions: 'Actions',
       source: 'Source',
-      method: 'Method',
-      config: 'Configuration',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} day',
@@ -38,9 +34,7 @@ const messages = {
       seconds_other: '{{count}} seconds',
     },
     tabs: {
-      methods: 'Sign-in methods',
-      registration: 'Registration',
-      password: 'Password & recovery',
+      authenticators: 'Authenticators',
       session: 'Sessions & security',
     },
     issues: {
@@ -62,14 +56,8 @@ const messages = {
       notConfigured: 'Not configured',
     },
     methods: {
-      details: 'Details',
-      howToEnable: 'How to enable',
       missingSettings: '{{provider}} is missing {{settings}}',
       migration: 'Database migration',
-      noteMigration:
-        'Methods that need new tables (two-factor authentication, passkeys) need a database migration.',
-      noteUsers:
-        'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
         title: 'Password',
         descriptionEmail: 'Email and a password',
@@ -102,17 +90,6 @@ const messages = {
         description: 'Sign in with a fingerprint, face or security key',
       },
     },
-    signInPage: {
-      title: 'Sign-in page contents',
-      password: 'Email or username and password',
-      signUp: 'No account? Register',
-      forgotPassword: 'Forgot password',
-      providers: 'Sign in with {{names}}',
-      noProviders: 'Third-party sign-in buttons',
-      noButton: 'configured, no button on the sign-in page',
-      notRendered: 'enabled, but your sign-in page doesn’t show it',
-      hidden: 'not shown',
-    },
     registration: {
       title: 'Self-registration',
       selfSignUp: 'People can register themselves',
@@ -129,7 +106,6 @@ const messages = {
       inviteEmail: 'Invitation emails',
     },
     password: {
-      title: 'Password rules',
       username: 'Username',
       usernameValue:
         '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
@@ -172,13 +148,13 @@ const messages = {
       signingKeys: 'Signing keys',
       keys_authSecret: 'A single auth.secret, without versions',
       keys_authSecrets_one:
-        'Set in auth.secrets · current v{{version}}, {{count}} older version kept',
+        'Set in auth.secrets, current v{{version}}, {{count}} older version kept',
       keys_authSecrets_other:
-        'Set in auth.secrets · current v{{version}}, {{count}} older versions kept',
+        'Set in auth.secrets, current v{{version}}, {{count}} older versions kept',
       keys_secretsKeys_one:
-        'Derived from secrets.keys · current v{{version}}, {{count}} older version kept',
+        'Derived from secrets.keys, current v{{version}}, {{count}} older version kept',
       keys_secretsKeys_other:
-        'Derived from secrets.keys · current v{{version}}, {{count}} older versions kept',
+        'Derived from secrets.keys, current v{{version}}, {{count}} older versions kept',
       oauthTokens: 'Third-party tokens',
       encrypted: 'Stored encrypted',
       notEncrypted: 'Stored unencrypted',
@@ -210,7 +186,7 @@ const messages = {
       discardDescription:
         'Your changes have not been saved. If you continue, they are lost.',
       keepEditing: 'Keep editing',
-      readOnlyFrom: 'Can’t be changed here · set by',
+      readOnlyFrom: 'Can’t be changed here, set by',
       unit: 'Unit',
       units: {
         seconds: 'seconds',
@@ -260,8 +236,7 @@ const messages = {
         'Once it is on, people set up an authenticator app in Account and security, and after their password they enter a 6-digit code. It takes a code change, a database migration and a redeployment: give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). This page saves nothing.',
       note1:
         'Nobody is forced to use it: each person sets it up for themselves in Account and security.',
-      after:
-        'Under Sign-in methods the row shows On, and Account and security shows a Two-factor authentication section.',
+      after: 'Account and security shows a Two-factor authentication section.',
     },
     passkey: {
       title: 'Turn on passkeys',
@@ -272,7 +247,7 @@ const messages = {
       note2:
         'Changing the domain after deployment invalidates every passkey already added.',
       after:
-        'Under Sign-in methods the row shows On, the sign-in page offers “Sign in with a passkey”, and Account and security shows a Passkeys section.',
+        'The sign-in page offers “Sign in with a passkey”, and Account and security shows a Passkeys section.',
     },
   },
   prompt: {
@@ -406,24 +381,20 @@ const messages = {
       'Updates with the choices above; edit it before copying if needed.',
     deploy: '4. Deploy',
     deployDescription:
-      'Set {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET in the deployment and redeploy. Under Sign-in methods the row shows On, and the sign-in page shows “Sign in with {{name}}”.',
+      'Set {{prefix}}_CLIENT_ID and {{prefix}}_CLIENT_SECRET in the deployment and redeploy. Under Authenticators it is on, and the sign-in page shows “Sign in with {{name}}”.',
     back: 'Back',
   },
 
   authenticatorUi: {
     listFailed: 'Could not load the authenticators.',
     loadFailed: 'This part of the page could not be loaded.',
-    edit: 'Edit',
-    editNamed: 'Edit {{name}}',
-    view: 'View',
-    viewNamed: 'View {{name}}',
-    close: 'Close',
     copy: 'Copy {{name}}',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',
     columns: {
       name: 'Name',
       type: 'Type',
+      config: 'Configured in {{path}}',
     },
     signIn: {
       failed: 'Could not sign in. Please try again.',
@@ -435,13 +406,9 @@ const messages = {
     },
     form: {
       addTitle: 'Add an authenticator',
-      editTitle: 'Edit {{name}}',
       addDescription: 'It is used as soon as it is saved, without a restart.',
       nameHint:
         'Lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.',
-      enabled: 'Turned on',
-      usernameHint:
-        'When off, people can only sign in with their email and password.',
       callbackUrl: 'Callback URL',
       callbackHint: 'Register this address with the identity provider.',
       locked: 'The deployment sets this, so it cannot be changed here.',
@@ -458,6 +425,9 @@ const messages = {
         name: 'Use up to 32 lowercase letters, digits and hyphens, starting with a letter.',
         nameTaken: 'This name is taken.',
       },
+      added: '{{name}} was added',
+      create: 'Add and turn on',
+      advanced: 'Advanced settings',
     },
     restore: {
       title: 'Restore {{name}}?',
@@ -471,6 +441,54 @@ const messages = {
       description:
         'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
       action: 'Change anyway',
+    },
+    actionsFor: 'Actions for {{name}}',
+    use: 'Use {{name}}',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    turnedOn: '{{name}} is on',
+    turnedOff: '{{name}} is off',
+    toggleFailed: 'Could not change {{name}}. Please try again.',
+    linkedAccounts: 'Linked accounts',
+    usedByLabel: 'Used by',
+    usedBy: 'Used by {{names}}',
+    inCode:
+      'The application’s code configures this in {{path}}, so it is only shown here.',
+    notOnPage: 'This is on, but your sign-in page doesn’t show it.',
+    openSettings: 'Open settings',
+    password: {
+      title: 'Email & password',
+      rules: 'Sign-in & password',
+      registration: 'Registration & invitations',
+      recovery: 'Password recovery',
+      off: 'Nobody can sign in, register or recover an account with a password. Passwords, usernames and these settings are kept.',
+      username: 'Sign-in with a username',
+      usernameHint:
+        'When off, people can only sign in with their email and password.',
+    },
+    commandLine: {
+      bearer: 'Bearer token access',
+      bearerHint:
+        'Command-line tools call the API with this token after signing in. Applies at once.',
+    },
+    apiKeys: {
+      description:
+        'Keys are created and revoked on the API keys page. While this is off, existing keys are kept but not accepted.',
+      manage: 'Manage API keys',
+    },
+    activation: {
+      title: 'Activate {{name}}',
+      hint: 'Give this line to your development agent. Once the application is redeployed, this type can be added here.',
+    },
+    remove: {
+      title: 'Delete {{name}}?',
+      description:
+        'People can no longer sign in with it from now on, and its settings are deleted.',
+      linked:
+        'People can no longer sign in with it from now on, and its settings are deleted. Linked accounts: {{total}}.',
+      action: 'Delete',
+      done: '{{name}} was deleted',
+      failed: 'Could not delete {{name}}. Please try again.',
     },
   },
   account: {

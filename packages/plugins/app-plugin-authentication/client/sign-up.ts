@@ -10,6 +10,20 @@ declare module '@nocobase/app-client' {
 }
 
 /**
+ * Whether the server accepts password sign-in, by email address or username, from the `auth` fields it publishes. A
+ * sign-in page leaves its password form out otherwise. A field the server does not publish reads as Better Auth's
+ * default, which allows it.
+ */
+export function usePasswordSignInAvailable(): boolean {
+  const config = useClientApplication().config.public;
+  // `has` first, so an application that does not publish the field does not warn on every render.
+  return (
+    !config.has('auth.emailAndPassword.enabled') ||
+    config.get('auth.emailAndPassword.enabled') !== false
+  );
+}
+
+/**
  * Whether the server accepts password sign-up, from the `auth` fields it publishes.
  *
  * Both have to allow it: password authentication enabled and sign-up not disabled. A field the server does not publish
@@ -17,13 +31,10 @@ declare module '@nocobase/app-client' {
  * with `defineAuthConfig` keeps showing registration.
  */
 export function useSignUpAvailable(): boolean {
+  const enabled = usePasswordSignInAvailable();
   const config = useClientApplication().config.public;
-  // `has` first, so an application that publishes neither field does not warn on every render.
-  const enabled = config.has('auth.emailAndPassword.enabled')
-    ? config.get('auth.emailAndPassword.enabled')
-    : undefined;
   const disableSignUp = config.has('auth.emailAndPassword.disableSignUp')
     ? config.get('auth.emailAndPassword.disableSignUp')
     : undefined;
-  return enabled !== false && disableSignUp !== true;
+  return enabled && disableSignUp !== true;
 }

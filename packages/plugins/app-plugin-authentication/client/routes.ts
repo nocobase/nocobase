@@ -12,7 +12,10 @@ const PACKAGE = '@nocobase/app-plugin-authentication';
 
 /** System settings › Accounts › Authentication (`/settings/authentication`). */
 export const AUTHENTICATION_SETTINGS_ROUTE_ID: string = `${PACKAGE}:authenticationSettings`;
-/** The single sign-on guide it links to (`/settings/authentication/sso`). */
+/**
+ * The former single sign-on guide (`/settings/authentication/sso`), which only leads back to the Authentication page now
+ * that providers are added there. The id and the route stay for the time being, for whoever overrides the page.
+ */
 export const AUTHENTICATION_SSO_GUIDE_ROUTE_ID: string = `${PACKAGE}:authenticationSsoGuide`;
 /** The guide to turning on two-factor authentication (`/settings/authentication/two-factor`). */
 export const AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID: string = `${PACKAGE}:authenticationTwoFactorGuide`;

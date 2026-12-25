@@ -125,6 +125,13 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         incompleteProviders: z
           .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
           .optional(),
+        codeProviders: z
+          .array(z.object({ id: z.string(), name: z.string() }))
+          .optional()
+          .meta({
+            description:
+              "The providers the application's code configures, rather than an authenticator.",
+          }),
         authenticator: z.string().optional().meta({
           description:
             'The entry of `auth.authenticators` that is edited for this method.',

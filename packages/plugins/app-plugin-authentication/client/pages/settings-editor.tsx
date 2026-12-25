@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import type { Path } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
@@ -101,6 +102,8 @@ export function SettingsForm({
   onSaved,
   onReload,
   reloading,
+  reveal,
+  stays,
   children,
 }: {
   readonly settings: AuthenticationSettings;
@@ -108,6 +111,10 @@ export function SettingsForm({
   readonly onSaved: (settings: AuthenticationSettings) => void;
   readonly onReload: () => void;
   readonly reloading: boolean;
+  /** Shows the part of the form an input is in, when it is not the one shown. */
+  readonly reveal?: (key: SettingKey) => void;
+  /** Whether a navigation only shows another part of this form, which keeps the changes. */
+  readonly stays?: (destination: Partial<Path>) => boolean;
   readonly children: (editor: SettingsEditor) => ReactNode;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
@@ -126,7 +133,11 @@ export function SettingsForm({
   const [otherReasons, setOtherReasons] = useState<readonly string[]>([]);
   const canEdit = canEditSettings(settings);
   const form = settingsForm(settings, draft, keys);
-  const leaveDialog = useLeaveGuard(canEdit && form.dirty);
+  const leaveDialog = useLeaveGuard(canEdit && form.dirty, stays);
+  const focus = (key: SettingKey): void => {
+    if (document.getElementById(editor.id(key))) focusSetting(editor.id(key));
+    else reveal?.(key);
+  };
 
   const set = (changes: SettingsDraft) => {
     setFailure(undefined);
@@ -168,7 +179,7 @@ export function SettingsForm({
     setFailure(undefined);
     const wrong = keys.find((key) => form.errors.has(key));
     if (wrong) {
-      focusSetting(editor.id(wrong));
+      focus(wrong);
       return;
     }
     setSaving(true);
@@ -191,7 +202,7 @@ export function SettingsForm({
       setRefused(fields);
       setOtherReasons(others);
       const first = keys.find((key) => fields.has(key));
-      if (first) focusSetting(editor.id(first));
+      if (first) focus(first);
       // Somebody else saved first: load theirs, so saving again goes over the settings as they are now.
       if (reason === 'CONFIG_REVISION_CONFLICT') onReload();
     } finally {

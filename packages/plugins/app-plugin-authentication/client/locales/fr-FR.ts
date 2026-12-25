@@ -74,11 +74,7 @@ const frFR: LocaleResource<typeof enUS> = {
       store: 'Enregistré ici',
     },
     columns: {
-      actions: 'Actions',
       source: 'Source',
-      method: 'Méthode',
-      config: 'Configuration',
-      status: 'Statut',
     },
     duration: {
       days_one: '{{count}} jour',
@@ -95,9 +91,7 @@ const frFR: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} secondes',
     },
     tabs: {
-      methods: 'Méthodes de connexion',
-      registration: 'Inscription',
-      password: 'Mot de passe et récupération',
+      authenticators: 'Méthodes de connexion',
       session: 'Sessions et sécurité',
     },
     issues: {
@@ -120,14 +114,8 @@ const frFR: LocaleResource<typeof enUS> = {
       notConfigured: 'Non configuré',
     },
     methods: {
-      details: 'Détails',
-      howToEnable: 'Comment activer',
       missingSettings: '{{provider}} : {{settings}} manquant',
       migration: 'Migration de base de données',
-      noteMigration:
-        'Les méthodes qui ajoutent des tables (authentification à deux facteurs, clés d’accès) demandent une migration de la base de données.',
-      noteUsers:
-        "Désactivez un utilisateur, réinitialisez son mot de passe ou révoquez ses sessions depuis le menu d'actions de sa ligne dans Utilisateurs.",
       password: {
         title: 'Mot de passe',
         descriptionEmail: 'E-mail et mot de passe',
@@ -161,17 +149,6 @@ const frFR: LocaleResource<typeof enUS> = {
           'Se connecter avec une empreinte digitale, le visage ou une clé de sécurité',
       },
     },
-    signInPage: {
-      title: 'Contenu de la page de connexion',
-      password: "E-mail ou nom d'utilisateur et mot de passe",
-      signUp: 'Pas de compte ? Inscrivez-vous',
-      forgotPassword: 'Mot de passe oublié',
-      providers: 'Se connecter avec {{names}}',
-      noProviders: 'Boutons de connexion tierce',
-      noButton: 'configuré, aucun bouton sur la page de connexion',
-      notRendered: 'activé, mais votre page de connexion ne l’affiche pas',
-      hidden: 'non affiché',
-    },
     registration: {
       title: 'Auto-inscription',
       selfSignUp: "Les personnes peuvent s'inscrire elles-mêmes",
@@ -188,7 +165,6 @@ const frFR: LocaleResource<typeof enUS> = {
       inviteEmail: "E-mails d'invitation",
     },
     password: {
-      title: 'Règles du mot de passe',
       username: "Nom d'utilisateur",
       usernameValue:
         '{{min}} à {{max}} lettres, chiffres, traits de soulignement ou points, insensible à la casse',
@@ -232,17 +208,17 @@ const frFR: LocaleResource<typeof enUS> = {
       signingKeys: 'Clés de signature',
       keys_authSecret: 'Un seul auth.secret, sans versions',
       keys_authSecrets_one:
-        'Défini dans auth.secrets · actuelle v{{version}}, {{count}} ancienne version conservée',
+        'Défini dans auth.secrets, actuelle v{{version}}, {{count}} ancienne version conservée',
       keys_authSecrets_many:
-        'Défini dans auth.secrets · actuelle v{{version}}, {{count}} anciennes versions conservées',
+        'Défini dans auth.secrets, actuelle v{{version}}, {{count}} anciennes versions conservées',
       keys_authSecrets_other:
-        'Défini dans auth.secrets · actuelle v{{version}}, {{count}} anciennes versions conservées',
+        'Défini dans auth.secrets, actuelle v{{version}}, {{count}} anciennes versions conservées',
       keys_secretsKeys_one:
-        'Dérivée de secrets.keys · actuelle v{{version}}, {{count}} ancienne version conservée',
+        'Dérivée de secrets.keys, actuelle v{{version}}, {{count}} ancienne version conservée',
       keys_secretsKeys_many:
-        'Dérivée de secrets.keys · actuelle v{{version}}, {{count}} anciennes versions conservées',
+        'Dérivée de secrets.keys, actuelle v{{version}}, {{count}} anciennes versions conservées',
       keys_secretsKeys_other:
-        'Dérivée de secrets.keys · actuelle v{{version}}, {{count}} anciennes versions conservées',
+        'Dérivée de secrets.keys, actuelle v{{version}}, {{count}} anciennes versions conservées',
       oauthTokens: 'Jetons tiers',
       encrypted: 'Stockés chiffrés',
       notEncrypted: 'Stockés non chiffrés',
@@ -276,7 +252,7 @@ const frFR: LocaleResource<typeof enUS> = {
       discardDescription:
         'Vos modifications ne sont pas enregistrées. Si vous continuez, elles seront perdues.',
       keepEditing: 'Continuer la modification',
-      readOnlyFrom: 'Non modifiable ici · défini par',
+      readOnlyFrom: 'Non modifiable ici, défini par',
       unit: 'Unité',
       units: {
         seconds: 'secondes',
@@ -326,7 +302,7 @@ const frFR: LocaleResource<typeof enUS> = {
       note1:
         "Personne n'est obligé de l'utiliser : chacun la configure pour soi dans Compte et sécurité.",
       after:
-        'Sous Méthodes de connexion, la ligne affiche Activé, et Compte et sécurité affiche une section Authentification à deux facteurs.',
+        'Compte et sécurité affiche une section Authentification à deux facteurs.',
     },
     passkey: {
       title: "Activer les clés d'accès",
@@ -337,7 +313,7 @@ const frFR: LocaleResource<typeof enUS> = {
       note2:
         "Changer de domaine après le déploiement invalide toutes les clés d'accès déjà ajoutées.",
       after:
-        "Sous Méthodes de connexion, la ligne affiche Activé, la page de connexion propose « Se connecter avec une clé d'accès », et Compte et sécurité affiche une section Clés d'accès.",
+        "La page de connexion propose « Se connecter avec une clé d'accès », et Compte et sécurité affiche une section Clés d'accès.",
     },
   },
   prompt: {
@@ -478,11 +454,6 @@ const frFR: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Impossible de charger les méthodes.',
     loadFailed: 'Impossible de charger cette partie de la page.',
-    edit: 'Modifier',
-    editNamed: 'Modifier {{name}}',
-    view: 'Voir',
-    viewNamed: 'Voir {{name}}',
-    close: 'Fermer',
     copy: 'Copier {{name}}',
     copied: 'Copié',
     copyFailed:
@@ -490,6 +461,7 @@ const frFR: LocaleResource<typeof enUS> = {
     columns: {
       name: 'Nom',
       type: 'Type',
+      config: 'Configuré dans {{path}}',
     },
     signIn: {
       failed: 'Connexion impossible. Veuillez réessayer.',
@@ -501,14 +473,10 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Ajouter une méthode',
-      editTitle: 'Modifier {{name}}',
       addDescription:
         'Elle est utilisée dès l’enregistrement, sans redémarrage.',
       nameHint:
         'Lettres minuscules, chiffres et tirets, en commençant par une lettre. Non modifiable ensuite.',
-      enabled: 'Activée',
-      usernameHint:
-        'Une fois désactivée, seule la connexion par e-mail et mot de passe reste possible.',
       callbackUrl: 'URL de rappel',
       callbackHint:
         'Enregistrez cette adresse auprès du fournisseur d’identité.',
@@ -526,6 +494,9 @@ const frFR: LocaleResource<typeof enUS> = {
         name: 'Utilisez au plus 32 lettres minuscules, chiffres et tirets, en commençant par une lettre.',
         nameTaken: 'Ce nom est déjà utilisé.',
       },
+      added: '{{name}} : ajouté',
+      create: 'Ajouter et activer',
+      advanced: 'Paramètres avancés',
     },
     restore: {
       title: 'Restaurer {{name}} ?',
@@ -539,6 +510,54 @@ const frFR: LocaleResource<typeof enUS> = {
       description:
         'Comptes liés à {{name}} : {{total}}. Après ce changement, le fournisseur peut identifier ces personnes autrement, et elles risquent de ne plus pouvoir se connecter.',
       action: 'Changer quand même',
+    },
+    actionsFor: 'Actions pour {{name}}',
+    use: 'Utiliser {{name}}',
+    turnOn: 'Activer',
+    turnOff: 'Désactiver',
+    turnedOn: '{{name}} : activé',
+    turnedOff: '{{name}} : désactivé',
+    toggleFailed: 'Impossible de modifier {{name}}. Réessayez.',
+    linkedAccounts: 'Comptes associés',
+    usedByLabel: 'Utilisé par',
+    usedBy: 'Utilisé par {{names}}',
+    inCode:
+      'Le code de l’application configure ceci dans {{path}} ; il est seulement affiché ici.',
+    notOnPage: 'Activé, mais votre page de connexion ne l’affiche pas.',
+    openSettings: 'Ouvrir les paramètres',
+    password: {
+      title: 'E-mail et mot de passe',
+      rules: 'Connexion et mot de passe',
+      registration: 'Inscription et invitations',
+      recovery: 'Récupération du mot de passe',
+      off: 'Personne ne peut se connecter, s’inscrire ni récupérer un compte avec un mot de passe. Les mots de passe, les noms d’utilisateur et ces paramètres sont conservés.',
+      username: 'Connexion avec un nom d’utilisateur',
+      usernameHint:
+        'Une fois désactivée, seule la connexion par e-mail et mot de passe reste possible.',
+    },
+    commandLine: {
+      bearer: 'Accès par jeton Bearer',
+      bearerHint:
+        'Les outils en ligne de commande appellent l’API avec ce jeton après la connexion. Effet immédiat.',
+    },
+    apiKeys: {
+      description:
+        'Les clés sont créées et révoquées sur la page des clés d’API. Lorsque c’est désactivé, les clés existantes sont conservées mais refusées.',
+      manage: 'Gérer les clés d’API',
+    },
+    activation: {
+      title: 'Activer {{name}}',
+      hint: 'Donnez cette ligne à votre agent de développement. Une fois l’application redéployée, ce type pourra être ajouté ici.',
+    },
+    remove: {
+      title: 'Supprimer {{name}} ?',
+      description:
+        'La connexion par ce moyen ne sera plus possible dès maintenant, et ses paramètres seront supprimés.',
+      linked:
+        'La connexion par ce moyen ne sera plus possible dès maintenant, et ses paramètres seront supprimés. Comptes associés : {{total}}.',
+      action: 'Supprimer',
+      done: '{{name}} : supprimé',
+      failed: 'Impossible de supprimer {{name}}. Réessayez.',
     },
   },
   account: {
