@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { DirectoryDouble } from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
-import { pageSizeParam, parsePageSize } from '../../client/lib/pagination.js';
 import {
   answerDirectory,
   answerDiscard,
@@ -24,6 +23,14 @@ const rowOf = (name: string) =>
   waitFor(() =>
     within(screen.getByRole('table')).getByText(name).closest('tr')!,
   );
+
+/** Opens a job title's row menu. */
+const openMenu = async (name: string) => {
+  await userEvent.click(
+    screen.getByRole('button', { name: `More actions for ${name}` }),
+  );
+  await screen.findByRole('menu');
+};
 
 /** Stubs the viewport width; `phone(false)` widens it and notifies the page as a resized window would. */
 function stubViewport(initiallyPhone: boolean) {
@@ -73,7 +80,7 @@ describe('Job titles', () => {
       screen.getByRole('searchbox', { name: 'Search job titles' }),
       'Manager',
     );
-    expect(await screen.findByText('No matching job titles')).toBeTruthy();
+    expect(await screen.findByText('No results')).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: 'Clear filters' }),
     );
@@ -91,6 +98,54 @@ describe('Job titles', () => {
     ).toBe('');
   });
 
+  it('sorts by holders and departments across pages, and keeps the search and the sort in the address', async () => {
+    const directory = new DirectoryDouble(demoSeed());
+    const counts = directory
+      .jobTitlesList({ page: 1, pageSize: 50 })
+      .data.map((item) => item.activeCount)
+      .sort((a, b) => b - a);
+    const { calls, history } = await renderDepartmentPage(
+      `${JOB_TITLES}?pageSize=10`,
+      { directory },
+    );
+    const lastQuery = () =>
+      calls.filter((call) => call.path === 'departments/job-titles').at(-1)
+        ?.query;
+    const holders = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => Number(cellsOf(row)[1]));
+    await screen.findByText('Page 1 of 3');
+    expect(lastQuery()).not.toHaveProperty('orderBy');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Current holders' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Desc' }),
+    );
+    await waitFor(() => expect(holders()).toEqual(counts.slice(0, 10)));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Go to next page' }),
+    );
+    await waitFor(() => expect(holders()).toEqual(counts.slice(10, 20)));
+
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search job titles' }),
+      'manager',
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toMatchObject({
+        search: 'manager',
+        orderBy: 'activeCount desc',
+        page: '1',
+      }),
+    );
+    expect(new URLSearchParams(history.path().split('?')[1]).get('q')).toBe(
+      'manager',
+    );
+  });
+
   it('keeps a condition set at one width visible and clearable at the other', async () => {
     const setPhone = stubViewport(true);
     const searchBox = () =>
@@ -103,7 +158,7 @@ describe('Job titles', () => {
         await screen.findByRole('searchbox', { name: 'Search job titles' }),
         'Nonexistent ABC',
       );
-      expect(await screen.findByText('No matching job titles')).toBeTruthy();
+      expect(await screen.findByText('No results')).toBeTruthy();
 
       // Phone to wide: the search stays shown and clearing it brings the table back.
       setPhone(false);
@@ -117,10 +172,12 @@ describe('Job titles', () => {
       // Wide to phone: the status filter and the search stay shown and clear the same way.
       await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));
       await userEvent.type(searchBox(), 'Engineer');
-      expect(await screen.findByText('No matching job titles')).toBeTruthy();
+      expect(await screen.findByText('No results')).toBeTruthy();
       setPhone(true);
       expect(searchBox().value).toBe('Engineer');
-      await userEvent.click(screen.getByRole('button', { name: 'Status (1)' }));
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Filters (1)' }),
+      );
       const sheet = await screen.findByRole('dialog');
       expect(
         within(sheet)
@@ -163,9 +220,7 @@ describe('Job titles', () => {
         }),
       );
       await userEvent.click(
-        within(await screen.findByRole('dialog')).getByRole('button', {
-          name: 'Delete',
-        }),
+        await screen.findByRole('menuitem', { name: 'Delete' }),
       );
       const question = await screen.findByRole('alertdialog', {
         name: /Robot Wrangler/,
@@ -187,8 +242,13 @@ describe('Job titles', () => {
       `${JOB_TITLES}?pageSize=50`,
       { directory },
     );
-    const manager = await rowOf('Department Manager');
-    await userEvent.click(within(manager).getByRole('switch'));
+    await rowOf('Department Manager');
+    // A used job title can only be disabled, and the menu says so.
+    await openMenu('Department Manager');
+    const refused = screen.getByRole('menuitem', { name: /^Delete/ });
+    expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(refused).toHaveTextContent('Already used; you can only disable it');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Disable' }));
     const question = await screen.findByRole('alertdialog');
     expect(
       within(question).getByText('11 current holders are not affected'),
@@ -204,17 +264,12 @@ describe('Job titles', () => {
     expect(
       within(await rowOf('Department Manager')).getByText('Disabled'),
     ).toBeTruthy();
-    // A used job title can only be disabled.
-    expect(
-      within(await rowOf('Department Manager'))
-        .getByRole('button', { name: 'Delete Department Manager' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    await openMenu('Department Manager');
+    expect(screen.getByRole('menuitem', { name: 'Enable' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
 
-    const unused = await rowOf('Robot Wrangler');
-    await userEvent.click(
-      within(unused).getByRole('button', { name: 'Delete Robot Wrangler' }),
-    );
+    await openMenu('Robot Wrangler');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await userEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
         name: 'Delete',
@@ -233,13 +288,6 @@ describe('Job titles', () => {
   });
 
   it('shows 20 rows by default and keeps another page size in the URL', async () => {
-    // The default stays out of the URL; any other offered size is named there and read back.
-    expect(pageSizeParam(20)).toBeNull();
-    expect(pageSizeParam(10)).toBe('10');
-    expect(parsePageSize(null)).toBe(20);
-    expect(parsePageSize('10')).toBe(10);
-    expect(parsePageSize('7')).toBe(20);
-
     const listed = (calls: readonly { path: string; query?: unknown }[]) =>
       calls
         .filter((call) => call.path === 'departments/job-titles')
@@ -409,15 +457,12 @@ describe('Job titles', () => {
 
   it('shows job titles read-only without department.manage', async () => {
     await renderDepartmentPage(JOB_TITLES, { actions: ['read'] });
-    const ceo = await rowOf('Chief Executive Officer');
+    await rowOf('Chief Executive Officer');
     expect(screen.queryByRole('button', { name: 'Add job title' })).toBeNull();
-    expect(within(ceo).getByRole('switch').hasAttribute('data-disabled')).toBe(
-      true,
-    );
+    await openMenu('Chief Executive Officer');
     expect(
-      within(ceo).getByRole('button', { name: 'View Chief Executive Officer' }),
-    ).toBeTruthy();
-    expect(within(ceo).queryByRole('button', { name: /Delete/ })).toBeNull();
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['View']);
   });
 
   it('renames a job title people hold, and its holders show the new name', async () => {
@@ -501,14 +546,14 @@ describe('Job titles', () => {
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The failed reload is not hidden behind the empty box the page knew before.
-      await screen.findByText('Failed to load');
+      await screen.findByText('Unable to load list');
       expect(
         screen.queryByRole('heading', { name: 'No job titles yet' }),
       ).toBeNull();
       failList = false;
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await rowOf('Treasurer')).toBeTruthy();
-      expect(screen.queryByText('Failed to load')).toBeNull();
+      expect(screen.queryByText('Unable to load list')).toBeNull();
     });
 
     it('offers the first job title in place of the search, the filter and the table', async () => {
@@ -551,7 +596,7 @@ describe('Job titles', () => {
 
     it('keeps the table message when only the search finds nothing', async () => {
       await renderDepartmentPage(`${JOB_TITLES}?q=zzz`);
-      expect(await screen.findByText('No matching job titles')).toBeTruthy();
+      expect(await screen.findByText('No results')).toBeTruthy();
       expect(
         screen.queryByRole('heading', { name: 'No job titles yet' }),
       ).toBeNull();

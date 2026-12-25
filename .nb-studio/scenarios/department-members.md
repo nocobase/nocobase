@@ -10,6 +10,16 @@ function: Departments and members
     "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line with its Head or Disabled badge."
   },
   {
+    "key": "department-members.sort",
+    "title": "A department manager sorts members by name on more than one page",
+    "expected": "Name sorts ascending and descending over all matching people, not only the shown page. Changing pages, refreshing the page, changing the filter, and opening and closing a member keep the sort. Without a sort, members are listed by primary department and then name. On a phone the Sort menu offers the same choices."
+  },
+  {
+    "key": "department-members.several-departments",
+    "title": "A department manager reads the row of a member with several departments",
+    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. A member without a department reads No department with a dash as the job title."
+  },
+  {
     "key": "department-members.assignment-filter",
     "title": "A department manager lists the people without a department",
     "expected": "Under Everyone, choosing Unassigned lists only people without any department and the toolbar names the scope Unassigned instead of Everyone; Assigned and All are named the same way."
@@ -57,7 +67,7 @@ function: Departments and members
   {
     "key": "department-members.read-only",
     "title": "A reader without department management opens Departments and members",
-    "expected": "A reader sees the tree, the members and each member's departments without Add department, Add members or edit controls, and someone without department read access sees a no-access message instead.",
+    "expected": "A reader sees the tree, the members and each member's departments without Add department, Add members or edit controls; a member's row menu offers only View. Someone without department read access sees a no-access message instead.",
     "permission": true
   },
   {

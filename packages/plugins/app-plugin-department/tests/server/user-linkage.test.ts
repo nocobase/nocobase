@@ -452,3 +452,141 @@ test('keeps each assignment start day through a directory draft', async ({
     .executeTakeFirstOrThrow<{ startedAt: Date | string }>();
   expect(startDay(newcomer.startedAt)).toBe(startDay(new Date()));
 });
+test('sorts every member and job title before paging, and keeps the default order without orderBy', async ({
+  testApp,
+}) => {
+  const admin = await account(testApp, 'Sorting owner', ['read', 'manage']);
+  const db = testApp.connection;
+  const now = new Date();
+  const stamps = { createdAt: now, updatedAt: now };
+  const letters = [...'ABCDEFGHIJ'];
+  const create = async (name: string, parentId: string | null) => {
+    const response = await admin.fetch(
+      '/departments',
+      json('POST', { name, parentId }),
+    );
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { id: string } }).data.id;
+  };
+  const one = await create('Sorted', null);
+  const two = await create('Sorted below', one);
+  // Twelve people and twelve job titles, so ten rows a page leaves two for the second. Ten of the titles nobody holds.
+  const people = ['张三', '陈一', ...letters];
+  await db.query
+    .insertInto('user')
+    .values(
+      people.map((name, index) => ({
+        id: `sort-${index}`,
+        name,
+        username: `sort-${index}`,
+        email: `sort-${index}@example.test`,
+        emailVerified: false,
+        kind: 'person',
+        departmentId: index < 3 ? one : two,
+        ...stamps,
+      })),
+    )
+    .execute();
+  await db.query
+    .insertInto('departmentJobTitles')
+    .values(
+      ['Y three holders', 'X two departments', ...letters].map(
+        (name, index) => ({
+          id: `title-${index}`,
+          name: `Sorted ${name}`,
+          enabled: true,
+          ...stamps,
+        }),
+      ),
+    )
+    .execute();
+  const assignment = (
+    person: number,
+    departmentId: string,
+    jobTitleId: string | null,
+    isPrimary = true,
+  ) => ({
+    id: `sort-${person}-${isPrimary}`,
+    userId: `sort-${person}`,
+    departmentId,
+    isPrimary,
+    isLeader: false,
+    jobTitleId,
+    startedAt: now,
+    endedAt: null,
+    ...stamps,
+  });
+  await db.query
+    .insertInto('departmentAssignments')
+    .values([
+      // Three people in one department hold the first title; one person in both holds the second.
+      ...[0, 1, 2].map((person) => assignment(person, one, 'title-0')),
+      assignment(3, two, 'title-1'),
+      assignment(3, one, 'title-1', false),
+      ...[4, 5, 6, 7, 8, 9, 10, 11].map((person) =>
+        assignment(person, two, null),
+      ),
+    ])
+    .execute();
+
+  /** The names of both pages of ten, read by a Chinese reader. */
+  const names = async (path: 'members' | 'job-titles', orderBy?: string) => {
+    const pages: string[][] = [];
+    for (const page of [1, 2]) {
+      const query = new URLSearchParams({ page: String(page), pageSize: '10' });
+      if (path === 'members') {
+        query.set('departmentId', one);
+        query.set('includeDescendants', 'true');
+      } else query.set('search', 'Sorted ');
+      if (orderBy) query.set('orderBy', orderBy);
+      const response = await admin.fetch(`/departments/${path}?${query}`, {
+        headers: { 'accept-language': 'zh-CN' },
+      });
+      expect(response.status).toBe(200);
+      const { data, meta } = (await response.json()) as {
+        data: { name?: string; user?: { name: string } }[];
+        meta: { total: number };
+      };
+      pages.push(
+        data.map((row) => (row.user?.name ?? row.name)!.replace('Sorted ', '')),
+      );
+      expect(meta.total).toBe(12);
+    }
+    return pages.flat();
+  };
+
+  // Chinese names follow the reader's pinyin order.
+  const byName = [...people].sort(new Intl.Collator('zh-CN').compare);
+  expect(byName.indexOf('陈一')).toBeLessThan(byName.indexOf('张三'));
+  expect(await names('members', 'name')).toEqual(byName);
+  expect(await names('members', 'name desc')).toEqual([...byName].reverse());
+  // Without the parameter, by primary department path and then name.
+  const byDepartment = await names('members');
+  expect(byDepartment.slice(0, 3).sort()).toEqual(['A', '张三', '陈一'].sort());
+  expect(byDepartment.slice(3)).toEqual(letters.slice(1));
+
+  const byTitle = [...letters, 'X two departments', 'Y three holders'];
+  expect(await names('job-titles')).toEqual(byTitle);
+  expect(await names('job-titles', 'name desc')).toEqual(
+    [...byTitle].reverse(),
+  );
+  // Titles with equal counts stay by name in both directions.
+  expect(await names('job-titles', 'activeCount')).toEqual(byTitle);
+  expect(await names('job-titles', 'activeCount desc')).toEqual([
+    'Y three holders',
+    'X two departments',
+    ...letters,
+  ]);
+  expect(await names('job-titles', 'departmentCount desc')).toEqual([
+    'X two departments',
+    'Y three holders',
+    ...letters,
+  ]);
+
+  for (const path of [
+    'members?orderBy=username',
+    'members?orderBy=activeCount',
+    'job-titles?orderBy=enabled',
+  ])
+    expect((await admin.fetch(`/departments/${path}`)).status).toBe(400);
+});
