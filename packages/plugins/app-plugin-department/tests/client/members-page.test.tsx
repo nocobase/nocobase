@@ -1787,6 +1787,17 @@ describe('Departments & members', () => {
       const remove = await drawerWith(
         'There are no members in this department',
       );
+      // Nothing is marked wrong until Delete is pressed without a department for the records.
+      expect(within(remove).queryByRole('alert')).toBeNull();
+      await userEvent.click(
+        within(remove).getByRole('button', { name: 'Delete' }),
+      );
+      expect((await within(remove).findByRole('alert')).textContent).toBe(
+        'Choose a department',
+      );
+      expect(document.activeElement?.getAttribute('aria-labelledby')).toBe(
+        'remove-records-to',
+      );
       // The only department has no other to take its records, so they are archived.
       await userEvent.click(
         within(remove).getByRole('button', { name: 'Archive as read-only' }),

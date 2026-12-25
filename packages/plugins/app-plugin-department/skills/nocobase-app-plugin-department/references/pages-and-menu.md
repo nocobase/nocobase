@@ -112,6 +112,7 @@ const editors: DepartmentEditorExtension = {
 ```
 
 - `Header` shows above the form, or inside the question before a job title is deleted or disabled.
+- `removal: { description?, confirmation? }` replaces what the drawer deleting a department says below its title and in the question before it deletes, for a source where the usual “cannot be undone” does not hold. Pass translated text; one left out stays the usual one.
 - `submit` receives what the matching `api` method takes after the ID and replaces that call; an unchanged form submits too. `saved` closes the editor and shows `message` or the usual text. `open` keeps the editor with everything entered. A rejection is reported like a failed `api` call.
 - `addedMessage(kind)` supplies the success message after `api` added a `'department'`, `'members'` or a `'jobTitle'`. It is asked once the call has resolved, so `api` can prepare the text; return `undefined` for the usual one.
 - Keep `open` free of side effects; React may call it twice in development.

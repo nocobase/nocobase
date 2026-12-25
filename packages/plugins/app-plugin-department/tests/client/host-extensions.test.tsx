@@ -80,7 +80,10 @@ function archive(options: Partial<DepartmentWorkspace> = {}) {
 }
 
 /** A workspace whose editors save through `answers`, one after another, and what they were given. */
-function takenOver(answers: DepartmentEditorResult[]) {
+function takenOver(
+  answers: DepartmentEditorResult[],
+  more: Partial<DepartmentEditorSession> = {},
+) {
   const opened: DepartmentEditorTarget[] = [];
   const submitted: unknown[] = [];
   const session: DepartmentEditorSession = {
@@ -89,6 +92,7 @@ function takenOver(answers: DepartmentEditorResult[]) {
       submitted.push(input);
       return answers.shift()!;
     },
+    ...more,
   };
   const source = archive({
     editors: {
@@ -424,10 +428,15 @@ describe('workspace', () => {
   });
 
   it('hands a member and a department being deleted to a session', async () => {
-    const { directory, wrap, opened, submitted } = takenOver([
-      { status: 'saved' },
-      { status: 'saved', message: 'Noted' },
-    ]);
+    const { directory, wrap, opened, submitted } = takenOver(
+      [{ status: 'saved' }, { status: 'saved', message: 'Noted' }],
+      {
+        removal: {
+          description: 'Goes to the notebook',
+          confirmation: 'Strike it out?',
+        },
+      },
+    );
     const [person] = directory.members({
       departmentId: 'd-ops-hr',
       page: 1,
@@ -449,11 +458,14 @@ describe('workspace', () => {
         name: 'Remove from this department only',
       }),
     );
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'Goes to the notebook',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const question = await screen.findByRole('alertdialog');
+    expect(question).toHaveAccessibleDescription('Strike it out?');
     await userEvent.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Delete',
-      }),
+      within(question).getByRole('button', { name: 'Delete' }),
     );
     await waitFor(() => expect(titles(rendered)).toEqual(['Saved', 'Noted']));
     expect(opened.map(({ kind, mode }) => [kind, mode])).toEqual([
