@@ -370,6 +370,8 @@ export function useDepartmentApi(): DepartmentApi {
 export interface Loaded<T> {
   readonly data?: T;
   readonly error?: unknown;
+  /** Like `error`, but kept while the same request is tried again, for a list that shows it with its Retry. */
+  readonly failure?: unknown;
   readonly loading: boolean;
   readonly reload: () => void;
 }
@@ -417,6 +419,7 @@ export function useLoad<T>(
   return {
     data: sameKey ? state.data : undefined,
     error: state.token === token ? state.error : undefined,
+    failure: sameKey ? state.error : undefined,
     loading: enabled && state.token !== token,
     reload,
   };

@@ -50,12 +50,9 @@ const esES: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Borrar filtros',
-    empty: 'Aún no hay datos',
-    failed: 'No se pudo cargar la lista',
     forbidden: 'Acceso denegado',
     listChanged: 'La lista ha cambiado. Inténtalo de nuevo.',
     loading: 'Cargando',
-    noResults: 'Sin resultados',
     refreshFailed: 'Error al actualizar; se muestran los datos anteriores',
     retry: 'Reintentar',
     retrying: 'Reintentando…',
@@ -110,7 +107,6 @@ const esES: DepartmentClientResource = {
       'Añade el primer puesto y luego asígnalo a las personas de sus departamentos.',
     jobTitlesReadOnly:
       'Todavía no se han añadido puestos. Pide a quien gestiona los departamentos que los añada.',
-    addJobTitle: 'Añadir puesto',
   },
   tree: {
     title: 'Departamentos',
@@ -124,7 +120,6 @@ const esES: DepartmentClientResource = {
   search: {
     noMatchTitle: 'No hay departamentos ni personas que coincidan',
     noMatchHint: 'El alcance actual de miembros no cambia.',
-    clear: 'Borrar búsqueda',
     placeholder: 'Buscar departamentos, nombres o usuarios',
     departments: 'Departamentos',
     people: 'Personas',

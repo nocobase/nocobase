@@ -50,12 +50,9 @@ const viVN: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Xóa bộ lọc',
-    empty: 'Chưa có dữ liệu',
-    failed: 'Không thể tải danh sách',
     forbidden: 'Bị từ chối truy cập',
     listChanged: 'Danh sách đã thay đổi. Vui lòng thử lại.',
     loading: 'Đang tải',
-    noResults: 'Không có kết quả',
     refreshFailed: 'Làm mới thất bại; đang hiển thị dữ liệu cũ',
     retry: 'Thử lại',
     retrying: 'Đang thử lại…',
@@ -110,7 +107,6 @@ const viVN: DepartmentClientResource = {
       'Thêm chức vụ đầu tiên, sau đó gán cho mọi người trong phòng ban của họ.',
     jobTitlesReadOnly:
       'Chưa có chức vụ nào được thêm. Hãy nhờ người quản lý phòng ban thêm vào.',
-    addJobTitle: 'Thêm chức vụ',
   },
   tree: {
     title: 'Phòng ban',
@@ -124,7 +120,6 @@ const viVN: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Không có phòng ban hoặc người nào khớp',
     noMatchHint: 'Phạm vi thành viên hiện tại không thay đổi.',
-    clear: 'Xóa tìm kiếm',
     placeholder: 'Tìm phòng ban, họ tên hoặc tên đăng nhập',
     departments: 'Phòng ban',
     people: 'Nhân sự',

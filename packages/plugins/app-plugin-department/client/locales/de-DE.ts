@@ -50,12 +50,9 @@ const deDE: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Filter zurücksetzen',
-    empty: 'Noch keine Daten',
-    failed: 'Liste konnte nicht geladen werden',
     forbidden: 'Zugriff verweigert',
     listChanged: 'Die Liste hat sich geändert. Versuchen Sie es erneut.',
     loading: 'Wird geladen',
-    noResults: 'Keine Ergebnisse',
     refreshFailed:
       'Aktualisierung fehlgeschlagen; frühere Daten werden angezeigt',
     retry: 'Erneut versuchen',
@@ -111,7 +108,6 @@ const deDE: DepartmentClientResource = {
       'Fügen Sie die erste Position hinzu und weisen Sie sie dann Personen in ihren Abteilungen zu.',
     jobTitlesReadOnly:
       'Es wurden noch keine Positionen angelegt. Bitten Sie eine Person, die Abteilungen verwaltet, sie anzulegen.',
-    addJobTitle: 'Position hinzufügen',
   },
   tree: {
     title: 'Abteilungen',
@@ -125,7 +121,6 @@ const deDE: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Keine passenden Abteilungen oder Personen',
     noMatchHint: 'Der aktuelle Mitgliederbereich bleibt unverändert.',
-    clear: 'Suche löschen',
     placeholder: 'Abteilungen, Namen oder Benutzernamen suchen',
     departments: 'Abteilungen',
     people: 'Personen',
