@@ -259,11 +259,7 @@ it.each(['/users', '/settings/users'])(
       expect.objectContaining({
         path: 'users/alice',
         method: 'PATCH',
-        json: {
-          name: 'Alice updated',
-          username: 'alice',
-          email: 'alice@example.test',
-        },
+        json: { name: 'Alice updated' },
       }),
     );
     // Refreshing remounts cells; permission loading can replace the name span with a link.
@@ -286,6 +282,26 @@ it.each(['/users', '/settings/users'])(
   },
 );
 
+it('sends only the changed profile fields, so a second open tab cannot revert a concurrent edit', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/alice/edit');
+  const username = await screen.findByRole('textbox', { name: 'Username' });
+  await waitFor(() => expect(username).toHaveValue('alice'));
+  await user.clear(username);
+  await user.type(username, 'alice.two');
+  const form = username.closest('form')!;
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(view.calls).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'users/alice',
+      method: 'PATCH',
+      json: { username: 'alice.two' },
+    }),
+  );
+});
 it('redirects legacy URLs and uses a searchable multi-select with one Save for both drafts', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice', true, true);
@@ -326,8 +342,6 @@ it('redirects legacy URLs and uses a searchable multi-select with one Save for b
       method: 'PATCH',
       json: {
         name: 'Alice updated',
-        username: 'alice',
-        email: 'alice@example.test',
         roleScopes: { app: ['sales'] },
       },
     }),
