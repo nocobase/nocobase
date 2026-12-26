@@ -13,6 +13,7 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackForm } from '../../client/components/feedback-form.js';
+import { PasswordLoginForm } from '../../client/extensions/nocobase-auth-forms/password-login-form.js';
 import { PasswordRegistrationForm } from '../../client/extensions/nocobase-auth-forms/password-registration-form.js';
 import locales from '../../client/locales/index.js';
 
@@ -212,6 +213,28 @@ describe('feedback forms', () => {
     fireEvent.change(first, { target: { value: 'retained' } });
     expect(first).not.toHaveAttribute('aria-invalid');
     expect(first).toHaveAttribute('aria-describedby', 'help');
+  });
+
+  it('places the error of a control inside an input group directly below the whole group', async () => {
+    await mount(
+      <PasswordLoginForm forgotPasswordLink='Forgot' onSubmit={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    const password = screen.getByLabelText('Password');
+    await waitFor(() =>
+      expect(password).toHaveAccessibleDescription('Fill in this field.'),
+    );
+    const message = document.getElementById(
+      password.getAttribute('aria-describedby')!,
+    )!;
+    const group = password.closest('[data-slot="input-group"]')!;
+    expect(group).not.toContainElement(message);
+    // Above the link that follows the group, not at the end of the field.
+    expect(group.nextElementSibling).toContainElement(message);
+    fireEvent.change(password, { target: { value: 'secret' } });
+    expect(message).not.toBeInTheDocument();
+    expect(password).not.toHaveAttribute('aria-describedby');
+    expect(group.nextElementSibling).toHaveTextContent('Forgot');
   });
 
   it('words a native constraint in the interface language, never in the browser’s', async () => {

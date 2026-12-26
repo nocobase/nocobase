@@ -17,6 +17,11 @@ function: Sign-in and account recovery
     "permission": true
   },
   {
+    "key": "access.required-fields",
+    "title": "A visitor submits an account form without filling it in",
+    "expected": "On the sign-in, sign-up and password reset pages, every empty required field, including the password, shows its message directly below the input, on desktop and on a 390px phone, and the message goes away once the field is filled in."
+  },
+  {
     "key": "access.sign-out",
     "title": "A signed-in user signs out",
     "expected": "The sign-in page opens and the previous session can no longer open a protected page, also when the server is briefly unavailable right after the sign-out.",
