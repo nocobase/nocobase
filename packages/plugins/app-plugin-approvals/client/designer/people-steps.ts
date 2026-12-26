@@ -57,7 +57,11 @@ export interface PeopleStep {
   readonly people: readonly ApprovalUserRef[];
 }
 
-function branchesOf(flow: Flow, text: PackageText): Map<string, string> {
+/** The branch each node belongs to, by node key, with the innermost branch's name for nested ones. */
+export function branchNames(
+  flow: Flow,
+  text: PackageText,
+): Map<string, string> {
   const map = new Map<string, string>();
   for (const { node } of placedNodes(flow.nodes))
     if (node.type === 'branch')
@@ -78,7 +82,7 @@ export function peopleSteps(
   text: PackageText,
   nodeTypes: readonly ApprovalClientNodeType[] = [],
 ): PeopleStep[] {
-  const branches = branchesOf(flow, text);
+  const branches = branchNames(flow, text);
   const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
   const scopeStep = (key: string, entries: readonly UserScopeCondition[]) => {
     const named = key === 'start' ? startUsers(env) : nodeUsers(env, key);

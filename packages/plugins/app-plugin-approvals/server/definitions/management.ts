@@ -26,6 +26,7 @@ import type {
 import { type ApprovalTestSummary } from '../../shared/management-views.js';
 import { type ApprovalPackage } from './check.js';
 import { type FileMeta } from './version-files.js';
+import { type ApprovalFilesChange } from './hooks.js';
 import { listDeliveries } from './deliveries.js';
 import { type FlowRow, type VersionRow } from './service.js';
 import {
@@ -68,8 +69,14 @@ export {
   assertVersionPath,
 } from './management/shared.js';
 
+/**
+ * Approval definitions: reading, checking, saving, activating and deleting them. Extensions change its behaviour with
+ * `ApprovalExtensionRegistry.definitionHooks` and call it through `approvalManagementToken`. Subclassing it through
+ * the registry's `management` slot is deprecated.
+ */
 export class ApprovalManagement {
-  protected readonly usesScope: UsesScope;
+  /** Whether a condition type keeps its people in the environment. */
+  public readonly usesScope: UsesScope;
   protected readonly clock: () => Date;
   private readonly context: ManagementContext;
 
@@ -77,7 +84,7 @@ export class ApprovalManagement {
     this.usesScope = scopeLookup(options.extensions?.checks());
     this.clock = options.clock ?? (() => new Date());
 
-    // Resolve hooks on the instance at call time so designer overrides stay active.
+    // Resolve on the instance at call time so a subclass's deprecated overrides stay active.
     this.context = {
       options: this.options,
       usesScope: this.usesScope,
@@ -92,7 +99,7 @@ export class ApprovalManagement {
       applyEnvPatch: (...args) => this.applyEnvPatch(...args),
       writtenFiles: (...args) => this.writtenFiles(...args),
       review: (...args) => this.review(...args),
-      activated: (...args) => this.activated?.(...args),
+      activated: (...args) => this.activated(...args),
       settings: (...args) => this.settings(...args),
       version: (...args) => this.version(...args),
     };
@@ -103,11 +110,13 @@ export class ApprovalManagement {
   }
 
   /**
-   * Whether definitions can change online. The community plugin has no editor for them, so they change by import only;
-   * the commercial designer, which extends this class, edits them, and permissions decide who may.
+   * Whether definitions can change online. The community plugin has no editor for them, so they change by import only
+   * unless an extension's `definitionHooks.editable` says otherwise; permissions decide who may.
+   *
+   * @deprecated Set `ApprovalExtensionRegistry.definitionHooks.editable` instead of overriding this.
    */
   protected get editable(): boolean {
-    return false;
+    return this.options.extensions?.definitionHooks?.editable ?? false;
   }
 
   /** Approval management's list (ui.md 5.1), filtered by category and by a search over the key and the name. */
@@ -156,11 +165,13 @@ export class ApprovalManagement {
     return overviewOps.overview(this.context, key, locale);
   }
 
-  protected editorView(version: VersionRow): Promise<ApprovalVersionEditor> {
+  /** A version as the editor shows it, with its files, people and problems. */
+  public editorView(version: VersionRow): Promise<ApprovalVersionEditor> {
     return editorOps.editorView(this.context, version);
   }
 
-  protected selectedVersion(
+  /** Version `no` of the approval, or its current version, or its latest when none is current. */
+  public selectedVersion(
     db: DatabaseConnection,
     key: string,
     no?: number,
@@ -189,7 +200,11 @@ export class ApprovalManagement {
     return editorOps.patchEnv(this.context, actor, key, input, no);
   }
 
-  protected saveVersion(
+  /**
+   * Writes a version's files and people at `revision`, after checking the actor's permissions and, for the version in
+   * use, that it can still be executed. A version used for submissions cannot change.
+   */
+  public saveVersion(
     actor: ManagementActor,
     version: VersionRow,
     revision: number,
@@ -208,39 +223,44 @@ export class ApprovalManagement {
     );
   }
 
+  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.writtenFiles` instead of overriding this. */
   protected writtenFiles(
     actor: ManagementActor,
-    _before: Readonly<Record<string, string>>,
-    _files: Readonly<Record<string, string>>,
+    before: Readonly<Record<string, string>>,
+    files: Readonly<Record<string, string>>,
     previous: FileMeta | null,
     paths: readonly string[],
     now: Date,
   ): FileMeta {
-    return { ...previous, ...this.meta(actor, paths, now) };
+    return this.fileMeta({ actor, before, files, previous, paths, now });
   }
-  private meta(
-    actor: ManagementActor,
-    paths: readonly string[],
-    now: Date,
-  ): Record<string, FileMeta[string]> {
-    return Object.fromEntries(
-      paths.map((path) => [
-        path,
-        {
-          updatedById: actor.id,
-          ...(actor.source ? { source: actor.source } : {}),
-          viaAgent: actor.viaAgent ?? false,
-          at: now.toISOString(),
-        },
-      ]),
-    );
+
+  /** Who wrote each file of a version after `change`, as `definitionHooks.writtenFiles` completes it. */
+  public fileMeta(change: ApprovalFilesChange): FileMeta {
+    const { actor, previous, paths, now } = change;
+    const meta: FileMeta = {
+      ...previous,
+      ...Object.fromEntries(
+        paths.map((path) => [
+          path,
+          {
+            updatedById: actor.id,
+            ...(actor.source ? { source: actor.source } : {}),
+            viaAgent: actor.viaAgent ?? false,
+            at: now.toISOString(),
+          },
+        ]),
+      ),
+    };
+    const hooks = this.options.extensions?.definitionHooks;
+    return hooks?.writtenFiles ? hooks.writtenFiles(change, meta) : meta;
   }
 
   /**
    * People's ids over `env`: each field must be an environment field its node type declares (`x-env`) for a node of
    * `files`' flow, and each id a person here (`INVALID_ARGUMENT` with `fieldViolations` otherwise).
    */
-  protected applyEnvPatch(
+  public applyEnvPatch(
     db: DatabaseConnection,
     files: Readonly<Record<string, string>>,
     env: StoredEnv,
@@ -281,11 +301,12 @@ export class ApprovalManagement {
     return versionsOps.version(this.context, key, no);
   }
 
+  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.review` instead of overriding this. */
   protected async review(
-    _db: DatabaseConnection,
-    _version: VersionRow,
+    db: DatabaseConnection,
+    version: VersionRow,
   ): Promise<ApprovalTestSummary | undefined> {
-    return undefined;
+    return this.options.extensions?.definitionHooks?.review?.(db, version);
   }
 
   public versionDetail(
@@ -295,11 +316,15 @@ export class ApprovalManagement {
     return versionsOps.versionDetail(this.context, key, no);
   }
 
-  protected activated?(
+  /** @deprecated Set `ApprovalExtensionRegistry.definitionHooks.activated` instead of overriding this. */
+  protected activated(
     key: string,
     files: Readonly<Record<string, string>>,
     id: string | number,
-  ): void;
+  ): void {
+    this.options.extensions?.definitionHooks?.activated?.(key, files, id);
+  }
+
   /** Activates a version after validating its people and revision. */
   public activate(
     actor: ManagementActor,
@@ -355,11 +380,13 @@ export class ApprovalManagement {
     return settingsOps.initiators(this.context, key, from, page, pageSize);
   }
 
-  protected flowRow(db: DatabaseConnection, key: string): Promise<FlowRow> {
+  /** The approval's row; `APPROVAL_FLOW_NOT_FOUND` when there is none. */
+  public flowRow(db: DatabaseConnection, key: string): Promise<FlowRow> {
     return rowsOps.flowRow(db, key);
   }
 
-  protected versionRow(
+  /** The summary row of version `no`, without its files. */
+  public versionRow(
     db: DatabaseConnection,
     key: string,
     no: number,

@@ -68,9 +68,19 @@ An agent can be given the approval permissions like any other business action. E
 
 Approvals Pro adds version copying, online editing, task transfers and the online Agent. Community displays past transfers in the timeline. Its package check reports `FEATURE_UNAVAILABLE` for explicit `actions.transfer` settings, including `false`. Use roles or named people for assignment, or conditions other plugins register, such as Department's `department.leaders` with `{ from: 'subject', up: 0 }` for the applicant's own leaders. Conditions relative to the applicant resolve when the step is reached; the activity then shows how the people were found, to the applicant and to people who manage approvals. Both editions reject unregistered selection types.
 
-## Clean up extension data when a flow is deleted
+## Extend approval definitions
 
-In the server provider, resolve `approvalExtensionsToken` and assign one async callback to `registry.removeFlow`. It receives the transaction connection `tx` and the flow key `key` after draft cleanup and before the flow and its versions are deleted. Use `tx` for all extension cleanup, including trial runs. Throwing rolls back the entire deletion. The registry accepts only one callback, so combine all cleanup in that callback.
+In the server provider, resolve `approvalExtensionsToken` and assign one `ApprovalDefinitionHooks` object from `@nocobase/app-plugin-approvals/server/spi` to `registry.definitionHooks`. Every hook is optional, the registry accepts one object, and the community behavior applies to the hooks left out.
+
+| Hook           | When it runs                                                                                                                                                                                            | Without it                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `editable`     | Read when a version is shown in the editor.                                                                                                                                                             | Definitions change by import only |
+| `writtenFiles` | Synchronously, when a version is saved: after the permission and executable checks and before the transaction. Receives the community records of who wrote each file and returns the ones to store.     | The community records are stored  |
+| `review`       | When a version's detail is read, and during activation after the executable check and before anything is written. Returns the latest trial run.                                                         | The version counts as not tried   |
+| `activated`    | After the activation has committed. It is not awaited, so handle errors inside it.                                                                                                                      | Nothing                           |
+| `removing`     | Awaited inside the deletion transaction, after draft cleanup and before the flow and its versions are deleted. Use `tx` for all cleanup, including trial runs. Throwing rolls back the entire deletion. | Nothing                           |
+
+Read and change definitions through the service behind `approvalManagementToken`. Subclassing it through `registry.management`, and `registry.removeFlow`, are deprecated and will be removed during the beta.
 
 ## Custom actions
 
