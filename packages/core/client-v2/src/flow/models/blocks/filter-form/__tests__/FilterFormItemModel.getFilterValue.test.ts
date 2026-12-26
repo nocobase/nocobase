@@ -59,6 +59,25 @@ describe('FilterFormItemModel getFilterValue', () => {
     };
   };
 
+  it.each([0, 100, false, true])('keeps the form value %j before the field mounts', (formValue) => {
+    const model = createModelMock({ association: false, defaultValue: undefined });
+    model.context.form.getFieldValue.mockReturnValue(formValue);
+
+    expect(FilterFormItemModel.prototype.getFilterValue.call(model)).toBe(formValue);
+  });
+
+  it('prefers zero over a legacy field default before mount', () => {
+    const model = createModelMock({ association: false, fieldValue: 0, defaultValue: 100 });
+
+    expect(FilterFormItemModel.prototype.getFilterValue.call(model)).toBe(0);
+  });
+
+  it.each([undefined, null, ''])('uses the legacy field default for an empty value (%s) before mount', (fieldValue) => {
+    const model = createModelMock({ association: false, fieldValue, defaultValue: 100 });
+
+    expect(FilterFormItemModel.prototype.getFilterValue.call(model)).toBe(100);
+  });
+
   it('normalizes association object default value to primary key before mounted', () => {
     const model = createModelMock({
       defaultValue: { id: 1, nickname: 'Super Admin' },
