@@ -11,8 +11,7 @@ import path from 'node:path';
 import { access, mkdir, readFile, rm } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { createGunzip } from 'node:zlib';
-import * as tar from 'tar';
+import { extractTarball } from '../../../lib/extract-tarball.js';
 import type { ManagedAppRuntime } from '../../../lib/app-runtime.js';
 import { removeStoragePluginSymlink, resolvePluginStoragePath } from '../../../lib/plugin-storage.js';
 import { parseLicenseKey, readSavedLicenseKey, resolveLicensePkgUrl, type LicenseKeyData } from '../shared.js';
@@ -309,6 +308,7 @@ async function downloadPlugin(
   }
 
   const { action, outputDir, resolvedVersion, tarballUrl } = plan;
+  let source: Readable | undefined;
   try {
     await rm(outputDir, { recursive: true, force: true });
     await mkdir(outputDir, { recursive: true });
@@ -325,18 +325,18 @@ async function downloadPlugin(
       throw new Error('download response body is empty');
     }
 
-    await new Promise<void>((resolve, reject) => {
-      responseBodyToNodeReadable(response.body)
-        .pipe(createGunzip())
-        .pipe(tar.extract({ cwd: outputDir, strip: 1 }))
-        .on('finish', () => resolve())
-        .on('error', reject);
-    });
+    source = responseBodyToNodeReadable(response.body);
+    await extractTarball(source, outputDir, 1);
 
     return {
       action,
     };
   } catch (error) {
+    // The old tar error handler did not cover response stream or gzip failures.
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    if (source && (source.errored === error || code.startsWith('Z_'))) {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : String(error);
     return {
       action: 'skipped',

@@ -2116,6 +2116,56 @@ test('license plugins sync skips packages without a matching downloadable versio
   }
 });
 
+async function syncWithPluginDownload(response: Response, log = vi.fn()) {
+  const { default: LicensePluginsSync } = await import('../commands/license/plugins/sync.js');
+  const storagePath = await mkdtemp(path.join(os.tmpdir(), 'nocobase-cli-license-'));
+
+  try {
+    await mkdir(path.join(storagePath, '.license'));
+    await writeFile(path.join(storagePath, '.license', 'license-key'), 'license-key-raw');
+    mocks.resolveManagedAppRuntime.mockResolvedValue({
+      envName: 'dev',
+      kind: 'local',
+      env: { storagePath, envVars: {} },
+    });
+    mocks.keyDecrypt.mockReturnValue(JSON.stringify({ accessKeyId: 'ak', accessKeySecret: 'sk' }));
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      return fetchInputUrl(input).endsWith('/plugin-a.tgz') ? response : mocks.fetch(input, init);
+    });
+
+    const command = Object.assign(Object.create(LicensePluginsSync.prototype), {
+      parse: async () => ({ flags: { version: '2.1.0-beta.24', json: true } }),
+      log,
+    });
+    await LicensePluginsSync.prototype.run.call(command);
+  } finally {
+    await rm(storagePath, { recursive: true, force: true });
+  }
+}
+
+test('license plugins sync rejects a truncated gzip download without reporting success', async () => {
+  const archive = createMockTarGz([{ name: 'package.json', content: '{}' }]);
+  const log = vi.fn();
+  await expect(syncWithPluginDownload(new Response(archive.slice(0, -4)), log)).rejects.toMatchObject({
+    code: 'Z_BUF_ERROR',
+  });
+  expect(log).not.toHaveBeenCalled();
+});
+
+test('license plugins sync propagates errors while reading the response body', async () => {
+  const error = new Error('download interrupted');
+  const body = new ReadableStream({ start: (controller) => controller.error(error) });
+  await expect(syncWithPluginDownload(new Response(body))).rejects.toBe(error);
+});
+
+test('license plugins sync still skips invalid tar archives with a warning', async () => {
+  const log = vi.fn();
+  await syncWithPluginDownload(new Response(Uint8Array.from(gzipSync('invalid tar'))), log);
+  const result = JSON.parse(log.mock.calls[0][0]);
+  expect(result.skipped).toEqual(['@nocobase/plugin-a']);
+  expect(result.warnings).toHaveLength(1);
+});
+
 test('license plugins sync skips downloading plugins that already match the requested version', async () => {
   const { default: LicensePluginsSync } = await import('../commands/license/plugins/sync.js');
   const storagePath = await mkdtemp(path.join(os.tmpdir(), 'nocobase-cli-license-'));
