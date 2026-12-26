@@ -20,6 +20,20 @@ import {
   renderDepartmentPage,
 } from '../helpers/client.js';
 
+// Advance the search debounce for result tests. The typing test exercises individual keystrokes.
+async function searchDirectory(value: string) {
+  const box = screen.getByLabelText('Search departments, names or usernames');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.change(box, { target: { value } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 /** Opens a department field and picks `name` from the dialog. */
 async function chooseDepartment(field: HTMLElement, name: string) {
   await userEvent.click(field);
@@ -170,6 +184,11 @@ describe('Departments & members', () => {
     );
     const lastQuery = () =>
       calls.filter((call) => call.path === 'departments/members').at(-1)?.query;
+    const sortButton = () =>
+      within(screen.getByRole('columnheader', { name: /Name/ })).getByRole(
+        'button',
+        { name: 'Name' },
+      );
     const names = () =>
       within(screen.getByRole('table'))
         .getAllByRole('row')
@@ -178,13 +197,16 @@ describe('Departments & members', () => {
     await screen.findByText('Page 2 of 6');
     expect(lastQuery()).not.toHaveProperty('orderBy');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(sortButton());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Asc' }));
     // Another order starts again from the first page.
     await screen.findByText('Page 1 of 6');
     await waitFor(() => expect(lastQuery()).toMatchObject({ orderBy: 'name' }));
-    await waitFor(() => expect(names()).toEqual([...names()].sort()));
-    const lastOfFirst = names().at(-1)!;
+    const lastOfFirst = await waitFor(() => {
+      const firstPage = names();
+      expect(firstPage).toEqual([...firstPage].sort());
+      return firstPage.at(-1)!;
+    });
     await userEvent.click(
       screen.getByRole('button', { name: 'Go to next page' }),
     );
@@ -214,13 +236,13 @@ describe('Departments & members', () => {
     );
 
     // Clearing the sort brings back the list's own order, and with it the menu loses the choice to clear.
-    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(sortButton());
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Default order' }),
     );
     await waitFor(() => expect(lastQuery()).not.toHaveProperty('orderBy'));
     expect(history.path()).not.toContain('orderBy');
-    await userEvent.click(screen.getByRole('button', { name: 'Name' }));
+    await userEvent.click(sortButton());
     await screen.findByRole('menuitem', { name: 'Asc' });
     expect(screen.queryByRole('menuitem', { name: 'Default order' })).toBe(
       null,
@@ -243,10 +265,7 @@ describe('Departments & members', () => {
   it('finds people by name and shows only the chosen person', async () => {
     await renderDepartmentPage(MEMBERS);
     await rowOf('Avery Collins');
-    await userEvent.type(
-      screen.getByLabelText('Search departments, names or usernames'),
-      'riley',
-    );
+    await searchDirectory('riley');
     await userEvent.click(
       await screen.findByRole('button', {
         name: /^Riley Parker riley\.parker/,
@@ -264,10 +283,7 @@ describe('Departments & members', () => {
     expect(scope().textContent).toBe('Legal Affairs');
     expect(scope().getAttribute('title')).toBe('Operations/Legal Affairs');
     expect(screen.getAllByText('People: 1')).toHaveLength(1);
-    await userEvent.type(
-      screen.getByLabelText('Search departments, names or usernames'),
-      'nobody-matches',
-    );
+    await searchDirectory('nobody-matches');
     expect(
       await screen.findByText('No matching departments or people'),
     ).toBeTruthy();
@@ -854,10 +870,7 @@ describe('Departments & members', () => {
         ).toBeTruthy(),
       );
       expect(bar().textContent).toBe('Unassigned');
-      await userEvent.type(
-        screen.getByLabelText('Search departments, names or usernames'),
-        'nobody-matches',
-      );
+      await searchDirectory('nobody-matches');
       expect(
         await screen.findByText('No matching departments or people'),
       ).toBeTruthy();
@@ -1005,6 +1018,7 @@ describe('Departments & members', () => {
       });
       let failFirst = true;
       let failSecond = true;
+      const retryPage = Promise.withResolvers<void>();
       const { calls } = await renderDepartmentPage(
         `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
         {
@@ -1019,11 +1033,11 @@ describe('Departments & members', () => {
               failSecond = false;
               return new Response(null, { status: 500 });
             }
-            // The retried page answers slowly, so a second click arrives while it loads.
+            // Keep the request pending through both clicks, even on a slow worker.
             if (call.query?.page === '2')
-              return new Promise((resolve) => {
-                setTimeout(() => resolve(undefined), 200);
-              }).then(() => answerDirectory(directory, call));
+              return retryPage.promise.then(() =>
+                answerDirectory(directory, call),
+              );
             return undefined;
           },
         },
@@ -1053,6 +1067,7 @@ describe('Departments & members', () => {
       });
       // A double click on the retry asks for the page once more, not twice.
       await userEvent.dblClick(retry);
+      retryPage.resolve();
       await within(drawer).findByText('Temp Worker 79');
       expect(
         calls.filter(
