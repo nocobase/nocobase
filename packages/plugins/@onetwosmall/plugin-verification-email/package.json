@@ -1,0 +1,36 @@
+{
+  "name": "@onetwosmall/plugin-verification-email",
+  "displayName": "Verification: Email OTP",
+  "displayName.zh-CN": "验证：邮箱验证码",
+  "description": "Email OTP verification type. Sends verification codes over SMTP and can be bound to authenticators.",
+  "description.zh-CN": "邮箱验证码验证类型。通过 SMTP 发送验证码，可绑定到认证器。",
+  "version": "2.2.0-beta.2",
+  "main": "./dist/server/index.js",
+  "license": "AGPL-3.0",
+  "devDependencies": {
+    "@formily/react": "2.x",
+    "@types/nodemailer": "^6.x",
+    "antd": "5.x",
+    "nodemailer": "~10.0.9",
+    "react": "18.x",
+    "react-i18next": "^11.15.1"
+  },
+  "peerDependencies": {
+    "@nocobase/actions": "2.x",
+    "@nocobase/client": "2.x",
+    "@nocobase/client-v2": "2.x",
+    "@nocobase/database": "2.x",
+    "@nocobase/flow-engine": "2.x",
+    "@nocobase/plugin-verification": "2.x",
+    "@nocobase/server": "2.x",
+    "@nocobase/test": "2.x",
+    "@nocobase/utils": "2.x"
+  },
+  "scripts": {
+    "build": "nocobase-build",
+    "dev": "nocobase-build --watch"
+  },
+  "keywords": [
+    "Verification"
+  ]
+}
