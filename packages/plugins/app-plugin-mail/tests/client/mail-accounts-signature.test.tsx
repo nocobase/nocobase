@@ -221,7 +221,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       await act(async () => vi.advanceTimersByTimeAsync(30_000));
       expect(mail.getSyncRun).toHaveBeenCalledTimes(4);
       // The run still counts as active, so account actions other than the scope dialog wait for it.
-      expect(accountMenuItem('Deactivate').disabled).toBe(true);
+      expect((await accountMenuItem('Deactivate')).disabled).toBe(true);
       expect(screen.getByText('Temporary status outage')).toBeVisible();
 
       mail.getSyncRun.mockResolvedValue({ ...run, status: 'completed' });
@@ -239,7 +239,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
-      expect(accountMenuItem('Deactivate').disabled).toBe(false);
+      expect((await accountMenuItem('Deactivate')).disabled).toBe(false);
       expect(screen.queryByText('Temporary status outage')).toBeNull();
       expect(mail.startSync).toHaveBeenCalledTimes(1);
     } finally {
@@ -256,7 +256,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     mail.listAccounts.mockResolvedValue(accounts);
     const app = await renderPage(<MailAccountsPage />);
     await screen.findByRole('table');
-    expect(accountMenuItem('Removing…').disabled).toBe(true);
+    expect((await accountMenuItem('Removing…')).disabled).toBe(true);
     // The rendered row can precede the effect that subscribes to removal updates.
     await waitFor(() => expect(subscriptions.size).toBe(1));
     mail.listAccounts
@@ -274,7 +274,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       mail.listAccounts.mockResolvedValue(accounts);
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
-      expect(accountMenuItem('Removing…').disabled).toBe(true);
+      expect((await accountMenuItem('Removing…')).disabled).toBe(true);
 
       mail.listAccounts.mockResolvedValue([]);
       act(() => {
@@ -310,8 +310,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         'Removal failed; retrying automatically',
       ),
     ).toBeVisible();
-    expect(accountMenuItem('Removing…').disabled).toBe(true);
-    expect(accountMenuItem('Deactivate').disabled).toBe(true);
+    expect((await accountMenuItem('Removing…')).disabled).toBe(true);
+    expect((await accountMenuItem('Deactivate')).disabled).toBe(true);
     expect(accountTable().getByRole('button', { name: 'Sync' })).toBeDisabled();
     await waitFor(() => expect(subscriptions.size).toBe(1));
     vi.useFakeTimers();
@@ -907,7 +907,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       screen.getByRole('button', { name: 'Connect account' }),
     ).toBeVisible();
-    expect(accountMenuItem('Deactivate').visible).toBe(true);
+    expect((await accountMenuItem('Deactivate')).visible).toBe(true);
     expect(screen.queryByLabelText('Account type')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('Import messages received after'),
@@ -1325,7 +1325,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
       // The first confirmation already shows the run the server scheduled.
       expect(accountTable().getByText('0 messages in 0 batches')).toBeVisible();
-      expect(accountMenuItem('Deactivate').disabled).toBe(true);
+      expect((await accountMenuItem('Deactivate')).disabled).toBe(true);
 
       notifyMailChanged();
       expect(
@@ -1343,8 +1343,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       expect(
         await (await findAccountTable()).findByText('7 messages in 2 batches'),
       ).toBeVisible();
-      await waitFor(() =>
-        expect(accountMenuItem('Deactivate').disabled).toBe(false),
+      await waitFor(async () =>
+        expect((await accountMenuItem('Deactivate')).disabled).toBe(false),
       );
       expect(mail.updateAccount).toHaveBeenCalledTimes(1);
       expect(mail.startSync).not.toHaveBeenCalled();
@@ -2117,22 +2117,42 @@ async function findAccountTable() {
 }
 
 /** Opens the account's action menu, reads its action and closes the menu again. */
-function accountMenuItem(name: string): {
+async function accountMenuItem(name: string): Promise<{
   readonly disabled: boolean;
   readonly visible: boolean;
-} {
-  fireEvent.click(
-    accountTable().getByRole('button', {
+}> {
+  let trigger: HTMLElement;
+  let menu: HTMLElement;
+  if (vi.isFakeTimers()) {
+    await act(async () => {});
+    trigger = accountTable().getByRole('button', {
       name: 'Actions for sender@example.com',
-    }),
-  );
-  const menu = screen.getByRole('menu');
+      expanded: false,
+    });
+    fireEvent.click(trigger);
+    menu = screen.getByRole('menu');
+  } else {
+    const table = await findAccountTable();
+    trigger = await table.findByRole('button', {
+      name: 'Actions for sender@example.com',
+      expanded: false,
+    });
+    fireEvent.click(trigger);
+    menu = await screen.findByRole('menu');
+  }
   const item = within(menu).getByRole('menuitem', { name });
   const state = {
     disabled: item.getAttribute('aria-disabled') === 'true',
     visible: true,
   };
   fireEvent.keyDown(menu, { key: 'Escape' });
+  if (vi.isFakeTimers()) {
+    await act(async () => {});
+  } else {
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  }
   return state;
 }
 
@@ -2142,9 +2162,11 @@ async function chooseListAction(
   item: string,
   action: string,
 ): Promise<void> {
-  fireEvent.click(
-    within(scope).getByRole('button', { name: `Actions for ${item}` }),
-  );
+  const trigger = await within(scope).findByRole('button', {
+    name: `Actions for ${item}`,
+    expanded: false,
+  });
+  fireEvent.click(trigger);
   fireEvent.click(
     within(await screen.findByRole('menu')).getByRole('menuitem', {
       name: action,
