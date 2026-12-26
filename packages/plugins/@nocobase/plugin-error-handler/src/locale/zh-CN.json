@@ -1,6 +1,7 @@
 {
   "Invalid SQL column or table reference": "SQL 引用的列或表无效",
   "Invalid SQL syntax": "SQL 语法错误",
+  "Select at least one field from this collection for filterKeys. Relation and large fields are not supported.": "请为 filterKeys 选择当前表的至少一个普通字段，不支持关系字段和大字段。",
   "The filter query parameter must be valid JSON.": "查询参数 filter 必须是有效的 JSON。",
   "Validation error": "{{field}} 字段规则验证失败",
   "notNull Violation": "{{field}} 字段不能为空",
