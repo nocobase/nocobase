@@ -212,8 +212,8 @@ const centerZhCN: typeof center = {
   event: {
     transferTo: '转交给 {{name}}',
     transferFromTo: '将 {{from}} 的任务转交给 {{to}}',
-    moreSeats_one: '此审批单上你还有 {{count}} 条待处理任务。',
-    moreSeats_other: '此审批单上你还有 {{count}} 条待处理任务。',
+    moreSeats_one: '此单据上你还有 {{count}} 条待处理任务。',
+    moreSeats_other: '此单据上你还有 {{count}} 条待处理任务。',
 
     save: '保存',
     submit: '提交',

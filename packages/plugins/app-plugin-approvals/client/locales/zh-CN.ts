@@ -26,7 +26,7 @@ const zhCN: ApprovalFlowsResource = {
     groupApprovals: '审批',
     admin: '审批管理',
     administration: '审批管理',
-    adminDescription: '查看审批单并管理审批流程。',
+    adminDescription: '查看单据并管理审批流程。',
   },
   center: centerZhCN,
   admin: adminZhCN,
