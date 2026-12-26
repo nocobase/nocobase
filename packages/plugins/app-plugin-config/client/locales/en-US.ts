@@ -30,6 +30,7 @@ const enUS = {
       'Saved. The change takes effect after the application restarts.',
     pendingRestart:
       'Some saved changes take effect after the application restarts.',
+    valueRefused: 'This value was not accepted.',
     invalid: 'Check these values: {{settings}}',
     conflict:
       'Someone else changed the configuration first. Your changes are kept; save again to apply them.',

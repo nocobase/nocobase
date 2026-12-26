@@ -174,9 +174,9 @@ describe('Agent management › Models', () => {
     await userEvent.click(
       await screen.findByRole('option', { name: 'OpenAI-compatible' }),
     );
-    expect(within(dialog).getByLabelText('services.service.name')).toHaveValue(
-      'OpenAI-compatible',
-    );
+    expect(
+      within(dialog).getByLabelText(/^services\.service\.name/u),
+    ).toHaveValue('OpenAI-compatible');
     const key = within(dialog).getByLabelText('services.connection.apiKey');
     expect(key).toHaveAttribute('type', 'password');
     expect(key).toHaveAttribute(
@@ -185,7 +185,7 @@ describe('Agent management › Models', () => {
     );
     await userEvent.type(key, 'mock-key');
     await userEvent.type(
-      within(dialog).getByLabelText('services.connection.baseUrl'),
+      within(dialog).getByLabelText(/^services\.connection\.baseUrl/u),
       'http://127.0.0.1:9998/v1',
     );
     await userEvent.type(
@@ -304,7 +304,7 @@ describe('Agent management › Models', () => {
       ]),
     );
 
-    const name = within(dialog).getByLabelText('services.service.name');
+    const name = within(dialog).getByLabelText(/^services\.service\.name/u);
     await userEvent.clear(name);
     await userEvent.type(name, 'Team EU');
     const models = await within(dialog).findByRole('list', {
@@ -440,7 +440,7 @@ describe('Agent management › Models', () => {
     );
     const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByLabelText('services.service.name'),
+      within(dialog).getByLabelText(/^services\.service\.name/u),
     ).toBeDisabled();
     expect(
       within(dialog).queryByRole('button', { name: 'actions.save' }),
@@ -479,7 +479,7 @@ describe('Agent management › Models', () => {
       },
     ]);
     await waitFor(() => expect(testButton).toBeEnabled());
-    const name = within(dialog).getByLabelText('services.service.name');
+    const name = within(dialog).getByLabelText(/^services\.service\.name/u);
     await userEvent.type(name, ' 2');
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'actions.save' }),
@@ -505,7 +505,9 @@ describe('Agent management › Models', () => {
         'services.connection.testOk(model=mock-model)',
       ),
     ).toBeInTheDocument();
-    const url = within(dialog).getByLabelText('services.connection.baseUrl');
+    const url = within(dialog).getByLabelText(
+      /^services\.connection\.baseUrl/u,
+    );
     await userEvent.type(url, '2');
     expect(
       within(dialog).queryByRole('listitem', { name: 'mock-mini' }),
@@ -530,7 +532,9 @@ describe('Agent management › Models', () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
     const dialog = await editTeam();
-    const url = within(dialog).getByLabelText('services.connection.baseUrl');
+    const url = within(dialog).getByLabelText(
+      /^services\.connection\.baseUrl/u,
+    );
     await userEvent.clear(url);
     await userEvent.type(url, 'not a url');
     expect(url).toHaveAttribute('aria-invalid', 'true');
@@ -557,7 +561,7 @@ describe('Agent management › Models', () => {
     };
     renderPage(<ModelsPage />);
     let dialog = await editTeam();
-    let url = within(dialog).getByLabelText('services.connection.baseUrl');
+    let url = within(dialog).getByLabelText(/^services\.connection\.baseUrl/u);
     await userEvent.type(url, 'a');
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'services.models.fetch' }),
@@ -575,7 +579,7 @@ describe('Agent management › Models', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     dialog = await editTeam();
-    url = within(dialog).getByLabelText('services.connection.baseUrl');
+    url = within(dialog).getByLabelText(/^services\.connection\.baseUrl/u);
     await userEvent.type(url, 'b');
     // The first change of this opening reads nothing from the earlier opening's list.
     expect(
@@ -603,7 +607,7 @@ describe('Agent management › Models', () => {
     });
     await userEvent.click(testButton);
     await userEvent.type(
-      within(dialog).getByLabelText('services.connection.baseUrl'),
+      within(dialog).getByLabelText(/^services\.connection\.baseUrl/u),
       '2',
     );
     answer({ ok: true, message: null });
@@ -666,7 +670,7 @@ describe('Agent management › Models', () => {
       }),
     );
     await userEvent.type(
-      within(dialog).getByLabelText('services.connection.baseUrl'),
+      within(dialog).getByLabelText(/^services\.connection\.baseUrl/u),
       '2',
     );
     answer({ ok: true, message: null });
@@ -769,12 +773,57 @@ describe('Agent management › Models', () => {
     );
   });
 
+  it('marks what a new service must have, and tells a failed save above the fields, which keep their input', async () => {
+    api.routes['POST agents/services'] = () => {
+      throw new Error('Down');
+    };
+    renderPage(<ModelsPage />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'services.add.open' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const provider = dialog.getByRole('combobox', {
+      name: /services\.add\.provider/u,
+    });
+    const url = dialog.getByLabelText(/services\.connection\.baseUrl/u);
+    expect(provider).toHaveAttribute('aria-required', 'true');
+    expect(url).not.toHaveAttribute('aria-required');
+    await userEvent.click(provider);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'OpenAI-compatible' }),
+    );
+    // This provider has no address of its own, so one has to be given.
+    expect(url).toHaveAttribute('aria-required', 'true');
+    expect(
+      [
+        'services.add.provider',
+        'services.service.name',
+        'services.connection.baseUrl',
+      ].map((label) => dialog.getByText(label).textContent),
+    ).toEqual([
+      'services.add.provider*',
+      'services.service.name*',
+      'services.connection.baseUrl*',
+    ]);
+    const save = dialog.getByRole('button', { name: 'actions.save' });
+    expect(save).toBeDisabled();
+    await userEvent.type(url, 'http://127.0.0.1:9998/v1');
+    await userEvent.click(save);
+    const alert = await dialog.findByRole('alert');
+    expect(alert).toHaveTextContent('common.requestFailed');
+    expect(
+      alert.compareDocumentPosition(provider) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(url).toHaveValue('http://127.0.0.1:9998/v1');
+  });
+
   it('asks before closing a service with unsaved changes', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
     const dialog = await editTeam();
     await userEvent.type(
-      within(dialog).getByLabelText('services.service.name'),
+      within(dialog).getByLabelText(/^services\.service\.name/u),
       ' EU',
     );
     await userEvent.click(

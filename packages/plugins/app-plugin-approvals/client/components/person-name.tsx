@@ -19,7 +19,8 @@ export function Time({
 }: {
   value: string | null | undefined;
 }): ReactElement | null {
-  const { text, title } = formatTime(value);
+  const { i18n } = useApprovalFlowsTranslation();
+  const { text, title } = formatTime(value, i18n.language);
   if (!text) return null;
   return (
     <time dateTime={value ?? undefined} title={title}>

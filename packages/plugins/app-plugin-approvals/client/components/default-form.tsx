@@ -1051,7 +1051,7 @@ function ShownValue({
   value: unknown;
   target?: AttachmentTarget | undefined;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   if (field.widget === 'file' || field.widget === 'files')
     return (
       <AttachmentField
@@ -1107,7 +1107,7 @@ function ShownValue({
         </span>
       );
   }
-  const text = formatShownValue(t, field, value);
+  const text = formatShownValue(t, field, value, i18n.language);
   if (typeof value === 'string' && value.trim()) {
     const href =
       field.widget === 'phone'

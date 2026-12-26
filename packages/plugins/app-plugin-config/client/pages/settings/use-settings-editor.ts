@@ -1,4 +1,4 @@
-import { errorToastOptions, useToaster } from '@nocobase/app-client';
+import { useToaster } from '@nocobase/app-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { APPEARANCE_FIELDS } from '../../../shared/settings.js';
@@ -16,6 +16,10 @@ import {
 /** How long the toast that announces a reload stays before the page reloads, long enough to be read. */
 const RELOAD_DELAY = 2000;
 
+export interface SaveFailure {
+  readonly message: string;
+}
+
 export interface SettingsEditor {
   readonly view: SettingsView | undefined;
   readonly loadFailed: boolean;
@@ -25,6 +29,8 @@ export interface SettingsEditor {
   readonly discard: () => void;
   readonly save: () => Promise<void>;
   readonly saving: boolean;
+  /** Why the last save was refused, until the next save or a discard; a new object each time. */
+  readonly failure: SaveFailure | undefined;
   /**
    * Runs an upload for a setting and answers what it gives, or undefined when the setting was edited, reset or
    * discarded meanwhile, so a late answer never replaces what the person chose since. Save waits while one runs.
@@ -66,6 +72,9 @@ export function useSettingsEditor({
     readonly view: SettingsView;
   }>();
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<SaveFailure>();
+  // The settings the last save was refused for, each until it changes.
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   // A page left before the reload is due does not reload the one opened next.
   const reloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(reloadTimer.current), []);
@@ -78,10 +87,20 @@ export function useSettingsEditor({
 
   const onDraft = (path: string, change: ConfigDraft | undefined) => {
     uploads.current.delete(path);
+    setRefused((current) =>
+      current.has(path)
+        ? new Set([...current].filter((entry) => entry !== path))
+        : current,
+    );
     setDrafts((current) => {
       const { [path]: _previous, ...rest } = current;
       return change ? { ...rest, [path]: change } : rest;
     });
+  };
+
+  const clearFailure = () => {
+    setFailure(undefined);
+    setRefused(new Set());
   };
 
   const save = async () => {
@@ -94,6 +113,7 @@ export function useSettingsEditor({
       }),
     );
     setSaving(true);
+    clearFailure();
     try {
       const result = await api.update(view.revision, values);
       setAnswer({ over: load.data, view: result });
@@ -103,26 +123,16 @@ export function useSettingsEditor({
       const { reason, paths } = readFailure(error);
       if (reason === 'CONFIG_REVISION_CONFLICT') {
         // The changes stay and apply to the settings as they are now, once the person saves again.
-        toaster.show({
-          type: 'error',
-          title: t('settings.conflict'),
-          ...errorToastOptions(error),
-        });
+        setFailure({ message: t('settings.conflict') });
         load.reload();
-      } else if (reason === 'CONFIG_INVALID')
-        toaster.show({
-          type: 'error',
-          title: t('settings.invalid', {
+      } else if (reason === 'CONFIG_INVALID') {
+        setFailure({
+          message: t('settings.invalid', {
             settings: paths.map(titleOf).join(', '),
           }),
-          ...errorToastOptions(error),
         });
-      else
-        toaster.show({
-          type: 'error',
-          title: t('save.failed'),
-          ...errorToastOptions(error),
-        });
+        setRefused(new Set(paths));
+      } else setFailure({ message: t('save.failed') });
     } finally {
       setSaving(false);
     }
@@ -177,15 +187,18 @@ export function useSettingsEditor({
       items,
       drafts,
       onDraft,
+      refused,
       canEdit: !saving && view?.canManage === true && view.storeEnabled,
     },
     changes,
     discard: () => {
       uploads.current.clear();
+      clearFailure();
       setDrafts({});
     },
     save,
     saving,
+    failure,
     upload,
     uploading,
     pendingRestart: items.some((item) => item.pendingValue !== undefined),

@@ -37,7 +37,7 @@ import {
   type UserInvitationResult,
   type UserRoleValue,
 } from '../../user-client.js';
-import { useUserPermission } from './hooks.js';
+import { useSettingsLeave, useUserPermission } from './hooks.js';
 import type { UserOptionsRequest } from './use-user-form.js';
 import type { UserInvitationsState } from './use-user-invitations.js';
 import { settingsErrorKey } from './error-message.js';
@@ -178,6 +178,23 @@ function InviteUsersDialog({
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<readonly UserInvitationResult[]>();
+  // Once the invitations are out, the results hold nothing to lose.
+  const leave = useSettingsLeave(
+    !results &&
+      (text !== '' ||
+        scopes.some(
+          (scope) =>
+            roleDraft[scope.key] !== undefined &&
+            JSON.stringify(roleDraft[scope.key]) !==
+              JSON.stringify(
+                scope.defaultValue ?? (scope.selection === 'single' ? '' : []),
+              ),
+        )),
+    busy,
+  );
+  const close = async () => {
+    if (await leave.guard()) onClose();
+  };
   const submit = async () => {
     const emails = parseEmailList(text);
     const invalid = emails.filter(
@@ -242,7 +259,7 @@ function InviteUsersDialog({
     <Dialog
       open
       onOpenChange={(value) => {
-        if (!value && !busy) onClose();
+        if (!value) void close();
       }}
     >
       <DialogContent>
@@ -290,6 +307,7 @@ function InviteUsersDialog({
               void submit();
             }}
           >
+            <SettingsError error={error} />
             <div className='flex flex-col gap-2'>
               <Label htmlFor={emailsId} required>
                 {t('invitations.emails')}
@@ -342,7 +360,6 @@ function InviteUsersDialog({
                 {t('invitations.loadingRoles')}
               </p>
             ) : null}
-            <SettingsError error={error} />
           </form>
         )}
         <DialogFooter>
@@ -350,7 +367,11 @@ function InviteUsersDialog({
             <Button onClick={onClose}>{t('invitations.done')}</Button>
           ) : (
             <>
-              <Button variant='outline' disabled={busy} onClick={onClose}>
+              <Button
+                variant='outline'
+                disabled={busy}
+                onClick={() => void close()}
+              >
                 {t('management.cancel')}
               </Button>
               <PendingButton
@@ -365,6 +386,7 @@ function InviteUsersDialog({
             </>
           )}
         </DialogFooter>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );

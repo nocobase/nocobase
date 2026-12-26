@@ -14,7 +14,7 @@ import { documentStatusKey } from '../../../shared/document-status.js';
 import type { CenterRowData } from './row-data.js';
 
 /** The business fields the approval is configured to summarize, on one line; whose it is stands before them. */
-function summaryLine(t: Translate, row: CenterRowData): string {
+function summaryLine(t: Translate, locale: string, row: CenterRowData): string {
   const { document } = row;
   const parts: string[] = [];
   const add = (label: string, value: string): void => {
@@ -27,7 +27,9 @@ function summaryLine(t: Translate, row: CenterRowData): string {
     const display = document.summaryDisplay?.[name];
     add(
       document.summaryTitles[name] ?? name,
-      display ? formatShownValue(t, display, value) : formatValue(t, value),
+      display
+        ? formatShownValue(t, display, value, locale)
+        : formatValue(t, value),
     );
   }
   if (!parts.length && document.currentNodeName)
@@ -51,9 +53,9 @@ export function CenterRow({
   onOpen: () => void;
   onPreload: () => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const { document } = row;
-  const summary = summaryLine(t, row);
+  const summary = summaryLine(t, i18n.language, row);
   const when = row.time ? time(row.time) : undefined;
   return (
     <li

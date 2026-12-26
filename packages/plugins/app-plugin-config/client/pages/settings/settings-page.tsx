@@ -84,6 +84,12 @@ export function SettingsPage({
   useLayoutEffect(() => {
     if (barShown) revealAbove(bar.current, document.activeElement);
   }, [barShown]);
+  // The bar that saves can be far below the top of the form, where the failure shows.
+  const failureRef = useRef<HTMLDivElement>(null);
+  const { failure } = editor;
+  useLayoutEffect(() => {
+    if (failure) failureRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [failure]);
   const saveBar = barShown && (
     <div
       ref={bar}
@@ -145,6 +151,11 @@ export function SettingsPage({
           )}
           {editor.pendingRestart && (
             <Notice>{t('settings.pendingRestart')}</Notice>
+          )}
+          {failure && barShown && (
+            <div ref={failureRef}>
+              <Notice tone='destructive'>{failure.message}</Notice>
+            </div>
           )}
           {children(saveBar)}
         </>

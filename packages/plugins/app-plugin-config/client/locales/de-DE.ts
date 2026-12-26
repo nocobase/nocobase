@@ -34,6 +34,7 @@ const deDE: ConfigClientResource = {
       'Gespeichert. Die Änderung wird nach dem Neustart der Anwendung wirksam.',
     pendingRestart:
       'Einige gespeicherte Änderungen werden nach einem Neustart der Anwendung wirksam.',
+    valueRefused: 'Dieser Wert wurde nicht akzeptiert.',
     invalid: 'Prüfen Sie diese Werte: {{settings}}',
     conflict:
       'Jemand anderes hat die Konfiguration zuerst geändert. Ihre Änderungen bleiben erhalten; speichern Sie erneut, um sie anzuwenden.',

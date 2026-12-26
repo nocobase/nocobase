@@ -13,7 +13,7 @@ function: Roles and permission inspection
   {
     "key": "roles.create",
     "title": "An administrator creates a role",
-    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
+    "expected": "New role beside the role search opens a dialog asking for the role name and key, like rename, duplicate and delete; a key already in use, including one kept for a built-in role such as administrator, is reported under the key field without closing the dialog, any other failure is told above the role name, and after Create role the new role is selected in the list with its permissions open. Opening /settings/roles/create opens the same dialog over the role list.",
     "permission": true
   },
   {
@@ -87,7 +87,7 @@ function: Roles and permission inspection
   {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
-    "expected": "The removed role is no longer selectable for assignment.",
+    "expected": "A confirmation names the role and stays open when the area outside it is clicked. The removed role is no longer selectable for assignment.",
     "permission": true
   },
   {

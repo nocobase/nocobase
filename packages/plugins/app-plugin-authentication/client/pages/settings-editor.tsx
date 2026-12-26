@@ -142,7 +142,7 @@ export function SettingsForm({
   const canEdit = canEditSettings(settings);
   const form = settingsForm(settings, draft, keys);
   const dirty = form.dirty || companion?.dirty === true;
-  const leaveDialog = useLeaveGuard(canEdit && dirty, stays);
+  const { dialog: leaveDialog } = useLeaveGuard(canEdit && dirty, stays);
   const focus = (key: SettingKey): void => {
     if (document.getElementById(editor.id(key))) focusSetting(editor.id(key));
     else reveal?.(key);
