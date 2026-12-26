@@ -28,7 +28,7 @@ export const useUploadFiles = () => {
     let action = `${collection.name}:create`;
     if (association) {
       const [s, t] = association.split('.');
-      action = `${s}/${sourceId}/${t}:create`;
+      action = `${s}/${encodeURIComponent(String(sourceId))}/${t}:create`;
     }
     return action;
   }, [collection.name, association, sourceId]);

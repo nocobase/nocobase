@@ -118,7 +118,7 @@ export async function requestParentRecordData({
   // "association": "Collection.Field"
   const arr = association.split('.');
   // <collection>:get?filter[filterKey]=sourceId
-  const url = `${arr[0]}:get?filter[${sourceKey}]=${sourceId}`;
+  const url = `${arr[0]}:get?filter[${sourceKey}]=${encodeURIComponent(String(sourceId))}`;
   const res = await api.request({ url, headers });
   return res.data;
 }

@@ -87,7 +87,8 @@ export abstract class BaseRecordResource<TData = any> extends APIResource<TData>
       if (this.sourceId && this.resourceName.includes('.')) {
         // 处理关联资源，如 users.tags 或 users.profile
         const [parentResource, childResource] = this.resourceName.split('.');
-        url = `${parentResource}/${this.sourceId}/${childResource}:${action || 'get'}`;
+        const sourceId = encodeURIComponent(String(this.sourceId));
+        url = `${parentResource}/${sourceId}/${childResource}:${action || 'get'}`;
       } else {
         url = `${this.resourceName}:${action || 'get'}`;
       }

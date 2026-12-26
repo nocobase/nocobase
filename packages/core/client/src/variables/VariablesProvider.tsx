@@ -168,7 +168,9 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
             const sourceId = getAssociationSourceId(item, associationField, sourceCollection);
             if (!options?.doNotRequest && shouldToRequest(item?.[key], item, currentVariablePath) && sourceId != null) {
               if (associationField?.target) {
-                const url = `/${collectionName}/${sourceId}/${key}:${getAction(associationField.type)}`;
+                const url = `/${collectionName}/${encodeURIComponent(String(sourceId))}/${key}:${getAction(
+                  associationField.type,
+                )}`;
                 if (hasRequested(url)) {
                   return getRequested(url);
                 }
@@ -199,7 +201,9 @@ const VariablesProvider = ({ children, filterVariables }: any) => {
           associationField?.target
         ) {
           const sourceId = getAssociationSourceId(current, associationField, sourceCollection);
-          const url = `/${collectionName}/${sourceId}/${key}:${getAction(associationField.type)}`;
+          const url = `/${collectionName}/${encodeURIComponent(String(sourceId))}/${key}:${getAction(
+            associationField.type,
+          )}`;
           let data = null;
           if (hasRequested(url)) {
             data = await getRequested(url);

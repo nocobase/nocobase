@@ -53,6 +53,11 @@ export function getUploadAction(action: string, storageAction: unknown, dataSour
   return appendUploadDataSourceKey(typeof storageAction === 'string' ? storageAction : action, dataSourceKey);
 }
 
+export function getAssociationUploadAction(associationResourceName: string, sourceId: string | number) {
+  const [parentResource, childResource] = associationResourceName.split('.');
+  return `${parentResource}/${encodeURIComponent(String(sourceId))}/${childResource}:create`;
+}
+
 export function getUploadDataSourceHeaders(dataSourceKey?: string) {
   return dataSourceKey && dataSourceKey !== 'main' ? { 'X-Data-Source': dataSourceKey } : {};
 }
@@ -111,8 +116,7 @@ const useUploadFiles = (model) => {
     let action = `${collectionName}:create`;
     const associationResourceName = model.context.blockModel.association?.resourceName;
     if (ctx.view?.inputArgs?.sourceId && associationResourceName) {
-      const [s, t] = associationResourceName.split('.');
-      action = `${s}/${ctx.view?.inputArgs.sourceId}/${t}:create`;
+      action = getAssociationUploadAction(associationResourceName, ctx.view.inputArgs.sourceId);
     }
     return action;
   }, [

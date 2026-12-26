@@ -160,6 +160,18 @@ describe('BaseRecordResource - runAction and URL building', () => {
     expect(cfg.url).toBe('users/5/tags:list');
   });
 
+  it('encodes sourceId before inserting it into an association URL', async () => {
+    const r = createTestRecordResource<any>();
+    const api = { request: vi.fn().mockResolvedValue({ data: { data: { ok: 1 } } }) };
+    r.setAPIClient(api as any);
+
+    r.setResourceName('tickets.notes').setSourceId('../roles:destroy?filterByTk=marker&x==#');
+    await r.runAction('list', {});
+
+    const cfg = api.request.mock.calls[0][0];
+    expect(cfg.url).toBe('tickets/..%2Froles%3Adestroy%3FfilterByTk%3Dmarker%26x%3D%3D%23/notes:list');
+  });
+
   it('when response has no "data" wrapper, returns raw response', async () => {
     const r = createTestRecordResource<any>();
     const api = { request: vi.fn().mockResolvedValue({ data: { ok: 1 } }) };
