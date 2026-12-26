@@ -39,4 +39,14 @@ describe('formatFieldValue', () => {
       '2026年12月23日',
     );
   });
+
+  it('shows a local date and time in the interface language at the clock time it was given', () => {
+    const value = `${new Date().getFullYear()}-12-29T09:30`;
+    expect(plain(formatFieldValue(t, 'localDatetime', value, 'en-US'))).toBe(
+      'Dec 29, 09:30 AM',
+    );
+    expect(formatFieldValue(t, 'localDatetime', value, 'zh-CN')).toBe(
+      '12月29日 09:30',
+    );
+  });
 });

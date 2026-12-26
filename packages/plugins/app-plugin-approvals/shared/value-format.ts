@@ -86,7 +86,8 @@ export function formatFieldValue(
     if (typeof value === 'string') return groupDecimal(value);
   }
   if (
-    (type === 'datetime' || type === 'timestamp') &&
+    // A local date and time carries no zone, so it reads as the same wall clock everywhere.
+    ['datetime', 'timestamp', 'localDatetime'].includes(type) &&
     typeof value === 'string'
   ) {
     const text = formatTime(value, locale).text;
