@@ -20,7 +20,7 @@
 # The image holds code and production dependencies only. Mount the runtime configuration at /app/config.yml and
 # persistent data at /app/storage; neither belongs in the image.
 
-ARG NODE_VERSION=24.15.0
+ARG NODE_VERSION=24.24.0
 # `source` builds `dist/` inside the image; `prebuilt` takes the one in the build context.
 ARG DIST=source
 
