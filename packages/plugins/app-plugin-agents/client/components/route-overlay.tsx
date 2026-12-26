@@ -129,10 +129,11 @@ function RouteOverlayFrame({
   }, []);
   const navigate = useNavigate();
   const location = useLocation();
-  const [closingLocation, setClosingLocation] = useState<
-    typeof location | null
-  >(null);
-  const isClosing = closingLocation === location;
+  // A confirmation over this panel adds a same-URL entry on phones, so Back can dismiss it. That is not a move away:
+  // the close it confirms must survive it.
+  const address = `${location.pathname}${location.search}${location.hash}`;
+  const [closingAddress, setClosingAddress] = useState<string | null>(null);
+  const isClosing = closingAddress === address;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
 
@@ -143,14 +144,14 @@ function RouteOverlayFrame({
     pendingRef.current = null;
     return () => {
       generationRef.current += 1;
-      setClosingLocation(null);
+      setClosingAddress(null);
     };
-  }, [location]);
+  }, [address]);
 
   const close = useCallback((): Promise<void> => {
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
-    setClosingLocation(location);
+    setClosingAddress(address);
     const request = Promise.resolve()
       .then(async () => {
         if (generationRef.current !== requestGeneration) return;
@@ -165,12 +166,12 @@ function RouteOverlayFrame({
       .finally(() => {
         if (generationRef.current === requestGeneration) {
           pendingRef.current = null;
-          setClosingLocation(null);
+          setClosingAddress(null);
         }
       });
     pendingRef.current = request;
     return request;
-  }, [beforeClose, closeTo, location, navigate]);
+  }, [address, beforeClose, closeTo, location.search, navigate]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
   const swipeRef = useSwipeDismiss({
     side: drawer ? 'right' : swipeSide,

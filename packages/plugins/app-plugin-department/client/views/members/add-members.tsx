@@ -41,8 +41,10 @@ export function AddMembers(): ReactElement {
   const context = useMembersContext();
   const back = useBackToList();
   const mobile = useIsMobile();
+  // oxlint-disable-next-line react/hook-use-state -- What the panel opened with, to tell whether the target changed.
+  const [initialDepartmentId] = useState(context.selectedDepartmentId);
   const [departmentId, setDepartmentId] = useState<string | null>(
-    context.selectedDepartmentId,
+    initialDepartmentId,
   );
   const [members, setMembers] = useState<readonly NewMember[]>([]);
   const [error, setError] = useState<DepartmentError>();
@@ -70,7 +72,10 @@ export function AddMembers(): ReactElement {
   const conflicts = members.filter((member) => alreadyIn[member.userId]);
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const guard = useDiscardGuard(members.length > 0, pending);
+  const guard = useDiscardGuard(
+    members.length > 0 || departmentId !== initialDepartmentId,
+    pending,
+  );
   const update = (userId: string, change: Partial<NewMember>) =>
     setMembers((current) =>
       current.map((member) =>

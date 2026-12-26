@@ -276,11 +276,11 @@ test.describe('views of the running application', () => {
       await panel.getByTestId('chat-history-button').tap();
       const arrow = panel.getByTestId('chat-history-back');
       await expect(arrow).toBeVisible();
-      await page.waitForTimeout(300);
+      await opened(panel);
       await step();
       await expect(arrow).toBeHidden();
       await expect(panel.getByTestId('chat-history-button')).toBeVisible();
-      await page.waitForTimeout(300);
+      await opened(panel);
       await step();
       await expect(panel).toBeHidden();
       await expect(page).toHaveURL(/\/settings\/users$/);

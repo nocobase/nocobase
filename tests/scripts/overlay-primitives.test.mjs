@@ -150,3 +150,22 @@ for (const { file, source } of routeOverlays) {
     );
   });
 }
+
+// A confirmation over the panel pushes a same-URL entry on phones; resetting on `location` drops the close it confirms.
+test('keeps a confirmed close of every route overlay copy across a same-URL history entry', () => {
+  const roots = primitiveRoots().map((root) => path.dirname(root));
+  roots.push(
+    'ui-library/registry/components',
+    'packages/examples/app-plugin-realtime-example/client/components',
+  );
+  const overlays = copies(['route-overlay.tsx'], [...new Set(roots)]);
+  assert.ok(overlays.length >= 6);
+  for (const { file, source } of overlays) {
+    assert.match(source, /const address = `/u, file);
+    assert.doesNotMatch(
+      source,
+      /\[(?:[^\]]*, )?location(?:, [^\]]*)?\]/u,
+      file,
+    );
+  }
+});

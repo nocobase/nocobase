@@ -242,7 +242,7 @@ function RouteOverlayFrame({
       pendingRef.current = request;
       return request;
     },
-    [beforeClose, closeBlocked, closeScope, closeTo, location, navigate],
+    [beforeClose, closeBlocked, closeScope, closeTo, location.search, navigate],
   );
   const value = useMemo(
     () => ({ close: () => close(), isClosing }),
