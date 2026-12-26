@@ -31,6 +31,9 @@ describe('compound actions with ACL', () => {
       name: 'tickets',
       fields: [
         { type: 'string', name: 'title' },
+        { type: 'text', name: 'description' },
+        { type: 'json', name: 'metadata' },
+        { type: 'string', name: 'notes', interface: 'richText' },
         { type: 'belongsTo', name: 'assignee', target: 'users', foreignKey: 'assigneeId', targetKey: 'id' },
       ],
     });
@@ -205,6 +208,54 @@ describe('compound actions with ACL', () => {
     }
   });
 
+  it('rejects large fields in compound keys without discarding part of the lookup', async () => {
+    const role = app.acl.getRole('create-only');
+    role.grantAction('tickets:create', {});
+    role.grantAction('tickets:update', {});
+    role.grantAction('tickets:view', {});
+    const tickets = app.db.getRepository('tickets');
+    const existing = await tickets.create({ values: { title: 'weekly', description: 'old' } });
+    const agent = await app.agent().login(userId);
+
+    for (const action of ['firstOrCreate', 'updateOrCreate']) {
+      for (const key of ['description', 'metadata', 'notes']) {
+        const response = await agent.resource('tickets')[action]({
+          filterKeys: ['title', key],
+          values: { title: 'weekly', description: 'new', metadata: { week: 2 }, notes: 'new' },
+        });
+        expect(response.statusCode).toBe(400);
+      }
+    }
+    expect(await tickets.count()).toBe(1);
+    await existing.reload();
+    expect(existing.get('description')).toBe('old');
+  });
+
+  it('matches generated primary and foreign keys while allowing large fields in the payload', async () => {
+    const role = app.acl.getRole('create-only');
+    role.grantAction('tickets:view', {});
+    role.grantAction('tickets:update', {});
+    const tickets = app.db.getRepository('tickets');
+    const existing = await tickets.create({ values: { title: 'weekly', assigneeId: userId } });
+    const agent = await app.agent().login(userId);
+
+    const found = await agent.resource('tickets').firstOrCreate({
+      filterKeys: ['id'],
+      values: { id: existing.get('id') },
+    });
+    expect(found.statusCode).toBe(200);
+    expect(found.body.data.id).toBe(existing.get('id'));
+    const updated = await agent.resource('tickets').updateOrCreate({
+      filterKeys: ['assigneeId', 'title'],
+      values: { assigneeId: userId, title: 'weekly', description: 'updated', metadata: { week: 2 } },
+    });
+    expect(updated.statusCode).toBe(200);
+    await existing.reload();
+    expect(existing.get('description')).toBe('updated');
+    expect(existing.get('metadata')).toEqual({ week: 2 });
+    expect(await tickets.count()).toBe(1);
+  });
+
   it('rejects empty, unknown, and path filterKeys', async () => {
     const appRole = app.acl.getRole('create-only');
     appRole.grantAction('tickets:create', { fields: ['title', 'assignee'] });
@@ -266,9 +317,11 @@ describe('compound actions with ACL', () => {
     });
     dataSource.collectionManager.defineCollection({
       name: 'externalPosts',
+      tableName: 'externalPosts',
       fields: [
-        { type: 'string', name: 'slug', unique: true },
-        { type: 'string', name: 'title' },
+        { type: 'string', name: 'slug', field: 'slug', rawType: 'VARCHAR(255)', unique: true },
+        { type: 'string', name: 'title', field: 'title', rawType: 'VARCHAR(255)' },
+        { type: 'text', name: 'body', field: 'body', rawType: 'TEXT' },
       ],
     });
     await dataSource.collectionManager.sync();
@@ -289,33 +342,31 @@ describe('compound actions with ACL', () => {
     const repository = dataSource.collectionManager.getRepository('externalPosts');
     const existing = await repository.create({ values: { slug: 'existing', title: 'private' } });
     const agent = await app.agent().login(userId);
+    const submit = (action: 'firstOrCreate' | 'updateOrCreate', values: Record<string, string>, filterKey = 'slug') =>
+      agent
+        .post(`${app.resourcer.options.prefix || ''}/externalPosts:${action}`)
+        .set('x-data-source', 'compound-acl-ds')
+        .query({ 'filterKeys[]': filterKey })
+        .send(values);
 
-    const readResponse = await agent
-      .resource('externalPosts')
-      .firstOrCreate({ filterKeys: ['slug'], values: { slug: 'existing' } })
-      .set('x-data-source', 'compound-acl-ds');
+    const invalid = await submit('firstOrCreate', { slug: 'long', body: 'content' }, 'body');
+    expect(invalid.statusCode).toBe(400);
+    expect(await repository.count({ filter: { slug: 'long' } })).toBe(0);
+
+    const readResponse = await submit('firstOrCreate', { slug: 'existing' });
     expect(readResponse.statusCode).toBe(403);
 
-    const updateResponse = await agent
-      .resource('externalPosts')
-      .updateOrCreate({ filterKeys: ['slug'], values: { slug: 'existing', title: 'overwritten' } })
-      .set('x-data-source', 'compound-acl-ds');
+    const updateResponse = await submit('updateOrCreate', { slug: 'existing', title: 'overwritten' });
     expect(updateResponse.statusCode).toBe(403);
     await existing.reload();
     expect(existing.get('title')).toBe('private');
 
-    const created = await agent
-      .resource('externalPosts')
-      .updateOrCreate({ filterKeys: ['slug'], values: { slug: 'created', title: 'allowed' } })
-      .set('x-data-source', 'compound-acl-ds');
+    const created = await submit('updateOrCreate', { slug: 'created', title: 'allowed' });
     expect(created.statusCode).toBe(200);
 
     dataSource.acl.define({ role: 'external-no-access' });
     externalRoleName = 'external-no-access';
-    const deniedCreate = await agent
-      .resource('externalPosts')
-      .updateOrCreate({ filterKeys: ['slug'], values: { slug: 'denied', title: 'forbidden' } })
-      .set('x-data-source', 'compound-acl-ds');
+    const deniedCreate = await submit('updateOrCreate', { slug: 'denied', title: 'forbidden' });
     expect(deniedCreate.statusCode).toBe(403);
     expect(await repository.count({ filter: { slug: 'denied' } })).toBe(0);
   });

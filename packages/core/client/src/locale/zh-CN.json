@@ -478,6 +478,8 @@
   "Details": "详情",
   "Details settings": "详情设置",
   "Determine whether a record exists by the following fields": "通过以下字段判断记录是否存在",
+  "Relation and large fields cannot be used to match records.": "关系字段和大字段不能用于判断记录是否存在。",
+  "Some saved fields are unavailable. Select the matching fields again.": "部分已选字段不再可用，请重新选择用于判断记录是否存在的字段。",
   "Dialog": "对话框",
   "Direct assignment": "直接赋值",
   "Direct duplicate": "直接复制",

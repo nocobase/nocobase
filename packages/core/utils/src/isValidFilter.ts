@@ -40,3 +40,54 @@ export function isValidFilter(condition: any) {
     return true;
   });
 }
+
+// Both NocoBase field types and Sequelize's generated column types are compared in lower case.
+const compoundFilterTypes = new Set([
+  'string',
+  'char',
+  'enum',
+  'uid',
+  'uuid',
+  'nanoid',
+  'snowflakeid',
+  'integer',
+  'bigint',
+  'float',
+  'double',
+  'real',
+  'decimal',
+  'boolean',
+  'bit',
+  'radio',
+  'date',
+  'dateonly',
+  'datetime',
+  'datetimetz',
+  'datetimenotz',
+  'time',
+  'unixtimestamp',
+]);
+
+// Long-content interfaces can also be backed by a string column.
+const excludedCompoundInterfaces = new Set([
+  'textarea',
+  'richText',
+  'markdown',
+  'vditor',
+  'code',
+  'attachmentURL',
+  'json',
+  'password',
+]);
+
+/** Fields that can identify an existing record in firstOrCreate and updateOrCreate. */
+export function isCompoundFilterField(field: { name: string; type: string; interface?: string; target?: string }) {
+  return (
+    !!field.name &&
+    !/[.[\]]/.test(field.name) &&
+    !field.target &&
+    typeof field.type === 'string' &&
+    compoundFilterTypes.has(field.type.toLowerCase()) &&
+    (!field.interface || !excludedCompoundInterfaces.has(field.interface))
+  );
+}

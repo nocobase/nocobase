@@ -8,7 +8,8 @@
   "dependencies": {
     "@nocobase/cache": "2.2.65",
     "@nocobase/database": "2.2.65",
-    "@nocobase/resourcer": "2.2.65"
+    "@nocobase/resourcer": "2.2.65",
+    "@nocobase/utils": "2.2.65"
   },
   "repository": {
     "type": "git",

@@ -8,6 +8,7 @@
  */
 
 import { CreateOptions, FirstOrCreateOptions, Repository, Transaction } from '@nocobase/database';
+import { isCompoundFilterField } from '@nocobase/utils';
 import lodash from 'lodash';
 import { Context } from '..';
 import { getRepositoryFromParams } from '../utils';
@@ -33,35 +34,36 @@ function getTargetCollection(repository: Repository & { targetCollection?: Repos
   return repository.targetCollection || repository.collection;
 }
 
-const NON_FILTERABLE_ASSOCIATION_TYPES = new Set(['hasOne', 'hasMany', 'belongsTo', 'belongsToMany', 'belongsToArray']);
-
-function normalizeCompoundFilterKeys(
-  repository: Repository & { targetCollection?: Repository['collection'] },
-  rawFilterKeys: unknown,
-): string[] {
-  const filterKeys = Array.isArray(rawFilterKeys)
-    ? rawFilterKeys
-    : rawFilterKeys === undefined || rawFilterKeys === null
-      ? []
-      : [rawFilterKeys];
-  if (!filterKeys.length) {
-    throw new Error('filterKeys is required');
+function isCompoundFilterKey(collection: Repository['collection'], key: unknown): key is string {
+  if (typeof key !== 'string') {
+    return false;
   }
 
-  const collection = getTargetCollection(repository);
-  return filterKeys.map((key) => {
-    if (typeof key !== 'string' || !key || key.includes('.') || key.includes('[') || key.includes(']')) {
-      throw new Error(`Invalid filter key: ${String(key)}`);
-    }
-    const field = collection?.getField?.(key);
-    if (!field) {
-      throw new Error(`Unknown filter key: ${key}`);
-    }
-    if (NON_FILTERABLE_ASSOCIATION_TYPES.has(field.type)) {
-      throw new Error(`Relation field cannot be used as filter key: ${key}`);
-    }
-    return key;
-  });
+  const field = collection?.getField?.(key);
+  if (field) {
+    return (
+      !field.isRelationField?.() &&
+      isCompoundFilterField({
+        name: key,
+        type: field.type,
+        interface: field.options?.interface ?? field.interface,
+        target: field.options?.target ?? field.target,
+      })
+    );
+  }
+
+  // Generated primary keys, foreign keys and timestamps may exist only on the model.
+  const model = collection?.model;
+  const attributes = model?.getAttributes?.();
+  if (
+    !attributes ||
+    !Object.prototype.hasOwnProperty.call(attributes, key) ||
+    Object.prototype.hasOwnProperty.call(model.associations ?? {}, key)
+  ) {
+    return false;
+  }
+  const { type } = attributes[key];
+  return isCompoundFilterField({ name: key, type: typeof type === 'string' ? type : type.key });
 }
 
 function getCompoundActionRepository(ctx: Context): Repository {
@@ -115,16 +117,15 @@ export function compoundAction(actionName: CompoundActionName) {
     if (ctx.acl && (ctx.permission?.deferred !== true || ctx.action.actionName !== actionName)) {
       ctx.throw(403, 'No permissions');
     }
-    let filterKeys: string[];
-    try {
-      filterKeys = normalizeCompoundFilterKeys(repository, ctx.action.params.filterKeys);
-    } catch (error) {
-      return ctx.throw(400, error.message);
+    const { filterKeys: rawKeys } = ctx.action.params;
+    const filterKeys = Array.isArray(rawKeys) ? rawKeys : [rawKeys];
+    const targetCollection = getTargetCollection(repository);
+    if (!filterKeys.length || !filterKeys.every((key) => isCompoundFilterKey(targetCollection, key))) {
+      const message =
+        'Select at least one field from this collection for filterKeys. Relation and large fields are not supported.';
+      return ctx.throw(400, ctx.t?.(message, { ns: 'error-handler' }) ?? message);
     }
 
-    // The actions package can be used without ACL middleware. In that case,
-    // preserve the repository action behavior; once ACL is present, the
-    // server-generated deferred marker is mandatory.
     if (!ctx.acl) {
       const compoundParams: CompoundRepositoryOptions = {
         filterKeys,
@@ -166,7 +167,6 @@ export function compoundAction(actionName: CompoundActionName) {
         });
       }
 
-      const targetCollection = getTargetCollection(repository);
       const targetKey = targetCollection.filterTargetKey || targetCollection.model.primaryKeyAttribute;
       const filterByTk = instance.get(targetKey);
 

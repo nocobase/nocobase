@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { isValidFilter } from '..';
+import { isCompoundFilterField, isValidFilter } from '..';
 
 describe('isValidFilter', () => {
   it('should return false', () => {
@@ -28,5 +28,51 @@ describe('isValidFilter', () => {
     expect(isValidFilter({ $and: [{ $or: [{ name: { $eq: 'test' } }] }] })).toBe(true);
     expect(isValidFilter({ $or: [{ $and: [{ name: { $eq: 'test' } }] }] })).toBe(true);
     expect(isValidFilter({ $and: [], $or: [{ name: 'test' }] })).toBe(true);
+  });
+});
+
+describe('isCompoundFilterField', () => {
+  it('accepts ordinary columns including generated model attributes', () => {
+    for (const type of [
+      'string',
+      'integer',
+      'bigInt',
+      'decimal',
+      'boolean',
+      'dateOnly',
+      'uuid',
+      'snowflakeId',
+      'BIGINT',
+    ]) {
+      expect(isCompoundFilterField({ name: 'key', type })).toBe(true);
+    }
+  });
+
+  it('excludes associations, large or structured fields and nested paths', () => {
+    for (const type of [
+      'hasOne',
+      'hasMany',
+      'belongsTo',
+      'belongsToMany',
+      'belongsToArray',
+      'text',
+      'blob',
+      'json',
+      'jsonb',
+      'array',
+      'set',
+      'virtual',
+    ]) {
+      expect(isCompoundFilterField({ name: 'key', type })).toBe(false);
+    }
+    for (const name of ['', 'item.name', 'item[0]']) {
+      expect(isCompoundFilterField({ name, type: 'string' })).toBe(false);
+    }
+  });
+
+  it('excludes long-content interfaces even on a string column', () => {
+    for (const fieldInterface of ['textarea', 'richText', 'markdown', 'vditor', 'code', 'attachmentURL']) {
+      expect(isCompoundFilterField({ name: 'content', type: 'string', interface: fieldInterface })).toBe(false);
+    }
   });
 });
