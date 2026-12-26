@@ -5062,6 +5062,9 @@ importers:
       '@nocobase/app-plugin-agents':
         specifier: workspace:*
         version: link:../app-plugin-agents
+      '@nocobase/app-plugin-scheduler':
+        specifier: workspace:*
+        version: link:../app-plugin-scheduler
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
