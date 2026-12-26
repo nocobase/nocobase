@@ -1,3 +1,4 @@
+import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { originalMime } from '../fixtures/original-message.js';
 import { ImapSmtpAdapter } from '../../server/adapters/imap-smtp/adapter.js';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +23,8 @@ const server = vi.hoisted(() => {
     messages: Map<number, FakeMessage>;
   }
   return {
+    sentCopyMode: undefined as 'server' | 'client' | undefined,
+    sentCopy: undefined as ((raw: Buffer) => Promise<void>) | undefined,
     folders: new Map<string, FakeFolder>(),
     capabilities: new Set<string>(),
     nonselectable: new Set<string>(),
@@ -67,6 +70,8 @@ const server = vi.hoisted(() => {
     selectionModes: [] as boolean[],
     allowNetwork: true,
     reset(): void {
+      this.sentCopyMode = undefined;
+      this.sentCopy = undefined;
       this.folders.clear();
       this.capabilities.clear();
       this.nonselectable.clear();
@@ -108,7 +113,15 @@ vi.mock('nodemailer', () => ({
       if (!server.allowNetwork)
         throw new Error('Migration must not create SMTP transports');
       return {
-        sendMail: vi.fn(),
+        sendMail: async (
+          mail: ConstructorParameters<typeof MailComposer>[0],
+        ) => {
+          if (server.sentCopyMode === 'server')
+            await server.sentCopy?.(
+              await new MailComposer(mail).compile().build(),
+            );
+          return { messageId: mail.messageId };
+        },
         verify: vi.fn(),
         close: vi.fn(),
       };
@@ -229,6 +242,11 @@ vi.mock('imapflow', () => {
       const folder = this.mailbox && server.folders.get(this.mailbox.path);
       if (!folder) throw new Error('No mailbox is selected.');
       return folder;
+    }
+    public async append(path: string, content: Buffer) {
+      if (path !== 'Sent') throw new Error('Unexpected sent folder.');
+      await server.sentCopy!(content);
+      return true;
     }
     public async search(query: {
       uid?: string;
@@ -629,7 +647,7 @@ const adapters = {
           delete: vi.fn(),
         },
       },
-      config,
+      { ...config, sentCopyMode: server.sentCopyMode },
       account,
     ),
 };
@@ -843,6 +861,147 @@ async function messages(): Promise<
 }
 
 describe('IMAP message identity', () => {
+  it.each([
+    ['client', '', undefined, 'rfc-message-id', 'send first'],
+    ['server', 'OBJECTID', 'M1', 'objectid', 'send first'],
+    ['client', 'X-GM-EXT-1', '456', 'x-gm-msgid', 'send first'],
+    ['client', '', undefined, 'rfc-message-id', 'self-cc'],
+    ['server', 'OBJECTID', 'M1', 'objectid', 'self-cc'],
+    ['server', '', undefined, 'rfc-message-id', 'sync first'],
+    ['client', 'OBJECTID', 'M1', 'objectid', 'sync first'],
+    ['server', 'X-GM-EXT-1', '456', 'x-gm-msgid', 'sync first'],
+  ] as const)(
+    'keeps one %s Sent copy with %s (id %s, source %s, %s)',
+    async (mode, capability, emailId, source, order) => {
+      const syncFirst = order === 'sync first';
+      const selfCc = order === 'self-cc';
+      if (capability) server.capabilities.add(capability);
+      server.sentCopyMode = mode;
+      folder('INBOX');
+      folder('Sent');
+      if (syncFirst) deliver('INBOX', { raw: raw('<original@example.com>') });
+      await sync();
+      const original = (await messages())[0];
+      const identityId = randomUUID();
+      await store.replaceIdentities(accountId, [
+        {
+          id: identityId,
+          accountId,
+          address: 'owner@example.com',
+          isPrimary: true,
+          canSend: true,
+        },
+      ]);
+      let syncedId: string | undefined;
+      let deferredSent: Buffer | undefined;
+      server.sentCopy = async (content) => {
+        if (selfCc) {
+          // The receiving server adds a header, so the two copies differ on the wire.
+          deliver('INBOX', {
+            raw: Buffer.concat([
+              Buffer.from('Received: by mx.example.com\r\n'),
+              content,
+            ]),
+            emailId: emailId && 'Inbox1',
+          });
+          deferredSent = content;
+          return;
+        }
+        deliver('Sent', { raw: content, emailId, flags: ['\\Flagged'] });
+        if (syncFirst) {
+          await sync();
+          syncedId = (await messages()).find((row) =>
+            row.folders.includes('Sent'),
+          )!.id;
+        }
+      };
+      const save = vi.spyOn(store, 'saveMessage');
+      const result = await service().sendMessage(owner, {
+        accountId,
+        identityId,
+        to: [{ address: 'alice@example.com' }],
+        subject: 'Subject',
+        text: 'Hello',
+        cc: selfCc ? [{ address: 'owner@example.com' }] : [],
+        idempotencyKey: 'send',
+        inReplyToMessageId: original?.id,
+      });
+      expect(result).toMatchObject({ status: 'accepted' });
+      const saved = await save.mock.results.at(-1)!.value;
+      expect(saved).toBeDefined();
+      if (syncFirst)
+        expect(saved).toMatchObject({ id: syncedId, starred: true });
+      const label = await store.createLabel('owner', 'Work', 'blue');
+      await store.updateMessageLabels(accountId, saved.id, [label.id], []);
+      await service().updateMessage(owner, {
+        accountId,
+        messageId: saved.id,
+        note: 'keep',
+        todo: true,
+      });
+      // Consume the immediate post-send refresh and drive its sync explicitly.
+      const [task] = await store.claimOutbox(
+        new Date().toISOString(),
+        'publisher',
+        new Date(Date.now() + 30000).toISOString(),
+        1,
+      );
+      expect(task.type).toBe('requestMailboxSync');
+      await store.markOutboxPublished(
+        task.id,
+        task.leaseToken!,
+        new Date().toISOString(),
+      );
+      if (deferredSent) {
+        await sync();
+        const inbox = await service().listMessages(owner, {
+          folderIds: ['INBOX'],
+        });
+        expect(inbox.items).toHaveLength(1);
+        expect(inbox.items[0].id).not.toBe(saved.id);
+        expect(
+          await store.getMessage('owner', accountId, saved.id),
+        ).toMatchObject({
+          folderIds: ['Sent'],
+          note: 'keep',
+          todo: true,
+          labelIds: [label.id],
+        });
+        deliver('Sent', { raw: deferredSent, emailId });
+      }
+      await sync();
+      const rows = await messages();
+      const other = selfCc
+        ? rows.find((row) => row.folders.includes('INBOX'))
+        : original;
+      expect(rows.filter((row) => row.id !== other?.id)).toMatchObject([
+        {
+          id: saved.id,
+          providerMessageId: emailId ?? saved.internetMessageId,
+          imapIdSource: source,
+          folders: ['Sent'],
+          locations: [{ folder: 'Sent' }],
+        },
+      ]);
+      expect(
+        await store.getMessage('owner', accountId, saved.id),
+      ).toMatchObject({ note: 'keep', todo: true, labelIds: [label.id] });
+      const sent = await service().listMessages(owner, { folderIds: ['Sent'] });
+      expect(sent.items).toMatchObject([{ id: saved.id }]);
+      const team = await store.listAllMessages({ folderIds: ['Sent'] });
+      expect(team.items).toMatchObject([{ id: saved.id }]);
+      const thread = await store.listConversationMessages(
+        'owner',
+        accountId,
+        sent.items[0].conversationId!,
+        {},
+      );
+      expect(thread.items.map((item) => item.id).sort()).toEqual(
+        other ? [other.id, saved.id].sort() : [saved.id],
+      );
+    },
+  );
+
   it('stores one business message per native object with every folder copy', async () => {
     server.capabilities.add('OBJECTID');
     folder('INBOX');
