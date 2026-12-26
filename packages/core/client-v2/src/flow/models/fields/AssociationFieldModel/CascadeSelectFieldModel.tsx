@@ -363,6 +363,8 @@ export class CascadeSelectInnerFieldModel extends AssociationFieldModel {
 
   onInit(options) {
     super.onInit(options);
+    // Ignore previously saved trees. An empty array would hide the initial path built from the selected value.
+    this.setDataSource(undefined);
     // 暴露 target collection 给变量选择器
     this.context.defineProperty('collection', {
       get: () => this.context.collectionField?.targetCollection,
@@ -393,6 +395,13 @@ export class CascadeSelectInnerFieldModel extends AssociationFieldModel {
   }
   getDataSource() {
     return this.props.options;
+  }
+
+  serialize() {
+    const data = super.serialize();
+    // Only the live Cascader needs the records loaded on open, scroll or search.
+    data.props = omit(data.props, ['options']);
+    return data;
   }
 
   getFilterValue() {
