@@ -193,6 +193,11 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.usage-chart-retry",
+    "title": "An administrator recovers a usage chart that could not be loaded",
+    "expected": "The figures and the table stay readable, the chart's place says it could not be loaded, and after the connection is back Retry shows the chart without reloading the page."
+  },
+  {
     "key": "agents.prices-conflict",
     "title": "Two administrators change prices at the same time",
     "expected": "The second save made from the older table is refused with a message that someone else changed the prices, the latest prices are shown, a dialog left open on a price that changed asks to load it before saving, and neither administrator's saved price is lost.",

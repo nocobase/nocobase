@@ -9,10 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { inboxKeys } from '../inbox/keys.js';
-import {
-  useInboxReadiness,
-  useInboxUnreadByCategory,
-} from '../inbox/use-inbox.js';
+import { useInboxReadiness, useInboxUnreadByCategory } from '../inbox/index.js';
 
 /** A registrant's text: plain, or a translation key with its namespace and default. */
 type KindText =

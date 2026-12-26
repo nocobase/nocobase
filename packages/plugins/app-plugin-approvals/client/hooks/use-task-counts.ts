@@ -4,24 +4,27 @@
  * render only for a signed-in person (the header action and the center are `auth: 'required'`), and the shell gives
  * every session a fresh query cache.
  */
-import { useRealtimeTopic, type AppClientBadge } from '@nocobase/app-client';
+import {
+  useApiClient,
+  useRealtimeTopic,
+  type AppClientBadge,
+} from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { TaskCounts } from '../lib/api.js';
+import { fetchTaskCounts, type TaskCounts } from '../lib/task-counts.js';
 
 export type { TaskCounts };
-import { useApprovalApi } from './use-approval-api.js';
 
 const IN_APP_TOPIC = 'notifications:in-app';
 
 export const COUNTS_QUERY_KEY = ['approvalFlows', 'tasks', 'counts'] as const;
 
 export function useTaskCounts(): TaskCounts | undefined {
-  const api = useApprovalApi();
+  const client = useApiClient();
   const queryClient = useQueryClient();
   const { data, isError } = useQuery({
     queryKey: COUNTS_QUERY_KEY,
-    queryFn: () => api.counts(),
+    queryFn: () => fetchTaskCounts(client),
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
     refetchInterval: 60_000,

@@ -23,9 +23,7 @@ import {
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import mail, {
   MAIL_PLUGIN_NS,
-  MailClient,
   MailWorkspacePage,
-  mailClientToken,
 } from '../../../client/index.js';
 import { MailAccountConnector } from '../../../client/components/public.js';
 import './styles.css';
@@ -178,7 +176,6 @@ await app.start();
 Object.assign(window, {
   __mailBrowserFixture: {
     production: import.meta.env.PROD,
-    realMailClient: app.services.resolve(mailClientToken) instanceof MailClient,
     host: 'ClientApplication + AppClientRoot',
   },
 });

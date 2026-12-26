@@ -878,6 +878,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     setPrices: '価格を設定',
     chart: {
       title: '日別の推移',
+      loadFailed: 'グラフを読み込めませんでした',
       metric: '表示項目',
       cost: 'コスト',
       tokens: 'トークン',

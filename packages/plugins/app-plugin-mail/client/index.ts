@@ -4,7 +4,8 @@ import type { MailAccountsPageProps } from './features/mail-accounts.js';
 import type { MailWorkspacePageProps } from './features/mail-workspace.js';
 
 export { default } from './plugin.js';
-export { MailClient, mailErrorMessage } from './mail-client.js';
+export { MailClient } from './mail-client.js';
+export { mailErrorMessage } from './mail-error-message.js';
 export type * from './mail-client.js';
 export { prepareMailReply } from './prepare-mail-reply.js';
 export type { MailComposerRequest } from './contracts/composer.js';

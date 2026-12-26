@@ -97,6 +97,9 @@ describe('MailClient', () => {
     expect(mailErrorMessage(new Error('Translated locally'), 'fallback')).toBe(
       'Translated locally',
     );
+    expect(mailErrorMessage(new TypeError('Failed to fetch'), 'fallback')).toBe(
+      'fallback',
+    );
   });
 
   it('uses management endpoints for message details and attachments', async () => {

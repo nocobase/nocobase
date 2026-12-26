@@ -26,6 +26,7 @@ import {
   useMailNavigationBadge,
   useMailReauthBadge,
 } from './hooks/use-mail-navigation-badge.js';
+import { loadMailClient } from './load-mail-client.js';
 
 /** Where a business page sits in the application's navigation; `false` leaves it out of the menu. */
 export interface MailNavigationOptions {
@@ -112,7 +113,7 @@ export function mailRoutes(
               },
             ],
           },
-          componentLoader: () => import('./pages/mail-page.js'),
+          componentLoader: () => withMailClient(import('./pages/mail-page.js')),
           children: [
             {
               name: 'mailTeam',
@@ -128,7 +129,8 @@ export function mailRoutes(
                 'optional',
               ),
               breadcrumb: { title: 'navigation.mailTeam' },
-              componentLoader: () => import('./pages/mail-team-page.js'),
+              componentLoader: () =>
+                withMailClient(import('./pages/mail-team-page.js')),
             },
             {
               name: 'mailAccounts',
@@ -144,7 +146,9 @@ export function mailRoutes(
               },
               breadcrumb: { title: 'navigation.mailAccounts' },
               componentLoader: () =>
-                import('./pages/mail-accounts-settings-page.js'),
+                withMailClient(
+                  import('./pages/mail-accounts-settings-page.js'),
+                ),
             },
           ],
         },
@@ -177,10 +181,20 @@ export function mailRoutes(
           order: 200,
         },
         breadcrumb: { title: 'navigation.mailSettings' },
-        componentLoader: () => import('./pages/mail-settings-page.js'),
+        componentLoader: () =>
+          withMailClient(import('./pages/mail-settings-page.js')),
       },
     ]),
   ];
+}
+
+/**
+ * A page together with `MailClient`, which `createLazyMailClient` otherwise downloads on the page's first request: the
+ * two arrive in parallel, and one that cannot be downloaded fails as the page does, with its retry.
+ */
+async function withMailClient<T>(page: Promise<T>): Promise<T> {
+  const [module] = await Promise.all([page, loadMailClient()]);
+  return module;
 }
 
 function legacyWorkspacePage({

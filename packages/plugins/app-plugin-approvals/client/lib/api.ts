@@ -4,7 +4,8 @@
  */
 import type { ApiClient } from '@nocobase/app-client';
 
-import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/definition/field-model.js';
+import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/time-zone-header.js';
+import { fetchTaskCounts, type TaskCounts } from './task-counts.js';
 
 import type {
   ApprovalAttachmentRef,
@@ -25,6 +26,8 @@ import type {
 } from '../../shared/views.js';
 
 export type { DocumentActionName, TaskOperation } from '../../shared/views.js';
+export type { TaskCounts } from './task-counts.js';
+
 export interface ActionResult {
   readonly document: ApprovalDocument;
   readonly task: ApprovalTaskView;
@@ -32,14 +35,6 @@ export interface ActionResult {
     readonly taskId: string;
     readonly documentId: string;
   } | null;
-}
-
-export interface TaskCounts {
-  readonly pending: number;
-  /** The viewer's own documents waiting for their changes; absent on servers without it. */
-  readonly toRevise?: number;
-  readonly ccUnread: number;
-  readonly [box: string]: number | undefined;
 }
 
 export interface CursorList<T> {
@@ -261,12 +256,7 @@ export function approvalApi(client: ApiClient): ApprovalApi {
         path: 'approvalFlows/tasks',
         query: { pageSize: 20, ...query },
       }),
-    counts: () =>
-      data(
-        client.request<{ data: TaskCounts }>({
-          path: 'approvalFlows/tasks/counts',
-        }),
-      ),
+    counts: () => fetchTaskCounts(client),
     taskGroups: (locale?: string) =>
       data(
         client.request<{ data: ApprovalTaskGroups }>({

@@ -38,8 +38,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   };
 });
 
-vi.mock('../client/api.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../client/api.js')>()),
+vi.mock('../client/unread-count.js', () => ({
   fetchUnreadCount: mocks.fetchUnreadCount,
 }));
 

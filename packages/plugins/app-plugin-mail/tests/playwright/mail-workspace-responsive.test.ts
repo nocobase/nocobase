@@ -187,7 +187,6 @@ async function open(page: Page, query = ''): Promise<void> {
     ),
   ).toEqual({
     production: true,
-    realMailClient: true,
     host: 'ClientApplication + AppClientRoot',
   });
 }

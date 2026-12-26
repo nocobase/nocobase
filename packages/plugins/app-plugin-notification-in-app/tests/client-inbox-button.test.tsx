@@ -3,6 +3,7 @@ import {
   TestI18nProvider,
   createTestI18nRuntime,
 } from '@nocobase/i18n/testing';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
   render,
@@ -68,20 +69,22 @@ function message(id: string, overrides: Partial<InboxItem> = {}): InboxItem {
   };
 }
 
-function openPopover(): HTMLElement {
+async function openPopover(): Promise<HTMLElement> {
   render(
     <MemoryRouter>
-      <TestI18nProvider runtime={runtime}>
-        <NamespaceScope ns='@nocobase/app-plugin-notification-in-app'>
-          <TooltipProvider>
-            <InboxButton path='/inbox' />
-          </TooltipProvider>
-        </NamespaceScope>
-      </TestI18nProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <TestI18nProvider runtime={runtime}>
+          <NamespaceScope ns='@nocobase/app-plugin-notification-in-app'>
+            <TooltipProvider>
+              <InboxButton path='/inbox' />
+            </TooltipProvider>
+          </NamespaceScope>
+        </TestI18nProvider>
+      </QueryClientProvider>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByTestId('inbox-header-button'));
-  return screen.getByTestId('inbox-header-popover');
+  return screen.findByTestId('inbox-header-popover');
 }
 
 beforeEach(() => {
@@ -104,11 +107,34 @@ beforeEach(() => {
   mocks.toast.mockReset();
 });
 
+// The popover's contents are downloaded when it opens; a test may fail that download.
+const popoverBody = vi.hoisted(() => ({ fail: false }));
+vi.mock('../client/components/load-popover-body.js', async (original) => ({
+  loadPopoverBody: async () => {
+    if (popoverBody.fail) throw new TypeError('Failed to fetch');
+    return (
+      await original<
+        typeof import('../client/components/load-popover-body.js')
+      >()
+    ).loadPopoverBody();
+  },
+}));
+
 describe('the header inbox popover', () => {
-  it('offers a retry instead of the empty state when the messages fail to load', () => {
+  it('offers a retry when its contents cannot be downloaded', async () => {
+    popoverBody.fail = true;
+    const opened = openPopover();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Unable to load the inbox');
+    popoverBody.fail = false;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(within(await opened).getByText('Title a')).toBeInTheDocument();
+  });
+
+  it('offers a retry instead of the empty state when the messages fail to load', async () => {
     mocks.items.isError = true;
     mocks.items.data = undefined;
-    const popover = openPopover();
+    const popover = await openPopover();
     expect(within(popover).getByRole('alert')).toHaveTextContent(
       'Unable to load the inbox',
     );
@@ -117,8 +143,8 @@ describe('the header inbox popover', () => {
     expect(mocks.items.refetch).toHaveBeenCalled();
   });
 
-  it('marks an unread message read when it is opened, and leaves a read one alone', () => {
-    fireEvent.click(within(openPopover()).getByText('Title b'));
+  it('marks an unread message read when it is opened, and leaves a read one alone', async () => {
+    fireEvent.click(within(await openPopover()).getByText('Title b'));
     expect(mocks.mark).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('inbox-header-button'));
     fireEvent.click(screen.getByText('Title a'));
@@ -132,7 +158,7 @@ describe('the header inbox popover', () => {
 
   it('says when marking everything read fails', async () => {
     mocks.readAll.mockRejectedValue(new Error('Unavailable'));
-    const popover = openPopover();
+    const popover = await openPopover();
     fireEvent.click(
       within(popover).getByRole('button', { name: 'Mark all as read' }),
     );

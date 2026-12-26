@@ -904,6 +904,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     setPrices: 'Задать цены',
     chart: {
       title: 'Динамика по дням',
+      loadFailed: 'Не удалось загрузить график',
       metric: 'Показать',
       cost: 'Стоимость',
       tokens: 'Токены',

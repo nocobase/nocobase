@@ -458,6 +458,7 @@ const zhCN: AgentsResource = {
     setPrices: '设置价格',
     chart: {
       title: '每日趋势',
+      loadFailed: '图表加载失败',
       metric: '显示',
       cost: '费用',
       tokens: 'Token',
