@@ -81,6 +81,39 @@ describe('remove loaded association select options', () => {
     expect(await readGrid()).toEqual(after);
   });
 
+  it('removes descendants from single and multiple Cascader values without changing defaults or other selectors', async () => {
+    const selected = { id: 2, name: 'District', parentId: 1, parent: { id: 1, name: 'Root' } };
+    const leaf = { id: 3, name: 'Leaf' };
+    const branch = { ...selected, children: [{ id: 4, name: 'Unselected' }] };
+    const defaults = { initialValue: branch, defaultValue: branch };
+    const items = [
+      { use: 'CascadeSelectFieldModel', props: { ...defaults, options: [branch], value: branch } },
+      {
+        use: 'PatternFormFieldModel',
+        stepParams: { fieldBinding: { use: 'CascadeSelectListFieldModel' } },
+        props: { value: [leaf, branch] },
+      },
+      { use: 'RecordSelectFieldModel', props: { options: [branch], value: branch } },
+      { use: 'SelectFieldModel', props: { value: branch } },
+      { use: 'CascadeSelectListFieldModel', props: { value: [null, 0, 'id', { id: 1, children: 'custom' }] } },
+    ].map((item, i) => ({ ...item, uid: 'selector-' + i }));
+    await saveGrid(items);
+    const before = (await readGrid()).subModels.items;
+    expect(before[1].props.value).toEqual([leaf, branch]);
+    await migrate();
+
+    const after = await readGrid();
+    expect(after.subModels.items).toEqual([
+      { ...before[0], props: { ...defaults, value: selected } },
+      { ...before[1], props: { value: [leaf, selected] } },
+      { ...before[2], props: { value: branch } },
+      before[3],
+      before[4],
+    ]);
+    await migrate();
+    expect(await readGrid()).toEqual(after);
+  });
+
   it('recognizes bulk edit field slots where the constructor was omitted from JSON', async () => {
     const field = {
       uid: 'bulk-field',

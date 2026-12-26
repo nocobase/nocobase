@@ -178,6 +178,14 @@ function buildParentChain(options = []) {
     };
   }, null);
 }
+
+function serializeSelection(item: unknown) {
+  // A non-leaf selection still references its loaded subtree. Keep the record and its parent path for display.
+  return isPlainRecord(item) && Array.isArray(item.children) && item.children.length > 0
+    ? omit(item, ['children'])
+    : item;
+}
+
 interface Props {
   value: any[]; // 当前选中数组，每一项是 Cascader 的 value
   onChange?: (val: any[]) => void;
@@ -401,6 +409,10 @@ export class CascadeSelectInnerFieldModel extends AssociationFieldModel {
     const data = super.serialize();
     // Only the live Cascader needs the records loaded on open, scroll or search.
     data.props = omit(data.props, ['options']);
+    const { value } = data.props;
+    if (value != null) {
+      data.props.value = Array.isArray(value) ? value.map(serializeSelection) : serializeSelection(value);
+    }
     return data;
   }
 

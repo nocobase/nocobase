@@ -8,12 +8,13 @@
  */
 
 import { Migration } from '@nocobase/server';
-import { isPlainObject, omit } from 'lodash';
+import { castArray, isPlainObject, omit } from 'lodash';
+
+const CASCADER_FIELDS = new Set(['CascadeSelectFieldModel', 'CascadeSelectListFieldModel']);
 
 // These association selectors load records at runtime. Static select and enum options must stay in the model.
 const RUNTIME_SELECT_FIELDS = new Set([
-  'CascadeSelectFieldModel',
-  'CascadeSelectListFieldModel',
+  ...CASCADER_FIELDS,
   'RecordSelectFieldModel',
   'FilterFormRecordSelectFieldModel',
   'FilterFormCustomRecordSelectFieldModel',
@@ -33,7 +34,7 @@ export default class extends Migration {
       callback: async (rows) => {
         for (const row of rows) {
           const options = row.get('options');
-          if (!isPlainObject(options) || !isPlainObject(options.props) || !Array.isArray(options.props.options)) {
+          if (!isPlainObject(options) || !isPlainObject(options.props)) {
             continue;
           }
 
@@ -51,7 +52,21 @@ export default class extends Migration {
             continue;
           }
 
-          await row.update({ options: { ...options, props: omit(options.props, ['options']) } }, { hooks: false });
+          const { props } = options;
+          let nextProps = Array.isArray(props.options) ? omit(props, ['options']) : props;
+          // Only Cascaders use children as the dropdown subtree. Leave defaults and other association data intact.
+          if (CASCADER_FIELDS.has(use) && props.value != null) {
+            const selected = castArray(props.value);
+            const paths = selected.map((item) =>
+              Array.isArray(item?.children) && item.children.length > 0 ? omit(item, ['children']) : item,
+            );
+            if (paths.some((item, index) => item !== selected[index])) {
+              nextProps = { ...nextProps, value: Array.isArray(props.value) ? paths : paths[0] };
+            }
+          }
+          if (nextProps !== props) {
+            await row.update({ options: { ...options, props: nextProps } }, { hooks: false });
+          }
         }
       },
     });
