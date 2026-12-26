@@ -1,3 +1,4 @@
+import { useSwipeDismiss } from '@nocobase/app-client';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
@@ -41,6 +42,12 @@ export interface RouteOverlayProps {
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
   readonly className?: string;
+  /**
+   * For a dialog whose `className` docks it to the bottom edge on phones: pass `'bottom'` while it is docked, and a
+   * finger can drag it down to close it. A drawer can always be dragged out to the right; a centered dialog cannot be
+   * dragged.
+   */
+  readonly swipeSide?: 'bottom' | undefined;
 }
 
 // Lets an overlay rendered through another overlay's outlet return focus into
@@ -97,6 +104,7 @@ function RouteOverlayFrame({
   closeTo,
   beforeClose,
   className,
+  swipeSide,
   drawer = false,
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
@@ -121,10 +129,11 @@ function RouteOverlayFrame({
   }, []);
   const navigate = useNavigate();
   const location = useLocation();
-  const [closingLocation, setClosingLocation] = useState<
-    typeof location | null
-  >(null);
-  const isClosing = closingLocation === location;
+  // A confirmation over this panel adds a same-URL entry on phones, so Back can dismiss it. That is not a move away:
+  // the close it confirms must survive it.
+  const address = `${location.pathname}${location.search}${location.hash}`;
+  const [closingAddress, setClosingAddress] = useState<string | null>(null);
+  const isClosing = closingAddress === address;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
 
@@ -135,14 +144,14 @@ function RouteOverlayFrame({
     pendingRef.current = null;
     return () => {
       generationRef.current += 1;
-      setClosingLocation(null);
+      setClosingAddress(null);
     };
-  }, [location]);
+  }, [address]);
 
   const close = useCallback((): Promise<void> => {
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
-    setClosingLocation(location);
+    setClosingAddress(address);
     const request = Promise.resolve()
       .then(async () => {
         if (generationRef.current !== requestGeneration) return;
@@ -157,13 +166,22 @@ function RouteOverlayFrame({
       .finally(() => {
         if (generationRef.current === requestGeneration) {
           pendingRef.current = null;
-          setClosingLocation(null);
+          setClosingAddress(null);
         }
       });
     pendingRef.current = request;
     return request;
-  }, [beforeClose, closeTo, location, navigate]);
+  }, [address, beforeClose, closeTo, location.search, navigate]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
+  const swipeRef = useSwipeDismiss({
+    side: drawer ? 'right' : swipeSide,
+    onDismiss: () => {
+      void close().catch((error: unknown) => {
+        console.error('Failed to close route overlay', error);
+      });
+    },
+    ref: popupRef,
+  });
 
   return (
     <RouteOverlayContext.Provider value={value}>
@@ -185,7 +203,7 @@ function RouteOverlayFrame({
             <DialogOverlay forceRender />
             {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
-              ref={popupRef}
+              ref={swipeRef}
               finalFocus={() => {
                 const previous = previousFocusRef.current;
                 if (parentPopup?.current) {

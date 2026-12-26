@@ -49,6 +49,7 @@ import {
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { MAIL_ACCESS } from '../../shared/access.js';
+import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
 import { useMailPageHref } from '../hooks/use-mail-accounts-href.js';
 import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
@@ -131,6 +132,9 @@ export function MailAccountsView({
     receivedAfter: mailSyncDateMonthsAgo(1),
   }));
   const [showConnector, setShowConnector] = useState(false);
+  const [submittingCredentials, setSubmittingCredentials] = useState(false);
+  const [connectorDirty, setConnectorDirty] = useState(false);
+  const connectorDiscard = useMailDiscardConfirm(connectorDirty);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
   const [showSignatures, setShowSignatures] = useState(false);
@@ -358,6 +362,7 @@ export function MailAccountsView({
     setAuthorizationNotice(undefined);
     setConnectingProviderName(provider.name);
     setConnectError(undefined);
+    setSubmittingCredentials(true);
     void mail
       .connectAccount({
         type: provider.type,
@@ -383,7 +388,8 @@ export function MailAccountsView({
           ),
         );
         setConnectingProviderName(undefined);
-      });
+      })
+      .finally(() => setSubmittingCredentials(false));
   };
 
   // Synchronizing always confirms the scope first; the dialog starts the run or saves a changed scope.
@@ -461,6 +467,14 @@ export function MailAccountsView({
     );
   };
 
+  // An account being connected keeps its form until the server answers, and typed credentials are not lost unasked.
+  const closeConnector = (): void => {
+    if (submittingCredentials) return;
+    connectorDiscard.confirm(() => {
+      setShowConnector(false);
+      setConnectError(undefined);
+    });
+  };
   const openConnector = (): void => {
     setConnectError(undefined);
     setShowConnector(true);
@@ -808,8 +822,7 @@ export function MailAccountsView({
       <Sheet
         open={showConnector}
         onOpenChange={(open) => {
-          setShowConnector(open);
-          if (!open) setConnectError(undefined);
+          if (!open) closeConnector();
         }}
       >
         <SheetContent
@@ -949,6 +962,7 @@ export function MailAccountsView({
                   }),
                 }}
                 onConnect={connect}
+                onDirtyChange={setConnectorDirty}
                 onConnectCredentials={connectWithCredentials}
                 onConnected={() => {
                   setShowConnector(false);
@@ -960,19 +974,13 @@ export function MailAccountsView({
             )}
           </div>
           <SheetFooter className='flex-row flex-wrap justify-end border-t'>
-            <Button
-              onClick={() => {
-                setShowConnector(false);
-                setConnectError(undefined);
-              }}
-              type='button'
-              variant='outline'
-            >
+            <Button onClick={closeConnector} type='button' variant='outline'>
               {t('settings.syncFolders.cancel', { defaultValue: 'Cancel' })}
             </Button>
             {/* The connect button of the chosen account type lands here. */}
             <div className='contents' ref={setConnectFooter} />
           </SheetFooter>
+          {connectorDiscard.dialog}
         </SheetContent>
       </Sheet>
 

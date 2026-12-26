@@ -758,6 +758,37 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       'Wrong password',
     );
     expect(screen.getAllByText('Wrong password')).toHaveLength(1);
+
+    // Closing the panel asks before it drops the credentials, and keeps them unless told to.
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep editing' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(password).toHaveValue('secret');
+
+    // Nor does it close while the server checks them.
+    let refuse!: (reason: Error) => void;
+    mail.connectAccount.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    fireEvent.submit(password.closest('form')!);
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(drawer).toBeInTheDocument();
+    await act(async () => refuse(new Error('Wrong password')));
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Connect a mailbox' }),
+      ).toBeNull(),
+    );
   });
 
   it('names preset Providers and says which password each expects', async () => {

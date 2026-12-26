@@ -114,10 +114,18 @@ export function ConversationPanelFrame({
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [open, mode, setMode, setView, focusComposer, closeChat, mounted, mobile]);
 
-  // On a phone, opening directly is one layer (Back closes the panel); opening a conversation from the list
-  // adds a second layer on that user tap so Back returns to the list before closing the panel. Panels without
-  // PanelNavigationContext (such as LinkedChatPanel, which opens list-first) keep the two-layer default.
+  // On a phone each view adds a layer on the tap that opens it, so Back takes the same steps as the header's arrow:
+  // a conversation opened from the list returns to the list, the list to the conversation, and only then does the panel
+  // close. Panels without PanelNavigationContext (such as LinkedChatPanel, which opens list-first) start at the list.
   useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
+  useOverlayBackDismiss({
+    open:
+      mobile &&
+      open &&
+      nav !== null &&
+      (panel.view === 'history' || nav.stacked),
+    onDismiss: () => nav?.returnToConversation(),
+  });
   useOverlayBackDismiss({
     open: mobile && open && panel.view === 'chat' && (nav ? nav.stacked : true),
     onDismiss: () => (nav ? nav.returnToHistory() : setView('history')),
@@ -131,8 +139,13 @@ export function ConversationPanelFrame({
         swipeDirection='right'
         backDismiss={false}
         open={open}
-        onOpenChange={(next) => {
-          if (!next) closeChat();
+        onOpenChange={(next, details) => {
+          if (next) return;
+          if (nav && panel.view === 'history') {
+            // Dragging the list away uncovers the conversation, as its arrow and Back do.
+            details.cancel();
+            nav.returnToConversation();
+          } else closeChat();
         }}
         onOpenChangeComplete={(next) => {
           if (!next) nav?.reset();
