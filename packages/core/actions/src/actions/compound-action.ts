@@ -33,6 +33,37 @@ function getTargetCollection(repository: Repository & { targetCollection?: Repos
   return repository.targetCollection || repository.collection;
 }
 
+const NON_FILTERABLE_ASSOCIATION_TYPES = new Set(['hasOne', 'hasMany', 'belongsTo', 'belongsToMany', 'belongsToArray']);
+
+function normalizeCompoundFilterKeys(
+  repository: Repository & { targetCollection?: Repository['collection'] },
+  rawFilterKeys: unknown,
+): string[] {
+  const filterKeys = Array.isArray(rawFilterKeys)
+    ? rawFilterKeys
+    : rawFilterKeys === undefined || rawFilterKeys === null
+      ? []
+      : [rawFilterKeys];
+  if (!filterKeys.length) {
+    throw new Error('filterKeys is required');
+  }
+
+  const collection = getTargetCollection(repository);
+  return filterKeys.map((key) => {
+    if (typeof key !== 'string' || !key || key.includes('.') || key.includes('[') || key.includes(']')) {
+      throw new Error(`Invalid filter key: ${String(key)}`);
+    }
+    const field = collection?.getField?.(key);
+    if (!field) {
+      throw new Error(`Unknown filter key: ${key}`);
+    }
+    if (NON_FILTERABLE_ASSOCIATION_TYPES.has(field.type)) {
+      throw new Error(`Relation field cannot be used as filter key: ${key}`);
+    }
+    return key;
+  });
+}
+
 function getCompoundActionRepository(ctx: Context): Repository {
   return ctx.getCurrentRepository ? ctx.getCurrentRepository() : getRepositoryFromParams(ctx);
 }
@@ -81,13 +112,22 @@ async function applyActualActionPermission(ctx: Context, actionName: ActualActio
 export function compoundAction(actionName: CompoundActionName) {
   return async function compoundActionHandler(ctx: Context, next) {
     const repository = getCompoundActionRepository(ctx);
+    if (ctx.acl && (ctx.permission?.deferred !== true || ctx.action.actionName !== actionName)) {
+      ctx.throw(403, 'No permissions');
+    }
+    let filterKeys: string[];
+    try {
+      filterKeys = normalizeCompoundFilterKeys(repository, ctx.action.params.filterKeys);
+    } catch (error) {
+      return ctx.throw(400, error.message);
+    }
 
     // The actions package can be used without ACL middleware. In that case,
     // preserve the repository action behavior; once ACL is present, the
     // server-generated deferred marker is mandatory.
     if (!ctx.acl) {
       const compoundParams: CompoundRepositoryOptions = {
-        filterKeys: ctx.action.params.filterKeys,
+        filterKeys,
         values: ctx.action.params.values,
         whitelist: ctx.action.params.whitelist,
         blacklist: ctx.action.params.blacklist,
@@ -104,13 +144,12 @@ export function compoundAction(actionName: CompoundActionName) {
       return;
     }
 
-    if (ctx.permission?.deferred !== true || ctx.action.actionName !== actionName) {
-      ctx.throw(403, 'No permissions');
-    }
-
     const originalParams = lodash.cloneDeep(ctx.action.params);
-    const { filterKeys, values } = originalParams;
-    const filter = Repository.valuesToFilter(values, filterKeys);
+    const { values } = originalParams;
+    // `filterKeys` are used for lookup only. Lookup must use the original input,
+    // while writes use the sanitized values from ctx.action.params.
+    const filterValues = ctx.state.compoundFilterValues ?? values;
+    const filter = Repository.valuesToFilter(filterValues, filterKeys);
     ctx.body = await withCurrentTransaction(ctx, async (transaction) => {
       const instance = await repository.findOne({ filter, transaction, context: ctx });
 

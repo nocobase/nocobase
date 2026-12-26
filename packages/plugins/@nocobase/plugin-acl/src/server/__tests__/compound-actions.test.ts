@@ -27,6 +27,14 @@ describe('compound actions with ACL', () => {
       ],
     });
 
+    app.collection({
+      name: 'tickets',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'belongsTo', name: 'assignee', target: 'users', foreignKey: 'assigneeId', targetKey: 'id' },
+      ],
+    });
+
     await app.db.sync();
 
     const user = await app.db.getRepository('users').findOne();
@@ -163,6 +171,90 @@ describe('compound actions with ACL', () => {
     expect(outsideScope.statusCode).toBe(403);
     const unchanged = await app.db.getRepository('posts').findOne({ filter: { slug: 'outside-scope' } });
     expect(unchanged.get('title')).toBe('original');
+  });
+
+  it('rejects relation fields in filterKeys for compound actions', async () => {
+    const appRole = app.acl.getRole('create-only');
+    appRole.grantAction('tickets:create', { fields: ['title', 'assignee'] });
+
+    const users = app.db.getRepository('users');
+    const victim = await users.create({
+      values: {
+        username: `compound_victim_${Date.now()}`,
+        password: 'old-password',
+        nickname: 'Compound victim',
+      },
+    });
+    const beforePassword = victim.get('password');
+    const agent = await app.agent().login(userId);
+
+    for (const action of ['firstOrCreate', 'updateOrCreate']) {
+      const response = await agent.resource('tickets')[action]({
+        filterKeys: ['title', 'assignee'],
+        updateAssociationValues: ['assignee'],
+        values: {
+          title: `attack-${action}`,
+          assignee: { id: victim.id, password: 'new-password' },
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(await app.db.getRepository('tickets').count({ filter: { title: `attack-${action}` } })).toBe(0);
+      await victim.reload();
+      expect(victim.get('password')).toBe(beforePassword);
+    }
+  });
+
+  it('rejects empty, unknown, and path filterKeys', async () => {
+    const appRole = app.acl.getRole('create-only');
+    appRole.grantAction('tickets:create', { fields: ['title', 'assignee'] });
+    const agent = await app.agent().login(userId);
+
+    for (const filterKeys of [[], ['missingField'], ['title.value'], ['title', 'assignee.password']]) {
+      const response = await agent.resource('tickets').firstOrCreate({
+        filterKeys,
+        values: { title: 'invalid-filter-key' },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+  });
+
+  it('still finds an existing record by scalar filterKeys and does not update nested user values', async () => {
+    const appRole = app.acl.getRole('create-only');
+    appRole.grantAction('tickets:create', { fields: ['title', 'assignee'] });
+    appRole.grantAction('tickets:view', { fields: ['id', 'title'] });
+
+    const users = app.db.getRepository('users');
+    const victim = await users.create({
+      values: {
+        username: `compound_nested_victim_${Date.now()}`,
+        password: 'old-password',
+        nickname: 'Nested victim',
+      },
+    });
+    const beforePassword = victim.get('password');
+    const agent = await app.agent().login(userId);
+
+    const created = await agent.resource('tickets').firstOrCreate({
+      filterKeys: ['title'],
+      updateAssociationValues: ['assignee'],
+      values: {
+        title: 'normal-ticket',
+        assignee: { id: victim.id, password: 'new-password' },
+      },
+    });
+    expect(created.statusCode).toBe(200);
+    const ticketId = created.body.data.id;
+
+    const repeated = await agent.resource('tickets').firstOrCreate({
+      filterKeys: ['title'],
+      values: { title: 'normal-ticket' },
+    });
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.body.data.id).toBe(ticketId);
+
+    await victim.reload();
+    expect(victim.get('password')).toBe(beforePassword);
   });
 
   it('enforces actual action permissions for external data sources', async () => {
