@@ -21,8 +21,8 @@ import Mermaid from 'mermaid';
 export default function mermaidPlugin(md: MarkdownIt, options: any) {
   // Setup Mermaid
   Mermaid.initialize({
-    securityLevel: 'loose',
     ...options,
+    securityLevel: 'strict',
   });
 
   function getLangName(info: string): string {
@@ -71,13 +71,15 @@ export default function mermaidPlugin(md: MarkdownIt, options: any) {
         element,
       );
     } catch (e) {
-      return `<div class="alert alert-danger">${e}</div>`;
+      return `<div class="alert alert-danger">${md.utils.escapeHtml(String(e))}</div>`;
     } finally {
       element.remove();
     }
 
     // Store encoded image data
-    imageAttrs.push(['src', `data:image/svg+xml,${encodeURIComponent(imageHTML)}`]);
+    const src = `data:image/svg+xml,${encodeURIComponent(imageHTML)}`;
+    env.diagramImages?.add(src);
+    imageAttrs.push(['src', src]);
     return `<img ${slf.renderAttrs({ attrs: imageAttrs })}>`;
   }
 

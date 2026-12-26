@@ -7,22 +7,50 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { render } from '@nocobase/test/client';
+import { render, waitFor } from '@nocobase/test/client';
 import { sanitizeRichTextHtml } from '@nocobase/utils/client';
+import Mermaid from 'mermaid';
 import React from 'react';
 import { DisplayMarkdown } from '../DisplayMarkdown';
+import { parseMarkdown } from '../util';
 
-vi.mock('../util', () => ({
-  useParseMarkdown: (value: string) => ({ html: value }),
-  convertToText: (value: string) => {
-    const element = document.createElement('div');
-    element.innerHTML = value;
-    return element.textContent || '';
+vi.mock('mermaid', () => ({
+  default: {
+    initialize: vi.fn(),
+    mermaidAPI: {
+      render: (_id: string, _source: string, done: (svg: string) => void) => done('<svg></svg>'),
+    },
   },
 }));
 
 describe('DisplayMarkdown', () => {
-  it('sanitizes HTML mode', () => {
+  it('renders diagrams in strict mode and never trusts their source in another document', async () => {
+    const html = await parseMarkdown('```mermaid\ngraph LR\nA-->B\n```');
+    expect(Mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({ securityLevel: 'strict' }));
+    expect(html).toContain('src="data:image/svg+xml,');
+    expect(await parseMarkdown(html)).not.toContain('data:image/svg+xml,');
+  });
+
+  it('filters Markdown by default and preserves tables and code highlighting', async () => {
+    const value = [
+      '<img src="/example.png" onerror="untrusted">',
+      '',
+      '| Item |',
+      '| :--: |',
+      '| **A** |',
+      '',
+      '```js',
+      'const value = 1;',
+      '```',
+    ].join('\n');
+    const { container } = render(<DisplayMarkdown value={value} overflowMode="ellipsis" />);
+    await waitFor(() => expect(container.querySelector('td strong')).toHaveTextContent('A'));
+    expect(container.querySelector('img')).toHaveAttribute('src', '/example.png');
+    expect(container.querySelector('img')).not.toHaveAttribute('onerror');
+    expect(container.querySelector('pre code .hljs-keyword')).toHaveTextContent('const');
+  });
+
+  it('sanitizes HTML mode', async () => {
     const { container } = render(
       <DisplayMarkdown
         value={'<p>safe</p><img src="https://example.com/image.png" onerror="alert(1)"><script>alert(1)</script>'}
@@ -31,16 +59,43 @@ describe('DisplayMarkdown', () => {
       />,
     );
 
-    expect(container.querySelector('p')).toHaveTextContent('safe');
+    await waitFor(() => expect(container.querySelector('p')).toHaveTextContent('safe'));
     expect(container.querySelector('img')).not.toHaveAttribute('onerror');
     expect(container.querySelector('script')).toBeNull();
   });
 
-  it('renders decoded text as a text node', () => {
+  it('uses the rich text policy independently of a previous Markdown render of the same text', async () => {
+    const value = '<span data-label="original" style="color:green">Label</span><code>code</code>';
+    const { container, rerender } = render(<DisplayMarkdown value={value} />);
+    await waitFor(() => expect(container.querySelector('code')).toHaveTextContent('code'));
+    const sanitize = vi.fn(sanitizeRichTextHtml);
+    rerender(<DisplayMarkdown value={value} sanitizeHtml={sanitize} />);
+    await waitFor(() => expect(container.querySelector('code')).toBeNull());
+    expect(sanitize).toHaveBeenCalledWith(expect.stringContaining('data-label="original"'));
+    expect(container.querySelector('span')).not.toHaveAttribute('data-label');
+    expect(container.querySelector('span')).not.toHaveAttribute('style');
+    rerender(<DisplayMarkdown value={value} />);
+    await waitFor(() => expect(container.querySelector('code')).toHaveTextContent('code'));
+  });
+
+  it('retries a failed render of the same source', async () => {
+    const { default: md } = await import('../md');
+    const renderer = vi.spyOn(md, 'render').mockImplementationOnce(() => {
+      throw new Error('Temporary error');
+    });
+    try {
+      expect(await parseMarkdown('**Retry**')).toBe('**Retry**');
+      expect(await parseMarkdown('**Retry**')).toContain('<strong>Retry</strong>');
+    } finally {
+      renderer.mockRestore();
+    }
+  });
+
+  it('renders decoded text as a text node', async () => {
     const payload = '&lt;img src=x onerror=alert(document.domain)&gt;';
     const { container } = render(<DisplayMarkdown value={payload} sanitizeHtml={sanitizeRichTextHtml} textOnly />);
 
-    expect(container).toHaveTextContent('<img src=x onerror=alert(document.domain)>');
+    await waitFor(() => expect(container).toHaveTextContent('<img src=x onerror=alert(document.domain)>'));
     expect(container.querySelector('img')).toBeNull();
   });
 });
