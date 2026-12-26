@@ -646,7 +646,9 @@ export class FilterFormItemModel extends FilterableItemModel<{
     let rawValue = fieldValue;
 
     if (!this.mounted) {
-      const sourceValue = isFilterValueEmpty(fieldValue) ? this.getDefaultValue() : fieldValue;
+      // _.isEmpty 会把数字和布尔值当作空值，其他类型沿用原有的字段默认值回退规则。
+      const isNumberOrBoolean = typeof fieldValue === 'number' || typeof fieldValue === 'boolean';
+      const sourceValue = !isNumberOrBoolean && _.isEmpty(fieldValue) ? this.getDefaultValue() : fieldValue;
       rawValue = normalizeAssociationDefaultFilterValue(sourceValue, this.subModels?.field);
     }
 
