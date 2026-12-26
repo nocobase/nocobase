@@ -306,6 +306,7 @@
   "devDependencies": {
     "@ai-sdk/openai-compatible": "catalog:",
     "@nocobase/app-plugin-agents": "workspace:*",
+    "@nocobase/app-plugin-scheduler": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@testing-library/jest-dom": "catalog:",
