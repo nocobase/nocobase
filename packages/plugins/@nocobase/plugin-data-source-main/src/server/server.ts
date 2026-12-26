@@ -35,6 +35,7 @@ import { beforeCreateForViewCollection } from './hooks/beforeCreateForViewCollec
 import { beforeDestoryField } from './hooks/beforeDestoryField';
 import { CollectionModel, FieldModel } from './models';
 import collectionActions from './resourcers/collections';
+import { createCollectionOptionValidator, isMappingPath } from './collection-options';
 import viewResourcer from './resourcers/views';
 import mainDataSourceResource from './resourcers/main-data-source';
 import { registerDataSourceMainMcpPostProcessors } from './mcp-post-processors';
@@ -408,6 +409,46 @@ export class PluginDataSourceMainServer extends Plugin {
     };
 
     this.app.on('beforeStart', loadCollections);
+
+    const validateOptions = createCollectionOptionValidator(this.db.sequelize.getDialect());
+    this.app.resourceManager.use(async function validateCollectionOptions(ctx, next) {
+      const { resourceName, actionName, params, sourceId } = ctx.action;
+      const values = params.values ?? ctx.request.body;
+      let path = validateOptions(resourceName, actionName, values);
+      // Recheck unusual legacy mappings against the exact row. Never change what the action saves.
+      if (path && actionName !== 'create' && !Array.isArray(values) && isMappingPath(path)) {
+        const resource = resourceName === 'sqlCollection' ? 'collections' : resourceName;
+        const input = actionName === 'apply' ? { ...values.settings, ...values } : values;
+        let target = resource === 'fields' ? 'key' : 'name';
+        let key = params.filterByTk;
+        if (actionName === 'apply') {
+          key = resource === 'fields' ? input.name : input.name || key;
+        } else if (actionName === 'updateOrCreate' || actionName === 'firstOrCreate') {
+          const keys = params.filterKeys;
+          if (lodash.isEqual(keys, ['key'])) target = 'key';
+          key = lodash.isEqual(keys, [target]) ? input[target] : undefined;
+        } else if (actionName === 'update' && key == null && params.filter) {
+          if (typeof params.filter.key === 'string') target = 'key';
+          key = params.filter[target];
+        }
+        if (typeof key === 'string' && key) {
+          const repository = ctx.db.getRepository(resource, sourceId);
+          const stored =
+            resource === 'fields' && actionName === 'apply'
+              ? typeof input.collectionName === 'string' &&
+                (await repository.findOne({ filter: { name: key, collectionName: input.collectionName } }))
+              : await repository.findOne({
+                  filter: { [target]: key },
+                  appends: resource === 'collections' && Array.isArray(input.fields) ? ['fields'] : [],
+                });
+          if (stored) path = validateOptions(resourceName, actionName, values, stored.toJSON());
+        }
+      }
+      if (path) {
+        return ctx.throw(400, ctx.i18n.t('Invalid collection option at {{path}}', { ns: 'data-source-main', path }));
+      }
+      await next();
+    });
 
     this.app.resourceManager.use(async function pushUISchemaWhenUpdateCollectionField(ctx, next) {
       const { resourceName, actionName } = ctx.action;
