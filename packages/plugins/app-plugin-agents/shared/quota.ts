@@ -7,10 +7,11 @@ export interface QuotaLocation {
   readonly resetsAt: string | null;
 }
 
-/** A quota mark identity; unrelated usage snapshots do not invalidate a clear. */
+/** The quota records to clear: a mark and the usage reported for it. Unrelated usage does not invalidate a clear. */
 export interface QuotaMarkTarget {
   readonly tool: AgentTool;
   readonly scope: 'tool' | 'provider' | 'model';
   readonly target: string;
-  readonly window: string;
+  /** One usage window; every window of the target when left out. */
+  readonly window?: string;
 }

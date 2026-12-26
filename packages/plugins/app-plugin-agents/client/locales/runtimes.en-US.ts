@@ -80,10 +80,10 @@ const runtimesEnUS = {
       resets: 'Resets {{time}}',
       near: 'Near limit',
       clear: 'Clear',
-      clearMark: 'Clear mark',
-      confirmTitle: 'Clear the quota mark on {{target}}?',
+      clearMark: 'Clear records',
+      confirmTitle: 'Clear old quota records for {{target}}?',
       confirm:
-        'Clear it only after confirming the quota is restored. {{target}} gets work again right away; if the quota is still used up, the next run marks it again.',
+        'Clear them only after confirming the quota is restored. {{target}} gets work again right away, and the next run reports its actual usage again.',
       observed: 'Last reported {{time}}',
       usedPercent: '{{percent}}% used',
       noUsage: 'No quota data yet',

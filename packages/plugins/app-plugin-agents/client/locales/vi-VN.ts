@@ -1130,10 +1130,10 @@ const viVN: LocaleResource<typeof enUS> = {
       resets: 'Đặt lại {{time}}',
       near: 'Gần đến giới hạn',
       clear: 'Xóa',
-      clearMark: 'Xóa dấu',
-      confirmTitle: 'Xóa dấu hạn ngạch của {{target}}?',
+      clearMark: 'Xóa bản ghi',
+      confirmTitle: 'Xóa các bản ghi hạn ngạch cũ của {{target}}?',
       confirm:
-        'Chỉ xóa sau khi xác nhận hạn ngạch đã được khôi phục. {{target}} nhận việc trở lại ngay; nếu hạn ngạch vẫn hết, lần chạy tiếp theo sẽ đánh dấu lại.',
+        'Chỉ xóa sau khi xác nhận hạn ngạch đã được khôi phục. {{target}} nhận việc trở lại ngay và lần chạy tiếp theo sẽ báo cáo lại mức sử dụng thực tế.',
       observed: '{{time}} được báo cáo lần cuối',
       usedPercent: '{{percent}}% đã sử dụng',
       noUsage: 'Chưa có dữ liệu hạn mức',

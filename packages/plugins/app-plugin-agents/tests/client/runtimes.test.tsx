@@ -689,6 +689,58 @@ describe('runtimes page', () => {
     });
   });
 
+  it('clears everything that holds a tool back at its pause threshold, keeping the threshold', async () => {
+    const usage = (scope: 'tool' | 'model', target: string) => ({
+      tool: 'claude' as const,
+      scope,
+      target,
+      window: 'seven_day',
+      usedPercent: 80,
+      resetsAt: null,
+      observedAt: new Date().toISOString(),
+    });
+    runners[0] = {
+      ...runners[0]!,
+      canClearQuota: true,
+      quotaLimits: { claude: 75 },
+      quotaUsage: [usage('tool', ''), usage('model', 'claude-opus-5-5')],
+      unavailableModels: [],
+    };
+    api.routes['POST settings/agents/runners/r1/quota/clear'] = (request) => {
+      const { target } = request.json as { target: string };
+      runners[0] = {
+        ...runners[0]!,
+        quotaUsage: runners[0]!.quotaUsage!.filter((u) => u.target !== target),
+      };
+      return undefined;
+    };
+    renderPage(<RuntimesPage />);
+    const row = within(await openSheet()).getByTestId('runner-tool-claude');
+    expect(row).toHaveTextContent('runtimes.quota.ceilingReached');
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'runtimes.quota.clear' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'runtimes.quota.clearMark',
+      }),
+    );
+    await waitFor(() =>
+      expect(row).not.toHaveTextContent('runtimes.quota.ceilingReached'),
+    );
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear').map(
+        (call) => call.json,
+      ),
+    ).toEqual([
+      { tool: 'claude', scope: 'tool', target: '' },
+      { tool: 'claude', scope: 'model', target: 'claude-opus-5-5' },
+    ]);
+    expect(
+      within(row).getByRole('spinbutton', { name: /ceilingInput/ }),
+    ).toHaveValue(75);
+  });
+
   it('hides clearing a known-reset quota mark from readers', async () => {
     runners[0] = {
       ...runners[0]!,

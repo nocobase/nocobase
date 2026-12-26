@@ -1054,10 +1054,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       resets: '重設 {{time}}',
       near: '接近極限',
       clear: '清除',
-      clearMark: '清除標記',
-      confirmTitle: '清除 {{target}} 的額度標記？',
+      clearMark: '清除記錄',
+      confirmTitle: '清除 {{target}} 的舊額度記錄？',
       confirm:
-        '確認額度已恢復後再清除。清除後 {{target}} 立即可以繼續領取工作；如果額度其實仍未恢復，下次執行會重新標記。',
+        '確認額度已恢復後再清除。清除後 {{target}} 立即可以繼續領取工作，下次執行會重新報告實際用量。',
       observed: '最後報告 {{time}}',
       usedPercent: '{{percent}}% 使用',
       noUsage: '暫無額度資料',

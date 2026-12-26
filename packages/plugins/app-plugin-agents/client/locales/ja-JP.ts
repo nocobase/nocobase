@@ -1149,10 +1149,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       resets: '{{time}} にリセット',
       near: '上限間近',
       clear: '解除',
-      clearMark: '利用枠切れの表示を解除',
-      confirmTitle: '「{{target}}」の利用枠切れの表示を解除しますか？',
+      clearMark: '記録を解除',
+      confirmTitle: '「{{target}}」の古い利用枠の記録を解除しますか？',
       confirm:
-        '利用枠が回復したことを確認してから解除してください。解除すると、「{{target}}」はすぐに作業を受け取れるようになります。利用枠がまだ回復していない場合は、次の実行で再び利用枠切れになります。',
+        '利用枠が回復したことを確認してから解除してください。解除すると、「{{target}}」はすぐに作業を受け取れるようになり、次の実行で実際の使用量が改めて報告されます。',
       observed: '最終報告：{{time}}',
       usedPercent: '{{percent}}% 使用済み',
       noUsage: '利用枠のデータはまだありません',

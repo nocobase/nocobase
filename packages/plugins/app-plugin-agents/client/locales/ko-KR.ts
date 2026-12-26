@@ -1126,10 +1126,10 @@ const koKR: LocaleResource<typeof enUS> = {
       resets: '{{time}} 초기화',
       near: '한도 임박',
       clear: '해제',
-      clearMark: '소진 표시 해제',
-      confirmTitle: '“{{target}}”의 할당량 소진 표시를 해제하시겠습니까?',
+      clearMark: '기록 해제',
+      confirmTitle: '“{{target}}”의 이전 할당량 기록을 해제하시겠습니까?',
       confirm:
-        '할당량을 다시 사용할 수 있는지 확인한 후에만 해제하세요. 해제하면 “{{target}}”에서 바로 다시 작업을 받습니다. 할당량이 아직 소진된 상태라면 다음 실행 때 다시 표시됩니다.',
+        '할당량을 다시 사용할 수 있는지 확인한 후에만 해제하세요. 해제하면 “{{target}}”에서 바로 다시 작업을 받고, 다음 실행 때 실제 사용량을 다시 보고합니다.',
       observed: '마지막 보고: {{time}}',
       usedPercent: '{{percent}}% 사용됨',
       noUsage: '할당량 데이터가 없습니다',

@@ -1171,10 +1171,10 @@ const deDE: LocaleResource<typeof enUS> = {
       resets: 'Setzt {{time}} zurück',
       near: 'Nahe an der Grenze',
       clear: 'Leeren',
-      clearMark: 'Markierung löschen',
-      confirmTitle: 'Kontingentmarkierung für {{target}} löschen?',
+      clearMark: 'Einträge löschen',
+      confirmTitle: 'Alte Kontingentdaten für {{target}} löschen?',
       confirm:
-        'Löschen Sie sie erst, wenn das Kontingent wiederhergestellt ist. {{target}} bekommt sofort wieder Arbeit; ist das Kontingent noch erschöpft, markiert der nächste Lauf es erneut.',
+        'Löschen Sie sie erst, wenn das Kontingent wiederhergestellt ist. {{target}} bekommt sofort wieder Arbeit, und der nächste Lauf meldet den tatsächlichen Verbrauch erneut.',
       observed: 'Zuletzt gemeldet {{time}}',
       usedPercent: '{{percent}}% verwendet',
       noUsage: 'Noch keine Kontingentdaten',

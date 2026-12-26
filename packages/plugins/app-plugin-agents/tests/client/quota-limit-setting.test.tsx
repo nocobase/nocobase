@@ -17,7 +17,12 @@ beforeEach(() =>
 it('validates and saves a ceiling, preserving other tools, and can remove it', async () => {
   const data = runner('r1', { canManage: true, quotaLimits: { codex: 90 } });
   const view = renderPage(
-    <QuotaLimitSetting runner={data} tool='claude' now={Date.now()} />,
+    <QuotaLimitSetting
+      runner={data}
+      tool='claude'
+      now={Date.now()}
+      onClear={() => {}}
+    />,
   );
   const input = screen.getByRole('spinbutton');
   fireEvent.change(input, { target: { value: '101' } });
@@ -44,6 +49,7 @@ it('validates and saves a ceiling, preserving other tools, and can remove it', a
       runner={{ ...data, quotaLimits: { claude: 80 } }}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '' } });
@@ -75,6 +81,7 @@ it('shows a reached ceiling and keeps settings read only without management perm
       })}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   expect(screen.getByRole('status').textContent).toContain(
@@ -87,6 +94,7 @@ it('shows a reached ceiling and keeps settings read only without management perm
     'runtimes.quota.ceilingPaused',
   );
   expect(screen.getByRole('spinbutton').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('shows an empty disabled input when a viewer has no configured ceiling', () => {
@@ -95,6 +103,7 @@ it('shows an empty disabled input when a viewer has no configured ceiling', () =
       runner={runner('r1', { canManage: false })}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   const input = screen.getByRole('spinbutton') as HTMLInputElement;
@@ -122,7 +131,12 @@ it('clears the reached label after the saved ceiling is raised above usage', () 
     ],
   });
   const view = renderPage(
-    <QuotaLimitSetting runner={data} tool='claude' now={Date.now()} />,
+    <QuotaLimitSetting
+      runner={data}
+      tool='claude'
+      now={Date.now()}
+      onClear={() => {}}
+    />,
   );
   expect(screen.getByRole('status')).toBeTruthy();
   view.unmount();
@@ -131,6 +145,7 @@ it('clears the reached label after the saved ceiling is raised above usage', () 
       runner={{ ...data, quotaLimits: { claude: 80 } }}
       tool='claude'
       now={Date.now()}
+      onClear={() => {}}
     />,
   );
   expect(screen.queryByRole('status')).toBeNull();
