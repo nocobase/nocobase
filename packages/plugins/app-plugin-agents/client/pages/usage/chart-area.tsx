@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { agentsKeys } from '../../api/keys.js';
 import { AgLoadError } from '../../components/ag-states.js';
 import { Skeleton } from '../../components/ui/skeleton.js';
+import { loadCharts } from './load-charts.js';
 
 /**
  * Where a usage chart goes. The charts are a large download of their own, made after the figures beside them have
@@ -21,7 +22,7 @@ export function ChartArea({
   const { t } = useTranslation();
   const charts = useQuery({
     queryKey: agentsKeys.usageCharts,
-    queryFn: () => import('./charts.js'),
+    queryFn: loadCharts,
     retry: false,
     staleTime: Infinity,
     gcTime: Infinity,

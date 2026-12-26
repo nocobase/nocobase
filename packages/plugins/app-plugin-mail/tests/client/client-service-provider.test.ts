@@ -59,6 +59,11 @@ describe('Mail client ServiceProvider', () => {
       await firstMail.listAccounts();
       expect(firstRequest).toHaveBeenCalledOnce();
       expect(secondRequest).not.toHaveBeenCalled();
+      // The badge's count and every other call go through the same client, which an async function can hand on.
+      firstRequest.mockResolvedValue({ data: 3 });
+      expect(await (async () => firstMail)()).toBe(firstMail);
+      expect(await firstMail.getUnreadCount()).toBe(3);
+      expect(firstMail.listFolders).toBe(firstMail.listFolders);
       await first.shutdown();
       await secondMail.listAccounts();
       expect(secondRequest).toHaveBeenCalledOnce();

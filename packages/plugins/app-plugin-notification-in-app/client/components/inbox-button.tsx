@@ -7,6 +7,7 @@ import { useMatch, useNavigate } from 'react-router';
 import type { InboxItem } from '../api.js';
 import { useInboxUnreadCount } from '../inbox/index.js';
 import { usePendingTotal } from './inbox-badge.js';
+import { loadPopoverBody } from './load-popover-body.js';
 import { Button } from './ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
@@ -30,8 +31,7 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
   const [wanted, setWanted] = useState(false);
   const body = useQuery({
     queryKey: POPOVER_BODY_KEY,
-    queryFn: async () =>
-      (await import('./inbox-popover-body.js')).InboxPopoverBody,
+    queryFn: loadPopoverBody,
     enabled: wanted || open,
     retry: false,
     staleTime: Infinity,

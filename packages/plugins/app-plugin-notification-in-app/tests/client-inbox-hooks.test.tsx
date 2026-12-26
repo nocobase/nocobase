@@ -49,9 +49,12 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   };
 });
 
+vi.mock('../client/unread-count.js', () => ({
+  fetchUnreadCount: mocks.fetchUnreadCount,
+}));
+
 vi.mock('../client/api.js', () => ({
   fetchInbox: mocks.fetchInbox,
-  fetchUnreadCount: mocks.fetchUnreadCount,
   fetchUnreadByCategory: mocks.fetchUnreadByCategory,
   mutateInboxItem: mocks.mutateInboxItem,
   markInboxRead: mocks.markInboxRead,
