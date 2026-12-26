@@ -15,6 +15,7 @@ import { ChildOptions, SchemaNode, TargetPosition } from './dao/ui_schema_node_d
 
 export interface GetJsonSchemaOptions {
   includeAsyncNode?: boolean;
+  preserveChildAsync?: boolean;
   readFromCache?: boolean;
   transaction?: Transaction;
 }
@@ -1699,7 +1700,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     return model;
   }
 
-  static nodesToModel(nodes: any[], rootUid: string) {
+  static nodesToModel(nodes: any[], rootUid: string, preserveChildAsync = false) {
     // 1. 建立 uid 到 node 的映射
     const nodeMap = new Map<string, any>();
     for (const node of nodes) {
@@ -1720,13 +1721,17 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       const { subKey, subType } = this.optionsToJson(child.options);
       if (!subKey) continue;
       // 递归处理子节点
-      const model = FlowModelRepository.nodesToModel(nodes, child['uid']) || {
+      const model = FlowModelRepository.nodesToModel(nodes, child['uid'], preserveChildAsync) || {
         ...this.optionsToJson(child.options),
         uid: child['uid'],
         sortIndex: child.sort,
       };
       // 保证 sortIndex
       model.sortIndex = child.sort;
+      // Template copies need the flag stored on the tree path, outside the model options.
+      if (preserveChildAsync) {
+        model.async = !!child.async;
+      }
       if (subType === 'array') {
         if (!subModels[subKey]) subModels[subKey] = [];
         subModels[subKey].push(model);
@@ -1879,7 +1884,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
 
   async findModelById(uid: string, options?: GetJsonSchemaOptions) {
     const nodes = await this.findNodesById(uid, options);
-    return FlowModelRepository.nodesToModel(nodes, uid);
+    return FlowModelRepository.nodesToModel(nodes, uid, options?.preserveChildAsync);
   }
 
   async findModelNodeSnapshotById(uid: string, options?: Transactionable): Promise<FlowModelNodeSnapshot | null> {

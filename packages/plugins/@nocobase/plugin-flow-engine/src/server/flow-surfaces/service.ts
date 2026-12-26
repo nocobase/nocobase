@@ -7992,6 +7992,7 @@ export class FlowSurfacesService {
     const sourceNode = await this.repository.findModelById(rootUid, {
       transaction: options.transaction,
       includeAsyncNode: true,
+      preserveChildAsync: true,
     });
     if (!sourceNode?.uid) {
       throwBadRequest(
