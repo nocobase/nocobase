@@ -197,6 +197,20 @@ describe('formatting', () => {
     expect(formatAgo('2026-12-13T07:58:00.000Z', 'zh-CN', NOW)).toBe('2分钟前');
   });
 
+  it('moves to the next unit when the rounded value reaches it', () => {
+    const ago = (seconds: number) =>
+      formatAgo(new Date(NOW - seconds * 1000).toISOString(), 'en-US', NOW);
+    expect(ago(59 * 60 + 29)).toBe('59 minutes ago');
+    expect(ago(59 * 60 + 50)).toBe('1 hour ago');
+    expect(ago(23 * 3600 + 50 * 60)).toBe('yesterday');
+    const wrong: string[] = [];
+    for (let seconds = 60; seconds < 3 * 86400; seconds += 7) {
+      const label = ago(seconds);
+      if (label === '60 minutes ago' || label === '24 hours ago') wrong.push(`${seconds}: ${label}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('survives an unreadable time or locale', () => {
     expect(formatAgo('not a time', 'en-US', NOW)).toBe('');
     expect(formatAgo('2026-12-13T07:58:00.000Z', 'not a locale!', NOW)).toBe(
