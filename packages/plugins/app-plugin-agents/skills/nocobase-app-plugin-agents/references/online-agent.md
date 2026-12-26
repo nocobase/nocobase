@@ -10,21 +10,49 @@ Import the original `agentsToken` from `@nocobase/app-plugin-agents/server/token
 
 Application dependencies and function parameters use the complete `OnlineAgentService` type. Resolve the shared instance through `agentsToken`; do not introduce another service interface or a method-only type projection. `OnlineAgent` is the common public session interface, with `history(): Promise<AppUIMessage[]>`, session identity, status, cancellation and finalization. `RealtimeOnlineAgent extends OnlineAgent` adds `send`, `receive`, `backend`, required `approve`, `resend` and `messages`; `BackgroundOnlineAgent extends OnlineAgent` adds `run`, `get` and `try`, without `send` or browser `receive`. The service's `realtime()` and `background()` factories return the corresponding interfaces, implemented by the actual session classes rather than inline facade objects.
 
-`onlineAgent.configurator` is the `OnlineAgentConfigurator` (the configuration component). Register global layers, named business scopes and versioned tools once at application boot. It resolves prompts, variables, model lists and tool sets; a Scope selects ordinary configuration and grants no business permission.
+`onlineAgent.configurator` is the `OnlineAgentConfigurator` (the configuration component). Register versioned tools, named Scopes and global Scopes once at application boot. It resolves prompts, variables, model lists and tool sets; a Scope selects ordinary configuration and grants no business permission. [Enforce permissions in every tool](#enforce-permissions-in-every-tool) covers tools, and [Preset new conversations with Scopes](#preset-new-conversations-with-scopes) covers when and how to use a Scope.
+
+## Enforce permissions in every tool
+
+Registering a tool gives the model a business API endpoint. The framework checks no business permission before it runs `execute`, so a tool needs every check the equivalent HTTP route has.
+
+- Check the current user's permission with `context.authorization` inside `execute`, on every call, read-only tools included. Do not check once at registration or in a factory.
+- Use the check that fits the action. `policy(check)`, or `policies(check)` for several tables, is for an action bound to a collection: it throws when the user lacks the action and otherwise returns the row and field policy to apply with `withPolicy(policy)`. `require(check)` is for an action without a table binding; on a data-bound action it throws even for people who hold the action.
+- Call the same business service as the page's API, so its permissions, data range and business rules apply. Do not write a second query or write path in the tool.
+- Never trust a user ID, role or permission the model passes in. The user is `context.user`; a record ID from the model is untrusted input.
+- When the user has no permission, throw or return an explicit refusal, without business data. The model reads the error message.
+
+Each message, resend or approval request brings the caller's current authorization, so a revoked permission is refused from the next one. Checks are cached within one turn. In code that keeps a session object across turns, build a new `OnlineAgentContext` for each turn.
+
+None of these replaces the check inside the tool:
+
+| Not a permission check                    | What it really does                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| A Scope, even one that checks permissions | Chooses a conversation's configuration; existing conversations keep their tools |
+| A hidden page button                      | Hides one entry; the API still accepts the Scope name                           |
+| A prompt                                  | Asks the model, which may not comply                                            |
+| `needsApproval`                           | Asks the person to confirm an operation, not whether they may do it             |
+| `public` projections                      | Choose what the interface shows; `execute` has already run                      |
+
+The example registers a tool and a Scope whose users are limited. `viewInvoices` is the action the invoice page's API checks. `useInvoiceAssistant` is an action without a table binding, registered with `authz.resources.define` and granted to the people who may start this assistant (see the `nocobase-app-plugin-authorization` Skill).
 
 ```ts
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-import type {
-  OnlineAgentService,
-  OnlineAgentToolContext,
-} from '@nocobase/app-plugin-agents/server/online-agent';
+import type { OnlineAgentService } from '@nocobase/app-plugin-agents/server/online-agent';
+import { actionAccess } from '@nocobase/authorization/core';
+import type { RepositoryPolicy } from '@nocobase/db';
 import type { ServiceResolver, ServiceToken } from '@nocobase/service-provider';
 import { z } from 'zod';
 
+// Keep these in shared/access.ts, where the page's API and buttons use them too.
+export const viewInvoices = actionAccess('invoices', 'view');
+export const useInvoiceAssistant = actionAccess('invoiceAssistant', 'use');
+
 type InvoiceService = {
+  /** The method the page's API calls; it reads through `withPolicy(policy)`. */
   read(
     id: string,
-    actor: OnlineAgentToolContext,
+    policy: RepositoryPolicy,
   ): Promise<{ id: string; total: number }>;
 };
 
@@ -37,28 +65,141 @@ export function configureInvoices(
   online.configurator.registerTool('read_invoice', {
     version: '1',
     definition: (services) => ({
+      description: 'Read one invoice by its ID.',
       inputSchema: z.object({ id: z.string() }),
-      execute: ({ id }, { context }) =>
-        services.resolve(invoiceToken).read(id, context),
+      execute: async ({ id }, { context }) => {
+        // Required on every call: a Scope does not protect this tool.
+        const policy = await context.authorization.policy(viewInvoices);
+        return services.resolve(invoiceToken).read(id, policy); // Row and field rules.
+      },
     }),
   });
-  online.configurator.registerOnlineAgentGlobalScope({
-    model: ['billing-models/chat'],
-    systemPromptTemplate: 'Answer using the authorized business tools.',
-  });
-  online.configurator.registerOnlineAgentScope('invoices', {
-    tool: ['read_invoice'],
-    systemPromptTemplate: {
-      variableSchema: z.object({ invoiceId: z.string() }),
-      template: (context) =>
-        `${context.systemPrompt}\nInvoice reference: ${JSON.stringify(context.variable)}`,
-    },
+  online.configurator.registerOnlineAgentScope('invoices', async (context) => {
+    // Limits who may start with this Scope. Tools must still check on every call.
+    await context.authorization.require(useInvoiceAssistant);
+    return {
+      agentId: 'online',
+      tool: ['read_invoice'],
+      systemPromptTemplate: {
+        // Optional: `openScopedChat()` creates the conversation without variables.
+        variableSchema: z.object({ invoiceId: z.string().optional() }),
+        template: ({ systemPrompt, variable }) =>
+          `${systemPrompt ?? ''}\nAnswer using the invoice tools. Invoice reference: ${JSON.stringify(variable ?? {})}`,
+      },
+    };
   });
   return online;
 }
 ```
 
-Replace `billing-models/chat` with an enabled chat model in the application's existing model services. Model credentials remain in that service. Factories resolve application dependencies once and must not capture a current user. Each tool invocation receives fresh `OnlineAgentToolContext`: user, current authorization, complete entry credentials, business data, signal and the authoritative runtime `sessionId`. Forward it to the original business service; retain its object, row and field checks. Never use model-provided user/session IDs as authority. Keep secrets out of tool output, prompts, variables and saved configuration. Every tool result and async yield must already be lossless JSON: convert Date to an ISO string and other business objects to intentional JSON values inside `execute`. Non-JSON returns are rejected, not implicitly serialized or retried. The SDK's `toModelOutput` derives model input from that raw JSON without replacing the saved result.
+A write tool follows the same pattern with the write action's own check. A tool for an action without a table binding calls `await context.authorization.require(check)` first.
+
+**Wrong:** the Scope hides the tool from people without permission, but the tool itself checks nothing.
+
+```ts
+// Do not do this.
+online.configurator.registerTool('read_invoice', {
+  version: '1',
+  definition: (services) => ({
+    inputSchema: z.object({ id: z.string() }),
+    execute: ({ id }) => services.resolve(invoiceToken).readAny(id), // No check.
+  }),
+});
+online.configurator.registerOnlineAgentScope('invoices', async (context) => ({
+  tool: (await context.authorization.can(viewInvoices)) ? ['read_invoice'] : [],
+}));
+```
+
+A conversation created while the user had permission keeps `read_invoice` after the permission is revoked, and the next call still returns the invoice. Any other Scope that lists the tool exposes it too.
+
+Factories resolve application dependencies once and must not capture a current user. Each tool invocation receives `OnlineAgentToolContext`: user, current authorization, complete entry credentials, business data, signal and the authoritative runtime `sessionId`. Never use model-provided user/session IDs as authority. Keep secrets out of tool output, prompts, variables and saved configuration. Every tool result and async yield must already be lossless JSON: convert Date to an ISO string and other business objects to intentional JSON values inside `execute`. Non-JSON returns are rejected, not implicitly serialized or retried. The SDK's `toModelOutput` derives model input from that raw JSON without replacing the saved result.
+
+## Preset new conversations with Scopes
+
+A Scope is a preset for new conversations: the prompt, tools, model and variables a conversation starts with. It is not a permission scope. A **named Scope** applies to conversations that select its name; a **global Scope** applies to every new conversation.
+
+Two other things share the name and are unrelated: an API key's scope limits what the key may do, and `scopes.register()` registers what variables and default Skills belong to, such as a project.
+
+### When to use one
+
+| Situation                                                                                 | Use                                                                                                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A business page opens a dedicated chat, such as a ticket assistant or an approval builder | Named Scope                                                                                                                          |
+| A background job generates a result in a fixed format, such as a study plan draft         | Named Scope, with `tool: []` when it needs no tools                                                                                  |
+| A channel needs other tools or prompts, such as an IM assistant                           | Named Scope                                                                                                                          |
+| Every new conversation in the application needs the same prompt or tools                  | Global Scope. Leave out tools that only native conversations can use, because Runner conversations read the global configuration too |
+| The assistant only needs to know which record the user is looking at                      | No Scope: use [page context](ui-customization.md#3-extension-points)                                                                 |
+| One place in server code needs a one-off configuration                                    | No Scope: pass the options to `realtime()` or `background()`                                                                         |
+| Controlling who may read or write data                                                    | **Never a Scope**: check in the tool and the business service                                                                        |
+
+### Set one up
+
+1. In a server provider's `boot()`, register each tool and each Scope once, as in the example above. A second registration of the same name throws.
+2. List only the tools this situation needs. `{}` means "nothing specified", not "no tools": the conversation gets the global Scope's tools or, when that names none, the native defaults `bash` and `skill`. Write `tool: []` for no tools. To limit the models, set `model` to enabled chat models as `<model service>/<model>`; credentials stay in the model service.
+3. Use a fixed object when the configuration is the same for everyone, and a function when it reads settings, depends on the user or limits who may select it. Keep the function free of side effects: creating one conversation may call it more than once.
+4. Declare every business variable the browser may send in `variableSchema`. Treat the values as untrusted; the tool checks permission for the record they name.
+5. Select the Scope with `realtime()` or `background()` on the server, or with `openScopedChat()` on a page:
+
+```ts
+const chat = await online.realtime(actor, {
+  scope: ['invoices'],
+  context: { variable: { invoiceId } },
+});
+const job = await online.background(actor, { scope: ['invoice-summary'] });
+```
+
+```tsx
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useChatPanel } from '@nocobase/app-plugin-agents/client/chat';
+import { useInvoiceAssistant } from '../../shared/access.js';
+
+export function InvoiceAssistantButton({
+  invoice,
+  onError,
+}: {
+  invoice: { id: string; number: string };
+  onError: (error: unknown) => void;
+}) {
+  const { openScopedChat } = useChatPanel();
+  // Only hides the button; the Scope function and the tools do the real checks.
+  const { can } = useCan(useInvoiceAssistant);
+  if (!can) return null;
+  return (
+    <button
+      type='button'
+      onClick={() =>
+        void openScopedChat({
+          scope: 'invoices',
+          subject: invoice.id,
+          pin: { kind: 'invoice', id: invoice.id, label: invoice.number },
+        }).catch(onError)
+      }
+    >
+      Ask about this invoice
+    </button>
+  );
+}
+```
+
+`openScopedChat()` sends only the Scope name when it creates the conversation, never variables, so a Scope opened this way must not require one. Pass the current record as `pin` and register its kind with `conversations.contextKinds.register`, whose resolver returns only records the user may read.
+
+### Who can register, select and restrict one
+
+- **Register:** only server code. A browser cannot register a Scope, nor override tools, the model list, Skills or the system prompt.
+- **Settings an administrator edits:** when a Scope reads its prompt, model or Skills from a settings page, the application must limit who may edit them.
+- **Select:** the framework does not restrict it. Any signed-in user who can use online chat can name any registered Scope in a request, without going through your page.
+- **Restrict selection:** write the Scope as a function that checks permission first and throws, as `invoices` does above. A fixed object cannot restrict anyone. The refusal answers 403 and creates or changes no conversation. Do not put such a check in a global Scope: it would refuse every new conversation, including those unrelated to it.
+- **This is an entry check only:** it stops creating a conversation with the Scope or switching to it. It does not affect existing conversations after a permission is revoked, and never replaces the checks in the tools.
+- **Prompts and variables are not secret:** the conversation's owner can read the system prompt and business variables from `GET /api/agents/conversations/:conversationId/config`. Never put keys in them, and check that the current user may see business data before adding it.
+
+### When it takes effect
+
+- A Scope sets the configuration once, when a conversation is created, and the result is saved with the conversation. Changing the Scope or revoking a permission later changes neither the configuration nor the tools of existing conversations. A revoked user's old conversation still lists the tool, and calling it is refused by the check in `execute`.
+- Sending a message does not run the Scope again. Only switching Scopes, changing business variables or refreshing the model list reads the relevant Scopes again. Switching to a Scope that omits `tool` keeps the tools the conversation already had.
+- `context.business` is present only when server code passes it to `realtime()` or `background()`. It is absent when the browser creates a conversation and may be absent when a Scope is read again, so the function must work without it.
+- What the user read while they had permission stays in the conversation. An application that must stop old conversations from continuing after a revocation has to refuse the send, resend, queue and approval requests itself, by [ejecting those endpoints](../SKILL.md#eject-pages-and-endpoints): `agentsSendConversationMessage`, `agentsResendConversationMessage`, `agentsQueueConversationMessage` and `agentsRespondConversationApproval`.
+
+## How Scope configuration is resolved
 
 Layers resolve in order: global registrations, selected named scopes, then explicit options. Resolution has two phases: Providers run exactly once, see accumulated raw variables and the prompt snapshot entering resolution, and collect configuration before any prompt is rendered. Omitted fields keep their preceding value and arrays replace it, including empty arrays; context.variable is also whole-value replacement, not deep merging. All template object schemas validate only their declared fields against the final candidate, retaining defaults, transforms and object-level constraints without stripping other scopes' fields. Shared fields must normalize to identical JSON-safe values or configuration fails. A missing candidate allows schema defaults; null, arrays and scalars cannot stand in for an object schema. Each template then sees an independent copy of the same final normalized variables. Prompt assembly still follows layer order: context.systemPrompt first, then a replacing string or a function composing the accumulated context.systemPrompt. Logic requiring earlier rendered prompts belongs in a template, not a Provider.
 
