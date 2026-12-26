@@ -11,6 +11,11 @@ function: Notification delivery log
     "permission": true
   },
   {
+    "key": "notifications.deliveries-fix-failure",
+    "title": "An administrator finds out why a delivery failed and how to fix it",
+    "expected": "The Result column of the failed delivery states the precise cause. Its drawer shows the error code, the cause, a How to fix section and, when a setting fixes it, a link that opens that setting; each failed attempt states its own cause. The texts follow the interface language."
+  },
+  {
     "key": "notifications.deliveries-pages",
     "title": "An administrator pages through the delivery log",
     "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."

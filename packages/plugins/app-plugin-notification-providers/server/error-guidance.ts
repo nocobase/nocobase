@@ -1,5 +1,6 @@
 import type {
   ChannelErrorGuidance,
+  ChannelErrorInput,
   NotificationProviderErrorCategory,
 } from '@nocobase/app-plugin-notification';
 
@@ -40,10 +41,7 @@ export interface ErrorGuidanceMap {
 }
 
 export function errorGuidanceKey(
-  error: {
-    readonly code?: string;
-    readonly category?: NotificationProviderErrorCategory;
-  },
+  error: ChannelErrorInput,
   { codes, categories }: ErrorGuidanceMap,
 ): ErrorGuidanceKey | undefined {
   if (error.code !== undefined && Object.hasOwn(codes, error.code))
@@ -57,11 +55,10 @@ export function errorGuidance(
 ): ChannelErrorGuidance | undefined {
   if (!key) return undefined;
   const [group, name] = key.split('.') as [keyof Texts, string];
-  const texts = (
-    enUS.errors[group] as Readonly<
-      Record<string, { readonly summary: string; readonly action: string }>
-    >
-  )[name]!;
+  const catalogue: Readonly<
+    Record<string, { readonly summary: string; readonly action: string }>
+  > = enUS.errors[group];
+  const texts = catalogue[name];
   return {
     summary: notificationProviderText(`errors.${key}.summary`, texts.summary),
     action: notificationProviderText(`errors.${key}.action`, texts.action),

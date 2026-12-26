@@ -249,6 +249,7 @@ function renderDeliveries(
   actions: readonly string[],
   calls: Call[],
   entry: Record<string, unknown> = failed,
+  attempts: readonly object[] = [],
 ) {
   return render(
     <DeliveriesTab
@@ -281,7 +282,7 @@ function renderDeliveries(
       if (path === 'notifications/deliveries')
         return { data: [entry], meta: { statusCounts: { failed: 1 } } };
       if (path === 'notifications/deliveries/d1')
-        return { data: { ...entry, attempts: [], retryAudits: [] } };
+        return { data: { ...entry, attempts, retryAudits: [] } };
       if (path === 'notifications/deliveries/d1/retry' && method === 'POST')
         return { data: { ...failed.delivery, status: 'pending' } };
       return new Response(null, { status: 404 });
@@ -330,6 +331,48 @@ describe('delivery retry', () => {
       ).toBe(true),
     );
     expect(within(drawer).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('delivery failure', () => {
+  it('shows the cause in the list, the drawer and the attempts, with how to fix it and where', async () => {
+    const lastError = {
+      message: 'Delivery failed',
+      code: 'EAUTH',
+      category: 'authentication',
+      summary: 'The mail server refused the password',
+      action: 'Check the password of the sender.',
+      link: { text: 'Notification channels', path: '/settings/notifications' },
+    };
+    const entry = { ...failed, delivery: { ...failed.delivery, lastError } };
+    await renderDeliveries(['read'], [], entry, [
+      {
+        id: 'a1',
+        sequence: 1,
+        providerType: 'smtp',
+        status: 'failed',
+        error: lastError,
+        startedAt: '2026-11-20T08:00:00.000Z',
+        completedAt: '2026-11-20T08:00:01.000Z',
+      },
+    ]);
+    const drawer = await screen.findByRole('dialog');
+    const alert = await within(drawer).findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'EAUTHThe mail server refused the passwordHow to fixCheck the password of the sender.Notification channels',
+    );
+    expect(
+      within(alert).getByRole('link', { name: 'Notification channels' }),
+    ).toHaveAttribute('href', '/settings/notifications');
+    // The alert and the attempt in the drawer, and the row of the list behind it.
+    expect(
+      within(drawer).getAllByText(/The mail server refused the password/u),
+    ).toHaveLength(2);
+    expect(
+      within(screen.getByRole('table', { hidden: true })).getByText(
+        /The mail server refused the password/u,
+      ),
+    ).toBeInTheDocument();
   });
 });
 
@@ -1024,6 +1067,77 @@ describe('notification settings page', () => {
       'Turn it on under Authentication //evil.example/phish.',
     );
   });
+
+  it.each([
+    {
+      name: 'failed',
+      status: 'failed',
+      lastError: {
+        message: 'Delivery failed',
+        code: '19021',
+        category: 'provider',
+        summary: 'The signature check failed',
+        action: 'Copy the signing secret again.',
+      },
+      shown: [
+        '19021',
+        'The signature check failed',
+        'Copy the signing secret again.',
+      ],
+    },
+    {
+      name: 'failed without guidance',
+      status: 'failed',
+      lastError: { message: 'x', code: 'E1', category: 'recipient' },
+      shown: ['E1', 'Recipient was rejected'],
+    },
+    {
+      name: 'retrying',
+      status: 'retrying',
+      lastError: { message: 'x', category: 'rate_limit' },
+      shown: [enUS.channels.testRetrying],
+    },
+    { name: 'pending', status: 'pending', shown: [enUS.channels.testPending] },
+    { name: 'accepted', status: 'accepted', shown: ['n1'] },
+  ])(
+    'tells how a test went when it is $name, and opens its delivery',
+    async ({ status, lastError, shown }) => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage'], [channel({})], calls, {
+        answer: ({ path }) =>
+          path === 'notifications/channels/mail/test'
+            ? {
+                data: {
+                  notificationId: 'n1',
+                  status: status === 'accepted' ? 'completed' : status,
+                  delivery: { id: 'd1', status, lastError },
+                },
+              }
+            : undefined,
+      });
+      fireEvent.click(
+        within(await openMenu('mail')).getByRole('menuitem', { name: 'Test' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Send test' }),
+      );
+      const show = await within(dialog).findByRole('button', {
+        name: 'View delivery details',
+      });
+      for (const text of shown) expect(dialog).toHaveTextContent(text);
+      const sent = enUS.channels.testSent.split('{{')[0]!;
+      if (status === 'accepted') expect(dialog).toHaveTextContent(sent);
+      else expect(dialog).not.toHaveTextContent(sent);
+      fireEvent.click(show);
+      await waitFor(() =>
+        expect(calls).toContainEqual({
+          method: 'GET',
+          path: 'notifications/deliveries/d1',
+        }),
+      );
+    },
+  );
 
   it('links an issue to the runtime setting that fixes it and focuses that setting', async () => {
     // jsdom lays nothing out, so it has no scrolling.
