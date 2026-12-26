@@ -314,7 +314,7 @@ export class PluginAIServer extends Plugin {
       }
     });
     this.app.acl.allow('aiConversations', '*', 'loggedIn');
-    this.app.acl.allow('aiWorkflowTasks', '*', 'loggedIn');
+    this.app.acl.allow('aiWorkflowTasks', ['list', 'unreadCount', 'getBySession', 'accept', 'reject'], 'loggedIn');
     this.app.acl.allow('aiFiles', 'create', 'loggedIn');
     this.app.acl.allow('aiSettings', 'publicGet', 'loggedIn');
     this.app.acl.allow('ai', 'listAllEnabledModels', 'loggedIn');
