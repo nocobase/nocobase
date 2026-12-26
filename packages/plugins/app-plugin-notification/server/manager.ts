@@ -1150,6 +1150,8 @@ export class NotificationManager<
       current.deliveries.some(({ status }) => isUnattempted(status))
     ) {
       await sleep(TEST_RESULT_POLL_MS);
+      // Closed or closing meanwhile, so the store may be gone.
+      if (this.closePromise || !this.activated) break;
       const log = await this.store.getLog(sent.notificationId);
       if (!log) break;
       const { status, deliveries } = await this.statusSnapshot(log);

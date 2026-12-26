@@ -376,6 +376,42 @@ describe('delivery failure', () => {
   });
 });
 
+describe('delivery failure without steps', () => {
+  it('links the page that fixes it, without a How to fix section, and never another site', async () => {
+    const show = async (path: string) => {
+      const lastError = {
+        message: 'Delivery failed',
+        code: 'EAUTH',
+        summary: 'The mail server refused the password',
+        link: { text: 'Authentication', path },
+      };
+      const { unmount } = await renderDeliveries(['read'], [], {
+        ...failed,
+        delivery: { ...failed.delivery, lastError },
+      });
+      const alert = await within(await screen.findByRole('dialog')).findByRole(
+        'alert',
+      );
+      const found = {
+        text: alert.textContent,
+        links: within(alert)
+          .queryAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      };
+      unmount();
+      return found;
+    };
+    expect(await show('/settings/authentication')).toEqual({
+      text: 'EAUTHThe mail server refused the passwordAuthentication',
+      links: ['/settings/authentication'],
+    });
+    expect(await show('https://evil.test/')).toEqual({
+      text: 'EAUTHThe mail server refused the password',
+      links: [],
+    });
+  });
+});
+
 describe('delivery source', () => {
   it('shows the record name in the list and drawer, linked to its page', async () => {
     await renderDeliveries(['read'], [], {
@@ -1126,6 +1162,13 @@ describe('notification settings page', () => {
         name: 'View delivery details',
       });
       for (const text of shown) expect(dialog).toHaveTextContent(text);
+      // Red only once it failed for certain, as in the delivery's details.
+      if (lastError)
+        expect(
+          within(dialog)
+            .getByRole('alert')
+            .classList.contains('border-destructive/30'),
+        ).toBe(status === 'failed');
       const sent = enUS.channels.testSent.split('{{')[0]!;
       if (status === 'accepted') expect(dialog).toHaveTextContent(sent);
       else expect(dialog).not.toHaveTextContent(sent);

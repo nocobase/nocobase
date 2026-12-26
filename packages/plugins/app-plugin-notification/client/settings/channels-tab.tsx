@@ -1014,7 +1014,7 @@ function TestResult({
       <div className='space-y-3'>
         <DeliveryErrorAlert
           error={delivery.lastError}
-          failed={status !== 'unknown'}
+          failed={status === 'failed'}
           onNavigate={onNavigate}
         />
         {status === 'retrying' || status === 'unknown' ? (
