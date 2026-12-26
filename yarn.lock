@@ -5068,9 +5068,9 @@
     "@hapi/hoek" "^11.0.2"
 
 "@hono/node-server@^1.19.9 || ^2.0.5":
-  version "2.0.10"
-  resolved "https://registry.npmjs.org/@hono/node-server/-/node-server-2.0.10.tgz#cead0d97639ab138c2f5a38128931763e992afd5"
-  integrity sha512-ZcnNVhKTmyDJeg0UlnZjvM73JBsTAuhrH/J4fjwGOw59PwOW51r4J+p6CsKZWXdKSme4MFqU62CZMOsdDrU4CA==
+  version "2.1.13"
+  resolved "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.13.tgz#49c2d0a0c131cd07bba97791f56d14718030a1c0"
+  integrity sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==
 
 "@humanwhocodes/config-array@^0.13.0":
   version "0.13.0"
