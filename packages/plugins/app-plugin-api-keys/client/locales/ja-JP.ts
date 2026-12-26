@@ -46,6 +46,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: '読み込めませんでした。もう一度お試しください。',
     retry: '再試行',
     notFound: 'このキーは存在しないか、自分のキーではありません。',
+    signedOut: 'セッションの有効期限が切れました',
+    signedOutHint: 'キーを表示するには、もう一度サインインしてください。',
+    forbidden: 'アクセス権限がありません',
+    forbiddenHint:
+      'これらのキーを表示する権限がありません。管理者に連絡してください。',
   },
   personal: {
     title: '個人 API キー',
@@ -56,8 +61,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     count_other: '{{count}}個',
     newKey: '個人キーを作成',
     empty: 'API キーはまだありません',
-    emptyCannotCreate:
-      'API キーはありません。現在のロールではキーを作成できません。',
+    emptyCannotCreate: '現在のロールではキーを作成できません。',
     cannotCreate:
       '現在のロールではキーを作成できません。既存のキーの表示と失効はできます。',
     columns: {
@@ -83,6 +87,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       '新しい値が発行され、古い値はすぐに使えなくなります。名前と権限は変わりません。有効期間はこの時点から数え直され、現在の上限によって短くなる場合があります。',
     rotateFailed: 'キーをローテーションできませんでした。',
     rotated: '「{{name}}」の新しい値',
+    emptyHint:
+      '作成すると、スクリプトやツールから自分として API を呼び出せます。',
   },
   system: {
     title: 'API キー',
@@ -191,6 +197,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       rotatedPrefix: '新しいキーの先頭文字列：',
       disabledIdle: '{{days}}日間使用されなかったため自動的に無効化',
     },
+    emptyHint:
+      '作成すると、連携システムが個人アカウントを使わずに API を呼び出せます。',
   },
   members: {
     hint: '全メンバーの個人キーについて、権限の概要と最終使用日時を確認できます。管理権限があればキーを失効させることもできます。キーの値は表示されず、権限は変更できません。',
@@ -206,13 +214,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     columns: {
       member: 'メンバー',
     },
-    empty: '該当するキーがありません',
+    empty: 'メンバーのキーはまだありません',
     previous: '前へ',
     next: '次へ',
     revokeTitle: '{{member}}の「{{name}}」を失効させますか？',
     revokeDescription:
       'このキーを使っている連携はすぐに動作しなくなります。{{member}}も元に戻すことはできません。',
     revoked: 'キーを失効させました',
+    emptyHint: 'メンバーが作成した個人キーがここに表示され、確認できます。',
   },
   rules: {
     newKeysOnly:

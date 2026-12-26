@@ -58,6 +58,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     LINKED_ACCOUNT_ALREADY_EXISTS: 'このアカウントはすでに連携されています。',
     CREDENTIAL_ACCOUNT_NOT_FOUND:
       'このアカウントにはパスワードが設定されていません。',
+    INVALID_CODE:
+      'コードが正しくありません。スマートフォンの時刻が合っているか確認し、現在のコードを入力してください。',
+    INVALID_BACKUP_CODE:
+      'バックアップコードが正しくないか、すでに使用されています。',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'コードの誤りが多すぎます。もう一度パスワードでサインインしてください。',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'コードの誤りが多すぎるため、アカウントを一時的にロックしました。15分後にもう一度お試しください。',
+    INVALID_TWO_FACTOR_COOKIE:
+      '時間が経過しました。もう一度パスワードでサインインしてください。',
+    TWO_FACTOR_NOT_ENABLED: 'このアカウントには2要素認証が設定されていません。',
+    TOTP_ALREADY_ENABLED:
+      '2要素認証はすでに設定されています。ページを再読み込みしてください。',
   },
   settings: {
     title: '認証',
@@ -77,11 +90,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       store: 'この画面で保存',
     },
     columns: {
-      actions: '操作',
       source: '設定元',
-      method: '方法',
-      config: '設定',
-      status: '状態',
     },
     duration: {
       days_one: '{{count}}日',
@@ -94,21 +103,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}}秒',
     },
     tabs: {
-      methods: 'サインイン方法',
-      registration: '登録',
-      password: 'パスワードと再設定',
+      authenticators: 'サインイン方法',
       session: 'セッションとセキュリティ',
-    },
-    issues: {
-      title_one: '確認が必要な項目：{{count}}件',
-      title_other: '確認が必要な項目：{{count}}件',
-      passwordResetUnavailable:
-        'パスワードの再設定が無効になっています。パスワードを忘れた人は、管理者にリセットを依頼する必要があります。',
-      publicOriginMissing:
-        'app.publicOrigin が設定されていないため、メールに載せるリンクと、外部サービスでのサインインに使うコールバック URL を作成できません。',
-      registrationFeedback:
-        'すでにアカウントがあるメールアドレスで登録しても、本人には何も表示されません。登録後の自動サインイン、メールアドレスの確認、既存ユーザーへの通知のいずれかを有効にしてください。',
-      view: '表示',
     },
     status: {
       enabled: '有効',
@@ -118,14 +114,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       notConfigured: '未設定',
     },
     methods: {
-      details: '詳細',
-      howToEnable: '有効にする方法',
       missingSettings: '「{{provider}}」に不足している設定：{{settings}}',
       migration: 'データベースのマイグレーション',
-      noteMigration:
-        '新しいテーブルが必要な方法（2 要素認証、パスキー）は、データベースのマイグレーションが必要です。',
-      noteUsers:
-        'ユーザーを無効にする、パスワードをリセットする、セッションを終了するには、「ユーザー」で該当する行の操作メニューを使います。',
       password: {
         title: 'パスワード',
         descriptionEmail: 'メールアドレスとパスワード',
@@ -158,17 +148,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         description: '指紋、顔、セキュリティキーでサインイン',
       },
     },
-    signInPage: {
-      title: 'サインインページの内容',
-      password: 'メールアドレスまたはユーザー名とパスワード',
-      signUp: 'アカウントをお持ちでない場合は登録',
-      forgotPassword: 'パスワードを忘れた場合',
-      providers: '「{{names}}」でサインイン',
-      noProviders: '外部サービスのサインインボタン',
-      noButton: '設定済みですが、サインインページにボタンがありません',
-      notRendered: '有効ですが、サインインページに表示されていません',
-      hidden: '非表示',
-    },
     registration: {
       title: 'セルフ登録',
       selfSignUp: 'ユーザー自身による登録',
@@ -185,17 +164,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       inviteEmail: '招待メール',
     },
     password: {
-      title: 'パスワードのルール',
-      username: 'ユーザー名',
-      usernameValue:
-        '半角の英数字、アンダースコア、ピリオドで{{min}}〜{{max}}文字（大文字と小文字は区別しません）',
       minLength: '最小文字数',
       maxLength: '最大文字数',
       characters: '文字',
     },
     reset: {
-      title: 'パスワードを忘れた場合（メールで再設定）',
-      off: '無効',
       enabled: 'メールで再設定',
       senderMailer: '送信サービス「{{name}}」を使用',
       senderInline: 'auth.email（{{provider}}）を使用',
@@ -228,13 +201,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       signingKeys: '署名キー',
       keys_authSecret: 'auth.secret を1つだけ使用（バージョン管理なし）',
       keys_authSecrets_one:
-        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'auth.secrets で設定、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_authSecrets_other:
-        'auth.secrets で設定 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'auth.secrets で設定、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_one:
-        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'secrets.keys から生成、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       keys_secretsKeys_other:
-        'secrets.keys から生成 · 現在は v{{version}}、以前のバージョンを{{count}}件保持',
+        'secrets.keys から生成、現在は v{{version}}、以前のバージョンを{{count}}件保持',
       oauthTokens: '外部サービスのトークン',
       encrypted: '暗号化して保存',
       notEncrypted: '暗号化せずに保存',
@@ -267,7 +240,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       discardDescription:
         '変更はまだ保存されていません。このまま続けると失われます。',
       keepEditing: '編集を続ける',
-      readOnlyFrom: 'ここでは変更できません · 設定元：',
+      readOnlyFrom: 'ここでは変更できません。設定元：',
       unit: '単位',
       units: {
         seconds: '秒',
@@ -298,6 +271,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           '変更した設定の中に、デプロイ時の設定で固定されているものがあります。ここでは変更できません。',
         forbidden: 'この設定を変更する権限がありません。',
         failed: '設定を保存できませんでした。もう一度お試しください。',
+        partial: '変更の一部だけが保存されました。',
       },
     },
   },
@@ -309,15 +283,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       'app.publicOrigin が設定されていないため、プロンプトでは現在表示中のアドレス（{{origin}}）を使っています。公開アドレスと同じか確認してください。',
     notes: '注意事項',
     after: 'デプロイ後',
-    twoFactor: {
-      title: '2要素認証を有効にする',
-      description:
-        '有効にすると、「アカウントとセキュリティ」で認証アプリを設定し、パスワードに続けて6桁のコードを入力できるようになります。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
-      note1:
-        '利用は任意です。使いたい人が「アカウントとセキュリティ」で各自設定します。',
-      after:
-        '「サインイン方法」の該当する行が「有効」になり、「アカウントとセキュリティ」に「2要素認証」が表示されます。',
-    },
     passkey: {
       title: 'パスキーを有効にする',
       description:
@@ -327,7 +292,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       note2:
         'デプロイ後にドメインを変更すると、追加済みのパスキーはすべて使えなくなります。',
       after:
-        '「サインイン方法」の該当する行が「有効」になります。サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
+        'サインインページには「パスキーでサインイン」、「アカウントとセキュリティ」には「パスキー」が表示されます。',
     },
   },
   prompt: {
@@ -399,19 +364,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
-    twoFactor: {
-      intro:
-        'この NocoBase アプリケーションで2要素認証を有効にしてください（Better Auth の公式プラグイン twoFactor）。',
-      add: 'server/config/auth.ts の plugins に better-auth/plugins の twoFactor({ issuer: {{appName}} }) を、client/config/auth.ts に better-auth/client/plugins の twoFactorClient() を追加してください。既存のプラグインは残します。',
-      migration:
-        'インストール済みの better-auth の twoFactor スキーマ（1.7.21 用はスキルに記載）に沿ったマイグレーションを database/main/migrations/ に追加してください。twoFactor テーブルを作成し、user に twoFactorEnabled を追加します。down も実装してください。better-auth 自体の migrate やスキーマ生成は実行しないでください。',
-      account:
-        '「アカウントとセキュリティ」に「2要素認証」のセクションを追加してください（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で差し替え）。パスワードを入力して有効にし、認証アプリでコードを読み取って確認し、バックアップコードを保管し、あとから無効にもできるようにします。利用は全員任意のままとします。',
-      signIn:
-        'サインインページでは、サインインの応答が twoFactorRedirect の場合にコードの入力を求め、twoFactor.verifyTotp で完了してください。バックアップコードの場合は twoFactor.verifyBackupCode を使います。',
-      tests:
-        '「アカウントとセキュリティ」に「2要素認証」が表示されることを確認してください。マイグレーションとサインインの流れのテストを追加し、lint、typecheck、test、build を実行してください。',
-    },
     passkey: {
       intro:
         'この NocoBase アプリケーションでパスキーを有効にしてください（Better Auth の公式プラグイン passkey、パッケージは @better-auth/passkey）。',
@@ -468,11 +420,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: '認証方法を読み込めませんでした。',
     loadFailed: 'ページのこの部分を読み込めませんでした。',
-    edit: '編集',
-    editNamed: '{{name}} を編集',
-    view: '表示',
-    viewNamed: '{{name}} を表示',
-    close: '閉じる',
     copy: '{{name}}をコピー',
     copied: 'コピーしました',
     copyFailed:
@@ -480,6 +427,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     columns: {
       name: '名前',
       type: 'タイプ',
+      config: '設定場所：{{path}}',
     },
     signIn: {
       failed: 'サインインできませんでした。もう一度お試しください。',
@@ -491,13 +439,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: '認証方法を追加',
-      editTitle: '{{name}} を編集',
       addDescription: '保存するとすぐに使用されます。再起動は不要です。',
       nameHint:
         '英小文字、数字、ハイフンを使用し、英字で始めます。後から変更できません。',
-      enabled: '有効にする',
-      usernameHint:
-        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
       callbackUrl: 'コールバック URL',
       callbackHint: 'この URL を ID プロバイダーに登録してください。',
       locked: 'デプロイで設定されているため、ここでは変更できません。',
@@ -514,13 +458,9 @@ const jaJP: LocaleResource<typeof enUS> = {
         name: '英小文字、数字、ハイフンを 32 文字以内で使用し、英字で始めてください。',
         nameTaken: 'この名前はすでに使用されています。',
       },
-    },
-    restore: {
-      title: '{{name}} を元に戻しますか？',
-      description:
-        'ここで保存した設定を削除し、デプロイの設定を再び使用します。',
-      action: 'デプロイの設定に戻す',
-      done: '{{name}} を元に戻しました',
+      added: '{{name}} を追加しました',
+      create: '追加して有効にする',
+      advanced: '詳細設定',
     },
     identityChange: {
       title: 'アカウントの識別方法を変更しますか？',
@@ -528,6 +468,71 @@ const jaJP: LocaleResource<typeof enUS> = {
         '{{name}} には連携済みのアカウントが {{total}} 件あります。変更後はプロバイダーがこれらの人を別の ID で識別し、サインインできなくなる可能性があります。',
       action: '変更する',
     },
+    actionsFor: '{{name}} の操作',
+    use: '{{name}} を使用',
+    turnOn: '有効にする',
+    turnOff: '無効にする',
+    turnedOn: '{{name}} を有効にしました',
+    turnedOff: '{{name}} を無効にしました',
+    toggleFailed: '{{name}} を変更できませんでした。もう一度お試しください。',
+    linkedAccounts: '連携済みアカウント',
+    usedByLabel: '使用元',
+    usedBy: '使用元：{{names}}',
+    inCode:
+      'アプリケーションのコードが {{path}} で設定しているため、ここでは表示のみです。',
+    notOnPage: '有効ですが、サインインページには表示されません。',
+    openSettings: '設定を開く',
+    password: {
+      title: 'メールとパスワード',
+      rules: 'サインインとパスワード',
+      registration: '登録と招待',
+      recovery: 'パスワードの再設定',
+      off: 'パスワードによるサインイン、登録、アカウントの再設定はできません。パスワード、ユーザー名、この設定は保持されます。',
+      username: 'ユーザー名でのサインイン',
+      usernameHint:
+        'オフにすると、メールアドレスとパスワードでのみサインインできます。',
+    },
+    commandLine: {
+      bearer: 'Bearer トークンによるアクセス',
+      bearerHint:
+        'コマンドラインツールはサインイン後、このトークンで API を呼び出します。',
+    },
+    apiKeys: {
+      description:
+        'キーの作成と失効は API キーのページで行います。無効の間、既存のキーは保持されますが受け付けられません。',
+      manage: 'API キーを管理',
+    },
+    twoFactor: {
+      description:
+        'パスワードに続けてワンタイムコードを入力します。利用は任意で、各自が「{{link}}」で設定します。',
+    },
+    activation: {
+      title: '{{name}} を利用できるようにする',
+      hint: 'この行を開発エージェントに渡してください。アプリケーションを再デプロイすると、この種類をここで追加できます。',
+    },
+    remove: {
+      title: '{{name}} を削除しますか？',
+      description:
+        'すぐにこの方法ではサインインできなくなり、設定も削除されます。',
+      linked:
+        'すぐにこの方法ではサインインできなくなり、設定も削除されます。連携済みアカウント：{{total}}。',
+      action: '削除',
+      done: '{{name}} を削除しました',
+      failed: '{{name}} を削除できませんでした。もう一度お試しください。',
+    },
+  },
+  twoFactorSignIn: {
+    title: '2要素認証',
+    description: '認証アプリに表示されている6桁のコードを入力してください。',
+    code: '確認コード',
+    backupDescription:
+      '保存したバックアップコードを1つ入力してください。各コードは1回だけ使えます。',
+    backupCode: 'バックアップコード',
+    trust: 'このデバイスを{{duration}}間信頼する',
+    submit: '確認',
+    useBackup: 'バックアップコードを使う',
+    useApp: '認証アプリを使う',
+    back: 'サインインに戻る',
   },
   account: {
     title: 'アカウントとセキュリティ',
@@ -564,6 +569,42 @@ const jaJP: LocaleResource<typeof enUS> = {
       revokeOthers: 'ほかのデバイスからサインアウト',
       revokeOthersCount_one: 'ほかのデバイスからサインアウト（{{count}}台）',
       revokeOthersCount_other: 'ほかのデバイスからサインアウト（{{count}}台）',
+    },
+    twoFactor: {
+      title: '2要素認証',
+      descriptionOn:
+        'サインイン時に、パスワードに続けて認証アプリのコードを入力します。',
+      descriptionOff:
+        'サインイン時に、パスワードに続けて認証アプリのコードを入力します。パスワードが漏れても、それだけではサインインできません。',
+      noPassword:
+        'アカウントにパスワードが設定されていないため、2要素認証は必要ありません。',
+      setUp: '設定する',
+      newCodes: 'バックアップコードを再発行',
+      turnOff: '無効にする',
+      setUpTitle: '2要素認証を設定',
+      setUpDescription:
+        'Google Authenticator、Microsoft Authenticator、1Password などの認証アプリをスマートフォンに用意し、パスワードを入力して開始してください。',
+      continue: '続ける',
+      scan: '認証アプリで QR コードを読み取り、表示されたコードを入力してください。',
+      qrCode: '認証アプリ用の QR コード',
+      keyHint: '読み取れない場合は、このキーをアプリに入力してください：',
+      key: 'セットアップキー',
+      code: '6桁のコード',
+      verify: '確認して有効にする',
+      codesTitle: 'バックアップコードを保存',
+      codesDescription:
+        'スマートフォンが手元にないとき、1つのコードで1回サインインできます。表示されるのは今回だけなので、安全な場所に保管してください。',
+      copyCodes: 'コードをコピー',
+      done: '保存しました',
+      newCodesTitle: 'バックアップコードを再発行しますか？',
+      newCodesDescription:
+        '現在のバックアップコードは使えなくなります。続けるにはパスワードを入力してください。',
+      createCodes: '再発行',
+      turnOffTitle: '2要素認証を無効にしますか？',
+      turnOffDescription:
+        'サインインはパスワードだけになり、バックアップコードも使えなくなります。続けるにはパスワードを入力してください。',
+      turnedOn: '2要素認証を有効にしました',
+      turnedOff: '2要素認証を無効にしました',
     },
     devices: {
       title: 'サインイン中のデバイス',

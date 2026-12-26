@@ -154,6 +154,11 @@ export default {
     noConnections: 'No database connections are configured',
     noTables: 'This connection has no tables',
     noFields: 'This table has no fields',
-    noResults: 'No results',
+  },
+  hint: {
+    noConnections:
+      'Add one under database.connections in config.yml and restart the application.',
+    noTables: 'Tables appear here once they are created in this database.',
+    noFields: 'Fields appear here once they are added to this table.',
   },
 };

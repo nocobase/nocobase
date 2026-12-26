@@ -88,6 +88,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     unknownVariables:
       '不明な変数があります：{{variables}}。修正してから保存してください。',
     unsaved: '未保存の変更があります',
+    emptyHint:
+      'プラグインがコードでテンプレートを登録すると、ここに表示されます。',
   },
   logs: {
     deliveryOperations: '配信状況',
@@ -310,6 +312,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       'メール、グループボット、SMS、ブラウザープッシュのチャネルを追加すると、ここに表示されます。',
     emptyTitle: 'チャネルはまだありません',
     pendingCount: '待機・再試行中{{count}}件',
+    showDelivery: '配信の詳細を表示',
+    testPending: 'テストはまだ送信中です。結果は配信の詳細で確認できます。',
+    testRetrying: '1 回目の送信に失敗しました。自動的に再送されます。',
     showDeliveries: '配信ログを表示',
     testDisabled: 'このチャネルは無効です。',
     testSending: '送信中…',
@@ -431,6 +436,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     idempotencyKey: '冪等キー',
     nextRun: '次の試行',
     lastError: '直近のエラー',
+    howToFix: '対処方法',
     unknownHint:
       'プロバイダーから結果の確認が取れていません。すでに届いている可能性があり、再試行すると二重に送信されることがあります。',
     attempts: '試行',
@@ -474,6 +480,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       timeout: 'リクエストがタイムアウトしました',
       unknown: '配信に失敗しました',
     },
+    emptyInRange: 'この期間の配信はありません',
+    emptyInRangeHint: '期間を長くすると、以前の配信を表示できます。',
   },
   preferences: {
     title: '通知',

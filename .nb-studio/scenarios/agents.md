@@ -183,7 +183,7 @@ function: Agent configuration and runs
   {
     "key": "agents.prices",
     "title": "An administrator updates model usage prices",
-    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
+    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model, or adds a rule for a coding tool; the model and every price show a red asterisk after the label, the currency and the note do not; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
     "permission": true
   },
   {
@@ -269,6 +269,21 @@ function: Agent configuration and runs
     "title": "An administrator gives an agent a high-risk action",
     "expected": "Follow current user leaves out System settings and high-risk operations, even when the person chatting holds them. Under Custom scope, neither the whole-row and whole-table checkboxes nor the templates check a sensitive or high-risk action. Checking a high-risk one, such as Create under Roles, asks for confirmation and saves; the agent then takes it only for a person whose own roles allow it.",
     "permission": true
+  },
+  {
+    "key": "agents.list-empty",
+    "title": "An administrator opens Agents before any agent exists",
+    "expected": "The page says there are no agents yet, without a search box, filters or column headers, and Add agent appears once, in the page header."
+  },
+  {
+    "key": "agents.list-no-match",
+    "title": "An administrator filters agents down to nothing",
+    "expected": "The search box and filters stay in place, and Clear filters under the message lists the agents again. When only disabled agents exist, the page says none is enabled instead of saying there are no agents."
+  },
+  {
+    "key": "agents.list-load-failed",
+    "title": "An administrator opens Agents, Model services or Skills while the list cannot be loaded",
+    "expected": "The page says the list could not be loaded and offers Retry, without filters, the empty-list text or a button to add an entry. They appear once Retry succeeds."
   }
 ]
 ```

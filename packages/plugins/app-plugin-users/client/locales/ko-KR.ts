@@ -53,11 +53,8 @@ const koKR: LocaleResource<typeof enUS> = {
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
-    empty: '데이터가 없습니다',
-    noResults: '결과가 없습니다',
     forbidden: '접근 권한이 없습니다',
     unauthenticated: '세션이 만료되었습니다',
-    failed: '목록을 불러오지 못했습니다',
   },
   pendingFeedback: {
     longWait: '평소보다 오래 걸리고 있습니다. 조금 더 기다려 주세요.',
@@ -71,6 +68,8 @@ const koKR: LocaleResource<typeof enUS> = {
     refreshing: '새로 고치는 중',
   },
   management: {
+    noMatch: '검색어나 필터와 일치하는 사용자가 없습니다.',
+    loadFailed: '사용자를 불러오지 못했습니다',
     outcomeRetryRefused:
       '저장을 다시 시도했지만 아래 이유로 거부되어, 이전 저장이 완료되었는지 아직 알 수 없습니다. 사용자 목록에서 확인하고, 목록에 없으면 “저장되지 않음, 계속”을 선택해 양식을 수정한 후 다시 저장해 주세요.',
     assignRoleRequired:

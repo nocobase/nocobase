@@ -295,7 +295,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   templates: {
     list: '模板',
     loading: '正在載入模板...',
-    empty: '還沒有模板。',
+    empty: '還沒有模板',
     emptyHint: '建立一個以在 Composer 中重複使用它。',
     new: '新模板',
     edit: '編輯模板',
@@ -315,7 +315,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   labels: {
     list: '標籤',
     loading: '正在載入標籤...',
-    empty: '還沒有標籤。',
+    empty: '還沒有標籤',
     emptyHint: '建立一個以視覺化方式組織訊息。',
     new: '新標籤',
     edit: '編輯標籤',
@@ -466,7 +466,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '賬戶簽名',
       list: '簽名',
       loading: '正在載入簽名...',
-      empty: '還沒簽名。',
+      empty: '還沒簽名',
       emptyHint: '為連線的信箱帳號建立一個。',
       new: '新簽名',
       edit: '編輯簽名',

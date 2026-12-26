@@ -465,10 +465,25 @@ describe('file storage page', () => {
       storage: () => json({ data: storageView({ disks: [] }) }),
     });
     await renderPage('/', api.fetch);
-    expect(await screen.findByText(/No disk is configured/)).toBeTruthy();
+    expect(await screen.findByText('No disk is configured')).toBeTruthy();
+    expect(screen.getByText('drive.disks')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Check all disks' }),
     ).toBeNull();
+  });
+
+  it('says that no feature stores files, and where later ones would', async () => {
+    const api = server({
+      storage: () => json({ data: storageView({ usages: [] }) }),
+    });
+    await renderPage('/', api.fetch);
+    fireEvent.click(await screen.findByRole('tab', { name: /Features/ }));
+    expect(await screen.findByText('No feature stores files yet')).toBeTruthy();
+    expect(
+      screen.getByText(/store files on local by default/, { exact: false }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('keeps the last inventory when a refresh fails, and says why', async () => {
@@ -713,10 +728,15 @@ describe('page kit', () => {
     const api = server({ storage: () => answer });
     await renderPage('/', api.fetch);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to load list',
+      'Unable to load file storage',
     );
+    expect(screen.queryByRole('tab')).toBeNull();
     answer = json({ data: storageView() });
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    // The failure stays in place until the retry is answered.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to load file storage',
+    );
     expect(await screen.findByRole('link', { name: 'local' })).toBeTruthy();
   });
 });

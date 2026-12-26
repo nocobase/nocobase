@@ -2,6 +2,7 @@ import { AppThemeProvider } from '../../client/theme/index.js';
 import {
   divider,
   hideItems,
+  HideUserMenuItems,
   remaining,
   userMenuGroup,
   userMenuItem,
@@ -281,4 +282,24 @@ it('hides a divider left directly below a group title once the entry above it re
   expect(
     menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
   ).toHaveLength(2);
+});
+
+it('leaves out a built-in entry a plugin hides, with the divider above it', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <HideUserMenuItems names={['signOut']}>
+        <UserMenu />
+      </HideUserMenuItems>
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const menu = await screen.findByRole('menu');
+  expect(within(menu).queryByText('Sign out')).toBeNull();
+  expect(within(menu).getByText('Theme')).toBeVisible();
+  // Only the line under the name and email stays.
+  expect(
+    menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(1);
 });

@@ -31,13 +31,8 @@ export function FormField({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>
+      <FieldLabel htmlFor={id} required={required}>
         {label}
-        {required ? (
-          <span aria-hidden='true' className='text-destructive'>
-            *
-          </span>
-        ) : null}
       </FieldLabel>
       {children}
       {error ? (

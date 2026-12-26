@@ -21,7 +21,7 @@ import { useDepartmentMemberIds } from '../../lib/membership.js';
 import { usePersonNames } from '../../lib/person-names.js';
 import { indexDepartments } from '../../lib/tree.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from './shared.js';
+import { ErrorBar, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 interface NewMember {
@@ -41,8 +41,10 @@ export function AddMembers(): ReactElement {
   const context = useMembersContext();
   const back = useBackToList();
   const mobile = useIsMobile();
+  // oxlint-disable-next-line react/hook-use-state -- What the panel opened with, to tell whether the target changed.
+  const [initialDepartmentId] = useState(context.selectedDepartmentId);
   const [departmentId, setDepartmentId] = useState<string | null>(
-    context.selectedDepartmentId,
+    initialDepartmentId,
   );
   const [members, setMembers] = useState<readonly NewMember[]>([]);
   const [error, setError] = useState<DepartmentError>();
@@ -70,7 +72,10 @@ export function AddMembers(): ReactElement {
   const conflicts = members.filter((member) => alreadyIn[member.userId]);
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
-  const guard = useDiscardGuard(members.length > 0, pending);
+  const guard = useDiscardGuard(
+    members.length > 0 || departmentId !== initialDepartmentId,
+    pending,
+  );
   const update = (userId: string, change: Partial<NewMember>) =>
     setMembers((current) =>
       current.map((member) =>
@@ -120,6 +125,7 @@ export function AddMembers(): ReactElement {
   };
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t('addMembers.title')}
       footer={
         <OverlayFooter
@@ -132,9 +138,8 @@ export function AddMembers(): ReactElement {
       <ErrorBar error={error} />
       <div className='space-y-5'>
         <div className='space-y-2'>
-          <Label id='add-members-department'>
+          <Label id='add-members-department' required>
             {t('addMembers.department')}
-            <Required />
           </Label>
           <DepartmentField
             labelledBy='add-members-department'
@@ -162,9 +167,8 @@ export function AddMembers(): ReactElement {
           ) : null}
         </div>
         <div className='space-y-2'>
-          <Label id='add-members-people'>
+          <Label id='add-members-people' required>
             {t('addMembers.people')}
-            <Required />
           </Label>
           <PeopleField
             labelledBy='add-members-people'

@@ -5,6 +5,7 @@ import {
   resolveMenuTitle,
   resolveUserMenu,
   useClientApplication,
+  useHiddenUserMenuItems,
   usePersonalSettingsNavigation,
   useToaster,
   useUserMenuItems,
@@ -201,6 +202,7 @@ export function UserMenu({
   const { t, i18n } = useTranslation();
   const { runtime } = useClientApplication();
   const registered = useUserMenuItems();
+  const hiddenItems = useHiddenUserMenuItems();
   const allowedPages = useAllowedPageIds();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
@@ -216,10 +218,10 @@ export function UserMenu({
           LANGUAGE_ITEM,
           THEME_ITEM,
           SIGN_OUT_ITEM,
-        ],
+        ].filter(({ name }) => !hiddenItems.has(name)),
         menu,
       ),
-    [allowedPages, hasPersonalSettings, menu, registered],
+    [allowedPages, hasPersonalSettings, hiddenItems, menu, registered],
   );
   const overlays = useMemo(
     () => collectUserMenuItems(nodes).filter(({ overlay }) => overlay),

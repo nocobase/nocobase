@@ -39,7 +39,7 @@ function useAccess() {
 }
 
 /**
- * The demo's read-only overview: its data, how visitors enter, and the daily reset.
+ * The demo overview: its data, how visitors enter, and the daily reset.
  * An application mounts it on a route of its own, passing the names of its dataset counts.
  */
 export function DemoModeSettings(

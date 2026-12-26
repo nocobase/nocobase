@@ -27,7 +27,11 @@ const frFR: LocaleResource<typeof enUS> = {
       '{{count}} plugins demandent votre attention et apparaissent en premier.',
     search: 'Rechercher par nom ou paquet',
     refresh: 'Actualiser',
-    empty: 'Aucun plugin ne correspond.',
+    empty: 'Aucun plugin ne correspond',
+    loadFailed: 'Impossible de charger les plugins',
+    noPlugins: 'Aucun plugin',
+    noPluginsHint:
+      'Les plugins enregistrés dans cette application apparaissent ici.',
   },
   filters: {
     label: 'Afficher',
@@ -172,11 +176,8 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayer',
     retrying: 'Nouvelle tentative…',
     signIn: 'Se connecter',
-    empty: 'Aucun plugin',
-    noResults: 'Aucun plugin ne correspond',
     forbidden: 'Vous n’avez pas l’autorisation de consulter les plugins',
     unauthenticated: 'Votre session a expiré ; reconnectez-vous',
-    failed: 'Impossible de charger les plugins',
   },
   pendingFeedback: {
     longWait:

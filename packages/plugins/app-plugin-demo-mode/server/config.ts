@@ -26,6 +26,7 @@ export interface DemoModeSettings {
 /** Register this section separately from the Server plugin in defaultAppConfigs. */
 export interface DemoModeConfig {
   readonly enabled?: boolean;
+  readonly resetPassphrase?: string;
   /** Logical collection names in the default database connection, matching migrations. */
   readonly allowCollections?: readonly string[];
   readonly quickSignIn?: boolean;
@@ -66,6 +67,12 @@ export function defineDemoModeConfig(): AppConfigFactory<DemoModeConfig> {
           required: false,
         },
       ),
+      NOCOBASE_DEMO_RESET_PASSPHRASE: envString('resetPassphrase', {
+        secret: true,
+        required: false,
+        description:
+          'Optional passphrase for resetting demo data from the demo page.',
+      }),
       NOCOBASE_DEMO_RESET_HOUR: envInteger('dailyReset.hour', {
         description: 'Daily demo reset hour (0–23). Defaults to 3.',
       }),

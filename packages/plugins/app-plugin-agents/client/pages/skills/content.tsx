@@ -7,6 +7,7 @@
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, PuzzleIcon, SearchIcon } from 'lucide-react';
@@ -14,11 +15,8 @@ import { useState, type ReactElement } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AgEmpty,
-  AgListSkeleton,
-  AgLoadError,
-} from '../../components/ag-states.js';
+import { AgListError, AgListSkeleton } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
   MobileFilterField,
@@ -86,7 +84,6 @@ export function SkillsContent({
   const [chosenMount, setChosenMount] = useState<MountFilter>('all');
   const mount: MountFilter = mountsKnown ? chosenMount : 'all';
   const needle = search.trim().toLowerCase();
-  const filtered = needle !== '' || mount !== 'all';
   const matching = (skills.data ?? []).filter(
     (skill) =>
       (mount === 'all' || (mount === 'global') === global.has(skill.id)) &&
@@ -101,19 +98,14 @@ export function SkillsContent({
 
   const isPhone = useIsPhone();
   const filterCount = mount !== 'all' ? 1 : 0;
+  const failure = useFirstLoadFailure(skills);
   let content: ReactElement;
-  if (skills.isError && !skills.data)
-    content = (
-      <AgLoadError
-        title={t('skills.loadFailed')}
-        error={skills.error}
-        onRetry={() => void skills.refetch()}
-      />
-    );
+  if (failure)
+    content = <AgListError title={t('skills.loadFailed')} failure={failure} />;
   else if (!skills.data) content = <AgListSkeleton rows={2} />;
   else if (skills.data.length === 0)
     content = (
-      <AgEmpty
+      <ListEmpty
         icon={<PuzzleIcon />}
         title={t('skills.emptyTitle')}
         description={
@@ -227,24 +219,13 @@ export function SkillsContent({
           </div>
         ) : null}
         {matching.length === 0 ? (
-          <div
-            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-            data-testid='skills-no-match'
-          >
-            <p>{t('skills.noMatch')}</p>
-            {filtered ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setSearch('');
-                  setChosenMount('all');
-                }}
-              >
-                {t('skills.filters.clear')}
-              </Button>
-            ) : null}
-          </div>
+          <ListNoResults
+            description={t('skills.noMatch')}
+            onClear={() => {
+              setSearch('');
+              setChosenMount('all');
+            }}
+          />
         ) : (
           <div className='min-w-0 overflow-x-auto rounded-lg border'>
             <Table>
@@ -353,7 +334,7 @@ export function SkillsContent({
     <Layout
       actions={
         <>
-          {canManage ? (
+          {skills.data && canManage ? (
             <>
               <ImportSkillButton
                 compactOnPhone

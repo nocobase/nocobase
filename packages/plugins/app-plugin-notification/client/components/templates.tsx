@@ -1,8 +1,14 @@
-import { useToaster } from '@nocobase/app-client';
+import { ListEmpty, ListNoResults, useToaster } from '@nocobase/app-client';
 import { getLocaleDisplayName } from '@nocobase/i18n';
 import { cn } from 'cn';
-import { LockIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import {
+  FileTextIcon,
+  LockIcon,
+  SearchIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import type {
   NotificationKindChannelPolicy,
@@ -23,12 +29,7 @@ import {
   CHANNEL_FAMILIES,
   useChannelTypeDisplay,
 } from '../settings/channel-display.js';
-import {
-  EmptyState,
-  FamilyIcon,
-  LoadState,
-  ToneBadge,
-} from '../settings/shared.js';
+import { FamilyIcon, LoadState, ToneBadge } from '../settings/shared.js';
 import { failureMessage, useNotificationText } from '../text.js';
 import { listLanguages, pickPreviewLocale } from '../template-language.js';
 import {
@@ -159,6 +160,7 @@ export function NotificationKinds({
     givenLoaded ?? ownLoaded;
   const reload = givenReload ?? ownReload;
   const [search, setSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState('all');
   const [family, setFamily] = useState('all');
   const [dirty, setDirty] = useState(false);
@@ -223,6 +225,7 @@ export function NotificationKinds({
         className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
       />
       <Input
+        ref={searchRef}
         className='pr-8 pl-8'
         aria-label={t('templates.search')}
         placeholder={t('templates.search')}
@@ -248,7 +251,7 @@ export function NotificationKinds({
         <LoadState loaded={loaded} onRetry={reload} />
       ) : (
         <>
-          {isPhone ? (
+          {!items?.length ? null : isPhone ? (
             <div
               role='toolbar'
               aria-label={t('templates.filters')}
@@ -378,7 +381,8 @@ export function NotificationKinds({
                   ))}
                 </SelectContent>
               </Select>
-              {filtered ? (
+              {/* Without a match the message below the filters clears them. */}
+              {filtered && groups.length > 0 ? (
                 <Button
                   variant='ghost'
                   onClick={() => {
@@ -504,11 +508,22 @@ export function NotificationKinds({
                 ))}
               </Table>
             </div>
+          ) : items?.length ? (
+            <ListNoResults
+              title={t('templates.noResults')}
+              onClear={() => {
+                setSearch('');
+                setCategory('all');
+                setFamily('all');
+                // The button that cleared the filters leaves with them.
+                requestAnimationFrame(() => searchRef.current?.focus());
+              }}
+            />
           ) : (
-            <EmptyState
-              title={t(
-                items?.length ? 'templates.noResults' : 'templates.empty',
-              )}
+            <ListEmpty
+              icon={<FileTextIcon />}
+              title={t('templates.empty')}
+              description={t('templates.emptyHint')}
             />
           )}
         </>
@@ -825,7 +840,7 @@ function KindDetail({
       </SheetHeader>
       <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
         {loaded.state !== 'ready' ? (
-          <LoadState loaded={loaded} onRetry={reload} />
+          <LoadState density='inline' loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
             <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>

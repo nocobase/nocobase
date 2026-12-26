@@ -53,6 +53,20 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta cuenta externa ya está vinculada a otro usuario.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Ya has vinculado esta cuenta.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tu cuenta no tiene contraseña.',
+    INVALID_CODE:
+      'Código incorrecto. Comprueba que la hora del teléfono sea correcta e introduce el código actual.',
+    INVALID_BACKUP_CODE:
+      'Este código de respaldo es incorrecto o ya se ha usado.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Demasiados códigos incorrectos. Vuelve a iniciar sesión con tu contraseña.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Demasiados códigos incorrectos. La cuenta está bloqueada temporalmente. Inténtalo de nuevo en 15 minutos.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Ha pasado demasiado tiempo. Vuelve a iniciar sesión con tu contraseña.',
+    TWO_FACTOR_NOT_ENABLED:
+      'Esta cuenta no tiene configurada la autenticación de dos factores.',
+    TOTP_ALREADY_ENABLED:
+      'La autenticación de dos factores ya está configurada. Recarga la página.',
   },
   settings: {
     title: 'Autenticación',
@@ -72,11 +86,7 @@ const esES: LocaleResource<typeof enUS> = {
       store: 'Guardado aquí',
     },
     columns: {
-      actions: 'Acciones',
       source: 'Origen',
-      method: 'Método',
-      config: 'Configuración',
-      status: 'Estado',
     },
     duration: {
       days_one: '{{count}} día',
@@ -93,22 +103,8 @@ const esES: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} segundos',
     },
     tabs: {
-      methods: 'Métodos de inicio de sesión',
-      registration: 'Registro',
-      password: 'Contraseña y recuperación',
+      authenticators: 'Métodos de inicio de sesión',
       session: 'Sesiones y seguridad',
-    },
-    issues: {
-      title_one: '{{count}} elemento requiere atención',
-      title_many: '{{count}} de elementos requieren atención',
-      title_other: '{{count}} elementos requieren atención',
-      passwordResetUnavailable:
-        'La recuperación de contraseña está desactivada: quien olvide su contraseña debe pedir a un administrador que la restablezca.',
-      publicOriginMissing:
-        'app.publicOrigin no está definido: no se pueden construir los enlaces de los correos ni las URL de retorno del inicio de sesión de terceros.',
-      registrationFeedback:
-        'Registrarse con un correo que ya tiene cuenta no ofrece ninguna indicación a la persona. Activa el inicio de sesión tras el registro, la verificación del correo o un aviso de usuario existente.',
-      view: 'Ver',
     },
     status: {
       enabled: 'Activado',
@@ -118,14 +114,8 @@ const esES: LocaleResource<typeof enUS> = {
       notConfigured: 'Sin configurar',
     },
     methods: {
-      details: 'Detalles',
-      howToEnable: 'Cómo activarlo',
       missingSettings: 'A {{provider}} le falta {{settings}}',
       migration: 'Migración de base de datos',
-      noteMigration:
-        'Los métodos que necesitan tablas nuevas (autenticación en dos pasos, llaves de acceso) requieren una migración de la base de datos.',
-      noteUsers:
-        'Desactiva a un usuario, restablece su contraseña o revoca sus sesiones desde el menú de acciones de su fila en Usuarios.',
       password: {
         title: 'Contraseña',
         descriptionEmail: 'Correo electrónico y contraseña',
@@ -159,17 +149,6 @@ const esES: LocaleResource<typeof enUS> = {
           'Inicia sesión con una huella dactilar, el rostro o una llave de seguridad',
       },
     },
-    signInPage: {
-      title: 'Contenido de la página de inicio de sesión',
-      password: 'Correo electrónico o nombre de usuario y contraseña',
-      signUp: '¿No tienes cuenta? Regístrate',
-      forgotPassword: 'He olvidado mi contraseña',
-      providers: 'Iniciar sesión con {{names}}',
-      noProviders: 'Botones de inicio de sesión de terceros',
-      noButton: 'configurado, sin botón en la página de inicio de sesión',
-      notRendered: 'activado, pero tu página de inicio de sesión no lo muestra',
-      hidden: 'no se muestra',
-    },
     registration: {
       title: 'Autorregistro',
       selfSignUp: 'Las personas pueden registrarse por sí mismas',
@@ -186,17 +165,11 @@ const esES: LocaleResource<typeof enUS> = {
       inviteEmail: 'Correos de invitación',
     },
     password: {
-      title: 'Reglas de contraseña',
-      username: 'Nombre de usuario',
-      usernameValue:
-        '{{min}}–{{max}} letras, dígitos, guiones bajos o puntos, sin distinguir mayúsculas de minúsculas',
       minLength: 'Longitud mínima',
       maxLength: 'Longitud máxima',
       characters: 'caracteres',
     },
     reset: {
-      title: 'Contraseña olvidada (recuperación por correo)',
-      off: 'Desactivada',
       enabled: 'Recuperar por correo',
       senderMailer: 'Usa el servicio de correo {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -205,7 +178,7 @@ const esES: LocaleResource<typeof enUS> = {
       sender_none: 'No hay ningún remitente de correo configurado',
       publicOrigin: 'Dirección pública de la aplicación',
       publicOriginMissing:
-        'sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
+        'Sin definir, por lo que no se pueden construir los enlaces de restablecimiento',
       customLabel: 'Correos de restablecimiento',
       mailer: 'Servicio de envío',
       mailerDefault: 'Servicio de envío predeterminado ({{name}})',
@@ -230,17 +203,17 @@ const esES: LocaleResource<typeof enUS> = {
       signingKeys: 'Claves de firma',
       keys_authSecret: 'Un único auth.secret, sin versiones',
       keys_authSecrets_one:
-        'Definidas en auth.secrets · actual v{{version}}, se conserva {{count}} versión anterior',
+        'Definidas en auth.secrets, actual v{{version}}, se conserva {{count}} versión anterior',
       keys_authSecrets_many:
-        'Definidas en auth.secrets · actual v{{version}}, se conservan {{count}} de versiones anteriores',
+        'Definidas en auth.secrets, actual v{{version}}, se conservan {{count}} de versiones anteriores',
       keys_authSecrets_other:
-        'Definidas en auth.secrets · actual v{{version}}, se conservan {{count}} versiones anteriores',
+        'Definidas en auth.secrets, actual v{{version}}, se conservan {{count}} versiones anteriores',
       keys_secretsKeys_one:
-        'Derivadas de secrets.keys · actual v{{version}}, se conserva {{count}} versión anterior',
+        'Derivadas de secrets.keys, actual v{{version}}, se conserva {{count}} versión anterior',
       keys_secretsKeys_many:
-        'Derivadas de secrets.keys · actual v{{version}}, se conservan {{count}} de versiones anteriores',
+        'Derivadas de secrets.keys, actual v{{version}}, se conservan {{count}} de versiones anteriores',
       keys_secretsKeys_other:
-        'Derivadas de secrets.keys · actual v{{version}}, se conservan {{count}} versiones anteriores',
+        'Derivadas de secrets.keys, actual v{{version}}, se conservan {{count}} versiones anteriores',
       oauthTokens: 'Tokens de terceros',
       encrypted: 'Almacenados cifrados',
       notEncrypted: 'Almacenados sin cifrar',
@@ -273,7 +246,7 @@ const esES: LocaleResource<typeof enUS> = {
       discardDescription:
         'Tus cambios no se han guardado. Si continúas, se perderán.',
       keepEditing: 'Seguir editando',
-      readOnlyFrom: 'No se puede cambiar aquí · definido por',
+      readOnlyFrom: 'No se puede cambiar aquí, definido por',
       unit: 'Unidad',
       units: {
         seconds: 'segundos',
@@ -305,6 +278,7 @@ const esES: LocaleResource<typeof enUS> = {
           'Un ajuste que cambiaste está fijado por el despliegue y no se puede cambiar aquí.',
         forbidden: 'No tienes permiso para cambiar estos ajustes.',
         failed: 'No se pudieron guardar los ajustes. Inténtalo de nuevo.',
+        partial: 'Solo se guardaron algunos de los cambios.',
       },
     },
   },
@@ -316,15 +290,6 @@ const esES: LocaleResource<typeof enUS> = {
       'app.publicOrigin no está definido, así que el prompt usa la dirección que estás visitando ({{origin}}). Confirma que es la dirección pública.',
     notes: 'Notas',
     after: 'Tras el despliegue',
-    twoFactor: {
-      title: 'Activar la autenticación de dos factores',
-      description:
-        'Una vez activada, las personas configuran una aplicación de autenticación en Cuenta y seguridad y, tras la contraseña, introducen un código de 6 dígitos. Requiere un cambio de código, una migración de la base de datos y un nuevo despliegue: entrega el prompt siguiente a tu agente de desarrollo (Claude Code, Codex y similares, en el repositorio de la aplicación). Esta página no guarda nada.',
-      note1:
-        'Nadie está obligado a usarla: cada persona la configura por sí misma en Cuenta y seguridad.',
-      after:
-        'En Métodos de inicio de sesión la fila muestra Activado, y Cuenta y seguridad muestra una sección de Autenticación de dos factores.',
-    },
     passkey: {
       title: 'Activar las claves de acceso',
       description:
@@ -334,7 +299,7 @@ const esES: LocaleResource<typeof enUS> = {
       note2:
         'Cambiar el dominio después del despliegue invalida todas las claves de acceso ya añadidas.',
       after:
-        'En Métodos de inicio de sesión la fila muestra Activado, la página de inicio de sesión ofrece «Iniciar sesión con una clave de acceso» y Cuenta y seguridad muestra una sección de Claves de acceso.',
+        'La página de inicio de sesión ofrece «Iniciar sesión con una clave de acceso» y Cuenta y seguridad muestra una sección de Claves de acceso.',
     },
   },
   prompt: {
@@ -406,19 +371,6 @@ const esES: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Cuando termines, dime qué archivos has cambiado y qué variables de entorno debe definir el despliegue.',
-    twoFactor: {
-      intro:
-        'Activa la autenticación de dos factores en esta aplicación NocoBase (el plugin oficial de Better Auth twoFactor).',
-      add: 'En server/config/auth.ts, añade twoFactor({ issuer: {{appName}} }) de better-auth/plugins a los plugins y, en client/config/auth.ts, añade twoFactorClient() de better-auth/client/plugins, conservando los plugins que ya haya.',
-      migration:
-        'Añade una migración en database/main/migrations/ que siga el esquema twoFactor de la versión instalada de better-auth (la Skill incluye el de la 1.7.21): crea la tabla twoFactor y añade twoFactorEnabled a user, con su down. No ejecutes el migrate propio de better-auth ni la generación de esquemas.',
-      account:
-        'Añade una sección de Autenticación de dos factores a Cuenta y seguridad (amplía la página o sustitúyela con authentication({ accountSecurityComponentLoader })): las personas la activan con su contraseña, escanean el código con una aplicación de autenticación, lo verifican, guardan sus códigos de respaldo y pueden desactivarla de nuevo. Sigue siendo opcional para todos.',
-      signIn:
-        'En la página de inicio de sesión, cuando el inicio de sesión responda twoFactorRedirect, pide el código y termina con twoFactor.verifyTotp, o con twoFactor.verifyBackupCode para un código de respaldo.',
-      tests:
-        'Confirma que Cuenta y seguridad muestra la sección de Autenticación de dos factores. Añade una prueba de la migración y una del flujo de inicio de sesión, y ejecuta lint, typecheck, test y build.',
-    },
     passkey: {
       intro:
         'Activa las claves de acceso en esta aplicación NocoBase (el plugin oficial de Better Auth passkey, del paquete @better-auth/passkey).',
@@ -474,17 +426,13 @@ const esES: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'No se pudieron cargar los métodos.',
     loadFailed: 'No se pudo cargar esta parte de la página.',
-    edit: 'Editar',
-    editNamed: 'Editar {{name}}',
-    view: 'Ver',
-    viewNamed: 'Ver {{name}}',
-    close: 'Cerrar',
     copy: 'Copiar {{name}}',
     copied: 'Copiado',
     copyFailed: 'No se pudo copiar. Seleccione el texto y cópielo usted.',
     columns: {
       name: 'Nombre',
       type: 'Tipo',
+      config: 'Configurado en {{path}}',
     },
     signIn: {
       failed: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
@@ -496,13 +444,9 @@ const esES: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Añadir un método',
-      editTitle: 'Editar {{name}}',
       addDescription: 'Se usa en cuanto se guarda, sin reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos y guiones, empezando por una letra. No se puede cambiar después.',
-      enabled: 'Activado',
-      usernameHint:
-        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre esta dirección en el proveedor de identidad.',
       locked: 'Lo fija el despliegue, así que no se puede cambiar aquí.',
@@ -519,13 +463,9 @@ const esES: LocaleResource<typeof enUS> = {
         name: 'Use hasta 32 letras minúsculas, dígitos y guiones, empezando por una letra.',
         nameTaken: 'Este nombre ya está en uso.',
       },
-    },
-    restore: {
-      title: '¿Restaurar {{name}}?',
-      description:
-        'Se quitan los ajustes guardados aquí y vuelven a usarse los del despliegue.',
-      action: 'Restaurar los ajustes del despliegue',
-      done: 'Se restauró {{name}}',
+      added: '{{name}}: añadido',
+      create: 'Añadir y activar',
+      advanced: 'Ajustes avanzados',
     },
     identityChange: {
       title: '¿Cambiar cómo se reconocen las cuentas?',
@@ -533,6 +473,73 @@ const esES: LocaleResource<typeof enUS> = {
         'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
       action: 'Cambiar de todos modos',
     },
+    actionsFor: 'Acciones de {{name}}',
+    use: 'Usar {{name}}',
+    turnOn: 'Activar',
+    turnOff: 'Desactivar',
+    turnedOn: '{{name}}: activado',
+    turnedOff: '{{name}}: desactivado',
+    toggleFailed: 'No se pudo cambiar {{name}}. Inténtalo de nuevo.',
+    linkedAccounts: 'Cuentas vinculadas',
+    usedByLabel: 'Usado por',
+    usedBy: 'Usado por {{names}}',
+    inCode:
+      'El código de la aplicación lo configura en {{path}}, así que aquí solo se muestra.',
+    notOnPage:
+      'Está activado, pero tu página de inicio de sesión no lo muestra.',
+    openSettings: 'Abrir la configuración',
+    password: {
+      title: 'Correo y contraseña',
+      rules: 'Inicio de sesión y contraseña',
+      registration: 'Registro e invitaciones',
+      recovery: 'Recuperación de contraseña',
+      off: 'Nadie puede iniciar sesión, registrarse ni recuperar una cuenta con contraseña. Las contraseñas, los nombres de usuario y estos ajustes se conservan.',
+      username: 'Inicio de sesión con nombre de usuario',
+      usernameHint:
+        'Si se desactiva, solo se puede iniciar sesión con el correo electrónico y la contraseña.',
+    },
+    commandLine: {
+      bearer: 'Acceso con token Bearer',
+      bearerHint:
+        'Las herramientas de línea de comandos llaman a la API con este token tras iniciar sesión.',
+    },
+    apiKeys: {
+      description:
+        'Las claves se crean y revocan en la página de claves de API. Mientras está desactivado, las claves se conservan pero no se aceptan.',
+      manage: 'Gestionar claves de API',
+    },
+    twoFactor: {
+      description:
+        'Pide un código de un solo uso después de la contraseña. Nadie está obligado a usarla: cada persona la configura en {{link}}.',
+    },
+    activation: {
+      title: 'Activar {{name}}',
+      hint: 'Entrega esta línea a tu agente de desarrollo. Cuando se vuelva a desplegar la aplicación, este tipo podrá añadirse aquí.',
+    },
+    remove: {
+      title: '¿Eliminar {{name}}?',
+      description:
+        'Desde ese momento nadie podrá iniciar sesión con él y su configuración se eliminará.',
+      linked:
+        'Desde ese momento nadie podrá iniciar sesión con él y su configuración se eliminará. Cuentas vinculadas: {{total}}.',
+      action: 'Eliminar',
+      done: '{{name}}: eliminado',
+      failed: 'No se pudo eliminar {{name}}. Inténtalo de nuevo.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Autenticación de dos factores',
+    description:
+      'Introduce el código de seis dígitos de tu aplicación de autenticación.',
+    code: 'Código de verificación',
+    backupDescription:
+      'Introduce uno de los códigos de respaldo que guardaste. Cada uno sirve una sola vez.',
+    backupCode: 'Código de respaldo',
+    trust: 'Confiar en este dispositivo durante {{duration}}',
+    submit: 'Verificar',
+    useBackup: 'Usar un código de respaldo',
+    useApp: 'Usar la aplicación de autenticación',
+    back: 'Volver al inicio de sesión',
   },
   account: {
     title: 'Cuenta y seguridad',
@@ -574,6 +581,42 @@ const esES: LocaleResource<typeof enUS> = {
         'Cerrar sesión en los demás dispositivos ({{count}})',
       revokeOthersCount_other:
         'Cerrar sesión en los demás dispositivos ({{count}})',
+    },
+    twoFactor: {
+      title: 'Autenticación de dos factores',
+      descriptionOn:
+        'Al iniciar sesión, después de la contraseña se pide un código de tu aplicación de autenticación.',
+      descriptionOff:
+        'Al iniciar sesión, después de la contraseña se pide un código de una aplicación de autenticación, así que nadie puede entrar solo con tu contraseña.',
+      noPassword:
+        'Tu cuenta no tiene contraseña, así que no necesita un segundo paso.',
+      setUp: 'Configurar',
+      newCodes: 'Nuevos códigos de respaldo',
+      turnOff: 'Desactivar',
+      setUpTitle: 'Configurar la autenticación de dos factores',
+      setUpDescription:
+        'Necesitas una aplicación de autenticación en el teléfono, como Google Authenticator, Microsoft Authenticator o 1Password. Introduce tu contraseña para empezar.',
+      continue: 'Continuar',
+      scan: 'Escanea el código QR con tu aplicación de autenticación e introduce el código que muestra.',
+      qrCode: 'Código QR para tu aplicación de autenticación',
+      keyHint: '¿No puedes escanearlo? Introduce esta clave en la aplicación:',
+      key: 'Clave de configuración',
+      code: 'Código de seis dígitos',
+      verify: 'Verificar y activar',
+      codesTitle: 'Guarda tus códigos de respaldo',
+      codesDescription:
+        'Sin tu teléfono, cada código te permite iniciar sesión una vez. Solo se muestran ahora, así que guárdalos en un lugar seguro.',
+      copyCodes: 'Copiar códigos',
+      done: 'Los he guardado',
+      newCodesTitle: '¿Crear nuevos códigos de respaldo?',
+      newCodesDescription:
+        'Tus códigos de respaldo actuales dejarán de funcionar. Introduce tu contraseña para continuar.',
+      createCodes: 'Crear nuevos códigos',
+      turnOffTitle: '¿Desactivar la autenticación de dos factores?',
+      turnOffDescription:
+        'Para iniciar sesión bastará con la contraseña y tus códigos de respaldo dejarán de funcionar. Introduce tu contraseña para continuar.',
+      turnedOn: 'La autenticación de dos factores está activada',
+      turnedOff: 'La autenticación de dos factores está desactivada',
     },
     devices: {
       title: 'Dispositivos con sesión iniciada',

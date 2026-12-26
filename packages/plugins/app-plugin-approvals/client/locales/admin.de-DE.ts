@@ -493,7 +493,6 @@ const adminDeDE: LocaleResource<typeof admin> = {
     noMatchesHintAll:
       'Keine Treffer. Versuchen Sie es mit anderen Suchbegriffen oder Filtern.',
     showAll: 'Alle anzeigen',
-    clearFilters: 'Filter löschen',
     search: 'Nach Nummer, Titel oder Antragsteller suchen',
     version: 'Version',
     allVersions: 'Alle Versionen',
@@ -527,6 +526,9 @@ const adminDeDE: LocaleResource<typeof admin> = {
     denied: 'Sie können keine Anträge sehen',
     deniedHint:
       'Alle Anträge zu sehen erfordert die Berechtigung „Alle Anträge ansehen“.',
+    emptyHint:
+      'Wechseln Sie zu „{{tab}}“, um Anträge in anderen Status zu sehen.',
+    emptyAllHint: 'Anträge erscheinen hier, sobald jemand einen einreicht.',
   },
   notice: {
     event: 'Ereignis',

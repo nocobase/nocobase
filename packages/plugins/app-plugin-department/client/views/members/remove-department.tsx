@@ -26,7 +26,7 @@ import {
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from './shared.js';
+import { ErrorBar, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
 const LEAVE = '$leave';
@@ -228,6 +228,7 @@ function RemovePanel({
     leaving.every((item) => checked.has(item.assignment.id));
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t('remove.title', { name: detail.name })}
       description={t('remove.description')}
       className='sm:max-w-3xl'
@@ -434,8 +435,7 @@ function RemovePanel({
           </ToggleGroup>
           {records === 'transfer' ? (
             <div className='space-y-2'>
-              <Label id='remove-records-to'>
-                <Required />
+              <Label id='remove-records-to' required>
                 {t('remove.transferTo')}
               </Label>
               <DepartmentField

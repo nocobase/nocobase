@@ -405,11 +405,11 @@ export function ServiceForm({
       </Field>
       {needsUrl ? <UrlField url={url} onChange={changeUrl} required /> : null}
       <Field data-invalid={keyRefused || undefined}>
-        <FieldLabel htmlFor='add-agent-service-key'>
+        <FieldLabel
+          htmlFor='add-agent-service-key'
+          required={provider?.keyRequired}
+        >
           {t('agents.add.serviceForm.apiKey')}
-          {provider?.keyRequired ? (
-            <span className='text-destructive'>*</span>
-          ) : null}
         </FieldLabel>
         <SecretInput
           id='add-agent-service-key'
@@ -535,9 +535,8 @@ function UrlField({
   const invalid = !validBaseUrl(url);
   return (
     <Field data-invalid={invalid || undefined}>
-      <FieldLabel htmlFor='add-agent-service-url'>
+      <FieldLabel htmlFor='add-agent-service-url' required={required}>
         {t('agents.add.serviceForm.baseUrl')}
-        {required ? <span className='text-destructive'>*</span> : null}
       </FieldLabel>
       <Input
         id='add-agent-service-url'

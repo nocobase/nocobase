@@ -18,6 +18,8 @@ interface PersonalKeysState {
     error?: unknown;
   };
   keys: ApiKeyView[] | undefined;
+  /** The list is being read again, such as after Retry. */
+  reloading: boolean;
   mayCreate: boolean;
   reminders: string[];
   reload: () => void;
@@ -44,7 +46,11 @@ export function usePersonalKeys(
     error?: unknown;
   }>({});
   const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const [reloading, setReloading] = useState(false);
+  const reload = useCallback(() => {
+    setReloading(true);
+    setRevision((value) => value + 1);
+  }, []);
   const [revoking, setRevoking] = useState<ApiKeyView>();
   const [rotating, setRotating] = useState<ApiKeyView>();
   const [rotated, setRotated] = useState<CreatedApiKey>();
@@ -53,10 +59,14 @@ export function usePersonalKeys(
     let active = true;
     api.list().then(
       (result) => {
-        if (active) setState({ keys: result.data, meta: result.meta });
+        if (!active) return;
+        setState({ keys: result.data, meta: result.meta });
+        setReloading(false);
       },
       (error: unknown) => {
-        if (active) setState((current) => ({ ...current, error }));
+        if (!active) return;
+        setState((current) => ({ ...current, error }));
+        setReloading(false);
       },
     );
     return () => {
@@ -104,6 +114,7 @@ export function usePersonalKeys(
   return {
     state,
     keys,
+    reloading,
     mayCreate,
     reminders,
     reload,

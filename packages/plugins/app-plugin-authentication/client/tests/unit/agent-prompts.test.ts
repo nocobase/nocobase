@@ -160,26 +160,6 @@ describe('the prompts the guides hand to a development agent', () => {
     }
   });
 
-  it('ask for two-factor authentication with the exports Better Auth ships and the sections the plugin lacks', () => {
-    const prompt = methodPrompt(t, {
-      method: 'twoFactor',
-      appName: 'Acme CRM',
-      origin: 'https://crm.example.com',
-    });
-    expect(prompt).toContain(
-      "twoFactor({ issuer: 'Acme CRM' }) from better-auth/plugins",
-    );
-    expect(prompt).toContain(
-      'twoFactorClient() from better-auth/client/plugins',
-    );
-    expect(prompt).toContain('database/main/migrations/');
-    expect(prompt).toContain('Do not run better-auth’s own migrate');
-    expect(prompt).toContain(
-      'Confirm Account and security shows the Two-factor authentication section',
-    );
-    expect(prompt).toContain('twoFactorRedirect');
-  });
-
   it('ask for passkeys from their own package, bound to app.publicOrigin, with the field mapping the columns need', () => {
     const prompt = methodPrompt(t, {
       method: 'passkey',
@@ -233,7 +213,7 @@ describe('the prompts the guides hand to a development agent', () => {
     expect(other).toContain('/api/auth/callback/custom');
   });
 
-  it('name the application and the address it is reached at, in all four prompts', () => {
+  it('name the application and the address it is reached at, in all three prompts', () => {
     const lines = [
       providerPrompt(t, { ...feishu, appName: 'Northwind Ops' }),
       providerPrompt(t, {
@@ -242,11 +222,6 @@ describe('the prompts the guides hand to a development agent', () => {
         id: 'github',
         name: 'GitHub',
         appName: 'Northwind Ops',
-      }),
-      methodPrompt(t, {
-        method: 'twoFactor',
-        appName: 'Northwind Ops',
-        origin: 'https://crm.example.com',
       }),
       methodPrompt(t, {
         method: 'passkey',
@@ -303,13 +278,12 @@ describe('the prompts the guides hand to a development agent', () => {
       expect(providerPrompt(zh, { ...feishu, type })).toContain(
         '请在这个 NocoBase 应用里开启',
       );
-    for (const method of ['twoFactor', 'passkey'] as const)
-      expect(
-        methodPrompt(zh, {
-          method,
-          appName: 'Acme',
-          origin: 'https://a.example',
-        }),
-      ).toContain('完成后告诉我改了哪些文件');
+    expect(
+      methodPrompt(zh, {
+        method: 'passkey',
+        appName: 'Acme',
+        origin: 'https://a.example',
+      }),
+    ).toContain('完成后告诉我改了哪些文件');
   });
 });

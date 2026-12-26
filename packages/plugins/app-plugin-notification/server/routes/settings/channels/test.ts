@@ -20,6 +20,7 @@ import {
   rateLimitedResponse,
   notificationRuntimeToken,
   channelParams,
+  testDelivery,
   testResultSchema,
   type SettingsEnv,
   tags,
@@ -49,7 +50,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Send a test notification',
       operationId: 'notificationsTestChannel',
-      description: `Sends a test message through the channel to the signed-in administrator alone: to their inbox, account address or enabled browser devices; a group channel posts a short text to its group. The send appears in the delivery log with source \`notification.test\`. ${manageAccess}`,
+      description: `Sends a test message through the channel to the signed-in administrator alone: to their inbox, account address or enabled browser devices; a group channel posts a short text to its group. It waits a few seconds for the first attempt and answers with its delivery, whose failure carries the cause and how to fix it. The send appears in the delivery log with source \`notification.test\`. ${manageAccess}`,
       responses: {
         200: dataResponse(testResultSchema),
         400: apiErrorResponse(
@@ -76,8 +77,13 @@ const route: AppApiRouteContribution<
             channel: name,
           }),
         });
+        const delivery = testDelivery(context as Context, runtime(), sent);
         return context.json({
-          data: { notificationId: sent.notificationId, status: sent.status },
+          data: {
+            notificationId: sent.notificationId,
+            status: sent.status,
+            ...(delivery ? { delivery } : {}),
+          },
         });
       } catch (error) {
         if (error instanceof NotificationTransportUnavailableError)

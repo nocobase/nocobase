@@ -1,3 +1,4 @@
+import { RequiredMark } from '@nocobase/app-client';
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -81,11 +82,9 @@ export function DefaultAccessEditor({
     <div className='flex min-w-0 flex-col gap-6'>
       <div className='grid gap-4 sm:grid-cols-2'>
         <div className='flex min-w-0 flex-col gap-2'>
-          <Label htmlFor={`${id}-resource`}>
+          <Label htmlFor={`${id}-resource`} className='gap-1'>
             {labels.resource}
-            <span aria-hidden='true' className='text-destructive'>
-              *
-            </span>
+            <RequiredMark />
           </Label>
           <Select
             value={resource}

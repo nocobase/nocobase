@@ -68,6 +68,10 @@ const pagesZhTW: MailPagesResource = {
     activity: {
       sends: '傳送',
       syncs: '同步',
+      emptySends: '尚無傳送紀錄',
+      emptySendsHint: '從本應用傳送的郵件及其結果會顯示在這裡。',
+      emptySyncs: '尚無同步紀錄',
+      emptySyncsHint: '帳號每次同步的結果會顯示在這裡。',
     },
     logs: {
       started: '開始時間',
@@ -144,7 +148,7 @@ const pagesZhTW: MailPagesResource = {
       memberAccount: '成員 · 帳號',
       counterpart: '往來對象',
       selectAll: '全選本頁',
-      empty: '沒有符合的已同步郵件。',
+      empty: '沒有符合的已同步郵件',
       readOnly: '唯讀。開啟不會標記為已讀。',
       applied: '已更新 {{succeeded}} 封，{{failed}} 封失敗。',
       actions: {
@@ -239,7 +243,6 @@ const pagesZhTW: MailPagesResource = {
         search: '搜尋提供者',
         allTypes: '所有類型',
         allStatuses: '所有狀態',
-        noMatches: '沒有符合篩選條件的提供者。',
         actionsFor: '{{name}} 的操作',
         edit: '編輯',
         enable: '啟用',
@@ -260,6 +263,7 @@ const pagesZhTW: MailPagesResource = {
         inUseDescription_one: '還有 {{count}} 個帳號連線，需要成員先移除帳號。',
         inUseDescription_other:
           '還有 {{count}} 個帳號連線，需要成員先移除帳號。',
+        emptyHint: '新增服務商後，成員就可以連接自己的信箱。',
       },
       provider: {
         title: '提供者設定',
@@ -365,15 +369,15 @@ const pagesZhTW: MailPagesResource = {
         status: '狀態',
         showRuns: '同步日誌',
         showRunsOf: '{{address}} 的同步日誌',
-        noMatches: '沒有符合篩選條件的帳號。',
-        empty: '尚無成員連線帳號。',
+        empty: '尚無成員連線帳號',
         note: '管理員無法授權或移除成員的帳號。成員需在 信箱 › 郵件設定 中自行重新連線。',
+        emptyHint: '成員連接信箱後，帳號會顯示在這裡。',
       },
       logs: {
         accountFilter: '帳號：{{address}}',
         removeAccountFilter: '移除帳號篩選',
         asOf: '截至 {{time}}，翻頁不變',
-        empty: '這段期間沒有記錄。',
+        empty: '這段期間沒有記錄',
         keep: '返回',
         retrySyncTitle: '重試這次同步？',
         retrySyncDescription: '將為該成員的帳號重新開始一次同步。',
@@ -393,6 +397,7 @@ const pagesZhTW: MailPagesResource = {
         cancelSendDescription: '郵件不會再傳送。成員仍可在傳送記錄中看到它。',
         cancelSend: '取消傳送',
         cancelSendDone: '已取消傳送。',
+        emptyHint: '選擇更長的時間範圍，可以查看更早的紀錄。',
       },
       runtime: {
         groups: {

@@ -521,6 +521,7 @@ export class DirectoryDouble {
     includeDescendants?: boolean;
     assignment?: 'all' | 'assigned' | 'unassigned';
     userId?: string;
+    orderBy?: string;
     page: number;
     pageSize: number;
   }): MemberPageView {
@@ -578,6 +579,10 @@ export class DirectoryDouble {
         primaryPath(a).localeCompare(primaryPath(b)) ||
         a.name.localeCompare(b.name),
     );
+    if (query.orderBy) {
+      const direction = query.orderBy.endsWith(' desc') ? -1 : 1;
+      people.sort((a, b) => direction * a.name.localeCompare(b.name));
+    }
     const page = this.paginate(people, query.page, query.pageSize);
     return {
       data: page.data.map((person) => ({
@@ -743,6 +748,7 @@ export class DirectoryDouble {
     pageSize: number;
     status?: 'enabled' | 'disabled';
     search?: string;
+    orderBy?: string;
   }): JobTitlePageView {
     const all = [...this.jobTitles.values()];
     const needle = query.search?.trim().toLowerCase() ?? '';
@@ -753,6 +759,22 @@ export class DirectoryDouble {
       (jobTitle) =>
         !query.status || jobTitle.enabled === (query.status === 'enabled'),
     );
+    if (query.orderBy) {
+      const [field, descending] = query.orderBy.split(' ') as [
+        'name' | 'activeCount' | 'departmentCount',
+        string?,
+      ];
+      const views = new Map(
+        filtered.map((item) => [item.id, this.jobTitleView(item)]),
+      );
+      filtered.sort((left, right) => {
+        const a = views.get(left.id)!;
+        const b = views.get(right.id)!;
+        const order =
+          field === 'name' ? a.name.localeCompare(b.name) : a[field] - b[field];
+        return descending ? -order : order;
+      });
+    }
     const page = this.paginate(filtered, query.page, query.pageSize);
     // The counts cover every job title whatever the search, as the directory service's do.
     return {

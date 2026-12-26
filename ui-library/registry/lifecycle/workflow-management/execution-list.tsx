@@ -75,7 +75,7 @@ export function WorkflowExecutionList({
       </div>
       {status}
       {(listState !== undefined || loaded || loading) && (
-        <div className='bg-card'>
+        <div>
           <DataTable
             data={rows}
             listState={

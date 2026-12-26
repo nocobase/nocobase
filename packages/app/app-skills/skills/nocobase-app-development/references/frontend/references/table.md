@@ -23,26 +23,27 @@ Server pagination passes `manualPagination`, `rowCount`, controlled `paginationS
 
 ## 2. DataTable props
 
-| Prop                                                                    | Description                                                                                                                                                                            |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `columns`                                                               | `ColumnDef<T>[]`, created with `useMemo`                                                                                                                                               |
-| `data`                                                                  | Row data, `T[]`                                                                                                                                                                        |
-| `getRowId`                                                              | Returns a stable row id, for example `(row) => row.id`; selection then follows records across reloads                                                                                  |
-| `listState`, `onRetry`, `loading`, `loadingIdentity`                    | State and identity ([section 5](#5-list-feedback-states)), Retry (`request.reload`), and the busy flag, which disables paging but keeps rows                                           |
-| `emptyMessage`, `emptyAction`                                           | Optional business-specific content for a successful unfiltered empty response only; never the standard create button (L7)                                                              |
-| `search`, `filters`, `filterCount`, `summary`                           | `DataTableSearch`, the `DataTableFilter`s with the number applied, and an optional result count; `DataTable` lays them out and on a phone collapses the filters into a "Filters" sheet |
-| `filtered`, `onClearFilters`                                            | Whether a search or filter is applied, and the clear callback; the toolbar then shows "Clear filters"                                                                                  |
-| `getColumnLabel`                                                        | Translated column names, for `DataTableViewOptions` and the phone "Sort" menu                                                                                                          |
-| `renderCard`, `actionsColumnId`, `selectionColumnId`                    | Optional phone cards ([section 3](#3-phone-layout-and-optional-cards)); the ids default to `actions` and `select`                                                                      |
-| `pageSize`, `pageSizeOptions`                                           | Rows per page, default 10; options default to `[10, 20, 30, 40, 50]`                                                                                                                   |
-| `pagination`                                                            | `false` shows all rows with no pagination bar                                                                                                                                          |
-| `toolbar`                                                               | `(table) => ReactNode`, with access to the table instance: `DataTableViewOptions` and bulk actions, never the search, filters or a sort menu                                           |
-| `onRowClick`                                                            | Makes the whole row clickable. Not with links, buttons or menus in the row, and not keyboard-reachable, so the first column still needs a link                                         |
-| `className`                                                             | Class name of the outer container                                                                                                                                                      |
-| `manualPagination`, `rowCount`, `paginationState`, `onPaginationChange` | Server paging: rows are the current server page, the total controls the page count                                                                                                     |
-| `manualSorting`, `sortingState`, `onSortingChange`, `sortableColumns`   | Server sorting: the endpoint applies the controlled sort; only `sortableColumns` sort, in the headers and the phone menu                                                               |
-| `showSelectedCount`                                                     | Defaults to `true`; pass `false` on a table without row selection, or the pagination bar shows "0 of N row(s) selected"                                                                |
-| `views`, `conditions`, `searchBox`                                      | Filled only by `@nocobase/app-plugin-table-views` ([section 7](#7-personal-table-settings))                                                                                            |
+| Prop                                                                    | Description                                                                                                                                                                                          |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`                                                               | `ColumnDef<T>[]`, created with `useMemo`                                                                                                                                                             |
+| `data`                                                                  | Row data, `T[]`                                                                                                                                                                                      |
+| `getRowId`                                                              | Returns a stable row id, for example `(row) => row.id`; selection then follows records across reloads                                                                                                |
+| `listState`, `onRetry`, `loading`, `loadingIdentity`                    | State and identity ([section 5](#5-list-feedback-states)), Retry (`request.reload`), and the busy flag, which disables paging but keeps rows                                                         |
+| `emptyMessage`, `emptyAction`                                           | Optional business-specific content for a successful unfiltered empty response only; never the standard create button (L7)                                                                            |
+| `search`, `filters`, `filterCount`, `summary`                           | `DataTableSearch`, the `DataTableFilter`s with the number applied, and an optional result count; `DataTable` lays them out and on a phone collapses the filters into a "Filters" sheet               |
+| `placeholder`                                                           | Optional `{ density, empty, noResults, error }`: the page's own icon, title and description per state, and `density: 'inline'` inside a card, drawer or panel ([section 5](#5-list-feedback-states)) |
+| `filtered`, `onClearFilters`                                            | Whether a search or filter is applied, and the clear callback; the toolbar shows "Clear filters" with the rows, and the message shows it when nothing matched                                        |
+| `getColumnLabel`                                                        | Translated column names, for `DataTableViewOptions` and the phone "Sort" menu                                                                                                                        |
+| `renderCard`, `actionsColumnId`, `selectionColumnId`                    | Optional phone cards ([section 3](#3-phone-layout-and-optional-cards)); the ids default to `actions` and `select`                                                                                    |
+| `pageSize`, `pageSizeOptions`                                           | Rows per page, default 10; options default to `[10, 20, 30, 40, 50]`                                                                                                                                 |
+| `pagination`                                                            | `false` shows all rows with no pagination bar                                                                                                                                                        |
+| `toolbar`                                                               | `(table) => ReactNode`, with access to the table instance: `DataTableViewOptions` and bulk actions, never the search, filters or a sort menu                                                         |
+| `onRowClick`                                                            | Makes the whole row clickable. Not with links, buttons or menus in the row, and not keyboard-reachable, so the first column still needs a link                                                       |
+| `className`                                                             | Class name of the outer container                                                                                                                                                                    |
+| `manualPagination`, `rowCount`, `paginationState`, `onPaginationChange` | Server paging: rows are the current server page, the total controls the page count                                                                                                                   |
+| `manualSorting`, `sortingState`, `onSortingChange`, `sortableColumns`   | Server sorting: the endpoint applies the controlled sort; only `sortableColumns` sort, in the headers and the phone menu                                                                             |
+| `showSelectedCount`                                                     | Defaults to `true`; pass `false` on a table without row selection, or the pagination bar shows "0 of N row(s) selected"                                                                              |
+| `views`, `conditions`, `searchBox`                                      | Filled only by `@nocobase/app-plugin-table-views` ([section 7](#7-personal-table-settings))                                                                                                          |
 
 ### Known DataTable behavior
 
@@ -83,21 +84,21 @@ Use the application-owned `#hooks/use-list-data`, `#hooks/use-list-location` and
 
 Resolve the request snapshot with `resolveListState(snapshot, rowCount, filtered)` from `@nocobase/app-client` and pass the result to `DataTable` as `listState`, or render `ListFeedback` from `#components/list-feedback` around a card list. `resolveListState` neither fetches nor caches; `listStateShowsData(state)` is true for `ready` and `refresh-failed`, the only states whose rows may be shown. The Default template ships the sources with English and Chinese text (the `listFeedback` keys in `client/locales/system/`); an older application follows the upgrade Skill's list feedback source checklist, since updating a dependency does not change copied source, and an installed `@nocobase/list-feedback` merges the `listFeedback` translations its README lists.
 
-Loading keeps the body's footprint at once and shows the indicator and one status after 300ms; every other state except `ready` shows one icon and one short line. `DataTable` keeps its column headers and toolbar mounted and renders the feedback in a full-width body row; states that deny or lack current data hide rows, and a refresh failure puts its line, "Refresh failed; showing previous data", before the retained rows.
+Loading keeps the body's footprint at once and shows the indicator and one status after 300ms, under the column headers. `empty`, `no-results` and `failed` replace the whole table, including its frame, headers, counts and pagination, with one centered message on the page canvas: an icon, a title, one sentence and at most one outline button. `DataTable` keeps the search and filters above `no-results` and `failed`, and hides them for a collection that has no records at all. `forbidden` and `unauthenticated` hide the rows and show one icon and one short line, and a refresh failure puts its line, "Refresh failed; showing previous data", before the retained rows.
 
-| `ListState`       | Snapshot                                                      | Feedback                                                                       |
-| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `loading`         | Active initial pending, or a previous query's placeholder     | Loading; never empty                                                           |
-| (none)            | Inactive without current data (`loading={false}`)             | Nothing; resume the read on return                                             |
-| `ready`           | Successful with rows                                          | The rows                                                                       |
-| `empty`           | Successful empty, no effective filters                        | No data yet; the authorized create stays in the page header                    |
-| `no-results`      | Successful empty with effective filters                       | No results; Clear filters in the toolbar                                       |
-| `forbidden`       | HTTP 403, even after cached data                              | Access denied; hide cached rows and the header create, make no existence probe |
-| `unauthenticated` | HTTP 401                                                      | Session expired; hide cached rows; Sign in opens `/login`                      |
-| `failed`          | Network, timeout or server failure without current-query data | Unable to load list; Retry the same query                                      |
-| `refresh-failed`  | Same-query refresh failure with earlier data                  | Keep the rows; one stale-data line; Retry                                      |
+| `ListState`       | Snapshot                                                      | Feedback                                                                                               |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `loading`         | Active initial pending, or a previous query's placeholder     | Loading; never empty                                                                                   |
+| (none)            | Inactive without current data (`loading={false}`)             | Nothing; resume the read on return                                                                     |
+| `ready`           | Successful with rows                                          | The rows                                                                                               |
+| `empty`           | Successful empty, no effective filters                        | `ListEmpty`: No data yet; the authorized create stays in the page header                               |
+| `no-results`      | Successful empty with effective filters                       | `ListNoResults`: No matching results, with Clear filters under it                                      |
+| `forbidden`       | HTTP 403, even after cached data                              | Access denied; hide cached rows and the header create, make no existence probe                         |
+| `unauthenticated` | HTTP 401                                                      | Session expired; hide cached rows; Sign in opens `/login`                                              |
+| `failed`          | Network, timeout or server failure without current-query data | `ListError`: Unable to load data, with Retry for the same query; no count, empty text or header create |
+| `refresh-failed`  | Same-query refresh failure with earlier data                  | Keep the rows; one stale-data line; Retry                                                              |
 
-`ListFeedback` takes `state`, `children` (shown for `ready` and `refresh-failed`), `empty` and `emptyAction` (business-specific content and action for `empty` only, never the standard create button) and `identity`. `ListFeedbackActions` renders the recovery controls in the host's existing toolbar: it takes `state`, `onClear`, `filtered` (a search or filter is applied, so Clear filters shows with the rows too, not only for `no-results`), `onRetry` and `busy`; Retry is a `PendingButton`, so pass the real retry request's pending state as `busy`. `DataTable` places these controls itself when `onClearFilters` or `onRetry` is passed. Pass the current query's stable identity, such as its request path, as `identity` (`loadingIdentity` on `DataTable`), so a new query restarts the display delay without remounting the list.
+`ListFeedback` takes `state`, `children` (shown for `ready` and `refresh-failed`), `empty` and `emptyAction` (business-specific content and action for `empty` only, never the standard create button), `placeholder`, `onClear`, `onRetry` with `busy`, and `identity`. `ListFeedbackActions` renders the recovery controls in the host's existing toolbar: it takes `state`, `onClear`, `filtered` (a search or filter is applied, so Clear filters shows with the rows too, not only for `no-results`), `onRetry` and `busy`; Retry is a `PendingButton`, so pass the real retry request's pending state as `busy`. `DataTable` places these controls itself when `onClearFilters` or `onRetry` is passed. Pass the current query's stable identity, such as its request path, as `identity` (`loadingIdentity` on `DataTable`), so a new query restarts the display delay without remounting the list.
 
 ```tsx
 const createPermission = useCan(actionAccess('projects', 'create'));
@@ -137,6 +138,26 @@ const canShowCreate =
   onClearFilters={clearFilters}
 />;
 ```
+
+`ListFeedback` renders the three messages with `ListEmpty`, `ListNoResults` and `ListError` from `@nocobase/app-client`, whose default text ships in every built-in language. Say what the page's records are through `placeholder`, and leave out what the default already says:
+
+```tsx
+<DataTable
+  placeholder={{
+    empty: {
+      icon: <FolderIcon />,
+      title: t('projects.empty.title'),
+      description: t('projects.empty.description'),
+    },
+    noResults: { title: t('projects.noMatch') },
+  }}
+/>
+```
+
+- `density: 'page'` (the default) stands in for a page's main list on the bare canvas; `'inline'` is shorter, for a list inside a card, drawer or panel that already has a frame. Neither draws a card, border or dashed frame, so do not add one around it.
+- A page that uses neither `DataTable` nor `ListFeedback` renders the three components itself: `ListEmpty` takes `action`, `ListNoResults` takes `onClear`, and `ListError` takes `onRetry` and `retrying`; all three take `icon`, `title`, `description` and `density`.
+- Use `ListEmpty` only when the collection itself has no records. A default time range or status is a filter too: pass `filtered`, or compute the state with it, so the page says that nothing matched rather than that nothing exists.
+- Show Clear filters and Retry once. `DataTable` puts them in the message for `no-results` and `failed`; a card list either passes `onClear` and `onRetry` to `ListFeedback`, or leaves them to `ListFeedbackActions`, never both for the same state.
 
 A card list puts `ListFeedbackActions` in its existing controls and `ListFeedback` around the cards:
 

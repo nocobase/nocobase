@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -539,6 +540,46 @@ describe('the Agent page', () => {
     expect(
       await screen.findByTestId('agent-unavailable-reason'),
     ).toHaveTextContent('agents.unusable.serviceOff(service=Acme AI)');
+  });
+
+  it('tells no agent, no match, only disabled agents and a failed first load apart', async () => {
+    const saved = agents;
+    let fail = true;
+    const list = api.routes['settings/agents'];
+    api.routes['settings/agents'] = (request) => {
+      if (fail) throw new FakeApiError(503);
+      return list!(request);
+    };
+    agents = [];
+    renderPage(<AgentsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'agents.loadFailed',
+    );
+    expect(screen.queryByText('agents.emptyTitle')).toBeNull();
+    expect(screen.queryByTestId('agents-available-open')).toBeNull();
+    expect(screen.queryByTestId('agents-search')).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'list.retry' }));
+    expect(await screen.findByText('agents.emptyTitle')).toBeVisible();
+    expect(screen.queryByTestId('agents-search')).toBeNull();
+    expect(screen.getAllByTestId('agents-available-open')).toHaveLength(1);
+
+    cleanup();
+    agents = saved.map((each) => ({ ...each, status: 'enabled' }));
+    renderPage(<AgentsPage />);
+    await userEvent.type(await screen.findByTestId('agents-search'), 'zzz');
+    expect(screen.getByText('agents.noMatch')).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'list.clearFilters' }),
+    );
+    expect(screen.getByTestId(`agent-${saved[0]!.id}`)).toBeVisible();
+
+    cleanup();
+    agents = saved.map((each) => ({ ...each, status: 'disabled' }));
+    renderPage(<AgentsPage />);
+    expect(await screen.findByText('agents.noneEnabled')).toBeVisible();
+    expect(screen.queryByText('agents.emptyTitle')).toBeNull();
+    expect(screen.getByTestId('agents-filter-disabled')).toBeVisible();
   });
 
   it('offers no change to who does not manage agents', async () => {

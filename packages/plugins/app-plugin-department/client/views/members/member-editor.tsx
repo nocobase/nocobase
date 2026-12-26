@@ -250,6 +250,7 @@ function Editor({
   const primary = rows.find((row) => row.isPrimary)?.key ?? '';
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t(readOnly ? 'member.view' : 'member.edit', {
         name: member.user.name,
       })}

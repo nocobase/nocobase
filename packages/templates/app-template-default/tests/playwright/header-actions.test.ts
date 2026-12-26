@@ -37,7 +37,10 @@ for (const mode of ['light', 'dark']) {
     const inbox = page.getByRole('button', { name: 'Inbox' });
     const more = page.getByRole('button', { name: 'More actions' });
     await expect(more).toBeVisible();
-    const { size } = await look(page.getByRole('button', { name: 'Demo' }));
+    const demo = await look(page.getByRole('button', { name: 'Demo' }));
+    const [width, height] = demo.size.split('x').map(Number);
+    // A bare icon is a little narrower than a bordered button, and as tall.
+    const size = `${width * 0.9}x${height}`;
     for (const button of [inbox, more]) {
       expect(await look(button)).toEqual({
         border: false,
@@ -80,28 +83,51 @@ for (const mode of ['light', 'dark']) {
   });
 }
 
-test('a phone keeps a 99+ count clear of the next button', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 852 });
+test('a phone keeps a 99+ count whole and clear of the next icon beside an open More', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(fixture);
   await expect(page.getByText('99+')).toHaveCount(2);
-  const edges = await page.getByTestId('header-actions').evaluate((bar) =>
-    [...bar.querySelectorAll('[data-slot="header-action-badge"]')].map(
-      (badge) => {
-        const { left, right } = badge.getBoundingClientRect();
-        const next = [...bar.querySelectorAll('button')].find(
-          (button) =>
-            !button.contains(badge) &&
-            button.getBoundingClientRect().left > left,
-        )!;
-        const icon = next.querySelector('svg')!;
-        return {
-          right,
-          next: next.getBoundingClientRect().left,
-          icon: icon.getBoundingClientRect().left,
-        };
-      },
-    ),
-  );
-  expect(edges).toHaveLength(2);
-  for (const { right, icon } of edges) expect(right).toBeLessThan(icon);
+  const more = page.getByRole('button', { name: 'More actions' });
+  for (const open of [false, true]) {
+    if (open) await more.click();
+    await expect(more).toHaveAttribute('aria-expanded', String(open));
+    const bar = await page.getByTestId('header-actions').evaluate((element) => {
+      const box = (target: Element) => target.getBoundingClientRect();
+      const [inbox, moreButton, demo] = element.querySelectorAll('button');
+      const badges = [
+        ...element.querySelectorAll<HTMLElement>(
+          '[data-slot="header-action-badge"]',
+        ),
+      ];
+      const [first] = badges;
+      // The count ignores the pointer; let it be hit to read what is drawn on top at its right end.
+      first.style.pointerEvents = 'auto';
+      const { right, top, height } = box(first);
+      const onTop = document.elementFromPoint(right - 3, top + height / 2);
+      first.style.pointerEvents = '';
+      return {
+        countOnTop: onTop === first,
+        // The ring in the background color around a count is 2px wide.
+        counts: badges.map((badge) => box(badge).right + 2),
+        nextIcons: [moreButton, demo].map(
+          (button) => box(button.querySelector('svg')!).left,
+        ),
+        dots: Math.min(
+          ...[...moreButton.querySelectorAll('circle')].map(
+            // Half the dot's stroke lies outside its box.
+            (dot) => box(dot).left - 1,
+          ),
+        ),
+        gap: box(moreButton).left - box(inbox).right,
+        pinnedGap: box(demo).left - box(moreButton).right,
+      };
+    });
+    expect(bar.countOnTop).toBe(true);
+    expect(bar.gap).toBe(0);
+    expect(bar.pinnedGap).toBeGreaterThan(4);
+    expect(bar.counts[0]).toBeLessThan(bar.dots);
+    expect(bar.counts[1]).toBeLessThan(bar.nextIcons[1]);
+  }
 });

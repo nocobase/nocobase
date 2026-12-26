@@ -36,7 +36,7 @@ export function IndexingSettingsFrame(
         )}
       >
         <header className='space-y-2'>
-          <h1 className='font-heading text-2xl font-semibold'>
+          <h1 className='font-heading text-2xl font-semibold max-md:py-0.5 max-md:text-xl'>
             {t('indexing.title')}
           </h1>
           <p className='text-sm text-muted-foreground'>

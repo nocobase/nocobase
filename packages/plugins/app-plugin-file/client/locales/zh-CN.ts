@@ -10,11 +10,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     retry: '重试',
     retrying: '正在重试…',
     signIn: '登录',
-    empty: '暂无数据',
-    noResults: '无结果',
     forbidden: '无权访问',
     unauthenticated: '会话已过期',
-    failed: '列表加载失败',
   },
   pendingFeedback: {
     longWait: '耗时比平常更长，您可以继续等待。',
@@ -37,8 +34,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     },
     justNow: '刚刚',
     back: '返回文件存储',
-    emptyDisks:
-      '尚未配置任何磁盘。请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
     tabs: { disks: '存储', usages: '使用方' },
     hints: {
       title_one: '{{count}} 条提示',
@@ -199,8 +194,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     filesUnavailable: '无法统计',
     empty: {
       title: '还没有功能在存文件',
-      description:
-        '文件表由插件或应用代码创建。安装带附件的插件（如项目、知识库或智能体）后，它会自动出现在这里，无需额外设置。',
       defaultDisk:
         '存储设置依然生效：之后新增的文件表默认把文件存到 {{disk}}。',
     },
@@ -212,6 +205,12 @@ const zhCN: LocaleResource<typeof enUS> = {
       noBrowser: '没有全局文件浏览器：文件属于各自的功能，按各功能的权限查看。',
       readOnly:
         '使用方由插件或应用代码声明（文件表、磁盘、下载方式）。此列表只读，不能在这里创建文件表。',
+    },
+    loadFailed: '无法加载文件存储',
+    noDisks: {
+      title: '尚未配置任何磁盘',
+      description:
+        '请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
     },
   },
   'files.ooxmlLoadFailed': '无法渲染此 Office Open XML 文件。',

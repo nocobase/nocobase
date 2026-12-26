@@ -47,6 +47,13 @@ const resource: DemoModeResource = {
       denied: '您沒有檢視示範設定的權限。',
     },
     data: {
+      reset: '重設示範資料',
+      warning: '目前的示範資料將全部替換為初始範例資料。',
+      passphrase: '重設口令',
+      confirm: '確認重設',
+      cancel: '取消',
+      invalid: '重設口令錯誤。',
+      locked: '錯誤次數過多，全站口令重設已鎖定 15 分鐘。',
       viewOnly: '唯讀',
       title: '示範資料',
       state: {

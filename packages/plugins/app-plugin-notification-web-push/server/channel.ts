@@ -1,6 +1,8 @@
 import type {
   ChannelConfigSummaryItem,
   ChannelContext,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelInstance,
   ChannelIssue,
   NotificationSettingsLink,
@@ -13,6 +15,7 @@ import type {
   NotificationSettingsGroup,
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification/server';
+import { describePushError } from './error-guidance.js';
 import { webPushServiceToken } from './tokens.js';
 import type { WebPushMessage } from './service.js';
 import {
@@ -102,6 +105,11 @@ export class WebPushChannel implements ChannelInstance<
         return pushSummary(readiness());
       }
     };
+  }
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describePushError(error, text);
   }
   private readonly service: WebPushService;
   constructor(context: ChannelContext) {

@@ -4,10 +4,11 @@ import type {
 } from '@nocobase/app-plugin-database-explorer/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useRef, type ReactElement } from 'react';
-import { LoadingLine, Recovery, StatusLine } from './feedback.js';
+import { FailureNotice, LoadingLine } from './feedback.js';
 import { withKeys, type PhysicalSchema } from './model.js';
 import {
   describeFailure,
+  isReading,
   useRead,
   useReportReading,
   type ReportReading,
@@ -52,7 +53,7 @@ export function PhysicalView({
       client.physicalCollection(connection, table, { signal, refresh }),
   );
   const { reload } = detail;
-  useReportReading(onReadingChange, 'physical', detail.status === 'loading');
+  useReportReading(onReadingChange, 'physical', isReading(detail));
   const seenRefresh = useRef(refreshCount);
   useEffect(() => {
     if (seenRefresh.current === refreshCount) return;
@@ -63,12 +64,12 @@ export function PhysicalView({
   if (detail.status === 'loading')
     return <LoadingLine label={t('databaseExplorer.physical.loading')} />;
   if (detail.status === 'error') {
-    const failure = describeFailure(detail.error);
     return (
-      <div className='flex flex-col items-center gap-2 pb-4'>
-        <StatusLine notice={failure} />
-        <Recovery failure={failure} onRetry={reload} />
-      </div>
+      <FailureNotice
+        failure={describeFailure(detail.error)}
+        retrying={detail.retrying}
+        onRetry={reload}
+      />
     );
   }
   const schema = detail.data.schema.physical;

@@ -25,6 +25,7 @@ import {
   manageAccess,
   retryInput,
   access,
+  withErrorGuidance,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -101,11 +102,11 @@ const route: AppApiRouteContribution<
           cause: error,
         });
       }
-      return context.json({
-        data:
-          (await logs.getDelivery(deliveryId)) ??
+      const [data] = withErrorGuidance(context as Context, runtime(), [
+        (await logs.getDelivery(deliveryId)) ??
           deliveryNotFound(context as Context),
-      });
+      ]);
+      return context.json({ data });
     },
   );
   return new Hono().route('/', router);

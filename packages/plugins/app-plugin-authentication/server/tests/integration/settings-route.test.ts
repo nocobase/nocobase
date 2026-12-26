@@ -299,18 +299,23 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       config: 'auth.plugins',
       status: 'enabled',
       providers: ['acme-sso'],
+      codeProviders: [{ id: 'acme-sso' }],
     });
     expect(methods.social).toMatchObject({
       config: 'auth.socialProviders',
       status: 'enabled',
       providers: ['github', 'google'],
+      codeProviders: [
+        { id: 'github', name: 'GitHub' },
+        { id: 'google', name: 'Google' },
+      ],
       incompleteProviders: [{ id: 'google', missing: ['clientSecret'] }],
     });
     expect(methods.sso?.incompleteProviders).toBeUndefined();
     expect(methods.twoFactor?.status).toBe('notConfigured');
     // Code stays code; the migration it also needs is a translatable note.
-    expect(methods.twoFactor).toMatchObject({
-      config: 'twoFactor()',
+    expect(methods.passkey).toMatchObject({
+      config: 'passkey()',
       configNote: { key: 'settings.methods.migration' },
     });
     // Only the API keys plugin adds its row; this application does not register it.

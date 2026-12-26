@@ -238,6 +238,141 @@ describe('sensitive routes', () => {
   });
 });
 
+describe('failure guidance', () => {
+  const text = (key: string, defaultValue: string) => ({
+    ns: NOTIFICATION_NAMESPACE,
+    key,
+    defaultValue,
+  });
+  const error = {
+    code: 'E_SIGNATURE',
+    category: 'provider' as const,
+    message: 'token=secret-token refused',
+  };
+  const entry = (lastError: object, providerType = 'custom') => ({
+    delivery: { id: 'd-1', status: 'failed', providerType, lastError },
+    sourceType: 'application',
+  });
+  const describeError = vi.fn(
+    (_type: string, { code }: { readonly code?: string }) =>
+      code === 'E_SIGNATURE'
+        ? {
+            summary: text('errors.logNotFound', 'English summary'),
+            action: 'Correct the signature.',
+            link: { text: 'Channels', path: '/settings/notifications' },
+          }
+        : code === 'E_EXTERNAL'
+          ? {
+              summary: 'Elsewhere',
+              link: { text: 'Away', path: 'https://evil.test/' },
+            }
+          : undefined,
+  );
+
+  it('explains the errors of the list, the attempts and a test in the request language, from the code and category alone', async () => {
+    describeError.mockClear();
+    const { router } = await createRouter({
+      runtime: {
+        describeError,
+        testChannel: vi.fn(async () => ({
+          notificationId: 'n-1',
+          status: 'partial',
+          deliveries: [
+            { id: 'd-0', status: 'accepted', provider: { type: 'custom' } },
+            {
+              id: 'd-1',
+              status: 'failed',
+              provider: { type: 'custom' },
+              error,
+            },
+          ],
+        })),
+        logs: {
+          listDeliveryLog: vi.fn(async () => [entry(error)]),
+          countDeliveryStatuses: vi.fn(async () => ({})),
+          getDelivery: vi.fn(async () => ({
+            ...entry(error),
+            attempts: [{ id: 'a-1', providerType: 'custom', error }],
+            retryAudits: [],
+          })),
+        },
+      } as never,
+    });
+    const described = {
+      code: 'E_SIGNATURE',
+      category: 'provider',
+      message: 'Provider unavailable',
+      summary: '未找到通知日志。',
+      action: 'Correct the signature.',
+      link: { text: 'Channels', path: '/settings/notifications' },
+    };
+    const init = { headers: { 'accept-language': 'zh-CN' } };
+    const list = await router.request('/notifications/deliveries', init);
+    const detail = await router.request('/notifications/deliveries/d-1', init);
+    const tested = await router.request('/notifications/channels/custom/test', {
+      ...init,
+      method: 'POST',
+    });
+
+    const bodies = [
+      await list.json(),
+      await detail.json(),
+      await tested.json(),
+    ];
+    expect(bodies[0].data[0].delivery.lastError).toEqual(described);
+    expect(bodies[1].data.delivery.lastError).toEqual(described);
+    expect(bodies[1].data.attempts[0].error).toEqual(described);
+    // The failure of any recipient decides what a test shows.
+    expect(bodies[2].data).toEqual({
+      notificationId: 'n-1',
+      status: 'partial',
+      delivery: { id: 'd-1', status: 'failed', lastError: described },
+    });
+    expect(JSON.stringify(bodies)).not.toContain('secret-token');
+    for (const [, input] of describeError.mock.calls)
+      expect(input).toEqual({ code: 'E_SIGNATURE', category: 'provider' });
+  });
+
+  it('leaves an error its channel type does not explain as it is, and links no other site', async () => {
+    describeError.mockClear();
+    const timeout = {
+      code: 'PROVIDER_TIMEOUT',
+      category: 'timeout',
+      message: 'x',
+    };
+    const { router } = await createRouter({
+      runtime: {
+        describeError,
+        logs: {
+          listDeliveryLog: vi.fn(async () => [
+            entry({ code: 'E_OTHER', category: 'provider', message: 'x' }),
+            entry(timeout),
+            entry({ code: 'E_EXTERNAL', message: 'x' }),
+          ]),
+          countDeliveryStatuses: vi.fn(async () => ({})),
+        },
+      } as never,
+    });
+    const { data } = await (
+      await router.request('/notifications/deliveries')
+    ).json();
+    expect(
+      data.map((item: { delivery: { lastError: object } }) =>
+        Object.keys(item.delivery.lastError).sort(),
+      ),
+    ).toEqual([
+      ['category', 'code', 'message'],
+      ['category', 'code', 'message'],
+      ['code', 'message', 'summary'],
+    ]);
+    // The service's own codes are not the channel type's to explain.
+    expect(describeError.mock.calls.map(([, input]) => input.code)).toEqual([
+      'E_OTHER',
+      'E_EXTERNAL',
+    ]);
+  });
+});
+
 describe('API document', () => {
   it('declares every route with a unique operation', async () => {
     const { contribution } = await createRouter();

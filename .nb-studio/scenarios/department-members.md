@@ -7,7 +7,17 @@ function: Departments and members
   {
     "key": "department-members.browse",
     "title": "A department manager browses the members of a department",
-    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line with its Head or Disabled badge."
+    "expected": "Selecting a department in the tree lists its members, including sub-departments unless Include sub-departments is turned off. The toolbar names the selected department, with its full path on hover, without repeating the headcount the pager shows. Each name stays on one line; its Head or Disabled badge is beside it, or below it where the two do not fit."
+  },
+  {
+    "key": "department-members.sort",
+    "title": "A department manager sorts members by name on more than one page",
+    "expected": "Name sorts ascending and descending over all matching people, not only the shown page. Changing pages, refreshing the page, changing the filter, and opening and closing a member keep the sort. Without a sort, members are listed by primary department and then name. On a phone the Sort menu offers the same choices."
+  },
+  {
+    "key": "department-members.several-departments",
+    "title": "A department manager reads the row of a member with several departments",
+    "expected": "Each department has its job title on the same line, also when a long department path wraps at a window width of 1280 pixels. The row menu is in sight at that width without scrolling the table sideways, in the Compact and the Spacious theme. A member without a department reads No department with a dash as the job title."
   },
   {
     "key": "department-members.assignment-filter",
@@ -57,13 +67,28 @@ function: Departments and members
   {
     "key": "department-members.read-only",
     "title": "A reader without department management opens Departments and members",
-    "expected": "A reader sees the tree, the members and each member's departments without Add department, Add members or edit controls, and someone without department read access sees a no-access message instead.",
+    "expected": "A reader sees the tree, the members and each member's departments without Add department, Add members or edit controls; a member's row menu offers only View. Someone without department read access sees a no-access message instead.",
     "permission": true
   },
   {
     "key": "department-members.leave-unsaved",
     "title": "A department manager presses browser Back with unsaved department or member changes",
     "expected": "With changes in Add department, Department details, Add members or the member editor, Back asks \"Discard unsaved changes?\" once. Cancel keeps the drawer, its values and its address; Discard returns to the list. Without changes, or right after a save, Back does not ask."
+  },
+  {
+    "key": "department-members.empty",
+    "title": "A department manager opens Departments & members before any department exists",
+    "expected": "The page says there are no departments yet and what to do first, on the page background without a frame, tree or member list. Add department appears once, in the page header before Refresh; a reader sees no button and is told whom to ask."
+  },
+  {
+    "key": "department-members.load-failed",
+    "title": "A department manager opens Departments & members while the departments cannot be loaded",
+    "expected": "The tree says it could not be loaded and offers Retry, and Add department is not offered until it has loaded. Once it has, a refresh that fails keeps Add department."
+  },
+  {
+    "key": "department-members.search-no-match",
+    "title": "A person searches the department tree for something that is not there",
+    "expected": "The tree gives way to a message that no department or person matches; the member list keeps showing the selected department. Clear filters empties the search and brings the tree back."
   }
 ]
 ```

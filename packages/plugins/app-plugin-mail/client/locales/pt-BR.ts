@@ -318,7 +318,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   templates: {
     list: 'Modelos',
     loading: 'Carregando modelos…',
-    empty: 'Ainda não há modelos.',
+    empty: 'Ainda não há modelos',
     emptyHint: 'Crie um modelo para reutilizá-lo no editor de email.',
     new: 'Novo modelo',
     edit: 'Editar modelo',
@@ -339,7 +339,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   labels: {
     list: 'Etiquetas',
     loading: 'Carregando etiquetas…',
-    empty: 'Ainda sem rótulos.',
+    empty: 'Ainda sem rótulos',
     emptyHint: 'Crie um para organizar as mensagens visualmente.',
     new: 'Novo rótulo',
     edit: 'Editar rótulo',
@@ -506,7 +506,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Assinaturas de contas',
       list: 'Assinaturas',
       loading: 'Carregando assinaturas…',
-      empty: 'Ainda não há assinaturas.',
+      empty: 'Ainda não há assinaturas',
       emptyHint: 'Crie um para uma conta de e-mail conectada.',
       new: 'Nova assinatura',
       edit: 'Editar assinatura',

@@ -479,7 +479,6 @@ const adminViVN: LocaleResource<typeof admin> = {
       'Không có kết quả nào trong “{{tab}}”. Hãy thử “Tất cả” hoặc từ khóa khác.',
     noMatchesHintAll: 'Không có kết quả nào. Hãy thử từ khóa hoặc bộ lọc khác.',
     showAll: 'Hiện tất cả',
-    clearFilters: 'Xóa bộ lọc',
     search: 'Tìm theo số, tiêu đề hoặc người đề nghị',
     version: 'Phiên bản',
     allVersions: 'Tất cả phiên bản',
@@ -512,6 +511,8 @@ const adminViVN: LocaleResource<typeof admin> = {
     denied: 'Bạn không thể xem các yêu cầu phê duyệt',
     deniedHint:
       'Xem mọi yêu cầu phê duyệt cần quyền “Xem mọi yêu cầu phê duyệt”.',
+    emptyHint: 'Chuyển sang “{{tab}}” để xem yêu cầu ở trạng thái khác.',
+    emptyAllHint: 'Yêu cầu sẽ hiển thị tại đây khi có người gửi.',
   },
   notice: {
     event: 'Sự kiện',

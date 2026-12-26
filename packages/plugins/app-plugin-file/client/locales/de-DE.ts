@@ -11,11 +11,8 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Erneut versuchen',
     retrying: 'Erneuter Versuch…',
     signIn: 'Anmelden',
-    empty: 'Noch keine Daten',
-    noResults: 'Keine Ergebnisse',
     forbidden: 'Zugriff verweigert',
     unauthenticated: 'Sitzung abgelaufen',
-    failed: 'Liste konnte nicht geladen werden',
   },
   pendingFeedback: {
     longWait: 'Das dauert länger als üblich. Sie können weiter warten.',
@@ -43,8 +40,6 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     justNow: 'gerade eben',
     back: 'Zurück zum Dateispeicher',
-    emptyDisks:
-      'Es ist kein Datenträger konfiguriert. Fügen Sie unter `drive.disks` in `config.yml` einen hinzu und deployen Sie erneut.',
     tabs: { disks: 'Speicher', usages: 'Funktionen' },
     hints: {
       title_one: '{{count}} Hinweis',
@@ -212,8 +207,6 @@ const deDE: LocaleResource<typeof enUS> = {
     filesUnavailable: 'Konnte nicht gezählt werden',
     empty: {
       title: 'Noch keine Funktion speichert Dateien',
-      description:
-        'Dateitabellen werden von Plugins oder vom Anwendungscode angelegt. Sobald ein Plugin mit Anhängen installiert ist (etwa Projekte, Wissensdatenbanken oder Agenten), erscheint es hier ohne weitere Einrichtung.',
       defaultDisk:
         'Die Speichereinstellungen gelten weiterhin: Später hinzugefügte Dateitabellen speichern Dateien standardmäßig auf {{disk}}.',
     },
@@ -228,6 +221,12 @@ const deDE: LocaleResource<typeof enUS> = {
         'Es gibt keinen globalen Dateibrowser: Dateien gehören zu ihren Funktionen und werden mit den Berechtigungen der jeweiligen Funktion angezeigt.',
       readOnly:
         'Funktionen werden vom Plugin- oder Anwendungscode deklariert (Dateitabelle, Datenträger, Download-Methode). Diese Liste ist schreibgeschützt; hier können keine Dateitabellen angelegt werden.',
+    },
+    loadFailed: 'Der Dateispeicher konnte nicht geladen werden',
+    noDisks: {
+      title: 'Es ist kein Datenträger konfiguriert',
+      description:
+        'Fügen Sie unter `drive.disks` in `config.yml` einen hinzu und deployen Sie erneut.',
     },
   },
   'files.ooxmlLoadFailed':

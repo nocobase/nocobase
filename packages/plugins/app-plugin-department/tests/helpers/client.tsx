@@ -95,6 +95,7 @@ export function answerDirectory(
         includeDescendants: flag(query(call, 'includeDescendants')),
         assignment: query(call, 'assignment') as never,
         userId: query(call, 'userId'),
+        orderBy: query(call, 'orderBy'),
         page: Number(query(call, 'page') ?? 1),
         pageSize: Number(query(call, 'pageSize') ?? 10),
       });
@@ -114,6 +115,7 @@ export function answerDirectory(
           pageSize: Number(query(call, 'pageSize') ?? 10),
           status: query(call, 'status') as never,
           search: query(call, 'search'),
+          orderBy: query(call, 'orderBy'),
         });
       if (call.method === 'POST')
         return { data: directory.createJobTitle(json(call).name) };

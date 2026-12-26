@@ -65,7 +65,14 @@ const pagesKoKR: MailPagesResource = {
         activity: '활동',
       },
     },
-    activity: { sends: '전송', syncs: '동기화' },
+    activity: {
+      sends: '전송',
+      syncs: '동기화',
+      emptySends: '보낸 기록이 없습니다',
+      emptySendsHint: '이 앱에서 보낸 메일과 결과가 여기에 표시됩니다.',
+      emptySyncs: '동기화 기록이 없습니다',
+      emptySyncsHint: '계정을 동기화할 때마다 결과가 여기에 표시됩니다.',
+    },
     logs: {
       started: '시작 시간',
       time: '시간',
@@ -245,7 +252,6 @@ const pagesKoKR: MailPagesResource = {
         search: '제공업체 검색',
         allTypes: '모든 유형',
         allStatuses: '모든 상태',
-        noMatches: '필터와 일치하는 제공업체가 없습니다',
         actionsFor: '“{{name}}” 관리',
         edit: '편집',
         enable: '활성화',
@@ -268,6 +274,8 @@ const pagesKoKR: MailPagesResource = {
           '아직 계정 {{count}}개가 연결되어 있습니다. 먼저 구성원이 계정을 제거해야 합니다.',
         inUseDescription_other:
           '아직 계정 {{count}}개가 연결되어 있습니다. 먼저 구성원이 계정을 제거해야 합니다.',
+        emptyHint:
+          '제공업체를 추가하면 구성원이 자신의 메일함을 연결할 수 있습니다.',
       },
       provider: {
         title: '제공업체 설정',
@@ -376,9 +384,9 @@ const pagesKoKR: MailPagesResource = {
         status: '상태',
         showRuns: '동기화 기록',
         showRunsOf: '{{address}} 동기화 기록',
-        noMatches: '필터와 일치하는 계정이 없습니다',
         empty: '계정을 연결한 구성원이 없습니다',
         note: '관리자는 구성원의 계정을 인증하거나 제거할 수 없습니다. 구성원이 메일함 › 메일 설정에서 직접 다시 연결해야 합니다.',
+        emptyHint: '구성원이 메일함을 연결하면 계정이 여기에 표시됩니다.',
       },
       logs: {
         accountFilter: '계정: {{address}}',
@@ -406,6 +414,7 @@ const pagesKoKR: MailPagesResource = {
           '메일이 전송되지 않습니다. 구성원은 전송 기록에서 이 메일을 계속 확인할 수 있습니다.',
         cancelSend: '전송 취소',
         cancelSendDone: '전송을 취소했습니다.',
+        emptyHint: '기간을 더 길게 선택하면 이전 기록을 볼 수 있습니다.',
       },
       runtime: {
         groups: {

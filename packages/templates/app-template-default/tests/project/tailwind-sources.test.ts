@@ -107,6 +107,35 @@ describe('tailwind content sources', () => {
     }
   });
 
+  it('scans the installed app-client, which compiles straight into dist, but no plugin server output', () => {
+    const store = mkdtempSync(path.join(tmpdir(), 'nb3-tailwind-app-client-'));
+    try {
+      const scope = path.join(store, 'node_modules/@nocobase');
+      mkdirSync(scope, { recursive: true });
+      for (const [name, file] of [
+        ['app-client', 'dist/list-placeholder.js'],
+        ['app-plugin-fixture', 'dist/server/plugin.js'],
+      ] as const) {
+        const target = path.join(store, 'store', name, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, 'export const cls = "min-h-[77px]";');
+        symlinkSync(
+          path.join(store, 'store', name),
+          path.join(scope, name),
+          'junction',
+        );
+      }
+
+      expect(contentFilesIn(store)).toEqual([
+        realpathSync(
+          path.join(store, 'store/app-client/dist/list-placeholder.js'),
+        ),
+      ]);
+    } finally {
+      rmSync(store, { recursive: true, force: true });
+    }
+  });
+
   it('ignores obsolete plugin-owned Registry recipes', () => {
     const store = mkdtempSync(path.join(tmpdir(), 'nb3-tailwind-registry-'));
     try {

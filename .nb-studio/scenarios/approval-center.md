@@ -7,54 +7,84 @@ function: Approval requests and tasks
   {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
-    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; each page's heading and breadcrumb name the list."
+    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending with only the tasks the person can decide, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; the page's breadcrumb names the list."
   },
   {
     "key": "approvals.center-sidebar",
-    "title": "A person moves between the approval center's lists from its own sidebar",
-    "expected": "Inside /approvals the left sidebar shows only a back arrow with the title Approvals and the small application logo in its header, a full-width Start an approval button, and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. The back arrow returns to the page the person came from. Approval administration appears in the sidebar footer only for people who may view it.",
+    "title": "A person moves between lists and the approvals in them from the center's sidebar",
+    "expected": "Inside /approvals the left sidebar shows Back, a Start an approval button, and Waiting for me, Started by me, Handled by me and Copied to me with all their approvals folded. Clicking a list opens it and unfolds its approvals; clicking it again on its full list folds and unfolds them; clicking it from one of its approvals returns to the full list, still unfolded. The numbers are plain text: all waiting tasks, returned in red before the requests in progress, unread copies, and none on Handled by me. Approval administration appears in the sidebar footer only for people who may view it.",
     "permission": true
   },
   {
     "key": "approvals.filter-by-approval",
     "title": "A person narrows a list to one approval and searches it",
-    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address. A task title search treats percent signs and underscores as literal characters. A link naming an approval the list does not hold shows that approval's name, or Selected approval, on the filter button, never its key."
+    "expected": "Choosing an approval under a list in the sidebar shows only its items and keeps them after a reload; the search by title or by number, with or without #, narrows the list without changing the address. The number also finds a document whose title is hidden from some of its readers. A task title search treats percent signs and underscores as literal characters. The page has no second approval filter over the list, and Waiting for me offers no checkboxes or batch mode."
   },
   {
     "key": "approvals.clear-filters",
-    "title": "A person clears an approval filter and a search in one step",
-    "expected": "With both an approval and a search applied, Clear filters in the toolbar clears both at once and shows the whole list; a filtered list with no results offers Clear filters in its message too. It works in all four lists, on a desktop and on a phone."
+    "title": "A person clears a search that finds nothing",
+    "expected": "A search with no results says so in the list and offers Clear search, and an empty tab or approval offers Show all; either shows the items again. It works in all four lists, on a desktop and on a phone."
   },
   {
     "key": "approvals.summary-format",
-    "title": "A person reads an amount on a list card",
-    "expected": "A card's summary shows numbers and money as the approval's page does: an amount of 12345.6 reads ¥12,345.6, in English and in Chinese."
+    "title": "A person reads an amount in a list row",
+    "expected": "A row's summary shows numbers and money as the approval's page does: an amount of 12345.6 reads ¥12,345.6, in English and in Chinese."
   },
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only the applicant's own unsubmitted drafts, without those a plugin created for them, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+  },
+  {
+    "key": "approvals.row-text",
+    "title": "A person recognizes an approval from its row without opening it",
+    "expected": "A row's bottom line holds the approval's name, the number right after it and the time at the right edge, all on one line, on a wide window and on a phone. A name too long for the row is cut short while the number and time stay whole. Pointing at a row shows no tooltip; a title or summary that is cut short is read in full in the approval itself."
   },
   {
     "key": "approvals.document-keeps-list",
-    "title": "A person opens an approval from a list and keeps their place",
-    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approvals / the approval's name. An approval opened from Approval management stays in System settings."
+    "title": "A person reads approvals beside the list",
+    "expected": "On a wide window, choosing a row opens the approval beside the list, marks the row with a bar on its left edge and a background that reaches the list's right border, and leaves the list's scroll position, search and tab unchanged. The address of the selected approval opens the same list and approval after a reload. A long list's scrollbar appears over its right edge while the pointer is on the list or the list scrolls, can be dragged, and takes no width from the rows. A draft opened from Started by me shows its form in the same place. An approval opened from Approval management stays in System settings."
   },
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
-    "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "expected": "On a phone, after scrolling down a list and opening an approval, Back to list shows the list at the same position with the same search, the items loaded so far. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
     "permission": true
   },
   {
     "key": "approvals.center-without-sidebar",
     "title": "A person switches lists where the application turns off the center's sidebar",
-    "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts and a Start an approval button under its heading."
+    "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts, a menu that filters by approval and a Start an approval button."
+  },
+  {
+    "key": "approvals.next-task",
+    "title": "An approver works through their tasks without returning to the list",
+    "expected": "After a decision the next waiting task opens by itself and the numbers in the sidebar go down. J and K select the next and the previous row, and do nothing while the person types in a field or a dialog is open."
+  },
+  {
+    "key": "approvals.narrow-window",
+    "title": "A person uses the approval center on a phone or in a narrow window",
+    "expected": "Below 1024 pixels the list fills the page and choosing a row replaces it with the approval, with Back to list above it and no horizontal scrolling. On a wide window the approval's process card stands beside its content, and it moves below the content when the detail pane is narrower than 860 pixels."
+  },
+  {
+    "key": "approvals.phone-navigation",
+    "title": "A person opens another list or approval from the drawer on a phone",
+    "expected": "The drawer opens with the current list unfolded. Tapping a list that holds approvals only folds or unfolds it: the page and the drawer stay as they are. All, the first entry under it, and each approval open their items and close the drawer. All carries no number, because the list's own row shows it. Only one row is highlighted: All or the chosen approval while the list is unfolded, the list itself once it is folded. A list without approvals opens and closes the drawer, also when it is already the current one."
+  },
+  {
+    "key": "approvals.document-header",
+    "title": "A person sees where an approval stands from its header",
+    "expected": "The approval's name and number stand above the title with the buttons, and the status beside the title is a plain status such as In approval. Under the title stand the applicant, the time it was submitted and, while it is in progress, the current step and how long it has been waiting. A step nobody can handle says Needs an assignee beside its name, not in the status. The link button copies the approval's address."
+  },
+  {
+    "key": "approvals.print",
+    "title": "A participant prints an approval",
+    "expected": "Print opens the browser's print dialog with a layout of its own for the approval's number, applicant, content and approval records, without the application's menus or buttons."
   },
   {
     "key": "approvals.start-form",
     "title": "An initiator starts an approval from its form",
-    "expected": "/approvals/new lists the approvals the person may start. Choosing one opens its form at /approvals/new/<key>, and submitting it opens the new approval's details at /approvals/<id>."
+    "expected": "/approvals/new shows the approvals the person may start as cards, found by name and narrowed by category. Choosing one opens its form at /approvals/new/<key>, beside the expected approval flow on a wide window. Both pages keep the same centered width, also while they load. Submitting it opens Started by me with the new request selected, and saving a draft keeps it under Drafts."
   },
   {
     "key": "approvals.hook-history",
@@ -69,7 +99,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.resume-draft",
     "title": "An applicant submits a saved draft from Started by me",
-    "expected": "The same approval opens in detail view with its current status and history. The draft badge and submission form disappear without a refresh."
+    "expected": "The same approval shows its current status and progress beside the list. The draft badge and submission form disappear without a refresh."
   },
   {
     "key": "approval-actions.attachment-limit",
@@ -109,8 +139,8 @@ function: Approval requests and tasks
   },
   {
     "key": "approval.copy-read",
-    "title": "A copied colleague reads an approved request",
-    "expected": "The copy appears under Copied to me without vote buttons, and marking it read moves it to Read. Only the recipient can mark their copy as read. Reading a copy leaves the approval decision unchanged.",
+    "title": "A copied colleague marks a copy as read",
+    "expected": "Opening a copy under Copied to me shows no vote buttons and leaves it unread. Mark as read moves it to Read and lowers the unread number; Mark as unread restores both. Only the recipient can change their copy, and neither action affects the approval decision.",
     "permission": true
   },
   {
@@ -141,7 +171,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.draft-delete",
     "title": "An applicant discards a draft",
-    "expected": "The draft disappears from Started by me and its old link no longer opens it."
+    "expected": "The draft disappears from Started by me and its old link no longer opens it. On a wide window the next item in the list opens in its place."
   },
   {
     "key": "approvals.withdraw",
@@ -151,7 +181,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.withdraw-and-resubmit",
     "title": "An applicant changes a withdrawn request and resubmits it",
-    "expected": "The same request, with its number unchanged, starts a new round at the first step with the new values, and Activity keeps the withdrawn round."
+    "expected": "The same request, with its number unchanged, starts a new round at the first step with the new values, and its Activity tab keeps the withdrawn round."
   },
   {
     "key": "approvals.withdraw-race",
@@ -161,7 +191,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.to-revise",
     "title": "An applicant finds requests waiting for their changes",
-    "expected": "Waiting for me lists withdrawn and returned requests under To revise, above approval tasks, and its badge counts them. Opening one shows its editable form. It leaves the list once the request is resubmitted, canceled or terminated."
+    "expected": "Withdrawn and returned requests appear under Returned in Started by me, never in Waiting for me, and count in the Approval center's badge in the main menu. Opening one shows its editable form. It leaves the tab once the request is resubmitted, canceled or terminated."
   },
   {
     "key": "approvals.cancel-returned",

@@ -106,6 +106,17 @@ it('records an OAuth provider callback, the only read that signs someone in', ()
   expect(authAuditOptions('/sign-in/email', 'GET')).toBe(false);
 });
 
+it('records a wrong code at the second step of a sign-in, when nobody is signed in yet', () => {
+  for (const path of [
+    '/two-factor/verify-totp',
+    '/two-factor/verify-backup-code',
+  ])
+    expect(authAuditOptions(path)).toMatchObject({
+      action: 'auth:twoFactor',
+      authenticationAttempt: true,
+    });
+});
+
 it('names the API key an operation created or deleted without reading its body', () => {
   for (const path of ['/api-key/create', '/api-key/delete/']) {
     const options = authAuditOptions(path);

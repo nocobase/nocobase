@@ -41,7 +41,7 @@ export function PageHeader({
               {eyebrow}
             </div>
           ) : null}
-          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
+          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words max-md:py-0.5 max-md:text-xl'>
             {title}
           </h1>
         </div>

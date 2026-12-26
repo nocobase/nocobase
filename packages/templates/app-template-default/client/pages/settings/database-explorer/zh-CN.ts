@@ -150,6 +150,11 @@ export default {
     noConnections: '尚未配置数据库连接',
     noTables: '该连接中没有数据表',
     noFields: '这张数据表没有字段',
-    noResults: '无结果',
+  },
+  hint: {
+    noConnections:
+      '请在 config.yml 的 database.connections 下添加连接，然后重启应用。',
+    noTables: '在该数据库中创建数据表后，会显示在这里。',
+    noFields: '为这张数据表添加字段后，会显示在这里。',
   },
 } satisfies typeof enUS;

@@ -17,4 +17,18 @@ export default {
       },
     },
   },
+  list: {
+    empty: { title: 'Chưa có dữ liệu' },
+    noResults: {
+      title: 'Không có kết quả phù hợp',
+      description: 'Hãy điều chỉnh tìm kiếm hoặc bộ lọc rồi thử lại.',
+    },
+    error: {
+      title: 'Không thể tải dữ liệu',
+      description: 'Hãy kiểm tra kết nối mạng rồi thử lại.',
+    },
+    clearFilters: 'Xóa bộ lọc',
+    retry: 'Thử lại',
+    retrying: 'Đang thử lại…',
+  },
 };

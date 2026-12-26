@@ -315,7 +315,7 @@ export function LdapSettingsContent(): ReactElement {
     <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
       <header>
         <div className='flex flex-wrap items-center gap-2'>
-          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
+          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] max-md:py-0.5 max-md:text-xl'>
             {t('settings.title')}
           </h1>
           {data ? (

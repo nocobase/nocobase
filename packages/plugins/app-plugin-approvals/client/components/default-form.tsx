@@ -1,4 +1,4 @@
-import { createUuid } from '@nocobase/app-client';
+import { createUuid, RequiredMark } from '@nocobase/app-client';
 import {
   NEW_ROW_ID,
   REMOVED_ROW,
@@ -1175,15 +1175,17 @@ export function FormField({
         htmlFor={canEdit ? `approval-field-${field.name}` : undefined}
         className={canEdit ? undefined : 'font-normal text-muted-foreground'}
       >
-        {field.title}
+        {canEdit && required ? (
+          <span className='flex items-center gap-1'>
+            {field.title}
+            <RequiredMark />
+          </span>
+        ) : (
+          field.title
+        )}
         {changed ? (
           <span className='text-xs text-(--status-warning)'>
             {t('center.detail.changedByApprover')}
-          </span>
-        ) : null}
-        {canEdit && required ? (
-          <span className='text-destructive' aria-hidden>
-            *
           </span>
         ) : null}
       </FieldLabel>
@@ -1233,7 +1235,7 @@ export function DefaultForm({
   errors = {},
   readOnly = false,
   className,
-  columns = 1,
+  columns = 2,
   attachmentTarget,
   changedFields,
   onChange,
@@ -1243,7 +1245,7 @@ export function DefaultForm({
   errors?: FormErrors;
   readOnly?: boolean;
   className?: string | undefined;
-  /** Two columns from medium width on; long text keeps a whole row. */
+  /** Two columns where the surrounding `@container/content` has room; long text keeps a whole row. */
   columns?: 1 | 2;
   attachmentTarget?: AttachmentTarget | undefined;
   changedFields?: ReadonlySet<string> | undefined;
@@ -1261,7 +1263,7 @@ export function DefaultForm({
       <FieldGroup
         className={cn(
           'gap-4',
-          columns === 2 && 'grid gap-x-6 md:grid-cols-2',
+          columns === 2 && 'grid gap-x-6 @[480px]/content:grid-cols-2',
           className,
         )}
       >
@@ -1269,7 +1271,9 @@ export function DefaultForm({
           <FormField
             key={field.name}
             className={
-              columns === 2 && isWideView(field) ? 'md:col-span-2' : undefined
+              columns === 2 && isWideView(field)
+                ? '@[480px]/content:col-span-2'
+                : undefined
             }
             field={field}
             attachmentTarget={attachmentTarget}

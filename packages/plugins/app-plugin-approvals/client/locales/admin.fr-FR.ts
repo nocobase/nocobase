@@ -509,7 +509,6 @@ const adminFrFR: LocaleResource<typeof admin> = {
     noMatchesHintAll:
       'Aucun résultat. Essayez d’autres mots ou d’autres filtres.',
     showAll: 'Tout afficher',
-    clearFilters: 'Effacer les filtres',
     search: 'Rechercher par numéro, titre ou demandeur',
     version: 'Version',
     allVersions: 'Toutes les versions',
@@ -543,6 +542,10 @@ const adminFrFR: LocaleResource<typeof admin> = {
     denied: 'Vous ne pouvez pas voir les demandes d’approbation',
     deniedHint:
       'Voir toutes les demandes nécessite l’autorisation « Voir toutes les demandes ».',
+    emptyHint:
+      'Passez à « {{tab}} » pour voir les demandes dans d’autres états.',
+    emptyAllHint:
+      'Les demandes apparaissent ici dès que quelqu’un en soumet une.',
   },
   notice: {
     event: 'Événement',

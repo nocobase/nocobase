@@ -41,9 +41,11 @@ export function SettingsDirectory({
   return (
     <PageContainer>
       <div className='flex items-center' data-slot='settings-directory-header'>
+        {/* The arrow and the title start where a menu row's icon and text do; the target reaches into the page's margin,
+            so it stays wide enough for a finger. */}
         <SettingsBack
           iconOnly
-          className='-ms-3 -me-1 -my-1.5'
+          className='-my-1.5 -ms-3 w-auto ps-6.5 pe-1'
           iconClassName='size-5'
         />
         <div className='min-w-0 flex-1'>

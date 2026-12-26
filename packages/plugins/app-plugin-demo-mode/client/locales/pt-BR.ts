@@ -51,6 +51,15 @@ const resource: DemoModeResource = {
         'Você não tem permissão para visualizar as configurações da demonstração.',
     },
     data: {
+      reset: 'Redefinir dados de demonstração',
+      warning:
+        'Os dados iniciais substituirão todos os dados de demonstração atuais.',
+      passphrase: 'Frase secreta',
+      confirm: 'Confirmar redefinição',
+      cancel: 'Cancelar',
+      invalid: 'Frase secreta incorreta.',
+      locked:
+        'Muitas tentativas. A redefinição com frase secreta foi bloqueada em todo o site por 15 minutos.',
       viewOnly: 'Somente leitura',
       title: 'Dados de demonstração',
       state: {

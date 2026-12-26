@@ -55,11 +55,78 @@ function StateBadge({
   return <Badge variant='outline'>{t('data.state.none')}</Badge>;
 }
 
-/** Read-only status and progress of the demo dataset. */
+function ResetData({ demo }: { demo: DemoDataControls }): ReactElement {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<unknown>();
+  if (!open)
+    return (
+      <Button
+        className='self-start'
+        variant='outline'
+        disabled={demo.pending}
+        onClick={() => setOpen(true)}
+      >
+        {t('data.reset')}
+      </Button>
+    );
+  return (
+    <form
+      className='flex flex-col gap-3 rounded-lg border p-4'
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (demo.pending) return;
+        const form = event.currentTarget;
+        const password = new FormData(form).get('password');
+        if (typeof password !== 'string') return;
+        form.reset();
+        setError(undefined);
+        void demo
+          .resetWithPassphrase(password)
+          .then(() => {
+            setOpen(false);
+          })
+          .catch(setError);
+      }}
+    >
+      <p className='text-sm'>{t('data.warning')}</p>
+      <label className='flex flex-col gap-2 text-sm font-medium'>
+        {t('data.passphrase')}
+        <input
+          className='h-9 w-full max-w-sm rounded-lg border bg-background px-3'
+          type='password'
+          name='password'
+          autoComplete='off'
+          required
+          disabled={demo.pending}
+        />
+      </label>
+      <ErrorAlert error={error} />
+      <div className='flex flex-wrap gap-2'>
+        <Button type='submit' variant='destructive' disabled={demo.pending}>
+          {t('data.confirm')}
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          disabled={demo.pending}
+          onClick={() => {
+            setOpen(false);
+            setError(undefined);
+          }}
+        >
+          {t('data.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Status and progress of the demo dataset. */
 export function DataCard({
   demo,
 }: {
-  readonly demo: Pick<DemoDataControls, 'status' | 'error'>;
+  readonly demo: DemoDataControls;
 }): ReactElement {
   const t = useT();
   const { locale } = useLocale();
@@ -108,7 +175,7 @@ export function DataCard({
         <CardTitle className='flex flex-wrap items-center gap-2'>
           {t('data.title')}
           <StateBadge status={status} />
-          {status.canManage === false && (
+          {!status.canResetWithPassphrase && status.canManage === false && (
             <Badge variant='outline'>{t('data.viewOnly')}</Badge>
           )}
         </CardTitle>
@@ -132,6 +199,9 @@ export function DataCard({
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-4'>
+        {status.canResetWithPassphrase && !importing && (
+          <ResetData demo={demo} />
+        )}
         {status.importing ? (
           <div className='flex items-center gap-3 text-sm'>
             <span className='shrink-0'>
