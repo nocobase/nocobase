@@ -1,4 +1,5 @@
 {
+  "Invalid collection option at {{path}}": "Invalid collection option at {{path}}",
   "any.required": "{{label}} is required",
   "date.base": "{{label}} must be a valid date",
   "date.format": "{{label}} must be in {{format}} format",

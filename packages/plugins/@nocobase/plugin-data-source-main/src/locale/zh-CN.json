@@ -1,4 +1,5 @@
 {
+  "Invalid collection option at {{path}}": "{{path}} 的配置值不合法",
   "any.required": "{{label}} 是必填项",
   "date.base": "{{label}} 必须是有效日期",
   "date.format": "{{label}} 必须是 {{format}} 格式",
