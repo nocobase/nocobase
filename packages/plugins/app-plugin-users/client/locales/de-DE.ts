@@ -55,11 +55,8 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Erneut versuchen',
     retrying: 'Erneuter Versuch…',
     signIn: 'Anmelden',
-    empty: 'Noch keine Daten',
-    noResults: 'Keine Ergebnisse',
     forbidden: 'Zugriff verweigert',
     unauthenticated: 'Sitzung abgelaufen',
-    failed: 'Liste konnte nicht geladen werden',
   },
   pendingFeedback: {
     longWait: 'Das dauert länger als üblich. Sie können weiter warten.',
@@ -73,6 +70,8 @@ const deDE: LocaleResource<typeof enUS> = {
     refreshing: 'Wird aktualisiert',
   },
   management: {
+    noMatch: 'Kein Benutzer entspricht der Suche oder den Filtern.',
+    loadFailed: 'Benutzer konnten nicht geladen werden',
     outcomeRetryRefused:
       'Der erneute Versuch, zuletzt zu speichern, wurde aus dem unten genannten Grund abgelehnt. Ob das frühere Speichern erfolgreich war, ist daher weiterhin unbekannt. Prüfen Sie zuerst die Benutzerliste. Wenn der Eintrag dort fehlt, wählen Sie „Nicht gespeichert, weiter“, um das Formular zu bearbeiten und erneut zu speichern.',
     assignRoleRequired:

@@ -59,6 +59,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { MemoryRouter } from 'react-router';
 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -331,7 +332,12 @@ function AppContent(): ReactElement {
   if (pathname.startsWith('/demo/components/task-progress'))
     return <TaskProgressDemo />;
   if (pathname.startsWith('/demo/components/list-feedback'))
-    return <ListFeedbackDemo />;
+    // Its Sign in control is a router link; an application that installs the demo already has a router.
+    return (
+      <MemoryRouter>
+        <ListFeedbackDemo />
+      </MemoryRouter>
+    );
   if (pathname.startsWith('/demo/components/setup-readiness'))
     return <SetupReadinessDemo />;
   if (pathname.startsWith('/demo/components/feedback-form'))

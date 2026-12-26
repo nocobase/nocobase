@@ -42,17 +42,14 @@ const zhCN: UsersResource = {
     network: '无法连接，请检查网络后重试。已保留您的输入。',
   },
   listFeedback: {
-    clear: '清空筛选',
+    clear: '清除筛选',
     loading: '加载中',
     refreshFailed: '刷新失败，仍显示旧数据',
     retry: '重试',
     retrying: '正在重试…',
     signIn: '登录',
-    empty: '暂无数据',
-    noResults: '无结果',
     forbidden: '无权访问',
     unauthenticated: '会话已过期',
-    failed: '列表加载失败',
   },
   pendingFeedback: {
     longWait: '耗时比平常更长，您可以继续等待。',
@@ -66,6 +63,8 @@ const zhCN: UsersResource = {
     refreshing: '正在刷新',
   },
   management: {
+    noMatch: '没有符合搜索或筛选条件的用户。',
+    loadFailed: '无法加载用户',
     outcomeRetryRefused:
       '重试上次保存时被拒绝，原因如下，因此仍无法确定之前的保存是否成功。请先在用户列表中查看；如果没有，请选择“未保存，继续”后修改表单并重新保存。',
     assignRoleRequired:

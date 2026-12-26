@@ -48,6 +48,19 @@ const errorMessages = {
     'This external account is already linked to another user.',
   LINKED_ACCOUNT_ALREADY_EXISTS: 'You have already linked this account.',
   CREDENTIAL_ACCOUNT_NOT_FOUND: 'Your account has no password.',
+  INVALID_CODE:
+    'Incorrect code. Check that the time on your phone is right and enter the current code.',
+  INVALID_BACKUP_CODE: 'This backup code is incorrect or already used.',
+  TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+    'Too many incorrect codes. Sign in with your password again.',
+  ACCOUNT_TEMPORARILY_LOCKED:
+    'Too many incorrect codes, so this account is locked for a while. Try again in 15 minutes.',
+  INVALID_TWO_FACTOR_COOKIE:
+    'Too much time has passed. Sign in with your password again.',
+  TWO_FACTOR_NOT_ENABLED:
+    'Two-factor authentication is not set up for this account.',
+  TOTP_ALREADY_ENABLED:
+    'Two-factor authentication is already set up. Reload the page.',
 };
 
 export default errorMessages;

@@ -107,6 +107,18 @@ export function checkAvatarInitialsPackage(directory) {
   );
 }
 
+export function checkRequiredMarkPackage(directory) {
+  return checkRuntimePackage(directory, ['RequiredMark'], []);
+}
+
+export function checkListPlaceholderPackage(directory) {
+  return checkRuntimePackage(
+    directory,
+    ['ListEmpty', 'ListError', 'ListNoResults'],
+    ['ListPlaceholderOptions'],
+  );
+}
+
 /** The exports the agents Registry items import from the agents plugin, by the subpath they import them from. */
 const AGENTS_EXPORTS = [
   [
@@ -192,6 +204,12 @@ export function checkRelease(
       'utf8',
     ),
   ),
+  authorizationRegistry = JSON.parse(
+    fs.readFileSync(
+      path.join(repo, 'ui-library/registry/authorization/registry.json'),
+      'utf8',
+    ),
+  ),
 ) {
   const work = fs.mkdtempSync(
     path.join(os.tmpdir(), 'registry-runtime-release-'),
@@ -202,6 +220,12 @@ export function checkRelease(
       ['property-fields', checkAvatarInitialsPackage, registry],
       ['loading', checkPendingFeedbackPackage, registry],
       ['pending-button', checkPendingFeedbackPackage, registry],
+      ['list-feedback', checkListPlaceholderPackage, registry],
+      [
+        'default-access-editor',
+        checkRequiredMarkPackage,
+        authorizationRegistry,
+      ],
       // The thinking level menu imports these plugin exports.
       [
         'agent-picker',
@@ -216,7 +240,7 @@ export function checkRelease(
         '@nocobase/app-plugin-agents',
       ],
     ].filter(
-      // The components are required; an agents registry without these items has nothing to check.
+      // The components are required; an agents or authorization registry without these items has nothing to check.
       ([itemName, , source]) =>
         source === registry ||
         source.items.some((entry) => entry.name === itemName),

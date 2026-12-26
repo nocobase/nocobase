@@ -45,6 +45,10 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: '불러오지 못했습니다. 다시 시도해 주세요.',
     retry: '다시 시도',
     notFound: '키가 없거나 본인의 키가 아닙니다.',
+    signedOut: '세션이 만료되었습니다',
+    signedOutHint: '키를 보려면 다시 로그인하세요.',
+    forbidden: '접근 권한이 없습니다',
+    forbiddenHint: '이 키를 볼 권한이 없습니다. 관리자에게 문의하세요.',
   },
   personal: {
     title: '개인 API 키',
@@ -55,8 +59,7 @@ const koKR: LocaleResource<typeof enUS> = {
     count_other: '{{count}}개',
     newKey: '새 개인 키',
     empty: '등록된 API 키가 없습니다',
-    emptyCannotCreate:
-      '등록된 API 키가 없으며, 현재 역할로는 키를 만들 수 없습니다.',
+    emptyCannotCreate: '현재 역할로는 키를 만들 수 없습니다.',
     cannotCreate:
       '현재 역할로는 키를 만들 수 없습니다. 기존 키를 보거나 폐기할 수는 있습니다.',
     columns: {
@@ -82,6 +85,8 @@ const koKR: LocaleResource<typeof enUS> = {
       '새 키 값이 발급되면 기존 값은 즉시 사용할 수 없게 됩니다. 이름과 권한은 유지됩니다. 유효 기간은 교체 시점부터 다시 계산되며 현재 상한에 따라 짧아질 수 있습니다.',
     rotateFailed: '키를 교체하지 못했습니다.',
     rotated: '“{{name}}”의 새 키 값',
+    emptyHint:
+      '키를 만들면 스크립트나 도구에서 본인 권한으로 API를 호출할 수 있습니다.',
   },
   system: {
     title: 'API 키',
@@ -190,6 +195,8 @@ const koKR: LocaleResource<typeof enUS> = {
       rotatedPrefix: '새 키 접두사:',
       disabledIdle: '{{days}}일 동안 사용하지 않아 자동으로 비활성화됨',
     },
+    emptyHint:
+      '키를 만들면 연동 시스템이 개인 계정 없이 API를 호출할 수 있습니다.',
   },
   members: {
     hint: '모든 구성원의 개인 키에 대해 권한 요약과 마지막 사용 시간을 볼 수 있습니다. 관리 권한이 있는 사용자는 키를 폐기할 수 있습니다. 키 값은 표시되지 않으며 권한은 변경할 수 없습니다.',
@@ -205,13 +212,14 @@ const koKR: LocaleResource<typeof enUS> = {
     columns: {
       member: '구성원',
     },
-    empty: '조건에 맞는 키가 없습니다',
+    empty: '등록된 구성원 키가 없습니다',
     previous: '이전',
     next: '다음',
     revokeTitle: '{{member}} 님의 “{{name}}” 키를 폐기하시겠습니까?',
     revokeDescription:
       '이 키를 사용하는 연동이 즉시 중단되며, {{member}} 님도 키를 복구할 수 없습니다. 이 작업은 되돌릴 수 없습니다.',
     revoked: '키를 폐기했습니다',
+    emptyHint: '구성원이 만든 개인 키가 여기에 표시되어 점검할 수 있습니다.',
   },
   rules: {
     newKeysOnly:

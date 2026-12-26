@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import { useTranslation } from '@nocobase/i18n/client';
-import { SsoGuideContent } from '@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page';
+import { Navigate } from 'react-router';
 
-/** Composes the sso guide page. */
+/**
+ * Providers are added on the Authentication page now, so an old address of the guide leads there. The route stays for
+ * applications and editions that put their own page on it (`AUTHENTICATION_SSO_GUIDE_ROUTE_ID`).
+ */
 export default function SsoGuidePage(): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-authentication');
-  return <SsoGuideContent t={t} />;
+  return <Navigate replace relative='path' to='..' />;
 }

@@ -79,6 +79,8 @@ async function renderPage(
     readonly respond?: (
       call: number,
     ) => Response | readonly FoundationPluginView[] | undefined;
+    /** Holds the answer to a call back until the promise it returns settles. */
+    readonly hold?: (call: number) => Promise<unknown> | undefined;
   } = {},
 ) {
   const calls: { path: string; query?: unknown }[] = [];
@@ -90,8 +92,9 @@ async function renderPage(
       plugins: [plugin()],
       namespace: FOUNDATION_PACKAGE,
       locale: options.locale,
-      fetch: answerApi((call) => {
+      fetch: answerApi(async (call) => {
         calls.push(call);
+        await options.hold?.(calls.length);
         const answer = options.respond?.(calls.length);
         if (answer instanceof Response) return answer;
         return {
@@ -277,7 +280,7 @@ describe('plugins page', () => {
       });
       await waitFor(() => expect(titles()).toEqual([]));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
       await waitFor(() => expect(titles()).toHaveLength(4));
       expect(
         screen.getByRole('combobox', { name: 'Source' }),
@@ -896,7 +899,9 @@ describe('plugins page', () => {
     expect(
       await screen.findByRole('tab', { name: 'Needs attention 0' }),
     ).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('No plugins match.')).toBeInTheDocument();
+    expect(screen.getByText('No plugins match')).toBeInTheDocument();
+    // The message clears the filters, so the filters offer no second button for it.
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() =>
       expect(screen.getAllByRole('listitem')).toHaveLength(6),
@@ -933,6 +938,41 @@ describe('plugins page', () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryAllByRole('listitem')).toEqual([]);
+  });
+
+  it('retries a failed first load in place', async () => {
+    let answer: ((value: Response | undefined) => void) | undefined;
+    await renderPage({
+      respond: (call) =>
+        call === 1
+          ? Response.json({ error: { message: 'down' } }, { status: 503 })
+          : undefined,
+      hold: (call) =>
+        call === 2
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : undefined,
+    });
+
+    const alert = await screen.findByText('The plugins could not be loaded');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(alert).toBeVisible();
+    answer!(undefined);
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(6),
+    );
+  });
+
+  it('hides the search and the filters while the application has no plugins', async () => {
+    await renderPage({ plugins: [] });
+
+    expect(await screen.findByText('No plugins')).toBeVisible();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
   it('shows the names and descriptions in the current language', async () => {

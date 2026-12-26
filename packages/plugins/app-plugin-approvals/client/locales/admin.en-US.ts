@@ -667,7 +667,6 @@ const admin = {
     noMatchesHint: 'Nothing in “{{tab}}” matches. Try “All”, or other words.',
     noMatchesHintAll: 'Nothing matches. Try other words or filters.',
     showAll: 'Show all',
-    clearFilters: 'Clear filters',
     search: 'Search by number, title or applicant',
     version: 'Version',
     allVersions: 'All versions',
@@ -700,6 +699,8 @@ const admin = {
     denied: 'You cannot see approvals',
     deniedHint:
       'Viewing every approval needs the “View all approvals” permission.',
+    emptyHint: 'Switch to “{{tab}}” to see approvals in other states.',
+    emptyAllHint: 'Approvals appear here once someone submits one.',
   },
   notice: {
     event: 'Event',

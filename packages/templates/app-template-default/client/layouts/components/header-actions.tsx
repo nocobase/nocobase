@@ -67,14 +67,15 @@ const PHONE_INLINE_ACTIONS = 2;
 
 /**
  * On a phone the ordinary actions in the bar are drawn as bare icons, without the border and ground their buttons have
- * on a wider screen; the size to tap stays. An open button keeps its tint, the current page's its border too. Set here,
+ * on a wider screen. An open button keeps its tint, the current page's its border too. Set here,
  * around the button, so that every plugin's action follows; actions placed `beforeAccount` and those inside More keep
- * their own look. A bare icon carries its count on its own corner, the button's corner being out of sight.
+ * their own look. A bare icon carries its count on its own corner, the button's corner being out of sight. The bare
+ * buttons stand side by side and are a little narrower, so a count is kept short of the next icon and drawn above the next button's ground.
  */
 const PHONE_BARE_BADGE =
-  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:right-auto max-md:[&_[data-slot=header-action-badge]]:left-5.5';
+  'max-md:[&_[data-slot=header-action-badge]]:top-0 max-md:[&_[data-slot=header-action-badge]]:right-auto max-md:[&_[data-slot=header-action-badge]]:left-5 max-md:[&_[data-slot=header-action-badge]]:px-0.5 max-md:[&_[data-slot=header-action-badge]]:z-10';
 const PHONE_BARE_ACTION =
-  'max-md:[&_:is(a,button):not([aria-current],[data-active])]:border-transparent max-md:[&_:is(a,button):not([aria-current],[aria-expanded=true],[data-active])]:bg-transparent';
+  'max-md:[&_:is(a,button).size-10]:w-9 max-md:[&_:is(a,button):not([aria-current],[data-active])]:border-transparent max-md:[&_:is(a,button):not([aria-current],[aria-expanded=true],[data-active])]:bg-transparent';
 
 /**
  * The header's right-hand actions: the buttons the application and its plugins register (`headerActions`) that the
@@ -252,11 +253,13 @@ export function HeaderActionBar({
         triggerRef={moreRef}
       />,
     );
+  // On a phone the bare buttons stand side by side; those with a border of their own keep their distance.
+  const ordinaryCount = bar.length;
   pinned.forEach(renderSlot);
   return (
     <TooltipProvider>
       <div
-        className='flex shrink-0 items-center gap-2 max-md:gap-1.5'
+        className='flex shrink-0 items-center gap-2'
         data-testid='header-actions'
       >
         {items.map((action) => (
@@ -277,7 +280,15 @@ export function HeaderActionBar({
             />
           ) : null,
         )}
-        {bar}
+        {ordinaryCount > 0 ? (
+          <div
+            data-slot='header-actions-ordinary'
+            className='flex items-center gap-2 max-md:gap-0'
+          >
+            {bar.slice(0, ordinaryCount)}
+          </div>
+        ) : null}
+        {bar.slice(ordinaryCount)}
         {children}
       </div>
     </TooltipProvider>
@@ -336,7 +347,7 @@ function MoreActions({
             variant='outline'
             size='icon'
             className={cn(
-              'relative size-10 rounded-xl border-border bg-background/60 text-foreground max-md:border-transparent max-md:not-aria-expanded:bg-transparent dark:border-border max-md:dark:border-transparent max-md:dark:not-aria-expanded:bg-transparent',
+              'relative size-10 max-md:w-9 rounded-xl border-border bg-background/60 text-foreground max-md:border-transparent max-md:not-aria-expanded:bg-transparent dark:border-border max-md:dark:border-transparent max-md:dark:not-aria-expanded:bg-transparent',
               PHONE_BARE_BADGE,
             )}
             aria-label={t('navigation.moreActions')}

@@ -661,6 +661,137 @@ describe('ApprovalViews query pushdown', () => {
     ).toBe(4);
   });
 
+  it('ui.todo.list: filters handled tasks, pages by number and says what a list may decide', async () => {
+    const { harness: h, views } = await setupViews();
+    const pkg = flowPackage({
+      nodes: [
+        approve('mgr'),
+        approve('fin', { type: 'role', params: { roles: ['gm'] } }),
+      ],
+    });
+    const files = new Map(pkg.files);
+    files.set(
+      'permissions.json',
+      JSON.stringify({
+        fields: {
+          title: { start: 'edit', resubmit: 'edit', mgr: 'read', fin: 'read' },
+          note: { fin: 'req' },
+        },
+      }),
+    );
+    await h.install({ ...pkg, files });
+    const start = async (title: string) =>
+      (
+        await h.engine.start({
+          key: 'purchase',
+          actor: { id: USERS.lin },
+          requestId: requestId(),
+          values: { title },
+          submit: true,
+        })
+      ).documentId;
+    const [first, second, third] = [
+      await start('First'),
+      await start('Second'),
+      await start('Third'),
+    ];
+    const manager = { id: USERS.mgr };
+    const list = async (query: object) =>
+      (
+        await views.tasks(manager, { box: 'pending', pageSize: 10, ...query })
+      ).data.map((item) => item.document.id);
+    expect(await list({ q: third })).toEqual([third]);
+    const [waiting] = (await views.taskGroups(manager)).pending;
+    expect(waiting).toMatchObject({ approvalKey: 'purchase', count: 3 });
+    expect(waiting).not.toHaveProperty('alert');
+    expect((await views.taskGroups({ id: USERS.lin })).mine).toMatchObject([
+      { count: 3, alert: 0, drafts: 0 },
+    ]);
+
+    const [item] = (
+      await views.tasks(manager, { box: 'pending', pageSize: 10 })
+    ).data;
+    expect(item).toMatchObject({
+      batch: { actions: ['approve', 'reject', 'return'] },
+    });
+    await h.act(first, USERS.mgr, 'approve');
+    await h.act(second, USERS.mgr, 'reject', { comment: 'No' });
+    expect(await list({ box: 'done', result: 'approved' })).toEqual([first]);
+    expect(await list({ box: 'done', result: 'rejected' })).toEqual([second]);
+    expect(await list({ box: 'done', result: 'returned' })).toEqual([]);
+    const last = await views.tasks(manager, {
+      box: 'done',
+      pageSize: 1,
+      page: 2,
+    });
+    expect(last.meta).toEqual({ total: 2, page: 2, pageSize: 1 });
+    expect(last.data.map((row) => row.document.id)).toEqual([first]);
+    // The next step asks for a value, so its task cannot be decided from the list.
+    const [asks] = (
+      await views.tasks({ id: USERS.gm }, { box: 'pending', pageSize: 10 })
+    ).data;
+    expect(asks).not.toHaveProperty('batch');
+  });
+
+  it.each(['pending', 'custom'])(
+    'tasks?q= finds a document by its number but not by a title its approval hides, in the %s box',
+    async (box) => {
+      const { harness: h } = await setupViews();
+      const pkg = flowPackage({ nodes: [approve('mgr'), approve('fin')] });
+      await h.install(pkg);
+      // Importing refuses such a version now; one stored by an earlier release still runs.
+      const permissions = JSON.parse(pkg.files.get('permissions.json')!);
+      permissions.fields.title.fin = 'hide';
+      await h.testDatabase.connection
+        .repository(COLLECTIONS.versions)
+        .updateMany({
+          filter: { key: 'purchase' },
+          values: {
+            hash: 'earlier-release',
+            files: JSON.stringify({
+              ...Object.fromEntries(pkg.files),
+              'permissions.json': JSON.stringify(permissions),
+            }),
+          },
+        });
+      const start = async (title: string) =>
+        (
+          await h.engine.start({
+            key: 'purchase',
+            actor: { id: USERS.lin },
+            requestId: requestId(),
+            values: { title },
+            submit: true,
+          })
+        ).documentId;
+      const chosen = await start('Raise');
+      await start('Raise');
+      const extensions = new ApprovalExtensionRegistry();
+      extensions.boxes.set('custom', {
+        box: 'custom',
+        async page({ tasks }) {
+          const rows = await tasks
+            .select('t.id as id')
+            .execute<{ id: string | number }>();
+          return { taskIds: rows.map((row) => String(row.id)) };
+        },
+      });
+      const views = new ApprovalViews({
+        database: h.testDatabase.database,
+        engine: h.engine,
+        definitions: h.definitions,
+        extensions,
+      });
+      const found = async (q: string) =>
+        (
+          await views.tasks({ id: USERS.mgr }, { box, q, pageSize: 10 })
+        ).data.map((item) => item.document.id);
+      expect(await found(chosen)).toEqual([chosen]);
+      expect(await found(`#${chosen}`)).toEqual([chosen]);
+      expect(await found('Raise')).toEqual([]);
+    },
+  );
+
   it('tasks?q= finds matches across more than 1000 matching runs without truncation and escapes LIKE wildcards', async () => {
     const { harness, views, captureQueries } = await setupViews();
     await harness.install(

@@ -64,6 +64,7 @@ import {
   authenticatorTypesToken,
   signInMethodsToken,
 } from '../../tokens.js';
+import { totp } from './support.js';
 import type {
   AuthenticatorListMeta,
   AuthenticatorView,
@@ -104,11 +105,12 @@ const unusable = (): BetterAuthPlugin => ({
 /** Two providers under one entry, of which the sign-in page shows the first under the type's translated name. */
 interface AcmeEntry extends AuthenticatorEntry {
   readonly clientId: string;
+  readonly fallback?: boolean;
 }
 const acme: AuthenticatorType<AcmeEntry> = {
   type: 'acme',
   label: serverText('authenticators.types.oidc'),
-  build: ({ clientId }, { name }) => {
+  build: ({ clientId, fallback }, { name }) => {
     const provider = (providerId: string, title: string) => ({
       providerId,
       name: title,
@@ -122,7 +124,7 @@ const acme: AuthenticatorType<AcmeEntry> = {
         genericOAuth({ config: [provider(`${name}-partners`, 'Partners')] }),
       ],
       oauth: provider(name, 'Acme'),
-      publicSignIn: { provider: name },
+      publicSignIn: { provider: name, countsAsFallbackSignIn: fallback },
     };
   },
 };
@@ -187,7 +189,10 @@ function testPlugins(directory: string) {
         defineAuthenticatorVariant({
           type: 'acme',
           multiple: true,
-          fields: { clientId: { type: 'string', writable: true } },
+          fields: {
+            clientId: { type: 'string', writable: true },
+            fallback: { type: 'boolean', writable: true },
+          },
         }),
       ],
       serviceProviders: [PingProvider],
@@ -255,6 +260,7 @@ describe('authenticators of a running application', () => {
           authenticators: {
             username: { type: 'username' },
             device: { type: 'device-authorization', clientIds: ['test-cli'] },
+            'two-factor': { type: 'two-factor', enabled: false },
             ping: { type: 'ping' },
             // Defined by the deployment, one with its secret in an environment variable.
             corp: { ...deployed, clientSecret: 'okta-secret' },
@@ -1389,6 +1395,444 @@ describe('authenticators of a running application', () => {
         values: { 'not a name': 'x' },
       });
       expect(status).toBe(400);
+    });
+
+    /** Posts to Better Auth in a session, and reads the answer with the cookies it sets. */
+    const call = async (pathname: string, body: object, session = '') => {
+      const response = await first.app.fetch(
+        new Request(`${ORIGIN}/api/auth${pathname}`, {
+          method: 'POST',
+          headers: {
+            cookie: session,
+            origin: ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        }),
+      );
+      return {
+        status: response.status,
+        cookie: cookiesOf(response),
+        body: (await response.json().catch(() => null)) as Record<
+          string,
+          unknown
+        > | null,
+      };
+    };
+
+    it('adds a second step to the password sign-in of the people who set it up, once it is turned on', async () => {
+      const zoe = { email: 'zoe@example.com', password: 'zoe-password-123' };
+      const signIn = (session?: string) => call('/sign-in/email', zoe, session);
+      const trustDeviceDays = async () =>
+        (
+          (await (
+            await first.app.fetch(
+              new Request(`${ORIGIN}/api/authentication/capabilities`),
+            )
+          ).json()) as { data: { trustDeviceDays: number } }
+        ).data.trustDeviceDays;
+
+      const joined = await call('/sign-up/email', { ...zoe, name: 'Zoe' });
+      const enable = { password: zoe.password };
+      expect(
+        (await call('/two-factor/enable', enable, joined.cookie)).status,
+      ).toBe(404);
+      expect(await trustDeviceDays()).toBe(0);
+      expect((await list()).entries['two-factor']).toMatchObject({
+        typeLabel: 'Two-factor authentication',
+        status: 'disabled',
+      });
+
+      expect(
+        await write('PATCH', 'two-factor', {
+          enabled: true,
+          values: { issuer: 'Acme', trustDeviceDays: 7 },
+        }),
+      ).toMatchObject({ status: 200, body: { data: { status: 'active' } } });
+      expect(await trustDeviceDays()).toBe(7);
+      // It has no button or form of its own beside the password form.
+      const entries = await first.app.fetch(
+        new Request(`${ORIGIN}/api/authentication/signIn`),
+      );
+      expect(await entries.text()).not.toContain('two-factor');
+
+      expect(
+        await call(
+          '/two-factor/enable',
+          { password: 'another-password' },
+          joined.cookie,
+        ),
+      ).toMatchObject({ status: 400, body: { code: 'INVALID_PASSWORD' } });
+      const enabled = await call('/two-factor/enable', enable, joined.cookie);
+      const { totpURI, backupCodes } = enabled.body as {
+        totpURI: string;
+        backupCodes: string[];
+      };
+      const uri = new URL(totpURI);
+      expect(uri.searchParams.get('issuer')).toBe('Acme');
+      const key = uri.searchParams.get('secret')!;
+      const wrong = totp(key) === '000000' ? '111111' : '000000';
+      expect(
+        await call('/two-factor/verify-totp', { code: wrong }, joined.cookie),
+      ).toMatchObject({ status: 401, body: { code: 'INVALID_CODE' } });
+      // Not set up before a first code was right.
+      expect((await signIn()).body).not.toHaveProperty('twoFactorRedirect');
+      const verified = await call(
+        '/two-factor/verify-totp',
+        { code: totp(key) },
+        joined.cookie,
+      );
+      expect(verified.status).toBe(200);
+      expect(await whoIs(verified.cookie)).toBe(zoe.email);
+
+      // The password alone signs nobody in any more; people who did not set it up notice nothing.
+      const asked = await signIn();
+      expect(asked.body).toMatchObject({ twoFactorRedirect: true });
+      expect(await whoIs(asked.cookie)).toBeUndefined();
+      expect(
+        await (await post(first.app, '/sign-in/email', ADA)).json(),
+      ).toMatchObject({ user: { email: ADA.email } });
+      expect(
+        await call('/two-factor/verify-totp', { code: wrong }, asked.cookie),
+      ).toMatchObject({ status: 401, body: { code: 'INVALID_CODE' } });
+      const trusted = await call(
+        '/two-factor/verify-totp',
+        { code: totp(key), trustDevice: true },
+        asked.cookie,
+      );
+      expect(await whoIs(trusted.cookie)).toBe(zoe.email);
+
+      // Each backup code works once.
+      const [backupCode] = backupCodes;
+      const recovered = await call(
+        '/two-factor/verify-backup-code',
+        { code: backupCode },
+        (await signIn()).cookie,
+      );
+      expect(await whoIs(recovered.cookie)).toBe(zoe.email);
+      expect(
+        await call(
+          '/two-factor/verify-backup-code',
+          { code: backupCode },
+          (await signIn()).cookie,
+        ),
+      ).toMatchObject({ status: 401, body: { code: 'INVALID_BACKUP_CODE' } });
+
+      // A trusted device is not asked, until the setting says every sign-in is.
+      const again = await signIn(trusted.cookie);
+      expect(await whoIs(again.cookie)).toBe(zoe.email);
+      expect(
+        await write('PATCH', 'two-factor', { values: { trustDeviceDays: 0 } }),
+      ).toMatchObject({ status: 200 });
+      expect(await trustDeviceDays()).toBe(0);
+      expect((await signIn(again.cookie)).body).toMatchObject({
+        twoFactorRedirect: true,
+      });
+      for (const trustDeviceDays of [366, 1.5, -1])
+        expect(
+          await write('PATCH', 'two-factor', { values: { trustDeviceDays } }),
+        ).toMatchObject({
+          status: 400,
+          body: {
+            error: {
+              message: expect.stringContaining('from 0 to 365') as string,
+            },
+          },
+        });
+
+      // Neither the settings nor the person's own session tell the secret or the codes.
+      const stored = await first.app.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom('twoFactor')
+        .selectAll()
+        .executeTakeFirstOrThrow();
+      const session = await first.app.fetch(
+        new Request(`${ORIGIN}/api/auth/get-session`, {
+          headers: { cookie: verified.cookie },
+        }),
+      );
+      const readable = `${(await list()).text}${await session.text()}`;
+      for (const hidden of [
+        key,
+        backupCodes[1],
+        stored.secret as string,
+        stored.backupCodes as string,
+        'backupCodes',
+      ])
+        expect(readable).not.toContain(hidden);
+      expect(JSON.stringify(stored)).not.toContain(key);
+      expect(JSON.stringify(stored)).not.toContain(backupCodes[1]);
+
+      // Turned off for everybody, the password is enough again, and who set it up stays set up for later.
+      await write('PATCH', 'two-factor', { enabled: false });
+      expect(await whoIs((await signIn()).cookie)).toBe(zoe.email);
+      await write('PATCH', 'two-factor', { enabled: true });
+      expect((await signIn()).body).toMatchObject({ twoFactorRedirect: true });
+      await write('PATCH', 'two-factor', { restore: true });
+    });
+
+    it('stops guessing the second step, for one sign-in and then for the person', async () => {
+      const yan = {
+        email: 'yan@example.com',
+        username: 'yan',
+        password: 'yan-password-123',
+      };
+      const joined = await call('/sign-up/email', { ...yan, name: 'Yan' });
+      await write('PATCH', 'two-factor', { enabled: true });
+      const { body } = await call(
+        '/two-factor/enable',
+        { password: yan.password },
+        joined.cookie,
+      );
+      const key = new URL(body!.totpURI as string).searchParams.get('secret')!;
+      const right = () => ({ code: totp(key) });
+      await call('/two-factor/verify-totp', right(), joined.cookie);
+      const verify = (session: string, input: { readonly code: string }) =>
+        call('/two-factor/verify-totp', input, session);
+      // A username asks for the second step as an email address does.
+      const signIn = async () => {
+        const asked = await call('/sign-in/username', yan);
+        expect(asked.body).toMatchObject({ twoFactorRedirect: true });
+        expect(await whoIs(asked.cookie)).toBeUndefined();
+        return asked.cookie;
+      };
+      const guess = async (session: string) => {
+        for (let attempt = 0; attempt < 5; attempt++)
+          expect(await verify(session, { code: 'wrong' })).toMatchObject({
+            status: 401,
+            body: { code: 'INVALID_CODE' },
+          });
+      };
+
+      const first5 = await signIn();
+      await guess(first5);
+      expect(await verify(first5, right())).toMatchObject({
+        status: 400,
+        body: { code: 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE' },
+      });
+      // Signing in again does not start the count over: ten wrong codes in a row lock the second step.
+      await guess(await signIn());
+      expect(await verify(await signIn(), right())).toMatchObject({
+        status: 429,
+        body: { code: 'ACCOUNT_TEMPORARILY_LOCKED' },
+      });
+
+      const { query } = first.app.container
+        .resolve(databaseManagerToken)
+        .connection();
+      await query
+        .updateTable('twoFactor')
+        .set({ lockedUntil: new Date(Date.now() - 1000) })
+        .where('failedVerificationCount', '=', 10)
+        .execute();
+      const signedIn = await verify(await signIn(), right());
+      expect(await whoIs(signedIn.cookie)).toBe(yan.email);
+      await write('PATCH', 'two-factor', { restore: true });
+    });
+
+    describe('while password sign-in can be turned off', () => {
+      const LAST = {
+        status: 400,
+        body: { error: { reason: 'AUTHENTICATION_LAST_SIGN_IN_METHOD' } },
+      };
+      const setPassword = async (passwordSignIn: boolean) => {
+        const response = await first.app.fetch(
+          new Request(`${ORIGIN}/api/authentication/settings`, {
+            method: 'PATCH',
+            headers: {
+              cookie,
+              origin: ORIGIN,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ revision: revision(), passwordSignIn }),
+          }),
+        );
+        await second.config.reload();
+        return { status: response.status, body: await response.json() };
+      };
+      const statuses = async (app: Application) => ({
+        email: await passwordSignIn(app),
+        username: (await post(app, '/sign-in/username', ADA)).status,
+        signUp: (
+          await post(app, '/sign-up/email', {
+            ...ADA,
+            email: `${Math.random()}@example.com`,
+            username: undefined,
+          })
+        ).status,
+      });
+
+      it('closes and opens every password endpoint at once, and keeps the usernames', async () => {
+        expect(await setPassword(false)).toMatchObject({
+          status: 200,
+          body: {
+            data: {
+              settings: {
+                password: { enabled: { value: false, editable: true } },
+                signInPage: { password: false, signUp: false },
+                // What registration is set to does not change with it.
+                registration: { selfSignUp: { value: true } },
+              },
+              change: { takesEffect: 'now' },
+            },
+          },
+        });
+        for (const { app } of [first, second]) {
+          expect(await statuses(app)).toEqual({
+            email: 400,
+            username: 404,
+            signUp: 400,
+          });
+          // The sign-in page asks this to leave its password form out.
+          const capabilities = await app.fetch(
+            new Request(`${ORIGIN}/api/authentication/capabilities`),
+          );
+          expect(await capabilities.json()).toMatchObject({
+            data: { passwordSignInAvailable: false },
+          });
+        }
+        expect(await setPassword(true)).toMatchObject({ status: 200 });
+        for (const { app } of [first, second])
+          expect(await statuses(app)).toEqual({
+            email: 200,
+            username: 200,
+            signUp: 200,
+          });
+      });
+
+      it('keeps the last account a person can sign in with while it is off', async () => {
+        expect(
+          await write('POST', '', {
+            name: 'staff',
+            type: 'oidc',
+            values: oidc(),
+          }),
+        ).toMatchObject({ status: 201 });
+        const eve = await post(first.app, '/sign-up/email', {
+          email: 'eve@example.com',
+          password: ADA.password,
+          name: 'Eve',
+        });
+        expect(eve.status).toBe(200);
+        const session = cookiesOf(eve);
+        const call = async (pathname: string, body?: object) => {
+          const response = await first.app.fetch(
+            new Request(`${ORIGIN}/api/auth${pathname}`, {
+              method: body ? 'POST' : 'GET',
+              headers: {
+                cookie: session,
+                origin: ORIGIN,
+                ...(body ? { 'content-type': 'application/json' } : {}),
+              },
+              body: body && JSON.stringify(body),
+            }),
+          );
+          return { status: response.status, body: await response.json() };
+        };
+        const linked = async () =>
+          (
+            (await call('/list-accounts')).body as {
+              id: string;
+              providerId: string;
+            }[]
+          ).filter(({ providerId }) => providerId === 'staff');
+        const unlink = (accountId: string) =>
+          call('/unlink-account', { accountId });
+        for (const sub of ['eve-1', 'eve-2'])
+          await roundTrip({ sub, email: `${sub}@example.com` }, session);
+        const [one, two] = await linked();
+
+        await setPassword(false);
+        // Another account of a provider in use is left, then only a password nobody can use.
+        expect(await unlink(one.id)).toMatchObject({ status: 200 });
+        expect(await unlink(two.id)).toMatchObject({
+          status: 400,
+          body: { code: 'FAILED_TO_UNLINK_LAST_ACCOUNT' },
+        });
+        expect(await linked()).toHaveLength(1);
+        expect(await unlink('missing')).toMatchObject({
+          body: { code: 'ACCOUNT_NOT_FOUND' },
+        });
+        await setPassword(true);
+        expect(await unlink(two.id)).toMatchObject({ status: 200 });
+      });
+
+      it('never takes away the last way to sign in', async () => {
+        for (const { name, deletable } of Object.values((await list()).entries))
+          if (deletable && name !== 'keycloak') await remove(name);
+        await setPassword(false);
+        // Keycloak is the only entry left: neither turned off nor deleted.
+        expect(
+          await write('PATCH', 'keycloak', { enabled: false }),
+        ).toMatchObject(LAST);
+        expect(await remove('keycloak')).toMatchObject(LAST);
+        // Turning off what nobody signs in with on its own is not affected.
+        expect(
+          await write('PATCH', 'device', { enabled: false }),
+        ).toMatchObject({ status: 200 });
+
+        // The deployment has `corp` off, so restoring it is turning it off.
+        expect(await write('PATCH', 'corp', { enabled: true })).toMatchObject({
+          status: 200,
+        });
+        expect(await remove('keycloak')).toMatchObject({ status: 200 });
+        expect(await write('PATCH', 'corp', { restore: true })).toMatchObject(
+          LAST,
+        );
+
+        await setPassword(true);
+        expect(await write('PATCH', 'corp', { restore: true })).toMatchObject({
+          status: 200,
+        });
+        expect(await setPassword(false)).toMatchObject(LAST);
+        expect(await passwordSignIn(first.app)).toBe(200);
+      });
+
+      it('counts only what lets people in by itself', async () => {
+        const acmeValues = { clientId: 'acme-id', fallback: false };
+        expect(
+          await write('POST', '', {
+            name: 'acme',
+            type: 'acme',
+            values: acmeValues,
+          }),
+        ).toMatchObject({ status: 201 });
+        const methods = first.app.container.resolve(signInMethodsToken);
+        // Only the partners' provider of the entry is left, which has no entry on the sign-in page.
+        expect(await setPassword(false)).toMatchObject(LAST);
+        await write('PATCH', 'acme', { values: { fallback: true } });
+        const show = methods.hideProvider('acme');
+        expect(await setPassword(false)).toMatchObject(LAST);
+        show();
+        await write('PATCH', 'acme', { enabled: false });
+        // A second step after the password lets nobody in without one.
+        expect(
+          await write('PATCH', 'two-factor', { enabled: true }),
+        ).toMatchObject({ status: 200, body: { data: { status: 'active' } } });
+        expect(await setPassword(false)).toMatchObject(LAST);
+        await write('PATCH', 'two-factor', { enabled: false });
+
+        const title = {
+          key: 'directory',
+          ns: 'test',
+          defaultValue: 'Directory',
+        };
+        const offered = (signInEntry: boolean) =>
+          methods.add({
+            id: 'directory',
+            title,
+            signInEntry,
+            describe: () => ({ status: 'enabled' }),
+          });
+        let release = offered(false);
+        expect(await setPassword(false)).toMatchObject(LAST);
+        release();
+        release = offered(true);
+        expect(await setPassword(false)).toMatchObject({ status: 200 });
+        release();
+        expect(await setPassword(true)).toMatchObject({ status: 200 });
+      });
     });
 
     it('tests a draft that is not saved, and stops after ten tests a minute', async () => {

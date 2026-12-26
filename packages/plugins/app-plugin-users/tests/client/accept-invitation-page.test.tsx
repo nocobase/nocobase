@@ -60,7 +60,11 @@ const mocks = vi.hoisted(() => {
 vi.mock('@nocobase/app-client', async () => {
   const { createContext } =
     await vi.importActual<typeof import('react')>('react');
+  const { RequiredMark } = await vi.importActual<
+    typeof import('@nocobase/app-client')
+  >('@nocobase/app-client');
   return {
+    RequiredMark,
     ApiClientError: class ApiClientError extends Error {},
     AppLocalePreferenceContext: createContext(undefined),
     // A new client per render, as signing in replaces it.

@@ -150,6 +150,18 @@ jobs:
         timeout-minutes: 45
         run: docker buildx build --platform linux/amd64 --load --tag solution:test .
 
+      - name: Check the Node.js version in the runtime image
+        if: steps.release.outputs.published != 'true'
+        run: |
+          # Each Solution owns its Dockerfile, so a template update alone cannot refresh its base image.
+          minimum=24.24.0
+          actual=$(docker run --rm --network none --entrypoint node solution:test -p 'process.versions.node')
+          if ! dpkg --compare-versions "$actual" ge "$minimum"; then
+            echo "::error::$SOLUTION $TAG uses Node.js $actual. Update NODE_VERSION in its Dockerfile to $minimum or later."
+            exit 1
+          fi
+          echo "- Runtime: Node.js $actual" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Start it against PostgreSQL and wait for it to answer
         if: steps.release.outputs.published != 'true'
         timeout-minutes: 15

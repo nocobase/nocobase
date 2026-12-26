@@ -83,7 +83,7 @@ export function NotificationSettingsPage(): ReactElement {
                 </span>
               </Button>
             ) : null}
-            {tab === 'kinds' ? (
+            {tab === 'kinds' && kinds.state === 'ready' ? (
               <Button
                 className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
                 aria-label={t('templates.add')}
@@ -127,8 +127,13 @@ export function NotificationSettingsPage(): ReactElement {
         </div>
         <TabsContent value='channels'>
           <ChannelsTab
-            onShowTest={(channel, q) =>
-              openTab('deliveries', { channel, q, range: '24h' })
+            onShowTest={(channel, q, delivery) =>
+              openTab('deliveries', {
+                channel,
+                q,
+                range: '24h',
+                ...(delivery ? { delivery } : {}),
+              })
             }
             loaded={loaded}
             reload={reload}

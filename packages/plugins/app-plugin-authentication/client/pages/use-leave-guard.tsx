@@ -7,6 +7,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
+import type { Path } from 'react-router';
 
 import {
   AlertDialog,
@@ -22,22 +23,28 @@ import { useAuthenticationTranslation } from './i18n.js';
 
 /**
  * Asks before leaving unsaved changes behind through navigation: another tab of the page (kept in its address), a link,
- * the browser's back button, and reloading or closing the tab, which the browser asks about itself. Render the result
- * once.
+ * the browser's back button, and reloading or closing the tab, which the browser asks about itself. `stays` tells the
+ * navigation that keeps the changes on screen, such as to another section of the same form. Render the result once.
  */
-export function useLeaveGuard(dirty: boolean): ReactElement {
+export function useLeaveGuard(
+  dirty: boolean,
+  stays?: (destination: Partial<Path>) => boolean,
+): ReactElement {
   const { t } = useAuthenticationTranslation();
   const dirtyRef = useRef(dirty);
+  const staysRef = useRef(stays);
   const resolveRef = useRef<((allowed: boolean) => void) | undefined>(
     undefined,
   );
   const [asking, setAsking] = useState(false);
   useLayoutEffect(() => {
     dirtyRef.current = dirty;
-  }, [dirty]);
+    staysRef.current = stays;
+  }, [dirty, stays]);
   useNavigationGuard(
-    useCallback((): boolean | Promise<boolean> => {
+    useCallback(({ destination }): boolean | Promise<boolean> => {
       if (!dirtyRef.current) return true;
+      if (destination && staysRef.current?.(destination)) return true;
       resolveRef.current?.(false);
       setAsking(true);
       return new Promise<boolean>((resolve) => {

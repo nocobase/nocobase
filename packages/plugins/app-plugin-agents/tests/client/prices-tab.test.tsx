@@ -500,6 +500,33 @@ describe('Agent management › Usage › Prices', () => {
     );
   });
 
+  it('marks the model and every price of a new rule as required, and no optional field', async () => {
+    renderPrices();
+    const tools = await screen.findByRole('list', {
+      name: 'prices.section.runner',
+    });
+    await userEvent.click(
+      within(tools).getByRole('button', { name: /tools\.claude/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /prices\.tool\.rules/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'prices.tool.addRule' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    for (const label of [
+      'prices.tool.ruleModel*',
+      'prices.price.input*',
+      'prices.price.output*',
+      'prices.price.cacheRead*',
+      'prices.price.cacheWrite*',
+    ])
+      expect(within(dialog).getByLabelText(label)).toBeRequired();
+    for (const label of ['prices.price.currency', 'prices.price.note'])
+      expect(within(dialog).getByLabelText(label)).toBeInTheDocument();
+  });
+
   it('shows the prices without any control to who only reads them', async () => {
     state.prices = {
       ...state.prices,

@@ -51,6 +51,11 @@ const resource: LocaleResource<typeof enUS> = {
     loadFailed: 'No se pudo cargar. Vuelve a intentarlo.',
     retry: 'Reintentar',
     notFound: 'Esta clave no existe o no es tuya.',
+    signedOut: 'Sesión caducada',
+    signedOutHint: 'Vuelva a iniciar sesión para ver estas claves.',
+    forbidden: 'Acceso denegado',
+    forbiddenHint:
+      'No tiene permiso para ver estas claves. Póngase en contacto con un administrador.',
   },
   personal: {
     title: 'Claves de API personales',
@@ -62,8 +67,7 @@ const resource: LocaleResource<typeof enUS> = {
     count_other: '{{count}} claves',
     newKey: 'Nueva clave personal',
     empty: 'Aún no tienes claves de API',
-    emptyCannotCreate:
-      'No tienes claves de API y tu rol no te permite crearlas.',
+    emptyCannotCreate: 'Tu rol no te permite crearlas.',
     cannotCreate:
       'Tu rol no te permite crear claves. Puedes seguir viendo y revocando las que ya tienes.',
     columns: {
@@ -89,6 +93,8 @@ const resource: LocaleResource<typeof enUS> = {
       'El valor anterior deja de funcionar de inmediato. Se conservan el nombre y los permisos. La vigencia vuelve a contar desde ahora y puede acortarse por el límite actual.',
     rotateFailed: 'No se pudo rotar la clave.',
     rotated: 'Nuevo valor de «{{name}}»',
+    emptyHint:
+      'Crea una para llamar a la API en tu nombre desde un script o una herramienta.',
   },
   system: {
     title: 'Claves de API',
@@ -199,6 +205,8 @@ const resource: LocaleResource<typeof enUS> = {
       disabledIdle:
         'Desactivada automáticamente tras {{days}} días de inactividad',
     },
+    emptyHint:
+      'Crea una para que una integración llame a la API sin la cuenta de una persona.',
   },
   members: {
     hint: 'Consulta el resumen de permisos y el último uso de las claves personales de todos los miembros. Quien tenga permisos de gestión puede revocarlas. Los secretos no se muestran y los permisos no se pueden modificar.',
@@ -214,13 +222,15 @@ const resource: LocaleResource<typeof enUS> = {
     columns: {
       member: 'Miembro',
     },
-    empty: 'Ninguna clave coincide',
+    empty: 'Aún no hay claves de miembros',
     previous: 'Anterior',
     next: 'Siguiente',
     revokeTitle: '¿Revocar «{{name}}» de {{member}}?',
     revokeDescription:
       'Todo lo que use esta clave dejará de funcionar de inmediato y {{member}} no podrá recuperarla. Esta acción no se puede deshacer.',
     revoked: 'Clave revocada',
+    emptyHint:
+      'Las claves personales que creen los miembros aparecerán aquí para revisarlas.',
   },
   rules: {
     newKeysOnly:

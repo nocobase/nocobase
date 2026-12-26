@@ -488,7 +488,14 @@ describe('signed-in state', () => {
 
 /** The bar's visible sequence: action names, `|` for a divider, `More` and the account button. */
 function barSequence(): string[] {
-  return [...screen.getByTestId('header-actions').children].map((child) =>
+  // The ordinary actions and More share a row of their own.
+  const items = [...screen.getByTestId('header-actions').children].flatMap(
+    (child) =>
+      child.getAttribute('data-slot') === 'header-actions-ordinary'
+        ? [...child.children]
+        : [child],
+  );
+  return items.map((child) =>
     child.getAttribute('data-slot') === 'header-action-divider'
       ? '|'
       : (child.getAttribute('data-header-action') ??

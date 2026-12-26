@@ -575,6 +575,24 @@ describe('IM webhook Markdown and limits', () => {
     ],
     [
       'keywords not in content',
+      'content',
+      'IM Provider requires a keyword in the message.',
+      'never',
+    ],
+    [
+      'ip 203.0.113.7 not in whitelist',
+      'configuration',
+      'IM Provider does not allow this server.',
+      'never',
+    ],
+    [
+      '机器人发送签名不匹配',
+      'authentication',
+      'IM Provider authentication failed.',
+      'never',
+    ],
+    [
+      'description of another refusal',
       'provider',
       'IM Provider rejected the message.',
       'never',

@@ -10,11 +10,8 @@ const esES: LocaleResource<typeof enUS> = {
     retry: 'Reintentar',
     retrying: 'Reintentando…',
     signIn: 'Iniciar sesión',
-    empty: 'Aún no hay datos',
-    noResults: 'Sin resultados',
     forbidden: 'Acceso denegado',
     unauthenticated: 'La sesión ha caducado',
-    failed: 'No se pudo cargar la lista',
   },
   pendingFeedback: {
     longWait: 'Está tardando más de lo habitual. Puedes seguir esperando.',
@@ -41,8 +38,6 @@ const esES: LocaleResource<typeof enUS> = {
     },
     justNow: 'hace un momento',
     back: 'Volver al almacenamiento de archivos',
-    emptyDisks:
-      'No hay ningún disco configurado. Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
     tabs: { disks: 'Almacenamiento', usages: 'Funciones' },
     hints: {
       title_one: '{{count}} aviso',
@@ -217,8 +212,6 @@ const esES: LocaleResource<typeof enUS> = {
     filesUnavailable: 'No se pudo contar',
     empty: {
       title: 'Ninguna función guarda archivos todavía',
-      description:
-        'Las tablas de archivos las crean los plugins o el código de la aplicación. Cuando se instala un plugin con adjuntos (como proyectos, bases de conocimiento o agentes), aparece aquí sin más configuración.',
       defaultDisk:
         'La configuración de almacenamiento sigue aplicándose: las tablas de archivos que se añadan después guardarán los archivos en {{disk}} de forma predeterminada.',
     },
@@ -232,6 +225,12 @@ const esES: LocaleResource<typeof enUS> = {
         'No hay un explorador de archivos global: los archivos pertenecen a sus funciones y se consultan según los permisos de cada función.',
       readOnly:
         'Las funciones las declara el código del plugin o de la aplicación (tabla de archivos, disco, método de descarga). Esta lista es de solo lectura; aquí no se pueden crear tablas de archivos.',
+    },
+    loadFailed: 'No se pudo cargar el almacenamiento de archivos',
+    noDisks: {
+      title: 'No hay ningún disco configurado',
+      description:
+        'Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
     },
   },
   'files.ooxmlLoadFailed': 'No se puede procesar este archivo Office Open XML.',

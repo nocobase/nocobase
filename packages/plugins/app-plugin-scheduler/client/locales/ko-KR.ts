@@ -8,7 +8,7 @@ const koKR: SchedulerResource = {
     title: '예약 작업',
     description:
       '@nocobase/jobs에 등록된 업무 작업과 시스템 유지 관리 작업의 상태를 확인하고 관리합니다.',
-    loadFailed: '예약 작업을 불러오지 못했습니다.',
+    loadFailed: '예약 작업을 불러오지 못했습니다',
     loading: '불러오는 중…',
     retry: '다시 시도',
     reset: '초기화',
@@ -130,7 +130,7 @@ const koKR: SchedulerResource = {
   },
   detail: {
     back: '작업 목록으로 돌아가기',
-    notFound: '이 작업을 불러오지 못했습니다.',
+    notFound: '이 작업을 불러오지 못했습니다',
     readOnly: '읽기 전용',
     running: '실행 중',
     inactive:
@@ -157,7 +157,6 @@ const koKR: SchedulerResource = {
     runs: '이 작업의 실행 기록',
     runsHint:
       '실행 항목을 선택하면 진행 과정과 민감 정보를 가린 요약을 볼 수 있습니다.',
-    noRuns: '조건에 맞는 실행 기록이 없습니다',
   },
   runs: {
     task: '작업',
@@ -188,6 +187,12 @@ const koKR: SchedulerResource = {
     noRuns: '조건에 맞는 실행 기록이 없습니다',
     kept_one: '실행 기록은 {{count}}일 동안 보관됩니다',
     kept_other: '실행 기록은 {{count}}일 동안 보관됩니다',
+    loadFailed: '실행 기록을 불러올 수 없습니다',
+    empty: '실행 기록이 없습니다',
+    emptyHint: '실행할 때마다 결과가 여기에 표시됩니다.',
+    emptyInRange: '이 기간의 실행 기록이 없습니다',
+    emptyInRangeHint:
+      '기간을 더 길게 선택하면 이전 실행 기록을 볼 수 있습니다.',
   },
   trigger: {
     scheduled: '예약 실행',

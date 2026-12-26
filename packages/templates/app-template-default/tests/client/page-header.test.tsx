@@ -30,6 +30,12 @@ describe('PageHeader on a phone', () => {
       expect(heading).toHaveTextContent(title);
       expect(heading).toHaveClass('break-words');
       expect(heading).not.toHaveClass('truncate');
+      // 20px on a phone, padded so its first line stays centred on the 32px actions; 24px from 768px up.
+      expect(heading).toHaveClass(
+        'text-2xl',
+        'max-md:text-xl',
+        'max-md:py-0.5',
+      );
       // The title reserves a readable minimum width beside right-aligned actions (wrapping wide multi-button actions
       // below the title instead of crushing it) while the description spans full width below.
       const titleBlock = heading.parentElement!;

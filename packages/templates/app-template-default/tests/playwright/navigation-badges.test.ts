@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const applicationUrl = process.env.APP_URL;
 test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
@@ -143,3 +143,40 @@ test('lines up the rows, counts and arrows of every menu level', async ({
   ).toBe(1);
   expect(result.filter((row) => row.arrow !== null)).toHaveLength(5);
 });
+
+for (const width of [1440, 390])
+  test(`lines up the settings search with the menu at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(fixture);
+    if (width < 768)
+      await page
+        .getByRole('button', { name: 'Open navigation', exact: true })
+        .click();
+    const search = page.locator('[data-slot="settings-search"]');
+    const row = page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('button', { name: /^Personal messages/ });
+    const start = (locator: Locator) =>
+      locator.evaluate((element) =>
+        Math.round(element.getBoundingClientRect().left),
+      );
+    // Read again until the phone's sheet has slid in.
+    await expect(async () => {
+      const icon = await start(row.locator('svg').first());
+      const text = await start(row.locator('span').first());
+      expect(icon).toBeGreaterThan(0);
+      expect(await start(search.locator('svg').first())).toBe(icon);
+      const searchText = await search.locator('input').evaluate((input) => {
+        const { borderInlineStartWidth, paddingInlineStart } =
+          getComputedStyle(input);
+        return Math.round(
+          input.getBoundingClientRect().left +
+            parseFloat(borderInlineStartWidth) +
+            parseFloat(paddingInlineStart),
+        );
+      });
+      expect(searchText).toBe(text);
+    }).toPass({ timeout: 5_000 });
+  });

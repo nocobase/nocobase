@@ -1,3 +1,4 @@
+import { ListEmpty, ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDownLeft,
@@ -7,6 +8,7 @@ import {
   ChevronRight,
   CircleAlert,
   Filter,
+  Mail,
   Paperclip,
   Search,
   Star,
@@ -34,7 +36,7 @@ import { MailTablePagination } from '../components/mail-table-pagination.js';
 import type { MailTeamState } from '../hooks/use-mail-team.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
-import { Alert, AlertAction, AlertTitle } from '../components/ui/alert.js';
+import { Alert, AlertTitle } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import { Field, FieldError } from '../components/ui/field.js';
@@ -148,6 +150,8 @@ export function MailTeamView({
     defaultValue: 'Subject keyword',
   });
   /** The filters beside the search: inline on a wide screen, under their labels in the bottom sheet on a phone. */
+  const unmatched =
+    !messages.loading && !messages.error && messages.items.length === 0;
   const filters = (place: 'bar' | 'sheet'): ReactElement => {
     // Beside the search a list is as wide as its choice needs, so no translation is cut off.
     const listWidth = place === 'sheet' ? 'w-full' : 'w-fit min-w-32';
@@ -300,7 +304,8 @@ export function MailTeamView({
             {t('pages.team.starredOnly', { defaultValue: 'Starred only' })}
           </label>
         </div>
-        {filtered ? (
+        {/* Without a match the message in place of the list clears the filters; the phone's sheet covers it. */}
+        {filtered && (place === 'sheet' || !unmatched) ? (
           <Button
             className={place === 'sheet' ? 'self-start' : undefined}
             onClick={resetFilters}
@@ -512,17 +517,6 @@ export function MailTeamView({
             <AlertTitle>{error}</AlertTitle>
           </Alert>
         ) : null}
-        {messages.error ? (
-          <Alert variant='destructive'>
-            <CircleAlert aria-hidden='true' />
-            <AlertTitle>{messages.error}</AlertTitle>
-            <AlertAction>
-              <Button onClick={messages.reload} size='sm' variant='outline'>
-                {t('workspace.retry', { defaultValue: 'Try again' })}
-              </Button>
-            </AlertAction>
-          </Alert>
-        ) : null}
         {notice ? (
           <Alert role='status'>
             <AlertTitle>{notice}</AlertTitle>
@@ -530,10 +524,16 @@ export function MailTeamView({
         ) : null}
         <MailDataList
           columns={columns}
-          empty={t('pages.team.empty', {
-            defaultValue: 'No synchronized mail matches.',
-          })}
+          empty={
+            filtered ? (
+              <ListNoResults onClear={resetFilters} />
+            ) : (
+              <ListEmpty icon={<Mail />} />
+            )
+          }
+          error={messages.error}
           loading={messages.loading}
+          onRetry={messages.reload}
           onRowClick={setOpen}
           rowClassName={(message) =>
             open && key(open) === key(message) && 'bg-muted/60'

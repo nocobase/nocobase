@@ -21,27 +21,19 @@ const TONE: Readonly<Record<string, string>> = {
   terminated: 'bg-muted text-muted-foreground',
 };
 
-/** A document (`documentStatusKey`) or copy status: `running` names the current node, and an unassigned task says so. */
+/** A document (`documentStatusKey`) or copy status, and nothing else: not the step it is at. */
 export function StatusBadge({
   status,
-  nodeName,
-  unassigned,
   className,
 }: {
   status: string;
-  nodeName?: string | null;
-  unassigned?: boolean;
   className?: string;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  let label =
+  const label =
     status === 'read' || status === 'unread'
       ? t(`center.list.${status}`)
       : t(`center.status.${status}`, { defaultValue: status });
-  if (status === 'running')
-    label = [label, nodeName, unassigned ? t('center.status.unassigned') : null]
-      .filter(Boolean)
-      .join(t('center.flow.separator'));
   return (
     <Badge
       variant='outline'

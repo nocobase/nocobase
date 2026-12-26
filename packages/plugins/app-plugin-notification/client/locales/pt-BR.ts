@@ -87,6 +87,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Variáveis desconhecidas {{variables}}. Corrija antes de salvar.',
     unsaved: 'Alterações não salvas',
+    emptyHint:
+      'Os modelos aparecem aqui quando um plugin os registra no código.',
   },
   logs: {
     deliveryOperations: 'Operações de envio',
@@ -320,6 +322,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Canais de e-mail, robô de grupo, SMS e push do navegador aparecem aqui depois de adicionados.',
     emptyTitle: 'Ainda não há canais',
     pendingCount: 'Aguardando ou tentando novamente: {{count}}',
+    showDelivery: 'Ver detalhes do envio',
+    testPending:
+      'O teste ainda está sendo enviado. O resultado aparecerá nos detalhes do envio.',
+    testRetrying:
+      'A primeira tentativa falhou. O envio será repetido automaticamente.',
     showDeliveries: 'Ver registro de envios',
     testDisabled: 'O canal está desativado.',
     testSending: 'Enviando…',
@@ -441,6 +448,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Chave de idempotência',
     nextRun: 'Próxima tentativa',
     lastError: 'Último erro',
+    howToFix: 'Como corrigir',
     unknownHint:
       'O provedor não confirmou o resultado. A notificação pode ter sido entregue; tentar novamente pode enviá-la duas vezes.',
     attempts: 'Tentativas',
@@ -485,6 +493,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       timeout: 'O tempo da solicitação esgotou',
       unknown: 'Falha no envio',
     },
+    emptyInRange: 'Nenhum envio neste período',
+    emptyInRangeHint: 'Escolha um período maior para ver envios anteriores.',
   },
   preferences: {
     title: 'Notificações',

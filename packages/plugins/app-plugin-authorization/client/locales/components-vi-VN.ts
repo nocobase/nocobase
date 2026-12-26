@@ -40,11 +40,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: 'Đang tải',
-    empty: 'Chưa có dữ liệu',
-    noResults: 'Không có kết quả',
     forbidden: 'Không có quyền truy cập',
     unauthenticated: 'Phiên đăng nhập đã hết hạn',
-    failed: 'Không tải được danh sách',
     refreshFailed: 'Không làm mới được; đang hiển thị dữ liệu trước đó',
     retry: 'Thử lại',
     retrying: 'Đang thử lại…',

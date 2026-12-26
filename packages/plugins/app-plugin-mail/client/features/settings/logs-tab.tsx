@@ -1,6 +1,10 @@
-import { errorToastOptions, useToaster } from '@nocobase/app-client';
+import {
+  errorToastOptions,
+  ListNoResults,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { X } from 'lucide-react';
+import { History, X } from 'lucide-react';
 import {
   useCallback,
   useState,
@@ -24,7 +28,6 @@ import {
 } from '../../components/mobile-filter-sheet.js';
 import { useIsPhone } from '../../components/use-is-phone.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
-import { TabError } from '../../components/mail-tab-error.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -184,6 +187,8 @@ function LogFiltersBar({
     label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
   }));
   const filterCount = (state.status ? 1 : 0) + (state.userId ? 1 : 0);
+  const { page } = state;
+  const unmatched = !page.loading && !page.error && page.items.length === 0;
   const accountChip = state.account ? (
     <span
       className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
@@ -295,7 +300,8 @@ function LogFiltersBar({
           options={windowOptions}
           value={state.timeWindow}
         />
-        {state.filtered ? (
+        {/* Without a match the message below the filters clears them. */}
+        {state.filtered && !unmatched ? (
           <Button onClick={state.clear} variant='ghost'>
             {t('pages.settings.clearFilters', {
               defaultValue: 'Clear filters',
@@ -387,6 +393,29 @@ function useConfirmedAction<T extends { readonly id: string }>({
     busyId: busy ? pending?.item.id : undefined,
     dialog,
   };
+}
+
+/**
+ * What stands in for a log without rows. Its time range always applies, so a log is never said to be empty as a whole.
+ */
+function LogPlaceholder({
+  state,
+}: {
+  readonly state: ReturnType<typeof useLogTab>;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  if (state.filtered) return <ListNoResults onClear={state.clear} />;
+  return (
+    <ListNoResults
+      description={t('pages.settings.logs.emptyHint', {
+        defaultValue: 'Choose a longer time range to see earlier records.',
+      })}
+      icon={<History />}
+      title={t('pages.settings.logs.empty', {
+        defaultValue: 'No records in this period',
+      })}
+    />
+  );
 }
 
 function LogPagination({
@@ -554,15 +583,12 @@ export function SyncRunsTab({
         }
         statuses={SYNC_STATUSES}
       />
-      {state.page.error ? (
-        <TabError message={state.page.error} onRetry={state.page.reload} />
-      ) : null}
       <MailDataList
         columns={columns}
-        empty={t('pages.settings.logs.empty', {
-          defaultValue: 'No records in this period.',
-        })}
+        empty={<LogPlaceholder state={state} />}
+        error={state.page.error}
         loading={state.page.loading}
+        onRetry={state.page.reload}
         rowKey={(run) => run.id}
         rows={state.page.items}
         slot='mail-sync-run-row'
@@ -720,15 +746,12 @@ export function SubmissionsTab({
         }
         statuses={SUBMISSION_STATUSES}
       />
-      {state.page.error ? (
-        <TabError message={state.page.error} onRetry={state.page.reload} />
-      ) : null}
       <MailDataList
         columns={columns}
-        empty={t('pages.settings.logs.empty', {
-          defaultValue: 'No records in this period.',
-        })}
+        empty={<LogPlaceholder state={state} />}
+        error={state.page.error}
         loading={state.page.loading}
+        onRetry={state.page.reload}
         rowKey={(submission) => submission.id}
         rows={state.page.items}
         slot='mail-managed-submission-row'

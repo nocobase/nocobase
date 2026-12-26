@@ -31,6 +31,7 @@ const deDE: AuditLocaleResource = {
       username: 'Anmeldung mit Benutzernamen',
       deviceAuthorization: 'Anmeldung über die Befehlszeile',
       bearer: 'Bearer-Token',
+      twoFactor: 'Zwei-Faktor-Authentifizierung',
       social: 'Social-Anmeldung',
       oidc: 'Single Sign-on (OIDC)',
     },
@@ -59,6 +60,8 @@ const deDE: AuditLocaleResource = {
       label: 'Name auf der Anmeldeseite',
       labelHint:
         'Text der Anmeldeschaltfläche. Leer steht für den Namen der Anmeldemethode.',
+      socialLabelHint:
+        'Text der Anmeldeschaltfläche. Leer steht für den Namen des Anbieters, etwa GitHub.',
       discoveryUrl: 'Discovery-URL',
       discoveryUrlHint:
         'Die Adresse der OpenID-Connect-Konfiguration des Anbieters. Die übrigen Adressen werden automatisch ermittelt.',
@@ -73,6 +76,12 @@ const deDE: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Verhindert, dass andere den Anmeldecode verwenden. Nur ausschalten, wenn der Anbieter es nicht unterstützt.',
+      issuer: 'Name in der Authentifizierungs-App',
+      issuerHint:
+        'Steht in Google Authenticator, 1Password und anderen Apps neben dem Code. Ohne Angabe NocoBase.',
+      trustDeviceDays: 'Geräten vertrauen (Tage)',
+      trustDeviceDaysHint:
+        '0 bis 365. So lange fragt ein vertrautes Gerät nicht nach einem Code; bei 0 wird bei jeder Anmeldung gefragt.',
     },
     signUp: {
       create: 'Benutzer anlegen',
@@ -102,6 +111,7 @@ const deDE: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}} muss eine Zeitdauer sein, zum Beispiel 30s, 10m oder 1h.',
+      trustDeviceDays: '{{label}} muss eine ganze Zahl von 0 bis 365 sein.',
     },
     errors: {
       readOnly:
@@ -120,6 +130,8 @@ const deDE: AuditLocaleResource = {
         '{{name}} wird verwendet: {{labels}}. Wählen Sie dort zuerst eine andere Anmeldemethode.',
       identityChange:
         'Diese Änderung kann {{total}} verknüpfte Konten von der Anmeldung ausschließen. Bestätigen Sie sie, um fortzufahren.',
+      lastSignInMethod:
+        'Dies ist die letzte Anmeldemöglichkeit. Aktivieren Sie zuerst eine andere Anmeldemethode.',
       secretRequired:
         'Die Adresse gehört zu einem anderen Server, daher muss das Secret erneut eingegeben werden. Wenn die Bereitstellung das Secret festlegt, ändern Sie die Adresse dort.',
       testLimited:

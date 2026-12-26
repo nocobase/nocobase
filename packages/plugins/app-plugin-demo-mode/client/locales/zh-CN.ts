@@ -47,6 +47,13 @@ const resource: DemoModeResource = {
       denied: '你没有查看演示设置的权限。',
     },
     data: {
+      reset: '重置演示数据',
+      warning: '当前演示数据将全部替换为初始示例数据。',
+      passphrase: '重置口令',
+      confirm: '确认重置',
+      cancel: '取消',
+      invalid: '重置口令错误。',
+      locked: '错误次数过多，全站口令重置已锁定 15 分钟。',
       viewOnly: '只读',
       title: '演示数据',
       state: {

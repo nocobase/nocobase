@@ -119,7 +119,7 @@ function Editor({
     extensionsDirty ||
     JSON.stringify(rows.map(({ key: _key, ...row }) => row)) !==
       JSON.stringify(initialRows.map(({ key: _key, ...row }) => row));
-  const guard = useDiscardGuard(dirty && !pending);
+  const guard = useDiscardGuard(dirty, pending);
   const taken = (except?: string) =>
     Object.fromEntries(
       rows
@@ -250,10 +250,10 @@ function Editor({
   const primary = rows.find((row) => row.isPrimary)?.key ?? '';
   return (
     <RouteDrawer
+      beforeClose={() => !pending}
       title={t(readOnly ? 'member.view' : 'member.edit', {
         name: member.user.name,
       })}
-      beforeClose={guard.beforeClose}
       footer={
         <OverlayFooter
           readOnly={readOnly}

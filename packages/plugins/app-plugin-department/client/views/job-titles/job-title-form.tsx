@@ -20,7 +20,7 @@ import {
 } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
-import { ErrorBar, OverlayFooter, Required } from '../members/shared.js';
+import { ErrorBar, OverlayFooter } from '../members/shared.js';
 import {
   holdersText,
   useJobTitleActions,
@@ -48,6 +48,7 @@ async function findJobTitle(
 /** Add job title (`new`) and Edit job title (`:jobTitleId`), as a dialog; read-only without `department.manage`. */
 export function JobTitleForm(): ReactElement {
   const { jobTitleId } = useParams();
+  const mobile = useIsMobile();
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
   const context = useJobTitlesContext();
@@ -68,6 +69,7 @@ export function JobTitleForm(): ReactElement {
       <RouteDialog
         title={jobTitleId ? t('jobTitle.edit') : t('jobTitle.add')}
         className={PHONE_SHEET}
+        swipeSide={mobile ? 'bottom' : undefined}
       >
         {loaded.error || loaded.data === null ? (
           <ErrorBar
@@ -115,7 +117,7 @@ function JobTitleEditor({
   const [pending, setPending] = useState(false);
   const dirty =
     name !== (jobTitle?.name ?? '') || enabled !== (jobTitle?.enabled ?? true);
-  const guard = useDiscardGuard(dirty && !pending);
+  const guard = useDiscardGuard(dirty, pending);
   const leave = () =>
     void navigate(
       { pathname: '..', search: location.search },
@@ -171,6 +173,7 @@ function JobTitleEditor({
     });
   return (
     <RouteDialog
+      beforeClose={() => !pending}
       title={
         jobTitle
           ? t(readOnly ? 'jobTitle.viewTitle' : 'jobTitle.editTitle', {
@@ -179,7 +182,7 @@ function JobTitleEditor({
           : t('jobTitle.add')
       }
       className={PHONE_SHEET}
-      beforeClose={guard.beforeClose}
+      swipeSide={mobile ? 'bottom' : undefined}
       footer={
         <OverlayFooter
           readOnly={readOnly}
@@ -191,9 +194,8 @@ function JobTitleEditor({
       <ErrorBar error={error} />
       <div className='space-y-4'>
         <div className='space-y-2'>
-          <Label htmlFor='job-title-name'>
+          <Label htmlFor='job-title-name' required>
             {t('jobTitle.name')}
-            <Required />
           </Label>
           <Input
             id='job-title-name'
@@ -259,7 +261,9 @@ function JobTitleEditor({
                   className='w-full'
                   onClick={() =>
                     void actions.remove(jobTitle).then((removed) => {
-                      if (removed) leave();
+                      if (!removed) return;
+                      guard.allowLeave();
+                      leave();
                     })
                   }
                 >

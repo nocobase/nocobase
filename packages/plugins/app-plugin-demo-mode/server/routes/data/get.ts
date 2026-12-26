@@ -18,6 +18,7 @@ import {
   tags,
   DemoDataStatusSchema,
   dataView,
+  hasResetPassphrase,
   description,
   requireDataAccess,
 } from '@nocobase/app-plugin-demo-mode/server/route-kit/data';
@@ -57,7 +58,12 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       async (context) =>
-        context.json({ data: await dataView(context, await service.status()) }),
+        context.json({
+          data: {
+            ...(await dataView(context, await service.status())),
+            canResetWithPassphrase: hasResetPassphrase(app),
+          },
+        }),
     );
     return new Hono().route('/', router);
   });

@@ -88,6 +88,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Неизвестные переменные: {{variables}}. Исправьте их перед сохранением.',
     unsaved: 'Есть несохранённые изменения',
+    emptyHint: 'Шаблоны появятся здесь, когда плагин зарегистрирует их в коде.',
   },
   logs: {
     deliveryOperations: 'Отправка уведомлений',
@@ -317,6 +318,11 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Здесь появятся добавленные каналы: электронная почта, групповые боты, SMS и push в браузере.',
     emptyTitle: 'Каналов пока нет',
     pendingCount: 'В ожидании или повторе: {{count}}',
+    showDelivery: 'Сведения об отправке',
+    testPending:
+      'Тест ещё отправляется. Результат появится в сведениях об отправке.',
+    testRetrying:
+      'Первая попытка не удалась. Отправка повторится автоматически.',
     showDeliveries: 'Открыть журнал доставки',
     testDisabled: 'Канал отключён.',
     testSending: 'Отправка…',
@@ -441,6 +447,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Ключ идемпотентности',
     nextRun: 'Следующая попытка',
     lastError: 'Последняя ошибка',
+    howToFix: 'Как исправить',
     unknownHint:
       'Провайдер не подтвердил результат. Возможно, сообщение доставлено: при повторной отправке оно может прийти дважды.',
     attempts: 'Попытки',
@@ -485,6 +492,9 @@ const ruRU: LocaleResource<typeof enUS> = {
       timeout: 'Время ожидания запроса истекло',
       unknown: 'Ошибка доставки',
     },
+    emptyInRange: 'За этот период отправок нет',
+    emptyInRangeHint:
+      'Выберите более длительный период, чтобы увидеть более ранние отправки.',
   },
   preferences: {
     title: 'Уведомления',

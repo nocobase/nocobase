@@ -54,6 +54,18 @@ const viVN: LocaleResource<typeof enUS> = {
       'Tài khoản bên ngoài này đã được liên kết với người dùng khác.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Bạn đã liên kết tài khoản này rồi.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tài khoản của bạn chưa có mật khẩu.',
+    INVALID_CODE:
+      'Mã không đúng. Hãy kiểm tra giờ trên điện thoại và nhập mã đang hiển thị.',
+    INVALID_BACKUP_CODE: 'Mã dự phòng này không đúng hoặc đã được dùng.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Nhập sai mã quá nhiều lần. Hãy đăng nhập lại bằng mật khẩu.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Nhập sai mã quá nhiều lần nên tài khoản tạm thời bị khóa. Hãy thử lại sau 15 phút.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Đã quá thời gian chờ. Hãy đăng nhập lại bằng mật khẩu.',
+    TWO_FACTOR_NOT_ENABLED: 'Tài khoản này chưa thiết lập xác thực hai yếu tố.',
+    TOTP_ALREADY_ENABLED:
+      'Xác thực hai yếu tố đã được thiết lập. Hãy tải lại trang.',
   },
   settings: {
     title: 'Xác thực',
@@ -73,11 +85,7 @@ const viVN: LocaleResource<typeof enUS> = {
       store: 'Lưu tại đây',
     },
     columns: {
-      actions: 'Thao tác',
       source: 'Nguồn',
-      method: 'Phương thức',
-      config: 'Cấu hình',
-      status: 'Trạng thái',
     },
     duration: {
       days_one: '{{count}} ngày',
@@ -90,21 +98,8 @@ const viVN: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} giây',
     },
     tabs: {
-      methods: 'Cách đăng nhập',
-      registration: 'Đăng ký',
-      password: 'Mật khẩu và khôi phục',
+      authenticators: 'Cách đăng nhập',
       session: 'Phiên và bảo mật',
-    },
-    issues: {
-      title_one: '{{count}} mục cần chú ý',
-      title_other: '{{count}} mục cần chú ý',
-      passwordResetUnavailable:
-        'Khôi phục mật khẩu đang tắt: người quên mật khẩu phải nhờ quản trị viên đặt lại.',
-      publicOriginMissing:
-        'app.publicOrigin chưa được đặt: không thể tạo liên kết trong email và URL callback đăng nhập của bên thứ ba.',
-      registrationFeedback:
-        'Đăng ký bằng email đã có tài khoản sẽ không đưa ra hướng dẫn nào cho người dùng. Hãy bật đăng nhập sau khi đăng ký, xác minh email hoặc thông báo cho người dùng hiện có.',
-      view: 'Xem',
     },
     status: {
       enabled: 'Bật',
@@ -114,14 +109,8 @@ const viVN: LocaleResource<typeof enUS> = {
       notConfigured: 'Chưa cấu hình',
     },
     methods: {
-      details: 'Chi tiết',
-      howToEnable: 'Cách bật',
       missingSettings: '{{provider}} thiếu {{settings}}',
       migration: 'Di chuyển cơ sở dữ liệu',
-      noteMigration:
-        'Các phương thức cần bảng mới (xác thực hai yếu tố, khóa truy cập) cần di chuyển cơ sở dữ liệu.',
-      noteUsers:
-        'Vô hiệu hóa người dùng, đặt lại mật khẩu hoặc thu hồi phiên của họ từ menu thao tác trên dòng của họ trong Người dùng.',
       password: {
         title: 'Mật khẩu',
         descriptionEmail: 'Email và mật khẩu',
@@ -154,17 +143,6 @@ const viVN: LocaleResource<typeof enUS> = {
         description: 'Đăng nhập bằng vân tay, khuôn mặt hoặc khóa bảo mật',
       },
     },
-    signInPage: {
-      title: 'Nội dung trang đăng nhập',
-      password: 'Email hoặc tên người dùng và mật khẩu',
-      signUp: 'Chưa có tài khoản? Đăng ký',
-      forgotPassword: 'Quên mật khẩu',
-      providers: 'Đăng nhập bằng {{names}}',
-      noProviders: 'Nút đăng nhập bằng bên thứ ba',
-      noButton: 'đã cấu hình, không có nút trên trang đăng nhập',
-      notRendered: 'đã bật, nhưng trang đăng nhập của bạn không hiển thị',
-      hidden: 'không hiển thị',
-    },
     registration: {
       title: 'Tự đăng ký',
       selfSignUp: 'Mọi người có thể tự đăng ký',
@@ -181,17 +159,11 @@ const viVN: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email lời mời',
     },
     password: {
-      title: 'Quy tắc mật khẩu',
-      username: 'Tên người dùng',
-      usernameValue:
-        '{{min}}–{{max}} chữ cái, chữ số, dấu gạch dưới hoặc dấu chấm, không phân biệt hoa thường',
       minLength: 'Độ dài tối thiểu',
       maxLength: 'Độ dài tối đa',
       characters: 'ký tự',
     },
     reset: {
-      title: 'Quên mật khẩu (khôi phục qua email)',
-      off: 'Tắt',
       enabled: 'Khôi phục qua email',
       senderMailer: 'Dùng trình gửi thư {{name}}',
       senderInline: 'Dùng auth.email ({{provider}})',
@@ -199,7 +171,7 @@ const viVN: LocaleResource<typeof enUS> = {
       sender_custom: 'Callback riêng của ứng dụng',
       sender_none: 'Chưa cấu hình trình gửi thư',
       publicOrigin: 'Địa chỉ công khai của ứng dụng',
-      publicOriginMissing: 'chưa đặt nên không thể tạo liên kết đặt lại',
+      publicOriginMissing: 'Chưa đặt nên không thể tạo liên kết đặt lại',
       customLabel: 'Email đặt lại mật khẩu',
       mailer: 'Dịch vụ gửi thư',
       mailerDefault: 'Dịch vụ gửi thư mặc định ({{name}})',
@@ -224,13 +196,13 @@ const viVN: LocaleResource<typeof enUS> = {
       signingKeys: 'Khóa ký',
       keys_authSecret: 'Một auth.secret duy nhất, không có phiên bản',
       keys_authSecrets_one:
-        'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_authSecrets_other:
-        'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_secretsKeys_one:
-        'Lấy từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Lấy từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       keys_secretsKeys_other:
-        'Lấy từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+        'Lấy từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
       oauthTokens: 'Token của bên thứ ba',
       encrypted: 'Lưu trữ đã mã hóa',
       notEncrypted: 'Lưu trữ không mã hóa',
@@ -262,7 +234,7 @@ const viVN: LocaleResource<typeof enUS> = {
       discardDescription:
         'Thay đổi của bạn chưa được lưu. Nếu tiếp tục, chúng sẽ bị mất.',
       keepEditing: 'Tiếp tục chỉnh sửa',
-      readOnlyFrom: 'Không thể đổi tại đây · đặt bởi',
+      readOnlyFrom: 'Không thể đổi tại đây, đặt bởi',
       unit: 'Đơn vị',
       units: {
         seconds: 'giây',
@@ -293,6 +265,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Một cài đặt bạn đổi bị cấu hình triển khai cố định và không thể đổi tại đây.',
         forbidden: 'Bạn không có quyền thay đổi các cài đặt này.',
         failed: 'Không lưu được cài đặt. Hãy thử lại.',
+        partial: 'Chỉ một phần thay đổi đã được lưu.',
       },
     },
   },
@@ -304,15 +277,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'app.publicOrigin chưa được đặt, nên lời nhắc dùng địa chỉ bạn đang truy cập ({{origin}}). Hãy xác nhận đó là địa chỉ công khai.',
     notes: 'Ghi chú',
     after: 'Sau khi triển khai',
-    twoFactor: {
-      title: 'Bật xác thực hai yếu tố',
-      description:
-        'Khi bật, mọi người thiết lập ứng dụng xác thực trong Tài khoản và bảo mật, và sau mật khẩu họ nhập mã gồm 6 chữ số. Việc này cần thay đổi mã, di chuyển cơ sở dữ liệu và triển khai lại: hãy đưa lời nhắc bên dưới cho tác nhân phát triển của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì cả.',
-      note1:
-        'Không ai bị buộc phải dùng: mỗi người tự thiết lập trong Tài khoản và bảo mật.',
-      after:
-        'Trong Cách đăng nhập, dòng này hiển thị Bật, và Tài khoản và bảo mật có thêm mục Xác thực hai yếu tố.',
-    },
     passkey: {
       title: 'Bật khóa truy cập',
       description:
@@ -322,7 +286,7 @@ const viVN: LocaleResource<typeof enUS> = {
       note2:
         'Đổi tên miền sau khi triển khai sẽ làm mọi khóa truy cập đã thêm mất hiệu lực.',
       after:
-        'Trong Cách đăng nhập, dòng này hiển thị Bật, trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”, và Tài khoản và bảo mật có thêm mục Khóa truy cập.',
+        'Trang đăng nhập hiển thị “Đăng nhập bằng khóa truy cập”, và Tài khoản và bảo mật có thêm mục Khóa truy cập.',
     },
   },
   prompt: {
@@ -392,19 +356,6 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và quá trình triển khai phải đặt những biến môi trường nào.',
-    twoFactor: {
-      intro:
-        'Bật xác thực hai yếu tố trong ứng dụng NocoBase này (plugin Better Auth chính thức twoFactor).',
-      add: 'Trong server/config/auth.ts, thêm twoFactor({ issuer: {{appName}} }) từ better-auth/plugins vào plugins, và trong client/config/auth.ts thêm twoFactorClient() từ better-auth/client/plugins, giữ nguyên các plugin đã có.',
-      migration:
-        'Thêm một migration trong database/main/migrations/ theo lược đồ twoFactor của phiên bản better-auth đã cài (Skill có bản cho 1.7.21): tạo bảng twoFactor và thêm twoFactorEnabled vào user, kèm down. Không chạy migrate hay tạo lược đồ của chính better-auth.',
-      account:
-        'Thêm mục Xác thực hai yếu tố vào Tài khoản và bảo mật (mở rộng trang hoặc thay thế bằng authentication({ accountSecurityComponentLoader })): mọi người bật bằng mật khẩu, quét mã bằng ứng dụng xác thực, xác minh mã, giữ mã dự phòng và có thể tắt lại. Tính năng này vẫn là tùy chọn với mọi người.',
-      signIn:
-        'Trên trang đăng nhập, khi đăng nhập trả về twoFactorRedirect, hãy yêu cầu mã và hoàn tất bằng twoFactor.verifyTotp, hoặc twoFactor.verifyBackupCode với mã dự phòng.',
-      tests:
-        'Xác nhận Tài khoản và bảo mật hiển thị mục Xác thực hai yếu tố. Thêm một bài kiểm thử migration và một bài kiểm thử luồng đăng nhập, rồi chạy lint, typecheck, test và build.',
-    },
     passkey: {
       intro:
         'Bật khóa truy cập trong ứng dụng NocoBase này (plugin Better Auth chính thức passkey, từ gói @better-auth/passkey).',
@@ -460,17 +411,13 @@ const viVN: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Không thể tải các phương thức.',
     loadFailed: 'Không thể tải phần này của trang.',
-    edit: 'Sửa',
-    editNamed: 'Sửa {{name}}',
-    view: 'Xem',
-    viewNamed: 'Xem {{name}}',
-    close: 'Đóng',
     copy: 'Sao chép {{name}}',
     copied: 'Đã sao chép',
     copyFailed: 'Không thể sao chép. Hãy chọn văn bản và tự sao chép.',
     columns: {
       name: 'Tên',
       type: 'Loại',
+      config: 'Cấu hình trong {{path}}',
     },
     signIn: {
       failed: 'Không thể đăng nhập. Vui lòng thử lại.',
@@ -482,12 +429,9 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Thêm phương thức',
-      editTitle: 'Sửa {{name}}',
       addDescription: 'Được dùng ngay sau khi lưu, không cần khởi động lại.',
       nameHint:
         'Chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái. Không thể đổi về sau.',
-      enabled: 'Bật',
-      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
       callbackUrl: 'URL gọi lại',
       callbackHint: 'Đăng ký địa chỉ này với nhà cung cấp danh tính.',
       locked: 'Do cấu hình triển khai quy định nên không thể đổi ở đây.',
@@ -504,13 +448,9 @@ const viVN: LocaleResource<typeof enUS> = {
         name: 'Dùng tối đa 32 chữ thường, chữ số và dấu gạch nối, bắt đầu bằng chữ cái.',
         nameTaken: 'Tên này đã được dùng.',
       },
-    },
-    restore: {
-      title: 'Khôi phục {{name}}?',
-      description:
-        'Các cài đặt lưu tại đây sẽ bị gỡ và cài đặt triển khai được dùng lại.',
-      action: 'Khôi phục cài đặt triển khai',
-      done: 'Đã khôi phục {{name}}',
+      added: 'Đã thêm {{name}}',
+      create: 'Thêm và bật',
+      advanced: 'Cài đặt nâng cao',
     },
     identityChange: {
       title: 'Thay đổi cách nhận diện tài khoản?',
@@ -518,6 +458,69 @@ const viVN: LocaleResource<typeof enUS> = {
         '{{name}} có {{total}} tài khoản đã liên kết. Sau thay đổi này, nhà cung cấp có thể nhận diện những người này theo cách khác và họ có thể không đăng nhập được nữa.',
       action: 'Vẫn thay đổi',
     },
+    actionsFor: 'Thao tác với {{name}}',
+    use: 'Dùng {{name}}',
+    turnOn: 'Bật',
+    turnOff: 'Tắt',
+    turnedOn: 'Đã bật {{name}}',
+    turnedOff: 'Đã tắt {{name}}',
+    toggleFailed: 'Không thể thay đổi {{name}}. Vui lòng thử lại.',
+    linkedAccounts: 'Tài khoản đã liên kết',
+    usedByLabel: 'Được dùng bởi',
+    usedBy: 'Được dùng bởi {{names}}',
+    inCode:
+      'Mã của ứng dụng cấu hình mục này trong {{path}} nên tại đây chỉ hiển thị.',
+    notOnPage: 'Đang bật nhưng trang đăng nhập của bạn không hiển thị.',
+    openSettings: 'Mở cài đặt',
+    password: {
+      title: 'Email và mật khẩu',
+      rules: 'Đăng nhập và mật khẩu',
+      registration: 'Đăng ký và lời mời',
+      recovery: 'Khôi phục mật khẩu',
+      off: 'Không ai có thể đăng nhập, đăng ký hoặc khôi phục tài khoản bằng mật khẩu. Mật khẩu, tên người dùng và các cài đặt này vẫn được giữ.',
+      username: 'Đăng nhập bằng tên người dùng',
+      usernameHint: 'Khi tắt, chỉ có thể đăng nhập bằng email và mật khẩu.',
+    },
+    commandLine: {
+      bearer: 'Truy cập bằng token Bearer',
+      bearerHint: 'Công cụ dòng lệnh gọi API bằng token này sau khi đăng nhập.',
+    },
+    apiKeys: {
+      description:
+        'Khóa được tạo và thu hồi trên trang khóa API. Khi tắt, các khóa hiện có vẫn được giữ nhưng không được chấp nhận.',
+      manage: 'Quản lý khóa API',
+    },
+    twoFactor: {
+      description:
+        'Yêu cầu mã dùng một lần sau mật khẩu. Không bắt buộc: mỗi người tự thiết lập trong {{link}}.',
+    },
+    activation: {
+      title: 'Kích hoạt {{name}}',
+      hint: 'Đưa dòng này cho agent phát triển của bạn. Sau khi triển khai lại ứng dụng, bạn có thể thêm loại này tại đây.',
+    },
+    remove: {
+      title: 'Xóa {{name}}?',
+      description:
+        'Từ giờ mọi người không thể đăng nhập bằng cách này nữa và các cài đặt của nó sẽ bị xóa.',
+      linked:
+        'Từ giờ mọi người không thể đăng nhập bằng cách này nữa và các cài đặt của nó sẽ bị xóa. Tài khoản đã liên kết: {{total}}.',
+      action: 'Xóa',
+      done: 'Đã xóa {{name}}',
+      failed: 'Không thể xóa {{name}}. Vui lòng thử lại.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Xác thực hai yếu tố',
+    description: 'Nhập mã gồm 6 chữ số từ ứng dụng xác thực của bạn.',
+    code: 'Mã xác minh',
+    backupDescription:
+      'Nhập một trong các mã dự phòng bạn đã lưu. Mỗi mã chỉ dùng được một lần.',
+    backupCode: 'Mã dự phòng',
+    trust: 'Tin cậy thiết bị này trong {{duration}}',
+    submit: 'Xác minh',
+    useBackup: 'Dùng mã dự phòng',
+    useApp: 'Dùng ứng dụng xác thực',
+    back: 'Quay lại đăng nhập',
   },
   account: {
     title: 'Tài khoản và bảo mật',
@@ -554,6 +557,42 @@ const viVN: LocaleResource<typeof enUS> = {
       revokeOthers: 'Đăng xuất khỏi các thiết bị khác',
       revokeOthersCount_one: 'Đăng xuất khỏi các thiết bị khác ({{count}})',
       revokeOthersCount_other: 'Đăng xuất khỏi các thiết bị khác ({{count}})',
+    },
+    twoFactor: {
+      title: 'Xác thực hai yếu tố',
+      descriptionOn:
+        'Khi đăng nhập, sau mật khẩu bạn cần nhập mã từ ứng dụng xác thực.',
+      descriptionOff:
+        'Khi đăng nhập, sau mật khẩu bạn cần nhập mã từ ứng dụng xác thực, nên không ai có thể đăng nhập chỉ bằng mật khẩu của bạn.',
+      noPassword:
+        'Tài khoản của bạn chưa có mật khẩu nên không cần bước thứ hai.',
+      setUp: 'Thiết lập',
+      newCodes: 'Tạo mã dự phòng mới',
+      turnOff: 'Tắt',
+      setUpTitle: 'Thiết lập xác thực hai yếu tố',
+      setUpDescription:
+        'Bạn cần một ứng dụng xác thực trên điện thoại, chẳng hạn Google Authenticator, Microsoft Authenticator hoặc 1Password. Nhập mật khẩu để bắt đầu.',
+      continue: 'Tiếp tục',
+      scan: 'Quét mã QR bằng ứng dụng xác thực, rồi nhập mã mà ứng dụng hiển thị.',
+      qrCode: 'Mã QR cho ứng dụng xác thực',
+      keyHint: 'Không quét được? Nhập khóa này vào ứng dụng:',
+      key: 'Khóa thiết lập',
+      code: 'Mã gồm 6 chữ số',
+      verify: 'Xác minh và bật',
+      codesTitle: 'Lưu mã dự phòng',
+      codesDescription:
+        'Khi không có điện thoại, mỗi mã cho phép đăng nhập một lần. Mã chỉ hiển thị lúc này, hãy cất ở nơi an toàn.',
+      copyCodes: 'Sao chép mã',
+      done: 'Tôi đã lưu',
+      newCodesTitle: 'Tạo mã dự phòng mới?',
+      newCodesDescription:
+        'Các mã dự phòng hiện tại sẽ không còn dùng được. Nhập mật khẩu để tiếp tục.',
+      createCodes: 'Tạo mã mới',
+      turnOffTitle: 'Tắt xác thực hai yếu tố?',
+      turnOffDescription:
+        'Khi đăng nhập sẽ chỉ cần mật khẩu, và các mã dự phòng không còn dùng được. Nhập mật khẩu để tiếp tục.',
+      turnedOn: 'Đã bật xác thực hai yếu tố',
+      turnedOff: 'Đã tắt xác thực hai yếu tố',
     },
     devices: {
       title: 'Thiết bị đang đăng nhập',

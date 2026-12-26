@@ -17,6 +17,7 @@ export {
   type AdminFlowsHeaderActionProps,
   type AdminFlowsRowActionProps,
   type ApprovalClientSlots,
+  type CenterBoxTab,
   type CenterNavItemExtension,
   type DocumentDetailActionProps,
   type FlowDescriber,

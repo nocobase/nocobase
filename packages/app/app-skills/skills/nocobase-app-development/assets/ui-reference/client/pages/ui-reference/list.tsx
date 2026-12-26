@@ -367,7 +367,7 @@ export default function UiReferenceListPage(): ReactElement {
             </div>
           ) : null
         }
-        // Loading, "No data yet" with this business line, "No results" with Clear filters, failed with Retry, denied.
+        // Loading, "No data yet" with this business line, "No matching results" with Clear filters, failed with Retry, denied.
         listState={listState}
         loading={active && request.loading}
         loadingIdentity={requestPath}

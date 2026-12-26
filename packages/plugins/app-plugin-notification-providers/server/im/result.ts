@@ -33,10 +33,13 @@ export async function evaluateJsonResult(
   };
 }
 
-const CATEGORY_MESSAGES: Readonly<
-  Record<'authentication' | 'provider' | 'rate_limit', string>
-> = {
+type ImErrorCategory =
+  'authentication' | 'configuration' | 'content' | 'provider' | 'rate_limit';
+
+const CATEGORY_MESSAGES: Readonly<Record<ImErrorCategory, string>> = {
   authentication: 'IM Provider authentication failed.',
+  configuration: 'IM Provider does not allow this server.',
+  content: 'IM Provider requires a keyword in the message.',
   provider: 'IM Provider rejected the message.',
   rate_limit: 'IM Provider rate-limited the message.',
 };
@@ -62,10 +65,7 @@ function nestedValue(value: unknown, path: readonly string[]): unknown {
   return current;
 }
 
-function providerCategory(
-  code: unknown,
-  message?: string,
-): 'authentication' | 'provider' | 'rate_limit' {
+function providerCategory(code: unknown, message?: string): ImErrorCategory {
   const normalized = scalarString(code)?.toLowerCase() ?? '';
   const detail = message?.toLowerCase() ?? '';
   if (
@@ -85,10 +85,26 @@ function providerCategory(
     ])
   )
     return 'rate_limit';
+  if (normalized === DINGTALK_SECURITY_CODE) return securityCategory(detail);
   return normalized.includes('token') ||
     normalized.includes('sign') ||
     detail.includes('token') ||
     detail.includes('sign')
+    ? 'authentication'
+    : 'provider';
+}
+
+/** DingTalk's code for a message that failed any of the robot's security settings. */
+const DINGTALK_SECURITY_CODE = '310000';
+
+/**
+ * Which security setting refused the message. DingTalk tells them apart only in its message, in English or Chinese:
+ * "keywords not in content", "ip … not in whitelist", "sign not match", "invalid timestamp".
+ */
+function securityCategory(detail: string): ImErrorCategory {
+  if (includesAny(detail, ['keyword', '关键词'])) return 'content';
+  if (includesAny(detail, ['whitelist', '白名单'])) return 'configuration';
+  return includesAny(detail, ['sign', '签名', 'timestamp', 'token'])
     ? 'authentication'
     : 'provider';
 }

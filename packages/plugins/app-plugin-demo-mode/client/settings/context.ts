@@ -44,6 +44,8 @@ export function useErrorText(): (error: unknown) => string {
     if (!(error instanceof ApiClientError)) return t('errors.failed');
     if (error.reason === 'DEMO_MODE_REQUIRED')
       return t('errors.demoModeRequired');
+    if (error.reason === 'DEMO_RESET_INVALID') return t('data.invalid');
+    if (error.reason === 'DEMO_RESET_LOCKED') return t('data.locked');
     if (error.status === 401) return t('errors.signedOut');
     if (error.status === 403) return t('errors.denied');
     const localized = (

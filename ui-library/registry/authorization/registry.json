@@ -75,6 +75,7 @@
         "group": "Authorization",
         "iframeHeight": 650
       },
+      "dependencies": ["@nocobase/app-client@^4.0.0-beta.29"],
       "registryDependencies": ["input", "label", "select"],
       "docs": "Pass localized labels, a stable rule key, resource choices and scope controls. The Default access plugin owns `/settings/default-access` with `pageAccess('settings.defaultAccess')`. Its endpoints under `/api/authorization/defaultAccess` require a signed-in person with the corresponding `authorization.defaultAccess` action (`view`, `create`, `edit` or `delete`). The host owns draft preservation, record selection, custom filters, validation, confirmation and writes. Group scopes with the same stable action ID under one heading and preserve each scope's independent selection, filter and error. Omit row filters for creation. Explain that defaults add records for users who hold the operation, so a narrower role scope cannot reduce an all-records default. Restrictions can still limit access.",
       "files": [

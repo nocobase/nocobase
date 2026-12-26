@@ -31,6 +31,7 @@ const idID: AuditLocaleResource = {
       username: 'Masuk dengan nama pengguna',
       deviceAuthorization: 'Masuk dari baris perintah',
       bearer: 'Token Bearer',
+      twoFactor: 'Autentikasi dua faktor',
       social: 'Masuk dengan media sosial',
       oidc: 'Sistem masuk tunggal (OIDC)',
     },
@@ -57,6 +58,8 @@ const idID: AuditLocaleResource = {
         'Apakah masuk dengan akun yang belum ditautkan membuat pengguna baru, atau hanya pengguna yang sudah ada yang boleh masuk.',
       label: 'Nama di halaman masuk',
       labelHint: 'Teks tombol masuk. Nama metode jika kosong.',
+      socialLabelHint:
+        'Teks tombol masuk. Nama penyedia, seperti GitHub, jika kosong.',
       discoveryUrl: 'URL penemuan',
       discoveryUrlHint:
         'Alamat konfigurasi OpenID Connect milik penyedia. Alamat lain ditemukan secara otomatis.',
@@ -71,6 +74,12 @@ const idID: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Mencegah orang lain memakai kode masuk. Matikan hanya jika penyedia tidak mendukungnya.',
+      issuer: 'Nama di aplikasi autentikator',
+      issuerHint:
+        'Ditampilkan di samping kode di Google Authenticator, 1Password, dan aplikasi lain. NocoBase jika kosong.',
+      trustDeviceDays: 'Percayai perangkat selama (hari)',
+      trustDeviceDaysHint:
+        'Dari 0 sampai 365. Selama waktu ini, perangkat tepercaya tidak meminta kode; 0 berarti selalu diminta setiap kali masuk.',
     },
     signUp: {
       create: 'Buat pengguna',
@@ -98,6 +107,8 @@ const idID: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}} harus berupa durasi, misalnya 30s, 10m, atau 1h.',
+      trustDeviceDays:
+        '{{label}} harus berupa bilangan bulat dari 0 sampai 365.',
     },
     errors: {
       readOnly:
@@ -116,6 +127,8 @@ const idID: AuditLocaleResource = {
         '{{name}} sedang dipakai: {{labels}}. Pilih metode lain di sana terlebih dahulu.',
       identityChange:
         'Perubahan ini dapat membuat {{total}} akun tertaut tidak bisa masuk. Konfirmasikan untuk melanjutkan.',
+      lastSignInMethod:
+        'Ini adalah cara masuk terakhir. Aktifkan metode masuk lain terlebih dahulu.',
       secretRequired:
         'Alamat berada di server lain, jadi rahasia harus dimasukkan lagi. Jika rahasia diatur oleh deployment, ubah alamatnya di sana.',
       testLimited: 'Terlalu banyak uji koneksi. Coba lagi dalam satu menit.',

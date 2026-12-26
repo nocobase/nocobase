@@ -11,6 +11,8 @@
 
 The protected logs API intentionally omits message and recipient snapshots plus lease tokens, masks email and phone recipient keys, and stores and shows errors as a safe code, a category and a fixed message for that category, never the provider's own text. Use server-side business context for content diagnosis; do not weaken redaction or query raw tables merely to display secrets.
 
+The delivery log, the delivery details and a test send also return `summary`, `action` and `link` with an error when the channel type explains its code (static `describeError`). They are worded when read, in the reader's language, and are not stored: use `code` and `category` as the evidence.
+
 ## Status-specific checks
 
 ### Pending or processing

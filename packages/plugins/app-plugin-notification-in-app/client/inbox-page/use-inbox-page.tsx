@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useInboxCategories } from './categories.js';
 import type { InboxAction } from './inbox-actions.js';
@@ -68,6 +68,14 @@ import type {
   InboxWorkspaceDetailProps,
   InboxWorkspaceHeaderProps,
 } from './inbox-page.js';
+
+/** Marks a detail opened over the list in the history, so the entry below it is that list. */
+const OPENED_FROM_LIST = { inboxOpenedFromList: true };
+
+/** Whether the list and the detail stand side by side (`lg`), so showing an item leaves no list behind. */
+function showsBothPanes(): boolean {
+  return window.matchMedia?.('(min-width: 1024px)').matches ?? true;
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   return (
@@ -144,6 +152,7 @@ export function useInboxPage({
   const defaultNotify = useDefaultNotify();
   const notify = givenNotify ?? defaultNotify;
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const registry = useInboxRegistry();
   const categories = categoriesOfRegistry(registry);
@@ -162,6 +171,7 @@ export function useInboxPage({
   const feedSelection = shownFeed
     ? { feed: shownFeed.feed, id: params.get(shownFeed.feed.param) ?? '' }
     : null;
+  const showsDetail = Boolean(selectedParam || collectionId || feedSelection);
   const feedCount = feeds.reduce((sum, { items }) => sum + items.length, 0);
   useInboxRefresh(source.refreshTopics);
 
@@ -217,14 +227,38 @@ export function useInboxPage({
         (pendingCounts[index] ?? Infinity),
     );
 
+  const openedFromList =
+    (location.state as Partial<typeof OPENED_FROM_LIST> | null)
+      ?.inboxOpenedFromList === true;
+
   function replaceParams(next: URLSearchParams): void {
     setParams(next, { replace: true });
   }
 
+  /**
+   * Shows an item, a feed's or a collection's record. On a narrow screen the detail takes the list's place, so it gets
+   * an entry of its own and Back returns to the list; another record chosen from there replaces it.
+   */
+  function showDetail(next: URLSearchParams): void {
+    if (showsDetail)
+      setParams(next, { replace: true, state: location.state as unknown });
+    else if (showsBothPanes()) replaceParams(next);
+    else setParams(next, { state: OPENED_FROM_LIST });
+  }
+
   function setParam(name: string, value: string | null): void {
     const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
+    if (value) {
+      next.set(name, value);
+      showDetail(next);
+      return;
+    }
+    if (showsDetail && openedFromList) {
+      // The list this detail opened over is the entry below: going back to it leaves no second one behind.
+      void navigate(-1);
+      return;
+    }
+    next.delete(name);
     replaceParams(next);
   }
 
@@ -247,7 +281,7 @@ export function useInboxPage({
       onSelect: (id) => {
         const next = withoutSelection();
         next.set(category.param, id);
-        replaceParams(next);
+        showDetail(next);
       },
       params,
       onParams: replaceParams,
@@ -371,7 +405,7 @@ export function useInboxPage({
   function select(entry: InboxEntry): void {
     const next = withoutSelection();
     next.set('item', entry.item.id);
-    replaceParams(next);
+    showDetail(next);
     if (!entry.item.readAt) act(entry, 'read');
   }
 
@@ -447,8 +481,6 @@ export function useInboxPage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const showsDetail = Boolean(selectedParam || collectionId || feedSelection);
-
   return {
     showsDetail,
     header: {
@@ -501,7 +533,7 @@ export function useInboxPage({
               onSelect={(id) => {
                 const next = withoutSelection();
                 next.set(feed.param, id);
-                replaceParams(next);
+                showDetail(next);
               }}
             />
           </ContributorScope>

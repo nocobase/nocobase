@@ -18,15 +18,6 @@ import { useLocalizedText } from './localized-text.js';
 import { SettingsError } from './shared.js';
 import { usePageLeave } from './use-page-leave.js';
 
-/** The mark of a required field, read as part of its label. */
-function RequiredMark(): ReactElement {
-  return (
-    <span aria-hidden className='text-destructive'>
-      *
-    </span>
-  );
-}
-
 export type RoleAction =
   | { kind: 'create' }
   | { kind: 'edit' | 'copy' | 'delete'; role: PermissionSet };
@@ -139,9 +130,8 @@ export function RoleDialog({
           ) : (
             <>
               <div className='grid gap-1.5'>
-                <Label htmlFor='dialog-role-name'>
+                <Label htmlFor='dialog-role-name' required>
                   {t('settings.roleName')}
-                  <RequiredMark />
                 </Label>
                 <Input
                   id='dialog-role-name'
@@ -160,9 +150,8 @@ export function RoleDialog({
                 </dl>
               ) : (
                 <div className='grid gap-1.5'>
-                  <Label htmlFor='dialog-role-key'>
+                  <Label htmlFor='dialog-role-key' required>
                     {t('settings.key')}
-                    <RequiredMark />
                   </Label>
                   <Input
                     aria-describedby={

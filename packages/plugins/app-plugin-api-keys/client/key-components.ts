@@ -3,6 +3,7 @@ export {
   ConfirmDialog,
   ErrorAlert,
   KeyExpiry,
+  KeyListError,
   KeyScopeSummary,
   LastUsed,
   RotatedKeyDialog,

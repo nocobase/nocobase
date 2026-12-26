@@ -59,6 +59,7 @@
         "demoModeGetData": "server/routes/data/get.ts",
         "demoModeImportData": "server/routes/data/import.ts",
         "demoModeClearData": "server/routes/data/clear.ts",
+        "demoModeResetWithPassphrase": "server/routes/data/reset-with-passphrase.ts",
         "demoModeResetData": "server/routes/data/reset.ts",
         "demoModeListModels": "server/routes/models/list.ts",
         "demoModeCreateChatCompletion": "server/routes/models/create-chat-completion.ts"

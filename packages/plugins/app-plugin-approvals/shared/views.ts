@@ -105,6 +105,7 @@ export interface ApprovalStartForm {
   readonly versionNo: number;
   readonly name: string;
   readonly icon: string;
+  readonly category: string;
   readonly description?: string | undefined;
   readonly fields: readonly ApprovalFieldView[];
   readonly draftAllowed: boolean;
@@ -268,6 +269,8 @@ export interface ApprovalDocumentSummary {
     Record<string, ApprovalSummaryFieldDisplay>
   >;
   readonly status: string;
+  /** A draft an extension started for its applicant to submit. */
+  readonly pluginDraft?: boolean | undefined;
   /** While `returned`: whether the applicant withdrew it or it was returned to them. */
   readonly revisionCause?: RevisionCause;
   readonly initiator: ApprovalUserRef | null;
@@ -303,6 +306,13 @@ export interface ApprovalTaskListItem {
   /** Immediate recipient of a transferred task. The original task keeps its historical signer. */
   readonly transferredTo?: ApprovalUserRef;
   readonly copy?: ApprovalCopy;
+  /** What the viewer may decide from the list, without opening the document; absent where the document is needed. */
+  readonly batch?: {
+    /** Sent back with the decision, which is refused when the document has changed since the list was read. */
+    readonly revision: number;
+    readonly actions: readonly ('approve' | 'reject' | 'return')[];
+    readonly approveNeedsComment?: boolean;
+  };
   readonly task: ApprovalTaskView;
   readonly document: ApprovalDocumentSummary;
   readonly ui: { readonly js: string; readonly css: string } | null;
@@ -349,13 +359,17 @@ export type TaskBox = Extract<
   string
 >;
 
-/** One approval under a todo center source: its name and how many of its items still need the viewer. */
+/** One approval under a todo center source: its name and its active items; what is finished is never counted. */
 export interface ApprovalTaskGroup {
   readonly approvalKey: string;
   readonly name: string;
   readonly icon: string;
-  /** Pending tasks with the viewer's own documents to revise, unread copies or unassigned tasks; 0 for what was handled or started. */
+  /** Pending tasks, the viewer's own running and returned documents, unread copies or unassigned tasks; 0 under `done`. */
   readonly count: number;
+  /** Those of `count` that need the viewer first: returned documents and drafts a plugin sent, or an extension's own kind. */
+  readonly alert?: number;
+  /** Under `mine` only: the viewer's own drafts; those a plugin sent them are in `alert`. */
+  readonly drafts?: number;
 }
 
 /** The todo center's navigation: the approvals each source holds. `unassigned` for administrators only. */
@@ -372,12 +386,32 @@ export interface TaskListQuery {
   readonly approvalKey?: string;
   readonly q?: string;
   readonly read?: boolean;
+  /** `box=done` only: the tasks decided one way. */
+  readonly result?: TaskResult;
+  /** An extension's box only: the tab it declared. */
+  readonly status?: string;
   readonly pageSize: number;
   readonly pageToken?: string;
+  /** Pages the center's own boxes by number instead of `pageToken`, with the total. */
+  readonly page?: number;
+}
+
+export const TASK_RESULTS = ['approved', 'rejected', 'returned'] as const;
+export type TaskResult = (typeof TASK_RESULTS)[number];
+
+export interface TaskPage {
+  readonly data: ApprovalTaskListItem[];
+  readonly meta: {
+    readonly nextPageToken?: string;
+    readonly total?: number;
+    readonly page?: number;
+    readonly pageSize?: number;
+  };
 }
 
 export interface DocumentListQuery {
-  readonly includePluginDrafts?: boolean;
+  /** Of the drafts: only those a plugin created (`true`), beside the returned documents, or none of them (`false`). */
+  readonly includePluginDrafts?: boolean | undefined;
   readonly mine: boolean;
   readonly refKey?: string;
   readonly status?: readonly string[];

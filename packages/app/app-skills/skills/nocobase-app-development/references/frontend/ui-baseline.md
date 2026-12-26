@@ -49,7 +49,7 @@ Copy the file for your page type, changing only the model and fields; never writ
 
 ## Create and edit forms: open `form-dialog.tsx`
 
-- A required field: a `*` after its label text (`<span aria-hidden='true' className='text-destructive'>*</span>`) and `aria-required='true'` on the control (the `name` field).
+- A required field: `<FieldLabel required>` (or `<Label required>`), which puts the `*` after the label text, and `aria-required='true'` on the control (the `name` field). Never write the `*` by hand ([the required mark](references/form.md#the-required-mark)).
 - Each rule in `Controller`'s `rules.validate`, returning a translated message; `<FieldError errors={[fieldState.error]} />` under the control. Never a native `required` or `pattern`: the browser's message would not follow the interface language.
 - `RouteDialog`'s `footer`: `CancelButton` (outline, `useRouteOverlay().close`) and a `PendingButton type='submit' form={formId}`. The footer stays visible above the phone keyboard.
 - `FeedbackForm` with `values`, `savedValues`, `error`, `validationErrors` and `submitting` (Discard question, kept input on failure).

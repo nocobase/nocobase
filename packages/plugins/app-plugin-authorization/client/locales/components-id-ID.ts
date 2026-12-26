@@ -40,11 +40,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   listFeedback: {
     loading: 'Memuat',
-    empty: 'Belum ada data',
-    noResults: 'Tidak ada hasil',
     forbidden: 'Akses ditolak',
     unauthenticated: 'Sesi berakhir',
-    failed: 'Gagal memuat daftar',
     refreshFailed: 'Gagal memuat ulang; data sebelumnya ditampilkan',
     retry: 'Coba lagi',
     retrying: 'Mencoba lagi…',

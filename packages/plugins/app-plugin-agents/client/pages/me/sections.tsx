@@ -13,10 +13,11 @@ import {
   DialogDescription,
 } from '../../components/ui/dialog.js';
 import { RunnerSetup } from '../runtimes/connect-steps.js';
+import { ListEmpty } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { PlusIcon } from 'lucide-react';
+import { ChartColumnIcon, MonitorIcon, PlusIcon } from 'lucide-react';
 import { useState, Fragment, type ReactElement, type ReactNode } from 'react';
 
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
@@ -26,7 +27,8 @@ import {
   type RunnerActivity,
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgLoadError } from '../../components/ag-states.js';
+import { AgListError } from '../../components/ag-states.js';
+import { useFirstLoadFailure } from '../../hooks/use-first-load-failure.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -113,14 +115,15 @@ function MyRuntimes({
     queryFn: () => api.runners(),
     enabled: userId !== null,
   });
+  const failure = useFirstLoadFailure(runners);
   let content: ReactElement;
   if (!runners.data || userId === null)
     content =
-      runners.isError && userId !== null ? (
-        <AgLoadError
+      failure && userId !== null ? (
+        <AgListError
+          density='inline'
           title={t('me.runtimes.loadFailed')}
-          error={runners.error}
-          onRetry={() => void runners.refetch()}
+          failure={failure}
         />
       ) : (
         <LoadingSkeleton className='h-12' />
@@ -167,9 +170,12 @@ function MyRuntimes({
             })}
           </ul>
         ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('me.runtimes.none')}
-          </p>
+          <ListEmpty
+            density='inline'
+            icon={<MonitorIcon />}
+            title={t('me.runtimes.none')}
+            description={t('me.runtimes.noneHint')}
+          />
         )}
         {runners.isError ? (
           <RefreshFailed onRetry={() => void runners.refetch()} />
@@ -183,26 +189,31 @@ function MyRuntimes({
       title={t('me.runtimes.title')}
       description={t('me.runtimes.description')}
       action={
-        <>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setOpen(true)}
-            data-testid='me-runtimes-add'
-          >
-            <PlusIcon data-icon='inline-start' />
-            {t('me.runtimes.add')}
-          </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
-              <DialogTitle>{t('connect.title')}</DialogTitle>
-              <DialogDescription>{t('connect.description')}</DialogDescription>
-              {open ? (
-                <RunnerSetup personal close={() => setOpen(false)} />
-              ) : null}
-            </DialogContent>
-          </Dialog>
-        </>
+        // Offered once the list is known: not while it loads, nor after that load failed.
+        runners.data ? (
+          <>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setOpen(true)}
+              data-testid='me-runtimes-add'
+            >
+              <PlusIcon data-icon='inline-start' />
+              {t('me.runtimes.add')}
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
+                <DialogTitle>{t('connect.title')}</DialogTitle>
+                <DialogDescription>
+                  {t('connect.description')}
+                </DialogDescription>
+                {open ? (
+                  <RunnerSetup personal close={() => setOpen(false)} />
+                ) : null}
+              </DialogContent>
+            </Dialog>
+          </>
+        ) : null
       }
     >
       {content}
@@ -231,23 +242,27 @@ function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
     queryFn: () => api.usage(query),
     enabled: userId !== null,
   });
+  const failure = useFirstLoadFailure(usage);
   let content: ReactElement;
   if (!usage.data || userId === null)
     content =
-      usage.isError && userId !== null ? (
-        <AgLoadError
+      failure && userId !== null ? (
+        <AgListError
+          density='inline'
           title={t('me.usage.loadFailed')}
-          error={usage.error}
-          onRetry={() => void usage.refetch()}
+          failure={failure}
         />
       ) : (
         <LoadingSkeleton className='h-16' />
       );
   else if (usage.data.totals.runs === 0)
     content = (
-      <p className='text-sm text-muted-foreground' data-testid='me-usage-empty'>
-        {t('me.usage.none')}
-      </p>
+      <ListEmpty
+        density='inline'
+        icon={<ChartColumnIcon />}
+        title={t('me.usage.none')}
+        description={t('me.usage.noneHint')}
+      />
     );
   else {
     const { totals, rows } = usage.data;
