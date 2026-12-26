@@ -22,13 +22,14 @@ const CATEGORY_TEXTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Why a delivery failed, in the reader's language. The server stores a code and a category and derives its English
- * message from them, by code first; this looks the same reason up in the interface language.
+ * Why a delivery failed, in the reader's language: the cause its channel type gives, else the general reason of its
+ * code or category, which are all the server stores.
  */
 export function deliveryErrorText(
   t: Translate,
-  { code, category }: NotificationDeliveryError,
+  { code, category, summary }: NotificationDeliveryError,
 ): string {
+  if (summary) return summary;
   const key =
     lookUp(CODE_TEXTS, code) ?? lookUp(CATEGORY_TEXTS, category) ?? 'unknown';
   return t(`deliveries.errors.${key}`);

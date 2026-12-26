@@ -472,5 +472,7 @@ export interface NotificationManagerOptions<
   readonly reconcileIntervalMs?: number;
   readonly reconcileBatchSize?: number;
   readonly providerTimeoutMs?: number;
+  /** How long a channel test waits for its first attempt to end before answering. Defaults to 10 seconds. */
+  readonly testResultWaitMs?: number;
   readonly leaseMs?: number;
 }

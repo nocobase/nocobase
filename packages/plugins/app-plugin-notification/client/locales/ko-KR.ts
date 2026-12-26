@@ -307,6 +307,10 @@ const koKR: LocaleResource<typeof enUS> = {
       '이메일, 그룹 봇, SMS, 브라우저 푸시 채널을 추가하면 여기에 표시됩니다.',
     emptyTitle: '등록된 채널이 없습니다',
     pendingCount: '대기/재시도 {{count}}건',
+    showDelivery: '전송 상세 정보 보기',
+    testPending:
+      '테스트를 아직 보내는 중입니다. 결과는 전송 상세 정보에서 확인하세요.',
+    testRetrying: '첫 번째 시도가 실패했습니다. 자동으로 다시 보냅니다.',
     showDeliveries: '전송 기록 보기',
     testDisabled: '채널이 비활성화되어 있습니다.',
     testSending: '보내는 중…',
@@ -428,6 +432,7 @@ const koKR: LocaleResource<typeof enUS> = {
     idempotencyKey: '멱등성 키',
     nextRun: '다음 시도',
     lastError: '마지막 오류',
+    howToFix: '해결 방법',
     unknownHint:
       '제공업체에서 결과를 확인해 주지 않았습니다. 이미 전송되었을 수 있으므로 다시 시도하면 중복 전송될 수 있습니다.',
     attempts: '전송 시도',

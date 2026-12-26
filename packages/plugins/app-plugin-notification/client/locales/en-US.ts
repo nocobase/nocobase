@@ -303,6 +303,10 @@ const enUS = {
       'Email, group bot, SMS and browser push channels show here once they are added.',
     emptyTitle: 'No channels yet',
     pendingCount: 'Waiting or retrying {{count}}',
+    showDelivery: 'View delivery details',
+    testPending:
+      'The test is still being sent. Its delivery details show the result.',
+    testRetrying: 'The first attempt failed. It is sent again automatically.',
     showDeliveries: 'Show delivery log',
     testDisabled: 'The channel is disabled.',
     testSending: 'Sending…',
@@ -425,6 +429,7 @@ const enUS = {
     idempotencyKey: 'Idempotency key',
     nextRun: 'Next attempt',
     lastError: 'Last error',
+    howToFix: 'How to fix',
     unknownHint:
       'The provider did not confirm the result. It may have been delivered; retrying could send it twice.',
     attempts: 'Attempts',

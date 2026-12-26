@@ -322,6 +322,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Canais de e-mail, robô de grupo, SMS e push do navegador aparecem aqui depois de adicionados.',
     emptyTitle: 'Ainda não há canais',
     pendingCount: 'Aguardando ou tentando novamente: {{count}}',
+    showDelivery: 'Ver detalhes do envio',
+    testPending:
+      'O teste ainda está sendo enviado. O resultado aparecerá nos detalhes do envio.',
+    testRetrying:
+      'A primeira tentativa falhou. O envio será repetido automaticamente.',
     showDeliveries: 'Ver registro de envios',
     testDisabled: 'O canal está desativado.',
     testSending: 'Enviando…',
@@ -443,6 +448,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Chave de idempotência',
     nextRun: 'Próxima tentativa',
     lastError: 'Último erro',
+    howToFix: 'Como corrigir',
     unknownHint:
       'O provedor não confirmou o resultado. A notificação pode ter sido entregue; tentar novamente pode enviá-la duas vezes.',
     attempts: 'Tentativas',

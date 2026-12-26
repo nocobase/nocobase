@@ -165,6 +165,24 @@ it.each([
     );
   },
 );
+it.each([
+  [401, 'PUSH_AUTH_REJECTED', 'authentication', 'never'],
+  [410, 'PUSH_SUBSCRIPTION_EXPIRED', 'recipient', 'never'],
+  [413, 'PUSH_PAYLOAD_INVALID', 'provider', 'never'],
+  [429, 'PUSH_RATE_LIMITED', 'rate_limit', 'same_provider'],
+  [400, 'PUSH_REJECTED', 'provider', 'never'],
+  [503, 'PUSH_SERVICE_UNAVAILABLE', 'provider', 'same_provider'],
+])(
+  'files HTTP %s of the push service as %s',
+  async (status, code, category, disposition) => {
+    const f = fixture();
+    f.service.beforeSend('policy', async () => ({}));
+    f.transport.mockResolvedValue(status);
+    expect(
+      await f.service.deliver(input, new AbortController().signal),
+    ).toMatchObject({ disposition, error: { code, category } });
+  },
+);
 it('reports an expired subscription even when removing it fails', async () => {
   const f = fixture();
   f.service.beforeSend('policy', async () => ({}));

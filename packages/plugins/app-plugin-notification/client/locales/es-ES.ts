@@ -321,6 +321,11 @@ const esES: LocaleResource<typeof enUS> = {
       'Los canales de correo, bots de grupo, SMS y push del navegador aparecen aquí cuando se añaden.',
     emptyTitle: 'Aún no hay canales',
     pendingCount: 'En espera o reintentando: {{count}}',
+    showDelivery: 'Ver detalles del envío',
+    testPending:
+      'La prueba aún se está enviando. El resultado aparecerá en los detalles del envío.',
+    testRetrying:
+      'El primer intento falló. Se volverá a enviar automáticamente.',
     showDeliveries: 'Ver registro de envíos',
     testDisabled: 'El canal está desactivado.',
     testSending: 'Enviando…',
@@ -443,6 +448,7 @@ const esES: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Clave de idempotencia',
     nextRun: 'Próximo intento',
     lastError: 'Último error',
+    howToFix: 'Cómo solucionarlo',
     unknownHint:
       'El proveedor no confirmó el resultado. Es posible que se haya entregado; si reintentas, podría enviarse dos veces.',
     attempts: 'Intentos',

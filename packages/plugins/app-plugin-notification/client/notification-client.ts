@@ -17,6 +17,12 @@ export interface NotificationDeliveryError {
   readonly message: string;
   readonly code?: string;
   readonly category?: string;
+  /** The precise cause in the page's language, when the channel type describes the error. */
+  readonly summary?: string;
+  /** How to fix it. */
+  readonly action?: string;
+  /** The page of this application that fixes it. */
+  readonly link?: { readonly text: string; readonly path: string };
 }
 
 export interface NotificationAttempt {

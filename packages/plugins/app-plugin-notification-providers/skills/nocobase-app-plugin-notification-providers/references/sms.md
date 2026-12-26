@@ -118,4 +118,4 @@ Register before the channel is first used, and select it with `service: acme` an
 
 ## Verify
 
-Run the channel's test send, then confirm the message arrived on the administrator's phone. The test goes through the normal delivery log, so a failure shows the stable code and message there. Unit tests use a stubbed `fetch`; only a person with a provider account can confirm a real delivery.
+Run the channel's test send, then confirm the message arrived on the administrator's phone. The test goes through the normal delivery log, so a failure shows the stable code, its cause and how to fix it, both in the test dialog and there. Unit tests use a stubbed `fetch`; only a person with a provider account can confirm a real delivery.

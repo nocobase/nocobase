@@ -312,6 +312,10 @@ const idID: LocaleResource<typeof enUS> = {
       'Saluran email, bot grup, SMS, dan push browser muncul di sini setelah ditambahkan.',
     emptyTitle: 'Belum ada saluran',
     pendingCount: '{{count}} menunggu atau mencoba lagi',
+    showDelivery: 'Lihat detail pengiriman',
+    testPending: 'Uji coba masih dikirim. Hasilnya ada di detail pengiriman.',
+    testRetrying:
+      'Percobaan pertama gagal. Pengiriman diulang secara otomatis.',
     showDeliveries: 'Lihat log pengiriman',
     testDisabled: 'Saluran dinonaktifkan.',
     testSending: 'Mengirim…',
@@ -434,6 +438,7 @@ const idID: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Kunci idempotensi',
     nextRun: 'Percobaan berikutnya',
     lastError: 'Galat terakhir',
+    howToFix: 'Cara memperbaiki',
     unknownHint:
       'Penyedia tidak mengonfirmasi hasilnya. Pesan mungkin sudah terkirim; mencoba lagi dapat mengirimnya dua kali.',
     attempts: 'Percobaan',

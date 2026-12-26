@@ -5,6 +5,7 @@ import type { NotificationTarget } from '../shared/target.js';
 import type {
   NotificationI18nText,
   NotificationProviderCapabilities,
+  NotificationProviderErrorCategory,
   NotificationProviderSendInput,
   ProviderSendResult,
 } from './types.js';
@@ -226,6 +227,23 @@ export interface ChannelSettingsEntry {
   ): readonly (string | NotificationI18nText)[];
 }
 
+/** What the delivery log keeps of a failure, and all `describeError()` is given: never the provider's own text. */
+export interface ChannelErrorInput {
+  /** The stable code the channel's `send()` returned, such as `SMS_SIGNATURE_INVALID` or `19021`. */
+  readonly code?: string;
+  readonly category?: NotificationProviderErrorCategory;
+}
+
+/** Why a delivery failed and what an administrator does about it. */
+export interface ChannelErrorGuidance {
+  /** The precise cause, in one short sentence without a final period. */
+  readonly summary: string | NotificationI18nText;
+  /** The steps that fix it. */
+  readonly action?: string | NotificationI18nText;
+  /** The page of this application where it is fixed. */
+  readonly link?: NotificationAppLink;
+}
+
 /** The constructor and static contract checked by registerChannelType(). */
 export interface ChannelTypeClass<
   TConfig extends ChannelConfig = ChannelConfig,
@@ -258,6 +276,12 @@ export interface ChannelTypeClass<
   /** Application-wide settings the type uses, changed under the settings page's Runtime settings. */
   readonly settings?: NotificationSettingsGroup;
   validateConfig?(config: TConfig): void;
+  /**
+   * The cause and the fix of a failed delivery of this type, by its stable code first and its category otherwise. Read
+   * whenever a delivery is shown, in the reader's language, and never stored. `undefined` falls back to the general text
+   * of the category. Codes the notification service sets itself, such as `PROVIDER_TIMEOUT`, are not passed.
+   */
+  describeError?(error: ChannelErrorInput): ChannelErrorGuidance | undefined;
   new (
     context: ChannelContext,
     config: TConfig,

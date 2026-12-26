@@ -127,8 +127,13 @@ export function NotificationSettingsPage(): ReactElement {
         </div>
         <TabsContent value='channels'>
           <ChannelsTab
-            onShowTest={(channel, q) =>
-              openTab('deliveries', { channel, q, range: '24h' })
+            onShowTest={(channel, q, delivery) =>
+              openTab('deliveries', {
+                channel,
+                q,
+                range: '24h',
+                ...(delivery ? { delivery } : {}),
+              })
             }
             loaded={loaded}
             reload={reload}

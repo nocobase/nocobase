@@ -25,7 +25,7 @@ export const NotificationLogParams: z.ZodObject<{ logId: z.ZodString }> =
 // Response schemas. They describe what the routes send in the API document at `/api/swagger/docs`; nothing validates a
 // response against them.
 
-const deliveryStatus = z.enum([
+export const deliveryStatus: z.ZodType = z.enum([
   'pending',
   'preparing',
   'submitting',
@@ -44,7 +44,7 @@ const notificationStatus = z.enum([
   'unknown',
 ]);
 
-const errorSnapshot = z
+export const errorSnapshot: z.ZodType = z
   .object({
     code: z.string().optional(),
     message: z.string(),
@@ -62,6 +62,22 @@ const errorSnapshot = z
         'timeout',
         'unknown',
       ])
+      .optional(),
+    summary: z.string().optional().meta({
+      description:
+        "The precise cause in the request's language, when the channel type describes this error. Only in the delivery log and test results.",
+    }),
+    action: z.string().optional().meta({
+      description: 'How to fix it, given with `summary`.',
+    }),
+    link: z
+      .object({
+        text: z.string(),
+        path: z.string().meta({
+          description:
+            'The page of the application that fixes it: its route path, without the deployment prefix.',
+        }),
+      })
       .optional(),
   })
   .meta({ ref: 'NotificationProviderError' });

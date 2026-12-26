@@ -148,6 +148,16 @@ export interface NotificationDeliveryFilter {
   readonly to?: string;
 }
 
+export interface NotificationChannelTestResult {
+  readonly notificationId: string;
+  readonly status: string;
+  /** The delivery that tells how the test went; absent from a server that predates it. */
+  readonly delivery?: Pick<
+    NotificationDeliveryView,
+    'id' | 'status' | 'lastError'
+  >;
+}
+
 export interface NotificationDeliveryPage {
   readonly data: readonly NotificationDeliveryLogEntry[];
   readonly meta: {
@@ -186,9 +196,7 @@ export interface NotificationSettingsApi {
   updateRuntimeSettings(
     input: NotificationUpdateRuntimeSettingsInput,
   ): Promise<NotificationSettingsChange>;
-  testChannel(
-    name: string,
-  ): Promise<{ readonly notificationId: string; readonly status: string }>;
+  testChannel(name: string): Promise<NotificationChannelTestResult>;
   kinds(): Promise<readonly NotificationKindListItem[]>;
   kind(id: string, channelType?: string): Promise<NotificationTemplateView>;
   /** `draft` previews unsaved application defaults instead of the saved ones. */
