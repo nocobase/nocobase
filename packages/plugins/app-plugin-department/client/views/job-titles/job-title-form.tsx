@@ -48,6 +48,7 @@ async function findJobTitle(
 /** Add job title (`new`) and Edit job title (`:jobTitleId`), as a dialog; read-only without `department.manage`. */
 export function JobTitleForm(): ReactElement {
   const { jobTitleId } = useParams();
+  const mobile = useIsMobile();
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
   const context = useJobTitlesContext();
@@ -68,6 +69,7 @@ export function JobTitleForm(): ReactElement {
       <RouteDialog
         title={jobTitleId ? t('jobTitle.edit') : t('jobTitle.add')}
         className={PHONE_SHEET}
+        swipeSide={mobile ? 'bottom' : undefined}
       >
         {loaded.error || loaded.data === null ? (
           <ErrorBar
@@ -171,6 +173,7 @@ function JobTitleEditor({
     });
   return (
     <RouteDialog
+      beforeClose={() => !pending}
       title={
         jobTitle
           ? t(readOnly ? 'jobTitle.viewTitle' : 'jobTitle.editTitle', {
@@ -179,6 +182,7 @@ function JobTitleEditor({
           : t('jobTitle.add')
       }
       className={PHONE_SHEET}
+      swipeSide={mobile ? 'bottom' : undefined}
       footer={
         <OverlayFooter
           readOnly={readOnly}

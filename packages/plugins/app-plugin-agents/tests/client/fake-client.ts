@@ -176,6 +176,8 @@ export const clientMocks = {
       overlayEntryDepth: actual.overlayEntryDepth,
       useNavigationGuard: actual.useNavigationGuard,
       useOverlayBackDismiss: actual.useOverlayBackDismiss,
+      OverlayActionsContext: actual.OverlayActionsContext,
+      useSwipeDismiss: actual.useSwipeDismiss,
       PageBreadcrumbProvider: actual.PageBreadcrumbProvider,
       usePageBreadcrumb: actual.usePageBreadcrumb,
       usePageBreadcrumbLevels: actual.usePageBreadcrumbLevels,

@@ -43,6 +43,11 @@ function: Reading and browsing inbox messages
     "key": "notifications-inbox.type-filter",
     "title": "A recipient filters messages by type in an application without decisions",
     "expected": "The type filter lists only types that messages can have, without Decisions."
+  },
+  {
+    "key": "notifications-inbox.back-to-list",
+    "title": "A recipient on a phone goes back from a message opened in the inbox",
+    "expected": "Back returns to the inbox list with the same filter and scroll position. The next Back leaves the inbox for the page before it."
   }
 ]
 ```

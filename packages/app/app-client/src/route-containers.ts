@@ -27,6 +27,8 @@ export interface RouteOverlayHostConfig {
   readonly closeTo?: To;
   readonly beforeClose?: () => boolean | Promise<boolean>;
   readonly className?: string;
+  /** Set by a dialog its `className` docks to the bottom edge, so a finger can drag it down to close it. */
+  readonly swipeSide?: 'bottom';
 }
 
 export interface RouteOverlayHostValue {

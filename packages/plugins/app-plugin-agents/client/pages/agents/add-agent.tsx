@@ -96,7 +96,12 @@ export function AddAgent({
   // Checked models and the add-source forms' input are lost on close: Escape, the backdrop, the close button and
   // Cancel ask first.
   const guard = useUnsavedChangesGuard();
-  const close = useGuardedClose(guard, onClose);
+  const ask = useGuardedClose(guard, onClose);
+  // Nothing closes the drawer while the checked models are being added: a failed add still needs them.
+  const [adding, setAdding] = useState(false);
+  const close = (): void => {
+    if (!adding) ask();
+  };
   return (
     <Sheet
       open={open}
@@ -115,6 +120,8 @@ export function AddAgent({
           {open ? (
             <AddFlow
               agents={agents}
+              adding={adding}
+              onAdding={setAdding}
               onCancel={close}
               onClose={onClose}
               onEdit={(agent) => {
@@ -134,11 +141,16 @@ export function AddAgent({
 
 function AddFlow({
   agents,
+  adding,
+  onAdding,
   onCancel,
   onClose,
   onEdit,
 }: {
   readonly agents: readonly AgentView[];
+  /** Whether the checked models are being added, which keeps the drawer open. */
+  readonly adding: boolean;
+  readonly onAdding: (adding: boolean) => void;
   /** Closes after asking about checked models and typed input. */
   readonly onCancel: () => void;
   /** Closes at once, after adding. */
@@ -168,7 +180,6 @@ function AddFlow({
   const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
   // Remounting the add-source form clears it.
   const [formKey, setFormKey] = useState(0);
-  const [adding, setAdding] = useState(false);
   const markAdded = useUnsavedChanges(
     selected.chat.size + selected.coding.size > 0,
   );
@@ -315,7 +326,7 @@ function AddFlow({
 
   async function submit(): Promise<void> {
     if (adding || picked.size === 0) return;
-    setAdding(true);
+    onAdding(true);
     try {
       const outcome = await current.add([...picked]);
       await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -367,7 +378,7 @@ function AddFlow({
         }`.trim(),
       );
     } finally {
-      setAdding(false);
+      onAdding(false);
     }
   }
 

@@ -1,0 +1,289 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
+
+test.use({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+  locale: 'en-US',
+});
+
+/** Moves one real finger, slowly and resting before letting go unless it is a flick. Returns the panel's travel. */
+async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  by: { x?: number; y?: number },
+  { flick = false, panel }: { flick?: boolean; panel?: Locator } = {},
+): Promise<{ x: number; y: number }> {
+  const client = await page.context().newCDPSession(page);
+  const send = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    touchPoints: { x: number; y: number }[],
+  ) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const before = await panel?.boundingBox();
+  const steps = flick ? 4 : 10;
+  await send('touchStart', [from]);
+  for (let step = 1; step <= steps; step += 1) {
+    await send('touchMove', [
+      {
+        x: from.x + ((by.x ?? 0) * step) / steps,
+        y: from.y + ((by.y ?? 0) * step) / steps,
+      },
+    ]);
+    if (!flick) await page.waitForTimeout(20);
+  }
+  // Measuring would pause a flick.
+  const moved = flick ? before : await panel?.boundingBox();
+  if (!flick) await page.waitForTimeout(150);
+  await send('touchEnd', []);
+  await client.detach();
+  return {
+    x: (moved?.x ?? 0) - (before?.x ?? 0),
+    y: (moved?.y ?? 0) - (before?.y ?? 0),
+  };
+}
+
+/** Waits for the opening animation, which moves the panel too. */
+async function opened(panel: Locator): Promise<void> {
+  await panel.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
+/** Drags a panel from just inside its header, by `ratio` of its size, towards the edge it slid in from. */
+async function dragOut(
+  page: Page,
+  panel: Locator,
+  side: 'left' | 'right' | 'bottom',
+  ratio: number,
+  flick = false,
+) {
+  await opened(panel);
+  const box = (await panel.boundingBox())!;
+  const from = {
+    x: side === 'left' ? box.x + box.width - 20 : box.x + 20,
+    y: box.y + 20,
+  };
+  const by =
+    side === 'bottom'
+      ? { y: box.height * ratio }
+      : { x: box.width * ratio * (side === 'left' ? -1 : 1) };
+  return drag(page, from, by, { flick, panel });
+}
+
+test.describe('drawers', () => {
+  const fixture = `${applicationUrl}/tests/fixtures/touch-gestures.html`;
+
+  for (const side of ['right', 'left', 'bottom'] as const) {
+    test(`a ${side} sheet follows the finger, slides back and closes`, async ({
+      page,
+    }) => {
+      await page.goto(fixture);
+      const open = page.getByRole('button', { name: `Open ${side}` });
+      await open.tap();
+      const panel = page.getByRole('dialog', { name: `Panel ${side}` });
+      const moved = await dragOut(page, panel, side, 0.3);
+      expect(Math.abs(moved.x) + Math.abs(moved.y)).toBeGreaterThan(40);
+      await expect(panel).toHaveCSS('transform', 'none');
+      await expect(panel).toBeVisible();
+      await dragOut(page, panel, side, 0.7);
+      await expect(panel).toHaveCount(0);
+      // A quick flick closes long before half way.
+      await open.tap();
+      await dragOut(page, panel, side, 0.3, true);
+      await expect(panel).toHaveCount(0);
+    });
+  }
+
+  test('a drag asks before it drops unsaved input, and a save locks it', async ({
+    page,
+  }) => {
+    await page.goto(fixture);
+    await page.getByRole('link', { name: 'Edit order' }).tap();
+    const panel = page.getByRole('dialog', { name: 'Edit order' });
+    const name = panel.getByRole('textbox', { name: 'Name' });
+    await name.fill('Changed');
+    await dragOut(page, panel, 'right', 0.7);
+    const question = page.getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Keep editing' }).tap();
+    await expect(panel).toHaveCSS('transform', 'none');
+    await expect(name).toHaveValue('Changed');
+
+    await panel.getByRole('button', { name: 'Save' }).tap();
+    await dragOut(page, panel, 'right', 0.7);
+    await expect(panel).toHaveCSS('transform', 'none');
+    await expect(panel).toBeVisible();
+    await expect(question).toHaveCount(0);
+    // The save then leaves by itself.
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('a drag over a picker closes only the picker, and discarding closes the form', async ({
+    page,
+  }) => {
+    await page.goto(fixture);
+    await page.getByRole('link', { name: 'Edit order' }).tap();
+    const form = page.getByRole('dialog', { name: 'Edit order' });
+    await form.getByRole('textbox', { name: 'Name' }).fill('Changed');
+    await form.getByRole('button', { name: 'Choose' }).tap();
+    const picker = page.getByRole('dialog', { name: 'Choose a department' });
+    await picker.getByRole('button', { name: 'Product' }).tap();
+    await dragOut(page, picker, 'bottom', 0.7);
+    await expect(picker).toHaveCount(0);
+    await expect(form.getByText('Picked: Product')).toBeVisible();
+    await expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'Changed',
+    );
+    await dragOut(page, form, 'right', 0.7);
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Discard' })
+      .tap();
+    await expect(form).toHaveCount(0);
+  });
+
+  test('a drag on content that scrolls sideways scrolls it', async ({
+    page,
+  }) => {
+    await page.goto(fixture);
+    await page.getByRole('link', { name: 'Edit order' }).tap();
+    const panel = page.getByRole('dialog', { name: 'Edit order' });
+    const wide = panel.getByTestId('wide');
+    await wide.evaluate((element) => {
+      element.scrollLeft = 300;
+    });
+    const box = (await wide.boundingBox())!;
+    const from = { x: box.x + 20, y: box.y + 40 };
+    await drag(page, from, { x: 250 });
+    expect(await wide.evaluate((element) => element.scrollLeft)).toBeLessThan(
+      200,
+    );
+    // Not at its edge either, where it has nothing left to scroll.
+    await wide.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+    await drag(page, from, { x: 250 });
+    await expect(panel).toHaveCSS('transform', 'none');
+    await expect(panel).toBeVisible();
+  });
+});
+
+test.describe('on a computer', () => {
+  test.use({
+    viewport: { width: 1280, height: 800 },
+    hasTouch: false,
+    isMobile: false,
+  });
+
+  test('a mouse still selects text', async ({ page }) => {
+    await page.goto(`${applicationUrl}/tests/fixtures/touch-gestures.html`);
+    await page.getByRole('button', { name: 'Open right' }).click();
+    const panel = page.getByRole('dialog', { name: 'Panel right' });
+    await opened(panel);
+    const box = (await panel.getByText('Plain text').boundingBox())!;
+    await page.mouse.move(box.x + 26, box.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 160, box.y + 8, { steps: 8 });
+    expect(await page.evaluate(() => String(getSelection()))).not.toBe('');
+    await expect(panel).toHaveCSS('transform', 'none');
+    await page.mouse.up();
+    await expect(panel).toBeVisible();
+  });
+});
+
+const messages = Array.from({ length: 24 }, (_, index) => ({
+  id: `message-${index}`,
+  deliveryId: `delivery-${index}`,
+  notificationId: `notification-${index}`,
+  title: `Message ${index}`,
+  body: 'Please read the notes.',
+  target: null,
+  kind: null,
+  category: null,
+  readAt: null,
+  createdAt: '2026-10-01T08:00:00.000Z',
+  updatedAt: '2026-10-01T08:00:00.000Z',
+}));
+
+test.describe('views of the running application', () => {
+  const { E2E_USERNAME: username = '', E2E_PASSWORD: password = '' } =
+    process.env;
+  test.skip(
+    !username || !password,
+    'Set E2E_USERNAME and E2E_PASSWORD to a development account.',
+  );
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(`${applicationUrl}/login`);
+    await page.locator('input').first().fill(username);
+    await page.locator('input[type=password]').fill(password);
+    await page.keyboard.press('Enter');
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+  });
+
+  test('history.back() returns from an inbox message to the list, where it was', async ({
+    page,
+  }) => {
+    // Its own messages, so the account's do not matter, and marking one read changes nothing.
+    await page.route('**/api/notificationInApp/messages?*', (route) =>
+      route.fulfill({
+        json: { data: messages, meta: { total: messages.length } },
+      }),
+    );
+    await page.route('**/api/notificationInApp/messages/*/*', (route) =>
+      route.fulfill({ json: { data: null } }),
+    );
+    await page.goto(`${applicationUrl}/chat`);
+    await page.getByRole('button', { name: /^Inbox/ }).tap();
+    await page
+      .getByRole('dialog')
+      .getByRole('link')
+      .or(page.getByRole('button', { name: /open inbox|view all/i }))
+      .last()
+      .tap();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await page.getByRole('tab', { name: /^Unread/ }).tap();
+    await expect(page).toHaveURL(/view=unread$/);
+    const list = page.locator('[data-inbox-item]');
+    const row = list.filter({ hasText: 'Message 20' });
+    await row.scrollIntoViewIfNeeded();
+    const place = (await row.boundingBox())!.y;
+    await row.getByRole('button').first().tap();
+    await expect(page).toHaveURL(/view=unread&item=/);
+
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/inbox\?view=unread$/);
+    await expect(row).toBeVisible();
+    expect(Math.abs((await row.boundingBox())!.y - place)).toBeLessThan(2);
+    // The detail left no second list behind: filtering replaced the entry, so Back leaves the inbox.
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/chat$/);
+  });
+
+  for (const how of ['history.back()', 'a swipe']) {
+    test(`${how} returns from the Agent panel's history list to the conversation, then closes`, async ({
+      page,
+    }) => {
+      await page.goto(`${applicationUrl}/settings/users`);
+      const step = async (): Promise<void> => {
+        if (how === 'a swipe') await drag(page, { x: 60, y: 500 }, { x: 290 });
+        else await page.evaluate(() => history.back());
+      };
+      await page.getByRole('button', { name: 'Open chat' }).tap();
+      const panel = page.getByTestId('chat-panel');
+      await panel.getByTestId('chat-history-button').tap();
+      const arrow = panel.getByTestId('chat-history-back');
+      await expect(arrow).toBeVisible();
+      await page.waitForTimeout(300);
+      await step();
+      await expect(arrow).toBeHidden();
+      await expect(panel.getByTestId('chat-history-button')).toBeVisible();
+      await page.waitForTimeout(300);
+      await step();
+      await expect(panel).toBeHidden();
+      await expect(page).toHaveURL(/\/settings\/users$/);
+    });
+  }
+});

@@ -137,6 +137,11 @@ function: Connected mail accounts
     "key": "mail-accounts.load-failed",
     "title": "A user opens Mail settings while accounts, templates or labels cannot be loaded",
     "expected": "The part that failed says its data could not be loaded and offers Retry; it shows no count of 0, no empty-list text, no way to add an entry and, for accounts, no guide to connecting the first mailbox. Retry keeps the message until the list loads, and then the entries and their count appear."
+  },
+  {
+    "key": "mail-accounts.connect-discard",
+    "title": "A user closes the connect form after typing mailbox credentials",
+    "expected": "A question asks whether to discard the input. Keep editing preserves it, and the form stays open while the server checks the credentials."
   }
 ]
 ```

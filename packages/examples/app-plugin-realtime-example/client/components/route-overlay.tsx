@@ -1,3 +1,4 @@
+import { useSwipeDismiss } from '@nocobase/app-client';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
@@ -40,6 +41,12 @@ export interface RouteOverlayProps {
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
   readonly className?: string;
+  /**
+   * For a dialog whose `className` docks it to the bottom edge on phones: pass `'bottom'` while it is docked, and a
+   * finger can drag it down to close it. A drawer can always be dragged out to the right; a centered dialog cannot be
+   * dragged.
+   */
+  readonly swipeSide?: 'bottom' | undefined;
 }
 
 // Lets an overlay rendered through another overlay's outlet return focus into
@@ -61,6 +68,7 @@ export function RouteOverlay({
   closeTo,
   beforeClose,
   className,
+  swipeSide,
   drawer = false,
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
   const { t } = useTranslation();
@@ -116,6 +124,15 @@ export function RouteOverlay({
     return request;
   }, [beforeClose, closeTo, location, navigate]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
+  const swipeRef = useSwipeDismiss({
+    side: drawer ? 'right' : swipeSide,
+    onDismiss: () => {
+      void close().catch((error: unknown) => {
+        console.error('Failed to close route overlay', error);
+      });
+    },
+    ref: popupRef,
+  });
 
   return (
     <RouteOverlayContext.Provider value={value}>
@@ -135,7 +152,7 @@ export function RouteOverlay({
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
             <DialogPrimitive.Popup
-              ref={popupRef}
+              ref={swipeRef}
               data-slot='route-overlay-content'
               data-presentation={drawer ? 'drawer' : 'dialog'}
               finalFocus={() => {

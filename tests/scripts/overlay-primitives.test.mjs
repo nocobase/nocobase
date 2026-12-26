@@ -116,6 +116,18 @@ for (const { file, source } of primitives) {
   });
 }
 
+for (const { file, source } of primitives.filter(({ file }) =>
+  file.endsWith('sheet.tsx'),
+)) {
+  test(`${file} is dragged out through its edge`, () => {
+    assert.match(
+      source,
+      /<OverlayActionsContext value=\{dismiss\.actionsRef\}>/u,
+    );
+    assert.match(source, /= useSwipeDismiss\(\{ side, ref \}\)/u);
+  });
+}
+
 const routeOverlays = copies(
   ['route-overlay.tsx'],
   [
@@ -131,6 +143,7 @@ for (const { file, source } of routeOverlays) {
   test(`${file} leaves its history entry to the route`, () => {
     // The URL already records the overlay; a second, same-URL entry would need two back gestures to close it.
     assert.match(source, /<Dialog\s+backDismiss=\{false\}/u);
+    assert.match(source, /useSwipeDismiss\(\{\s*side: /u);
     assert.ok(
       forcesNestedBackdrop(source),
       'expected an unconditional forceRender',

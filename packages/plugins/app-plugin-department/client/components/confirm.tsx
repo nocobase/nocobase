@@ -127,10 +127,10 @@ export function useConfirm(): {
 
 /**
  * The "Discard unsaved changes?" question of a drawer or dialog with changes. Closing the panel is a navigation too, so
- * this one guard asks once whichever way it is left: Cancel, the close button, browser back and forward, or a link. Do
- * not ask in the panel's `beforeClose` as well: on a phone a question opened there adds a history entry, which cancels
- * the close that waits for its answer. While `saving`, browser back and forward stay, because a failed save still needs
- * the input; the save's own navigation goes ahead. Render `element` once.
+ * this one guard asks once whichever way it is left: Cancel, the close button, a drag, browser back and forward, or a
+ * link. Do not ask in the panel's `beforeClose` as well, or the question comes twice; use that to refuse a close while
+ * `saving`. Browser back and forward stay then too, because a failed save still needs the input; the save's own
+ * navigation goes ahead. Render `element` once.
  */
 export function useDiscardGuard(
   dirty: boolean,

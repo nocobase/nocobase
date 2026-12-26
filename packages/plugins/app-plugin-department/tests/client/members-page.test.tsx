@@ -347,6 +347,34 @@ describe('Departments & members', () => {
     ).toBeTruthy();
   });
 
+  it('stays open until a running save settles, whichever way it is closed', async () => {
+    let finish!: () => void;
+    await renderDepartmentPage(`${MEMBERS}/departments/new`, {
+      answer: (call) =>
+        call.method === 'POST' && call.path === 'departments'
+          ? new Promise((_resolve, reject) => {
+              finish = () => reject(new Error('offline'));
+            })
+          : undefined,
+    });
+    const drawer = await drawerWith('Save');
+    const name = within(drawer).getByLabelText('Name*');
+    await userEvent.type(name, 'Robotics');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    finish();
+    // The failed save finds its input, and the panel can be left again.
+    await waitFor(() =>
+      expect(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      ).toBeEnabled(),
+    );
+    expect(name).toHaveValue('Robotics');
+  });
+
   it('shows the reporting loop a new head would create', async () => {
     await renderDepartmentPage(`${MEMBERS}/departments/d-ops-legal`, {
       answer: (call) =>

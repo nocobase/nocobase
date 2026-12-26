@@ -1,4 +1,8 @@
-import { useOverlayBackDismiss } from '@nocobase/app-client';
+import {
+  OverlayActionsContext,
+  useOverlayBackDismiss,
+  useSwipeDismiss,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
@@ -12,7 +16,11 @@ function Sheet({
   ...props
 }: SheetPrimitive.Root.Props & { backDismiss?: boolean }) {
   const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
-  return <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />;
+  return (
+    <OverlayActionsContext value={dismiss.actionsRef}>
+      <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />
+    </OverlayActionsContext>
+  );
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -45,18 +53,21 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }) {
   const { t } = useTranslation();
+  const swipeRef = useSwipeDismiss({ side, ref });
   return (
     <SheetPortal>
       {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
           takes no taps or clicks while this one is open. */}
       <SheetOverlay forceRender />
       <SheetPrimitive.Popup
+        ref={swipeRef}
         data-slot='sheet-content'
         data-side={side}
         className={cn(

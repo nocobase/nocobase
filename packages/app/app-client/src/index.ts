@@ -231,6 +231,12 @@ export type {
 } from './plugins.js';
 
 export { useOverlayBackDismiss } from './overlay-back-stack.js';
+export {
+  OverlayActionsContext,
+  useSwipeDismiss,
+  type SwipeDismissOptions,
+  type SwipeDismissSide,
+} from './swipe-dismiss.js';
 export { NavigationGuardProvider } from './navigation-guard-provider.js';
 export {
   isOverlayEntryChange,

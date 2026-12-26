@@ -3,10 +3,12 @@
  * the bottom on phones, a search field whose text stays 16px on phones so the browser does not zoom, and the states a
  * list shows while loading, when empty and after a failure.
  */
+import { useSwipeDismiss } from '@nocobase/app-client';
 import { cn } from 'cn';
 import { SearchIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { usePhoneSheet } from '../hooks/use-mobile.js';
 import { useDepartmentTranslation } from '../lib/i18n.js';
 import { Button } from './ui/button.js';
 import {
@@ -41,9 +43,15 @@ export function PickerDialog({
   children,
   wide = false,
 }: PickerDialogProps): ReactElement {
+  const docked = usePhoneSheet();
+  const swipeRef = useSwipeDismiss({
+    side: docked ? 'bottom' : undefined,
+    onDismiss: () => onOpenChange(false),
+  });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={swipeRef}
         // The shell opens with no field focused so a phone keyboard does not cover the list.
         initialFocus={false}
         className={cn(
