@@ -25,18 +25,26 @@ import { useAuthenticationTranslation } from './i18n.js';
  * Asks before leaving unsaved changes behind through navigation: another tab of the page (kept in its address), a link,
  * the browser's back button, and reloading or closing the tab, which the browser asks about itself. `stays` tells the
  * navigation that keeps the changes on screen, such as to another section of the same form. Render `dialog` once; a
- * form in a dialog awaits `confirm` before it closes, which asks the same question.
+ * form in a dialog awaits `confirm` before it closes, which asks the same question. While `busy`, such as while a save
+ * runs, nothing leaves and nothing is asked, so the answer is never lost.
  */
 export function useLeaveGuard(
   dirty: boolean,
-  stays?: (destination: Partial<Path>) => boolean,
+  {
+    stays,
+    busy = false,
+  }: {
+    readonly stays?: (destination: Partial<Path>) => boolean;
+    readonly busy?: boolean;
+  } = {},
 ): {
   readonly dialog: ReactElement;
-  /** Whether the form may go: nothing is unsaved, or the person chose to discard it. */
+  /** Whether the form may go: no save is running, and nothing is unsaved or the person chose to discard it. */
   readonly confirm: () => boolean | Promise<boolean>;
 } {
   const { t } = useAuthenticationTranslation();
   const dirtyRef = useRef(dirty);
+  const busyRef = useRef(busy);
   const staysRef = useRef(stays);
   const resolveRef = useRef<((allowed: boolean) => void) | undefined>(
     undefined,
@@ -44,9 +52,11 @@ export function useLeaveGuard(
   const [asking, setAsking] = useState(false);
   useLayoutEffect(() => {
     dirtyRef.current = dirty;
+    busyRef.current = busy;
     staysRef.current = stays;
-  }, [dirty, stays]);
+  }, [dirty, busy, stays]);
   const confirm = useCallback((): boolean | Promise<boolean> => {
+    if (busyRef.current) return false;
     if (!dirtyRef.current) return true;
     resolveRef.current?.(false);
     setAsking(true);

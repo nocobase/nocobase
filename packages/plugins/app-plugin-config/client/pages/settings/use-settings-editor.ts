@@ -29,7 +29,7 @@ export interface SettingsEditor {
   readonly discard: () => void;
   readonly save: () => Promise<void>;
   readonly saving: boolean;
-  /** Why the last save was refused, until the next save or a discard; a new object each time. */
+  /** Why the last save was refused, until the next save, a discard or taking the change back; a new object each time. */
   readonly failure: SaveFailure | undefined;
   /**
    * Runs an upload for a setting and answers what it gives, or undefined when the setting was edited, reset or
@@ -87,6 +87,14 @@ export function useSettingsEditor({
 
   const onDraft = (path: string, change: ConfigDraft | undefined) => {
     uploads.current.delete(path);
+    // With the refused values, or every change, back to what is in use, there is no failure left to tell.
+    const others = (paths: Iterable<string>) =>
+      [...paths].some((entry) => entry !== path);
+    if (
+      !change &&
+      (!others(Object.keys(drafts)) || (refused.has(path) && !others(refused)))
+    )
+      setFailure(undefined);
     setRefused((current) =>
       current.has(path)
         ? new Set([...current].filter((entry) => entry !== path))

@@ -23,6 +23,10 @@ const providers = vi.hoisted(() => ({
 const capability = vi.hoisted(() => ({
   current: undefined as { passwordSignInAvailable: boolean } | undefined,
 }));
+/** What the page under test answers a navigation, such as the browser's Back button. */
+const navigation = vi.hoisted(() => ({
+  guard: (): boolean | Promise<boolean> => true,
+}));
 const toast = vi.hoisted(() => vi.fn(() => 'toast'));
 /** What the application's plugins registered for `clientAuthenticatorTypesToken`: here one type. */
 const authenticatorTypes = vi.hoisted(() => ({
@@ -68,7 +72,9 @@ vi.mock('@nocobase/app-client', async (importOriginal) => ({
   ).useOverlayBackDismiss,
   RequiredMark: (await importOriginal<typeof import('@nocobase/app-client')>())
     .RequiredMark,
-  useNavigationGuard: () => undefined,
+  useNavigationGuard: (guard: (attempt: object) => boolean) => {
+    navigation.guard = () => guard({});
+  },
   useToaster: () => ({ show: toast }),
   useService: () => authenticatorTypes,
 }));
@@ -258,6 +264,24 @@ describe('the profile section', () => {
     });
   });
 
+  it('neither leaves nor asks on browser Back while the name is being saved, and asks once that failed', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const { input, save } = renderProfile(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    fireEvent.change(input, { target: { value: 'Ada Lovelace' } });
+    fireEvent.click(save);
+    expect(navigation.guard()).toBe(false);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    answer({ data: null, error: { status: 500 } });
+    await screen.findByRole('alert');
+    act(() => void navigation.guard());
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+  });
+
   it('keeps what was typed when the change is refused', async () => {
     const { input, save, onChanged } = renderProfile(() =>
       Promise.resolve({ data: null, error: { status: 500 } }),
@@ -357,6 +381,7 @@ describe('the password section', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await act(() => Promise.resolve());
+    expect(navigation.guard()).toBe(false);
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     answer({ data: { token: 'renewed' }, error: null });
@@ -390,6 +415,25 @@ describe('the password section', () => {
     expect(current).toHaveValue('old-secret-2');
     expect(next).toHaveValue('new-secret-123');
   });
+
+  it.each(['New password*', 'Confirm new password*'])(
+    'stops saying the new passwords differ once %s is changed',
+    (label) => {
+      const changePassword = vi.fn();
+      const { save, repeat } = openFilled(changePassword);
+      fireEvent.change(repeat, { target: { value: 'new-secret-124' } });
+      save();
+      expect(repeat).toHaveAccessibleDescription(
+        enUS.account.password.mismatch,
+      );
+      expect(changePassword).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-12' },
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(repeat).not.toHaveAttribute('aria-invalid');
+    },
+  );
 
   it('offers no signing out of other devices when there are none, and keeps this session', async () => {
     const changePassword = vi.fn(() => ok({ token: null }));

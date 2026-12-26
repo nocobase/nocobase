@@ -156,15 +156,14 @@ function DisplayNameDialog({
   const [pending, setPending] = useState(false);
   const value = draft ?? name;
   const next = value.trim();
-  const leave = useLeaveGuard(open && value !== name);
+  const leave = useLeaveGuard(open && value !== name, { busy: pending });
   const close = (): void => {
     setDraft(undefined);
     setError(undefined);
     onOpenChange(false);
   };
   const requestClose = async (): Promise<void> => {
-    // The dialog stays until a save is answered, so its result is never lost.
-    if (!pending && (await leave.confirm())) close();
+    if (await leave.confirm()) close();
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -339,6 +338,7 @@ function ChangePasswordDialog({
   const [pending, setPending] = useState(false);
   const leave = useLeaveGuard(
     open && (current !== '' || next !== '' || confirm !== '' || !revokeOthers),
+    { busy: pending },
   );
   const close = (): void => {
     setCurrent('');
@@ -349,8 +349,7 @@ function ChangePasswordDialog({
     onOpenChange(false);
   };
   const requestClose = async (): Promise<void> => {
-    // The dialog stays until a save is answered, so its result is never lost.
-    if (!pending && (await leave.confirm())) close();
+    if (await leave.confirm()) close();
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -385,7 +384,10 @@ function ChangePasswordDialog({
       setPending(false);
     }
   };
-  /** One password input with its own error below it, which typing in it takes away. */
+  /**
+   * One password input with its own error below it, which typing in it takes away. Typing the new password also takes
+   * away that its confirmation differs.
+   */
   const passwordField = (
     field: PasswordField,
     id: string,
@@ -411,7 +413,8 @@ function ChangePasswordDialog({
           aria-invalid={problem ? true : undefined}
           aria-describedby={problem ? `${id}-error` : undefined}
           onChange={(event) => {
-            if (problem) setError(undefined);
+            if (problem || (field === 'next' && error?.field === 'confirm'))
+              setError(undefined);
             onChange(event.target.value);
           }}
         />

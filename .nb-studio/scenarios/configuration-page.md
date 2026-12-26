@@ -12,7 +12,7 @@ function: Appearance
   {
     "key": "configuration-page.appearance-save-failure",
     "title": "An administrator's appearance changes cannot be saved",
-    "expected": "The reason stands above the form and is scrolled into view, a setting whose value was refused says so under its own field, and every change stays in place to be saved again."
+    "expected": "The reason stands above the form and is scrolled into view, a setting whose value was refused says so under its own field, and every change stays in place to be saved again. Once the refused values, or all changes, are set back to what is in use, the reason is gone and does not return with the next change."
   },
   {
     "key": "configuration-page.brand-images",

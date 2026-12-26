@@ -30,12 +30,12 @@ function: Personal settings
   {
     "key": "personal-settings.security-dialog-discard",
     "title": "A user closes the password or display name dialog with unsaved changes",
-    "expected": "Cancel, the close button, Escape and a click outside each ask before what was typed is dropped, and Keep editing returns to it unchanged. With nothing changed the dialog closes at once, and after a successful save it closes without asking."
+    "expected": "Cancel, the close button, Escape and a click outside each ask before what was typed is dropped, and Keep editing returns to it unchanged. With nothing changed the dialog closes at once, and after a successful save it closes without asking. While a save is running, neither these nor the browser's Back button close the dialog, leave the page or ask."
   },
   {
     "key": "personal-settings.security-dialog-failure",
     "title": "A user's password or display name change is refused",
-    "expected": "The dialog stays open with what was typed. A wrong current password, a new password that breaks the length rules and two new passwords that differ are each told under their own field; any other failure stands above the first field."
+    "expected": "The dialog stays open with what was typed. A wrong current password, a new password that breaks the length rules and two new passwords that differ are each told under their own field, and changing either new password takes the last one away; any other failure stands above the first field."
   },
   {
     "key": "personal-settings.devices-sign-in-again",
