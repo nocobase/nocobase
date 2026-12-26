@@ -106,7 +106,7 @@ export async function requestParentRecordData({
   headers,
   sourceKey,
 }: {
-  sourceId?: number;
+  sourceId?: string | number;
   association?: string;
   parentRecord?: any;
   api?: any;

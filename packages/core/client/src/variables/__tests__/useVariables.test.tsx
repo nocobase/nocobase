@@ -11,6 +11,7 @@ import { SchemaExpressionScopeContext, SchemaOptionsContext } from '@formily/rea
 import { FlowEngineProvider } from '@nocobase/flow-engine';
 import { act, renderHook, sleep, waitFor } from '@nocobase/test/client';
 import React from 'react';
+import { parseRequest } from '../../../../resourcer/src/utils';
 import { mockAPIClient } from '../../testUtils';
 import { CurrentUserProvider } from '../../user';
 import VariablesProvider from '../VariablesProvider';
@@ -65,7 +66,7 @@ vi.mock('../../collection-manager', async () => {
               target: 'test',
             };
           }
-          if (path === 'staff.belongsToField') {
+          if (path === 'staff.belongsToField' || path === 'orderLines.belongsToField') {
             return {
               type: 'belongsTo',
               target: 'test',
@@ -73,6 +74,9 @@ vi.mock('../../collection-manager', async () => {
           }
         },
         getCollection: (collectionName?: string) => {
+          if (collectionName === 'orderLines') {
+            return { filterTargetKey: ['orderNo', 'lineNo'] };
+          }
           if (collectionName === 'staff') {
             return {
               filterTargetKey: ['uuid'],
@@ -230,7 +234,7 @@ const Providers = ({ children }) => {
       </SchemaExpressionScopeContext.Provider>
     </SchemaOptionsContext.Provider>
   );
-  const Router = React.useMemo(() => app.router.getRouterComponent(routerChildren), []);
+  const [Router] = React.useState(() => app.router.getRouterComponent(routerChildren));
 
   return (
     <FlowEngineProvider engine={app.flowEngine}>
@@ -1031,6 +1035,65 @@ describe('useVariables', () => {
       expect(await result.current.parseVariable('{{ $staff.belongsToField.name }}').then(({ value }) => value)).toBe(
         '$staff.belongsToField',
       );
+    });
+  });
+
+  it('encodes a string primary key as one path segment when loading a belongsTo variable', async () => {
+    const { result } = renderHook(() => useVariables(), { wrapper: Providers });
+    await waitFor(() => expect(result.current).toBeTruthy());
+    mockRequest.onGet('/users/A%2FB%3Frev%3D2%26size%3DL%231/belongsToField:get').replyOnce(200, {
+      data: { name: 'Marketing' },
+    });
+
+    const { value } = await result.current.parseVariable('{{ $source.belongsToField.name }}', {
+      name: '$source',
+      collectionName: 'users',
+      ctx: { id: 'A/B?rev=2&size=L#1' },
+    });
+
+    expect(value).toBe('Marketing');
+  });
+
+  it('encodes each string primary key and keeps the list query when loading variables from an array', async () => {
+    const { result } = renderHook(() => useVariables(), { wrapper: Providers });
+    await waitFor(() => expect(result.current).toBeTruthy());
+    mockRequest.onGet('/users/A%2FB/hasManyField:list?paginate=false').replyOnce(200, { data: [{ name: 'First' }] });
+    mockRequest
+      .onGet('/users/C%2BD%20%232/hasManyField:list?paginate=false')
+      .replyOnce(200, { data: [{ name: 'Second' }] });
+
+    const { value } = await result.current.parseVariable('{{ $source.hasManyField.name }}', {
+      name: '$source',
+      collectionName: 'users',
+      ctx: [{ id: 'A/B' }, { id: 'C+D #2' }],
+    });
+
+    expect(value).toEqual(['First', 'Second']);
+  });
+
+  it.each([false, true])('preserves composite keys through association request parsing (array=%s)', async (asArray) => {
+    const { result } = renderHook(() => useVariables(), { wrapper: Providers });
+    await waitFor(() => expect(result.current).toBeTruthy());
+    const key = { orderNo: '上海/A+B & C#1', lineNo: 2 };
+    const record = { id: 99, ...key };
+    let path = '';
+    mockRequest.onGet(/^\/orderLines\//).replyOnce(({ url }) => {
+      path = new URL(url, 'http://localhost').pathname;
+      return [200, { data: { name: 'Order' } }];
+    });
+
+    const { value } = await result.current.parseVariable('{{ $source.belongsToField.name }}', {
+      name: '$source',
+      collectionName: 'orderLines',
+      ctx: asArray ? [record] : record,
+    });
+
+    expect(value).toEqual(asArray ? ['Order'] : 'Order');
+    expect(parseRequest({ path, method: 'GET' })).toMatchObject({
+      associatedName: 'orderLines',
+      associatedIndex: JSON.stringify(key),
+      resourceName: 'belongsToField',
+      actionName: 'get',
     });
   });
 
