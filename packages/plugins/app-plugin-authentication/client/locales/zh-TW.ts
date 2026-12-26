@@ -139,8 +139,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       inviteEmail: '邀請郵件',
     },
     password: {
-      username: '使用者名稱',
-      usernameValue: '{{min}}–{{max}} 個字母、數字、底線或點，不分大小寫',
       minLength: '最短長度',
       maxLength: '最長長度',
       characters: '個字元',
@@ -420,12 +418,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       create: '新增並啟用',
       advanced: '進階設定',
     },
-    restore: {
-      title: '還原「{{name}}」？',
-      description: '在此儲存的設定會被移除，重新使用部署設定。',
-      action: '還原部署設定',
-      done: '已還原「{{name}}」',
-    },
     identityChange: {
       title: '變更帳號的識別方式？',
       description:
@@ -465,7 +457,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        '輸入密碼後再輸入一次性驗證碼。不強制任何人使用，使用者在「帳號與安全」中自行設定。',
+        '輸入密碼後再輸入一次性驗證碼。不強制任何人使用，使用者在「{{link}}」中自行設定。',
     },
     activation: {
       title: '啟用「{{name}}」',

@@ -55,7 +55,7 @@ function: Authentication settings
   {
     "key": "authentication-settings.configure-two-factor",
     "title": "An administrator turns two-factor authentication on and changes its settings",
-    "expected": "Two-factor authentication is listed after Email & password and is off at first. Its switch turns it on at once, without a restart, and Account and security then offers it. The issuer and the number of days a device stays trusted apply once saved; 0 days asks for a code at every sign-in, on devices trusted before too, and more than 365 is refused. It does not count as a way to sign in when the last one is turned off.",
+    "expected": "Two-factor authentication is listed after Email & password and is off at first. Its description links to the Account & security page. Its switch turns it on at once, without a restart, and Account and security then offers it. The issuer and the number of days a device stays trusted apply once saved; 0 days asks for a code at every sign-in, on devices trusted before too, and more than 365 is refused. It does not count as a way to sign in when the last one is turned off.",
     "permission": true
   },
   {

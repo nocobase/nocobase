@@ -165,9 +165,6 @@ const esES: LocaleResource<typeof enUS> = {
       inviteEmail: 'Correos de invitación',
     },
     password: {
-      username: 'Nombre de usuario',
-      usernameValue:
-        '{{min}}–{{max}} letras, dígitos, guiones bajos o puntos, sin distinguir mayúsculas de minúsculas',
       minLength: 'Longitud mínima',
       maxLength: 'Longitud máxima',
       characters: 'caracteres',
@@ -470,13 +467,6 @@ const esES: LocaleResource<typeof enUS> = {
       create: 'Añadir y activar',
       advanced: 'Ajustes avanzados',
     },
-    restore: {
-      title: '¿Restaurar {{name}}?',
-      description:
-        'Se quitan los ajustes guardados aquí y vuelven a usarse los del despliegue.',
-      action: 'Restaurar los ajustes del despliegue',
-      done: 'Se restauró {{name}}',
-    },
     identityChange: {
       title: '¿Cambiar cómo se reconocen las cuentas?',
       description:
@@ -520,7 +510,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Pide un código de un solo uso después de la contraseña. Nadie está obligado a usarla: cada persona la configura en Cuenta y seguridad.',
+        'Pide un código de un solo uso después de la contraseña. Nadie está obligado a usarla: cada persona la configura en {{link}}.',
     },
     activation: {
       title: 'Activar {{name}}',

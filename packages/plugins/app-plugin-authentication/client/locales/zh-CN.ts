@@ -137,8 +137,6 @@ const zhCN: AuthenticationResource = {
       inviteEmail: '邀请邮件',
     },
     password: {
-      username: '用户名',
-      usernameValue: '{{min}}–{{max}} 位字母、数字、下划线或点，不区分大小写',
       minLength: '最短长度',
       maxLength: '最长长度',
       characters: '个字符',
@@ -417,12 +415,6 @@ const zhCN: AuthenticationResource = {
       create: '添加并启用',
       advanced: '高级设置',
     },
-    restore: {
-      title: '恢复「{{name}}」？',
-      description: '在此保存的设置会被移除，重新使用部署配置中的设置。',
-      action: '恢复部署配置',
-      done: '已恢复「{{name}}」',
-    },
     identityChange: {
       title: '更改账号的识别方式？',
       description:
@@ -462,7 +454,7 @@ const zhCN: AuthenticationResource = {
     },
     twoFactor: {
       description:
-        '输完密码后再输入一次性验证码。不强制所有人使用，用户在「账号与安全」里自行绑定。',
+        '输完密码后再输入一次性验证码。不强制所有人使用，用户在「{{link}}」里自行绑定。',
     },
     activation: {
       title: '激活「{{name}}」',

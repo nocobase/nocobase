@@ -165,9 +165,6 @@ const deDE: LocaleResource<typeof enUS> = {
       inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
-      username: 'Benutzername',
-      usernameValue:
-        '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
       minLength: 'Mindestlänge',
       maxLength: 'Höchstlänge',
       characters: 'Zeichen',
@@ -474,13 +471,6 @@ const deDE: LocaleResource<typeof enUS> = {
       create: 'Hinzufügen und einschalten',
       advanced: 'Erweiterte Einstellungen',
     },
-    restore: {
-      title: '{{name}} wiederherstellen?',
-      description:
-        'Die hier gespeicherten Einstellungen werden entfernt, und die der Bereitstellung gelten wieder.',
-      action: 'Bereitgestellte Einstellungen wiederherstellen',
-      done: '{{name}} wurde wiederhergestellt',
-    },
     identityChange: {
       title: 'Erkennung der Konten ändern?',
       description:
@@ -524,7 +514,7 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Fragt nach dem Passwort nach einem Einmalcode. Niemand muss sie nutzen: Jede Person richtet sie selbst unter „Konto und Sicherheit“ ein.',
+        'Fragt nach dem Passwort nach einem Einmalcode. Niemand muss sie nutzen: Jede Person richtet sie selbst unter „{{link}}“ ein.',
     },
     activation: {
       title: '{{name}} aktivieren',

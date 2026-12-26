@@ -95,9 +95,6 @@ const messages = {
       inviteEmail: 'Invitation emails',
     },
     password: {
-      username: 'Username',
-      usernameValue:
-        '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
       minLength: 'Minimum length',
       maxLength: 'Maximum length',
       characters: 'characters',
@@ -396,13 +393,6 @@ const messages = {
       create: 'Add and turn on',
       advanced: 'Advanced settings',
     },
-    restore: {
-      title: 'Restore {{name}}?',
-      description:
-        'The settings saved here are removed, and those of the deployment are used again.',
-      action: 'Restore the deployed settings',
-      done: '{{name}} was restored',
-    },
     identityChange: {
       title: 'Change how accounts are recognized?',
       description:
@@ -445,7 +435,7 @@ const messages = {
     },
     twoFactor: {
       description:
-        'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in Account & security.',
+        'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in {{link}}.',
     },
     activation: {
       title: 'Activate {{name}}',

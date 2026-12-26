@@ -164,9 +164,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       inviteEmail: 'E-mails de convite',
     },
     password: {
-      username: 'Nome de usuário',
-      usernameValue:
-        '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
       minLength: 'Comprimento mínimo',
       maxLength: 'Comprimento máximo',
       characters: 'caracteres',
@@ -469,13 +466,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       create: 'Adicionar e ativar',
       advanced: 'Configurações avançadas',
     },
-    restore: {
-      title: 'Restaurar {{name}}?',
-      description:
-        'As configurações salvas aqui são removidas, e as da implantação voltam a ser usadas.',
-      action: 'Restaurar as configurações da implantação',
-      done: '{{name}} foi restaurado',
-    },
     identityChange: {
       title: 'Mudar a forma de reconhecer as contas?',
       description:
@@ -518,7 +508,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Pede um código de uso único após a senha. Ninguém é obrigado a usá-la: cada pessoa a configura em Conta e segurança.',
+        'Pede um código de uso único após a senha. Ninguém é obrigado a usá-la: cada pessoa a configura em {{link}}.',
     },
     activation: {
       title: 'Ativar {{name}}',

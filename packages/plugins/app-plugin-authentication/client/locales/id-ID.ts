@@ -158,9 +158,6 @@ const idID: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email undangan',
     },
     password: {
-      username: 'Nama pengguna',
-      usernameValue:
-        '{{min}}–{{max}} huruf, angka, garis bawah, atau titik, tidak membedakan huruf besar/kecil',
       minLength: 'Panjang minimum',
       maxLength: 'Panjang maksimum',
       characters: 'karakter',
@@ -457,13 +454,6 @@ const idID: LocaleResource<typeof enUS> = {
       create: 'Tambah dan aktifkan',
       advanced: 'Pengaturan lanjutan',
     },
-    restore: {
-      title: 'Pulihkan {{name}}?',
-      description:
-        'Pengaturan yang disimpan di sini dihapus, dan pengaturan deployment dipakai kembali.',
-      action: 'Pulihkan pengaturan deployment',
-      done: '{{name}} dipulihkan',
-    },
     identityChange: {
       title: 'Ubah cara mengenali akun?',
       description:
@@ -506,7 +496,7 @@ const idID: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Meminta kode sekali pakai setelah kata sandi. Tidak wajib: setiap orang menyiapkannya sendiri di Akun dan keamanan.',
+        'Meminta kode sekali pakai setelah kata sandi. Tidak wajib: setiap orang menyiapkannya sendiri di {{link}}.',
     },
     activation: {
       title: 'Aktifkan {{name}}',

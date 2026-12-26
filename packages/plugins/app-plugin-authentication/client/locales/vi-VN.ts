@@ -159,9 +159,6 @@ const viVN: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email lời mời',
     },
     password: {
-      username: 'Tên người dùng',
-      usernameValue:
-        '{{min}}–{{max}} chữ cái, chữ số, dấu gạch dưới hoặc dấu chấm, không phân biệt hoa thường',
       minLength: 'Độ dài tối thiểu',
       maxLength: 'Độ dài tối đa',
       characters: 'ký tự',
@@ -455,13 +452,6 @@ const viVN: LocaleResource<typeof enUS> = {
       create: 'Thêm và bật',
       advanced: 'Cài đặt nâng cao',
     },
-    restore: {
-      title: 'Khôi phục {{name}}?',
-      description:
-        'Các cài đặt lưu tại đây sẽ bị gỡ và cài đặt triển khai được dùng lại.',
-      action: 'Khôi phục cài đặt triển khai',
-      done: 'Đã khôi phục {{name}}',
-    },
     identityChange: {
       title: 'Thay đổi cách nhận diện tài khoản?',
       description:
@@ -502,7 +492,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Yêu cầu mã dùng một lần sau mật khẩu. Không bắt buộc: mỗi người tự thiết lập trong Tài khoản và bảo mật.',
+        'Yêu cầu mã dùng một lần sau mật khẩu. Không bắt buộc: mỗi người tự thiết lập trong {{link}}.',
     },
     activation: {
       title: 'Kích hoạt {{name}}',

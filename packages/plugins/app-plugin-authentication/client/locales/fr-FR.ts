@@ -167,9 +167,6 @@ const frFR: LocaleResource<typeof enUS> = {
       inviteEmail: "E-mails d'invitation",
     },
     password: {
-      username: "Nom d'utilisateur",
-      usernameValue:
-        '{{min}} à {{max}} lettres, chiffres, traits de soulignement ou points, insensible à la casse',
       minLength: 'Longueur minimale',
       maxLength: 'Longueur maximale',
       characters: 'caractères',
@@ -477,13 +474,6 @@ const frFR: LocaleResource<typeof enUS> = {
       create: 'Ajouter et activer',
       advanced: 'Paramètres avancés',
     },
-    restore: {
-      title: 'Restaurer {{name}} ?',
-      description:
-        'Les paramètres enregistrés ici sont retirés, et ceux du déploiement s’appliquent de nouveau.',
-      action: 'Restaurer les paramètres du déploiement',
-      done: '{{name}} a été restaurée',
-    },
     identityChange: {
       title: 'Changer la façon de reconnaître les comptes ?',
       description:
@@ -526,7 +516,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'Demande un code à usage unique après le mot de passe. Personne n’est obligé de l’utiliser : chacun la configure dans Compte et sécurité.',
+        'Demande un code à usage unique après le mot de passe. Personne n’est obligé de l’utiliser : chacun la configure dans {{link}}.',
     },
     activation: {
       title: 'Activer {{name}}',

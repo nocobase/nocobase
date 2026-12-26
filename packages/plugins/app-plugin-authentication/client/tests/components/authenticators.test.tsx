@@ -954,7 +954,12 @@ describe('managing authenticators', () => {
     const { writes, page } = await open({ items: [...deviceItems, twoFactor] });
     choose(/^Two-factor/u);
     const settings = within(await pane('Two-factor authentication'));
-    expect(settings.getByText(/Nobody has to use it/u)).toBeVisible();
+    expect(settings.getByText(/Nobody has to use it/u)).toHaveTextContent(
+      /set it up for themselves in Account & security\.$/u,
+    );
+    expect(
+      settings.getByRole('link', { name: 'Account & security' }),
+    ).toHaveAttribute('href', '/me/security');
     fireEvent.click(
       settings.getByRole('switch', { name: 'Use Two-factor authentication' }),
     );
@@ -1422,40 +1427,6 @@ describe('managing authenticators', () => {
     expect(await pane('Add an authenticator')).toBeVisible();
   });
 
-  it('restores the deployed settings after asking, twice when accounts are recognized differently', async () => {
-    const { writes, page } = await open({
-      at: 'item=authenticator:corp',
-      items: [{ ...corp, source: 'file', deletable: false, restorable: true }],
-      answer: ({ json }) =>
-        (json as { confirmIdentityChange?: boolean }).confirmIdentityChange
-          ? done
-          : refusal(
-              'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-              'Confirm it.',
-              { linkedAccountCount: 3 },
-            ),
-    });
-    press('Restore the deployed settings', await pane('corp'));
-    expect(writes).toEqual([]);
-    press(
-      'Restore the deployed settings',
-      await screen.findByRole('alertdialog', { name: 'Restore corp?' }),
-    );
-    press(
-      'Change anyway',
-      await screen.findByRole('alertdialog', {
-        name: 'Change how accounts are recognized?',
-      }),
-    );
-    await waitFor(() =>
-      expect(page.toasts()).toMatchObject([{ title: 'corp was restored' }]),
-    );
-    expect(writes.map(({ json }) => json)).toEqual([
-      { revision: 'r1', restore: true },
-      { revision: 'r1', restore: true, confirmIdentityChange: true },
-    ]);
-  });
-
   it.each([
     [{ canConfigure: false }, /Configure permission/u],
     [{ storeEnabled: false }, /keeps no configuration store/u],
@@ -1466,7 +1437,6 @@ describe('managing authenticators', () => {
       items: [
         {
           ...corp,
-          restorable: true,
           status: 'error',
           diagnostic: 'Bad address.',
         },
@@ -1480,12 +1450,7 @@ describe('managing authenticators', () => {
       'aria-disabled',
       'true',
     );
-    for (const name of [
-      'Save',
-      'Restore the deployed settings',
-      'Add an authenticator',
-      'Actions for corp',
-    ])
+    for (const name of ['Save', 'Add an authenticator', 'Actions for corp'])
       expect(screen.queryByRole('button', { name })).toBeNull();
   });
 

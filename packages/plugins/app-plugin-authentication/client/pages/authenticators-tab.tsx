@@ -401,7 +401,7 @@ export function AuthenticatorsTab({
               ? formOf(authenticator, title, bearer)
               : bearer
                 ? // Only the switch: what else can be done with it belongs to an authenticator not shown here.
-                  formOf({ ...bearer, restorable: false }, title, bearer)
+                  formOf(bearer, title, bearer)
                 : null}
           </>
         );
@@ -420,7 +420,7 @@ export function AuthenticatorsTab({
     }
   };
 
-  const descriptionOf = (item: AuthenticatorItem): string | undefined =>
+  const descriptionOf = (item: AuthenticatorItem): ReactNode =>
     item.kind === 'password'
       ? t('settings.methods.password.description')
       : item.kind === 'commandLine'
@@ -429,7 +429,7 @@ export function AuthenticatorsTab({
           ? translated(t, item.method.description)
           : item.kind === 'authenticator'
             ? item.authenticator.type === TWO_FACTOR
-              ? t('authenticatorUi.twoFactor.description')
+              ? twoFactorDescription(t)
               : item.authenticator.typeLabel
             : t('authenticatorUi.columns.config', { path: item.path });
 
@@ -677,5 +677,28 @@ function Fact({
       <dt className='text-muted-foreground'>{label}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+const LINK = '__LINK__';
+
+/** What two-factor authentication does, with the way to the page where each person sets it up. */
+function twoFactorDescription(
+  t: ReturnType<typeof useAuthenticationTranslation>['t'],
+): ReactElement {
+  const [before, after = ''] = t('authenticatorUi.twoFactor.description', {
+    link: LINK,
+  }).split(LINK);
+  return (
+    <>
+      {before}
+      <Link
+        className='text-primary underline-offset-4 hover:underline'
+        to='/me/security'
+      >
+        {t('account.title')}
+      </Link>
+      {after}
+    </>
   );
 }

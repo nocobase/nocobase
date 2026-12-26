@@ -164,9 +164,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       inviteEmail: '招待メール',
     },
     password: {
-      username: 'ユーザー名',
-      usernameValue:
-        '半角の英数字、アンダースコア、ピリオドで{{min}}〜{{max}}文字（大文字と小文字は区別しません）',
       minLength: '最小文字数',
       maxLength: '最大文字数',
       characters: '文字',
@@ -465,13 +462,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       create: '追加して有効にする',
       advanced: '詳細設定',
     },
-    restore: {
-      title: '{{name}} を元に戻しますか？',
-      description:
-        'ここで保存した設定を削除し、デプロイの設定を再び使用します。',
-      action: 'デプロイの設定に戻す',
-      done: '{{name}} を元に戻しました',
-    },
     identityChange: {
       title: 'アカウントの識別方法を変更しますか？',
       description:
@@ -514,7 +504,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        'パスワードに続けてワンタイムコードを入力します。利用は任意で、各自が「アカウントとセキュリティ」で設定します。',
+        'パスワードに続けてワンタイムコードを入力します。利用は任意で、各自が「{{link}}」で設定します。',
     },
     activation: {
       title: '{{name}} を利用できるようにする',

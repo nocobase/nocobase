@@ -9,4 +9,5 @@ Two-factor authentication is built in. It is off by default; an administrator tu
 - The new `two-factor` authenticator has the settings `issuer` and `trustDeviceDays` (0 to 365, 0 asks at every sign-in). `GET /api/authentication/capabilities` reports `trustDeviceDays`.
 - A migration adds `user.twoFactorEnabled` and the `twoFactor` table. An application that created them from the former guide keeps its own, with the people enrolled; the migration only adds the columns its table lacks, and rolling back removes nothing of it.
 - A sign-in page needs `useAuthenticatorSignInMethods()` to show the second step, and takes its heading from the new `useTwoFactorChallenge()`.
+- Its description on the settings page links to Account and security, where people set it up.
 - The two-factor guide page, its `authenticationTwoFactorGuide` ejectable unit and its texts are gone. `AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID` is deprecated and names no route any more. `qrcode.react` is a new peer dependency.

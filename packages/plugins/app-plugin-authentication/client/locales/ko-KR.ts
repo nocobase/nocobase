@@ -154,9 +154,6 @@ const koKR: LocaleResource<typeof enUS> = {
       inviteEmail: '초대 이메일',
     },
     password: {
-      username: '사용자 이름',
-      usernameValue:
-        '영문자, 숫자, 밑줄, 마침표 {{min}}~{{max}}자(대소문자 구분 안 함)',
       minLength: '최소 길이',
       maxLength: '최대 길이',
       characters: '자',
@@ -451,12 +448,6 @@ const koKR: LocaleResource<typeof enUS> = {
       create: '추가하고 켜기',
       advanced: '고급 설정',
     },
-    restore: {
-      title: '{{name}}을(를) 복원할까요?',
-      description: '여기에 저장한 설정을 제거하고 배포 설정을 다시 사용합니다.',
-      action: '배포 설정으로 복원',
-      done: '{{name}} 복원됨',
-    },
     identityChange: {
       title: '계정 식별 방식을 바꿀까요?',
       description:
@@ -497,7 +488,7 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     twoFactor: {
       description:
-        '비밀번호를 입력한 후 일회용 코드를 입력합니다. 필수가 아니며, 사용자가 “계정 및 보안”에서 직접 설정합니다.',
+        '비밀번호를 입력한 후 일회용 코드를 입력합니다. 필수가 아니며, 사용자가 “{{link}}”에서 직접 설정합니다.',
     },
     activation: {
       title: '{{name}} 활성화',
