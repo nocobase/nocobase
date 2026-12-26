@@ -2,15 +2,17 @@ import { ApiClientError } from '@nocobase/app-client';
 
 /**
  * Text to show a user for a failed Mail call: the translation the server attached to its error, or `fallback`. An
- * error thrown in the browser carries its own, already translated, message. A server's `message` is developer text and
- * is never shown.
+ * error Mail throws in the browser carries its own, already translated, message. A server's `message` is developer text
+ * and is never shown, nor is a `TypeError`'s: the browser's own words for a request or a download that failed.
  */
 export function mailErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof ApiClientError) {
     const localized = readLocalizedMessage(cause.payload);
     return localized?.trim() ? localized : fallback;
   }
-  return cause instanceof Error && cause.message.trim()
+  return cause instanceof Error &&
+    !(cause instanceof TypeError) &&
+    cause.message.trim()
     ? cause.message
     : fallback;
 }
