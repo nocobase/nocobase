@@ -172,6 +172,10 @@ class Package {
         });
       }
       logger.error(`Download failed: ${this.packageName}`);
+      // pipeline now delivers gzip errors here as well as recoverable download failures.
+      if (typeof error?.code === 'string' && error.code.startsWith('Z_')) {
+        throw error;
+      }
     }
   }
 }
@@ -312,7 +316,11 @@ module.exports = (cli) => {
       await pm.login(credentials);
       const file = path.resolve(__dirname, '../../package.json');
       const json = await fs.readJson(file);
-      await pm.download({ version: json.version });
+      try {
+        await pm.download({ version: json.version });
+      } catch (error) {
+        pkg.error(error.message);
+      }
       await syncPluginSymlinks();
     });
   pkg.command('export-all').action(async () => {
