@@ -20,6 +20,7 @@ import {
   tags,
   readAccess,
   access,
+  withErrorGuidance,
   withRecipientNames,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
@@ -51,7 +52,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Get a notification delivery',
       operationId: 'notificationsGetDelivery',
-      description: `One delivery with what its send was about, every attempt and every retry audit. ${readAccess}`,
+      description: `One delivery with what its send was about, every attempt and every retry audit. A failure carries its cause and how to fix it in the request's language when the channel type describes it. ${readAccess}`,
       responses: {
         200: dataResponse(deliveryLogDetailsSchema),
         404: apiErrorResponse(
@@ -67,7 +68,11 @@ const route: AppApiRouteContribution<
         context.req.valid('param').deliveryId,
       );
       if (!found) return deliveryNotFound(context as Context);
-      const [data] = await withRecipientNames(container, [found]);
+      const [data] = withErrorGuidance(
+        context as Context,
+        runtime(),
+        await withRecipientNames(container, [found]),
+      );
       return context.json({ data });
     },
   );

@@ -2,6 +2,8 @@ import type { NotificationSettingField } from '@nocobase/app-plugin-notification
 import { webhookChannelFields } from '../../fields.js';
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelIssue,
   ChannelContext,
   ChannelInstance,
@@ -28,6 +30,7 @@ import { notificationProviderText } from '../../i18n.js';
 import { postJson } from '../../http.js';
 import type { PreparedImMessage } from '../channel.js';
 import { formatImMarkdown, formatImText } from '../channel.js';
+import { describeDingTalkError } from '../guidance.js';
 import { evaluateJsonResult } from '../result.js';
 import { validateDingTalkWebhookConfig } from '../config.js';
 import {
@@ -153,6 +156,11 @@ export class DingTalkWebhookChannel implements ChannelInstance<
     'providers.dingtalkWebhook',
     'DingTalk webhook',
   );
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeDingTalkError(error);
+  }
   static validateConfig(config: DingTalkWebhookChannelConfig): void {
     validateDingTalkWebhookConfig(config);
   }

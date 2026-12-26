@@ -330,6 +330,11 @@ const frFR: LocaleResource<typeof enUS> = {
       'Les canaux e-mail, robot de groupe, SMS et push navigateur apparaissent ici une fois ajoutés.',
     emptyTitle: 'Aucun canal pour l’instant',
     pendingCount: 'En attente ou nouvelle tentative : {{count}}',
+    showDelivery: 'Voir les détails de l’envoi',
+    testPending:
+      'Le test est encore en cours d’envoi. Le résultat figurera dans les détails de l’envoi.',
+    testRetrying:
+      'La première tentative a échoué. Un nouvel envoi aura lieu automatiquement.',
     showDeliveries: 'Voir le journal d’envoi',
     testDisabled: 'Le canal est désactivé.',
     testSending: 'Envoi…',
@@ -452,6 +457,7 @@ const frFR: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Clé d’idempotence',
     nextRun: 'Prochaine tentative',
     lastError: 'Dernière erreur',
+    howToFix: 'Comment corriger',
     unknownHint:
       'Le fournisseur n’a pas confirmé le résultat. Le message a peut-être été remis ; une nouvelle tentative pourrait l’envoyer deux fois.',
     attempts: 'Tentatives',

@@ -3,6 +3,8 @@ import { SMS_CHANNEL_FIELDS } from '../fields.js';
 import type {
   ChannelCapabilities,
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelIssue,
   ChannelContext,
   ChannelInstance,
@@ -25,6 +27,7 @@ import {
   smsErrorResult,
   smsFailureResult,
 } from './errors.js';
+import { describeSmsError } from './guidance.js';
 import {
   SmsProviderRegistry,
   smsProviderRegistryToken,
@@ -97,6 +100,12 @@ export class SmsChannel implements ChannelInstance<
         : []),
       settingItem('templates', Object.keys(config.templates ?? {}).join(', ')),
     ];
+  }
+
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeSmsError(error);
   }
 
   static validateConfig(config: SmsChannelConfig): void {

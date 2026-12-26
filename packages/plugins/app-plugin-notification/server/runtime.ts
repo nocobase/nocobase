@@ -7,7 +7,11 @@ import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
 } from '../shared/preferences.js';
-import type { NotificationSettingsGroup } from './channel-type.js';
+import type {
+  ChannelErrorGuidance,
+  ChannelErrorInput,
+  NotificationSettingsGroup,
+} from './channel-type.js';
 import type { NotificationLogs } from './logs.js';
 import type {
   NotificationChannelTypeView,
@@ -29,6 +33,12 @@ export interface NotificationRuntime extends NotificationService {
   channelTypes?(): readonly NotificationChannelTypeView[];
   /** The application-wide settings the installed channel types use. */
   settingsGroups?(): readonly NotificationSettingsGroup[];
+  /** What the channel type of a delivery's `providerType` says about a failure; `undefined` when it says nothing. */
+  describeError?(
+    providerType: string,
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined;
+  /** Sends a test and waits a few seconds for its first attempt, so the result usually tells how it went. */
   testChannel(
     name: string,
     input: {

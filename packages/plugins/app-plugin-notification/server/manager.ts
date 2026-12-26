@@ -1,6 +1,7 @@
 import { resolveChannelType } from '@nocobase/app-server/config';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { legacyChannelConfig } from './channel-type-adapter.js';
 
 import {
@@ -17,6 +18,8 @@ import {
 import { notificationUserLocalesToken } from './tokens.js';
 import type {
   ChannelConfigSummaryItem,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelIssue,
   NotificationContent,
   ChannelSettingsEntry,
@@ -52,6 +55,7 @@ import {
   createDatabaseNotificationStore,
   summarizeNotificationDeliveries,
   type NotificationDeliveryRecord,
+  type NotificationDeliveryStatus,
   type NotificationErrorRecord,
   type NotificationLogRecord,
   type NotificationRetryResolutionRecord,
@@ -188,6 +192,15 @@ interface StatusSubscription {
 }
 
 const MAX_RETRY_TIMER_MS = 2_147_483_647;
+const TEST_RESULT_WAIT_MS = 10_000;
+const TEST_RESULT_POLL_MS = 100;
+
+/** Whether no attempt of the delivery has ended yet; `retrying` means the first one failed. */
+function isUnattempted(status: NotificationDeliveryStatus): boolean {
+  return (
+    status === 'pending' || status === 'preparing' || status === 'submitting'
+  );
+}
 
 interface DispatchResult {
   readonly send: NotificationSendResult;
@@ -1028,6 +1041,14 @@ export class NotificationManager<
     }));
   }
 
+  /** What the channel type a delivery was sent with says about a failure. */
+  describeError(
+    providerType: string,
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return this.registry.channelType(providerType)?.describeError(error);
+  }
+
   /** The configuration as it is now: the live one when the host reads it on use, else the one the manager started with. */
   private currentConfig(): NotificationConfigInput {
     return this.options.currentConfig?.() ?? this.options.config;
@@ -1058,7 +1079,7 @@ export class NotificationManager<
    * Sends a test through channel `name` to `userId` alone: to their inbox, account address or devices, or to the
    * channel's group when it reaches no users. The send is logged like any other.
    */
-  testChannel(
+  async testChannel(
     name: string,
     input: {
       readonly userId: string;
@@ -1066,7 +1087,7 @@ export class NotificationManager<
       readonly body: string;
     },
   ): Promise<NotificationSendResult> {
-    return this.trackRequest(async () => {
+    const sent = await this.trackRequest(async () => {
       const config = this.currentConfig().channels[name];
       if (!config || config.enabled === false)
         throw new NotificationChannelTestError(
@@ -1109,6 +1130,32 @@ export class NotificationManager<
         } as NotificationSendInput<TChannels>['messages'],
       });
     });
+    return this.firstAttempt(sent);
+  }
+
+  /**
+   * The send once every delivery's first attempt ended, or as it is after `testResultWaitMs`: deliveries run on a
+   * queue, possibly in another process, so right after a send nothing tells whether the channel works. Not tracked as a
+   * request, so it never holds up a shutdown.
+   */
+  private async firstAttempt(
+    sent: NotificationSendResult,
+  ): Promise<NotificationSendResult> {
+    const until =
+      Date.now() + (this.options.testResultWaitMs ?? TEST_RESULT_WAIT_MS);
+    let current = sent;
+    while (
+      !this.closePromise &&
+      Date.now() < until &&
+      current.deliveries.some(({ status }) => isUnattempted(status))
+    ) {
+      await sleep(TEST_RESULT_POLL_MS);
+      const log = await this.store.getLog(sent.notificationId);
+      if (!log) break;
+      const { status, deliveries } = await this.statusSnapshot(log);
+      current = { ...sent, status, deliveries };
+    }
+    return current;
   }
 
   /**

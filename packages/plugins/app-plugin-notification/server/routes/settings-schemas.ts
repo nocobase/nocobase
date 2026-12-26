@@ -4,6 +4,8 @@ import {
   NotificationAttemptSchema,
   NotificationDeliverySchema,
   NotificationRetryAuditSchema,
+  deliveryStatus,
+  errorSnapshot,
 } from './schemas.js';
 import { templateTextSchema } from './template-schemas.js';
 import type {
@@ -273,6 +275,17 @@ export const testResultSchema: z.ZodType = z
   .object({
     notificationId: z.string(),
     status: z.string(),
+    delivery: z
+      .object({
+        id: z.string(),
+        status: deliveryStatus,
+        lastError: errorSnapshot.optional(),
+      })
+      .optional()
+      .meta({
+        description:
+          'The delivery that tells how the test went: one that failed when any did. Still `pending` when the first attempt did not end within a few seconds.',
+      }),
   })
   .meta({ ref: 'NotificationChannelTestResult' });
 

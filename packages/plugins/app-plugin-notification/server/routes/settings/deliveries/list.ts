@@ -6,7 +6,7 @@ import {
   describeRoute,
   listResponse,
 } from '@nocobase/app-server/router';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -26,6 +26,7 @@ import {
   readAccess,
   deliveryListQuery,
   access,
+  withErrorGuidance,
   withRecipientNames,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
@@ -50,7 +51,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'List notification deliveries',
       operationId: 'notificationsListDeliveries',
-      description: `The delivery log: one row per channel delivery, newest first, filtered by outcome, channel, kind, recipient or source (its reference id or label), and creation time. \`meta.statusCounts\` counts the deliveries matching every filter but \`status\`. \`meta.total\` counts the deliveries matching every filter. Pages by number with \`page\`, or by \`pageToken\`: pass \`meta.nextPageToken\` back with the same filters; it is absent on the last page. A delivery to an application user, such as an in-app message, carries the user's name as \`recipientName\`. Message content and recipient snapshots are never included. ${readAccess}`,
+      description: `The delivery log: one row per channel delivery, newest first, filtered by outcome, channel, kind, recipient or source (its reference id or label), and creation time. \`meta.statusCounts\` counts the deliveries matching every filter but \`status\`. \`meta.total\` counts the deliveries matching every filter. Pages by number with \`page\`, or by \`pageToken\`: pass \`meta.nextPageToken\` back with the same filters; it is absent on the last page. A delivery to an application user, such as an in-app message, carries the user's name as \`recipientName\`. A failure carries its cause and how to fix it in the request's language when the channel type describes it. Message content and recipient snapshots are never included. ${readAccess}`,
       responses: {
         200: listResponse(deliveryLogEntrySchema, deliveryListMeta),
         400: apiErrorResponse(
@@ -105,7 +106,11 @@ const route: AppApiRouteContribution<
           list(),
           logs.countDeliveryStatuses(filter),
         ]);
-      const data = await withRecipientNames(container, rows.slice(0, pageSize));
+      const data = withErrorGuidance(
+        context as Context,
+        runtime(),
+        await withRecipientNames(container, rows.slice(0, pageSize)),
+      );
       const last = data.at(-1);
       const statusCounts = Object.fromEntries(
         DELIVERY_OUTCOMES.map((outcome: NotificationDeliveryOutcome) => [

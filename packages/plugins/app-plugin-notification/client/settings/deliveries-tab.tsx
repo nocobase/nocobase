@@ -68,6 +68,7 @@ import {
   type NotificationKindListItem,
   type NotificationSettingsApi,
 } from './api.js';
+import { DeliveryErrorAlert } from './delivery-error-alert.js';
 import { deliveryErrorText } from './delivery-error.js';
 import {
   useCanManageNotifications,
@@ -296,7 +297,8 @@ export function DeliveriesTab({
     ...(filter.q ? { q: filter.q } : {}),
     ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
   };
-  const key = JSON.stringify([query, page, pageSize]);
+  // The server words the cause of a failure in the request's language, so a language switch loads the page again.
+  const key = JSON.stringify([query, page, pageSize, language]);
   const [loaded, reload, loading] = useLoaded(
     () => api.deliveries(query, { page, pageSize }),
     key,
@@ -898,7 +900,10 @@ function DeliveryDetail({
   const api = useSettingsApi();
   const { t, language } = useNotificationText();
   const canManage = useCanManageNotifications();
-  const [loaded, reload] = useLoaded(() => api.delivery(id), `delivery:${id}`);
+  const [loaded, reload] = useLoaded(
+    () => api.delivery(id),
+    `delivery:${id}:${language}`,
+  );
   const detail: NotificationDeliveryLogDetails | undefined =
     loaded.state === 'ready' ? loaded.data : undefined;
   const status = detail?.delivery.status;
@@ -947,29 +952,7 @@ function DeliveryDetail({
         ) : detail ? (
           <>
             {error && status !== 'accepted' ? (
-              <Alert
-                variant={status === 'failed' ? 'destructive' : 'default'}
-                className={cn(
-                  status === 'failed'
-                    ? 'border-destructive/30 bg-destructive/5'
-                    : 'border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)',
-                )}
-              >
-                <TriangleAlertIcon />
-                <AlertDescription
-                  className={cn(
-                    'break-words',
-                    status === 'failed'
-                      ? 'text-destructive'
-                      : 'text-(--status-warning)',
-                  )}
-                >
-                  {error.code ? (
-                    <code className='mr-1.5 text-xs'>{error.code}</code>
-                  ) : null}
-                  {deliveryErrorText(t, error)}
-                </AlertDescription>
-              </Alert>
+              <DeliveryErrorAlert error={error} failed={status === 'failed'} />
             ) : null}
             {status === 'unknown' ? (
               <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>

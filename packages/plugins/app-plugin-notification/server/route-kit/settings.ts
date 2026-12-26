@@ -159,6 +159,9 @@ export { notificationText } from '../http-errors.js';
 /** Adds the recipient user's name to delivery log entries filed under a user id. */
 export { withRecipientNames } from '../recipient-names.js';
 
+/** Adds the cause and the fix of each failure, in the request's language, to what the delivery log shows. */
+export { testDelivery, withErrorGuidance } from '../error-guidance.js';
+
 /** Resolves text a channel type or plugin supplied in the request's language. */
 export { resolveRequestText } from '../http-errors.js';
 
