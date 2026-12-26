@@ -1,25 +1,103 @@
 // What Approvals Pro builds its designer from: the flow model and its people, and the parts of the designer the
 // community version page shows read-only.
-export * from './flow-model.js';
-export * from './people-steps.js';
-export * from './access.js';
-export * from './workspace.js';
-export * from './segmented-control.js';
-export * from './access-control.js';
-export * from './primitives.js';
-export * from './node-panel-frame.js';
-export * from './flow-workspace.js';
-export * from './flow-list-view.js';
-export * from './header.js';
-export * from './document-fields.js';
-export * from './field-kind-visuals.js';
-export * from './read-only-node-panel.js';
-export * from './fields-table.js';
-export * from './notice-table.js';
-export * from './start-entry.js';
-export * from './approval-display.js';
-export * from './delete-dialog.js';
-export * from './version-status.js';
+export {
+  APPROVAL_FILE,
+  type ApprovalInfo,
+  type Branch,
+  canMoveNode,
+  columnNodes,
+  CONDITION_OPERATORS,
+  conditionFields,
+  type ConditionOperator,
+  type ConditionRow,
+  conditionSource,
+  type FieldPermissions,
+  fileText,
+  findNode,
+  type Flow,
+  FLOW_FILE,
+  type FlowNode,
+  freshKey,
+  type HandlingNode,
+  insertNode,
+  moveNode,
+  newNode,
+  nodeKeysWithin,
+  type NodePath,
+  type NodeType,
+  parseFile,
+  PERMISSIONS_FILE,
+  placedNodes,
+  precedingOutcomes,
+  problemNodeKey,
+  readFlow,
+  removeNode,
+  simpleCondition,
+  type SimpleCondition,
+  syncColumns,
+  updateNode,
+} from './flow-model.js';
+export {
+  assignmentFieldNames,
+  branchNames,
+  namedPeople,
+  type PeopleStep,
+  peopleSteps,
+  replacePatch,
+  stepsWith,
+} from './people-steps.js';
+export { ACCESS, accessChoices, resubmitDiffers } from './access.js';
+export {
+  DETAIL_COLUMNS_STYLE,
+  DETAIL_SHEET_STYLE,
+  useDesignerWorkspace,
+} from './workspace.js';
+export { SegmentedControl } from './segmented-control.js';
+export { AccessSegments } from './access-control.js';
+export {
+  Choice,
+  Hint,
+  RadioCards,
+  Section,
+  Toggle,
+  Toggles,
+} from './primitives.js';
+export { NodePanelFrame } from './node-panel-frame.js';
+export { FlowWorkspace } from './flow-workspace.js';
+export { FlowListView } from './flow-list-view.js';
+export {
+  DesignerHeaderLayout,
+  LockedNotice,
+  VersionSwitcher,
+} from './header.js';
+export {
+  CHILD_FIELD_INDENT,
+  documentFieldTitle,
+  fieldAt,
+  fieldExample,
+  fieldGroups,
+  fieldInterface,
+  fieldKinds,
+  fieldWidgetLabel,
+  newDocumentField,
+  problemFieldPath,
+  showDocumentField,
+  updateFields,
+  validFields,
+} from './document-fields.js';
+export { fieldIcons, fieldTone } from './field-kind-visuals.js';
+export { FieldRow, FieldsTableHeader } from './fields-table.js';
+export {
+  type NoticePart,
+  NoticeTable,
+  type NoticeTableEditor,
+} from './notice-table.js';
+export { ApplicantGuide, BasicInformationLayout } from './start-entry.js';
+export { ApprovalDisplay } from './approval-display.js';
+export {
+  DeleteApprovalDialog,
+  type DeleteApprovalDialogProps,
+} from './delete-dialog.js';
 
 export type {
   ApprovalClientNodeType,

@@ -18,9 +18,9 @@ import {
   FlowListView,
   FlowWorkspace,
   placedNodes,
-  ReadOnlyNodePanel,
   useDesignerWorkspace,
 } from '../../designer/index.js';
+import { ReadOnlyNodePanel } from '../../designer/read-only-node-panel.js';
 import { readDocumentModel, type Flow } from '../../../shared/definition.js';
 import type { ApprovalEnvView } from '../../../shared/management-views.js';
 

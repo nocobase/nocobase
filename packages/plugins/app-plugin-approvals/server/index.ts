@@ -28,7 +28,13 @@ export {
   type ApprovalsConfigProblem,
   type DefineApprovalsConfigOptions,
 } from './settings/config.js';
-export * from './spi.js';
+export type {
+  ApprovalNodeContext,
+  ApprovalNodeType,
+  NodeResult,
+  PluginPreviewResults,
+  PluginStart,
+} from './node-types.js';
 // The page grant that opens approval management, for an application's seed or checks.
 export {
   SETTINGS_APPROVALS_PAGE,

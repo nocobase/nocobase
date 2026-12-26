@@ -2963,16 +2963,15 @@ test('deleting an unused flow removes draft files and extension data atomically'
   const file = await rows.findOne({ filter: { id: attachment.fileId } });
   const disk = app.container.resolve(driveManagerToken).use(file!.disk);
   let removed = '';
-  app.container.resolve(approvalExtensionsToken).removeFlow = async (
-    tx,
-    key,
-  ) => {
-    expect(
-      await tx
-        .repository(COLLECTIONS.documents)
-        .exists({ filter: { id: draft.id } }),
-    ).toBe(false);
-    removed = key;
+  app.container.resolve(approvalExtensionsToken).definitionHooks = {
+    removing: async (tx, key) => {
+      expect(
+        await tx
+          .repository(COLLECTIONS.documents)
+          .exists({ filter: { id: draft.id } }),
+      ).toBe(false);
+      removed = key;
+    },
   };
   expect(
     (

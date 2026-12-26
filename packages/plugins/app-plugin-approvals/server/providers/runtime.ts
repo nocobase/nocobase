@@ -246,7 +246,7 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
       const defaultLocale = this.app.config.get<{ defaultLocale?: string }>(
         'i18n',
       )?.defaultLocale;
-      return new (extensions?.management ?? ApprovalManagement)({
+      return new ApprovalManagement({
         functions: container.resolve(approvalFunctionsToken),
         actions: container.resolve(approvalActionsToken),
         noticeDocumentUrl: () => this.noticeDocumentUrl,

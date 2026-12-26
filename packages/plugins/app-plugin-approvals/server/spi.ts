@@ -216,6 +216,11 @@ export interface ApprovalUiCodeExtension {
   ) => Promise<import('../shared/definition/problems.js').ApprovalProblem[]>;
 }
 
+export type {
+  ApprovalDefinitionHooks,
+  ApprovalFilesChange,
+} from './definitions/hooks.js';
+
 export type VersionExtensionData = Readonly<Record<string, unknown>>;
 export interface ApprovalVersionMetaStore {
   ensureBinding(
@@ -313,9 +318,9 @@ export interface ApprovalDocumentEvent {
   status: 'approved' | 'rejected' | 'withdrawn' | 'terminated' | 'deleted';
 }
 export class ApprovalExtensionRegistry {
-  /** Delete extension-owned data inside the flow deletion transaction. */
-  public removeFlow:
-    ((tx: DatabaseConnection, key: string) => Promise<void>) | undefined;
+  /** What the extension adds to approval definitions: online editing, file records, trial runs and cleanup. */
+  public definitionHooks:
+    import('./definitions/hooks.js').ApprovalDefinitionHooks | undefined;
   public readonly onDocumentEnd: Set<
     (event: ApprovalDocumentEvent) => Promise<void>
   > = new Set();
@@ -327,8 +332,7 @@ export class ApprovalExtensionRegistry {
   constructor() {
     // Preserve direct assignment during provider registration, including slots with built-in defaults.
     const slots = [
-      'management',
-      'removeFlow',
+      'definitionHooks',
       'viewSchemas',
       'defaultEmpty',
       'simulation',
@@ -363,7 +367,6 @@ export class ApprovalExtensionRegistry {
     }
   }
 
-  public management?: typeof import('./definitions/management.js').ApprovalManagement;
   public readonly configExtensions: ApprovalsConfigExtension[] = [];
   public viewSchemas: ApprovalViewSchemas = {};
   public readonly fields: DefinitionFields[] = [];
@@ -512,14 +515,13 @@ export { chunked } from './batches.js';
 
 export type { LockRunner } from './lock.js';
 export { userRefs } from './documents/users.js';
-export { modelDisplay } from './documents/display.js';
+
 export { activePersonFilter, activeUserIds } from './engine/people.js';
 export { OPEN_TASK_STATUSES, sameId } from './engine/rows.js';
 export type { ApprovalLifecycleTypes } from './documents/lifecycle.js';
 export {
   HOOK_RECEIPTS,
   HookDataError,
-  approvalCollections,
   hookRestriction,
   externalConnection,
   hookDataReason,
@@ -547,39 +549,24 @@ export {
 } from './definitions/version-files.js';
 export {
   assertVersionPath,
-  ApprovalManagement,
+  type ApprovalManagement,
 } from './definitions/management.js';
-export {
-  DiffQuery,
-  PageQuery,
-  PatchEnvBody,
-  SimulateBody,
-  VersionParams,
-} from './routes/management-schemas.js';
-export { KeyParams, PeopleQuery } from './routes/schemas.js';
-export { APPROVAL_KEY_PATTERN } from '../shared/names.js';
+
 export {
   runPackageTests,
   type TestReport,
   type RunTestsOptions,
 } from './package-tests/runner.js';
-export type { TestRunStatus, TestRunView } from '../shared/test-report.js';
+
 export { administrators, documentPath } from './notifications/index.js';
 export {
   configuredNoticeChannels,
   loadNotificationPlatform,
 } from './notifications/register.js';
-export { canonical } from '../shared/definition/canonical.js';
 
-export {
-  APPROVAL_PAGE_ATTRIBUTE,
-  PACKAGE_NAME,
-  USER_COLLECTION,
-  lifecycleDefinitionName,
-} from '../shared/names.js';
+export { USER_COLLECTION, lifecycleDefinitionName } from '../shared/names.js';
 export { approvalNoticeKind } from '../shared/notifications/templates.js';
-export type { ApprovalTestSummary } from '../shared/management-views.js';
-export type { ApprovalUserRef } from '../shared/views.js';
+
 export type {
   ApprovalFunctions,
   ApprovalDeliveryHandler,
@@ -592,7 +579,7 @@ export {
   findApprovalDirectories,
   readApprovalPackage,
 } from './definitions/directory.js';
-export { packageHash } from './definitions/manifest.js';
+
 export { checkApprovalPackageFully } from './code/check.js';
 export type { ApprovalPackage } from './definitions/check.js';
 
@@ -609,43 +596,10 @@ export type { RunRow, TaskRow } from './engine/rows.js';
 export { isHookFile, hookManifest, isHooksLibFile } from './code/hooks.js';
 export { extensionHookActions } from './code/hook-metadata.js';
 export type { HookProbe } from './code/hook-probe.js';
-export {
-  appliesToNode,
-  START_HOOK_PHASES,
-  NODE_HOOK_PHASES,
-  CC_HOOK_PHASES,
-  type ExtensionHookActions,
-  type HookManifestItem,
-} from '../shared/hook-manifest.js';
-export { isCodeFile } from '../shared/definition/code-files.js';
-export { hookDataOptions, type HookDataOptions } from './code/hook-data.js';
-export { readNoticeConfig } from '../shared/notifications/config-files.js';
-export {
-  availableEvents,
-  NOTIFICATIONS_FILE,
-  type EventOverrides,
-} from '../shared/notifications/templates.js';
-export { applicationTemplates } from './notifications/application-templates.js';
-export {
-  nodeKeyChanges,
-  renamePermissionColumns,
-} from '../shared/definition/node-key-changes.js';
-export { scopeValues } from '../shared/user-scope.js';
-export {
-  MODEL_FILE,
-  parseDocumentModel,
-  modelFields,
-  newFieldPermissions,
-} from '../shared/definition/model.js';
-export {
-  importCollectionFields,
-  listImportCollections,
-} from './definitions/import-fields.js';
-export {
-  type FieldPermissions,
-  type Flow,
-  type FlowNode,
-} from '../shared/definition/types.js';
+export { type ExtensionHookActions } from '../shared/hook-manifest.js';
+
+export { importCollectionFields } from './definitions/import-fields.js';
+
 export { COLLECTIONS, flowLockName } from '../shared/names.js';
 export {
   flowNodes,
@@ -656,21 +610,10 @@ export {
 export { compileVersion, FlowCompileError } from './compiler/compile.js';
 export { type StoredEnv } from './compiler/model.js';
 export { localizedNodeName } from './engine/engine.js';
-export {
-  type CollectionSource,
-  type CreateFlowInput,
-  type ImportedFields,
-  type ApprovalDesignerOptions,
-  type ApprovalDiff,
-  type ApprovalVersionEditor,
-  type ApprovalFlowOverview,
-  type ApprovalSimulation,
-  type ApprovalVersionView,
-  type EnvPatch,
-} from '../shared/management-views.js';
+
 export { approvalKeyError } from './definitions/check.js';
 export { normalizeEnv, envDifferences } from './definitions/version-files.js';
-export { definitionHash, versionEnv, envHash } from './definitions/env.js';
+export { definitionHash, versionEnv } from './definitions/env.js';
 export { appliedDelivery, revertedPaths } from './definitions/deliveries.js';
 export {
   lockFlow,
@@ -680,9 +623,4 @@ export {
 
 export type { ApprovalDocuments } from './documents/service.js';
 
-export {
-  readZip,
-  writeZip,
-  ZipError,
-  type ZipEntry,
-} from './definitions/zip.js';
+export { readZip, writeZip, type ZipEntry } from './definitions/zip.js';

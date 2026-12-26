@@ -19,7 +19,10 @@ import { z } from 'zod';
 import {
   approvalExtensionsToken,
   approvalDefinitionsServiceToken,
+  approvalManagementToken,
 } from '../../server/tokens.js';
+import type { ApprovalDefinitionHooks } from '../../server/spi.js';
+import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { account, request } from '../helpers/http.js';
 
@@ -639,6 +642,305 @@ test('version.copy version.activate version.freeze settings: copy, activate, rol
   expect(
     await data(await get(staff.session, url + '/startForm')),
   ).toMatchObject({ versionId: original.id });
+});
+
+const definitionActor = {
+  id: '1',
+  canCode: false,
+  canActivate: true,
+  source: 'cli',
+} as const;
+
+const openPackage = (key: string, assignee: unknown = { type: 'applicant' }) =>
+  buildPackage(key, key, {
+    'flow.json': json({
+      start: { allUsers: true },
+      nodes: [{ key: 'fin', type: 'approve', name: 'Finance', assignee }],
+    }),
+  });
+
+test('definitions without hooks stay read-only online, keep the plain file records and count as not tried', async ({
+  app,
+}) => {
+  const management = app.container.resolve(approvalManagementToken);
+  const db = app.container.resolve(databaseManagerToken).connection();
+  await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage(openPackage('plain'), { activate: false });
+
+  const version = await management.selectedVersion(db, 'plain', 1);
+  expect(await management.editorView(version)).toMatchObject({
+    editable: false,
+  });
+  const saved = await management.saveVersion(
+    definitionActor,
+    version,
+    0,
+    { ...version.files, 'approval.json': json({ name: 'Renamed' }) },
+    version.env,
+  );
+  expect(saved.fileMeta).toEqual({
+    ...version.fileMeta,
+    'approval.json': {
+      updatedById: '1',
+      source: 'cli',
+      viaAgent: false,
+      at: expect.any(String),
+    },
+  });
+  expect(await management.versionDetail('plain', 1)).toMatchObject({
+    latestTest: { runId: null, status: 'notRun', revision: 1 },
+  });
+  expect(
+    await management.activate(definitionActor, 'plain', 1, 1),
+  ).toMatchObject({ current: true });
+  await management.remove('plain');
+  await expect(management.flowRow(db, 'plain')).rejects.toMatchObject({
+    code: 'APPROVAL_FLOW_NOT_FOUND',
+  });
+});
+
+test('definition hooks open the editor and complete the file records once a save is allowed', async ({
+  app,
+}) => {
+  const management = app.container.resolve(approvalManagementToken);
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const writtenFiles = vi.fn<
+    NonNullable<ApprovalDefinitionHooks['writtenFiles']>
+  >((change, meta) => ({
+    ...meta,
+    'approval.json': { ...meta['approval.json'], updatedById: 'hook' },
+  }));
+  app.container.resolve(approvalExtensionsToken).definitionHooks = {
+    editable: true,
+    writtenFiles,
+  };
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  await definitions.importPackage(openPackage('edited'), { activate: false });
+  const version = await management.selectedVersion(db, 'edited', 1);
+  expect(await management.editorView(version)).toMatchObject({
+    editable: true,
+  });
+
+  const files = {
+    ...version.files,
+    'approval.json': json({ name: 'Renamed' }),
+  };
+  await expect(
+    management.saveVersion(
+      definitionActor,
+      version,
+      0,
+      { ...files, 'hooks/start.ts': 'export {};' },
+      version.env,
+    ),
+  ).rejects.toMatchObject({ code: 'CODE_NOT_ALLOWED' });
+  expect(writtenFiles).not.toHaveBeenCalled();
+
+  // A failing hook leaves the version as it was.
+  writtenFiles.mockImplementationOnce(() => {
+    throw new Error('records unavailable');
+  });
+  await expect(
+    management.saveVersion(definitionActor, version, 0, files, version.env),
+  ).rejects.toThrow('records unavailable');
+  expect(await management.selectedVersion(db, 'edited', 1)).toMatchObject({
+    revision: 0,
+    files: version.files,
+  });
+
+  const saved = await management.saveVersion(
+    definitionActor,
+    version,
+    0,
+    files,
+    version.env,
+  );
+  expect(saved.fileMeta).toMatchObject({
+    'approval.json': { updatedById: 'hook', source: 'cli' },
+  });
+  expect(writtenFiles.mock.lastCall).toEqual([
+    {
+      actor: definitionActor,
+      before: version.files,
+      files,
+      previous: version.fileMeta ?? null,
+      paths: ['approval.json'],
+      now: expect.any(Date),
+    },
+    expect.objectContaining({
+      'approval.json': expect.objectContaining({ updatedById: '1' }),
+    }),
+  ]);
+  expect(
+    management.fileMeta({
+      actor: definitionActor,
+      before: {},
+      files,
+      previous: null,
+      paths: ['approval.json'],
+      now: new Date(),
+    }),
+  ).toMatchObject({ 'approval.json': { updatedById: 'hook' } });
+
+  // The version in use must stay executable: the check comes before the hook.
+  await management.activate(definitionActor, 'edited', 1, 1);
+  writtenFiles.mockClear();
+  await expect(
+    management.saveVersion(
+      definitionActor,
+      await management.selectedVersion(db, 'edited', 1),
+      1,
+      { ...files, 'flow.json': '{' },
+      version.env,
+    ),
+  ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+  expect(writtenFiles).not.toHaveBeenCalled();
+});
+
+test('definition hooks review a version before it is activated and hear about it after the commit', async ({
+  app,
+}) => {
+  const management = app.container.resolve(approvalManagementToken);
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const current = async () =>
+    (await management.flowRow(db, 'tried')).currentVersionId ?? null;
+  const review = vi.fn<NonNullable<ApprovalDefinitionHooks['review']>>(
+    async (_db, version) => ({
+      runId: '7',
+      status: 'finished',
+      revision: version.revision,
+      passed: 2,
+      failed: 0,
+      incomplete: false,
+    }),
+  );
+  let committed: Promise<unknown> | undefined;
+  const activated = vi.fn<NonNullable<ApprovalDefinitionHooks['activated']>>(
+    () => {
+      committed = current();
+    },
+  );
+  app.container.resolve(approvalExtensionsToken).definitionHooks = {
+    review,
+    activated,
+  };
+  const definitions = app.container.resolve(approvalDefinitionsServiceToken);
+  await definitions.importPackage(openPackage('tried', { type: 'env' }), {
+    activate: false,
+  });
+
+  expect(await management.versionDetail('tried', 1)).toMatchObject({
+    latestTest: { runId: '7', status: 'finished', passed: 2 },
+  });
+  review.mockClear();
+
+  // Nobody is assigned, so the executable check refuses the version before the review.
+  await expect(
+    management.activate(definitionActor, 'tried', 1, 0),
+  ).rejects.toMatchObject({ code: 'ENV_MISSING' });
+  expect(review).not.toHaveBeenCalled();
+
+  await definitions.importPackage(openPackage('tried'), { activate: false });
+  const before = await current();
+  // The review the actor confirmed is no longer the latest one: nothing is written.
+  await expect(
+    management.activate(definitionActor, 'tried', 2, 0, true, 'outdated'),
+  ).rejects.toMatchObject({ code: 'DRAFT_CHANGED' });
+  expect(review).toHaveBeenCalledOnce();
+  expect(activated).not.toHaveBeenCalled();
+  expect(await current()).toEqual(before);
+
+  const version = await management.selectedVersion(db, 'tried', 2);
+  expect(String(before)).not.toBe(String(version.id));
+  await management.activate(definitionActor, 'tried', 2, 0);
+  expect(activated).toHaveBeenCalledExactlyOnceWith(
+    'tried',
+    version.files,
+    version.id,
+  );
+  expect(String(await committed)).toBe(String(version.id));
+
+  // Without a result the version counts as not tried.
+  review.mockResolvedValueOnce(undefined);
+  expect(await management.versionDetail('tried', 2)).toMatchObject({
+    latestTest: { runId: null, status: 'notRun' },
+  });
+});
+
+test('definition hooks remove extension data inside the deletion of an approval', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const management = app.container.resolve(approvalManagementToken);
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const drafts = { filter: { approvalKey: 'gone', status: 'draft' } };
+  const removing = vi.fn<NonNullable<ApprovalDefinitionHooks['removing']>>(
+    async (tx, key) => {
+      expect(key).toBe('gone');
+      expect(await tx.repository(COLLECTIONS.documents).count(drafts)).toBe(0);
+      expect(
+        await tx.repository(COLLECTIONS.versions).count({ filter: { key } }),
+      ).toBe(1);
+    },
+  );
+  app.container.resolve(approvalExtensionsToken).definitionHooks = { removing };
+  await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage(openPackage('gone'), { activate: true });
+  const version = await management.activate(definitionActor, 'gone', 1, 0);
+  const create = (submit: boolean) =>
+    admin.fetch(
+      '/approvalFlows/gone/documents',
+      request({
+        versionId: version.id,
+        revision: 0,
+        values: { reason: 'Trip' },
+        submit,
+        requestId: randomUUID(),
+      }),
+    );
+  await data(await create(false), 201);
+
+  removing.mockImplementationOnce(async (tx, key) => {
+    await tx.repository(COLLECTIONS.versions).deleteMany({ filter: { key } });
+    throw new Error('cleanup failed');
+  });
+  await expect(management.remove('gone')).rejects.toThrow('cleanup failed');
+  expect(await db.repository(COLLECTIONS.documents).count(drafts)).toBe(1);
+  expect(await management.version('gone', 1)).toMatchObject({ no: 1 });
+
+  removing.mockClear();
+  await management.remove('gone');
+  expect(removing).toHaveBeenCalledOnce();
+  await expect(management.flowRow(db, 'gone')).rejects.toMatchObject({
+    code: 'APPROVAL_FLOW_NOT_FOUND',
+  });
+
+  // A submitted request refuses the deletion before any cleanup runs.
+  removing.mockClear();
+  await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage(openPackage('gone'), { activate: false });
+  const again = await management.activate(definitionActor, 'gone', 1, 0);
+  await data(
+    await admin.fetch(
+      '/approvalFlows/gone/documents',
+      request({
+        versionId: again.id,
+        revision: 0,
+        values: { reason: 'Trip' },
+        submit: true,
+        requestId: randomUUID(),
+      }),
+    ),
+    201,
+  );
+  await expect(management.remove('gone')).rejects.toMatchObject({
+    code: 'HAS_DOCUMENTS',
+  });
+  expect(removing).not.toHaveBeenCalled();
 });
 
 test('deliveries route enforces authentication and flows/view permission', async ({
