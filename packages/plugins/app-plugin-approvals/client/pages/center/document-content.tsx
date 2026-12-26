@@ -1320,7 +1320,10 @@ function DocumentView({
                 >
                   <MoreHorizontal aria-hidden />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
+                <DropdownMenuContent
+                  align='end'
+                  className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
+                >
                   {!mobile
                     ? tuckedButtons.map((button) => (
                         <DropdownMenuItem
@@ -1333,7 +1336,7 @@ function DocumentView({
                           }
                           onClick={() => run(button.id)}
                         >
-                          {button.label}
+                          <span className='truncate'>{button.label}</span>
                         </DropdownMenuItem>
                       ))
                     : null}
@@ -1704,7 +1707,10 @@ function MobileBar({
               <MoreHorizontal aria-hidden />
               {t('center.detail.more')}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
+            <DropdownMenuContent
+              align='start'
+              className='w-auto max-w-[calc(100vw-2rem)] min-w-44 whitespace-nowrap'
+            >
               {rest.map((button) => (
                 <DropdownMenuItem
                   key={button.id}
@@ -1714,7 +1720,7 @@ function MobileBar({
                   }
                   onClick={() => onRun(button.id)}
                 >
-                  {button.label}
+                  <span className='truncate'>{button.label}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

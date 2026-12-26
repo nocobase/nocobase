@@ -24,7 +24,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { ApprovalForm } from '#components/approval-form';
 import { ButtonLink } from '#components/button-link';
@@ -92,6 +92,8 @@ import {
 import {
   DOCUMENT_QUERY_KEY,
   MINE_QUERY_KEY,
+  OPENED_FROM_LIST,
+  openedFromList,
   TASKS_QUERY_KEY,
 } from './shared.js';
 
@@ -306,6 +308,10 @@ function StartFormBody({
   const api = useApprovalApi();
   const toaster = useToaster();
   const navigate = useNavigate();
+  const location = useLocation();
+  // A draft beside its list stays that history entry when it is saved or submitted, so the way back still ends there.
+  const entry =
+    onBack && openedFromList(location.state) ? OPENED_FROM_LIST : undefined;
   const queryClient = useQueryClient();
   const scope = JSON.stringify([
     'approvalStart',
@@ -506,7 +512,10 @@ function StartFormBody({
         result,
       );
     // It opens beside "Started by me", which now holds it.
-    void navigate(selectedPath('mine', result.id), { replace });
+    void navigate(selectedPath('mine', result.id), {
+      replace,
+      ...(replace ? { state: entry } : {}),
+    });
   };
   const accept = (result: ApprovalDocument, sent?: StartIntent) => {
     remember();
@@ -531,7 +540,7 @@ function StartFormBody({
       toaster.show({ type: 'success', title: t('center.form.draftSaved') });
       void navigate(
         selectedPath('mine', result.id, requested ? 'returned' : 'draft'),
-        { replace: Boolean(onBack) },
+        { replace: Boolean(onBack), state: entry },
       );
     } else {
       toaster.show({

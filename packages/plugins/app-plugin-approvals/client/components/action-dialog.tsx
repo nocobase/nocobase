@@ -105,7 +105,11 @@ export function ActionDialog({
   ) : null;
   if (mobile)
     return (
-      <Sheet open={open} onOpenChange={(next) => (next ? undefined : close())}>
+      <Sheet
+        open={open}
+        backDismiss={!busy}
+        onOpenChange={(next) => (next ? undefined : close())}
+      >
         {/* A fixed header and footer around a scrolling body keep «Confirm» in view under the picker and comment. */}
         <SheetContent
           side='bottom'
@@ -122,7 +126,11 @@ export function ActionDialog({
       </Sheet>
     );
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
+    <Dialog
+      open={open}
+      backDismiss={!busy}
+      onOpenChange={(next) => (next ? undefined : close())}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -440,6 +448,7 @@ export function ExtensionDialog({
   return (
     <Dialog
       open
+      backDismiss={!busy}
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
