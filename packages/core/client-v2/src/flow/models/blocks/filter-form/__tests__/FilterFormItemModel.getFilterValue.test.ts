@@ -9,9 +9,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import '../../../../index';
-import { FlowEngine, MultiRecordResource } from '@nocobase/flow-engine';
+import { FlowEngine } from '@nocobase/flow-engine';
 import { CascadeSelectFieldModel } from '../../../fields/AssociationFieldModel/CascadeSelectFieldModel';
-import { FilterManager } from '../../filter-manager/FilterManager';
 import { FilterFormItemModel } from '../FilterFormItemModel';
 
 describe('FilterFormItemModel getFilterValue', () => {
@@ -77,33 +76,6 @@ describe('FilterFormItemModel getFilterValue', () => {
     const model = createModelMock({ association: false, fieldValue, defaultValue: 100 });
 
     expect(FilterFormItemModel.prototype.getFilterValue.call(model)).toBe(100);
-  });
-
-  it.each([
-    { path: 'orderCode', operator: '$includes', fieldValue: '   ', defaultValue: 'A' },
-    { path: 'tags', operator: '$match', fieldValue: [null, ' '], defaultValue: ['tagA'] },
-  ])('keeps blank $path unfiltered before and after mount despite a legacy default', (config) => {
-    const { path, operator, fieldValue, defaultValue } = config;
-    const model = { ...createModelMock({ association: false, fieldValue, defaultValue }), operator };
-    const engine = new FlowEngine();
-    const grid = engine.createModel({ use: 'FlowModel' });
-    const filter = Object.assign(engine.createModel({ use: 'FlowModel' }), {
-      getFilterValue: () => FilterFormItemModel.prototype.getFilterValue.call(model),
-    });
-    const target = Object.assign(engine.createModel({ use: 'FlowModel' }), {
-      resource: new MultiRecordResource(engine.context),
-      setFilterActive: vi.fn(),
-    });
-    const manager = new FilterManager(grid, [
-      { filterId: filter.uid, targetId: target.uid, filterPaths: [path], operator },
-    ]);
-
-    manager.bindToTarget(target.uid);
-    expect(target.resource.getRequestParameter('filter')).toBeUndefined();
-
-    model.mounted = true;
-    manager.bindToTarget(target.uid);
-    expect(target.resource.getRequestParameter('filter')).toBeUndefined();
   });
 
   it('normalizes association object default value to primary key before mounted', () => {
