@@ -194,7 +194,7 @@ export interface ManagementContext {
   readonly applyEnvPatch: ApprovalManagement['applyEnvPatch'];
   readonly writtenFiles: ApprovalManagement['writtenFiles'];
   readonly review: ApprovalManagement['review'];
-  readonly activated: NonNullable<ApprovalManagement['activated']>;
+  readonly activated: ApprovalManagement['activated'];
   readonly settings: ApprovalManagement['settings'];
   readonly version: ApprovalManagement['version'];
 }

@@ -88,6 +88,7 @@ export async function remove(
         await deleteDraftAttachments(tx, ids, ctx.options);
       }
       await ctx.options.extensions?.removeFlow?.(tx, key);
+      await ctx.options.extensions?.definitionHooks?.removing?.(tx, key);
       for (const collection of [
         COLLECTIONS.settings,
         COLLECTIONS.deliveries,
