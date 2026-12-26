@@ -10,7 +10,8 @@
 const { Command } = require('commander');
 const axios = require('axios');
 const fs = require('fs-extra');
-const zlib = require('zlib');
+const { finished, pipeline } = require('node:stream/promises');
+const { createGunzip } = require('node:zlib');
 const tar = require('tar');
 const path = require('path');
 const { syncPluginSymlinks, resolvePluginStoragePath } = require('@nocobase/utils/plugin-symlink');
@@ -151,12 +152,11 @@ class Package {
         },
       });
       await this.mkdir();
-      await new Promise((resolve, reject) => {
-        response.data
-          .pipe(zlib.createGunzip()) // 解压 gzip
-          .pipe(tar.extract({ cwd: this.outputDir, strip: 1 })) // 解压 tar
-          .on('finish', resolve)
-          .on('error', reject);
+      const gunzip = createGunzip();
+      await pipeline(response.data, gunzip, async () => {
+        // Keep reading through the gzip trailer even when tar has finished extracting.
+        await tar.extract({ input: gunzip.iterator({ destroyOnReturn: false }), cwd: this.outputDir, strip: 1 });
+        await finished(gunzip.resume());
       });
       logger.info(`Downloaded: ${this.packageName}@${version}`);
     } catch (error) {
@@ -172,6 +172,10 @@ class Package {
         });
       }
       logger.error(`Download failed: ${this.packageName}`);
+      // pipeline now delivers gzip errors here as well as recoverable download failures.
+      if (typeof error?.code === 'string' && error.code.startsWith('Z_')) {
+        throw error;
+      }
     }
   }
 }
@@ -312,7 +316,11 @@ module.exports = (cli) => {
       await pm.login(credentials);
       const file = path.resolve(__dirname, '../../package.json');
       const json = await fs.readJson(file);
-      await pm.download({ version: json.version });
+      try {
+        await pm.download({ version: json.version });
+      } catch (error) {
+        pkg.error(error.message);
+      }
       await syncPluginSymlinks();
     });
   pkg.command('export-all').action(async () => {
