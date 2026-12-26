@@ -112,6 +112,13 @@ export const checkChangesWithAssociation = async (ctx: Context, next: Next) => {
   if (!['create', 'firstOrCreate', 'updateOrCreate', 'update'].includes(actionName)) {
     return next();
   }
+  const params = ctx.action.params || {};
+  const rawValues = params.values;
+  if (['firstOrCreate', 'updateOrCreate'].includes(actionName) && !_.isEmpty(rawValues)) {
+    // Keep the original input for the lookup performed by compound actions. The
+    // values written by those actions are still the sanitized ones below.
+    ctx.state.compoundFilterValues = _.cloneDeep(rawValues);
+  }
   if (ctx.permission?.skip) {
     return next();
   }
@@ -127,13 +134,10 @@ export const checkChangesWithAssociation = async (ctx: Context, next: Next) => {
     }
   }
 
-  const params = ctx.action.params || {};
-  const rawValues = params.values;
   if (_.isEmpty(rawValues)) {
     return next();
   }
 
-  const protectedKeys = ['firstOrCreate', 'updateOrCreate'].includes(actionName) ? params.filterKeys || [] : [];
   const collection = (ctx.database ?? ctx.db)?.getCollection?.(resourceName);
   const processed = await sanitizeAssociationValues({
     acl,
@@ -142,7 +146,6 @@ export const checkChangesWithAssociation = async (ctx: Context, next: Next) => {
     actionName,
     values: rawValues,
     updateAssociationValues: params.updateAssociationValues || [],
-    protectedKeys,
     roles,
     currentRole: ctx.state.currentRole,
     currentUser: ctx.state.currentUser,

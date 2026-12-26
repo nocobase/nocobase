@@ -10,8 +10,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { createGunzip } from 'node:zlib';
-import * as tar from 'tar';
+import { extractTarball } from './extract-tarball.js';
 import { resolveCliHomeDir } from './cli-home.js';
 import { compareVersions } from './self-manager.js';
 import { commandOutput, commandOutputViaFile, run } from './run-npm.js';
@@ -350,13 +349,7 @@ async function extractPackedSkillsTarball(
   await fsp.mkdir(extractRoot, { recursive: true });
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      fs.createReadStream(tarballPath)
-        .pipe(createGunzip())
-        .pipe(tar.extract({ cwd: extractRoot, strip: 1 }))
-        .on('finish', () => resolve())
-        .on('error', reject);
-    });
+    await extractTarball(fs.createReadStream(tarballPath), extractRoot, 1);
 
     const packageJsonPath = path.join(extractRoot, 'package.json');
     const packageJsonRaw = await fsp.readFile(packageJsonPath, 'utf8');

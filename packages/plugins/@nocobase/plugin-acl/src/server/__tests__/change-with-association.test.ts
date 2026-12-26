@@ -1369,7 +1369,7 @@ describe('Change with association', async () => {
     });
   });
 
-  it('should reserve filter keys', async () => {
+  it('should keep the original filter values for compound lookup', async () => {
     await adminAgent.resource('roles.resources', 'test-role').create({
       values: [
         {
@@ -1412,10 +1412,68 @@ describe('Change with association', async () => {
       },
     };
     await compose([app.acl.middleware(), checkChangesWithAssociation])(ctx, async () => {});
+    expect(ctx.state.compoundFilterValues).toMatchObject({
+      name: 'test-1',
+      title: 'test title',
+      text: 'test text',
+    });
     expect(ctx.action.params.values).toMatchObject({
       name: 'test-1',
       title: 'test title',
       text: 'test text',
+    });
+  });
+
+  it('does not skip association sanitization for fields named in filterKeys', async () => {
+    await adminAgent.resource('roles.resources', 'test-role').create({
+      values: [
+        {
+          usingActionsConfig: true,
+          name: 'test',
+          actions: [
+            {
+              name: 'create',
+              fields: ['name', 'assoc1'],
+            },
+          ],
+        },
+      ],
+    });
+
+    const user = await db.getRepository('users').create({
+      values: {
+        roles: ['test-role'],
+      },
+    });
+
+    const ctx = app.context;
+    ctx.app = app;
+    ctx.log = app.log;
+    ctx.database = db;
+    ctx.state = {
+      currentUser: user,
+      currentRoles: ['test-role'],
+    };
+    ctx.action = {
+      resourceName: 'test',
+      actionName: 'firstOrCreate',
+      params: {
+        filterKeys: ['name', 'assoc1'],
+        updateAssociationValues: ['assoc1'],
+        values: {
+          name: 'test-1',
+          assoc1: [{ name: 'assoc1-1', title: 'nested title' }],
+        },
+      },
+    };
+    await compose([app.acl.middleware(), checkChangesWithAssociation])(ctx, async () => {});
+    expect(ctx.state.compoundFilterValues).toMatchObject({
+      name: 'test-1',
+      assoc1: [{ name: 'assoc1-1', title: 'nested title' }],
+    });
+    expect(ctx.action.params.values).toMatchObject({
+      name: 'test-1',
+      assoc1: ['assoc1-1'],
     });
   });
 
