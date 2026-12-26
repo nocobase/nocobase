@@ -530,6 +530,60 @@ describe('flowSurfaces templates', () => {
     await expectTemplateUsage(rootAgent, template.uid, 0);
   });
 
+  it('keeps record picker grids lazy when duplicating a popup as a template', async () => {
+    const page = await createPage(rootAgent, { title: 'Employee picker page', tabTitle: 'Employees' });
+    const table = await addBlockData(rootAgent, {
+      target: { uid: page.gridUid },
+      type: 'table',
+      resourceInit: { dataSourceKey: 'main', collectionName: 'employees' },
+    });
+    const action = getData(
+      await rootAgent.resource('flowSurfaces').addRecordAction({
+        values: {
+          target: { uid: table.uid },
+          type: 'edit',
+          popup: {
+            tryTemplate: false,
+            blocks: [
+              {
+                key: 'editEmployee',
+                type: 'editForm',
+                resource: { binding: 'currentRecord' },
+                fields: ['department', 'secondaryDepartment'].map((fieldPath) => ({
+                  fieldPath,
+                  fieldType: 'picker',
+                  fields: ['title'],
+                })),
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const template = await saveTemplate(rootAgent, {
+      target: { uid: action.uid },
+      name: 'Edit employee departments',
+      description: 'Edit an employee with two department pickers.',
+      saveMode: 'duplicate',
+    });
+
+    for (const uid of [action.uid, template.targetUid]) {
+      const models = rootAgent.resource('flowModels');
+      const popup = getData(await models.findOne({ uid }));
+      const complete = getData(await models.findOne({ uid, includeAsyncNode: true }));
+      const fields = getPopupGridItems(popup.subModels.page)[0].subModels.grid.subModels.items;
+      const completeFields = getPopupGridItems(complete.subModels.page)[0].subModels.grid.subModels.items;
+      expect(fields).toHaveLength(2);
+      for (const [index, item] of fields.entries()) {
+        expect(item.subModels.field.use).toBe('RecordPickerFieldModel');
+        expect(item.subModels.field.subModels?.['grid-block']).toBeUndefined();
+        expect(completeFields[index].subModels.field.subModels['grid-block'].subModels.items[0].use).toBe(
+          'TableSelectModel',
+        );
+      }
+    }
+  });
+
   it('should support popup templates through saveTemplate convert mode addAction popup.template and convertTemplateToCopy', async () => {
     const page = await createPage(rootAgent, {
       title: 'Popup template page',
