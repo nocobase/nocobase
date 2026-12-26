@@ -48,6 +48,16 @@ describe('isCompoundFilterField', () => {
     }
   });
 
+  it('accepts both URL storage types without allowing other text fields', () => {
+    for (const type of ['text', 'string']) {
+      expect(isCompoundFilterField({ name: 'website', type, interface: 'url' })).toBe(true);
+    }
+    expect(isCompoundFilterField({ name: 'url', type: 'text' })).toBe(false);
+    expect(isCompoundFilterField({ name: 'description', type: 'text', interface: 'textarea' })).toBe(false);
+    expect(isCompoundFilterField({ name: 'file', type: 'text', interface: 'attachmentURL' })).toBe(false);
+    expect(isCompoundFilterField({ name: 'project.website', type: 'text', interface: 'url' })).toBe(false);
+  });
+
   it('excludes associations, large or structured fields and nested paths', () => {
     for (const type of [
       'hasOne',

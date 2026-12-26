@@ -31,6 +31,7 @@ vi.mock('../../../../collection-manager', () => ({
     getCollectionFields: () => [
       { type: 'string', interface: 'input', name: 'code' },
       { type: 'integer', interface: 'integer', name: 'priority' },
+      { type: 'text', interface: 'url', name: 'website' },
       { type: 'belongsTo', interface: 'm2o', name: 'project' },
       { type: 'belongsToArray', interface: 'mbm', name: 'tags' },
       { type: 'string', interface: 'richText', name: 'notes' },
@@ -81,7 +82,7 @@ it('offers ordinary fields and saves the existing checked-key schema', async () 
   expect(form.values.filterKeys).toEqual(['code']);
   expect(screen.getByText('code')).toBeTruthy();
   expect(screen.getByText('priority')).toBeTruthy();
-  expect(container.querySelectorAll('.ant-tree-checkbox')).toHaveLength(2);
+  expect(container.querySelectorAll('.ant-tree-checkbox')).toHaveLength(3);
   expect(container.querySelectorAll('.ant-tree-checkbox-checked')).toHaveLength(1);
   fireEvent.click(container.querySelectorAll('.ant-tree-checkbox')[1]);
   expect(form.values.filterKeys).toEqual(['code', 'priority']);
@@ -89,6 +90,17 @@ it('offers ordinary fields and saves the existing checked-key schema', async () 
     await form.submit(onSubmit);
   });
   expect(button.componentProps.filterKeys).toEqual({ checked: ['code', 'priority'], halfChecked: [] });
+});
+
+it('keeps a saved URL in a composite key when reopening Save mode', async () => {
+  const { form, onSubmit, container } = renderSaveMode(['code', 'website'], 'firstOrCreate');
+  expect(screen.getByText('website')).toBeTruthy();
+  expect(container.querySelectorAll('.ant-tree-checkbox-checked')).toHaveLength(2);
+  expect(form.values.filterKeys).toEqual(['code', 'website']);
+  await act(async () => {
+    await form.submit(onSubmit);
+  });
+  expect(button.componentProps.filterKeys).toEqual({ checked: ['code', 'website'], halfChecked: [] });
 });
 
 it('requires a fresh choice for a stale composite key instead of using a partial match', async () => {

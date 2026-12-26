@@ -31,6 +31,7 @@ describe('compound actions with ACL', () => {
       name: 'tickets',
       fields: [
         { type: 'string', name: 'title' },
+        { type: 'text', name: 'website', interface: 'url' },
         { type: 'text', name: 'description' },
         { type: 'json', name: 'metadata' },
         { type: 'string', name: 'notes', interface: 'richText' },
@@ -206,6 +207,29 @@ describe('compound actions with ACL', () => {
       await victim.reload();
       expect(victim.get('password')).toBe(beforePassword);
     }
+  });
+
+  it('matches an existing record by a URL stored as text in both compound actions', async () => {
+    const role = app.acl.getRole('create-only');
+    role.grantAction('tickets:view', {});
+    role.grantAction('tickets:update', {});
+    const tickets = app.db.getRepository('tickets');
+    const website = 'https://example.org/tickets/42?view=details';
+    const existing = await tickets.create({ values: { website, title: 'original' } });
+    const agent = await app.agent().login(userId);
+
+    const found = await agent.resource('tickets').firstOrCreate({ filterKeys: ['website'], values: { website } });
+    expect(found.statusCode).toBe(200);
+    expect(found.body.data.id).toBe(existing.get('id'));
+
+    const updated = await agent.resource('tickets').updateOrCreate({
+      filterKeys: ['website'],
+      values: { website, title: 'updated' },
+    });
+    expect(updated.statusCode).toBe(200);
+    await existing.reload();
+    expect(existing.get('title')).toBe('updated');
+    expect(await tickets.count()).toBe(1);
   });
 
   it('rejects large fields in compound keys without discarding part of the lookup', async () => {
