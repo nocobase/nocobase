@@ -8,9 +8,9 @@
  */
 
 import { ISchema, connect, mapProps, useField, useFieldSchema } from '@formily/react';
-import { isValid } from '@formily/shared';
+import { isCompoundFilterField } from '@nocobase/utils/client';
 import { Tree as AntdTree } from 'antd';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSchemaToolbar } from '../../../application';
 import { SchemaSettings } from '../../../application/schema-settings/SchemaSettings';
@@ -31,39 +31,26 @@ import { useParentPopupRecord } from '../../variable/variablesProvider/VariableP
 import { useDataBlockProps } from '../../../data-source';
 import { SchemaSettingsLinkageRules } from '../../../schema-settings';
 
-const Tree = connect(
-  AntdTree,
-  mapProps((props, field: any) => {
-    useEffect(() => {
-      field.value = props.defaultCheckedKeys || [];
-    }, []);
-    const [checkedKeys, setCheckedKeys] = useState(props.defaultCheckedKeys || []);
-    const onCheck = (checkedKeys) => {
-      setCheckedKeys(checkedKeys);
-      field.value = checkedKeys;
-    };
-    field.onCheck = onCheck;
-    return {
-      ...props,
-      checkedKeys,
-      onCheck,
-    };
-  }),
-);
+const Tree = connect(AntdTree, mapProps({ value: 'checkedKeys', onInput: 'onCheck' }));
+
 export function SaveMode() {
   const { dn } = useDesignable();
   const { t } = useTranslation();
   const field = useField();
   const fieldSchema = useFieldSchema();
   const { name } = useCollection_deprecated();
-  const { getEnableFieldTree, getOnLoadData } = useCollectionState(name, false, (field) => {
-    return ['belongsTo', 'belongsToMany', 'hasOne', 'hasMany'].includes(field.type);
-  });
+  const { getEnableFieldTree } = useCollectionState(name, false, (item) => !isCompoundFilterField(item));
+  const treeData = getEnableFieldTree(name, field);
+  const saved = field.componentProps.filterKeys;
+  const savedKeys = Array.isArray(saved) ? saved : saved?.checked;
+  const checked = Array.isArray(savedKeys) ? savedKeys : [];
+  // Never silently narrow a saved multi-field lookup when a key is no longer eligible.
+  const needsReselection = checked.some((key) => !treeData.some((node) => node.key === key));
   return (
     <SchemaSettingsModalItem
       title={t('Save mode')}
       components={{ Tree }}
-      scope={{ getEnableFieldTree, name, getOnLoadData }}
+      scope={{ treeData }}
       schema={
         {
           type: 'object',
@@ -83,16 +70,16 @@ export function SaveMode() {
               type: 'array',
               title: '{{ t("Determine whether a record exists by the following fields") }}',
               required: true,
-              default: field.componentProps.filterKeys,
+              default: needsReselection ? [] : checked,
+              description: needsReselection
+                ? t('Some saved fields are unavailable. Select the matching fields again.')
+                : t('Relation and large fields cannot be used to match records.'),
               'x-decorator': 'FormItem',
               'x-component': 'Tree',
               'x-component-props': {
-                treeData: [],
+                treeData: '{{ treeData }}',
                 checkable: true,
-                checkStrictly: true,
                 selectable: false,
-                loadData: '{{ getOnLoadData($self) }}',
-                defaultCheckedKeys: field.componentProps.filterKeys,
                 rootStyle: {
                   padding: '8px 0',
                   border: '1px solid #d9d9d9',
@@ -108,9 +95,6 @@ export function SaveMode() {
                   fulfill: {
                     state: {
                       hidden: '{{ $deps[0]==="create"}}',
-                      componentProps: {
-                        treeData: '{{ getEnableFieldTree(name, $self) }}',
-                      },
                     },
                   },
                 },
@@ -119,7 +103,8 @@ export function SaveMode() {
           },
         } as ISchema
       }
-      onSubmit={({ saveMode, filterKeys }) => {
+      onSubmit={({ saveMode, filterKeys: selected = [] }) => {
+        const filterKeys = { checked: selected, halfChecked: [] };
         field.componentProps.saveMode = saveMode;
         field.componentProps.filterKeys = filterKeys;
         fieldSchema['x-component-props'] = fieldSchema['x-component-props'] || {};

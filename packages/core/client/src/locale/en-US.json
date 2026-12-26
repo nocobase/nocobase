@@ -472,6 +472,8 @@
   "Details": "Details",
   "Details settings": "Details settings",
   "Determine whether a record exists by the following fields": "Determine whether a record exists by the following fields",
+  "Relation and large fields cannot be used to match records.": "Relation and large fields cannot be used to match records.",
+  "Some saved fields are unavailable. Select the matching fields again.": "Some saved fields are unavailable. Select the matching fields again.",
   "Dialog": "Dialog",
   "Direct assignment": "Direct assignment",
   "Direct duplicate": "Direct duplicate",
