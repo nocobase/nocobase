@@ -11,6 +11,7 @@ import { Context } from '@nocobase/actions';
 import { NoPermissionError } from '@nocobase/acl';
 import { defineTools } from '@nocobase/ai';
 import { applyQueryPermission, QueryPermissionQuery as DataQueryPermissionQuery } from '@nocobase/plugin-acl';
+import { dayjs, getDateVars, parseFilter } from '@nocobase/utils';
 import {
   MAX_QUERY_LIMIT,
   getStructuredQueryArgError,
@@ -187,6 +188,90 @@ function getTimezone(ctx: Context, args: AggregateQueryArgs) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function normalizeFilterTimezone(timezone?: string): string | undefined {
+  const trimmed = timezone?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (/^[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed === 'Z' || trimmed.toUpperCase() === 'UTC') {
+    return '+00:00';
+  }
+  try {
+    const offset = dayjs().tz(trimmed).format('Z');
+    return /^[+-]\d{2}:\d{2}$/.test(offset) ? offset : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function cloneFilterValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneFilterValue(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const cloned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      cloned[k] = cloneFilterValue(v);
+    }
+    return cloned as T;
+  }
+  return value;
+}
+
+function resolveFilterField(collection: any, collectionName: string, path: string, db?: any) {
+  const fieldPath = path
+    .split('.')
+    .filter((part) => !part.startsWith('$') && !/^\d+$/.test(part))
+    .join('.');
+  if (!fieldPath) {
+    return undefined;
+  }
+
+  const dbField = db?.getFieldByPath?.(`${collectionName}.${fieldPath}`);
+  if (dbField) {
+    return dbField;
+  }
+
+  const parts = fieldPath.split('.');
+  let currentCollection = collection;
+  let currentField: any;
+
+  for (const [index, part] of parts.entries()) {
+    currentField = currentCollection?.getField?.(part);
+    if (!currentField) {
+      return undefined;
+    }
+
+    if (index === parts.length - 1) {
+      if (currentField.type) {
+        return currentField;
+      }
+      if (currentField.options) {
+        return {
+          ...currentField,
+          type: currentField.options.type,
+          timezone: currentField.timezone ?? currentField.options.timezone,
+        };
+      }
+      return currentField;
+    }
+
+    if (typeof currentField.isRelationField === 'function' && !currentField.isRelationField()) {
+      return undefined;
+    }
+
+    currentCollection =
+      typeof currentField.targetCollection === 'function'
+        ? currentField.targetCollection()
+        : currentField.targetCollection;
+  }
+
+  return undefined;
+}
+
 export default defineTools({
   scope: 'SPECIFIED',
   defaultPermission: 'ALLOW',
@@ -248,11 +333,25 @@ export default defineTools({
     try {
       const db = ds.collectionManager.db || ctx.db;
       const acl = ds.acl || ctx.app.acl;
+      const filterTimezone = normalizeFilterTimezone(timezone);
+      let parsedFilter = args.filter;
+      if (parsedFilter && typeof parsedFilter === 'object' && Object.keys(parsedFilter).length > 0) {
+        const dateVars = getDateVars();
+        parsedFilter = await parseFilter(cloneFilterValue(parsedFilter), {
+          timezone: filterTimezone,
+          now: dateVars.now,
+          getField: (path: string) => resolveFilterField(collection, args.collectionName, path, db),
+          vars: {
+            $date: dateVars,
+            $nDate: dateVars,
+          },
+        });
+      }
       const query: DataQueryPermissionQuery = {
         measures: args.measures,
         dimensions: args.dimensions,
         orders: args.orders,
-        filter: args.filter,
+        filter: parsedFilter,
         having: args.having,
         limit,
         offset,
