@@ -39,20 +39,28 @@ export async function move(ctx: Context, next) {
 
   const sortableCollection = new SortableCollection(repository.collection, sortField);
 
-  if (sourceId && targetId) {
-    await sortableCollection.move(sourceId, targetId, {
-      insertAfter: method === 'insertAfter',
-    });
-  }
+  // Moves read the current sort values and then shift a range of rows, so concurrent moves on the same collection must
+  // run one after another, otherwise they work on stale values and leave repeated sort values behind.
+  await ctx.app.lockManager.runExclusive(
+    `plugin-field-sort:move:${repository.collection.name}`,
+    async () => {
+      if (sourceId && targetId) {
+        await sortableCollection.move(sourceId, targetId, {
+          insertAfter: method === 'insertAfter',
+        });
+      }
 
-  // change scope
-  if (sourceId && targetScope) {
-    await sortableCollection.changeScope(sourceId, targetScope, method);
-  }
+      // change scope
+      if (sourceId && targetScope) {
+        await sortableCollection.changeScope(sourceId, targetScope, method);
+      }
 
-  if (sourceId && sticky) {
-    await sortableCollection.sticky(sourceId);
-  }
+      if (sourceId && sticky) {
+        await sortableCollection.sticky(sourceId);
+      }
+    },
+    10000,
+  );
 
   ctx.body = 'ok';
   await next();

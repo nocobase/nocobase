@@ -292,6 +292,34 @@ describe('sort action', () => {
       });
     });
 
+    it('concurrent moves keep sort values unique', async () => {
+      await Promise.all([
+        api.agent().resource('tests').move({
+          sourceId: 1,
+          targetId: 3,
+        }),
+        api.agent().resource('tests').move({
+          sourceId: 4,
+          targetId: 2,
+        }),
+      ]);
+
+      const response = await api
+        .agent()
+        .resource('tests')
+        .list({
+          sort: ['sort'],
+        });
+
+      // Either order of the two moves gives the same result.
+      expect(response.body.data.map((item) => [item.title, item.sort])).toEqual([
+        ['t4', 1],
+        ['t2', 2],
+        ['t3', 3],
+        ['t1', 4],
+      ]);
+    });
+
     it('sticky', async () => {
       await api.agent().resource('tests').move({
         sourceId: 3,
