@@ -129,6 +129,7 @@ import {
   getSqlPreviewInternalName,
   SqlFieldsConfigureItem,
   SqlPreviewConfigureItem,
+  type SqlPreviewResult,
   SqlSourceCollectionsConfigureItem,
   SqlStatementConfigureItem,
   SqlSyncFieldsDrawer,
@@ -164,6 +165,18 @@ const fieldInterfaces = [
     },
   },
   {
+    name: 'datetime',
+    group: 'datetime',
+    title: 'Datetime',
+    default: { type: 'date', uiSchema: { 'x-component': 'DatePicker' } },
+  },
+  {
+    name: 'number',
+    group: 'basic',
+    title: 'Number',
+    default: { type: 'double', uiSchema: { 'x-component': 'InputNumber' } },
+  },
+  {
     name: 'checkbox',
     group: 'basic',
     title: 'Checkbox',
@@ -196,6 +209,10 @@ const fieldInterfaces = [
       type: 'bigInt',
     },
   },
+  { name: 'createdBy', group: 'systemInfo', title: 'Created by', isAssociation: true, default: { type: 'belongsTo' } },
+  { name: 'tableoid', group: 'systemInfo', title: 'Table OID', default: { type: 'virtual' } },
+  { name: 'id', group: 'systemInfo', title: 'ID', hidden: true, default: { type: 'bigInt' } },
+  { name: 'formula', group: 'advanced', title: 'Formula', default: { type: 'string' } },
 ];
 
 const collections = [
@@ -651,6 +668,37 @@ describe('SqlStatementConfigureItem', () => {
     expect(screen.getByText('t:Edit')).toBeInTheDocument();
   });
 
+  it('keeps saved computed fields on an empty preview only while the SQL is unchanged', async () => {
+    const { api } = createApi({ execute: async () => ({ data: [], fields: {} }) });
+    const fields = [{ name: 'amount', interface: 'datetime', type: 'date' }];
+    const { form } = renderConfigureItem(SqlStatementConfigureItem, {
+      api,
+      initialValues: { sql: 'select price * qty as amount from orders', fields },
+      mode: 'edit',
+    });
+
+    await waitFor(() => expect(form.getFieldValue(previewName)?.data).toEqual([]));
+    expect(form.getFieldValue('fields')).toEqual(fields);
+    fireEvent.click(screen.getByText('t:Edit'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'select price * qty as subtotal from orders' } });
+    fireEvent.click(screen.getByText('t:Confirm'));
+    await waitFor(() => expect(form.getFieldValue('fields')).toEqual([]));
+  });
+
+  it('keeps a correction when confirming the same SQL after the sample row disappears', async () => {
+    const { api, execute } = createApi({ execute: async () => ({ data: [], fields: {} }) });
+    execute.mockResolvedValueOnce({ data: [{ amount: '48000.00' }] });
+    const { form } = renderConfigureItem(SqlStatementConfigureItem, { api });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'select price * qty as amount from orders' } });
+    fireEvent.click(screen.getByText('t:Execute'));
+    await waitFor(() => expect(form.getFieldValue(['fields', 0, 'interface'])).toBe('datetime'));
+    const corrected = [{ name: 'amount', interface: 'number', type: 'double' }];
+    form.setFieldValue('fields', corrected);
+    fireEvent.click(screen.getByText('t:Confirm'));
+    await waitFor(() => expect(screen.getByText('t:Edit')).toBeInTheDocument());
+    expect(form.getFieldValue('fields')).toEqual(corrected);
+  });
+
   it('allows existing SQL statements to be edited again', async () => {
     const { api, execute } = createApi();
     renderConfigureItem(SqlStatementConfigureItem, {
@@ -915,7 +963,59 @@ describe('SqlFieldsConfigureItem', () => {
     );
   });
 
-  it('shows all field interfaces when the SQL field type is unknown', async () => {
+  it('allows changing an inferred date to text and keeps the selection on a new preview', async () => {
+    const { form } = renderConfigureItem(SqlFieldsConfigureItem, {
+      initialValues: {
+        [previewName]: { data: [{ code: '2024-01-02' }] },
+        fields: [],
+      },
+      registerNames: [previewName, 'fields'],
+    });
+
+    expect(await screen.findByText('Datetime')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+    fireEvent.click(await screen.findByTitle('Input'));
+
+    const expected = { interface: 'input', type: 'string', uiSchema: { 'x-component': 'Input' } };
+    expect(form.getFieldValue(['fields', 0])).toMatchObject(expected);
+    await act(async () => {
+      form.setFieldValue(previewName, { data: [{ code: '2024-01-03', extra: true }] });
+    });
+    expect(await screen.findByText('extra')).toBeInTheDocument();
+    expect(form.getFieldValue(['fields', 0])).toMatchObject(expected);
+  });
+
+  it('keeps the inferred ID label but excludes system, relation and configurable interfaces from corrections', async () => {
+    renderConfigureItem(SqlFieldsConfigureItem, {
+      initialValues: { [previewName]: { data: [{ id: 1 }] }, fields: [] },
+      registerNames: [previewName, 'fields'],
+    });
+
+    expect(await screen.findByText('ID')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+    expect(await screen.findByTitle('Number')).toBeInTheDocument();
+    for (const label of ['Created by', 'Table OID', 'Belongs to', 'Formula']) {
+      expect(screen.queryByTitle(label)).not.toBeInTheDocument();
+    }
+    expect(screen.getAllByText('ID')).toHaveLength(1);
+  });
+
+  it('keeps the interface choices restricted for a type supplied by the SQL preview', async () => {
+    renderConfigureItem(SqlFieldsConfigureItem, {
+      initialValues: {
+        [previewName]: { data: [{ code: '123' }], fields: { code: { type: 'string', interface: 'input' } } },
+        fields: [],
+      },
+      registerNames: [previewName, 'fields'],
+    });
+
+    expect(await screen.findByText('code')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+    expect(await screen.findByTitle('Textarea')).toBeInTheDocument();
+    expect(screen.queryByTitle('Number')).not.toBeInTheDocument();
+  });
+
+  it('offers basic value interfaces when the SQL field type is unknown', async () => {
     renderConfigureItem(SqlFieldsConfigureItem, {
       initialValues: {
         sources: ['orders'],
@@ -1108,6 +1208,44 @@ describe('SqlSyncFieldsDrawer', () => {
     expect(onSubmitted).toHaveBeenCalled();
   });
 
+  it.each([
+    { scenario: 'a sample row', data: [{ amount: '48000.00' }], fields: { amount: {} } },
+    { scenario: 'only a column name', data: [], fields: { amount: {} } },
+    { scenario: 'no rows or column metadata', data: [], fields: {} },
+  ])(
+    'submits a corrected numeric interface for a saved date when the preview has $scenario',
+    async ({ data, fields }) => {
+      const { api, setFields } = createApi({
+        execute: async () => ({ data, fields }),
+      });
+      renderSyncDrawer({
+        api,
+        collection: {
+          fields: [{ name: 'amount', interface: 'datetime', type: 'date', uiSchema: { title: 'Total' } }],
+        },
+      });
+
+      const row = await screen.findByRole('row', { name: /amount/ });
+      fireEvent.mouseDown(within(row).getAllByRole('combobox')[1]);
+      fireEvent.click(await screen.findByTitle('Number'));
+      fireEvent.click(screen.getByText('t:Submit'));
+
+      await waitFor(() => expect(setFields).toHaveBeenCalled());
+      expect(setFields.mock.calls[0]?.[0]).toMatchObject({
+        values: {
+          fields: [
+            {
+              name: 'amount',
+              interface: 'number',
+              type: 'double',
+              uiSchema: { title: 'Total', 'x-component': 'InputNumber' },
+            },
+          ],
+        },
+      });
+    },
+  );
+
   it('renders SQL sync errors in the fields panel', async () => {
     const { api, execute } = createApi({
       execute: () =>
@@ -1142,24 +1280,7 @@ describe('SqlSyncFieldsDrawer', () => {
   });
 
   it('ignores preview responses that finish after the drawer is unmounted', async () => {
-    const deferred = createDeferred({
-      data: {
-        data: {
-          data: [
-            {
-              id: 1,
-            },
-          ],
-          fields: {
-            id: {
-              interface: 'integer',
-              type: 'integer',
-            },
-          },
-          sources: ['orders'],
-        },
-      },
-    });
+    const deferred = createDeferred<{ data: { data: SqlPreviewResult } }>();
     const { api, execute } = createApi({
       execute: () => deferred.promise,
     });
