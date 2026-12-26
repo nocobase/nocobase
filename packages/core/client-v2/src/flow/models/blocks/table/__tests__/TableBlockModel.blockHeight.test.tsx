@@ -8,8 +8,10 @@
  */
 
 import React, { useRef } from 'react';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
+import { TableBlockModel } from '../../../..';
 import { useBlockHeight } from '../utils';
 
 const createRect = (height: number) => ({
@@ -90,6 +92,39 @@ describe('TableBlockModel block height', () => {
 
   afterAll(() => {
     globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  it.each(['fullHeight', 'specifyValue'])('preserves row nodes across the first %s measurement', async (heightMode) => {
+    const engine = new FlowEngine();
+    engine.registerModels({ TableBlockModel });
+    engine.dataSourceManager.getDataSource('main').addCollection({ name: 'posts', filterTargetKey: 'id' });
+    const model = engine.createModel<TableBlockModel>({
+      use: 'TableBlockModel',
+      stepParams: { resourceSettings: { init: { dataSourceKey: 'main', collectionName: 'posts' } } },
+    });
+    model.context.defineProperty('location', { value: { search: '' } });
+    model.context.defineProperty('themeToken', { value: {} });
+    model.setDecoratorProps({ heightMode });
+    model.resource.setData([{ id: 1 }]);
+    model.onMount();
+
+    let firstRow: Element | null = null;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (!this.querySelector('.ant-table')) return createRect(0);
+      firstRow ??= this.querySelector('tr.ant-table-row');
+      return createRect(300);
+    });
+    try {
+      const { container } = render(<FlowEngineProvider engine={engine}>{model.renderComponent()}</FlowEngineProvider>);
+      await waitFor(() =>
+        expect(container.querySelector<HTMLElement>('.ant-table-body')?.style.maxHeight).toBe('300px'),
+      );
+      expect(firstRow).not.toBeNull();
+      expect(container.querySelector('.ant-table-body tr.ant-table-row')).toBe(firstRow);
+    } finally {
+      rect.mockRestore();
+      model.onUnmount();
+    }
   });
 
   it('calculates scrollY when heightMode is fixed', async () => {
