@@ -31,6 +31,7 @@ const viVN: AuditLocaleResource = {
       username: 'Đăng nhập bằng tên người dùng',
       deviceAuthorization: 'Đăng nhập từ dòng lệnh',
       bearer: 'Mã thông báo Bearer',
+      twoFactor: 'Xác thực hai yếu tố',
       social: 'Đăng nhập bằng mạng xã hội',
       oidc: 'Đăng nhập một lần (OIDC)',
     },
@@ -72,6 +73,12 @@ const viVN: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'Ngăn người khác dùng mã đăng nhập. Chỉ tắt khi nhà cung cấp không hỗ trợ.',
+      issuer: 'Tên trong ứng dụng xác thực',
+      issuerHint:
+        'Hiển thị cạnh mã trong Google Authenticator, 1Password và các ứng dụng khác. Để trống thì là NocoBase.',
+      trustDeviceDays: 'Tin cậy thiết bị trong (ngày)',
+      trustDeviceDaysHint:
+        'Từ 0 đến 365. Trong thời gian này, thiết bị tin cậy không yêu cầu mã; 0 nghĩa là yêu cầu mỗi lần đăng nhập.',
     },
     signUp: {
       create: 'Tạo người dùng',
@@ -101,6 +108,7 @@ const viVN: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}} phải là một khoảng thời gian, ví dụ 30s, 10m hoặc 1h.',
+      trustDeviceDays: '{{label}} phải là số nguyên từ 0 đến 365.',
     },
     errors: {
       readOnly: 'Ứng dụng này không thể thay đổi cấu hình khi đang chạy.',

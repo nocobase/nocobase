@@ -20,21 +20,17 @@ interface SaveBarProps {
   readonly onDiscard: () => void;
   /** Why the last save was refused, above the buttons. */
   readonly failure?: ReactNode;
-  /** What else can be done with the form, on the left. */
-  readonly actions?: ReactNode;
   /** The buttons in place of saving and discarding, for a form that adds something. */
   readonly children?: ReactNode;
 }
 
 /**
- * The bar every form of the Authentication page is saved from, as the last child of its form. While nothing changed it
- * only holds the form's other actions, and is left out without any. The form is a positioned element that is no grid: a
- * sticky child of a grid stays in its own row.
+ * The bar every form of the Authentication page is saved from, as the last child of its form. A form that changes
+ * something has it only while there is something to save. The form is a positioned element that is no grid: a sticky
+ * child of a grid stays in its own row.
  */
 export function SaveBar(props: SaveBarProps): ReactElement | null {
-  return props.dirty || props.actions || props.children ? (
-    <Bar {...props} />
-  ) : null;
+  return props.dirty || props.children ? <Bar {...props} /> : null;
 }
 
 /** Part of the form at its place at the end, and raised over it only while it sticks to the bottom of the screen. */
@@ -44,7 +40,6 @@ function Bar({
   waiting = false,
   onDiscard,
   failure,
-  actions,
   children,
 }: SaveBarProps): ReactElement {
   const { t } = useAuthenticationTranslation();
@@ -82,7 +77,6 @@ function Bar({
           </div>
         ) : null}
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          {actions}
           {children ? (
             <div className='ms-auto flex flex-wrap items-center gap-2'>
               {children}

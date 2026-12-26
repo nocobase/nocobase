@@ -43,7 +43,6 @@
       "client": {
         "authenticationSettings": "client/pages/authentication-settings-page.tsx",
         "authenticationSsoGuide": "client/pages/sso-guide-page.tsx",
-        "authenticationTwoFactorGuide": "client/pages/two-factor-guide-page.tsx",
         "authenticationPasskeyGuide": "client/pages/passkey-guide-page.tsx",
         "accountSecurity": "client/pages/account-security-page.tsx"
       },
@@ -208,7 +207,8 @@
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "lucide-react": "catalog:"
+    "lucide-react": "catalog:",
+    "qrcode.react": "catalog:"
   },
   "dependencies": {
     "@better-auth/core": "catalog:",

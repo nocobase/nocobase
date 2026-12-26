@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-server/config';
 import type { ConfigChange, ConfigStoreSnapshot } from '@nocobase/config';
 import type { BetterAuthOptions } from 'better-auth';
-import { bearer, genericOAuth, username } from 'better-auth/plugins';
+import { bearer, genericOAuth, twoFactor, username } from 'better-auth/plugins';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -339,6 +339,19 @@ describe('compiled authenticators', () => {
       status: 'active',
       pluginIds: [],
     });
+  });
+
+  it('adds nothing beside a twoFactor() of the application code, which then decides about trusted devices', () => {
+    const authenticators = {
+      'two-factor': { type: 'two-factor', trustDeviceDays: 0 },
+    };
+    const own = twoFactor();
+    expect(
+      compile(authenticators, { plugins: [own] }).snapshot.plugins,
+    ).toEqual([]);
+    expect(
+      compile(authenticators).snapshot.plugins.map(({ id }) => id),
+    ).toEqual(['two-factor']);
   });
 
   it('leaves an application without authenticators exactly as it was', () => {

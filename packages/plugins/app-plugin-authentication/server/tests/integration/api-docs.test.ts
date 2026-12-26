@@ -138,7 +138,11 @@ describe('API documentation access and the Better Auth fragment', () => {
     const response = await request('/api/authentication/capabilities');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { passwordResetAvailable: false, passwordSignInAvailable: true },
+      data: {
+        passwordResetAvailable: false,
+        passwordSignInAvailable: true,
+        trustDeviceDays: 0,
+      },
     });
   });
 

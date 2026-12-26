@@ -305,14 +305,9 @@ interface SectionProps {
   readonly username?: CompanionSwitch;
 }
 
-/** Whether usernames sign people in and how they look, and how long passwords are. */
-function RulesSection({
-  editor,
-  settings,
-  username,
-}: SectionProps): ReactElement {
+/** Whether usernames sign people in, and how long passwords are. */
+function RulesSection({ editor, username }: SectionProps): ReactElement {
   const { t } = useAuthenticationTranslation();
-  const { password } = settings;
   const characters = t('settings.password.characters');
   return (
     <div className='divide-y'>
@@ -345,19 +340,6 @@ function RulesSection({
           unit={characters}
         />
       </SettingsPair>
-      {password.username ? (
-        <SettingsGroup>
-          <SettingsRow
-            label={t('settings.password.username')}
-            origin={password.username.origin}
-          >
-            {t('settings.password.usernameValue', {
-              min: password.username.minLength,
-              max: password.username.maxLength,
-            })}
-          </SettingsRow>
-        </SettingsGroup>
-      ) : null}
     </div>
   );
 }

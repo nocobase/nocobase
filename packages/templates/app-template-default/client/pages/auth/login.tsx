@@ -4,6 +4,7 @@ import {
   usePasswordResetCapability,
   usePasswordSignInAvailable,
   useSignUpAvailable,
+  useTwoFactorChallenge,
 } from '@nocobase/app-plugin-authentication/client';
 import { usePasswordLogin } from '@nocobase/app-plugin-authentication/client/actions';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -65,12 +66,16 @@ export default function LoginPage(): ReactElement {
       : [],
   );
   const providers = useAuthenticatorSignInButtons();
+  // Set while a password waits for its second factor, whose form is then the only one in `methods`.
+  const twoFactor = useTwoFactorChallenge();
 
   return (
     <AuthPage
       className='auth-login-page'
-      description={passwordAvailable ? t('auth.loginDescription') : ''}
-      title={t('auth.welcome')}
+      description={
+        passwordAvailable && !twoFactor ? t('auth.loginDescription') : ''
+      }
+      title={twoFactor?.title ?? t('auth.welcome')}
     >
       <AuthMethods
         labels={{

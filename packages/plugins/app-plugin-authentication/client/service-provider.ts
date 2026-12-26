@@ -1,8 +1,10 @@
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
   deviceAuthorizationClient,
+  twoFactorClient,
   usernameClient,
 } from 'better-auth/client/plugins';
+import { ShieldCheckIcon } from 'lucide-react';
 import type { ClientApplication } from '@nocobase/app-client';
 import { resolveAppUrl } from '@nocobase/app-client';
 import type {
@@ -60,6 +62,12 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     types.register({
       type: 'device-authorization',
       clientPlugin: () => deviceAuthorizationClient(),
+    });
+    types.register({
+      type: 'two-factor',
+      icon: ShieldCheckIcon,
+      clientPlugin: () => twoFactorClient(),
+      accountSecurityPanel: () => import('./components/two-factor-panel.js'),
     });
     container.instance(clientAuthenticatorTypesToken, types);
     container.instance(

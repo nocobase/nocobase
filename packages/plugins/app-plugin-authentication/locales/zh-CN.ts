@@ -31,6 +31,7 @@ const zhCN: AuditLocaleResource = {
       username: '用户名登录',
       deviceAuthorization: '命令行登录',
       bearer: 'Bearer 令牌',
+      twoFactor: '两步验证',
       social: '社交登录',
       oidc: '单点登录（OIDC）',
     },
@@ -66,6 +67,12 @@ const zhCN: AuditLocaleResource = {
       scopesHint: '应用向提供方申请的范围。留空时为 openid、profile 和 email。',
       pkce: 'PKCE',
       pkceHint: '防止登录授权码被他人使用。仅在提供方不支持时关闭。',
+      issuer: '验证器中显示的名称',
+      issuerHint:
+        '用户在 Google Authenticator、1Password 等 App 里看到的名称。留空时为 NocoBase。',
+      trustDeviceDays: '信任设备时长（天）',
+      trustDeviceDaysHint:
+        '0 到 365。在此期间，受信任的设备登录时不再要求验证码；0 表示每次登录都验证。',
     },
     signUp: {
       create: '创建用户',
@@ -90,6 +97,7 @@ const zhCN: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}必须是时长，例如 30s、10m 或 1h。',
+      trustDeviceDays: '{{label}}必须是 0 到 365 之间的整数。',
     },
     errors: {
       readOnly: '此应用无法在运行时修改配置。',

@@ -30,6 +30,9 @@ const operations: ReadonlyMap<string, Descriptor> = new Map([
   ['/revoke-other-sessions', ['revokeSessions']],
   ['/link-social', ['linkAccount']],
   ['/unlink-account', ['unlinkAccount']],
+  // The second step of a sign-in: a wrong code is recorded although nobody is signed in yet.
+  ['/two-factor/verify-totp', ['twoFactor', true]],
+  ['/two-factor/verify-backup-code', ['twoFactor', true]],
 ]);
 /** Endpoint families a Better Auth plugin adds, matched by prefix after the exact paths above. */
 const families: readonly (readonly [prefix: string, Descriptor])[] = [

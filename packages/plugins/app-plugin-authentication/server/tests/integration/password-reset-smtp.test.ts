@@ -148,7 +148,11 @@ it.each([
     try {
       const capabilities = await app.request('/authentication/capabilities');
       expect(await capabilities.json()).toEqual({
-        data: { passwordResetAvailable: true, passwordSignInAvailable: true },
+        data: {
+          passwordResetAvailable: true,
+          passwordSignInAvailable: true,
+          trustDeviceDays: 0,
+        },
       });
       const signedUp = await app.request(
         '/auth/sign-up/email',
@@ -272,6 +276,7 @@ it('sends reset and verification emails through the first mailer added at runtim
         data: {
           passwordResetAvailable: boolean;
           passwordSignInAvailable: true;
+          trustDeviceDays: 0;
         };
       }
     ).data.passwordResetAvailable;

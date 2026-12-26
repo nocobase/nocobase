@@ -1,6 +1,6 @@
 import { ApiClientError, useService, useToaster } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { ChevronRightIcon, PlugIcon, RotateCcwIcon } from 'lucide-react';
+import { ChevronRightIcon, PlugIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -131,11 +131,8 @@ export function AuthenticatorForm({
   const [testing, setTesting] = useState(false);
   /** The authenticator that was added, which leaves the form. */
   const [added, setAdded] = useState<string>();
-  const [confirming, setConfirming] = useState<{
-    readonly accounts: number;
-    readonly restoring: boolean;
-  }>();
-  const [askingRestore, setAskingRestore] = useState(false);
+  /** How many linked accounts the change to confirm affects. */
+  const [confirming, setConfirming] = useState<number>();
 
   // A social provider returns to its own address, whatever the authenticator is called.
   const provider =
@@ -198,7 +195,6 @@ export function AuthenticatorForm({
       ? ssoCallbackUrl(authBase, name)
       : undefined);
   const testable = editable && type.testable;
-  const restorable = editable && authenticator?.restorable === true;
   const visible = fields.filter(({ path }) =>
     isFieldUsed(type.type, path, values),
   );
@@ -230,10 +226,7 @@ export function AuthenticatorForm({
     setSubmitted(false);
   };
 
-  const save = async ({
-    restoring = false,
-    confirmIdentityChange = false,
-  } = {}): Promise<void> => {
+  const save = async (confirmIdentityChange = false): Promise<void> => {
     setSaving(true);
     /** The settings were saved, so a refusal after that is only about the switch. */
     let partly = false;
@@ -248,19 +241,19 @@ export function AuthenticatorForm({
           enabled: true,
           ...input,
         });
-      else if (restoring || changed) {
+      else if (changed) {
         result = await api.update(name, {
           revision,
-          ...(restoring ? { restore: true } : input),
+          ...input,
           ...(confirmIdentityChange ? { confirmIdentityChange } : {}),
         });
         // What was saved is what the server has until it is read again; a typed secret is not shown any longer.
-        const next = initialValues(fields, restoring ? base : used(values));
+        const next = initialValues(fields, used(values));
         setBase(next);
         setValues(next);
         setSubmitted(false);
       }
-      if (companion?.dirty && !restoring) {
+      if (companion?.dirty) {
         partly = result !== undefined;
         // The first save moved the configuration on, so the switch is saved over what it is now.
         const switched = await companion.save(
@@ -272,11 +265,9 @@ export function AuthenticatorForm({
         showChange(
           toaster,
           t(
-            restoring
-              ? 'authenticatorUi.restore.done'
-              : creating
-                ? 'authenticatorUi.form.added'
-                : 'authenticatorUi.form.saved',
+            creating
+              ? 'authenticatorUi.form.added'
+              : 'authenticatorUi.form.saved',
             { name: shownName },
           ),
           result,
@@ -285,7 +276,7 @@ export function AuthenticatorForm({
       else onSaved({ name, type: type.type });
     } catch (cause) {
       const accounts = identityChangeAccounts(cause);
-      if (accounts !== undefined) setConfirming({ accounts, restoring });
+      if (accounts !== undefined) setConfirming(accounts);
       else {
         const reason = refusalMessage(
           cause,
@@ -376,12 +367,7 @@ export function AuthenticatorForm({
       ),
     );
   const empty =
-    !creating &&
-    !fields.length &&
-    !hints.length &&
-    !restorable &&
-    !testable &&
-    !companion;
+    !creating && !fields.length && !hints.length && !testable && !companion;
   if (empty && !settingsForm) return <></>;
 
   const nameField =
@@ -489,18 +475,6 @@ export function AuthenticatorForm({
             saving={saving}
             waiting={reloading}
             onDiscard={discard}
-            actions={
-              restorable ? (
-                <Button
-                  variant='outline'
-                  disabled={testing || saving || reloading}
-                  onClick={() => setAskingRestore(true)}
-                >
-                  <RotateCcwIcon aria-hidden />
-                  {t('authenticatorUi.restore.action')}
-                </Button>
-              ) : undefined
-            }
           >
             {creating ? (
               <>
@@ -536,27 +510,13 @@ export function AuthenticatorForm({
         title={t('authenticatorUi.identityChange.title')}
         description={t('authenticatorUi.identityChange.description', {
           name: shownName,
-          total: confirming?.accounts ?? 0,
+          total: confirming ?? 0,
         })}
         action={t('authenticatorUi.identityChange.action')}
         onCancel={() => setConfirming(undefined)}
         onConfirm={() => {
           setConfirming(undefined);
-          void save({
-            restoring: confirming?.restoring,
-            confirmIdentityChange: true,
-          });
-        }}
-      />
-      <ConfirmDialog
-        open={askingRestore}
-        title={t('authenticatorUi.restore.title', { name: shownName })}
-        description={t('authenticatorUi.restore.description')}
-        action={t('authenticatorUi.restore.action')}
-        onCancel={() => setAskingRestore(false)}
-        onConfirm={() => {
-          setAskingRestore(false);
-          void save({ restoring: true });
+          void save(true);
         }}
       />
     </>

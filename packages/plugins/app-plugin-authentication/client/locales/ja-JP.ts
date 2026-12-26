@@ -58,6 +58,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     LINKED_ACCOUNT_ALREADY_EXISTS: 'このアカウントはすでに連携されています。',
     CREDENTIAL_ACCOUNT_NOT_FOUND:
       'このアカウントにはパスワードが設定されていません。',
+    INVALID_CODE:
+      'コードが正しくありません。スマートフォンの時刻が合っているか確認し、現在のコードを入力してください。',
+    INVALID_BACKUP_CODE:
+      'バックアップコードが正しくないか、すでに使用されています。',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'コードの誤りが多すぎます。もう一度パスワードでサインインしてください。',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'コードの誤りが多すぎるため、アカウントを一時的にロックしました。15分後にもう一度お試しください。',
+    INVALID_TWO_FACTOR_COOKIE:
+      '時間が経過しました。もう一度パスワードでサインインしてください。',
+    TWO_FACTOR_NOT_ENABLED: 'このアカウントには2要素認証が設定されていません。',
+    TOTP_ALREADY_ENABLED:
+      '2要素認証はすでに設定されています。ページを再読み込みしてください。',
   },
   settings: {
     title: '認証',
@@ -151,9 +164,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       inviteEmail: '招待メール',
     },
     password: {
-      username: 'ユーザー名',
-      usernameValue:
-        '半角の英数字、アンダースコア、ピリオドで{{min}}〜{{max}}文字（大文字と小文字は区別しません）',
       minLength: '最小文字数',
       maxLength: '最大文字数',
       characters: '文字',
@@ -273,14 +283,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       'app.publicOrigin が設定されていないため、プロンプトでは現在表示中のアドレス（{{origin}}）を使っています。公開アドレスと同じか確認してください。',
     notes: '注意事項',
     after: 'デプロイ後',
-    twoFactor: {
-      title: '2要素認証を有効にする',
-      description:
-        '有効にすると、「アカウントとセキュリティ」で認証アプリを設定し、パスワードに続けて6桁のコードを入力できるようになります。コードの変更、データベースのマイグレーション、再デプロイが必要です。次のプロンプトを、アプリケーションのリポジトリで開発用エージェント（Claude Code や Codex など）に渡してください。このページでは何も保存されません。',
-      note1:
-        '利用は任意です。使いたい人が「アカウントとセキュリティ」で各自設定します。',
-      after: '「アカウントとセキュリティ」に「2要素認証」が表示されます。',
-    },
     passkey: {
       title: 'パスキーを有効にする',
       description:
@@ -362,19 +364,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
-    twoFactor: {
-      intro:
-        'この NocoBase アプリケーションで2要素認証を有効にしてください（Better Auth の公式プラグイン twoFactor）。',
-      add: 'server/config/auth.ts の plugins に better-auth/plugins の twoFactor({ issuer: {{appName}} }) を、client/config/auth.ts に better-auth/client/plugins の twoFactorClient() を追加してください。既存のプラグインは残します。',
-      migration:
-        'インストール済みの better-auth の twoFactor スキーマ（1.7.21 用はスキルに記載）に沿ったマイグレーションを database/main/migrations/ に追加してください。twoFactor テーブルを作成し、user に twoFactorEnabled を追加します。down も実装してください。better-auth 自体の migrate やスキーマ生成は実行しないでください。',
-      account:
-        '「アカウントとセキュリティ」に「2要素認証」のセクションを追加してください（ページを拡張するか、authentication({ accountSecurityComponentLoader }) で差し替え）。パスワードを入力して有効にし、認証アプリでコードを読み取って確認し、バックアップコードを保管し、あとから無効にもできるようにします。利用は全員任意のままとします。',
-      signIn:
-        'サインインページでは、サインインの応答が twoFactorRedirect の場合にコードの入力を求め、twoFactor.verifyTotp で完了してください。バックアップコードの場合は twoFactor.verifyBackupCode を使います。',
-      tests:
-        '「アカウントとセキュリティ」に「2要素認証」が表示されることを確認してください。マイグレーションとサインインの流れのテストを追加し、lint、typecheck、test、build を実行してください。',
-    },
     passkey: {
       intro:
         'この NocoBase アプリケーションでパスキーを有効にしてください（Better Auth の公式プラグイン passkey、パッケージは @better-auth/passkey）。',
@@ -473,13 +462,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       create: '追加して有効にする',
       advanced: '詳細設定',
     },
-    restore: {
-      title: '{{name}} を元に戻しますか？',
-      description:
-        'ここで保存した設定を削除し、デプロイの設定を再び使用します。',
-      action: 'デプロイの設定に戻す',
-      done: '{{name}} を元に戻しました',
-    },
     identityChange: {
       title: 'アカウントの識別方法を変更しますか？',
       description:
@@ -520,6 +502,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         'キーの作成と失効は API キーのページで行います。無効の間、既存のキーは保持されますが受け付けられません。',
       manage: 'API キーを管理',
     },
+    twoFactor: {
+      description:
+        'パスワードに続けてワンタイムコードを入力します。利用は任意で、各自が「{{link}}」で設定します。',
+    },
     activation: {
       title: '{{name}} を利用できるようにする',
       hint: 'この行を開発エージェントに渡してください。アプリケーションを再デプロイすると、この種類をここで追加できます。',
@@ -534,6 +520,19 @@ const jaJP: LocaleResource<typeof enUS> = {
       done: '{{name}} を削除しました',
       failed: '{{name}} を削除できませんでした。もう一度お試しください。',
     },
+  },
+  twoFactorSignIn: {
+    title: '2要素認証',
+    description: '認証アプリに表示されている6桁のコードを入力してください。',
+    code: '確認コード',
+    backupDescription:
+      '保存したバックアップコードを1つ入力してください。各コードは1回だけ使えます。',
+    backupCode: 'バックアップコード',
+    trust: 'このデバイスを{{duration}}間信頼する',
+    submit: '確認',
+    useBackup: 'バックアップコードを使う',
+    useApp: '認証アプリを使う',
+    back: 'サインインに戻る',
   },
   account: {
     title: 'アカウントとセキュリティ',
@@ -570,6 +569,42 @@ const jaJP: LocaleResource<typeof enUS> = {
       revokeOthers: 'ほかのデバイスからサインアウト',
       revokeOthersCount_one: 'ほかのデバイスからサインアウト（{{count}}台）',
       revokeOthersCount_other: 'ほかのデバイスからサインアウト（{{count}}台）',
+    },
+    twoFactor: {
+      title: '2要素認証',
+      descriptionOn:
+        'サインイン時に、パスワードに続けて認証アプリのコードを入力します。',
+      descriptionOff:
+        'サインイン時に、パスワードに続けて認証アプリのコードを入力します。パスワードが漏れても、それだけではサインインできません。',
+      noPassword:
+        'アカウントにパスワードが設定されていないため、2要素認証は必要ありません。',
+      setUp: '設定する',
+      newCodes: 'バックアップコードを再発行',
+      turnOff: '無効にする',
+      setUpTitle: '2要素認証を設定',
+      setUpDescription:
+        'Google Authenticator、Microsoft Authenticator、1Password などの認証アプリをスマートフォンに用意し、パスワードを入力して開始してください。',
+      continue: '続ける',
+      scan: '認証アプリで QR コードを読み取り、表示されたコードを入力してください。',
+      qrCode: '認証アプリ用の QR コード',
+      keyHint: '読み取れない場合は、このキーをアプリに入力してください：',
+      key: 'セットアップキー',
+      code: '6桁のコード',
+      verify: '確認して有効にする',
+      codesTitle: 'バックアップコードを保存',
+      codesDescription:
+        'スマートフォンが手元にないとき、1つのコードで1回サインインできます。表示されるのは今回だけなので、安全な場所に保管してください。',
+      copyCodes: 'コードをコピー',
+      done: '保存しました',
+      newCodesTitle: 'バックアップコードを再発行しますか？',
+      newCodesDescription:
+        '現在のバックアップコードは使えなくなります。続けるにはパスワードを入力してください。',
+      createCodes: '再発行',
+      turnOffTitle: '2要素認証を無効にしますか？',
+      turnOffDescription:
+        'サインインはパスワードだけになり、バックアップコードも使えなくなります。続けるにはパスワードを入力してください。',
+      turnedOn: '2要素認証を有効にしました',
+      turnedOff: '2要素認証を無効にしました',
     },
     devices: {
       title: 'サインイン中のデバイス',

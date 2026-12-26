@@ -6,6 +6,12 @@ import type { SignInMethodText } from '../../shared/settings.js';
 import { serverText } from '../request-text.js';
 import { testOidcConnection } from './oidc-test.js';
 import {
+  DEFAULT_TWO_FACTOR_ISSUER,
+  isTrustDeviceDays,
+  TRUST_DEVICE_DAYS,
+  twoFactorPlugin,
+} from './two-factor.js';
+import {
   defineAuthenticatorVariant,
   type AuthenticatorVariantDefinition,
 } from './conflicts.js';
@@ -27,6 +33,11 @@ interface DeviceEntry extends AuthenticatorEntry {
   readonly expiresIn?: string;
   readonly interval?: string;
   readonly clientIds?: readonly string[];
+}
+
+interface TwoFactorEntry extends AuthenticatorEntry {
+  readonly issuer?: string;
+  readonly trustDeviceDays?: number;
 }
 
 type SignUpPolicy = 'create' | 'existing';
@@ -120,6 +131,8 @@ function durationProblem(value: unknown): SignInMethodText | null {
     ? null
     : serverText('authenticators.problems.duration');
 }
+
+const TRUST_DEVICE_DAYS_MESSAGE = `must be a whole number of days from ${TRUST_DEVICE_DAYS.min} to ${TRUST_DEVICE_DAYS.max}.`;
 
 const CREDENTIAL_FIELDS: readonly AuthenticatorSettingField[] = [
   field('clientId', { required: true }),
@@ -255,6 +268,32 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
       },
     }),
     variant({ type: 'bearer' }),
+    variant({
+      type: 'two-factor',
+      fields: {
+        issuer: {
+          type: 'string',
+          default: DEFAULT_TWO_FACTOR_ISSUER,
+          writable: true,
+          description: 'The name authenticator apps show next to the code.',
+        },
+        trustDeviceDays: {
+          type: 'number',
+          default: TRUST_DEVICE_DAYS.default,
+          writable: true,
+          description:
+            'For how many days a trusted device is not asked for a code; 0 asks at every sign-in.',
+        },
+      },
+      validate(entry, context) {
+        // A value of another type is reported by the field itself.
+        if (
+          typeof entry.trustDeviceDays === 'number' &&
+          !isTrustDeviceDays(entry.trustDeviceDays)
+        )
+          context.error('trustDeviceDays', TRUST_DEVICE_DAYS_MESSAGE);
+      },
+    }),
     variant<SocialEntry>({
       ...socialRules,
       fields: {
@@ -316,7 +355,7 @@ export const builtinAuthenticatorVariants: readonly NormalizedConfigVariant[] =
     }),
   ];
 
-/** Registers `username`, `device-authorization`, `bearer`, `social` and `oidc`. */
+/** Registers `username`, `device-authorization`, `bearer`, `two-factor`, `social` and `oidc`. */
 export function registerBuiltinAuthenticators(
   registry: AuthenticatorTypeRegistry,
 ): void {
@@ -365,6 +404,34 @@ export function registerBuiltinAuthenticators(
     type: 'bearer',
     label: serverText('authenticators.types.bearer'),
     build: () => ({ plugins: [bearer()] }),
+  });
+  // Without `publicSignIn`: it adds a step to password sign-in and lets nobody in by itself, so it has no entry on the
+  // sign-in page and never counts as the last way to sign in.
+  registry.register<TwoFactorEntry>({
+    type: 'two-factor',
+    label: serverText('authenticators.types.twoFactor'),
+    fields: [
+      field('issuer', { hint: true, placeholder: DEFAULT_TWO_FACTOR_ISSUER }),
+      field('trustDeviceDays', {
+        type: 'number',
+        hint: true,
+        validate: (value) =>
+          isTrustDeviceDays(value)
+            ? null
+            : serverText('authenticators.problems.trustDeviceDays'),
+      }),
+    ],
+    build(entry) {
+      checkTypes(entry, { issuer: 'string' });
+      const { trustDeviceDays } = entry;
+      if (
+        trustDeviceDays !== undefined &&
+        trustDeviceDays !== null &&
+        !isTrustDeviceDays(trustDeviceDays)
+      )
+        throw new Error(`trustDeviceDays ${TRUST_DEVICE_DAYS_MESSAGE}`);
+      return { plugins: [twoFactorPlugin(entry)] };
+    },
   });
   registry.register<SocialEntry>({
     ...socialRules,

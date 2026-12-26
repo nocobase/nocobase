@@ -31,6 +31,7 @@ const jaJP: AuditLocaleResource = {
       username: 'ユーザー名でのサインイン',
       deviceAuthorization: 'コマンドラインでのサインイン',
       bearer: 'Bearer トークン',
+      twoFactor: '2要素認証',
       social: 'ソーシャルサインイン',
       oidc: 'シングルサインオン（OIDC）',
     },
@@ -72,6 +73,12 @@ const jaJP: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         'サインインコードが他人に使われることを防ぎます。プロバイダーが対応していない場合のみオフにしてください。',
+      issuer: '認証アプリに表示する名前',
+      issuerHint:
+        'Google Authenticator や 1Password などでコードの横に表示されます。空の場合は NocoBase です。',
+      trustDeviceDays: 'デバイスを信頼する日数',
+      trustDeviceDaysHint:
+        '0～365。この期間、信頼したデバイスではコードを求めません。0 の場合はサインインのたびに求めます。',
     },
     signUp: {
       create: 'ユーザーを作成',
@@ -101,6 +108,7 @@ const jaJP: AuditLocaleResource = {
     problems: {
       duration:
         '{{label}}には 30s、10m、1h のような時間の長さを指定してください。',
+      trustDeviceDays: '{{label}}には 0～365 の整数を指定してください。',
     },
     errors: {
       readOnly: 'このアプリは実行中に設定を変更できません。',

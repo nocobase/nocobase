@@ -54,26 +54,26 @@ function: Authentication settings
   },
   {
     "key": "authentication-settings.configure-two-factor",
-    "title": "An administrator updates the two-factor policy",
-    "expected": "Authentication settings show the saved second-factor policy.",
+    "title": "An administrator turns two-factor authentication on and changes its settings",
+    "expected": "Two-factor authentication is listed after Email & password and is off at first. Its description links to the Account & security page. Its switch turns it on at once, without a restart, and Account and security then offers it. The issuer and the number of days a device stays trusted apply once saved; 0 days asks for a code at every sign-in, on devices trusted before too, and more than 365 is refused. It does not count as a way to sign in when the last one is turned off.",
     "permission": true
   },
   {
     "key": "authentication-settings.enroll-two-factor",
-    "title": "A user enables an authenticator as a second factor",
-    "expected": "The security page shows an active authenticator for that account.",
+    "title": "A user sets up two-factor authentication",
+    "expected": "On Account and security, the user enters their password, scans the QR code or types the key into an authenticator app, and confirms with a first six-digit code. The backup codes are then shown once to copy and save, and the section says that it is on. A wrong password or code is refused, and leaving before the first code changes nothing.",
     "permission": true
   },
   {
     "key": "authentication-settings.sign-in-with-factor",
-    "title": "A user signs in with a password and authenticator code",
-    "expected": "The home page opens only after the valid second factor is accepted.",
+    "title": "A user signs in with a password and a second factor",
+    "expected": "After the password, the sign-in page asks for the six-digit code. The home page opens only once a valid code or an unused backup code is entered; each backup code works once. With Trust this device chosen, the next sign-in on that device asks for the password only. People who have not set it up sign in as before.",
     "permission": true
   },
   {
     "key": "authentication-settings.remove-two-factor",
-    "title": "A user removes their authenticator enrollment",
-    "expected": "The account's security page no longer lists the removed authenticator.",
+    "title": "A user turns off their two-factor authentication or replaces their backup codes",
+    "expected": "Both take the user's password. New backup codes replace the old ones, which stop working. Once turned off, the section offers to set it up again and the next sign-in asks for the password only.",
     "permission": true
   },
   {
@@ -104,8 +104,8 @@ function: Authentication settings
   },
   {
     "key": "authentication-settings.open-method-guide",
-    "title": "An administrator opens the two-factor or passkey guide by its address",
-    "expected": "The guide shows in place of the Authentication page, matching the address and breadcrumb; going back shows the Authentication page. The page itself offers neither method."
+    "title": "An administrator opens the passkey guide by its address",
+    "expected": "The guide shows in place of the Authentication page, matching the address and breadcrumb; going back shows the Authentication page. The page itself does not offer passkeys."
   },
   {
     "key": "authentication-settings.linkable-providers",
@@ -153,7 +153,7 @@ function: Authentication settings
   {
     "key": "auth.settings-access",
     "title": "A member opens the Authentication settings",
-    "expected": "One Authentication entry opens the settings. Without page access its URL and those of the two-factor and passkey guides show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
+    "expected": "One Authentication entry opens the settings. Without page access its URL and that of the passkey guide show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
     "permission": true
   },
   {

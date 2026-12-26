@@ -15,6 +15,7 @@ import type {
   AuthenticatorUpdateInput,
   AuthenticatorView,
 } from '../../shared/authenticators.js';
+import { forgetPasswordResetCapability } from '../password-reset-capability.js';
 import { useAnswer, type AnswerQuery } from './data.js';
 
 export type {
@@ -73,7 +74,11 @@ export function useAuthenticatorApi(): AuthenticatorApi {
           method,
           ...(json === undefined ? {} : { json }),
         })
-        .then(({ data }) => data);
+        .then(({ data }) => {
+          // It tells for how long a device can be trusted, which a change may have moved.
+          forgetPasswordResetCapability(api);
+          return data;
+        });
     const at = (name: string) => `${PATH}/${encodeURIComponent(name)}`;
     return {
       revision: () =>

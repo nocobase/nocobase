@@ -166,18 +166,18 @@ describe('the frame of the Authentication page', () => {
   it('renders the guide its address names', () => {
     i18n.resource = enUS;
     render(
-      <MemoryRouter initialEntries={['/settings/authentication/two-factor']}>
+      <MemoryRouter initialEntries={['/settings/authentication/passkey']}>
         <Routes>
           <Route
             path='/settings/authentication'
             element={<AuthenticationSettingsPage />}
           >
-            <Route path='two-factor' element={<p>Two-factor guide</p>} />
+            <Route path='passkey' element={<p>Passkey guide</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText('Two-factor guide')).toBeInTheDocument();
+    expect(screen.getByText('Passkey guide')).toBeInTheDocument();
   });
 });
 

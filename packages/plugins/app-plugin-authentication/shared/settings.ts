@@ -108,7 +108,7 @@ export interface AuthenticationSignInMethod {
     readonly message: string;
   }[];
   /** For a built-in method that is not configured: the guide that explains how to turn it on. */
-  readonly guide?: 'sso' | 'social' | 'twoFactor' | 'passkey';
+  readonly guide?: 'sso' | 'social' | 'passkey';
 }
 
 /** Which mail sender password reset uses, by name only. */

@@ -78,6 +78,7 @@ describe('AuthenticationServiceProvider', () => {
     expect(pluginIds()).toEqual([
       'username',
       'device-authorization',
+      'two-factor',
       'example',
     ]);
     expect(container.resolve(authenticationClientToken)).toBe(
@@ -107,7 +108,7 @@ describe('AuthenticationServiceProvider', () => {
     void fetchOptions?.onRequest?.(request as never);
     expect(request.headers.get('accept-language')).toBe('ja-JP');
     expect(onRequest).toHaveBeenCalledWith(request);
-    expect(pluginIds()).toEqual(['username', 'example']);
+    expect(pluginIds()).toEqual(['username', 'two-factor', 'example']);
     expect(client().plugins?.[0]).toBe(own);
     expect(clientPlugin).toHaveBeenCalledWith({
       type: 'example',
@@ -123,7 +124,11 @@ describe('AuthenticationServiceProvider', () => {
     expect(types.get('example')).toBeUndefined();
     types.register({ type: 'plain' });
     types.register(example(() => null));
-    expect(pluginIds()).toEqual(['username', 'device-authorization']);
+    expect(pluginIds()).toEqual([
+      'username',
+      'device-authorization',
+      'two-factor',
+    ]);
   });
 
   it.each([

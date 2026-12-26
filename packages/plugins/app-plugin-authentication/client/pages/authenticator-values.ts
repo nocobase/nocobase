@@ -177,7 +177,10 @@ function isGroup(value: unknown): value is Record<string, unknown> {
 }
 
 /** Settings read together besides an identifier and its secret, by path. */
-const PAIRS: Readonly<Record<string, string>> = { expiresIn: 'interval' };
+const PAIRS: Readonly<Record<string, string>> = {
+  expiresIn: 'interval',
+  issuer: 'trustDeviceDays',
+};
 
 /** The rows a type's fields are drawn in: one each, except for two that belong together, such as an id and its secret. */
 export function fieldRows(
@@ -189,10 +192,12 @@ export function fieldRows(
     const paired =
       before &&
       !second &&
-      before.type === 'string' &&
-      field.type === 'string' &&
       !before.options &&
-      ((field.secret && !before.secret) || PAIRS[before.path] === field.path);
+      (PAIRS[before.path] === field.path ||
+        (before.type === 'string' &&
+          field.type === 'string' &&
+          field.secret &&
+          !before.secret));
     if (paired) rows.at(-1)!.push(field);
     else rows.push([field]);
   }

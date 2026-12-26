@@ -8,7 +8,6 @@ import {
   AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
   AUTHENTICATION_SETTINGS_ROUTE_ID,
   AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-  AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
 } from '../../routes.js';
 
 const componentLoader = async () => ({ default: () => null });
@@ -67,7 +66,6 @@ describe('the settings pages the authentication plugin registers', () => {
       ),
     ).toEqual([
       AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
       AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
     ]);
     const replaced = authentication({
@@ -78,35 +76,21 @@ describe('the settings pages the authentication plugin registers', () => {
     ).toEqual([AUTHENTICATION_SETTINGS_ROUTE_ID]);
     for (const id of [
       AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
-      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
       AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
     ])
       expect(byId(id)?.componentLoader).toEqual(expect.any(Function));
   });
 
-  it('puts the two-factor and passkey guides under the settings page and out of the menu', async () => {
-    for (const [id, path, title] of [
-      [
-        AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
-        '/settings/authentication/two-factor',
-        'guide.twoFactor.title',
-      ],
-      [
-        AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
-        '/settings/authentication/passkey',
-        'guide.passkey.title',
-      ],
-    ] as const) {
-      const route = byId(id);
-      expect(route).toMatchObject({
-        path,
-        breadcrumb: { title },
-      });
-      expect(route?.navigation).toBeUndefined();
-      expect((await route?.componentLoader?.())?.default).toEqual(
-        expect.any(Function),
-      );
-    }
+  it('puts the passkey guide under the settings page and out of the menu', async () => {
+    const route = byId(AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID);
+    expect(route).toMatchObject({
+      path: '/settings/authentication/passkey',
+      breadcrumb: { title: 'guide.passkey.title' },
+    });
+    expect(route?.navigation).toBeUndefined();
+    expect((await route?.componentLoader?.())?.default).toEqual(
+      expect.any(Function),
+    );
   });
 
   it('puts Account and security in Personal settings › Account, open to every signed-in person', () => {

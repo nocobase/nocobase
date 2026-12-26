@@ -16,8 +16,10 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { Link, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { usePasswordLogin } from '../../actions/use-password-login.js';
 import { useAuthentication } from '../../auth-provider.js';
 import type {
   AuthenticatorPlaceholder,
@@ -65,10 +67,13 @@ const namespaces = {
 /** What `GET /get-session` answers, and what else the page's Better Auth client sent. */
 let session: unknown;
 let authCalls: { readonly path: string; readonly body: unknown }[];
+/** What the server answers those by path, `[status, body]`; refused when absent. */
+let authAnswers: Record<string, readonly [number, unknown]>;
 
 beforeEach(() => {
   session = null;
   authCalls = [];
+  authAnswers = {};
   sessionStorage.clear();
   vi.stubGlobal(
     'fetch',
@@ -82,9 +87,11 @@ beforeEach(() => {
         path,
         body: JSON.parse(String(init?.body ?? 'null')) as unknown,
       });
-      return Promise.resolve(
-        Response.json({ message: 'Refused', code: 'REFUSED' }, { status: 400 }),
-      );
+      const [status, body] = authAnswers[path] ?? [
+        400,
+        { message: 'Refused', code: 'REFUSED' },
+      ];
+      return Promise.resolve(Response.json(body, { status }));
     }),
   );
 });
@@ -125,6 +132,7 @@ function SignInPage(): ReactElement {
   ]);
   const buttons = useAuthenticatorSignInButtons();
   const { signedOut } = useAuthentication();
+  const login = usePasswordLogin();
   return (
     <>
       {methods.map(({ id, label, content }) => (
@@ -137,9 +145,20 @@ function SignInPage(): ReactElement {
           {label}
         </button>
       ))}
+      <button
+        type='button'
+        onClick={() =>
+          void login.submit({ identifier: 'ann@example.com', password: 'pw' })
+        }
+      >
+        Sign in as Ann
+      </button>
       <button type='button' onClick={signedOut}>
         Sign out
       </button>
+      <output>{useLocation().pathname}</output>
+      <Link to='/register'>Sign up</Link>
+      <Link to='/login'>Sign in</Link>
     </>
   );
 }
@@ -167,7 +186,17 @@ function renderSignIn(
     route,
     namespaces,
     fetch: answerApi(({ path }) =>
-      path === 'authentication/signIn' ? { data: entries } : undefined,
+      path === 'authentication/signIn'
+        ? { data: entries }
+        : path === 'authentication/capabilities'
+          ? {
+              data: {
+                passwordResetAvailable: false,
+                passwordSignInAvailable: true,
+                trustDeviceDays: 7,
+              },
+            }
+          : undefined,
     ),
   });
 }
@@ -233,6 +262,108 @@ describe('the sign-in page', () => {
         expect.stringMatching(text),
       ]),
     );
+  });
+
+  describe('once a password was accepted that needs a second factor', () => {
+    const start = async () => {
+      authAnswers['sign-in/email'] = [
+        200,
+        { twoFactorRedirect: true, twoFactorMethods: ['totp'] },
+      ];
+      const page = await renderSignIn([oidc]);
+      await screen.findByRole('button', { name: 'Contoso' });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in as Ann' }));
+      return page;
+    };
+    const signedIn = () => {
+      session = { user, session: { id: 's1', userId: 'u1' } };
+    };
+
+    it('asks for nothing but the code, and signs in with it', async () => {
+      await start();
+      const code = await screen.findByLabelText('Verification code');
+      expect(screen.queryByText('Password form')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Contoso' })).toBeNull();
+      const verify = screen.getByRole('button', { name: 'Verify' });
+      // As the app shows it, with a space.
+      fill(code, '12 34');
+      expect(verify).toBeDisabled();
+      fill(code, '123 456');
+      expect(code).toHaveValue('123456');
+      authAnswers['two-factor/verify-totp'] = [401, { code: 'INVALID_CODE' }];
+      fireEvent.click(verify);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Incorrect code/u,
+      );
+
+      authAnswers['two-factor/verify-totp'] = [200, { token: 't' }];
+      signedIn();
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: 'Trust this device for 7 days',
+        }),
+      );
+      fireEvent.click(verify);
+      // Signed in: the step is over, and the real page then leaves for the application.
+      expect(await screen.findByText('Password form')).toBeVisible();
+      expect(authCalls.slice(1)).toEqual([
+        { path: 'two-factor/verify-totp', body: { code: '123456' } },
+        {
+          path: 'two-factor/verify-totp',
+          body: { code: '123456', trustDevice: true },
+        },
+      ]);
+    });
+
+    it('takes a backup code instead', async () => {
+      await start();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Use a backup code' }),
+      );
+      fill(screen.getByLabelText('Backup code'), ' aB3dE-fG4hI ');
+      authAnswers['two-factor/verify-backup-code'] = [200, { token: 't' }];
+      signedIn();
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+      expect(await screen.findByText('Password form')).toBeVisible();
+      expect(authCalls.at(-1)).toEqual({
+        path: 'two-factor/verify-backup-code',
+        body: { code: 'aB3dE-fG4hI' },
+      });
+    });
+
+    it('goes back to the password when asked to, and when the server waits no longer', async () => {
+      const page = await start();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to sign-in' }),
+      );
+      expect(screen.getByText('Password form')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Contoso' })).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in as Ann' }));
+      fill(await screen.findByLabelText('Verification code'), '123456');
+      authAnswers['two-factor/verify-totp'] = [
+        401,
+        { code: 'INVALID_TWO_FACTOR_COOKIE' },
+      ];
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+      expect(await screen.findByText('Password form')).toBeVisible();
+      expect(page.toasts().map(({ title }) => title)).toEqual([
+        'Too much time has passed. Sign in with your password again.',
+      ]);
+    });
+
+    it('is over once the person leaves for another page, and stays over when they come back', async () => {
+      await start();
+      await screen.findByLabelText('Verification code');
+      fireEvent.click(screen.getByRole('link', { name: 'Sign up' }));
+      expect(await screen.findByText('Password form')).toBeVisible();
+      fireEvent.click(screen.getByRole('link', { name: 'Sign in' }));
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(/^\/login$/u),
+      );
+      expect(screen.queryByLabelText('Verification code')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Contoso' })).toBeVisible();
+    });
   });
 
   describe('inside an identity provider’s own app', () => {
@@ -334,6 +465,140 @@ it('shows the section of each authenticator in use on the account page', async (
     },
   );
   expect(await screen.findByText('One-time codes of Ann')).toBeVisible();
+});
+
+describe('two-factor authentication on the account page', () => {
+  const totpURI =
+    'otpauth://totp/Acme:ann%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Acme';
+  const open = async (
+    person: object,
+    accounts: readonly object[] = [
+      { id: 'a1', providerId: 'credential', accountId: 'u1' },
+    ],
+  ) => {
+    session = { user: person, session: { id: 's1', userId: 'u1', token: 't' } };
+    function AccountPage(): ReactElement {
+      const { client, session: current } = useAuthentication();
+      return (
+        <AuthenticatorSecurityPanels
+          // The authorization plugin starts the page over with another session.
+          key={current?.session.id}
+          client={client}
+          user={current?.user}
+          accounts={{ items: accounts as never }}
+        />
+      );
+    }
+    const page = await renderWithApp(<AccountPage />, {
+      plugins: [authentication()],
+      namespaces,
+      fetch: answerApi(({ path }) =>
+        path === 'authentication/providers'
+          ? {
+              data: [],
+              meta: {
+                total: 0,
+                authenticators: [
+                  {
+                    name: 'two-factor',
+                    type: 'two-factor',
+                    label: 'Two-factor authentication',
+                  },
+                ],
+              },
+            }
+          : undefined,
+      ),
+    });
+    await screen.findByRole('heading', { name: 'Two-factor authentication' });
+    return page;
+  };
+  const press = (name: string) =>
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name }),
+    );
+  const enterPassword = (value = 'secret-password') =>
+    fill(screen.getByLabelText(/^Current password/u), value);
+
+  it('is set up with the password, a scanned key and a first code, and then shows the backup codes', async () => {
+    const page = await open(user);
+    fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    enterPassword();
+    authAnswers['two-factor/enable'] = [400, { code: 'INVALID_PASSWORD' }];
+    press('Continue');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Incorrect password.',
+    );
+    authAnswers['two-factor/enable'] = [
+      200,
+      { method: 'totp', totpURI, backupCodes: ['aaaaa-bbbbb', 'ccccc-ddddd'] },
+    ];
+    press('Continue');
+    expect(
+      await screen.findByRole('img', {
+        name: 'QR code for your authenticator app',
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
+    // The codes are of no use before the setup is complete.
+    expect(screen.queryByText('aaaaa-bbbbb')).toBeNull();
+
+    fill(screen.getByLabelText(/^Six-digit code/u), '123456');
+    authAnswers['two-factor/verify-totp'] = [200, { token: 't' }];
+    session = {
+      user: { ...user, twoFactorEnabled: true },
+      session: { id: 's2', userId: 'u1', token: 't2' },
+    };
+    press('Verify and turn on');
+    expect(await screen.findByText('aaaaa-bbbbb')).toBeVisible();
+    // Only saying they are saved closes them.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByText('ccccc-ddddd')).toBeVisible();
+    press('I have saved them');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await screen.findByRole('button', { name: 'Turn off' }),
+    ).toBeVisible();
+    expect(page.toasts().map(({ title }) => title)).toEqual([
+      'Two-factor authentication is on',
+    ]);
+  });
+
+  it('gives new backup codes and is turned off, each with the password', async () => {
+    const page = await open({ ...user, twoFactorEnabled: true });
+    fireEvent.click(screen.getByRole('button', { name: 'New backup codes' }));
+    enterPassword();
+    authAnswers['two-factor/generate-backup-codes'] = [
+      200,
+      { status: true, backupCodes: ['eeeee-fffff'] },
+    ];
+    press('Create new codes');
+    expect(await screen.findByText('eeeee-fffff')).toBeVisible();
+    press('I have saved them');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
+    enterPassword();
+    authAnswers['two-factor/disable'] = [200, { status: true }];
+    session = {
+      user: { ...user, twoFactorEnabled: false },
+      session: { id: 's3', userId: 'u1', token: 't3' },
+    };
+    press('Turn off');
+    expect(await screen.findByRole('button', { name: 'Set up' })).toBeVisible();
+    expect(page.toasts().map(({ title }) => title)).toEqual([
+      'Two-factor authentication is off',
+    ]);
+    expect(authCalls.map(({ body }) => body)).toEqual([
+      { password: 'secret-password' },
+      { password: 'secret-password' },
+    ]);
+  });
+
+  it('is not offered to somebody without a password', async () => {
+    await open(user, [{ id: 'a2', providerId: 'corp', accountId: 'x' }]);
+    expect(screen.getByText(/has no password/u)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Set up' })).toBeNull();
+  });
 });
 
 it('reads the names of the providers again when the person changes the language', async () => {
@@ -534,6 +799,10 @@ describe('managing authenticators', () => {
         { ...field, path: 'interval', label: 'Interval' },
       ]),
       builtin('bearer', 'Bearer token'),
+      builtin('two-factor', 'Two-factor authentication', [
+        { ...field, path: 'issuer', label: 'Issuer' },
+        { ...field, path: 'trustDeviceDays', label: 'Days', type: 'number' },
+      ]),
     );
   });
   afterEach(() => {
@@ -545,6 +814,12 @@ describe('managing authenticators', () => {
     named('device', 'device-authorization', 'Command line sign-in'),
     named('bearer', 'bearer', 'Bearer token'),
   ];
+  const twoFactor: AuthenticatorView = {
+    ...named('two-factor', 'two-factor', 'Two-factor authentication'),
+    enabled: false,
+    status: 'disabled',
+    values: { issuer: 'NocoBase', trustDeviceDays: 30 },
+  };
 
   interface ServerState {
     items: readonly AuthenticatorView[];
@@ -651,10 +926,11 @@ describe('managing authenticators', () => {
     });
   };
 
-  it('lists every way to sign in once, and neither two-factor authentication nor passkeys', async () => {
+  it('lists every way to sign in once, with two-factor authentication after the password, and no passkeys', async () => {
     await open({
       items: [
         ...deviceItems,
+        twoFactor,
         { ...corp, values: { ...corp.values, label: 'Contoso' } },
         { ...corp, name: 'old', enabled: false, status: 'disabled' },
       ],
@@ -665,12 +941,47 @@ describe('managing authenticators', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'Email & passwordOn',
+      'Two-factor authenticationOff',
       'Command line sign-inOn',
       'ContosoOn',
       'oldOff',
     ]);
     expect(await pane('Email & password')).toBeVisible();
-    expect(screen.queryByText(/passkey|two-factor/iu)).toBeNull();
+    expect(screen.queryByText(/passkey/iu)).toBeNull();
+  });
+
+  it('turns two-factor authentication on at once and saves its settings with the form', async () => {
+    const { writes, page } = await open({ items: [...deviceItems, twoFactor] });
+    choose(/^Two-factor/u);
+    const settings = within(await pane('Two-factor authentication'));
+    expect(settings.getByText(/Nobody has to use it/u)).toHaveTextContent(
+      /set it up for themselves in Account & security\.$/u,
+    );
+    expect(
+      settings.getByRole('link', { name: 'Account & security' }),
+    ).toHaveAttribute('href', '/me/security');
+    fireEvent.click(
+      settings.getByRole('switch', { name: 'Use Two-factor authentication' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map(({ title }) => title)).toEqual([
+        'Two-factor authentication is on',
+      ]),
+    );
+    await waitFor(() => expect(settings.getByLabelText('Days')).toBeEnabled());
+    fill(settings.getByLabelText('Days'), '0');
+    fireEvent.click(settings.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes.map(({ path, json }) => ({ path, body: json }))).toEqual([
+      {
+        path: 'authentication/settings/authenticators/two-factor',
+        body: { revision: 'r1', enabled: true },
+      },
+      {
+        path: 'authentication/settings/authenticators/two-factor',
+        body: { revision: 'r1', values: { trustDeviceDays: 0 } },
+      },
+    ]);
   });
 
   it('does not say where an authenticator comes from, whatever its type', async () => {
@@ -1116,40 +1427,6 @@ describe('managing authenticators', () => {
     expect(await pane('Add an authenticator')).toBeVisible();
   });
 
-  it('restores the deployed settings after asking, twice when accounts are recognized differently', async () => {
-    const { writes, page } = await open({
-      at: 'item=authenticator:corp',
-      items: [{ ...corp, source: 'file', deletable: false, restorable: true }],
-      answer: ({ json }) =>
-        (json as { confirmIdentityChange?: boolean }).confirmIdentityChange
-          ? done
-          : refusal(
-              'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
-              'Confirm it.',
-              { linkedAccountCount: 3 },
-            ),
-    });
-    press('Restore the deployed settings', await pane('corp'));
-    expect(writes).toEqual([]);
-    press(
-      'Restore the deployed settings',
-      await screen.findByRole('alertdialog', { name: 'Restore corp?' }),
-    );
-    press(
-      'Change anyway',
-      await screen.findByRole('alertdialog', {
-        name: 'Change how accounts are recognized?',
-      }),
-    );
-    await waitFor(() =>
-      expect(page.toasts()).toMatchObject([{ title: 'corp was restored' }]),
-    );
-    expect(writes.map(({ json }) => json)).toEqual([
-      { revision: 'r1', restore: true },
-      { revision: 'r1', restore: true, confirmIdentityChange: true },
-    ]);
-  });
-
   it.each([
     [{ canConfigure: false }, /Configure permission/u],
     [{ storeEnabled: false }, /keeps no configuration store/u],
@@ -1160,7 +1437,6 @@ describe('managing authenticators', () => {
       items: [
         {
           ...corp,
-          restorable: true,
           status: 'error',
           diagnostic: 'Bad address.',
         },
@@ -1174,12 +1450,7 @@ describe('managing authenticators', () => {
       'aria-disabled',
       'true',
     );
-    for (const name of [
-      'Save',
-      'Restore the deployed settings',
-      'Add an authenticator',
-      'Actions for corp',
-    ])
+    for (const name of ['Save', 'Add an authenticator', 'Actions for corp'])
       expect(screen.queryByRole('button', { name })).toBeNull();
   });
 

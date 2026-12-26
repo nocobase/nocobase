@@ -113,6 +113,7 @@ catalog:
   publint: ^0.3.24
   quickjs-emscripten-core: 0.31.0
   react: ^19.2.8
+  qrcode.react: 4.2.0
   react-day-picker: 10.0.1
   react-dom: ^19.2.8
   react-i18next: ^17.1.13

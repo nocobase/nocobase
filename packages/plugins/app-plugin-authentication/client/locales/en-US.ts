@@ -95,9 +95,6 @@ const messages = {
       inviteEmail: 'Invitation emails',
     },
     password: {
-      username: 'Username',
-      usernameValue:
-        '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
       minLength: 'Minimum length',
       maxLength: 'Maximum length',
       characters: 'characters',
@@ -218,14 +215,6 @@ const messages = {
       'app.publicOrigin is not set, so the prompt uses the address you are browsing ({{origin}}). Confirm it is the public address.',
     notes: 'Notes',
     after: 'After deploying',
-    twoFactor: {
-      title: 'Turn on two-factor authentication',
-      description:
-        'Once it is on, people set up an authenticator app in Account and security, and after their password they enter a 6-digit code. It takes a code change, a database migration and a redeployment: give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). This page saves nothing.',
-      note1:
-        'Nobody is forced to use it: each person sets it up for themselves in Account and security.',
-      after: 'Account and security shows a Two-factor authentication section.',
-    },
     passkey: {
       title: 'Turn on passkeys',
       description:
@@ -307,19 +296,6 @@ const messages = {
     },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
-    twoFactor: {
-      intro:
-        'Turn on two-factor authentication in this NocoBase application (the official Better Auth plugin twoFactor).',
-      add: 'In server/config/auth.ts, add twoFactor({ issuer: {{appName}} }) from better-auth/plugins to the plugins, and in client/config/auth.ts add twoFactorClient() from better-auth/client/plugins, keeping the plugins already there.',
-      migration:
-        'Add a migration in database/main/migrations/ that follows the twoFactor schema of the installed better-auth version (the Skill has the one for 1.7.21): create the twoFactor table and add twoFactorEnabled to user, with a down. Do not run better-auth’s own migrate or schema generation.',
-      account:
-        'Add a Two-factor authentication section to Account and security (extend the page or replace it with authentication({ accountSecurityComponentLoader })): people turn it on with their password, scan the code with an authenticator app, verify it, keep their backup codes and turn it off again. It stays optional for everyone.',
-      signIn:
-        'On the sign-in page, when sign-in answers twoFactorRedirect, ask for the code and finish with twoFactor.verifyTotp, or twoFactor.verifyBackupCode for a backup code.',
-      tests:
-        'Confirm Account and security shows the Two-factor authentication section. Add a migration test and a sign-in flow test, and run lint, typecheck, test and build.',
-    },
     passkey: {
       intro:
         'Turn on passkeys in this NocoBase application (the official Better Auth plugin passkey, from the @better-auth/passkey package).',
@@ -417,13 +393,6 @@ const messages = {
       create: 'Add and turn on',
       advanced: 'Advanced settings',
     },
-    restore: {
-      title: 'Restore {{name}}?',
-      description:
-        'The settings saved here are removed, and those of the deployment are used again.',
-      action: 'Restore the deployed settings',
-      done: '{{name}} was restored',
-    },
     identityChange: {
       title: 'Change how accounts are recognized?',
       description:
@@ -464,6 +433,10 @@ const messages = {
         'Keys are created and revoked on the API keys page. While this is off, existing keys are kept but not accepted.',
       manage: 'Manage API keys',
     },
+    twoFactor: {
+      description:
+        'Asks for a one-time code after the password. Nobody has to use it: people set it up for themselves in {{link}}.',
+    },
     activation: {
       title: 'Activate {{name}}',
       hint: 'Give this line to your development agent. Once the application is redeployed, this type can be added here.',
@@ -478,6 +451,19 @@ const messages = {
       done: '{{name}} was deleted',
       failed: 'Could not delete {{name}}. Please try again.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Two-factor authentication',
+    description: 'Enter the six-digit code from your authenticator app.',
+    code: 'Verification code',
+    backupDescription:
+      'Enter one of the backup codes you saved. Each works once.',
+    backupCode: 'Backup code',
+    trust: 'Trust this device for {{duration}}',
+    submit: 'Verify',
+    useBackup: 'Use a backup code',
+    useApp: 'Use the authenticator app',
+    back: 'Back to sign-in',
   },
   account: {
     title: 'Account & security',
@@ -513,6 +499,42 @@ const messages = {
       revokeOthers: 'Sign out of other devices',
       revokeOthersCount_one: 'Sign out of other devices ({{count}})',
       revokeOthersCount_other: 'Sign out of other devices ({{count}})',
+    },
+    twoFactor: {
+      title: 'Two-factor authentication',
+      descriptionOn:
+        'After your password, signing in asks for a code from your authenticator app.',
+      descriptionOff:
+        'Asks for a code from an authenticator app after your password, so nobody can sign in with your password alone.',
+      noPassword:
+        'Your account has no password, so there is nothing to protect with a second step.',
+      setUp: 'Set up',
+      newCodes: 'New backup codes',
+      turnOff: 'Turn off',
+      setUpTitle: 'Set up two-factor authentication',
+      setUpDescription:
+        'You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password. Enter your password to start.',
+      continue: 'Continue',
+      scan: 'Scan the QR code with your authenticator app, then enter the code it shows.',
+      qrCode: 'QR code for your authenticator app',
+      keyHint: 'Can’t scan it? Enter this key in the app instead:',
+      key: 'Setup key',
+      code: 'Six-digit code',
+      verify: 'Verify and turn on',
+      codesTitle: 'Save your backup codes',
+      codesDescription:
+        'Without your phone, each code signs you in once. They are shown only now, so keep them somewhere safe.',
+      copyCodes: 'Copy codes',
+      done: 'I have saved them',
+      newCodesTitle: 'Create new backup codes?',
+      newCodesDescription:
+        'Your current backup codes stop working. Enter your password to continue.',
+      createCodes: 'Create new codes',
+      turnOffTitle: 'Turn off two-factor authentication?',
+      turnOffDescription:
+        'Signing in will ask for your password alone, and your backup codes stop working. Enter your password to continue.',
+      turnedOn: 'Two-factor authentication is on',
+      turnedOff: 'Two-factor authentication is off',
     },
     devices: {
       title: 'Signed-in devices',

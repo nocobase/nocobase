@@ -56,6 +56,20 @@ const deDE: LocaleResource<typeof enUS> = {
       'Dieses externe Konto ist bereits mit einem anderen Benutzer verknüpft.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Sie haben dieses Konto bereits verknüpft.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Ihr Konto hat kein Passwort.',
+    INVALID_CODE:
+      'Falscher Code. Prüfen Sie, ob die Uhrzeit auf Ihrem Telefon stimmt, und geben Sie den aktuellen Code ein.',
+    INVALID_BACKUP_CODE:
+      'Dieser Backup-Code ist falsch oder wurde bereits verwendet.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Zu viele falsche Codes. Melden Sie sich erneut mit Ihrem Passwort an.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Zu viele falsche Codes. Das Konto ist vorübergehend gesperrt. Versuchen Sie es in 15 Minuten erneut.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Es ist zu viel Zeit vergangen. Melden Sie sich erneut mit Ihrem Passwort an.',
+    TWO_FACTOR_NOT_ENABLED:
+      'Für dieses Konto ist keine Zwei-Faktor-Authentifizierung eingerichtet.',
+    TOTP_ALREADY_ENABLED:
+      'Die Zwei-Faktor-Authentifizierung ist bereits eingerichtet. Laden Sie die Seite neu.',
   },
   settings: {
     title: 'Authentifizierung',
@@ -151,9 +165,6 @@ const deDE: LocaleResource<typeof enUS> = {
       inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
-      username: 'Benutzername',
-      usernameValue:
-        '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
       minLength: 'Mindestlänge',
       maxLength: 'Höchstlänge',
       characters: 'Zeichen',
@@ -277,15 +288,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'app.publicOrigin ist nicht gesetzt, daher verwendet der Prompt die Adresse, die Sie gerade aufrufen ({{origin}}). Prüfen Sie, ob es die öffentliche Adresse ist.',
     notes: 'Hinweise',
     after: 'Nach der Bereitstellung',
-    twoFactor: {
-      title: 'Zwei-Faktor-Authentifizierung aktivieren',
-      description:
-        'Ist sie aktiv, richten Personen unter „Konto und Sicherheit“ eine Authenticator-App ein und geben nach ihrem Passwort einen 6-stelligen Code ein. Dafür sind eine Codeänderung, eine Datenbankmigration und eine erneute Bereitstellung nötig: Geben Sie den folgenden Prompt Ihrem Entwicklungsagenten (Claude Code, Codex und Ähnliche, im Repository der Anwendung). Diese Seite speichert nichts.',
-      note1:
-        'Niemand wird gezwungen, sie zu nutzen: Jede Person richtet sie selbst unter „Konto und Sicherheit“ ein.',
-      after:
-        '„Konto und Sicherheit“ zeigt einen Abschnitt „Zwei-Faktor-Authentifizierung“.',
-    },
     passkey: {
       title: 'Passkeys aktivieren',
       description:
@@ -368,19 +370,6 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Sag mir danach, welche Dateien du geändert hast und welche Umgebungsvariablen die Bereitstellung setzen muss.',
-    twoFactor: {
-      intro:
-        'Aktiviere die Zwei-Faktor-Authentifizierung in dieser NocoBase-Anwendung (das offizielle Better-Auth-Plugin twoFactor).',
-      add: 'Füge in server/config/auth.ts twoFactor({ issuer: {{appName}} }) aus better-auth/plugins zu den plugins hinzu und in client/config/auth.ts twoFactorClient() aus better-auth/client/plugins, und behalte die bereits vorhandenen Plugins bei.',
-      migration:
-        'Füge in database/main/migrations/ eine Migration hinzu, die dem twoFactor-Schema der installierten better-auth-Version folgt (der Skill enthält das für 1.7.21): lege die Tabelle twoFactor an und füge twoFactorEnabled zu user hinzu, mit einem down. Führe weder das eigene migrate von better-auth noch die Schemagenerierung aus.',
-      account:
-        'Füge „Konto und Sicherheit“ einen Abschnitt „Zwei-Faktor-Authentifizierung“ hinzu (erweitere die Seite oder ersetze sie mit authentication({ accountSecurityComponentLoader })): Personen aktivieren sie mit ihrem Passwort, scannen den Code mit einer Authenticator-App, bestätigen ihn, bewahren ihre Backup-Codes auf und können sie wieder ausschalten. Sie bleibt für alle optional.',
-      signIn:
-        'Wenn die Anmeldung auf der Anmeldeseite twoFactorRedirect zurückgibt, frage den Code ab und schließe mit twoFactor.verifyTotp ab, oder mit twoFactor.verifyBackupCode für einen Backup-Code.',
-      tests:
-        'Bestätige, dass „Konto und Sicherheit“ den Abschnitt „Zwei-Faktor-Authentifizierung“ zeigt. Füge einen Migrationstest und einen Test für den Anmeldeablauf hinzu und führe lint, typecheck, test und build aus.',
-    },
     passkey: {
       intro:
         'Aktiviere Passkeys in dieser NocoBase-Anwendung (das offizielle Better-Auth-Plugin passkey, aus dem Paket @better-auth/passkey).',
@@ -482,13 +471,6 @@ const deDE: LocaleResource<typeof enUS> = {
       create: 'Hinzufügen und einschalten',
       advanced: 'Erweiterte Einstellungen',
     },
-    restore: {
-      title: '{{name}} wiederherstellen?',
-      description:
-        'Die hier gespeicherten Einstellungen werden entfernt, und die der Bereitstellung gelten wieder.',
-      action: 'Bereitgestellte Einstellungen wiederherstellen',
-      done: '{{name}} wurde wiederhergestellt',
-    },
     identityChange: {
       title: 'Erkennung der Konten ändern?',
       description:
@@ -530,6 +512,10 @@ const deDE: LocaleResource<typeof enUS> = {
         'Schlüssel werden auf der Seite „API-Schlüssel“ erstellt und widerrufen. Beim Ausschalten bleiben vorhandene Schlüssel erhalten, werden aber nicht akzeptiert.',
       manage: 'API-Schlüssel verwalten',
     },
+    twoFactor: {
+      description:
+        'Fragt nach dem Passwort nach einem Einmalcode. Niemand muss sie nutzen: Jede Person richtet sie selbst unter „{{link}}“ ein.',
+    },
     activation: {
       title: '{{name}} aktivieren',
       hint: 'Geben Sie diese Zeile Ihrem Entwicklungs-Agenten. Nach dem erneuten Bereitstellen lässt sich dieser Typ hier hinzufügen.',
@@ -544,6 +530,20 @@ const deDE: LocaleResource<typeof enUS> = {
       done: '{{name}} wurde gelöscht',
       failed: '{{name}} konnte nicht gelöscht werden. Versuchen Sie es erneut.',
     },
+  },
+  twoFactorSignIn: {
+    title: 'Zwei-Faktor-Authentifizierung',
+    description:
+      'Geben Sie den sechsstelligen Code aus Ihrer Authentifizierungs-App ein.',
+    code: 'Bestätigungscode',
+    backupDescription:
+      'Geben Sie einen Ihrer gespeicherten Backup-Codes ein. Jeder gilt nur einmal.',
+    backupCode: 'Gespeicherter Backup-Code',
+    trust: 'Diesem Gerät für {{duration}} vertrauen',
+    submit: 'Bestätigen',
+    useBackup: 'Backup-Code verwenden',
+    useApp: 'Authentifizierungs-App verwenden',
+    back: 'Zurück zur Anmeldung',
   },
   account: {
     title: 'Konto und Sicherheit',
@@ -580,6 +580,43 @@ const deDE: LocaleResource<typeof enUS> = {
       revokeOthers: 'Auf anderen Geräten abmelden',
       revokeOthersCount_one: 'Auf anderen Geräten abmelden ({{count}})',
       revokeOthersCount_other: 'Auf anderen Geräten abmelden ({{count}})',
+    },
+    twoFactor: {
+      title: 'Zwei-Faktor-Authentifizierung',
+      descriptionOn:
+        'Bei der Anmeldung geben Sie nach dem Passwort einen Code aus Ihrer Authentifizierungs-App ein.',
+      descriptionOff:
+        'Bei der Anmeldung geben Sie nach dem Passwort einen Code aus einer Authentifizierungs-App ein. Ihr Passwort allein genügt dann nicht mehr.',
+      noPassword:
+        'Ihr Konto hat kein Passwort, daher ist kein zweiter Schritt nötig.',
+      setUp: 'Einrichten',
+      newCodes: 'Neue Backup-Codes',
+      turnOff: 'Ausschalten',
+      setUpTitle: 'Zwei-Faktor-Authentifizierung einrichten',
+      setUpDescription:
+        'Sie benötigen eine Authentifizierungs-App auf Ihrem Telefon, zum Beispiel Google Authenticator, Microsoft Authenticator oder 1Password. Geben Sie Ihr Passwort ein, um zu beginnen.',
+      continue: 'Weiter',
+      scan: 'Scannen Sie den QR-Code mit Ihrer Authentifizierungs-App und geben Sie den angezeigten Code ein.',
+      qrCode: 'QR-Code für Ihre Authentifizierungs-App',
+      keyHint:
+        'Scannen nicht möglich? Geben Sie stattdessen diesen Schlüssel in der App ein:',
+      key: 'Einrichtungsschlüssel',
+      code: 'Sechsstelliger Code',
+      verify: 'Prüfen und einschalten',
+      codesTitle: 'Backup-Codes speichern',
+      codesDescription:
+        'Ohne Ihr Telefon können Sie sich mit jedem Code einmal anmelden. Die Codes werden nur jetzt angezeigt. Bewahren Sie sie sicher auf.',
+      copyCodes: 'Codes kopieren',
+      done: 'Ich habe sie gespeichert',
+      newCodesTitle: 'Neue Backup-Codes erstellen?',
+      newCodesDescription:
+        'Ihre bisherigen Backup-Codes werden ungültig. Geben Sie Ihr Passwort ein, um fortzufahren.',
+      createCodes: 'Neue Codes erstellen',
+      turnOffTitle: 'Zwei-Faktor-Authentifizierung ausschalten?',
+      turnOffDescription:
+        'Für die Anmeldung genügt dann Ihr Passwort, und Ihre Backup-Codes werden ungültig. Geben Sie Ihr Passwort ein, um fortzufahren.',
+      turnedOn: 'Zwei-Faktor-Authentifizierung ist eingeschaltet',
+      turnedOff: 'Zwei-Faktor-Authentifizierung ist ausgeschaltet',
     },
     devices: {
       title: 'Angemeldete Geräte',
