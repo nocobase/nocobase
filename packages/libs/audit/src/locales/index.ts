@@ -13,6 +13,7 @@ const locales: LocaleLoaders = {
   'id-ID': () => import('./id-ID.js'),
   'ru-RU': () => import('./ru-RU.js'),
   'ko-KR': () => import('./ko-KR.js'),
+  'ar-EG': () => import('./ar-EG.js'),
 };
 
 export default locales;
