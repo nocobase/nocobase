@@ -146,8 +146,6 @@ export interface DocumentField {
   readonly remove?: 'detach' | 'delete';
 }
 
-export const APPROVAL_TIME_ZONE_HEADER = 'x-timezone';
-
 export function temporalDefault(
   field: DocumentField,
   now: Date,

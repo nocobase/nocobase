@@ -1,35 +1,42 @@
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon, CheckCheckIcon, Inbox } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircleIcon, Inbox } from 'lucide-react';
 import { useRef, useState, type ReactElement } from 'react';
-import { Link, useMatch, useNavigate } from 'react-router';
+import { useMatch, useNavigate } from 'react-router';
 
 import type { InboxItem } from '../api.js';
-import {
-  useInboxActions,
-  useInboxItems,
-  useInboxUnreadCount,
-} from '../inbox/index.js';
-import { relativeTime } from '../inbox-page/model.js';
+import { useInboxUnreadCount } from '../inbox/index.js';
 import { usePendingTotal } from './inbox-badge.js';
 import { Button } from './ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 import { cn } from 'cn';
 
-/** How many recent messages the header popover lists. */
-const RECENT_COUNT = 6;
-
 /** Where the button and its popover send the viewer: the inbox page, at `path`. */
 export interface InboxButtonOptions {
   readonly path: string;
 }
+
+// Outside `inboxKeys.all`: refreshing the inbox must not touch it.
+const POPOVER_BODY_KEY = ['notificationInApp', 'popoverBody'] as const;
 
 /** The header's inbox button: a popover with the latest messages, "Mark all read" and a link to the inbox page. */
 export function InboxButton({ path }: InboxButtonOptions): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  // The popover's contents are a download of their own, since every page shows the button. Pointing at or focusing the
+  // button starts it, so they are usually there when it opens.
+  const [wanted, setWanted] = useState(false);
+  const body = useQuery({
+    queryKey: POPOVER_BODY_KEY,
+    queryFn: async () =>
+      (await import('./inbox-popover-body.js')).InboxPopoverBody,
+    enabled: wanted || open,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const Body = body.data;
   const navigate = useNavigate();
   const onInboxPage = useMatch(path) !== null;
   const pending = usePendingTotal();
@@ -68,6 +75,8 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
                   aria-current={onInboxPage ? 'page' : undefined}
                   aria-label={label}
                   data-testid='inbox-header-button'
+                  onPointerEnter={() => setWanted(true)}
+                  onFocus={() => setWanted(true)}
                 />
               }
             />
@@ -85,8 +94,8 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
         className='max-h-(--available-height) w-[min(22rem,calc(100vw-1rem))] gap-0 p-0'
         aria-label={t('inboxButton.title')}
       >
-        {open ? (
-          <InboxPopoverBody
+        {!open ? null : Body ? (
+          <Body
             pending={pending}
             unread={unread}
             locale={i18n.language}
@@ -95,86 +104,7 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
             pageUrl={pageUrl()}
             onLeave={() => setOpen(false)}
           />
-        ) : null}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function InboxPopoverBody({
-  pending,
-  unread,
-  locale,
-  onOpenItem,
-  pendingUrl,
-  pageUrl,
-  onLeave,
-}: {
-  readonly pending: number;
-  readonly unread: number;
-  readonly locale: string;
-  readonly onOpenItem: (item: InboxItem) => void;
-  readonly pendingUrl: string;
-  readonly pageUrl: string;
-  readonly onLeave: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const toaster = useToaster();
-  const items = useInboxItems(RECENT_COUNT);
-  const actions = useInboxActions();
-  const recent = items.data?.pages[0]?.data ?? [];
-  const openItem = (item: InboxItem): void => {
-    // The inbox page marks what its address names once this settles without having marked it, and reports a failure.
-    if (!item.readAt) void actions.mark(item.id, 'read').catch(() => undefined);
-    onOpenItem(item);
-  };
-  return (
-    <div className='flex min-h-0 flex-col' data-testid='inbox-header-popover'>
-      <div className='flex items-center justify-between gap-2 border-b px-3 py-2'>
-        <span className='font-medium'>{t('inboxButton.title')}</span>
-        <Button
-          variant='ghost'
-          size='sm'
-          className='h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground'
-          disabled={unread === 0 || actions.pending}
-          onClick={() =>
-            // The hook restores the read state when the request fails; the viewer is told here.
-            void actions.readAll().catch(() =>
-              toaster.show({
-                type: 'error',
-                title: t('inbox.readAllFailed', {
-                  defaultValue:
-                    "Couldn't mark everything as read. Try again later.",
-                }),
-              }),
-            )
-          }
-        >
-          <CheckCheckIcon data-icon='inline-start' />
-          {t('inbox.readAll')}
-        </Button>
-      </div>
-      {pending > 0 ? (
-        <Link
-          to={pendingUrl}
-          onClick={onLeave}
-          className='flex items-center justify-between gap-2 border-b bg-primary/10 px-3 py-2 text-primary hover:bg-primary/15'
-        >
-          <span>{t('inbox.views.todo')}</span>
-          <span className='rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums'>
-            {pending}
-          </span>
-        </Link>
-      ) : null}
-      <div
-        className='min-h-0 overflow-y-auto'
-        aria-label={t('inboxButton.recent')}
-      >
-        {items.isPending ? (
-          <p className='px-3 py-6 text-center text-muted-foreground'>
-            {t('common.loading')}
-          </p>
-        ) : items.isError ? (
+        ) : body.isError && !body.isFetching ? (
           <div
             role='alert'
             className='flex flex-col items-center gap-2 px-3 py-6 text-center'
@@ -188,66 +118,23 @@ function InboxPopoverBody({
                 defaultValue: 'Unable to load the inbox',
               })}
             </p>
-            <p className='text-xs text-muted-foreground'>
-              {t('inbox.loadFailedDescription', {
-                defaultValue: 'Check your connection and try again.',
-              })}
-            </p>
             <Button
               variant='outline'
               size='sm'
-              disabled={items.isFetching}
-              onClick={() => void items.refetch()}
+              onClick={() => void body.refetch()}
             >
               {t('inbox.retry', { defaultValue: 'Retry' })}
             </Button>
           </div>
-        ) : recent.length === 0 ? (
-          <p className='px-3 py-6 text-center text-muted-foreground'>
-            {t('inboxButton.empty')}
-          </p>
         ) : (
-          <ul className='divide-y'>
-            {recent.map((item) => (
-              <li key={item.id}>
-                <button
-                  type='button'
-                  className='flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'
-                  onClick={() => openItem(item)}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'mt-1.5 size-2 shrink-0 rounded-full',
-                      item.readAt ? 'bg-transparent' : 'bg-primary',
-                    )}
-                  />
-                  <span className='min-w-0 flex-1'>
-                    <span
-                      className={cn(
-                        'block truncate',
-                        item.readAt ? 'text-muted-foreground' : 'font-medium',
-                      )}
-                    >
-                      {item.title}
-                    </span>
-                    <span className='block text-xs text-muted-foreground'>
-                      {relativeTime(item.createdAt, locale)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <p
+            role='status'
+            className='px-3 py-6 text-center text-muted-foreground'
+          >
+            {t('common.loading')}
+          </p>
         )}
-      </div>
-      <Link
-        to={pageUrl}
-        onClick={onLeave}
-        className='border-t px-3 py-2 text-center text-primary hover:bg-muted/60'
-      >
-        {t('inboxButton.viewAll')}
-      </Link>
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

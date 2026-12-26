@@ -798,6 +798,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     setPrices: '設定價格',
     chart: {
       title: '每日趨勢',
+      loadFailed: '圖表載入失敗',
       metric: '顯示',
       cost: '成本',
       tokens: 'Token',

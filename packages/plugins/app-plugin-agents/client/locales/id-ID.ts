@@ -861,6 +861,7 @@ const idID: LocaleResource<typeof enUS> = {
     setPrices: 'Atur harga',
     chart: {
       title: 'Tren harian',
+      loadFailed: 'Tidak dapat memuat grafik',
       metric: 'Tunjukkan',
       cost: 'Biaya',
       tokens: 'Token',

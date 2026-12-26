@@ -12,7 +12,7 @@ import { inboxKeys } from '../inbox/keys.js';
 import {
   useInboxReadiness,
   useInboxUnreadByCategory,
-} from '../inbox/use-inbox.js';
+} from '../inbox/use-inbox-unread.js';
 
 /** A registrant's text: plain, or a translation key with its namespace and default. */
 type KindText =

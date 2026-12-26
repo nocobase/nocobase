@@ -896,6 +896,7 @@ const esES: LocaleResource<typeof enUS> = {
     setPrices: 'Configurar precios',
     chart: {
       title: 'Tendencia diaria',
+      loadFailed: 'No se pudo cargar el gráfico',
       metric: 'Mostrar',
       cost: 'Costo',
       tokens: 'Fichas',

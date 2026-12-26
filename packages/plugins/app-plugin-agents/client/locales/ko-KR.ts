@@ -862,6 +862,7 @@ const koKR: LocaleResource<typeof enUS> = {
     setPrices: '가격 설정',
     chart: {
       title: '일별 추이',
+      loadFailed: '차트를 불러오지 못했습니다',
       metric: '표시',
       cost: '비용',
       tokens: '토큰',

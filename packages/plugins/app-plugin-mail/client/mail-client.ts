@@ -1,4 +1,4 @@
-import { ApiClientError, type ApiClient } from '@nocobase/app-client';
+import type { ApiClient } from '@nocobase/app-client';
 import type {
   MailAccountView,
   MailUpdatedAccountView,
@@ -47,7 +47,9 @@ import type {
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
 import type { MailMessageListRow } from '../shared/message-rows.js';
+import { requestMailUnreadCount } from './mail-unread-request.js';
 
+export { mailErrorMessage } from './mail-error-message.js';
 export { mailAdminAccountStatus } from '../shared/mail.js';
 export type { MailMessageListRow } from '../shared/message-rows.js';
 export type {
@@ -491,9 +493,7 @@ export class MailClient {
   }
 
   public getUnreadCount(): Promise<number> {
-    return this.client
-      .request<DataResponse<number>>({ path: 'mail/messages/countUnread' })
-      .then((response) => response.data);
+    return requestMailUnreadCount(this.client);
   }
 
   public startAuthorization(
@@ -972,32 +972,6 @@ export class MailClient {
       })
       .then((response) => response.data);
   }
-}
-
-/**
- * Text to show a user for a failed Mail call: the translation the server attached to its error, or `fallback`. An
- * error thrown in the browser carries its own, already translated, message. A server's `message` is developer text and
- * is never shown.
- */
-export function mailErrorMessage(cause: unknown, fallback: string): string {
-  if (cause instanceof ApiClientError) {
-    const localized = readLocalizedMessage(cause.payload);
-    return localized?.trim() ? localized : fallback;
-  }
-  return cause instanceof Error && cause.message.trim()
-    ? cause.message
-    : fallback;
-}
-
-function readLocalizedMessage(payload: unknown): string | undefined {
-  if (!payload || typeof payload !== 'object') return undefined;
-  const error = (payload as { readonly error?: unknown }).error;
-  if (!error || typeof error !== 'object') return undefined;
-  const localized = (error as { readonly localizedMessage?: unknown })
-    .localizedMessage;
-  if (!localized || typeof localized !== 'object') return undefined;
-  const message = (localized as { readonly message?: unknown }).message;
-  return typeof message === 'string' ? message : undefined;
 }
 
 function managedLogsQuery(
