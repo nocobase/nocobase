@@ -181,10 +181,16 @@ export default function DesktopRoutesPermissionsTab(props: PermissionTabProps) {
     }
 
     setSelectedIds(nextIds);
-    if (checked) {
-      await roleRoutesResource.remove({ values: selectedIds.filter((id) => !nextIds.includes(id)) });
-    } else {
-      await roleRoutesResource.add({ values: nextIds.filter((id) => !selectedIds.includes(id)) });
+    try {
+      if (checked) {
+        await roleRoutesResource.remove({ values: selectedIds.filter((id) => !nextIds.includes(id)) });
+      } else {
+        await roleRoutesResource.add({ values: nextIds.filter((id) => !selectedIds.includes(id)) });
+      }
+    } catch {
+      setSelectedIds((current) => (current === nextIds ? selectedIds : current));
+      roleRoutesService.refresh();
+      return;
     }
     await roleRoutesService.refreshAsync();
     ctx.message.success(t('Saved successfully'));

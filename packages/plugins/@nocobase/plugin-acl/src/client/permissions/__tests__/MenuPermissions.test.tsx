@@ -8,7 +8,7 @@
  */
 
 import type { Form } from '@formily/core';
-import { fireEvent, render, screen, waitFor, within } from '@nocobase/test/client';
+import { act, fireEvent, render, screen, waitFor, within } from '@nocobase/test/client';
 import { App } from 'antd';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@nocobase/client', async () => {
-  const ReactModule = await import('react');
+  const { useRequest } = await import('ahooks');
 
   return {
     css: () => 'menu-permissions-test-table',
@@ -103,44 +103,14 @@ vi.mock('@nocobase/client', async () => {
       },
     }),
     useCompile: () => (value: string) => value,
-    useRequest: (service: RequestService, options: UseRequestOptions = {}) => {
-      const [data, setData] = ReactModule.useState<{ data: MockRoute[] }>();
-      const serviceRef = ReactModule.useRef(service);
-      const optionsRef = ReactModule.useRef(options);
-
-      ReactModule.useEffect(() => {
-        const service = serviceRef.current;
-
-        if (typeof service !== 'function' && service?.resource === 'roles.desktopRoutes') {
-          mocks.rolesListRequests.push(service);
-          optionsRef.current.onSuccess?.({ data: mocks.selectedRoutes });
-        }
-      }, []);
-
-      const runAsync = vi.fn(async () => {
-        const service = serviceRef.current;
-
+    useRequest: (service: RequestService, options: UseRequestOptions = {}) =>
+      useRequest(async () => {
         if (typeof service === 'function') {
-          const response = await service();
-          setData(response);
-          return response;
+          return service();
         }
-      });
-
-      if (typeof service === 'function') {
-        return {
-          data,
-          loading: false,
-          run: runAsync,
-          runAsync,
-        };
-      }
-
-      return {
-        loading: false,
-        refresh: vi.fn(),
-      };
-    },
+        mocks.rolesListRequests.push(service);
+        return { data: mocks.selectedRoutes };
+      }, options),
   };
 });
 
@@ -166,16 +136,18 @@ const role = {
   updatedAt: '',
 };
 
-const renderMenuPermissions = () =>
-  render(
-    <App>
-      <RolesManagerContext.Provider value={{ role, setRole: mocks.setRole }}>
-        <DesktopAllRoutesProvider active>
-          <MenuPermissions active />
-        </DesktopAllRoutesProvider>
-      </RolesManagerContext.Provider>
-    </App>,
-  );
+const menuPermissions = (activeRole = role) => (
+  <App>
+    <RolesManagerContext.Provider value={{ role: activeRole, setRole: mocks.setRole }}>
+      <DesktopAllRoutesProvider active>
+        <MenuPermissions active />
+      </DesktopAllRoutesProvider>
+    </RolesManagerContext.Provider>
+  </App>
+);
+
+const renderMenuPermissions = () => render(menuPermissions());
+const routeCheckbox = (title: string) => within(screen.getByText(title).closest('tr')).getByRole('checkbox');
 
 describe('MenuPermissions', () => {
   beforeEach(() => {
@@ -351,5 +323,81 @@ describe('MenuPermissions', () => {
     await waitFor(() => {
       expect(mocks.rolesDesktopRoutesAdd).toHaveBeenCalledWith({ values: [10, 12] });
     });
+  });
+
+  it.each([true, false])('restores the last selection when saving a row fails (selected: %s)', async (selected) => {
+    mocks.selectedRoutes = selected ? [mocks.adminRoute] : [];
+    const save = selected ? mocks.rolesDesktopRoutesRemove : mocks.rolesDesktopRoutesAdd;
+    save.mockRejectedValueOnce(new Error('Save failed'));
+    renderMenuPermissions();
+    const row = (await screen.findByText('Admin route')).closest('tr');
+    const checkbox = within(row).getByRole('checkbox');
+    expect(checkbox).toHaveProperty('checked', selected);
+    fireEvent.click(checkbox);
+
+    await waitFor(() => expect(mocks.rolesListRequests).toHaveLength(2));
+    expect(checkbox).toHaveProperty('checked', selected);
+    expect(mocks.refreshAllAccessDesktopRoutes).not.toHaveBeenCalled();
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(checkbox).toHaveProperty('checked', !selected);
+  });
+
+  it.each([false, true])('reconciles overlapping row edits before removing a sibling (remove: %s)', async (remove) => {
+    const first = mocks.adminRoute;
+    const second = { id: 3, title: 'Second' };
+    const sibling = { id: 4, title: 'Sibling' };
+    const parent = { id: 5, title: 'Group', children: [second, sibling] };
+    mocks.desktopRoutesList.mockResolvedValue({ data: { data: [first, parent] } });
+    mocks.selectedRoutes = remove ? [first, parent, second, sibling] : [parent, sibling];
+    const save = remove ? mocks.rolesDesktopRoutesRemove : mocks.rolesDesktopRoutesAdd;
+    let finish: () => void;
+    save.mockRejectedValueOnce(new Error('First edit failed')).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderMenuPermissions();
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand row' }));
+
+    await act(async () => {
+      fireEvent.click(routeCheckbox(first.title));
+      fireEvent.click(routeCheckbox(second.title));
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(mocks.rolesListRequests).toHaveLength(1);
+    mocks.selectedRoutes = remove ? [first, parent, sibling] : [parent, second, sibling];
+    await act(async () => finish());
+
+    expect(mocks.rolesListRequests).toHaveLength(2);
+    expect(routeCheckbox(first.title)).toHaveProperty('checked', remove);
+    expect(routeCheckbox(second.title)).toHaveProperty('checked', !remove);
+    await act(async () => {
+      fireEvent.click(routeCheckbox(sibling.title));
+    });
+    expect(mocks.rolesDesktopRoutesRemove).toHaveBeenLastCalledWith({
+      values: remove ? [sibling.id, parent.id] : [sibling.id],
+    });
+  });
+
+  it('does not refresh a different role when a previous edit fails', async () => {
+    let fail: () => void;
+    mocks.rolesDesktopRoutesAdd.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => reject(new Error('Previous role edit failed'));
+        }),
+    );
+    const view = renderMenuPermissions();
+    await screen.findByText(mocks.adminRoute.title);
+    fireEvent.click(routeCheckbox(mocks.adminRoute.title));
+
+    view.rerender(menuPermissions({ ...role, name: 'other' }));
+    await waitFor(() => expect(routeCheckbox(mocks.adminRoute.title)).not.toBeChecked());
+    fireEvent.click(routeCheckbox(mocks.adminRoute.title));
+    await act(async () => fail());
+    expect(mocks.rolesListRequests.map((request) => request.resourceOf)).toEqual([role.name, 'other']);
+    expect(routeCheckbox(mocks.adminRoute.title)).toBeChecked();
   });
 });

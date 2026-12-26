@@ -17,7 +17,7 @@ import {
   useCompile,
   useRequest,
 } from '@nocobase/client';
-import { useLatest, useMemoizedFn } from 'ahooks';
+import { useLatest, useMemoizedFn, useUnmountedRef } from 'ahooks';
 import { Checkbox, message, Table, TableProps } from 'antd';
 import { uniq } from 'lodash';
 import React, { createContext, FC, useContext, useEffect, useMemo, useState } from 'react';
@@ -178,9 +178,13 @@ export const MenuPermissions: React.FC<{
   const allChecked = allIDList.length > 0 && allIDList.every((id) => selected.has(id));
   const disabled = unavailable || loading || !!error || !allIDList.length;
   const { refresh: refreshDesktopRoutes } = useAllAccessDesktopRoutes();
+  const currentRole = useLatest(role);
+  const unmounted = useUnmountedRef();
+  const rowEdits = React.useRef(new Map<string, { pending: number; failed: boolean }>()).current;
 
   const handleChange = async (checked: boolean, menuItem: MenuItem) => {
-    // 处理取消选中
+    let nextIds: number[];
+    let values: number[];
     if (checked) {
       let newIDList = IDList.filter((id) => id !== menuItem.id);
       const shouldRemove = [menuItem.id];
@@ -200,12 +204,8 @@ export const MenuPermissions: React.FC<{
         shouldRemove.push(...getAllChildrenId(menuItem.children));
       }
 
-      setIDList(newIDList);
-      await resource.remove({
-        values: shouldRemove,
-      });
-
-      // 处理选中
+      nextIds = newIDList;
+      values = shouldRemove;
     } else {
       const newIDList = [...IDList, menuItem.id];
       const shouldAdd = [menuItem.id];
@@ -225,16 +225,40 @@ export const MenuPermissions: React.FC<{
         shouldAdd.push(...childrenIDList);
       }
 
-      setIDList(uniq(newIDList));
-      await resource.add({
-        values: uniq(shouldAdd).filter((id) => !IDList.includes(id)),
-      });
+      nextIds = uniq(newIDList);
+      values = uniq(shouldAdd).filter((id) => !IDList.includes(id));
+    }
+
+    const edits = rowEdits.get(role.name) ?? { pending: 0, failed: false };
+    rowEdits.set(role.name, edits);
+    edits.pending++;
+    setIDList(nextIds);
+    try {
+      if (checked) {
+        await resource.remove({ values });
+      } else {
+        await resource.add({ values });
+      }
+    } catch {
+      edits.failed = true;
+      if (!unmounted.current && currentRole.current?.name === role.name) {
+        setIDList((current) => (current === nextIds ? IDList : current));
+      }
+      return;
+    } finally {
+      // An earlier failure must not reload a snapshot that predates a later write.
+      edits.pending--;
+      if (edits.pending === 0) {
+        rowEdits.delete(role.name);
+        if (edits.failed && !unmounted.current && currentRole.current?.name === role.name) {
+          refresh();
+        }
+      }
     }
     refreshDesktopRoutes();
     message.success(t('Saved successfully'));
   };
 
-  const currentRole = useLatest(role);
   const update = useMemoizedFn(async (name: string, allowNewMenu: boolean) => {
     await api.resource('roles').update({
       filterByTk: name,

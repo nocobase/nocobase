@@ -262,4 +262,23 @@ describe('DesktopRoutesPermissionsTab', () => {
       allowNewMenu: true,
     });
   });
+
+  it.each([true, false])('reloads the role after a failed row edit (selected: %s)', async (selected) => {
+    state.selected = selected ? [1, 2, 3, 4] : [];
+    const save = selected ? state.remove : state.add;
+    save.mockRejectedValueOnce(new Error('Save failed'));
+    renderPermissions();
+    await expandRoutes();
+    const reads = state.list.mock.calls.length;
+    fireEvent.click(checkbox('Leaf'));
+    await waitFor(() => expect(state.list.mock.calls.length).toBeGreaterThan(reads));
+    for (const name of ['Root', 'Group', 'Page', 'Leaf']) {
+      expect(checkbox(name)).toHaveProperty('checked', selected);
+    }
+    expect(state.success).not.toHaveBeenCalled();
+
+    fireEvent.click(checkbox('Leaf'));
+    await waitFor(() => expect(state.success).toHaveBeenCalledOnce());
+    expect(checkbox('Leaf')).toHaveProperty('checked', !selected);
+  });
 });
