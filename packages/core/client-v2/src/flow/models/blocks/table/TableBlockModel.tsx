@@ -738,9 +738,12 @@ const TableBlockContent = (props: {
     deps: [height, heightMode],
   });
   const tableScroll = useMemo(() => {
-    const y = scrollY && scrollY > 0 && dataSource?.length ? scrollY : undefined;
+    const isFixedHeight = heightMode === 'specifyValue' || heightMode === 'fullHeight';
+    // A defined scroll.y keeps rc-table from remounting rows. 'none' leaves max-height unconstrained until measured.
+    const fallbackY = isFixedHeight && !virtual ? 'none' : undefined;
+    const y = dataSource?.length ? scrollY || fallbackY : undefined;
     return { x: 'max-content', y };
-  }, [scrollY, dataSource?.length]);
+  }, [heightMode, virtual, scrollY, dataSource?.length]);
   return (
     <div ref={tableAreaRef} style={{ flex: 1, minHeight: 0 }}>
       <HighPerformanceSpin spinning={!!model.resource.loading}>
@@ -1146,7 +1149,7 @@ const HighPerformanceTable = React.memo(
           `
         : undefined;
 
-      const tableBodyMinHeightClass = tableScroll?.y
+      const tableBodyMinHeightClass = Number.isFinite(tableScroll?.y)
         ? css`
             .ant-table-body {
               min-height: ${tableScroll.y}px;
