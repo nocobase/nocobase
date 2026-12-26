@@ -1,5 +1,6 @@
 import type { ApiClient } from '@nocobase/app-client';
 
+import { loadMailClient } from './load-mail-client.js';
 import type { MailClient } from './mail-client.js';
 import { requestMailUnreadCount } from './mail-unread-request.js';
 
@@ -13,7 +14,7 @@ type MailCall = (...args: readonly unknown[]) => Promise<unknown>;
 export function createLazyMailClient(api: ApiClient): MailClient {
   let loaded: MailClient | undefined;
   const load = async (): Promise<MailClient> => {
-    const { MailClient } = await import('./mail-client.js');
+    const { MailClient } = await loadMailClient();
     return (loaded ??= new MailClient(api));
   };
   const calls = new Map<string, MailCall>([

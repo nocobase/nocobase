@@ -26,6 +26,7 @@ import {
   useMailNavigationBadge,
   useMailReauthBadge,
 } from './hooks/use-mail-navigation-badge.js';
+import { loadMailClient } from './load-mail-client.js';
 
 /** Where a business page sits in the application's navigation; `false` leaves it out of the menu. */
 export interface MailNavigationOptions {
@@ -192,7 +193,7 @@ export function mailRoutes(
  * two arrive in parallel, and one that cannot be downloaded fails as the page does, with its retry.
  */
 async function withMailClient<T>(page: Promise<T>): Promise<T> {
-  const [module] = await Promise.all([page, import('./mail-client.js')]);
+  const [module] = await Promise.all([page, loadMailClient()]);
   return module;
 }
 
