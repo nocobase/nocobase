@@ -236,6 +236,27 @@ test('importPluginArchive leaves no staging directory behind in storage/plugins'
   }
 });
 
+test('importPluginArchive keeps the installed plugin when a download ends before the gzip trailer', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'nocobase-cli-plugin-incomplete-'));
+  const storagePath = path.join(dir, 'storage');
+
+  try {
+    const name = '@nocobase/plugin-demo';
+    const installed = await importPluginArchive(await writePluginTarball(dir, name, '1.0.0'), storagePath);
+    const update = await fsp.readFile(await writePluginTarball(dir, name, '2.0.0'));
+    vi.stubGlobal('fetch', async () => new Response(update.subarray(0, -4)));
+
+    await expect(importPluginArchive('https://pkg.example.com/update.tgz', storagePath)).rejects.toThrow(
+      'Failed to extract plugin archive',
+    );
+    const manifest = await fsp.readFile(path.join(installed.outputDir, 'package.json'), 'utf8');
+    expect(JSON.parse(manifest).version).toBe('1.0.0');
+    expect(await fsp.readdir(installed.storagePluginsPath)).toEqual(['@nocobase']);
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('importPluginArchive downloads and extracts a remote plugin archive', async () => {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'nocobase-cli-plugin-import-remote-'));
   const storagePath = path.join(dir, 'storage');

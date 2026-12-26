@@ -12,10 +12,8 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { createGunzip } from 'node:zlib';
-import * as tar from 'tar';
+import { extractTarball } from './extract-tarball.js';
 import { fetchWithPreservedAuthRedirect } from './http-request.js';
 import { resolvePluginStoragePath } from './plugin-storage.js';
 import { run } from './run-npm.js';
@@ -345,7 +343,7 @@ export async function importPluginSource(
 
   try {
     try {
-      await pipeline(archive.stream, createGunzip(), tar.extract({ cwd: stageDir }));
+      await extractTarball(archive.stream, stageDir);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to extract plugin archive from ${archive.source}: ${message}`);

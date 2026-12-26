@@ -11,8 +11,7 @@ import path from 'node:path';
 import { access, mkdir, readFile, rm } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { createGunzip } from 'node:zlib';
-import * as tar from 'tar';
+import { extractTarball } from '../../../lib/extract-tarball.js';
 import type { ManagedAppRuntime } from '../../../lib/app-runtime.js';
 import { removeStoragePluginSymlink, resolvePluginStoragePath } from '../../../lib/plugin-storage.js';
 import { parseLicenseKey, readSavedLicenseKey, resolveLicensePkgUrl, type LicenseKeyData } from '../shared.js';
@@ -325,13 +324,7 @@ async function downloadPlugin(
       throw new Error('download response body is empty');
     }
 
-    await new Promise<void>((resolve, reject) => {
-      responseBodyToNodeReadable(response.body)
-        .pipe(createGunzip())
-        .pipe(tar.extract({ cwd: outputDir, strip: 1 }))
-        .on('finish', () => resolve())
-        .on('error', reject);
-    });
+    await extractTarball(responseBodyToNodeReadable(response.body), outputDir, 1);
 
     return {
       action,
