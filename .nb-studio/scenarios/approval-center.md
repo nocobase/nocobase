@@ -48,7 +48,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
-    "expected": "On a phone, after scrolling down a list and opening an approval, Back to list shows the list at the same position with the same search, the items loaded so far. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "expected": "On a phone, after scrolling down a list and opening an approval, both Back to list and the phone's Back gesture show the list at the same position with the same search and the items loaded so far. One more Back leaves the list, also after the approval closed by itself because it was decided. An approval opened from a link shows its list when Back to list is tapped. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
     "permission": true
   },
   {
@@ -65,6 +65,16 @@ function: Approval requests and tasks
     "key": "approvals.narrow-window",
     "title": "A person uses the approval center on a phone or in a narrow window",
     "expected": "Below 1024 pixels the list fills the page and choosing a row replaces it with the approval, with Back to list above it and no horizontal scrolling. On a wide window the approval's process card stands beside its content, and it moves below the content when the detail pane is narrower than 860 pixels."
+  },
+  {
+    "key": "approvals.phone-action-back",
+    "title": "An approver backs out of an action on a phone",
+    "expected": "Back closes the action's sheet and leaves the approval open. While the action is being submitted, Back leaves the sheet open until the result arrives."
+  },
+  {
+    "key": "approvals.phone-more-menu",
+    "title": "A person opens More on an approval on a phone",
+    "expected": "Each action in the menu stays on one line. A name too long for the screen is cut short, and the menu never reaches past the edge of the screen."
   },
   {
     "key": "approvals.phone-navigation",

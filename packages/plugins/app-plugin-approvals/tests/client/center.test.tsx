@@ -78,6 +78,9 @@ function History(): ReactElement {
       <button type='button' onClick={() => void navigate(-1)}>
         Go back
       </button>
+      <button type='button' onClick={() => void navigate('/approvals/pending')}>
+        Go to tasks
+      </button>
     </>
   );
 }
@@ -1164,6 +1167,144 @@ describe('the list beside its document', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('on a phone', () => {
+    const path = () => screen.getByLabelText('Location').textContent;
+    const press = (name: string) =>
+      // Behind an open dialog the page's buttons are hidden, while the browser's Back still works.
+      fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+    const scroller = () =>
+      document_().querySelector<HTMLElement>('[data-slot=approval-list]')!;
+
+    /** The task list, opened from another page and scrolled down, with its first document open. */
+    async function openFromList(act?: (call: ApiCall) => unknown) {
+      vi.stubGlobal('innerWidth', 390);
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        matches: media === '(max-width: 767px)',
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      Object.defineProperty(navigator, 'userActivation', {
+        configurable: true,
+        value: { isActive: true },
+      });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+        Reflect.deleteProperty(navigator, 'userActivation');
+      });
+      await open(
+        '/approvals/cc',
+        answer(() => [first, second], act),
+      );
+      await screen.findByText('Trip to Berlin');
+      press('Go to tasks');
+      await waitFor(() => expect(path()).toBe('/approvals/pending'));
+      await screen.findByText('Trip to Berlin');
+      scroller().scrollTop = 240;
+      fireEvent.scroll(scroller());
+      press('Trip to Berlin');
+      await shown('Trip to Berlin');
+      // A browser forgets the position of a list it no longer draws.
+      scroller().scrollTop = 0;
+    }
+
+    /** The list is where it was left, and one more step back leaves it. */
+    async function expectListLeftAsItWas() {
+      await waitFor(() => expect(path()).toBe('/approvals/pending'));
+      expect(
+        screen.queryByRole('heading', { name: 'Trip to Berlin' }),
+      ).toBeNull();
+      expect(scroller().scrollTop).toBe(240);
+      press('Go back');
+      await waitFor(() => expect(path()).toBe('/approvals/cc'));
+    }
+
+    it.each(['Back to list', 'Go back'])(
+      'returns to the scrolled list and leaves no second one behind (%s)',
+      async (way) => {
+        await openFromList();
+        press(way);
+        await expectListLeftAsItWas();
+      },
+    );
+
+    it('closes the action dialog before the document, but not while it submits', async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      await openFromList((call) =>
+        call.path.endsWith('/tasks/501/approve')
+          ? new Promise((resolve) => {
+              finish = resolve;
+            })
+          : undefined,
+      );
+      const documentPath = path();
+      press('Approve');
+      await screen.findByRole('dialog');
+      await act(async () => {});
+      press('Go back');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(path()).toBe(documentPath);
+      await shown('Trip to Berlin');
+
+      press('Approve');
+      const dialog = await screen.findByRole('dialog');
+      await act(async () => {});
+      const confirm = within(dialog).getByRole('button', {
+        name: 'Confirm: Approve',
+      });
+      fireEvent.click(confirm);
+      await waitFor(() => expect(confirm).toBeDisabled());
+      press('Go back');
+      await act(async () => {});
+      expect(screen.getByRole('dialog')).toBeVisible();
+      expect(path()).toBe(documentPath);
+      await act(async () =>
+        finish({
+          data: {
+            document: document({ myTasks: [] }),
+            task: task({ status: 'approved' }),
+            next: null,
+          },
+        }),
+      );
+      await expectListLeftAsItWas();
+    });
+
+    it('returns to the list after a decision made in the action dialog', async () => {
+      await openFromList((call) =>
+        call.path.endsWith('/tasks/501/approve')
+          ? {
+              data: {
+                document: document({ myTasks: [] }),
+                task: task({ status: 'approved' }),
+                next: null,
+              },
+            }
+          : undefined,
+      );
+      press('Approve');
+      const dialog = await screen.findByRole('dialog');
+      await act(async () => {});
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Confirm: Approve' }),
+      );
+      await expectListLeftAsItWas();
+    });
+
+    it('shows the list for a document opened by its address', async () => {
+      await open(
+        '/approvals/pending?item=7&task=501',
+        answer(() => [first, second]),
+      );
+      await shown('Trip to Berlin');
+      press('Back to list');
+      await waitFor(() => expect(path()).toBe('/approvals/pending'));
+      expect(
+        screen.queryByRole('heading', { name: 'Trip to Berlin' }),
+      ).toBeNull();
+    });
   });
 
   it.each([
