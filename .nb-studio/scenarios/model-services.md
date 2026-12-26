@@ -13,8 +13,13 @@ function: Agent model services
   {
     "key": "model-services.create",
     "title": "An operator registers a model service",
-    "expected": "A service with the saved name appears in model settings.",
+    "expected": "Provider type and name are marked as required, and so is the Base URL when the provider has no address of its own; Save stays disabled until they are filled in. A service with the saved name appears in model settings.",
     "permission": true
+  },
+  {
+    "key": "model-services.save-failure",
+    "title": "An operator's model service cannot be saved",
+    "expected": "The dialog stays open with everything typed, and the reason stands above the first field."
   },
   {
     "key": "model-services.edit",

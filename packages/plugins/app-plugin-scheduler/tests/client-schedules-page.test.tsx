@@ -207,6 +207,11 @@ describe('Schedules page', () => {
     expect(control('Pause “Task b”')?.getAttribute('role')).toBe('switch');
     expect(control('Run “Task b” now')).toBeDefined();
     expect(control('New task (phase 2)')).toBeUndefined();
+    // Where a task comes from is cut short in its column, and reads in full on hover.
+    const source = [
+      ...document.querySelectorAll('div.truncate.font-mono'),
+    ].find((line) => line.textContent?.includes(' · '));
+    expect(source?.getAttribute('title')).toBe(source?.textContent);
     // Each title opens the task's detail page.
     expect(
       [...document.querySelectorAll('a')].some(

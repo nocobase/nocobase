@@ -34,6 +34,7 @@ const idID: ConfigClientResource = {
       'Tersimpan. Perubahan berlaku setelah aplikasi dimulai ulang.',
     pendingRestart:
       'Beberapa perubahan yang disimpan berlaku setelah aplikasi dimulai ulang.',
+    valueRefused: 'Nilai ini tidak diterima.',
     invalid: 'Periksa nilai berikut: {{settings}}',
     conflict:
       'Orang lain mengubah konfigurasi lebih dulu. Perubahan Anda tetap ada; simpan lagi untuk menerapkannya.',

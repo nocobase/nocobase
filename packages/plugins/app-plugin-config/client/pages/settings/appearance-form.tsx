@@ -29,7 +29,7 @@ import { imageUrl, resolveLogo, resolveWatermark } from './brand-images.js';
 import { BrandMark } from './brand-mark.js';
 import { ImageField, type Uploads } from './image-field.js';
 import { Preview } from './preview.js';
-import { FieldHeader } from './setting-field.js';
+import { FieldHeader, RefusedNote } from './setting-field.js';
 import { useThemeColors } from './theme-colors.js';
 
 const LOGOS = ['light', 'dark', 'mark', 'markDark'] as const;
@@ -467,8 +467,11 @@ function TextField({
         value={text(field.value)}
         placeholder={placeholder}
         disabled={!field.editable}
+        aria-invalid={field.refused || undefined}
+        aria-describedby={field.refused ? `${id}-error` : undefined}
         onChange={(event) => field.set(event.target.value)}
       />
+      <RefusedNote field={field} id={`${id}-error`} t={t} />
     </div>
   );
 }
@@ -509,6 +512,7 @@ function CardChoices({
       >
         {children}
       </RadioGroupPrimitive>
+      <RefusedNote field={field} t={t} />
     </div>
   );
 }
@@ -561,6 +565,7 @@ function Segmented({
           </RadioPrimitive.Root>
         ))}
       </RadioGroupPrimitive>
+      <RefusedNote field={field} t={t} />
       {note && <p className='text-xs text-muted-foreground'>{note}</p>}
     </div>
   );

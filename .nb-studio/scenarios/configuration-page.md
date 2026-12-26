@@ -10,6 +10,11 @@ function: Appearance
     "expected": "Opening Appearance in System settings shows the application branding, theme, layout and default language controls; the preview follows every unsaved change and stays beside the form while scrolling on a wide screen, Save stores them together without a restart, and after reloading the page the browser title and the sidebar show the new values; leaving with unsaved changes asks first."
   },
   {
+    "key": "configuration-page.appearance-save-failure",
+    "title": "An administrator's appearance changes cannot be saved",
+    "expected": "The reason stands above the form and is scrolled into view, a setting whose value was refused says so under its own field, and every change stays in place to be saved again. Once the refused values, or all changes, are set back to what is in use, the reason is gone and does not return with the next change."
+  },
+  {
     "key": "configuration-page.brand-images",
     "title": "An administrator uploads the logos and the browser tab icon",
     "expected": "Each logo and the browser tab icon show a picture of the current image on a light or dark ground beside its address; Upload accepts a PNG, JPEG, WebP, SVG or ICO image of at most 2 MB and puts its address in the draft, while another file or a larger one is refused with a message and changes nothing; Save waits while an image is still uploading, and Discard, or typing another address meanwhile, keeps what was chosen instead of the upload's address; an address that is not a path or a web address, or an image that fails to load, is marked with a message. After saving, the sidebar, the browser tab and the sign-in page show the uploaded images, also when the application runs below a path such as /main/; an application without a configuration store or a disk keeps the address fields and turns Upload off with a note."

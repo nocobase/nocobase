@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import {
   useId,
-  useRef,
   useState,
   type FormEvent,
   type ReactElement,
@@ -40,6 +39,7 @@ import { canUnlink, linkCallbackUrl } from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 import { useAuthenticationTranslation } from './i18n.js';
+import { useLeaveGuard } from './use-leave-guard.js';
 import {
   needsFreshSignIn,
   unwrap,
@@ -156,10 +156,14 @@ function DisplayNameDialog({
   const [pending, setPending] = useState(false);
   const value = draft ?? name;
   const next = value.trim();
+  const leave = useLeaveGuard(open && value !== name, { busy: pending });
   const close = (): void => {
     setDraft(undefined);
     setError(undefined);
     onOpenChange(false);
+  };
+  const requestClose = async (): Promise<void> => {
+    if (await leave.confirm()) close();
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -181,8 +185,7 @@ function DisplayNameDialog({
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        // The dialog stays until a save is answered, so its result is never lost.
-        if (!value && !pending) close();
+        if (!value) void requestClose();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -190,6 +193,11 @@ function DisplayNameDialog({
           <DialogHeader>
             <DialogTitle>{t('account.profile.change')}</DialogTitle>
           </DialogHeader>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
           <div className='grid gap-2'>
             <Label htmlFor={nameId} required>
               {t('account.profile.name')}
@@ -204,17 +212,12 @@ function DisplayNameDialog({
               onChange={(event) => setDraft(event.target.value)}
             />
           </div>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
               disabled={pending}
-              onClick={close}
+              onClick={() => void requestClose()}
             >
               {t('account.cancel')}
             </Button>
@@ -224,6 +227,7 @@ function DisplayNameDialog({
             </Button>
           </DialogFooter>
         </form>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );
@@ -292,6 +296,15 @@ export function PasswordPanel({
   );
 }
 
+type PasswordField = 'current' | 'next' | 'confirm';
+
+/** The refusals of a password change that are about one field, told beside it. */
+const PASSWORD_FIELD_ERRORS: Readonly<Record<string, PasswordField>> = {
+  INVALID_PASSWORD: 'current',
+  PASSWORD_TOO_SHORT: 'next',
+  PASSWORD_TOO_LONG: 'next',
+};
+
 function ChangePasswordDialog({
   client,
   open,
@@ -317,31 +330,34 @@ function ChangePasswordDialog({
   const [revokeOthers, setRevokeOthers] = useState(true);
   // Known to be the only signed-in device: there is nothing to sign out.
   const offerRevoke = otherDevices !== 0;
-  const [error, setError] = useState<string>();
-  // Whether a password change is still being answered. It belongs to the request, not to the form: closing the
-  // dialog empties the form but leaves it set, so a reopened dialog cannot send a second change until the first ends.
+  // `field` when the failure is about one field, which then shows it; otherwise it stands above the form.
+  const [error, setError] = useState<{
+    readonly field?: PasswordField;
+    readonly message: string;
+  }>();
   const [pending, setPending] = useState(false);
-  const inFlight = useRef(false);
-  // Each submission's number; closing the dialog moves it on, so a late answer no longer touches the form.
-  const submission = useRef(0);
-  const reset = (): void => {
-    submission.current += 1;
+  const leave = useLeaveGuard(
+    open && (current !== '' || next !== '' || confirm !== '' || !revokeOthers),
+    { busy: pending },
+  );
+  const close = (): void => {
     setCurrent('');
     setNext('');
     setConfirm('');
     setError(undefined);
     setRevokeOthers(true);
+    onOpenChange(false);
+  };
+  const requestClose = async (): Promise<void> => {
+    if (await leave.confirm()) close();
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (pending) return;
     if (next !== confirm) {
-      setError(t('account.password.mismatch'));
+      setError({ field: 'confirm', message: t('account.password.mismatch') });
       return;
     }
-    if (inFlight.current) return;
-    const attempt = (submission.current += 1);
-    const stillOpen = (): boolean => submission.current === attempt;
-    inFlight.current = true;
     setPending(true);
     setError(undefined);
     try {
@@ -353,30 +369,72 @@ function ChangePasswordDialog({
           revokeOtherSessions: offerRevoke && revokeOthers,
         }),
       );
-      // The password changed even if the dialog was closed meanwhile: say so and take the new session.
       toaster.show({ type: 'success', title: t('account.password.changed') });
-      if (stillOpen()) {
-        reset();
-        onOpenChange(false);
-      }
+      close();
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      const message = resolveError(failure)?.message ?? t('account.failed');
-      // A dialog closed meanwhile has no form to show it in: the person still learns the password did not change.
-      if (stillOpen()) setError(message);
-      else toaster.show({ type: 'error', title: message });
+      const resolved = resolveError(failure);
+      const field = PASSWORD_FIELD_ERRORS[resolved?.code ?? ''];
+      setError({
+        ...(field ? { field } : {}),
+        message: resolved?.message ?? t('account.failed'),
+      });
     } finally {
-      inFlight.current = false;
       setPending(false);
     }
+  };
+  /**
+   * One password input with its own error below it, which typing in it takes away. Typing the new password also takes
+   * away that its confirmation differs.
+   */
+  const passwordField = (
+    field: PasswordField,
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+  ): ReactElement => {
+    const problem = error?.field === field ? error.message : undefined;
+    return (
+      <div className='grid gap-2'>
+        <Label htmlFor={id} required>
+          {label}
+        </Label>
+        <Input
+          id={id}
+          type='password'
+          autoComplete={
+            field === 'current' ? 'current-password' : 'new-password'
+          }
+          required
+          disabled={pending}
+          value={value}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${id}-error` : undefined}
+          onChange={(event) => {
+            if (problem || (field === 'next' && error?.field === 'confirm'))
+              setError(undefined);
+            onChange(event.target.value);
+          }}
+        />
+        {problem ? (
+          <p
+            id={`${id}-error`}
+            role='alert'
+            className='text-sm text-destructive'
+          >
+            {problem}
+          </p>
+        ) : null}
+      </div>
+    );
   };
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) reset();
-        onOpenChange(value);
+        if (!value) void requestClose();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -384,49 +442,37 @@ function ChangePasswordDialog({
           <DialogHeader>
             <DialogTitle>{t('account.password.change')}</DialogTitle>
           </DialogHeader>
-          <div className='grid gap-2'>
-            <Label htmlFor={currentId} required>
-              {t('account.password.current')}
-            </Label>
-            <Input
-              id={currentId}
-              type='password'
-              autoComplete='current-password'
-              required
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-            />
-          </div>
-          <div className='grid gap-2'>
-            <Label htmlFor={nextId} required>
-              {t('account.password.new')}
-            </Label>
-            <Input
-              id={nextId}
-              type='password'
-              autoComplete='new-password'
-              required
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-            />
-          </div>
-          <div className='grid gap-2'>
-            <Label htmlFor={confirmId} required>
-              {t('account.password.confirm')}
-            </Label>
-            <Input
-              id={confirmId}
-              type='password'
-              autoComplete='new-password'
-              required
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </div>
+          {error && !error.field ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error.message}
+            </p>
+          ) : null}
+          {passwordField(
+            'current',
+            currentId,
+            t('account.password.current'),
+            current,
+            setCurrent,
+          )}
+          {passwordField(
+            'next',
+            nextId,
+            t('account.password.new'),
+            next,
+            setNext,
+          )}
+          {passwordField(
+            'confirm',
+            confirmId,
+            t('account.password.confirm'),
+            confirm,
+            setConfirm,
+          )}
           {offerRevoke ? (
             <Label className='flex items-center gap-2 font-normal'>
               <Checkbox
                 checked={revokeOthers}
+                disabled={pending}
                 onCheckedChange={(value) => setRevokeOthers(value)}
               />
               {otherDevices === undefined
@@ -436,19 +482,12 @@ function ChangePasswordDialog({
                   })}
             </Label>
           ) : null}
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
           <DialogFooter>
             <Button
               type='button'
               variant='outline'
-              onClick={() => {
-                reset();
-                onOpenChange(false);
-              }}
+              disabled={pending}
+              onClick={() => void requestClose()}
             >
               {t('account.cancel')}
             </Button>
@@ -458,6 +497,7 @@ function ChangePasswordDialog({
             </Button>
           </DialogFooter>
         </form>
+        {leave.dialog}
       </DialogContent>
     </Dialog>
   );

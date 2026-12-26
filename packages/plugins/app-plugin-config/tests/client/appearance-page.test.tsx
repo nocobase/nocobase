@@ -193,12 +193,77 @@ it('names the value a save was refused for and keeps what was typed', async () =
   const logo = await screen.findByRole('textbox', {
     name: 'Logo (light mode)',
   });
-  await userEvent.type(logo, 'nowhere');
+  await userEvent.type(logo, '/nowhere.svg');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const alert = (
+    await screen.findByText('Check these values: Logo (light mode)')
+  ).closest('[role=alert]')!;
+  // Above the form, not in a toast, and again below the field it is about until that changes.
   expect(
-    await screen.findByText('Check these values: Logo (light mode)'),
-  ).toBeVisible();
-  expect(logo).toHaveValue('nowhere');
+    alert.compareDocumentPosition(
+      screen.getByRole('textbox', { name: 'Application title' }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(logo).toHaveValue('/nowhere.svg');
+  expect(logo).toHaveAccessibleDescription('This value was not accepted.');
+  await userEvent.type(logo, 'z');
+  expect(logo).not.toHaveAttribute('aria-invalid');
+  await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(
+    screen.queryByText('Check these values: Logo (light mode)'),
+  ).toBeNull();
+});
+
+it('says above the form that a save failed, and keeps the change', async () => {
+  await open(({ method }) =>
+    method === 'GET'
+      ? { data: view(APPEARANCE) }
+      : Response.json({ error: { message: 'Down' } }, { status: 503 }),
+  );
+  const title = await screen.findByRole('textbox', {
+    name: 'Application title',
+  });
+  await userEvent.type(title, ' Cloud');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const alert = await screen.findByText('The changes could not be saved.');
+  expect(alert.closest('section')).toContainElement(title);
+  expect(title).toHaveValue('Acme Cloud');
+  expect(title).not.toHaveAttribute('aria-invalid');
+  // With the change taken back by hand there is nothing left to save, so a later change starts without the failure.
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Acme');
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  await userEvent.type(title, ' Two');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
+  expect(screen.queryByText('The changes could not be saved.')).toBeNull();
+});
+
+it('drops a refusal once the refused value is taken back, while other changes wait', async () => {
+  await open(({ method }) =>
+    method === 'GET'
+      ? { data: view(APPEARANCE) }
+      : refused(400, 'CONFIG_INVALID', {
+          paths: [{ path: 'client.app.logo.light' }],
+        }),
+  );
+  const logo = await screen.findByRole('textbox', {
+    name: 'Logo (light mode)',
+  });
+  const title = screen.getByRole('textbox', { name: 'Application title' });
+  await userEvent.type(title, ' Cloud');
+  await userEvent.type(logo, '/x');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const message = 'Check these values: Logo (light mode)';
+  await screen.findByText(message);
+  // Another change taken back leaves the refusal standing.
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Acme');
+  expect(screen.getByText(message)).toBeVisible();
+  await userEvent.type(title, ' Cloud');
+  await userEvent.clear(logo);
+  expect(screen.queryByText(message)).toBeNull();
+  expect(title).toHaveValue('Acme Cloud');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeVisible();
 });
 
 it('keeps the changes when someone saved first, and saves them at the new revision', async () => {

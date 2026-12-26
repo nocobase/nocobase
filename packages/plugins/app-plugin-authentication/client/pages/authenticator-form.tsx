@@ -166,7 +166,7 @@ export function AuthenticatorForm({
   const dirty =
     added === undefined &&
     (changed || typedName !== undefined || companion?.dirty === true);
-  const leaveDialog = useLeaveGuard(editable && dirty);
+  const { dialog: leaveDialog } = useLeaveGuard(editable && dirty);
   // Once the form reports itself clean, so leaving it does not ask about what was just saved.
   useEffect(() => {
     if (added !== undefined) onSaved({ name: added, type: type.type });

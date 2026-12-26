@@ -28,6 +28,7 @@ const zhTW: ConfigClientResource = {
     savedReloading: '已儲存，即將重新整理頁面使設定生效…',
     savedRestart: '已儲存，應用程式重新啟動後生效。',
     pendingRestart: '部分已儲存的變更在應用程式重新啟動後生效。',
+    valueRefused: '此值未被接受。',
     invalid: '請檢查這些值：{{settings}}',
     conflict: '其他人先修改了設定。你的變更已保留，再次儲存即可套用。',
     save: '儲存',

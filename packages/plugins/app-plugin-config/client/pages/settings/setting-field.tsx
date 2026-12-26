@@ -124,3 +124,21 @@ export function FieldHeader({
     </div>
   );
 }
+
+/** Below a control, says the last save was refused for its value. */
+export function RefusedNote({
+  field,
+  id,
+  t,
+}: {
+  readonly field: Field;
+  readonly id?: string;
+  readonly t: Translate;
+}): ReactNode {
+  if (!field.refused) return null;
+  return (
+    <p id={id} className='text-xs text-destructive'>
+      {t('settings.valueRefused')}
+    </p>
+  );
+}

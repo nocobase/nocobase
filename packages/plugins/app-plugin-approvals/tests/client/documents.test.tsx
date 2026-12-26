@@ -187,6 +187,10 @@ describe('documents management', () => {
     expect(
       await screen.findByRole('link', { name: 'Trip to Berlin' }),
     ).toHaveAttribute('href', '/settings/approvals/items/7');
+    // Cut short in its column, the title reads in full on hover.
+    expect(
+      screen.getByRole('link', { name: 'Trip to Berlin' }),
+    ).toHaveAttribute('title', 'Trip to Berlin');
     const row = screen.getByText('Trip to Berlin').closest('tr')!;
     expect(within(row).getByText('Bob')).toBeInTheDocument();
     expect(within(row).getByText('V2')).toBeInTheDocument();

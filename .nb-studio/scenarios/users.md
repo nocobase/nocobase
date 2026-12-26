@@ -183,6 +183,11 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.invite-discard",
+    "title": "An administrator closes Invite users before sending",
+    "expected": "With addresses typed or roles changed, Cancel, the close button, Escape and a click outside each ask before they are dropped. An untouched dialog and the results of a sent invitation close at once. A refused send is told above the email addresses, which stay as typed."
+  },
+  {
     "key": "users.invite-limits",
     "title": "An administrator invites more addresses than allowed",
     "expected": "Sending more than 50 addresses, or an address longer than 255 characters, explains the problem in the dialog and no invitation is created."

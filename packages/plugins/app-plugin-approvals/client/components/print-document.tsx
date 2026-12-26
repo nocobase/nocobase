@@ -86,7 +86,7 @@ function PrintPage({
   events: readonly ApprovalEventView[];
   onDone: () => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const done = useRef(onDone);
   useLayoutEffect(() => {
     done.current = onDone;
@@ -110,8 +110,11 @@ function PrintPage({
       t('center.info.status'),
       t(`center.status.${documentStatusKey(document)}`),
     ],
-    [t('center.info.submitted'), formatTime(run?.startedAt).text],
-    [t('center.info.ended'), formatTime(run?.endedAt).text],
+    [
+      t('center.info.submitted'),
+      formatTime(run?.startedAt, i18n.language).text,
+    ],
+    [t('center.info.ended'), formatTime(run?.endedAt, i18n.language).text],
   ];
   return createPortal(
     <div
