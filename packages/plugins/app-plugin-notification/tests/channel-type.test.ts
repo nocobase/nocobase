@@ -341,6 +341,23 @@ describe('class channel types', () => {
     await idle.manager.close();
   });
 
+  it('answers a channel test with what it knows when the service closes while the test waits', async () => {
+    const h = harness({ first: { type: 'custom', prefix: 'A:' } } as never, {
+      executor: new IdleJobExecutor(),
+    });
+    const getLog = vi.spyOn(h.store, 'getLog');
+    const tested = h.manager.testChannel('first', {
+      userId: 'admin',
+      title: 'Test',
+      body: '',
+    });
+    // The first attempt is being waited for.
+    await vi.waitFor(() => expect(getLog).toHaveBeenCalled());
+    await h.manager.close();
+    getLog.mockRejectedValue(new Error('The store is closed.'));
+    expect((await tested).deliveries[0]?.status).toBe('pending');
+  });
+
   it('rejects invalid aliases and registration collisions before initialization', () => {
     const h = harness({});
     for (const config of [

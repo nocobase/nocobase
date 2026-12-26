@@ -22,7 +22,11 @@ export function DeliveryErrorAlert({
   readonly onNavigate?: () => void;
 }): ReactElement {
   const { t } = useNotificationText();
-  const { code, action, link } = error;
+  const { code, action } = error;
+  const link =
+    error.link && isNotificationTarget({ type: 'route', path: error.link.path })
+      ? error.link
+      : undefined;
   return (
     <Alert
       variant={failed ? 'destructive' : 'default'}
@@ -39,11 +43,15 @@ export function DeliveryErrorAlert({
         ) : null}
         {deliveryErrorText(t, error)}
       </AlertTitle>
-      {action ? (
+      {action || link ? (
         <AlertDescription className='col-start-2 mt-1 min-w-0 space-y-0.5 break-words text-foreground! md:text-wrap'>
-          <p className='mb-0! font-medium'>{t('deliveries.howToFix')}</p>
-          <p className='mb-0!'>{action}</p>
-          {link && isNotificationTarget({ type: 'route', path: link.path }) ? (
+          {action ? (
+            <>
+              <p className='mb-0! font-medium'>{t('deliveries.howToFix')}</p>
+              <p className='mb-0!'>{action}</p>
+            </>
+          ) : null}
+          {link ? (
             <Link
               className='inline-block font-medium'
               to={link.path}
