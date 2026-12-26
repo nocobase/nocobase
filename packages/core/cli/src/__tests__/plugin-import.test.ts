@@ -244,7 +244,7 @@ test('importPluginArchive keeps the installed plugin when a download ends before
     const name = '@nocobase/plugin-demo';
     const installed = await importPluginArchive(await writePluginTarball(dir, name, '1.0.0'), storagePath);
     const update = await fsp.readFile(await writePluginTarball(dir, name, '2.0.0'));
-    vi.stubGlobal('fetch', async () => new Response(update.subarray(0, -4)));
+    vi.stubGlobal('fetch', async () => new Response(Uint8Array.from(update.subarray(0, -4))));
 
     await expect(importPluginArchive('https://pkg.example.com/update.tgz', storagePath)).rejects.toThrow(
       'Failed to extract plugin archive',
