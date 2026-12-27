@@ -10,7 +10,7 @@ import {
 
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type SettingsFormProps } from './fields.js';
-import { FieldHeader } from './setting-field.js';
+import { FieldHeader, RefusedNote } from './setting-field.js';
 import type { SettingsView } from './api.js';
 
 /** The language people who chose none of their own see; nothing where the application declares no such setting. */
@@ -40,7 +40,12 @@ export function LanguageField({
         disabled={!field.editable}
         onValueChange={(next) => next !== null && field.set(next)}
       >
-        <SelectTrigger id={id} className='w-full'>
+        <SelectTrigger
+          id={id}
+          className='w-full'
+          aria-invalid={field.refused || undefined}
+          aria-describedby={field.refused ? `${id}-error` : undefined}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -51,6 +56,7 @@ export function LanguageField({
           ))}
         </SelectContent>
       </Select>
+      <RefusedNote field={field} id={`${id}-error`} t={t} />
     </div>
   );
 }

@@ -33,6 +33,7 @@ const esES: ConfigClientResource = {
       'Guardado. El cambio se aplicará cuando se reinicie la aplicación.',
     pendingRestart:
       'Algunos cambios guardados se aplicarán cuando se reinicie la aplicación.',
+    valueRefused: 'Este valor no se ha aceptado.',
     invalid: 'Revise estos valores: {{settings}}',
     conflict:
       'Otra persona cambió antes la configuración. Sus cambios se conservan; guarde de nuevo para aplicarlos.',

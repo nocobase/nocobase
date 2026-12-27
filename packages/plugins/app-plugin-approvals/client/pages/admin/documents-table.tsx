@@ -242,6 +242,7 @@ function useOpenDocument(): (
 /** "Approval, #no, applicant submitted at", without the approval on its own tab. */
 function subline(
   t: ReturnType<typeof useApprovalFlowsTranslation>['t'],
+  locale: string,
   document: ApprovalDocumentSummary,
   { approval, applicant }: { approval: boolean; applicant: boolean },
 ): string {
@@ -252,10 +253,10 @@ function subline(
       ? applicant && document.initiator
         ? t('admin.documents.submittedBy', {
             name: document.initiator.nickname,
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
         : t('admin.documents.submittedAt', {
-            time: formatTime(document.startedAt).text,
+            time: formatTime(document.startedAt, locale).text,
           })
       : null,
   ]
@@ -296,7 +297,7 @@ function TaskQueue({
 }: QueueListProps & {
   queue: Extract<AdminQueue, { list?: undefined }>;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const api = useApprovalApi();
   const counts = useTaskCounts();
   const Queue = queue.render;
@@ -361,7 +362,9 @@ function TaskQueue({
         more={more}
         hasMore={query.hasNextPage}
         filtered={!!approvalKey}
-        subline={(document, parts) => subline(t, document, parts)}
+        subline={(document, parts) =>
+          subline(t, i18n.language, document, parts)
+        }
         formatWaited={(since) => formatWaited(t, since)}
       />
     </>
@@ -860,7 +863,7 @@ function Waited({
   document: ApprovalDocumentSummary;
   icon?: boolean;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const since =
     document.waitingSince ?? document.lastActionAt ?? document.startedAt;
   if (!LIVE.has(document.status) || !since) return null;
@@ -875,7 +878,7 @@ function Waited({
             ? 'text-(--status-warning)'
             : 'text-muted-foreground',
       )}
-      title={formatTime(since).title}
+      title={formatTime(since, i18n.language).title}
     >
       {icon ? <Clock aria-hidden className='size-3.5' /> : null}
       {formatWaited(t, since)}
@@ -894,7 +897,7 @@ function DocumentList({
   onChange: Update;
   onPage: (page: number) => void;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const mobile = useIsMobile();
   const open = useOpenDocument();
   const failure = useFirstLoadFailure(
@@ -987,7 +990,7 @@ function DocumentList({
                   </span>
                   <span className='flex items-center gap-2 text-xs text-muted-foreground'>
                     <span className='min-w-0 flex-1 truncate'>
-                      {subline(t, document, {
+                      {subline(t, i18n.language, document, {
                         approval: !view.fixed,
                         applicant: true,
                       })}
@@ -1009,7 +1012,8 @@ function DocumentList({
                       <span className='text-muted-foreground'>
                         {document.endedAt
                           ? t('admin.documents.endedAt', {
-                              time: formatTime(document.endedAt).text,
+                              time: formatTime(document.endedAt, i18n.language)
+                                .text,
                             })
                           : null}
                       </span>
@@ -1069,7 +1073,7 @@ function DocumentList({
         <TableBody>
           {data.map((document) => {
             const live = LIVE.has(document.status);
-            const metaText = subline(t, document, {
+            const metaText = subline(t, i18n.language, document, {
               approval: !view.fixed,
               applicant: false,
             });
@@ -1088,6 +1092,7 @@ function DocumentList({
                     <div className='min-w-0'>
                       <a
                         href={href}
+                        title={document.title}
                         className='block truncate font-medium hover:underline'
                         onClick={(event) => {
                           event.stopPropagation();
@@ -1122,7 +1127,8 @@ function DocumentList({
                     <span className='text-xs text-muted-foreground tabular-nums'>
                       {document.endedAt
                         ? t('admin.documents.endedAt', {
-                            time: formatTime(document.endedAt).text,
+                            time: formatTime(document.endedAt, i18n.language)
+                              .text,
                           })
                         : '—'}
                     </span>

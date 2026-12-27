@@ -109,6 +109,7 @@ export function createMessageRenderer(
         ...(display.labels ? { options: { labels: display.labels } } : {}),
       },
       value,
+      locale,
     );
   };
   const formatted = new Map<string, string>();

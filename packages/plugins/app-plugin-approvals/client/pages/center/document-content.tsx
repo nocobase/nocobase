@@ -1371,7 +1371,7 @@ function DocumentView({
           {document.run ? (
             <span>
               {t('center.detail.submittedAt', {
-                time: formatTime(document.run.startedAt).text,
+                time: formatTime(document.run.startedAt, i18n.language).text,
               })}
             </span>
           ) : null}
@@ -1545,7 +1545,7 @@ function Outcome({
   document: ApprovalDocument;
   returned: ApprovalTaskView | undefined;
 }): ReactElement | null {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const { nodeTypes } = useApprovalSlots();
   if (document.revisionCause === 'withdraw')
     return (
@@ -1555,7 +1555,8 @@ function Outcome({
           {t('center.detail.withdrawnBy', {
             name: document.initiator?.nickname ?? t('center.flow.applicant'),
           })}
-          {t('center.flow.separator') + formatTime(document.run?.endedAt).text}
+          {t('center.flow.separator') +
+            formatTime(document.run?.endedAt, i18n.language).text}
         </AlertDescription>
       </Alert>
     );
@@ -1578,7 +1579,10 @@ function Outcome({
           })}
           {returned?.actedAt || plugin
             ? t('center.flow.separator') +
-              formatTime(returned?.actedAt ?? document.run?.endedAt).text
+              formatTime(
+                returned?.actedAt ?? document.run?.endedAt,
+                i18n.language,
+              ).text
             : ''}
         </AlertDescription>
       </Alert>
@@ -1598,7 +1602,7 @@ function Outcome({
       <AlertDescription className={cn(approved && 'text-(--status-success)')}>
         {t('center.detail.ended', {
           status: t(`center.status.${document.status}`),
-          time: formatTime(document.run?.endedAt).text,
+          time: formatTime(document.run?.endedAt, i18n.language).text,
         })}
       </AlertDescription>
     </Alert>
@@ -1820,7 +1824,7 @@ function InfoList({
   document: ApprovalDocument;
   currentNode: string | null;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   const rows: [string, string][] = [
     [t('center.info.number'), document.id],
     [t('center.info.approval'), document.name],
@@ -1837,14 +1841,19 @@ function InfoList({
       : []),
     ...(document.run
       ? ([
-          [t('center.info.submitted'), formatTime(document.run.startedAt).text],
+          [
+            t('center.info.submitted'),
+            formatTime(document.run.startedAt, i18n.language).text,
+          ],
         ] as [string, string][])
       : []),
     ...(document.run?.endedAt
-      ? ([[t('center.info.ended'), formatTime(document.run.endedAt).text]] as [
-          string,
-          string,
-        ][])
+      ? ([
+          [
+            t('center.info.ended'),
+            formatTime(document.run.endedAt, i18n.language).text,
+          ],
+        ] as [string, string][])
       : []),
     [t('center.info.record'), document.refKey ?? ''],
     ...(document.writeBackResults ?? []).map(

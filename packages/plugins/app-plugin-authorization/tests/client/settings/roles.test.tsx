@@ -129,6 +129,11 @@ function api(roles: PermissionSet[]) {
             },
             { status: 400 },
           );
+        if (method === 'POST' && json?.key === 'refused')
+          return Response.json(
+            { error: { code: 400, message: 'Refused.' } },
+            { status: 400 },
+          );
         if (method === 'POST' && json?.key) {
           const role = {
             key: json.key,
@@ -538,6 +543,18 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
     create.getByRole('button', { name: words.createRoleAction }),
   );
   expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
+  // Any other failure is told above the fields, which keep what was typed.
+  await user.clear(key);
+  await user.type(key, 'refused');
+  await user.click(
+    create.getByRole('button', { name: words.createRoleAction }),
+  );
+  const failure = await create.findByText(words.invalidRequest);
+  expect(
+    failure.compareDocumentPosition(create.getByLabelText(/Role name/)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(key).toHaveValue('refused');
   // Leaving the dialog with something typed asks first, whichever way it is closed.
   await user.keyboard('{Escape}');
   await user.click(
@@ -546,7 +563,7 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
     }),
   );
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(key).toHaveValue('administrator');
+  expect(key).toHaveValue('refused');
   await user.clear(key);
   await user.type(key, 'staff');
   await user.click(
@@ -578,7 +595,10 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   await user.click(
     await screen.findByRole('menuitem', { name: words.deleteRole }),
   );
-  const confirm = within(await screen.findByRole('dialog'));
+  const confirm = within(await screen.findByRole('alertdialog'));
+  // A click beside it does not answer the question.
+  await user.click(document.querySelector('[data-slot=alert-dialog-overlay]')!);
+  expect(screen.getByRole('alertdialog')).toBeVisible();
   expect(
     confirm.getByText(words.deleteRoleHint.replace('{{name}}', 'Sales')),
   ).toBeVisible();

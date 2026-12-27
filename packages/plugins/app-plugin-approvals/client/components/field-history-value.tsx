@@ -19,10 +19,10 @@ export function FieldHistoryValue({
   value: unknown;
   documentId: string;
 }): ReactElement {
-  const { t } = useApprovalFlowsTranslation();
+  const { t, i18n } = useApprovalFlowsTranslation();
   if (field.widget === 'file' || field.widget === 'files')
     return <AttachmentField target={{ documentId }} value={value} />;
-  return <>{formatShownValue(t, field, value)}</>;
+  return <>{formatShownValue(t, field, value, i18n.language)}</>;
 }
 
 /** Compare the stored whole-field values by the row IDs issued by the approval service. */

@@ -932,6 +932,84 @@ describe('Invite users', () => {
     expect(input).toHaveAttribute('aria-invalid', 'false');
   });
 
+  it('asks before unsent addresses are dropped, keeps them above a failed send, and closes the results without asking', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(({ path, method }) => {
+        if (path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (path === 'users/options') return roleOptions;
+        if (path === 'users/invitations' && method === 'POST')
+          return failing
+            ? Response.json(
+                { error: { code: 400, message: 'Bad request' } },
+                { status: 400 },
+              )
+            : {
+                data: [
+                  {
+                    email: 'new@example.test',
+                    outcome: 'invited',
+                    emailSent: true,
+                  },
+                ],
+              };
+        return { data: [], meta: { total: 0 } };
+      }),
+    });
+    const opener = await screen.findByRole('button', {
+      name: enUS.invitations.invite,
+    });
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    // Untouched, it closes at once.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(opener);
+    const dialog = within(await screen.findByRole('dialog'));
+    const input = dialog.getByRole('textbox', {
+      name: enUS.invitations.emails,
+    });
+    await user.type(input, 'new@example.test');
+    const closings = [
+      () =>
+        user.click(
+          dialog.getByRole('button', { name: enUS.management.cancel }),
+        ),
+      () => user.click(dialog.getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+      () => user.click(document.querySelector('[data-slot=dialog-overlay]')!),
+    ];
+    for (const close of closings) {
+      await close();
+      const asked = within(await screen.findByRole('alertdialog'));
+      await user.click(
+        asked.getByRole('button', { name: enUS.management.keepEditing }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(input).toHaveValue('new@example.test');
+    }
+    const send = dialog.getByRole('button', { name: enUS.invitations.send });
+    await user.click(send);
+    const alert = await dialog.findByRole('alert');
+    expect(
+      alert.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(input).toHaveValue('new@example.test');
+    failing = false;
+    await user.click(send);
+    await dialog.findByRole('list', { name: enUS.invitations.results });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('refuses more than 50 addresses or an address over 255 characters before sending', async () => {
     const user = userEvent.setup();
     const posts: unknown[] = [];

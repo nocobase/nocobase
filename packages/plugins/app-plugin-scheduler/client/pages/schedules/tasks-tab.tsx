@@ -450,7 +450,10 @@ function TaskTable({
                   </Link>
                   <VisibilityTag visibility={schedule.visibility} />
                 </div>
-                <div className='mt-0.5 truncate font-mono text-xs text-muted-foreground'>
+                <div
+                  className='mt-0.5 truncate font-mono text-xs text-muted-foreground'
+                  title={`${schedule.scope} · ${schedule.jobName}`}
+                >
                   {schedule.scope} · {schedule.jobName}
                 </div>
               </TableCell>
