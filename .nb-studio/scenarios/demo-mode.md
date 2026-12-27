@@ -28,6 +28,11 @@ function: Demo access
     "permission": true
   },
   {
+    "key": "demo-mode.daily-reset",
+    "title": "An operator keeps daily demo resets running across restarts",
+    "expected": "After a restart, the scheduled reset restores the sample records at the configured time and its run count increases on the Schedules page."
+  },
+  {
     "key": "demo-mode.lock",
     "title": "A visitor retries an incorrect reset passphrase",
     "expected": "An incorrect entry shows an error. After five consecutive mistakes, visitors see a 15-minute lock even in a new session and the data stays unchanged."

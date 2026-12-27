@@ -134,6 +134,7 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
   private setupPromise: Promise<void> | undefined;
   private shutdownPromise: Promise<void> | undefined;
   private opened = false;
+  private consumeRequested = false;
 
   public constructor(
     private readonly backend: ScheduleBackend,
@@ -280,7 +281,13 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
 
   public setup(options: ScheduleSetupOptions = {}): Promise<void> {
     this.assertOpen();
-    this.setupPromise ??= this.runSetup(options.consume ?? true);
+    // A maintenance caller can open a shared scope before its owner starts.
+    // Concurrent callers join the same setup, and consumption only upgrades.
+    if (options.consume !== false && !this.consumeRequested) {
+      this.consumeRequested = true;
+      if (this.state === 'ready') this.setupPromise = this.runSetup();
+    }
+    this.setupPromise ??= this.runSetup();
     return this.setupPromise;
   }
 
@@ -289,36 +296,11 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
     return this.shutdownPromise;
   }
 
-  private async runSetup(consume: boolean): Promise<void> {
+  private async runSetup(): Promise<void> {
     this.state = 'setting-up';
     try {
-      await this.backend.open();
-      this.opened = true;
-      for (const { job, payload } of this.pending.values()) {
-        await this.upsert(job, payload);
-      }
-      if (this.governor?.onScopeReady) {
-        // Public executor methods wait for this setup. Give the hook direct, temporary access instead.
-        let active = true;
-        const backend = () => {
-          if (!active) throw new Error('Schedule setup context has expired.');
-          return this.backend;
-        };
-        try {
-          await this.governor.onScopeReady(
-            this.scope,
-            [...this.handlers.keys()].filter((name) => this.visible(name)),
-            {
-              hasHandler: (name) => this.handlers.has(name),
-              listRules: (start, end) => backend().list(start, end),
-              removeRule: (name) => backend().remove(name),
-            },
-          );
-        } finally {
-          active = false;
-        }
-      }
-      if (consume) await this.backend.consume(this.runner);
+      if (!this.opened) await this.openBackend();
+      if (this.consumeRequested) await this.backend.consume(this.runner);
       this.pending.clear();
       // shutdown() may have been called while this ran; it closes what was opened.
       if (this.state === 'setting-up') this.state = 'ready';
@@ -326,6 +308,7 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
       // A failed setup releases what it acquired and may be retried.
       if (this.state === 'setting-up') {
         this.setupPromise = undefined;
+        this.consumeRequested = false;
         this.state = 'created';
       }
       if (this.opened) {
@@ -338,6 +321,35 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
         });
       }
       throw error;
+    }
+  }
+
+  private async openBackend(): Promise<void> {
+    await this.backend.open();
+    this.opened = true;
+    for (const { job, payload } of this.pending.values()) {
+      await this.upsert(job, payload);
+    }
+    if (this.governor?.onScopeReady) {
+      // Public executor methods wait for this setup. Give the hook direct, temporary access instead.
+      let active = true;
+      const backend = () => {
+        if (!active) throw new Error('Schedule setup context has expired.');
+        return this.backend;
+      };
+      try {
+        await this.governor.onScopeReady(
+          this.scope,
+          [...this.handlers.keys()].filter((name) => this.visible(name)),
+          {
+            hasHandler: (name) => this.handlers.has(name),
+            listRules: (start, end) => backend().list(start, end),
+            removeRule: (name) => backend().remove(name),
+          },
+        );
+      } finally {
+        active = false;
+      }
     }
   }
 
