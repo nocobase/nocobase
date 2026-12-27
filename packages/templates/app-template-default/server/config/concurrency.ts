@@ -11,4 +11,5 @@ export default defineConcurrencyConfig({
   secret: ['backends.*.connection.password', 'backends.*.connection.url'],
   writable: ['default'],
   apply: { '*': 'restart', default: 'live' },
+  liveMode: 'subscribe',
 });

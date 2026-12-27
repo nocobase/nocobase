@@ -1344,6 +1344,20 @@ describe('scoped configuration variants', () => {
 });
 
 describe('field-aggregated defineAppConfig', () => {
+  it('isolates arrays and their nested defaults across factory calls', () => {
+    const groups = [{ tags: ['first'] }];
+    const factory = defineAppConfig<{ groups: typeof groups }>({
+      fields: { groups: { type: 'array', default: groups } },
+    });
+
+    const first = factory(runtime);
+    first.groups[0]!.tags.push('second');
+    first.groups.push({ tags: [] });
+
+    expect(factory(runtime).groups).toEqual([{ tags: ['first'] }]);
+    expect(groups).toEqual([{ tags: ['first'] }]);
+  });
+
   it('synthesizes defaults, rules, apply, and env mappings from fields', async () => {
     const factory = defineAppConfig<{
       readonly enabled: boolean;
@@ -1352,6 +1366,7 @@ describe('field-aggregated defineAppConfig', () => {
       readonly tags: readonly string[];
       readonly nested: { readonly label: string };
       readonly apiSecret?: string;
+      readonly resetToken?: string;
     }>({
       apply: 'restart',
       fields: {
@@ -1385,6 +1400,11 @@ describe('field-aggregated defineAppConfig', () => {
           type: 'string',
           default: 'hello',
           readonly: true,
+        },
+        resetToken: {
+          type: 'string',
+          secret: false,
+          env: 'EXAMPLE_RESET_TOKEN',
         },
         apiSecret: {
           type: 'string',
@@ -1449,6 +1469,7 @@ describe('field-aggregated defineAppConfig', () => {
         type: 'strings',
         required: false,
       },
+      EXAMPLE_RESET_TOKEN: { path: 'example.resetToken', secret: false },
       EXAMPLE_API_SECRET: {
         path: 'example.apiSecret',
         type: 'string',

@@ -91,6 +91,21 @@ describe('application config', () => {
     });
   });
 
+  it('warns when live providers have not subscribed at startup', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    try {
+      expect(
+        runtime.config.subscriptionIssues().map((issue) => issue.path),
+      ).toEqual(expect.arrayContaining(['i18n', 'concurrency']));
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('classifies the built-in driver fields and masks connection and disk credentials', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,

@@ -501,8 +501,8 @@ function extractFieldDeclarations(
         field.description !== undefined
           ? { description: field.description }
           : {}),
-        ...(explicitMeta.secret === undefined && field.secret === true
-          ? { secret: true }
+        ...(explicitMeta.secret === undefined && field.secret !== undefined
+          ? { secret: field.secret }
           : {}),
         required:
           explicitMeta.required ??
@@ -578,12 +578,17 @@ function setNestedDefault(
   }
 }
 
+function cloneFieldDefault(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneFieldDefault);
+  return isConfigMapping(value) ? clonePlainDefaults(value) : value;
+}
+
 function clonePlainDefaults(
   source: Record<string, unknown>,
 ): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
-    copy[key] = isConfigMapping(value) ? clonePlainDefaults(value) : value;
+    copy[key] = cloneFieldDefault(value);
   }
   return copy;
 }
