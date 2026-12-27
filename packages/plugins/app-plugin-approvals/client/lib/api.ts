@@ -50,7 +50,6 @@ export interface CursorList<T> {
 export interface DocumentsQuery {
   locale?: string;
   mine?: boolean;
-  includePluginDrafts?: boolean;
   page?: number;
   pageSize?: number;
   approvalKey?: string;

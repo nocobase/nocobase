@@ -487,23 +487,22 @@ export async function taskGroups(
   boxes['mine'] = new Map(
     started.map(({ approvalKey }) => {
       let running = 0;
-      let waiting = 0;
+      let returned = 0;
+      let toSubmit = 0;
       let drafts = 0;
       for (const row of open) {
         if (row.approvalKey !== approvalKey) continue;
         const total = Number(row.total);
         if (row.status === 'running') running += total;
-        else if (row.status === 'returned') waiting += total;
+        else if (row.status === 'returned') returned += total;
         // A draft whose approval has no usable version opens nowhere, so the lists leave it out as well.
         else if (models.has(approvalKey)) {
           if (row.pluginSource === null) drafts += total;
-          else waiting += total;
+          else toSubmit += total;
         }
       }
-      return [
-        approvalKey,
-        { count: running + waiting, alert: waiting, drafts },
-      ];
+      const alert = returned + toSubmit;
+      return [approvalKey, { count: running + alert, alert, drafts, toSubmit }];
     }),
   );
   const groups = (
