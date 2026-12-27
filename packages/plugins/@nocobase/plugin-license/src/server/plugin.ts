@@ -105,7 +105,11 @@ export class PluginLicenseServer extends Plugin {
         },
       },
     });
-    this.app.acl.allow('license', '*', 'loggedIn');
+    this.app.acl.allow('license', ['instance-id', 'is-exists', 'service-validate'], 'loggedIn');
+    this.app.acl.registerSnippet({
+      name: 'pm.license-settings',
+      actions: ['license:license-validate', 'license:license-key'],
+    });
   }
 
   async install() {}
