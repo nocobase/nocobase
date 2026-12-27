@@ -114,6 +114,39 @@ describe('action', () => {
         },
       );
 
+      it.each(['firstOrCreate', 'updateOrCreate'])(
+        'drops storage-managed fields on %s for built-in storage',
+        async (action) => {
+          await createDirectUploadStorage(app, { isDefault: true });
+          const storage = await StorageRepo.create({ values: { name: `reports-${action}`, type: 's3', rules: {} } });
+          db.getCollection('files').options.storage = storage.name;
+
+          const title = `Report-${action}`;
+          const values = {
+            title,
+            filename: 'report.txt',
+            path: 'inbox',
+            url: 'https://example.com/report.txt',
+            preview: 'https://example.com/preview',
+            storage: { id: storage.id },
+            storageId: storage.id,
+            extname: '.txt',
+            mimetype: 'text/plain',
+            size: 12,
+          };
+
+          const response = await agent.post(`/files:${action}?filterKeys[]=title`).send(values);
+          expect(response.status).toBe(200);
+
+          const rows = await db.getRepository('files').find({ filter: { title } });
+          expect(rows).toHaveLength(1);
+          const row = rows[0];
+          for (const field of ['filename', 'path', 'storageId', 'url', 'preview', 'extname', 'mimetype', 'size']) {
+            expect(row.get(field)).toBeNull();
+          }
+        },
+      );
+
       it('uses the field storage even when the default provider supports direct upload', async () => {
         await createDirectUploadStorage(app, { isDefault: true });
         db.collection({

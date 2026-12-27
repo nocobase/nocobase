@@ -254,7 +254,10 @@ export async function createMiddleware(ctx: Context, next: Next) {
   const { attachmentField } = ctx.action.params;
   const collection = ctx.db.getCollection(resourceName);
 
-  if (collection?.options?.template !== 'file' || !['upload', 'create', 'update'].includes(actionName)) {
+  if (
+    collection?.options?.template !== 'file' ||
+    !['upload', 'create', 'update', 'firstOrCreate', 'updateOrCreate'].includes(actionName)
+  ) {
     return next();
   }
 
