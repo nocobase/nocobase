@@ -154,7 +154,7 @@ export function JobTitlesView(): ReactElement {
     () => void navigate({ pathname: 'new', search: listSearch }),
     [navigate, listSearch],
   );
-  // The header offers the first job title and every later one in the same place, once it is known which it is.
+  // Offer adding only once the page knows whether to show the empty state or the list.
   const canAdd = access.manage && Boolean(knownCounts);
   const addLabel = t('jobTitle.add');
   const addVariant = createButtonVariant(createButton, 'default');
@@ -166,27 +166,15 @@ export function JobTitlesView(): ReactElement {
   const headerActions = useMemo(
     () =>
       access.read ? (
-        <>
-          {canAdd ? <AddButton {...addButton} compact={mobile} /> : null}
-          <RefreshButton
-            label={refreshLabel}
-            refreshing={list.loading}
-            onRefresh={reload}
-          />
-        </>
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={list.loading}
+          onRefresh={reload}
+        />
       ) : null,
-    [
-      access.read,
-      addButton,
-      canAdd,
-      list.loading,
-      mobile,
-      refreshLabel,
-      reload,
-    ],
+    [access.read, list.loading, refreshLabel, reload],
   );
-  // Embedded without the module's header, the page offers the button itself.
-  const framed = useDepartmentFrameActions(headerActions);
+  useDepartmentFrameActions(headerActions);
   if (!access.loading && !access.read) return <NoAccess />;
   const rows = list.data?.data ?? [];
   const outlet: JobTitlesOutletContext = { reload, rows };
@@ -206,7 +194,7 @@ export function JobTitlesView(): ReactElement {
         description={t(
           access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
         )}
-        action={!framed && canAdd ? <AddButton {...addButton} /> : undefined}
+        action={canAdd ? <AddButton {...addButton} /> : undefined}
       />
     );
   else
@@ -273,7 +261,7 @@ export function JobTitlesView(): ReactElement {
           }
           // Last on the row, after Clear filters.
           toolbar={
-            !framed && canAdd
+            canAdd
               ? () => (
                   <div className='order-last ms-auto'>
                     <AddButton {...addButton} compact={mobile} />
