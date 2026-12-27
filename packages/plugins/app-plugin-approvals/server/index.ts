@@ -28,6 +28,7 @@ export {
   type ApprovalsConfigProblem,
   type DefineApprovalsConfigOptions,
 } from './settings/config.js';
+// Deprecated: import extension contracts from `@nocobase/app-plugin-approvals/server/spi`. This re-export will be removed.
 export * from './spi.js';
 // The page grant that opens approval management, for an application's seed or checks.
 export {

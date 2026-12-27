@@ -226,21 +226,24 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
   const { locale } = useLocale();
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
+    readonly base: string;
     readonly token: string;
     readonly data?: T;
     readonly error?: unknown;
-  }>({ token: '' });
+  }>({ base: '', token: '' });
   const fetchLatest = useEffectEvent(() => load());
-  const token = `${key}#${locale}#${tick}`;
+  const base = `${key}#${locale}`;
+  const token = `${base}#${tick}`;
   useEffect(() => {
     let active = true;
     fetchLatest().then(
       (data) => {
-        if (active) setState({ token, data });
+        if (active) setState({ base, token, data });
       },
       (reason: unknown) => {
         if (active)
           setState((previous) => ({
+            base,
             token,
             data: previous.data,
             error: reason ?? new Error('Request failed.'),
@@ -250,11 +253,12 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [base, token]);
   const reload = useCallback(() => setTick((value) => value + 1), []);
   return {
     data: state.data,
-    error: state.token === token ? state.error : undefined,
+    // The failure stays while the same request is sent again.
+    error: state.base === base ? state.error : undefined,
     loading: state.token !== token,
     reload,
   };
@@ -279,24 +283,26 @@ export function usePagedOccurrences(
 ): PagedOccurrences {
   const { locale } = useLocale();
   const [state, setState] = useState<{
+    readonly base: string;
     readonly key: string;
     readonly items: readonly OccurrenceView[];
     readonly nextPageToken?: string;
     readonly loading: boolean;
     readonly error?: unknown;
-  }>({ key: '', items: [], loading: true });
+  }>({ base: '', key: '', items: [], loading: true });
   const [tick, setTick] = useState(0);
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
   });
-  const token = `${key}#${locale}#${tick}`;
+  const base = `${key}#${locale}`;
+  const token = `${base}#${tick}`;
   const received = (
-    current: string,
+    current: { readonly base: string; readonly key: string },
     page: OccurrencePage,
     previous: readonly OccurrenceView[],
   ) => ({
-    key: current,
+    ...current,
     items: [...previous, ...page.items],
     loading: false,
     ...(page.nextPageToken ? { nextPageToken: page.nextPageToken } : {}),
@@ -305,16 +311,17 @@ export function usePagedOccurrences(
     let active = true;
     loadRef.current().then(
       (page) => {
-        if (active) setState(received(token, page, []));
+        if (active) setState(received({ base, key: token }, page, []));
       },
       (error: unknown) => {
-        if (active) setState({ key: token, items: [], loading: false, error });
+        if (active)
+          setState({ base, key: token, items: [], loading: false, error });
       },
     );
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [base, token]);
   const current = state.key === token;
   const more = () => {
     const next = state.nextPageToken;
@@ -324,7 +331,7 @@ export function usePagedOccurrences(
       (page) =>
         setState((previous) =>
           previous.key === token
-            ? received(token, page, previous.items)
+            ? received({ base, key: token }, page, previous.items)
             : previous,
         ),
       (error: unknown) =>
@@ -338,7 +345,11 @@ export function usePagedOccurrences(
   return {
     items: current ? state.items : [],
     loading: !current || state.loading,
-    error: current ? state.error : undefined,
+    // The failure of a first page stays while the same page is read again.
+    error:
+      current || (state.base === base && state.items.length === 0)
+        ? state.error
+        : undefined,
     hasMore: current && state.nextPageToken !== undefined,
     more,
     reload: () => setTick((value) => value + 1),

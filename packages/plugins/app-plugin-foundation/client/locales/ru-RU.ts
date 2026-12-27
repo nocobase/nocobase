@@ -28,6 +28,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     search: 'Название или имя пакета',
     refresh: 'Обновить',
     empty: 'Подходящих плагинов нет',
+    loadFailed: 'Не удалось загрузить плагины',
+    noPlugins: 'Плагинов нет',
+    noPluginsHint:
+      'Здесь отображаются плагины, зарегистрированные в этом приложении.',
   },
   filters: {
     label: 'Показывать',
@@ -182,11 +186,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     retry: 'Повторить',
     retrying: 'Повторная попытка…',
     signIn: 'Войти',
-    empty: 'Плагинов нет',
-    noResults: 'Подходящих плагинов нет',
     forbidden: 'У вас нет прав на просмотр плагинов',
     unauthenticated: 'Сеанс истёк. Войдите снова',
-    failed: 'Не удалось загрузить плагины',
   },
   pendingFeedback: {
     longWait: 'Это занимает больше времени, чем обычно. Можно подождать ещё.',

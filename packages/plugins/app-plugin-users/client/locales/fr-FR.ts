@@ -54,11 +54,8 @@ const frFR: LocaleResource<typeof enUS> = {
     retry: 'Réessayer',
     retrying: 'Nouvelle tentative…',
     signIn: 'Se connecter',
-    empty: 'Aucune donnée pour le moment',
-    noResults: 'Aucun résultat',
     forbidden: 'Accès refusé',
     unauthenticated: 'Session expirée',
-    failed: 'Impossible de charger la liste',
   },
   pendingFeedback: {
     longWait:
@@ -73,6 +70,8 @@ const frFR: LocaleResource<typeof enUS> = {
     refreshing: 'Actualisation',
   },
   management: {
+    noMatch: 'Aucun utilisateur ne correspond à la recherche ou aux filtres.',
+    loadFailed: 'Impossible de charger les utilisateurs',
     outcomeRetryRefused:
       'La nouvelle tentative du dernier enregistrement a été refusée pour la raison ci-dessous ; on ne sait donc toujours pas si l’enregistrement précédent a abouti. Vérifiez d’abord la liste des utilisateurs. S’il n’y figure pas, choisissez « Non enregistré, continuer » pour modifier le formulaire et l’enregistrer à nouveau.',
     assignRoleRequired:

@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { findMailProviderPreset } from '../../shared/provider-presets.js';
 import type { MailAccountView, MailProviderView } from '../mail-client.js';
 import { useMailExtensions } from '../extensions.js';
+import { useReportDirty } from '../hooks/use-report-dirty.js';
 import {
   mailProviderLabel,
   type MailTranslate,
@@ -77,6 +78,8 @@ export interface MailAccountConnectorProps {
    * there. Without it the button stands beside the account type or below the credentials.
    */
   readonly actionContainer?: HTMLElement | null;
+  /** Told whether the credentials form holds input that closing the panel would lose. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function MailAccountConnector({
@@ -90,6 +93,7 @@ export function MailAccountConnector({
   receivedAfter = '',
   onConnected,
   actionContainer,
+  onDirtyChange,
 }: MailAccountConnectorProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const providerTypes = useMailExtensions().providerTypes;
@@ -128,6 +132,14 @@ export function MailAccountConnector({
   const Icon = registered?.icon;
   const usesCredentials =
     !CustomConnect && selectedProvider?.connection === 'credentials';
+  useReportDirty(
+    usesCredentials &&
+      (address !== '' ||
+        displayName !== '' ||
+        username !== (credentialDefaults?.username ?? '') ||
+        password !== (credentialDefaults?.password ?? '')),
+    onDirtyChange,
+  );
   const passwordHint =
     usesCredentials && selectedProvider
       ? mailPasswordHint(selectedProvider, t)

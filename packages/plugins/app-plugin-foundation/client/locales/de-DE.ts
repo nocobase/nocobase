@@ -25,7 +25,11 @@ const deDE: LocaleResource<typeof enUS> = {
       '{{count}} Plugins brauchen Aufmerksamkeit und stehen ganz oben.',
     search: 'Nach Name oder Paket suchen',
     refresh: 'Aktualisieren',
-    empty: 'Kein Plugin passt.',
+    empty: 'Kein Plugin passt',
+    loadFailed: 'Die Plugins konnten nicht geladen werden',
+    noPlugins: 'Keine Plugins',
+    noPluginsHint:
+      'Hier erscheinen die in dieser Anwendung registrierten Plugins.',
   },
   filters: {
     label: 'Anzeigen',
@@ -157,11 +161,8 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Erneut versuchen',
     retrying: 'Neuer Versuch…',
     signIn: 'Anmelden',
-    empty: 'Keine Plugins',
-    noResults: 'Kein Plugin passt',
     forbidden: 'Sie haben keine Berechtigung, Plugins anzuzeigen',
     unauthenticated: 'Ihre Sitzung ist abgelaufen; melden Sie sich erneut an',
-    failed: 'Die Plugins konnten nicht geladen werden',
   },
   pendingFeedback: {
     longWait: 'Das dauert länger als üblich. Sie können weiter warten.',

@@ -51,12 +51,9 @@ const frFR: DepartmentClientResource = {
   },
   listFeedback: {
     clear: 'Effacer les filtres',
-    empty: 'Aucune donnée pour le moment',
-    failed: 'Impossible de charger la liste',
     forbidden: 'Accès refusé',
     listChanged: 'La liste a changé. Réessayez.',
     loading: 'Chargement',
-    noResults: 'Aucun résultat',
     refreshFailed:
       'Échec de l’actualisation ; affichage des données précédentes',
     retry: 'Réessayer',
@@ -113,7 +110,6 @@ const frFR: DepartmentClientResource = {
       'Ajoutez le premier poste, puis attribuez-le aux personnes de leurs services.',
     jobTitlesReadOnly:
       'Aucun poste n’a encore été ajouté. Demandez à une personne qui gère les services de les ajouter.',
-    addJobTitle: 'Ajouter un poste',
   },
   tree: {
     title: 'Services',
@@ -127,7 +123,6 @@ const frFR: DepartmentClientResource = {
   search: {
     noMatchTitle: 'Aucun service ni aucune personne ne correspond',
     noMatchHint: 'Le périmètre actuel des membres reste inchangé.',
-    clear: 'Effacer la recherche',
     placeholder: 'Rechercher des services, noms ou identifiants',
     departments: 'Services',
     people: 'Personnes',

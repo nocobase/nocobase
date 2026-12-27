@@ -3,6 +3,7 @@ import type {
   CollectionEntry,
   DatabaseExplorerClient,
 } from '@nocobase/app-plugin-database-explorer/client';
+import { ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeft,
@@ -30,7 +31,7 @@ import {
 } from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
-import { Recovery, StatusLine } from './feedback.js';
+import { EmptyNotice, FailureNotice } from './feedback.js';
 import {
   constraintRows,
   fieldMatches,
@@ -48,6 +49,7 @@ import { Name } from './name.js';
 import { PhysicalView } from './physical.js';
 import {
   describeFailure,
+  isReading,
   useElementWidth,
   useRead,
   useReportReading,
@@ -119,7 +121,7 @@ export function FieldsPanel({
       client.collection(connection, table, { signal, refresh }),
   );
   const { reload } = detail;
-  useReportReading(onReadingChange, 'fields', detail.status === 'loading');
+  useReportReading(onReadingChange, 'fields', isReading(detail));
   const seenRefresh = useRef(refreshCount);
   useEffect(() => {
     if (seenRefresh.current === refreshCount) return;
@@ -244,10 +246,11 @@ export function FieldsPanel({
       ) : detail.status === 'loading' ? (
         <FieldsPlaceholder />
       ) : detail.status === 'error' || !definition ? (
-        <div className='flex flex-col items-center gap-2 pb-4'>
-          <StatusLine notice={failure ?? 'failed'} />
-          <Recovery failure={failure ?? 'failed'} onRetry={reload} />
-        </div>
+        <FailureNotice
+          failure={failure ?? 'failed'}
+          retrying={isReading(detail)}
+          onRetry={reload}
+        />
       ) : (
         <LogicalView
           t={t}
@@ -293,87 +296,98 @@ function LogicalView({
   tableLink: (name: string) => string;
 }): ReactElement {
   const searchRef = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    onQuery('');
+    searchRef.current?.focus();
+  };
+  // Without any field there is nothing to search or count.
+  const bare = !rows.length && !query.trim();
   const indexes = indexRows(definition);
   const constraints = constraintRows(definition);
   const sql = viewSql(definition);
   const cell = { t, knownTables, tableLink };
   return (
     <>
-      <Collapsible className='shrink-0 border-b'>
-        <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
-          <InputGroup className='w-full sm:max-w-sm'>
-            <InputGroupAddon>
-              <Search aria-hidden='true' />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              type='search'
-              aria-label={t('databaseExplorer.searchFields')}
-              placeholder={t('databaseExplorer.searchFields')}
-              value={query}
-              onChange={(event) => onQuery(event.target.value)}
-            />
-            {query ? (
-              <InputGroupAddon align='inline-end'>
-                <InputGroupButton
-                  // A larger target on touch screens, where the small one is hard to hit.
-                  size='icon-xs'
-                  className='max-sm:size-8'
-                  aria-label={t('databaseExplorer.clearSearch')}
-                  title={t('databaseExplorer.clearSearch')}
-                  onClick={() => {
-                    onQuery('');
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
+      {bare && !notes.length ? null : (
+        <Collapsible className='shrink-0 border-b'>
+          <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
+            {bare ? null : (
+              <InputGroup className='w-full sm:max-w-sm'>
+                <InputGroupAddon>
+                  <Search aria-hidden='true' />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchRef}
+                  type='search'
+                  aria-label={t('databaseExplorer.searchFields')}
+                  placeholder={t('databaseExplorer.searchFields')}
+                  value={query}
+                  onChange={(event) => onQuery(event.target.value)}
+                />
+                {query ? (
+                  <InputGroupAddon align='inline-end'>
+                    <InputGroupButton
+                      // A larger target on touch screens, where the small one is hard to hit.
+                      size='icon-xs'
+                      className='max-sm:size-8'
+                      aria-label={t('databaseExplorer.clearSearch')}
+                      title={t('databaseExplorer.clearSearch')}
+                      onClick={clearSearch}
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                ) : null}
+              </InputGroup>
+            )}
+            {matched.length ? (
+              <p
+                role='status'
+                aria-live='polite'
+                className='text-xs text-muted-foreground sm:ml-auto'
+              >
+                {query.trim()
+                  ? t('databaseExplorer.fieldsMatched', {
+                      count: matched.length,
+                      total: rows.length,
+                    })
+                  : t('databaseExplorer.fieldCount', { count: rows.length })}
+              </p>
             ) : null}
-          </InputGroup>
-          <p
-            role='status'
-            aria-live='polite'
-            className='text-xs text-muted-foreground sm:ml-auto'
-          >
-            {query.trim()
-              ? t('databaseExplorer.fieldsMatched', {
-                  count: matched.length,
-                  total: rows.length,
-                })
-              : t('databaseExplorer.fieldCount', { count: rows.length })}
-          </p>
+            {notes.length ? (
+              <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
+                <ChevronRight
+                  aria-hidden='true'
+                  className='size-3.5 shrink-0 transition-transform'
+                />
+                {t('databaseExplorer.warnings', { count: notes.length })}
+              </CollapsibleTrigger>
+            ) : null}
+          </div>
           {notes.length ? (
-            <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
-              <ChevronRight
-                aria-hidden='true'
-                className='size-3.5 shrink-0 transition-transform'
-              />
-              {t('databaseExplorer.warnings', { count: notes.length })}
-            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
+                <p className='mb-2'>
+                  {t('databaseExplorer.warningDescription')}
+                </p>
+                <ul className='list-disc pl-4 wrap-anywhere'>
+                  {withKeys(
+                    notes.map((note) => noteText(t, note)),
+                    (text) => text,
+                  ).map(({ key, item }) => (
+                    <li key={key}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </CollapsibleContent>
           ) : null}
-        </div>
-        {notes.length ? (
-          <CollapsibleContent>
-            <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
-              <p className='mb-2'>{t('databaseExplorer.warningDescription')}</p>
-              <ul className='list-disc pl-4 wrap-anywhere'>
-                {withKeys(
-                  notes.map((note) => noteText(t, note)),
-                  (text) => text,
-                ).map(({ key, item }) => (
-                  <li key={key}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </CollapsibleContent>
-        ) : null}
-      </Collapsible>
+        </Collapsible>
+      )}
       <div className='lg:min-h-0 lg:flex-1 lg:overflow-y-auto'>
-        {!rows.length ? (
-          <StatusLine notice='noFields' />
+        {bare ? (
+          <EmptyNotice notice='noFields' />
         ) : !matched.length ? (
-          <StatusLine notice='noResults' />
+          <ListNoResults density='inline' onClear={clearSearch} />
         ) : wide ? (
           <FieldTable table={table} rows={matched} {...cell} />
         ) : (

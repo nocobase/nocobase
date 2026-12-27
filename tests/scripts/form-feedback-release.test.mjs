@@ -241,6 +241,10 @@ test('publication gate isolates npm from inherited scope config while checking b
         name: 'pending-button',
         dependencies: [`${packageName}@^${formVersion}`],
       },
+      {
+        name: 'list-feedback',
+        dependencies: [`${packageName}@^${formVersion}`],
+      },
     ],
   };
   const authorizationRegistry = {
@@ -252,9 +256,9 @@ test('publication gate isolates npm from inherited scope config while checking b
     ],
   };
   const formRuntime =
-    'export class FormFeedback {}\nexport function formFeedbackErrors() {}\nexport function usePendingFeedback() {}';
+    'export class FormFeedback {}\nexport function formFeedbackErrors() {}\nexport function usePendingFeedback() {}\nexport function ListEmpty() {}\nexport function ListError() {}\nexport function ListNoResults() {}';
   const formDeclarations =
-    'export declare class FormFeedback {}\nexport declare function formFeedbackErrors(): void;\nexport interface FormFeedbackAttempt {}\nexport interface FormFeedbackField {}\nexport interface FormFeedbackOptions {}\nexport declare function usePendingFeedback(): PendingFeedback;\nexport interface PendingFeedback {}';
+    'export declare class FormFeedback {}\nexport declare function formFeedbackErrors(): void;\nexport interface FormFeedbackAttempt {}\nexport interface FormFeedbackField {}\nexport interface FormFeedbackOptions {}\nexport declare function usePendingFeedback(): PendingFeedback;\nexport interface PendingFeedback {}\nexport declare function ListEmpty(): void;\nexport declare function ListError(): void;\nexport declare function ListNoResults(): void;\nexport interface ListPlaceholderOptions {}';
   const avatarRuntime =
     'export function getAvatarInitials(name) { return name; }';
   const avatarDeclarations =

@@ -52,6 +52,19 @@ const idID: LocaleResource<typeof enUS> = {
       'Akun eksternal ini sudah ditautkan ke pengguna lain.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Anda sudah menautkan akun ini.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Akun Anda tidak memiliki kata sandi.',
+    INVALID_CODE:
+      'Kode salah. Pastikan waktu di ponsel Anda benar dan masukkan kode yang sekarang ditampilkan.',
+    INVALID_BACKUP_CODE: 'Kode cadangan ini salah atau sudah dipakai.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Terlalu banyak kode salah. Masuk lagi dengan kata sandi Anda.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Terlalu banyak kode salah sehingga akun dikunci sementara. Coba lagi dalam 15 menit.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Waktu habis. Masuk lagi dengan kata sandi Anda.',
+    TWO_FACTOR_NOT_ENABLED:
+      'Autentikasi dua faktor belum disiapkan untuk akun ini.',
+    TOTP_ALREADY_ENABLED:
+      'Autentikasi dua faktor sudah disiapkan. Muat ulang halaman.',
   },
   settings: {
     title: 'Autentikasi',
@@ -71,11 +84,7 @@ const idID: LocaleResource<typeof enUS> = {
       store: 'Disimpan di sini',
     },
     columns: {
-      actions: 'Tindakan',
       source: 'Sumber',
-      method: 'Metode',
-      config: 'Konfigurasi',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} hari',
@@ -88,21 +97,8 @@ const idID: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} detik',
     },
     tabs: {
-      methods: 'Cara masuk',
-      registration: 'Pendaftaran',
-      password: 'Kata sandi dan pemulihan',
+      authenticators: 'Cara masuk',
       session: 'Sesi dan keamanan',
-    },
-    issues: {
-      title_one: '{{count}} item perlu diperhatikan',
-      title_other: '{{count}} item perlu diperhatikan',
-      passwordResetUnavailable:
-        'Pemulihan kata sandi nonaktif: orang yang lupa kata sandi harus meminta administrator untuk meresetnya.',
-      publicOriginMissing:
-        'app.publicOrigin belum diatur: tautan di email dan URL callback masuk pihak ketiga tidak dapat dibuat.',
-      registrationFeedback:
-        'Mendaftar dengan email yang sudah memiliki akun tidak memberi petunjuk apa pun kepada orang tersebut. Aktifkan masuk setelah pendaftaran, verifikasi email, atau pemberitahuan pengguna yang sudah ada.',
-      view: 'Lihat',
     },
     status: {
       enabled: 'Aktif',
@@ -112,14 +108,8 @@ const idID: LocaleResource<typeof enUS> = {
       notConfigured: 'Belum dikonfigurasi',
     },
     methods: {
-      details: 'Detail',
-      howToEnable: 'Cara mengaktifkan',
       missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
-      noteMigration:
-        'Metode yang butuh tabel baru (autentikasi dua faktor, passkey) butuh migrasi basis data.',
-      noteUsers:
-        'Nonaktifkan pengguna, reset kata sandi, atau cabut sesinya dari menu tindakan pada barisnya di Pengguna.',
       password: {
         title: 'Kata sandi',
         descriptionEmail: 'Email dan kata sandi',
@@ -152,18 +142,6 @@ const idID: LocaleResource<typeof enUS> = {
         description: 'Masuk dengan sidik jari, wajah, atau kunci keamanan',
       },
     },
-    signInPage: {
-      title: 'Konten halaman masuk',
-      password: 'Email atau nama pengguna dan kata sandi',
-      signUp: 'Belum punya akun? Daftar',
-      forgotPassword: 'Lupa kata sandi',
-      providers: 'Masuk dengan {{names}}',
-      noProviders: 'Tombol masuk pihak ketiga',
-      noButton: 'sudah dikonfigurasi, tidak ada tombol di halaman masuk',
-      notRendered:
-        'sudah diaktifkan, tetapi halaman masuk Anda tidak menampilkannya',
-      hidden: 'tidak ditampilkan',
-    },
     registration: {
       title: 'Pendaftaran mandiri',
       selfSignUp: 'Orang dapat mendaftar sendiri',
@@ -180,17 +158,11 @@ const idID: LocaleResource<typeof enUS> = {
       inviteEmail: 'Email undangan',
     },
     password: {
-      title: 'Aturan kata sandi',
-      username: 'Nama pengguna',
-      usernameValue:
-        '{{min}}–{{max}} huruf, angka, garis bawah, atau titik, tidak membedakan huruf besar/kecil',
       minLength: 'Panjang minimum',
       maxLength: 'Panjang maksimum',
       characters: 'karakter',
     },
     reset: {
-      title: 'Lupa kata sandi (pemulihan lewat email)',
-      off: 'Nonaktif',
       enabled: 'Pulihkan lewat email',
       senderMailer: 'Menggunakan mailer {{name}}',
       senderInline: 'Menggunakan auth.email ({{provider}})',
@@ -199,7 +171,7 @@ const idID: LocaleResource<typeof enUS> = {
       sender_none: 'Pengirim email belum dikonfigurasi',
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
-        'belum diatur, sehingga tautan reset tidak dapat dibuat',
+        'Belum diatur, sehingga tautan reset tidak dapat dibuat',
       customLabel: 'Email atur ulang',
       mailer: 'Layanan pengirim',
       mailerDefault: 'Layanan pengirim default ({{name}})',
@@ -224,13 +196,13 @@ const idID: LocaleResource<typeof enUS> = {
       signingKeys: 'Kunci penandatanganan',
       keys_authSecret: 'Satu auth.secret tanpa versi',
       keys_authSecrets_one:
-        'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diatur di auth.secrets, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_authSecrets_other:
-        'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diatur di auth.secrets, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_secretsKeys_one:
-        'Diturunkan dari secrets.keys · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diturunkan dari secrets.keys, saat ini v{{version}}, {{count}} versi lama disimpan',
       keys_secretsKeys_other:
-        'Diturunkan dari secrets.keys · saat ini v{{version}}, {{count}} versi lama disimpan',
+        'Diturunkan dari secrets.keys, saat ini v{{version}}, {{count}} versi lama disimpan',
       oauthTokens: 'Token pihak ketiga',
       encrypted: 'Disimpan terenkripsi',
       notEncrypted: 'Disimpan tanpa enkripsi',
@@ -262,7 +234,7 @@ const idID: LocaleResource<typeof enUS> = {
       discardDescription:
         'Perubahan Anda belum disimpan. Jika dilanjutkan, perubahan akan hilang.',
       keepEditing: 'Lanjutkan mengedit',
-      readOnlyFrom: 'Tidak bisa diubah di sini · diatur oleh',
+      readOnlyFrom: 'Tidak bisa diubah di sini, diatur oleh',
       unit: 'Satuan',
       units: {
         seconds: 'detik',
@@ -293,6 +265,7 @@ const idID: LocaleResource<typeof enUS> = {
           'Pengaturan yang Anda ubah dikunci oleh konfigurasi penerapan dan tidak bisa diubah di sini.',
         forbidden: 'Anda tidak punya izin untuk mengubah pengaturan ini.',
         failed: 'Pengaturan tidak bisa disimpan. Coba lagi.',
+        partial: 'Hanya sebagian perubahan yang tersimpan.',
       },
     },
   },
@@ -304,15 +277,6 @@ const idID: LocaleResource<typeof enUS> = {
       'app.publicOrigin belum diatur, sehingga prompt memakai alamat yang sedang Anda buka ({{origin}}). Pastikan itu alamat publik.',
     notes: 'Catatan',
     after: 'Setelah deployment',
-    twoFactor: {
-      title: 'Aktifkan autentikasi dua faktor',
-      description:
-        'Setelah aktif, orang menyiapkan aplikasi autentikator di Akun dan keamanan, lalu setelah kata sandi mereka memasukkan kode 6 digit. Ini memerlukan perubahan kode, migrasi database, dan deploy ulang: berikan prompt di bawah ini kepada agen pengembangan Anda (Claude Code, Codex, dan sejenisnya, di repositori aplikasi). Halaman ini tidak menyimpan apa pun.',
-      note1:
-        'Tidak ada yang dipaksa menggunakannya: setiap orang menyiapkannya sendiri di Akun dan keamanan.',
-      after:
-        'Di Cara masuk, barisnya menampilkan Aktif, dan Akun dan keamanan menampilkan bagian Autentikasi dua faktor.',
-    },
     passkey: {
       title: 'Aktifkan passkey',
       description:
@@ -322,7 +286,7 @@ const idID: LocaleResource<typeof enUS> = {
       note2:
         'Mengganti domain setelah deployment membuat semua passkey yang sudah ditambahkan tidak berlaku.',
       after:
-        'Di Cara masuk, barisnya menampilkan Aktif, halaman masuk menawarkan “Masuk dengan passkey”, dan Akun dan keamanan menampilkan bagian Passkey.',
+        'Halaman masuk menawarkan “Masuk dengan passkey”, dan Akun dan keamanan menampilkan bagian Passkey.',
     },
   },
   prompt: {
@@ -394,19 +358,6 @@ const idID: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan variabel lingkungan apa yang harus diatur oleh deployment.',
-    twoFactor: {
-      intro:
-        'Aktifkan autentikasi dua faktor di aplikasi NocoBase ini (plugin resmi Better Auth twoFactor).',
-      add: 'Di server/config/auth.ts, tambahkan twoFactor({ issuer: {{appName}} }) dari better-auth/plugins ke plugins, dan di client/config/auth.ts tambahkan twoFactorClient() dari better-auth/client/plugins, pertahankan plugin yang sudah ada.',
-      migration:
-        'Tambahkan migrasi di database/main/migrations/ yang mengikuti skema twoFactor dari better-auth versi yang terpasang (Skill memiliki versi untuk 1.7.21): buat tabel twoFactor dan tambahkan twoFactorEnabled ke user, beserta down. Jangan jalankan migrate atau pembuatan skema milik better-auth sendiri.',
-      account:
-        'Tambahkan bagian Autentikasi dua faktor ke Akun dan keamanan (perluas halamannya atau gantikan dengan authentication({ accountSecurityComponentLoader })): orang mengaktifkannya dengan kata sandi, memindai kode dengan aplikasi autentikator, memverifikasinya, menyimpan kode cadangan, dan dapat menonaktifkannya lagi. Fitur ini tetap opsional bagi semua orang.',
-      signIn:
-        'Di halaman masuk, saat proses masuk menjawab twoFactorRedirect, minta kodenya dan selesaikan dengan twoFactor.verifyTotp, atau twoFactor.verifyBackupCode untuk kode cadangan.',
-      tests:
-        'Pastikan Akun dan keamanan menampilkan bagian Autentikasi dua faktor. Tambahkan pengujian migrasi dan pengujian alur masuk, lalu jalankan lint, typecheck, test, dan build.',
-    },
     passkey: {
       intro:
         'Aktifkan passkey di aplikasi NocoBase ini (plugin resmi Better Auth passkey, dari paket @better-auth/passkey).',
@@ -462,17 +413,13 @@ const idID: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Tidak dapat memuat metode.',
     loadFailed: 'Bagian halaman ini tidak dapat dimuat.',
-    edit: 'Edit',
-    editNamed: 'Edit {{name}}',
-    view: 'Lihat',
-    viewNamed: 'Lihat {{name}}',
-    close: 'Tutup',
     copy: 'Salin {{name}}',
     copied: 'Disalin',
     copyFailed: 'Tidak dapat menyalin. Pilih teks lalu salin sendiri.',
     columns: {
       name: 'Nama',
       type: 'Jenis',
+      config: 'Dikonfigurasi di {{path}}',
     },
     signIn: {
       failed: 'Tidak dapat masuk. Coba lagi.',
@@ -484,13 +431,9 @@ const idID: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Tambah metode',
-      editTitle: 'Edit {{name}}',
       addDescription: 'Langsung dipakai setelah disimpan, tanpa memulai ulang.',
       nameHint:
         'Huruf kecil, angka, dan tanda hubung, diawali huruf. Tidak dapat diubah nanti.',
-      enabled: 'Aktif',
-      usernameHint:
-        'Jika dinonaktifkan, orang hanya dapat masuk dengan email dan kata sandi.',
       callbackUrl: 'URL callback',
       callbackHint: 'Daftarkan alamat ini di penyedia identitas.',
       locked: 'Ditetapkan oleh deployment, jadi tidak dapat diubah di sini.',
@@ -507,13 +450,9 @@ const idID: LocaleResource<typeof enUS> = {
         name: 'Gunakan maksimal 32 huruf kecil, angka, dan tanda hubung, diawali huruf.',
         nameTaken: 'Nama ini sudah dipakai.',
       },
-    },
-    restore: {
-      title: 'Pulihkan {{name}}?',
-      description:
-        'Pengaturan yang disimpan di sini dihapus, dan pengaturan deployment dipakai kembali.',
-      action: 'Pulihkan pengaturan deployment',
-      done: '{{name}} dipulihkan',
+      added: '{{name}} telah ditambahkan',
+      create: 'Tambah dan aktifkan',
+      advanced: 'Pengaturan lanjutan',
     },
     identityChange: {
       title: 'Ubah cara mengenali akun?',
@@ -521,6 +460,71 @@ const idID: LocaleResource<typeof enUS> = {
         '{{name}} memiliki {{total}} akun tertaut. Setelah perubahan ini, penyedia mungkin mengenali orang-orang ini secara berbeda dan mereka mungkin tidak dapat masuk lagi.',
       action: 'Tetap ubah',
     },
+    actionsFor: 'Tindakan untuk {{name}}',
+    use: 'Gunakan {{name}}',
+    turnOn: 'Aktifkan',
+    turnOff: 'Nonaktifkan',
+    turnedOn: '{{name}} aktif',
+    turnedOff: '{{name}} nonaktif',
+    toggleFailed: '{{name}} tidak dapat diubah. Coba lagi.',
+    linkedAccounts: 'Akun tertaut',
+    usedByLabel: 'Digunakan oleh',
+    usedBy: 'Digunakan oleh {{names}}',
+    inCode:
+      'Kode aplikasi mengatur ini di {{path}}, jadi di sini hanya ditampilkan.',
+    notOnPage: 'Ini aktif, tetapi halaman masuk Anda tidak menampilkannya.',
+    openSettings: 'Buka pengaturan',
+    password: {
+      title: 'Email dan kata sandi',
+      rules: 'Masuk dan kata sandi',
+      registration: 'Pendaftaran dan undangan',
+      recovery: 'Pemulihan kata sandi',
+      off: 'Tidak ada yang dapat masuk, mendaftar, atau memulihkan akun dengan kata sandi. Kata sandi, nama pengguna, dan pengaturan ini tetap disimpan.',
+      username: 'Masuk dengan nama pengguna',
+      usernameHint:
+        'Jika dinonaktifkan, orang hanya dapat masuk dengan email dan kata sandi.',
+    },
+    commandLine: {
+      bearer: 'Akses token Bearer',
+      bearerHint:
+        'Alat baris perintah memanggil API dengan token ini setelah masuk.',
+    },
+    apiKeys: {
+      description:
+        'Kunci dibuat dan dicabut di halaman kunci API. Saat ini nonaktif, kunci yang ada tetap disimpan tetapi tidak diterima.',
+      manage: 'Kelola kunci API',
+    },
+    twoFactor: {
+      description:
+        'Meminta kode sekali pakai setelah kata sandi. Tidak wajib: setiap orang menyiapkannya sendiri di {{link}}.',
+    },
+    activation: {
+      title: 'Aktifkan {{name}}',
+      hint: 'Berikan baris ini kepada agen pengembangan Anda. Setelah aplikasi di-deploy ulang, jenis ini dapat ditambahkan di sini.',
+    },
+    remove: {
+      title: 'Hapus {{name}}?',
+      description:
+        'Mulai sekarang orang tidak dapat lagi masuk dengannya, dan pengaturannya dihapus.',
+      linked:
+        'Mulai sekarang orang tidak dapat lagi masuk dengannya, dan pengaturannya dihapus. Akun tertaut: {{total}}.',
+      action: 'Hapus',
+      done: '{{name}} telah dihapus',
+      failed: '{{name}} tidak dapat dihapus. Coba lagi.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Autentikasi dua faktor',
+    description: 'Masukkan kode enam digit dari aplikasi autentikator Anda.',
+    code: 'Kode verifikasi',
+    backupDescription:
+      'Masukkan salah satu kode cadangan yang Anda simpan. Setiap kode hanya berlaku satu kali.',
+    backupCode: 'Kode cadangan',
+    trust: 'Percayai perangkat ini selama {{duration}}',
+    submit: 'Verifikasi',
+    useBackup: 'Gunakan kode cadangan',
+    useApp: 'Gunakan aplikasi autentikator',
+    back: 'Kembali ke halaman masuk',
   },
   account: {
     title: 'Akun dan keamanan',
@@ -557,6 +561,42 @@ const idID: LocaleResource<typeof enUS> = {
       revokeOthers: 'Keluar dari perangkat lain',
       revokeOthersCount_one: 'Keluar dari perangkat lain ({{count}})',
       revokeOthersCount_other: 'Keluar dari perangkat lain ({{count}})',
+    },
+    twoFactor: {
+      title: 'Autentikasi dua faktor',
+      descriptionOn:
+        'Saat masuk, kode dari aplikasi autentikator diminta setelah kata sandi.',
+      descriptionOff:
+        'Saat masuk, kode dari aplikasi autentikator diminta setelah kata sandi, sehingga tidak ada yang bisa masuk hanya dengan kata sandi Anda.',
+      noPassword:
+        'Akun Anda tidak memiliki kata sandi, jadi langkah kedua tidak diperlukan.',
+      setUp: 'Siapkan',
+      newCodes: 'Kode cadangan baru',
+      turnOff: 'Nonaktifkan',
+      setUpTitle: 'Siapkan autentikasi dua faktor',
+      setUpDescription:
+        'Anda memerlukan aplikasi autentikator di ponsel, seperti Google Authenticator, Microsoft Authenticator, atau 1Password. Masukkan kata sandi untuk memulai.',
+      continue: 'Lanjutkan',
+      scan: 'Pindai kode QR dengan aplikasi autentikator, lalu masukkan kode yang ditampilkan.',
+      qrCode: 'Kode QR untuk aplikasi autentikator',
+      keyHint: 'Tidak bisa memindai? Masukkan kunci ini di aplikasi:',
+      key: 'Kunci penyiapan',
+      code: 'Kode enam digit',
+      verify: 'Verifikasi dan aktifkan',
+      codesTitle: 'Simpan kode cadangan Anda',
+      codesDescription:
+        'Tanpa ponsel, setiap kode dapat dipakai untuk masuk satu kali. Kode hanya ditampilkan sekarang, jadi simpan di tempat yang aman.',
+      copyCodes: 'Salin kode',
+      done: 'Sudah saya simpan',
+      newCodesTitle: 'Buat kode cadangan baru?',
+      newCodesDescription:
+        'Kode cadangan Anda saat ini tidak akan berlaku lagi. Masukkan kata sandi untuk melanjutkan.',
+      createCodes: 'Buat kode baru',
+      turnOffTitle: 'Nonaktifkan autentikasi dua faktor?',
+      turnOffDescription:
+        'Masuk hanya akan meminta kata sandi, dan kode cadangan Anda tidak berlaku lagi. Masukkan kata sandi untuk melanjutkan.',
+      turnedOn: 'Autentikasi dua faktor aktif',
+      turnedOff: 'Autentikasi dua faktor nonaktif',
     },
     devices: {
       title: 'Perangkat yang sedang masuk',

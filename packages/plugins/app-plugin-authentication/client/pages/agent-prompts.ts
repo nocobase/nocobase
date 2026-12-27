@@ -14,7 +14,7 @@ export type Translate = (
   values?: Readonly<Record<string, unknown>>,
 ) => string;
 
-export type MethodGuide = 'twoFactor' | 'passkey';
+export type MethodGuide = 'passkey';
 
 /** The application the prompts are about, as the guide pages resolve it with `guideContext`. */
 export interface GuideContext {
@@ -124,13 +124,12 @@ export function providerPrompt(
 }
 
 /**
- * The prompt the two-factor and passkey guides hand to a development agent. The exports it names are the ones Better
- * Auth 1.7 ships (`twoFactor` from `better-auth/plugins`, `twoFactorClient` from `better-auth/client/plugins`;
- * `passkey` and `passkeyClient` from the separate `@better-auth/passkey` package), and it asks for the Account and
- * security sections and the sign-in steps this plugin does not provide.
+ * The prompt the passkey guide hands to a development agent. The exports it names are the ones Better Auth 1.7 ships
+ * (`passkey` and `passkeyClient` from the separate `@better-auth/passkey` package), and it asks for the Account and
+ * security section and the sign-in step this plugin does not provide.
  */
 export function methodPrompt(t: Translate, input: MethodPromptInput): string {
-  // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }). A line break in the name is
+  // A string literal, as it goes into the configuration: rpName: 'Acme'. A line break in the name is
   // escaped too, or the literal would end at it.
   const appName = quoted(input.appName);
   const values = { appName, origin: input.origin };

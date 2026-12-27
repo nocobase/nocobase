@@ -20,6 +20,7 @@ import { jsonObject } from './titles.js';
 import {
   type EngineActor,
   type EngineResult,
+  type Operation,
   type RecordValues,
 } from './types.js';
 import type { EngineContext } from './context.js';
@@ -675,6 +676,7 @@ export class Documents {
       readonly requestId: string;
       readonly skipHooks?: boolean;
       readonly reason: string;
+      readonly describe?: Operation['describeConclusion'];
     },
     source?: string,
   ): Promise<EngineResult> {
@@ -699,6 +701,7 @@ export class Documents {
           comment: input.reason,
           actorId: op.actor.id,
         };
+        op.describeConclusion = input.describe;
         await this.ctx.store.event(op, 'terminate', {
           ...(input.skipHooks ? { hooksSkipped: true } : {}),
           reason: input.reason,

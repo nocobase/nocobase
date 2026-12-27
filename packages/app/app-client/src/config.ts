@@ -1,8 +1,16 @@
 import type { AppRuntimeContext } from './runtime/index.js';
 import type { ComponentType, PropsWithChildren, ReactNode } from 'react';
-import type { PublicConfigPath, PublicConfigValue } from './public-config.js';
+import type {
+  ClientConfigPath,
+  ClientConfigValue,
+  PublicConfigPath,
+  PublicConfigValue,
+} from './public-config.js';
 
 export type {
+  ClientAppConfig,
+  ClientConfigPath,
+  ClientConfigValue,
   PublicAppConfig,
   PublicConfigPath,
   PublicConfigValue,
@@ -43,8 +51,13 @@ export interface AppClientPublicConfig {
 
 export interface AppClientConfig {
   /** Client defaults and the `client` section of the configuration file. Server-published values are in `public`. */
-  get<T>(path: string): T | undefined;
-  get<T>(path: string, defaultValue: T): T;
+  get<P extends ClientConfigPath>(path: P): ClientConfigValue<P> | undefined;
+  get<P extends ClientConfigPath>(
+    path: P,
+    defaultValue: ClientConfigValue<P>,
+  ): ClientConfigValue<P>;
+  get<T = unknown>(path: string): T | undefined;
+  get<T = unknown>(path: string, defaultValue: T): T;
   has(path: string): boolean;
   raw(): AppClientConfigMap;
   mergeDefaults(values: AppClientConfigMap): void;
@@ -135,11 +148,11 @@ class ResolvedAppClientPublicConfig implements AppClientPublicConfig {
   ): PublicConfigValue<P>;
   public get<P extends PublicConfigPath>(
     path: P,
-    defaultValue?: PublicConfigValue<P>,
+    ...rest: [defaultValue?: PublicConfigValue<P>]
   ): PublicConfigValue<P> | undefined {
     const value = readConfigValue(this.value, path);
     if (value === undefined) {
-      if (isDevelopment()) {
+      if (rest.length === 0 && isDevelopment()) {
         const published = listLeafPaths(this.value);
         console.warn(
           `${path} is not published by the server.${
@@ -149,7 +162,7 @@ class ResolvedAppClientPublicConfig implements AppClientPublicConfig {
           } Add it to public in the section's defineAppConfig on the server if the browser needs it.`,
         );
       }
-      return defaultValue;
+      return rest[0];
     }
     return cloneConfigValue(value) as PublicConfigValue<P>;
   }
@@ -186,9 +199,16 @@ class ResolvedAppClientConfig implements AppClientConfig {
     );
   }
 
-  public get<T>(path: string): T | undefined;
-  public get<T>(path: string, defaultValue: T): T;
-  public get<T>(path: string, defaultValue?: T): T | undefined {
+  public get<P extends ClientConfigPath>(
+    path: P,
+  ): ClientConfigValue<P> | undefined;
+  public get<P extends ClientConfigPath>(
+    path: P,
+    defaultValue: ClientConfigValue<P>,
+  ): ClientConfigValue<P>;
+  public get<T = unknown>(path: string): T | undefined;
+  public get<T = unknown>(path: string, defaultValue: T): T;
+  public get<T = unknown>(path: string, defaultValue?: T): T | undefined {
     const value = readConfigValue(this.value, path);
     if (value === undefined) {
       // Reading a published value here is the one mistake two entry points invite, and it fails silently.

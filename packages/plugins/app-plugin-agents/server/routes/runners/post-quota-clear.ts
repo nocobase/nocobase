@@ -35,7 +35,7 @@ const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Clear a runtime quota mark',
         description:
-          'Removes the selected quota mark, whether or not its reset time is known, so the runtime takes that work again at once. Clear it only after the quota is restored: the next exhausted report marks it again.',
+          'Removes the selected quota mark, whether or not its reset time is known, and the usage last reported for it, so neither the mark nor the pause threshold holds that work back. Without a window, every window of the target is cleared. The threshold itself stays. Clear it only after the quota is restored: the next run reports the actual usage again.',
         operationId: 'agentsClearRunnerQuota',
         ...cliRoute({
           action: 'agents.runners/manage',

@@ -111,6 +111,14 @@ export function checkRequiredMarkPackage(directory) {
   return checkRuntimePackage(directory, ['RequiredMark'], []);
 }
 
+export function checkListPlaceholderPackage(directory) {
+  return checkRuntimePackage(
+    directory,
+    ['ListEmpty', 'ListError', 'ListNoResults'],
+    ['ListPlaceholderOptions'],
+  );
+}
+
 /** The exports the agents Registry items import from the agents plugin, by the subpath they import them from. */
 const AGENTS_EXPORTS = [
   [
@@ -212,6 +220,7 @@ export function checkRelease(
       ['property-fields', checkAvatarInitialsPackage, registry],
       ['loading', checkPendingFeedbackPackage, registry],
       ['pending-button', checkPendingFeedbackPackage, registry],
+      ['list-feedback', checkListPlaceholderPackage, registry],
       [
         'default-access-editor',
         checkRequiredMarkPackage,

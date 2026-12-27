@@ -10,12 +10,16 @@ import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useNotify } from '../../hooks/use-notify.js';
 import { Input } from '../../components/ui/input.js';
 import { Button } from '../../components/ui/button.js';
+import type { QuotaMarkTarget } from '../../../shared/quota.js';
+import { pauseTargets, quotaView, thresholdUsage } from './quota-view.js';
 
 /** A ceiling changes admission only; it never changes reported usage or ends a running lease. */
 interface QuotaLimitProps {
   readonly runner: RunnerSummary;
   readonly tool: AgentTool;
   readonly now: number;
+  /** Asks before clearing the quota records that hold the tool's work back; the threshold stays. */
+  readonly onClear: (targets: readonly QuotaMarkTarget[]) => void;
 }
 export function QuotaLimitSetting(props: QuotaLimitProps): ReactElement {
   return (
@@ -26,7 +30,7 @@ export function QuotaLimitSetting(props: QuotaLimitProps): ReactElement {
     />
   );
 }
-function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
+function QuotaLimitForm({ runner, tool, now, onClear }: QuotaLimitProps) {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const inputId = useId();
   const errorId = useId();
@@ -82,16 +86,13 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
     },
     onError: (error) => notify.error(error),
   });
-  const paused =
-    current !== undefined &&
-    (runner.quotaUsage ?? []).some(
-      (sample) =>
-        sample.tool === tool &&
-        (tool !== 'antigravity' || !sample.target) &&
-        sample.usedPercent !== undefined &&
-        sample.usedPercent >= current &&
-        (!sample.resetsAt || Date.parse(sample.resetsAt) > now),
-    );
+  // Antigravity's groups each show their own pause in their row.
+  const over = thresholdUsage(
+    runner,
+    tool,
+    now,
+    tool === 'antigravity' ? '' : undefined,
+  );
   return (
     <div className='space-y-1'>
       <div className='flex flex-wrap items-center gap-1.5'>
@@ -113,15 +114,35 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
           onChange={(event) => setDraft(event.target.value)}
         />
         <span>%</span>
-        {paused ? (
-          <AgTag
-            tone='amber'
-            dot
-            role='status'
-            title={t('runtimes.quota.ceilingPaused')}
-          >
-            {t('runtimes.quota.ceilingReached')}
-          </AgTag>
+        {over.length ? (
+          <span className='flex flex-wrap items-center gap-1.5'>
+            <AgTag
+              tone='amber'
+              dot
+              role='status'
+              title={t('runtimes.quota.ceilingPaused')}
+            >
+              {t('runtimes.quota.ceilingReached')}
+            </AgTag>
+            {runner.canClearQuota ? (
+              <Button
+                type='button'
+                size='xs'
+                variant='outline'
+                onClick={() =>
+                  onClear(
+                    pauseTargets(
+                      tool,
+                      over,
+                      quotaView(runner, tool, '', now).marks,
+                    ),
+                  )
+                }
+              >
+                {t('runtimes.quota.clear')}
+              </Button>
+            ) : null}
+          </span>
         ) : null}
         {editable && changed ? (
           <Button

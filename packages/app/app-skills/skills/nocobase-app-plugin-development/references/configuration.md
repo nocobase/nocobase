@@ -1,6 +1,6 @@
 # Plugin Configuration
 
-Use Server configuration for deployment values, typed Client factory options for composition choices, and settings resources and separate APIs for administrator-managed business data. A Client plugin declaration has no `config` contribution. The application owns composition and configuration files; a plugin exports its configuration factory and documents the section under which the application registers it.
+Use Server configuration for deployment values and runtime settings, Client configuration for browser defaults and code hooks, and settings resources and separate APIs for administrator-managed business data. A Server plugin declares its own section directly on `defineServerPlugin({ config: { <section>: factory } })`, and a Client plugin declares its own section directly on `defineClientPlugin({ config: { <section>: (runtime, options) => ({ ... }) } })` without copying template files into the application. The application only creates `server/config/<section>.ts` or `client/config/<section>.ts` when overriding defaults, rules, or code hooks.
 
 ## Define defaults, environment mappings and validation
 
@@ -8,7 +8,7 @@ The complete [reading-list configuration factory](../assets/testing-example/serv
 
 Keep paths in `env`, `public` and validation errors relative to the section: `pageSize`, not `readingList.pageSize`. The application supplies the `readingList` section name. Validation receives the merged value, which originates in user input even though the callback is typed. Report issues with `context.error()` or `context.warning()`; validate without network calls or writes, because validation also runs during reload and configuration checks. Never include secret values in issue messages.
 
-Document section-relative dotted paths in the top-level `fields` option of `defineAppConfig`. For example, add `fields: { pageSize: { description: 'Items per page', examples: [10, 20] } }` alongside `defaults`. For a field with fixed choices, add an `enum` array. These are manifest hints. Keep validation in `validate` and secrets out of the metadata. After registration, inspect `sections.readingList.knownPaths` with `pnpm nocobase config manifest --section readingList`.
+Document section-relative dotted paths in the top-level `fields` option of `defineAppConfig`. You can co-locate `default`, `type`, `writable`, `readonly`, `apply`, `public`, `secret`, `env`, `description`, `enum`, and `examples` on each field instead of repeating path lists across separate top-level keys (`defaults` may be omitted when fixed field defaults cover the section, and explicit `defaults` deep-merges on top). A field's `env` accepts a variable name string or `{ name, separator?, integer?, required?, secret?, description? }`, selecting `envBoolean` for `boolean`, `envNumber` for `number` (`envInteger` when `integer: true`), `envStrings` for `array`, and `envString` otherwise; `secret` and `description` inherit from the field, and `required` defaults to `field.required === true && field.default === undefined`. Within one `defineAppConfig()`, top-level `apply` and field-level `apply` merge into a single policy map so a specific field's `apply: 'live'` overrides a top-level `apply: 'restart'`. `liveMode` defaults to `'read-on-use'`; opt into `liveMode: 'subscribe'` only when a provider holds long-lived handles that must react to reloads. Keep cross-field validation in `validate` and secrets out of descriptions and examples. After registration, inspect `sections.readingList.knownPaths` with `pnpm nocobase config manifest --section readingList`.
 
 If a scalar looks like a secret because of its name or a parent name, declare the exact field with `secret: false`, as in `fields: { 'emailAndPassword.autoSignIn': { type: 'boolean', secret: false } }`. This lets administrators see the value and its full path. It grants no write access and adds nothing to the browser's public configuration. Explicit secret rules, including those from environment mappings, still take precedence. Credentials in connection strings remain protected.
 
@@ -18,9 +18,57 @@ Publish the factory through a documented package export, such as `@example/app-p
 
 For application-owned Concurrency, Jobs and Queue sections, follow the [strict backend configuration and migration guide](backends-configuration.md). Named entries belong under `backends`; validation must inspect the merged user configuration, not only new factory defaults.
 
+## Declare configuration directly on the plugin
+
+Attach the section factory directly on `defineServerPlugin({ config })` so installing and enabling the plugin supplies its defaults, rules, environment mappings, public paths, and manifest entries automatically without shipping `templates/` or `nocobase.appConfig`:
+
+```ts
+import { defineServerPlugin } from '@nocobase/app-server/plugins';
+
+import { defineExampleConfig } from './config.js';
+
+export default defineServerPlugin({
+  packageName: '@example/app-plugin-example',
+  baseDir: import.meta.dirname,
+  config: {
+    example: defineExampleConfig(),
+  },
+});
+```
+
+Section names must be camelCase identifiers and cannot declare the five reserved bootstrap sections (`config`, `database`, `secrets`, `server`, `snowflake`). When another plugin extends or replaces a section, pass `{ factory, replaces: '<packageName>' }`; resolution is independent of plugin registration order, and conflicting owners, duplicate replacers, or cycles fail at startup.
+
+Host applications can override a plugin's server section in `server/config/<section>.ts` in two ways: a lightweight function shorthand `defineAppConfig(() => ({ pageSize: 50 }))` deep-merges defaults on top while preserving the plugin's rules, validators, `env`, and `public` paths; a full `defineAppConfig({ ... })` declaration with rules replaces the plugin factory completely so validators do not run twice.
+
+Declare client-side defaults and code hooks symmetrically on `defineClientPlugin({ config })` using a factory `(runtime, options) => ({ ... })` or `{ factory, replaces }`, and augment `ClientAppConfig` from `@nocobase/app-client` so `app.config.get('example')` and `app.config.get('example.labelPrefix')` are type-checked. Client precedence merges `plugin config < host client/config/ < server client.* rawConfig`.
+
+```ts
+// Plugin client/config.ts
+import { defineAppConfig, type AppConfigFactory } from '@nocobase/app-client';
+
+export interface ExampleClientConfig {
+  readonly labelPrefix?: string;
+  readonly formatTitle?: (title: string) => string;
+}
+
+declare module '@nocobase/app-client' {
+  interface ClientAppConfig {
+    example: ExampleClientConfig;
+  }
+}
+
+export const defaultExampleClientConfig: AppConfigFactory<ExampleClientConfig> =
+  defineAppConfig(() => ({
+    labelPrefix: 'Example',
+    formatTitle: (title) => title.trim(),
+  }));
+```
+
+In the source repository, `pnpm plugins:check` recognizes sections declared in `defineServerPlugin({ config })` and satisfies `requiredConfigSections` without requiring `nocobase.appConfig` or `templates/`.
+
 ## Let `plugin register` add the section
 
-Declare the section in the plugin's `package.json` and ship a template of the application's file, so `pnpm nocobase plugin register` registers the factory and `plugin unregister` removes it again:
+For legacy plugins or cases where an application specifically expects a generated file under `server/config/`, you can still declare `nocobase.appConfig` in `package.json` and ship a thin forwarding template under `templates/`, so `pnpm nocobase plugin register` writes the file and `plugin unregister` removes it again:
 
 ```json
 {
@@ -138,7 +186,7 @@ Only the `client` and default language settings have a shared page, System setti
 
 Call `app.config.status()` to read the store revision. Pass that revision as `expectedRevision` to `app.config.update([{ op: 'set', path: 'logging.level', value: 'debug' }], { expectedRevision })`. The runtime accepts existing writable leaves. To support a first write without a default, list the exact scalar path in `writable`, declare its editor type in `fields` and validate the merged value. A write keeps the type the current value has (`CONFIG_TYPE_MISMATCH` otherwise); a field whose value changed type between versions, such as a switch that became an image address, lists every scalar type it accepts in `types` (`{ type: 'string', types: ['string', 'boolean'] }`) so a store write can replace a `config.yml` value of the other type. An unset item appears with a null value. Wildcards grant no right to create new entries. A deployment can further lock paths or own them through environment variables. Use `dryRun: true` to validate and see the proposed apply modes, and `{ op: 'unset', path }` to remove an override and reveal the deployment value or default. Refresh the revision before retrying a conflict. Configuration output uses `[redacted]` for secrets and treats that value as a request to leave a setting alone.
 
-Read writable configuration in `boot()` or later. The database provider completes its startup migrations and the application loads the store before business providers boot. Reading a writable section in `register()` can capture the pre-store value and emits a startup warning. For live values, subscribe in `boot()` and unsubscribe in `shutdown()`. Consume the effective change delivered to the listener. A listener runs inside the serialized configuration queue, so calling `reload()`, `update()` or `attachStore()` from it is rejected and reported as a failed subscriber. A `read-on-use` setting reads from `get()` during the operation and needs a test showing an actual behavior change after `update()`. Restart is the default apply mode. `desired()` reports the redacted requested configuration and `status()` lists paths waiting for restart. `reload()` reports only the namespaces whose live values took effect.
+Read writable configuration in `boot()` or later. The database provider completes its startup migrations and the application loads the store before business providers boot. Reading a writable section in `register()` can capture the pre-store value and emits a startup warning. Live sections default to `liveMode: 'read-on-use'`, where consumers read fresh values from `app.config.get()` on demand and verify behavior changes after `update()`. When a provider maintains long-lived connections or handles that must reconfigure actively, set `liveMode: 'subscribe'`, subscribe in `boot()`, and unsubscribe in `shutdown()`. A listener runs inside the serialized configuration queue, so calling `reload()`, `update()`, or `attachStore()` from it is rejected and reported as a failed subscriber. Restart is the default apply mode. `desired()` reports the redacted requested configuration and `status()` lists paths waiting for restart. `reload()` reports only the namespaces whose live values took effect.
 
 Logging level updates change existing and future loggers. A Host policy with an explicit level takes precedence and the update reports `hostedPolicy` in `shadowed`. Concurrency's default backend can change for new lookups. Existing managers and locks keep their original backend, so switch the default only where callers can move between those lock domains. The Default template keeps concurrency backend options under deployment control.
 
@@ -158,7 +206,7 @@ The built-in `caching.providers.*` declaration describes the accepted fields of 
 
 ## Expose settings in your plugin
 
-Use [System settings](system-settings.md) to register a page and its permissions. Load the form from the plugin's own authenticated API, return only the permitted fields and send the store revision back with each save. Limit updates to fixed paths chosen by the server. Operators can inspect other sections locally with `pnpm nocobase config list`, `config get <path> --explain` and `config status`.
+Use [System settings](system-settings.md) to register a page and its permissions. For scalar settings routes, use `sectionSettings(app.config, '<section>', { fields })` from `@nocobase/app-server/config` to read redacted values, per-item actions, `revision`, `storeEnabled`, and `editable` safely even when `config.store.type` is `none`, and to apply whitelisted updates (skipping `undefined` and `[redacted]`, converting `null` or baseline values to `unset`, enforcing `expectedRevision`, and mapping errors through `toApiError`). Use `namedEntryConfig()` and `findConfigReferences()` for dynamic named entries. Operators can inspect other sections locally with `pnpm nocobase config list`, `config get <path> --explain`, and `config status`.
 
 ## Rename or remove a writable field
 

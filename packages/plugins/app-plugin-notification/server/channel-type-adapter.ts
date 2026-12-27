@@ -4,6 +4,8 @@ import type {
   ChannelConfig,
   ChannelConfigSummaryItem,
   ChannelContext,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelTypeClass,
   NotificationSettingField,
   ChannelSettingsEntry,
@@ -32,6 +34,7 @@ export interface RegisteredChannelType {
     config: NotificationChannelConfigInput,
   ): readonly ChannelConfigSummaryItem[];
   validateConfig(config: NotificationChannelConfigInput): void;
+  describeError(error: ChannelErrorInput): ChannelErrorGuidance | undefined;
   create(
     context: ChannelContext,
     config: NotificationChannelConfigInput,
@@ -102,6 +105,14 @@ export function adaptChannelType<
     },
     validateConfig(config) {
       Channel.validateConfig?.(channelConfig(config) as TConfig);
+    },
+    describeError(error) {
+      // Guidance is display only: a type that fails to describe an error leaves the category's general text.
+      try {
+        return Channel.describeError?.(error);
+      } catch {
+        return undefined;
+      }
     },
     async create(context, config) {
       const instance = new Channel(context, channelConfig(config) as TConfig);

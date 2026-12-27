@@ -39,7 +39,7 @@ For flowcharts and process diagrams, reuse UI Library `@nocobase/flow-diagram` (
 
 When neither the template nor the UI Library has the component: first check whether `client/components/ui/` has the primitive you need; add a missing one as [section 1 of `shadcn.md`](shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest) describes. Do not hand-write a button, dialog or select that shadcn already provides, and do not copy one from another project. `pnpm exec shadcn search @shadcn -q <word>` finds an item by keyword (it takes a registry name and a query, not a component name); the other commands are in the skill's [`cli.md`](../shadcn/cli.md).
 
-New files under `client/` need no Tailwind registration: `client/styles.css` scans the application and its primitives, and `tailwind.config.mjs` adds the client directories of the installed `@nocobase/app-client` and `@nocobase/app-plugin-*` packages.
+New files under `client/` need no Tailwind registration: `client/styles.css` scans the application and its primitives, and `tailwind.config.mjs` adds the installed `@nocobase/app-client` package and the client directories of the installed `@nocobase/app-plugin-*` packages.
 
 ## 4. Customize template and registry components
 

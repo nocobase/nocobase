@@ -8,6 +8,7 @@ import { AuthenticationServiceProvider } from '../../service-provider.js';
 import {
   authenticationClientSettingsToken,
   authenticationClientToken,
+  authenticatorPlaceholdersToken,
   clientAuthenticatorTypesToken,
 } from '../../tokens.js';
 
@@ -50,6 +51,22 @@ const example = (
 });
 
 describe('AuthenticationServiceProvider', () => {
+  it('offers no type to activate until one is registered', () => {
+    const placeholders = register().container.resolve(
+      authenticatorPlaceholdersToken,
+    );
+    expect(placeholders.list()).toEqual([]);
+    const placeholder = {
+      type: 'example',
+      title: 'Example',
+      activationPrompt: 'Activate Example.',
+    };
+    const remove = placeholders.register(placeholder);
+    expect(() => placeholders.register(placeholder)).toThrow('"example"');
+    remove();
+    expect(placeholders.list()).toEqual([]);
+  });
+
   it('creates one client, with the types registered until a page first asks for it', () => {
     const { container, types, client, pluginIds } = register();
     expect(createAuthClient).not.toHaveBeenCalled();
@@ -61,6 +78,7 @@ describe('AuthenticationServiceProvider', () => {
     expect(pluginIds()).toEqual([
       'username',
       'device-authorization',
+      'two-factor',
       'example',
     ]);
     expect(container.resolve(authenticationClientToken)).toBe(
@@ -90,7 +108,7 @@ describe('AuthenticationServiceProvider', () => {
     void fetchOptions?.onRequest?.(request as never);
     expect(request.headers.get('accept-language')).toBe('ja-JP');
     expect(onRequest).toHaveBeenCalledWith(request);
-    expect(pluginIds()).toEqual(['username', 'example']);
+    expect(pluginIds()).toEqual(['username', 'two-factor', 'example']);
     expect(client().plugins?.[0]).toBe(own);
     expect(clientPlugin).toHaveBeenCalledWith({
       type: 'example',
@@ -106,7 +124,11 @@ describe('AuthenticationServiceProvider', () => {
     expect(types.get('example')).toBeUndefined();
     types.register({ type: 'plain' });
     types.register(example(() => null));
-    expect(pluginIds()).toEqual(['username', 'device-authorization']);
+    expect(pluginIds()).toEqual([
+      'username',
+      'device-authorization',
+      'two-factor',
+    ]);
   });
 
   it.each([

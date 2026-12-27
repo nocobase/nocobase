@@ -52,6 +52,20 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Esta conta externa já está vinculada a outro usuário.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Você já vinculou esta conta.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Sua conta não tem senha.',
+    INVALID_CODE:
+      'Código incorreto. Confira se a hora do celular está certa e informe o código atual.',
+    INVALID_BACKUP_CODE:
+      'Este código de backup está incorreto ou já foi usado.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Muitos códigos incorretos. Faça login com sua senha novamente.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Muitos códigos incorretos. A conta está bloqueada temporariamente. Tente novamente em 15 minutos.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Passou muito tempo. Faça login com sua senha novamente.',
+    TWO_FACTOR_NOT_ENABLED:
+      'A autenticação em duas etapas não está configurada para esta conta.',
+    TOTP_ALREADY_ENABLED:
+      'A autenticação em duas etapas já está configurada. Recarregue a página.',
   },
   settings: {
     title: 'Autenticação',
@@ -71,11 +85,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       store: 'Salvo aqui',
     },
     columns: {
-      actions: 'Ações',
       source: 'Origem',
-      method: 'Método',
-      config: 'Configuração',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} dia',
@@ -92,22 +102,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} segundos',
     },
     tabs: {
-      methods: 'Métodos de login',
-      registration: 'Cadastro',
-      password: 'Senha e recuperação',
+      authenticators: 'Métodos de login',
       session: 'Sessões e segurança',
-    },
-    issues: {
-      title_one: '{{count}} item precisa de atenção',
-      title_many: '{{count}} de itens precisam de atenção',
-      title_other: '{{count}} itens precisam de atenção',
-      passwordResetUnavailable:
-        'A recuperação de senha está desativada: quem esquecer a senha precisa pedir a um administrador que a redefina.',
-      publicOriginMissing:
-        'app.publicOrigin não está definido: não é possível montar os links dos e-mails nem as URLs de retorno do login de terceiros.',
-      registrationFeedback:
-        'Cadastrar-se com um e-mail que já tem conta não dá nenhuma orientação à pessoa. Ative o login após o cadastro, a verificação de e-mail ou um aviso de usuário existente.',
-      view: 'Ver',
     },
     status: {
       enabled: 'Ativado',
@@ -117,14 +113,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       notConfigured: 'Não configurado',
     },
     methods: {
-      details: 'Detalhes',
-      howToEnable: 'Como ativar',
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
-      noteMigration:
-        'Os métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) exigem uma migração do banco de dados.',
-      noteUsers:
-        'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
         title: 'Senha',
         descriptionEmail: 'E-mail e senha',
@@ -158,17 +148,6 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Faça login com impressão digital, rosto ou chave de segurança',
       },
     },
-    signInPage: {
-      title: 'Conteúdo da página de login',
-      password: 'E-mail ou nome de usuário e senha',
-      signUp: 'Não tem conta? Cadastre-se',
-      forgotPassword: 'Esqueci a senha',
-      providers: 'Entrar com {{names}}',
-      noProviders: 'Botões de login de terceiros',
-      noButton: 'configurado, sem botão na página de login',
-      notRendered: 'ativado, mas sua página de login não o exibe',
-      hidden: 'não exibido',
-    },
     registration: {
       title: 'Autocadastro',
       selfSignUp: 'As pessoas podem se cadastrar sozinhas',
@@ -185,17 +164,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       inviteEmail: 'E-mails de convite',
     },
     password: {
-      title: 'Regras de senha',
-      username: 'Nome de usuário',
-      usernameValue:
-        '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
       minLength: 'Comprimento mínimo',
       maxLength: 'Comprimento máximo',
       characters: 'caracteres',
     },
     reset: {
-      title: 'Esqueci a senha (recuperação por e-mail)',
-      off: 'Desativada',
       enabled: 'Recuperar por e-mail',
       senderMailer: 'Usa o mailer {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
@@ -204,7 +177,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       sender_none: 'Nenhum remetente de e-mail está configurado',
       publicOrigin: 'Endereço público do aplicativo',
       publicOriginMissing:
-        'não definido, então os links de redefinição não podem ser montados',
+        'Não definido, então os links de redefinição não podem ser montados',
       customLabel: 'E-mails de redefinição',
       mailer: 'Serviço de envio',
       mailerDefault: 'Serviço de envio padrão ({{name}})',
@@ -229,17 +202,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       signingKeys: 'Chaves de assinatura',
       keys_authSecret: 'Um único auth.secret, sem versões',
       keys_authSecrets_one:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} versão anterior mantida',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} versão anterior mantida',
       keys_authSecrets_many:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} de versões anteriores mantidas',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} de versões anteriores mantidas',
       keys_authSecrets_other:
-        'Definidas em auth.secrets · atual v{{version}}, {{count}} versões anteriores mantidas',
+        'Definidas em auth.secrets, atual v{{version}}, {{count}} versões anteriores mantidas',
       keys_secretsKeys_one:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} versão anterior mantida',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} versão anterior mantida',
       keys_secretsKeys_many:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} de versões anteriores mantidas',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} de versões anteriores mantidas',
       keys_secretsKeys_other:
-        'Derivadas de secrets.keys · atual v{{version}}, {{count}} versões anteriores mantidas',
+        'Derivadas de secrets.keys, atual v{{version}}, {{count}} versões anteriores mantidas',
       oauthTokens: 'Tokens de terceiros',
       encrypted: 'Armazenados criptografados',
       notEncrypted: 'Armazenados sem criptografia',
@@ -272,7 +245,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       discardDescription:
         'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
       keepEditing: 'Continuar editando',
-      readOnlyFrom: 'Não pode ser alterado aqui · definido por',
+      readOnlyFrom: 'Não pode ser alterado aqui, definido por',
       unit: 'Unidade',
       units: {
         seconds: 'segundos',
@@ -303,6 +276,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Uma configuração que você alterou é fixada pela implantação e não pode ser alterada aqui.',
         forbidden: 'Você não tem permissão para alterar estas configurações.',
         failed: 'Não foi possível salvar as configurações. Tente novamente.',
+        partial: 'Apenas parte das alterações foi salva.',
       },
     },
   },
@@ -314,15 +288,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'app.publicOrigin não está definido, então o prompt usa o endereço que você está acessando ({{origin}}). Confirme que é o endereço público.',
     notes: 'Observações',
     after: 'Após a implantação',
-    twoFactor: {
-      title: 'Ativar a autenticação em duas etapas',
-      description:
-        'Depois de ativada, as pessoas configuram um aplicativo autenticador em Conta e segurança e, após a senha, informam um código de 6 dígitos. Exige uma alteração de código, uma migração do banco de dados e uma reimplantação: passe o prompt abaixo ao seu agente de desenvolvimento (Claude Code, Codex e similares, no repositório do aplicativo). Esta página não salva nada.',
-      note1:
-        'Ninguém é obrigado a usá-la: cada pessoa a configura por conta própria em Conta e segurança.',
-      after:
-        'Em Métodos de login, a linha mostra Ativado, e Conta e segurança mostra uma seção de Autenticação em duas etapas.',
-    },
     passkey: {
       title: 'Ativar passkeys',
       description:
@@ -332,7 +297,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       note2:
         'Mudar o domínio após a implantação invalida todas as passkeys já adicionadas.',
       after:
-        'Em Métodos de login, a linha mostra Ativado, a página de login oferece “Entrar com uma passkey”, e Conta e segurança mostra uma seção de Passkeys.',
+        'A página de login oferece “Entrar com uma passkey”, e Conta e segurança mostra uma seção de Passkeys.',
     },
   },
   prompt: {
@@ -404,19 +369,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Quando terminar, diga-me quais arquivos você alterou e quais variáveis de ambiente a implantação deve definir.',
-    twoFactor: {
-      intro:
-        'Ative a autenticação em duas etapas neste aplicativo NocoBase (o plugin oficial do Better Auth twoFactor).',
-      add: 'Em server/config/auth.ts, adicione twoFactor({ issuer: {{appName}} }) de better-auth/plugins aos plugins e, em client/config/auth.ts, adicione twoFactorClient() de better-auth/client/plugins, mantendo os plugins que já estão lá.',
-      migration:
-        'Adicione uma migração em database/main/migrations/ que siga o esquema twoFactor da versão instalada do better-auth (a Skill traz o da 1.7.21): crie a tabela twoFactor e adicione twoFactorEnabled a user, com um down. Não execute o migrate nem a geração de esquema do próprio better-auth.',
-      account:
-        'Adicione uma seção de Autenticação em duas etapas a Conta e segurança (estenda a página ou substitua-a com authentication({ accountSecurityComponentLoader })): as pessoas a ativam com a senha, leem o código com um aplicativo autenticador, o verificam, guardam os códigos de backup e podem desativá-la de novo. Continua opcional para todos.',
-      signIn:
-        'Na página de login, quando o login responder twoFactorRedirect, peça o código e conclua com twoFactor.verifyTotp, ou twoFactor.verifyBackupCode para um código de backup.',
-      tests:
-        'Confirme que Conta e segurança mostra a seção de Autenticação em duas etapas. Adicione um teste de migração e um teste do fluxo de login, e execute lint, typecheck, test e build.',
-    },
     passkey: {
       intro:
         'Ative as passkeys neste aplicativo NocoBase (o plugin oficial do Better Auth passkey, do pacote @better-auth/passkey).',
@@ -472,11 +424,6 @@ const ptBR: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Não foi possível carregar os métodos.',
     loadFailed: 'Não foi possível carregar esta parte da página.',
-    edit: 'Editar',
-    editNamed: 'Editar {{name}}',
-    view: 'Ver',
-    viewNamed: 'Ver {{name}}',
-    close: 'Fechar',
     copy: 'Copiar {{name}}',
     copied: 'Copiado',
     copyFailed:
@@ -484,6 +431,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     columns: {
       name: 'Nome',
       type: 'Tipo',
+      config: 'Configurado em {{path}}',
     },
     signIn: {
       failed: 'Não foi possível entrar. Tente novamente.',
@@ -495,13 +443,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Adicionar um método',
-      editTitle: 'Editar {{name}}',
       addDescription: 'Passa a ser usado assim que é salvo, sem reiniciar.',
       nameHint:
         'Letras minúsculas, dígitos e hifens, começando com uma letra. Não pode ser alterado depois.',
-      enabled: 'Ativado',
-      usernameHint:
-        'Quando desativado, só é possível entrar com e-mail e senha.',
       callbackUrl: 'URL de retorno',
       callbackHint: 'Registre este endereço no provedor de identidade.',
       locked: 'Definido pela implantação, por isso não pode ser alterado aqui.',
@@ -518,13 +462,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         name: 'Use até 32 letras minúsculas, dígitos e hifens, começando com uma letra.',
         nameTaken: 'Este nome já está em uso.',
       },
-    },
-    restore: {
-      title: 'Restaurar {{name}}?',
-      description:
-        'As configurações salvas aqui são removidas, e as da implantação voltam a ser usadas.',
-      action: 'Restaurar as configurações da implantação',
-      done: '{{name}} foi restaurado',
+      added: '{{name}}: adicionado',
+      create: 'Adicionar e ativar',
+      advanced: 'Configurações avançadas',
     },
     identityChange: {
       title: 'Mudar a forma de reconhecer as contas?',
@@ -532,6 +472,72 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
       action: 'Mudar mesmo assim',
     },
+    actionsFor: 'Ações de {{name}}',
+    use: 'Usar {{name}}',
+    turnOn: 'Ativar',
+    turnOff: 'Desativar',
+    turnedOn: '{{name}}: ativado',
+    turnedOff: '{{name}}: desativado',
+    toggleFailed: 'Não foi possível alterar {{name}}. Tente novamente.',
+    linkedAccounts: 'Contas vinculadas',
+    usedByLabel: 'Usado por',
+    usedBy: 'Usado por {{names}}',
+    inCode:
+      'O código da aplicação configura isto em {{path}}; aqui é apenas exibido.',
+    notOnPage: 'Está ativado, mas a sua página de login não o mostra.',
+    openSettings: 'Abrir configurações',
+    password: {
+      title: 'E-mail e senha',
+      rules: 'Login e senha',
+      registration: 'Cadastro e convites',
+      recovery: 'Recuperação de senha',
+      off: 'Ninguém pode entrar, se cadastrar ou recuperar a conta com senha. As senhas, os nomes de usuário e estas configurações são mantidos.',
+      username: 'Login com nome de usuário',
+      usernameHint:
+        'Quando desativado, só é possível entrar com e-mail e senha.',
+    },
+    commandLine: {
+      bearer: 'Acesso com token Bearer',
+      bearerHint:
+        'As ferramentas de linha de comando chamam a API com este token após o login.',
+    },
+    apiKeys: {
+      description:
+        'As chaves são criadas e revogadas na página de chaves de API. Enquanto estiver desativado, as chaves existentes são mantidas, mas não aceitas.',
+      manage: 'Gerenciar chaves de API',
+    },
+    twoFactor: {
+      description:
+        'Pede um código de uso único após a senha. Ninguém é obrigado a usá-la: cada pessoa a configura em {{link}}.',
+    },
+    activation: {
+      title: 'Ativar {{name}}',
+      hint: 'Entregue esta linha ao seu agente de desenvolvimento. Depois de reimplantar a aplicação, este tipo poderá ser adicionado aqui.',
+    },
+    remove: {
+      title: 'Excluir {{name}}?',
+      description:
+        'A partir de agora ninguém poderá entrar com ele, e suas configurações serão excluídas.',
+      linked:
+        'A partir de agora ninguém poderá entrar com ele, e suas configurações serão excluídas. Contas vinculadas: {{total}}.',
+      action: 'Excluir',
+      done: '{{name}}: excluído',
+      failed: 'Não foi possível excluir {{name}}. Tente novamente.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Autenticação em duas etapas',
+    description:
+      'Informe o código de seis dígitos do seu aplicativo autenticador.',
+    code: 'Código de verificação',
+    backupDescription:
+      'Informe um dos códigos de backup que você salvou. Cada um funciona uma única vez.',
+    backupCode: 'Código de backup',
+    trust: 'Confiar neste dispositivo por {{duration}}',
+    submit: 'Verificar',
+    useBackup: 'Usar um código de backup',
+    useApp: 'Usar o aplicativo autenticador',
+    back: 'Voltar ao login',
   },
   account: {
     title: 'Conta e segurança',
@@ -569,6 +575,42 @@ const ptBR: LocaleResource<typeof enUS> = {
       revokeOthersCount_one: 'Sair dos outros dispositivos ({{count}})',
       revokeOthersCount_many: 'Sair dos outros dispositivos ({{count}})',
       revokeOthersCount_other: 'Sair dos outros dispositivos ({{count}})',
+    },
+    twoFactor: {
+      title: 'Autenticação em duas etapas',
+      descriptionOn:
+        'No login, após a senha, é pedido um código do seu aplicativo autenticador.',
+      descriptionOff:
+        'No login, após a senha, é pedido um código de um aplicativo autenticador, então ninguém consegue entrar só com a sua senha.',
+      noPassword:
+        'Sua conta não tem senha, portanto não precisa de uma segunda etapa.',
+      setUp: 'Configurar',
+      newCodes: 'Novos códigos de backup',
+      turnOff: 'Desativar',
+      setUpTitle: 'Configurar a autenticação em duas etapas',
+      setUpDescription:
+        'Você precisa de um aplicativo autenticador no celular, como Google Authenticator, Microsoft Authenticator ou 1Password. Informe sua senha para começar.',
+      continue: 'Continuar',
+      scan: 'Escaneie o QR code com o aplicativo autenticador e informe o código exibido.',
+      qrCode: 'QR code para o aplicativo autenticador',
+      keyHint: 'Não consegue escanear? Informe esta chave no aplicativo:',
+      key: 'Chave de configuração',
+      code: 'Código de seis dígitos',
+      verify: 'Verificar e ativar',
+      codesTitle: 'Salve seus códigos de backup',
+      codesDescription:
+        'Sem o celular, cada código permite fazer login uma vez. Eles só são exibidos agora, então guarde-os em um lugar seguro.',
+      copyCodes: 'Copiar códigos',
+      done: 'Já salvei os códigos',
+      newCodesTitle: 'Criar novos códigos de backup?',
+      newCodesDescription:
+        'Seus códigos de backup atuais deixarão de funcionar. Informe sua senha para continuar.',
+      createCodes: 'Criar novos códigos',
+      turnOffTitle: 'Desativar a autenticação em duas etapas?',
+      turnOffDescription:
+        'O login pedirá apenas a senha e seus códigos de backup deixarão de funcionar. Informe sua senha para continuar.',
+      turnedOn: 'A autenticação em duas etapas está ativada',
+      turnedOff: 'A autenticação em duas etapas está desativada',
     },
     devices: {
       title: 'Dispositivos conectados',

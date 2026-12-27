@@ -31,6 +31,7 @@ const zhTW: AuditLocaleResource = {
       username: '使用者名稱登入',
       deviceAuthorization: '命令列登入',
       bearer: 'Bearer 權杖',
+      twoFactor: '兩步驟驗證',
       social: '社群登入',
       oidc: '單一登入（OIDC）',
     },
@@ -53,6 +54,7 @@ const zhTW: AuditLocaleResource = {
         '使用尚未關聯的外部帳號登入時，自動建立使用者，或僅允許現有使用者登入。',
       label: '登入頁名稱',
       labelHint: '登入按鈕上的文字。留空時使用驗證器名稱。',
+      socialLabelHint: '登入按鈕上的文字。留空時使用提供者名稱，如 GitHub。',
       discoveryUrl: '探索網址',
       discoveryUrlHint:
         '提供者的 OpenID Connect 設定網址，其他網址會自動取得。',
@@ -66,6 +68,12 @@ const zhTW: AuditLocaleResource = {
         '應用程式向提供者申請的範圍。留空時為 openid、profile 和 email。',
       pkce: 'PKCE',
       pkceHint: '防止登入授權碼被他人使用。僅在提供者不支援時關閉。',
+      issuer: '驗證器中顯示的名稱',
+      issuerHint:
+        '使用者在 Google Authenticator、1Password 等應用程式中看到的名稱。留空時為 NocoBase。',
+      trustDeviceDays: '信任裝置時長（天）',
+      trustDeviceDaysHint:
+        '0 到 365。在此期間，受信任的裝置登入時不再要求驗證碼；0 表示每次登入都驗證。',
     },
     signUp: {
       create: '建立使用者',
@@ -90,6 +98,7 @@ const zhTW: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}必須是時間長度，例如 30s、10m 或 1h。',
+      trustDeviceDays: '{{label}}必須是 0 到 365 之間的整數。',
     },
     errors: {
       readOnly: '此應用程式無法在執行時修改設定。',
@@ -102,6 +111,7 @@ const zhTW: AuditLocaleResource = {
       inUse: '{{name}} 正在使用中：{{labels}}。請先在那裡換用其他驗證器。',
       identityChange:
         '此修改可能導致 {{total}} 個已連結帳號無法登入。請確認後繼續。',
+      lastSignInMethod: '這是最後一種可用的登入方式，請先啟用其他登入方式。',
       secretRequired:
         '位址指向另一台伺服器，請重新填寫密鑰。如果密鑰由部署設定，請在部署設定中修改位址。',
       testLimited: '連線測試過於頻繁，請一分鐘後再試。',

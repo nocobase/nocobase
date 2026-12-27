@@ -45,6 +45,10 @@ const zhCN: LocaleResource<typeof enUS> = {
     loadFailed: '加载失败，请重试。',
     retry: '重试',
     notFound: '密钥不存在，或不属于你。',
+    signedOut: '会话已过期',
+    signedOutHint: '请重新登录后查看密钥。',
+    forbidden: '无权访问',
+    forbiddenHint: '你没有查看这些密钥的权限，请联系管理员。',
   },
   personal: {
     title: '个人 API 密钥',
@@ -54,8 +58,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     count_one: '{{count}} 个',
     count_other: '{{count}} 个',
     newKey: '新建个人密钥',
-    empty: '你还没有 API 密钥。',
-    emptyCannotCreate: '你没有 API 密钥，你的角色也不能创建。',
+    empty: '你还没有 API 密钥',
+    emptyCannotCreate: '你的角色不能创建密钥。',
     cannotCreate: '你的角色不能创建密钥，但仍可以查看和撤销已有的密钥。',
     columns: {
       name: '名称',
@@ -78,6 +82,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       '旧值立即失效，名称和权限保留。有效期从轮换时重新计算，可能因当前上限而缩短。',
     rotateFailed: '轮换失败。',
     rotated: '「{{name}}」的新密钥',
+    emptyHint: '新建后，可以在脚本或工具中以你的身份调用 API。',
   },
   system: {
     title: 'API 密钥',
@@ -96,7 +101,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     newKey: '新建系统密钥',
     search: '搜索密钥',
     clearSearch: '清空搜索',
-    empty: '还没有系统密钥。',
+    empty: '还没有系统密钥',
     columns: {
       status: '状态',
     },
@@ -183,6 +188,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       rotatedPrefix: '新密钥前缀：',
       disabledIdle: '因闲置 {{days}} 天自动停用',
     },
+    emptyHint: '新建后，外部系统可以不依赖个人账号调用 API。',
   },
   members: {
     hint: '可查看所有成员的个人密钥权限摘要和最后使用时间。有管理权限的用户可撤销密钥。密钥明文不可见，权限不可修改。',
@@ -198,13 +204,14 @@ const zhCN: LocaleResource<typeof enUS> = {
     columns: {
       member: '成员',
     },
-    empty: '没有符合条件的密钥。',
+    empty: '还没有成员密钥',
     previous: '上一页',
     next: '下一页',
     revokeTitle: '撤销 {{member}} 的「{{name}}」？',
     revokeDescription:
       '使用这把密钥的地方会立即失效，{{member}} 也无法恢复它。此操作无法撤回。',
     revoked: '密钥已撤销',
+    emptyHint: '成员新建的个人密钥会显示在这里，供你审查。',
   },
   rules: {
     newKeysOnly: '规则仅对新建或轮换的密钥生效，已有密钥有效期不变。',

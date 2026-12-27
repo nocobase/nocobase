@@ -56,6 +56,20 @@ const deDE: LocaleResource<typeof enUS> = {
       'Dieses externe Konto ist bereits mit einem anderen Benutzer verknüpft.',
     LINKED_ACCOUNT_ALREADY_EXISTS: 'Sie haben dieses Konto bereits verknüpft.',
     CREDENTIAL_ACCOUNT_NOT_FOUND: 'Ihr Konto hat kein Passwort.',
+    INVALID_CODE:
+      'Falscher Code. Prüfen Sie, ob die Uhrzeit auf Ihrem Telefon stimmt, und geben Sie den aktuellen Code ein.',
+    INVALID_BACKUP_CODE:
+      'Dieser Backup-Code ist falsch oder wurde bereits verwendet.',
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+      'Zu viele falsche Codes. Melden Sie sich erneut mit Ihrem Passwort an.',
+    ACCOUNT_TEMPORARILY_LOCKED:
+      'Zu viele falsche Codes. Das Konto ist vorübergehend gesperrt. Versuchen Sie es in 15 Minuten erneut.',
+    INVALID_TWO_FACTOR_COOKIE:
+      'Es ist zu viel Zeit vergangen. Melden Sie sich erneut mit Ihrem Passwort an.',
+    TWO_FACTOR_NOT_ENABLED:
+      'Für dieses Konto ist keine Zwei-Faktor-Authentifizierung eingerichtet.',
+    TOTP_ALREADY_ENABLED:
+      'Die Zwei-Faktor-Authentifizierung ist bereits eingerichtet. Laden Sie die Seite neu.',
   },
   settings: {
     title: 'Authentifizierung',
@@ -76,11 +90,7 @@ const deDE: LocaleResource<typeof enUS> = {
       store: 'Hier gespeichert',
     },
     columns: {
-      actions: 'Aktionen',
       source: 'Quelle',
-      method: 'Methode',
-      config: 'Konfiguration',
-      status: 'Status',
     },
     duration: {
       days_one: '{{count}} Tag',
@@ -93,21 +103,8 @@ const deDE: LocaleResource<typeof enUS> = {
       seconds_other: '{{count}} Sekunden',
     },
     tabs: {
-      methods: 'Anmeldemethoden',
-      registration: 'Registrierung',
-      password: 'Passwort und Wiederherstellung',
+      authenticators: 'Anmeldemethoden',
       session: 'Sitzungen und Sicherheit',
-    },
-    issues: {
-      title_one: '{{count}} Punkt braucht Aufmerksamkeit',
-      title_other: '{{count}} Punkte brauchen Aufmerksamkeit',
-      passwordResetUnavailable:
-        'Die Passwortwiederherstellung ist aus: Wer sein Passwort vergisst, muss einen Administrator bitten, es zurückzusetzen.',
-      publicOriginMissing:
-        'app.publicOrigin ist nicht gesetzt: Links in E-Mails und Callback-URLs für die Anmeldung über Drittanbieter können nicht erstellt werden.',
-      registrationFeedback:
-        'Wer sich mit einer E-Mail-Adresse registriert, die bereits ein Konto hat, erhält keinen Hinweis. Aktivieren Sie die Anmeldung nach der Registrierung, die E-Mail-Bestätigung oder einen Hinweis für bestehende Benutzer.',
-      view: 'Anzeigen',
     },
     status: {
       enabled: 'An',
@@ -117,14 +114,8 @@ const deDE: LocaleResource<typeof enUS> = {
       notConfigured: 'Nicht konfiguriert',
     },
     methods: {
-      details: 'Details',
-      howToEnable: 'So aktivieren Sie es',
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
-      noteMigration:
-        'Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen eine Datenbankmigration.',
-      noteUsers:
-        'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
         title: 'Passwort',
         descriptionEmail: 'E-Mail und Passwort',
@@ -158,17 +149,6 @@ const deDE: LocaleResource<typeof enUS> = {
           'Mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel anmelden',
       },
     },
-    signInPage: {
-      title: 'Inhalte der Anmeldeseite',
-      password: 'E-Mail oder Benutzername und Passwort',
-      signUp: 'Noch kein Konto? Registrieren',
-      forgotPassword: 'Passwort vergessen',
-      providers: 'Mit {{names}} anmelden',
-      noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
-      noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
-      notRendered: 'aktiviert, aber Ihre Anmeldeseite zeigt es nicht an',
-      hidden: 'nicht angezeigt',
-    },
     registration: {
       title: 'Selbstregistrierung',
       selfSignUp: 'Personen können sich selbst registrieren',
@@ -185,17 +165,11 @@ const deDE: LocaleResource<typeof enUS> = {
       inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
-      title: 'Passwortregeln',
-      username: 'Benutzername',
-      usernameValue:
-        '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
       minLength: 'Mindestlänge',
       maxLength: 'Höchstlänge',
       characters: 'Zeichen',
     },
     reset: {
-      title: 'Passwort vergessen (Wiederherstellung per E-Mail)',
-      off: 'Aus',
       enabled: 'Per E-Mail wiederherstellen',
       senderMailer: 'Verwendet den Mailer {{name}}',
       senderInline: 'Verwendet auth.email ({{provider}})',
@@ -204,7 +178,7 @@ const deDE: LocaleResource<typeof enUS> = {
       sender_none: 'Es ist kein E-Mail-Versand konfiguriert',
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
-        'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
+        'Nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
       customLabel: 'Zurücksetzungs-E-Mails',
       mailer: 'Versanddienst',
       mailerDefault: 'Standard-Versanddienst ({{name}})',
@@ -229,13 +203,13 @@ const deDE: LocaleResource<typeof enUS> = {
       signingKeys: 'Signaturschlüssel',
       keys_authSecret: 'Ein einzelnes auth.secret, ohne Versionen',
       keys_authSecrets_one:
-        'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Version behalten',
+        'Gesetzt in auth.secrets, aktuell v{{version}}, {{count}} ältere Version behalten',
       keys_authSecrets_other:
-        'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Versionen behalten',
+        'Gesetzt in auth.secrets, aktuell v{{version}}, {{count}} ältere Versionen behalten',
       keys_secretsKeys_one:
-        'Abgeleitet von secrets.keys · aktuell v{{version}}, {{count}} ältere Version behalten',
+        'Abgeleitet von secrets.keys, aktuell v{{version}}, {{count}} ältere Version behalten',
       keys_secretsKeys_other:
-        'Abgeleitet von secrets.keys · aktuell v{{version}}, {{count}} ältere Versionen behalten',
+        'Abgeleitet von secrets.keys, aktuell v{{version}}, {{count}} ältere Versionen behalten',
       oauthTokens: 'Tokens von Drittanbietern',
       encrypted: 'Verschlüsselt gespeichert',
       notEncrypted: 'Unverschlüsselt gespeichert',
@@ -268,7 +242,7 @@ const deDE: LocaleResource<typeof enUS> = {
       discardDescription:
         'Ihre Änderungen sind nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
       keepEditing: 'Weiter bearbeiten',
-      readOnlyFrom: 'Hier nicht änderbar · festgelegt durch',
+      readOnlyFrom: 'Hier nicht änderbar, festgelegt durch',
       unit: 'Einheit',
       units: {
         seconds: 'Sekunden',
@@ -302,6 +276,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Sie haben keine Berechtigung, diese Einstellungen zu ändern.',
         failed:
           'Die Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.',
+        partial: 'Nur ein Teil der Änderungen wurde gespeichert.',
       },
     },
   },
@@ -313,15 +288,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'app.publicOrigin ist nicht gesetzt, daher verwendet der Prompt die Adresse, die Sie gerade aufrufen ({{origin}}). Prüfen Sie, ob es die öffentliche Adresse ist.',
     notes: 'Hinweise',
     after: 'Nach der Bereitstellung',
-    twoFactor: {
-      title: 'Zwei-Faktor-Authentifizierung aktivieren',
-      description:
-        'Ist sie aktiv, richten Personen unter „Konto und Sicherheit“ eine Authenticator-App ein und geben nach ihrem Passwort einen 6-stelligen Code ein. Dafür sind eine Codeänderung, eine Datenbankmigration und eine erneute Bereitstellung nötig: Geben Sie den folgenden Prompt Ihrem Entwicklungsagenten (Claude Code, Codex und Ähnliche, im Repository der Anwendung). Diese Seite speichert nichts.',
-      note1:
-        'Niemand wird gezwungen, sie zu nutzen: Jede Person richtet sie selbst unter „Konto und Sicherheit“ ein.',
-      after:
-        'Unter „Anmeldemethoden“ zeigt die Zeile „An“, und „Konto und Sicherheit“ zeigt einen Abschnitt „Zwei-Faktor-Authentifizierung“.',
-    },
     passkey: {
       title: 'Passkeys aktivieren',
       description:
@@ -331,7 +297,7 @@ const deDE: LocaleResource<typeof enUS> = {
       note2:
         'Wird die Domain nach der Bereitstellung geändert, werden alle bereits hinzugefügten Passkeys ungültig.',
       after:
-        'Unter „Anmeldemethoden“ zeigt die Zeile „An“, die Anmeldeseite bietet „Mit einem Passkey anmelden“ an, und „Konto und Sicherheit“ zeigt einen Abschnitt „Passkeys“.',
+        'Die Anmeldeseite bietet „Mit einem Passkey anmelden“ an, und „Konto und Sicherheit“ zeigt einen Abschnitt „Passkeys“.',
     },
   },
   prompt: {
@@ -404,19 +370,6 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     doneProvider:
       'Sag mir danach, welche Dateien du geändert hast und welche Umgebungsvariablen die Bereitstellung setzen muss.',
-    twoFactor: {
-      intro:
-        'Aktiviere die Zwei-Faktor-Authentifizierung in dieser NocoBase-Anwendung (das offizielle Better-Auth-Plugin twoFactor).',
-      add: 'Füge in server/config/auth.ts twoFactor({ issuer: {{appName}} }) aus better-auth/plugins zu den plugins hinzu und in client/config/auth.ts twoFactorClient() aus better-auth/client/plugins, und behalte die bereits vorhandenen Plugins bei.',
-      migration:
-        'Füge in database/main/migrations/ eine Migration hinzu, die dem twoFactor-Schema der installierten better-auth-Version folgt (der Skill enthält das für 1.7.21): lege die Tabelle twoFactor an und füge twoFactorEnabled zu user hinzu, mit einem down. Führe weder das eigene migrate von better-auth noch die Schemagenerierung aus.',
-      account:
-        'Füge „Konto und Sicherheit“ einen Abschnitt „Zwei-Faktor-Authentifizierung“ hinzu (erweitere die Seite oder ersetze sie mit authentication({ accountSecurityComponentLoader })): Personen aktivieren sie mit ihrem Passwort, scannen den Code mit einer Authenticator-App, bestätigen ihn, bewahren ihre Backup-Codes auf und können sie wieder ausschalten. Sie bleibt für alle optional.',
-      signIn:
-        'Wenn die Anmeldung auf der Anmeldeseite twoFactorRedirect zurückgibt, frage den Code ab und schließe mit twoFactor.verifyTotp ab, oder mit twoFactor.verifyBackupCode für einen Backup-Code.',
-      tests:
-        'Bestätige, dass „Konto und Sicherheit“ den Abschnitt „Zwei-Faktor-Authentifizierung“ zeigt. Füge einen Migrationstest und einen Test für den Anmeldeablauf hinzu und führe lint, typecheck, test und build aus.',
-    },
     passkey: {
       intro:
         'Aktiviere Passkeys in dieser NocoBase-Anwendung (das offizielle Better-Auth-Plugin passkey, aus dem Paket @better-auth/passkey).',
@@ -472,11 +425,6 @@ const deDE: LocaleResource<typeof enUS> = {
   authenticatorUi: {
     listFailed: 'Die Anmeldemethoden konnten nicht geladen werden.',
     loadFailed: 'Dieser Teil der Seite konnte nicht geladen werden.',
-    edit: 'Bearbeiten',
-    editNamed: '{{name}} bearbeiten',
-    view: 'Ansehen',
-    viewNamed: '{{name}} ansehen',
-    close: 'Schließen',
     copy: '{{name}} kopieren',
     copied: 'Kopiert',
     copyFailed:
@@ -484,6 +432,7 @@ const deDE: LocaleResource<typeof enUS> = {
     columns: {
       name: 'Name',
       type: 'Typ',
+      config: 'Konfiguriert in {{path}}',
     },
     signIn: {
       failed: 'Anmeldung nicht möglich. Bitte versuchen Sie es erneut.',
@@ -495,14 +444,10 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     form: {
       addTitle: 'Anmeldemethode hinzufügen',
-      editTitle: '{{name}} bearbeiten',
       addDescription:
         'Sie wird nach dem Speichern sofort verwendet, ohne Neustart.',
       nameHint:
         'Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben. Später nicht mehr änderbar.',
-      enabled: 'Eingeschaltet',
-      usernameHint:
-        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
       callbackUrl: 'Callback-URL',
       callbackHint: 'Registrieren Sie diese Adresse beim Identitätsanbieter.',
       locked:
@@ -522,13 +467,9 @@ const deDE: LocaleResource<typeof enUS> = {
         name: 'Höchstens 32 Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.',
         nameTaken: 'Dieser Name ist bereits vergeben.',
       },
-    },
-    restore: {
-      title: '{{name}} wiederherstellen?',
-      description:
-        'Die hier gespeicherten Einstellungen werden entfernt, und die der Bereitstellung gelten wieder.',
-      action: 'Bereitgestellte Einstellungen wiederherstellen',
-      done: '{{name}} wurde wiederhergestellt',
+      added: '{{name}} wurde hinzugefügt',
+      create: 'Hinzufügen und einschalten',
+      advanced: 'Erweiterte Einstellungen',
     },
     identityChange: {
       title: 'Erkennung der Konten ändern?',
@@ -536,6 +477,73 @@ const deDE: LocaleResource<typeof enUS> = {
         'Mit {{name}} verknüpfte Konten: {{total}}. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
       action: 'Trotzdem ändern',
     },
+    actionsFor: 'Aktionen für {{name}}',
+    use: '{{name}} verwenden',
+    turnOn: 'Einschalten',
+    turnOff: 'Ausschalten',
+    turnedOn: '{{name}} ist eingeschaltet',
+    turnedOff: '{{name}} ist ausgeschaltet',
+    toggleFailed:
+      '{{name}} konnte nicht geändert werden. Versuchen Sie es erneut.',
+    linkedAccounts: 'Verknüpfte Konten',
+    usedByLabel: 'Verwendet von',
+    usedBy: 'Verwendet von {{names}}',
+    inCode:
+      'Der Code der Anwendung konfiguriert dies in {{path}}. Hier wird es nur angezeigt.',
+    notOnPage: 'Eingeschaltet, aber Ihre Anmeldeseite zeigt es nicht an.',
+    openSettings: 'Einstellungen öffnen',
+    password: {
+      title: 'E-Mail und Passwort',
+      rules: 'Anmeldung und Passwort',
+      registration: 'Registrierung und Einladungen',
+      recovery: 'Passwortwiederherstellung',
+      off: 'Niemand kann sich mit einem Passwort anmelden, registrieren oder ein Passwort wiederherstellen. Passwörter, Benutzernamen und diese Einstellungen bleiben erhalten.',
+      username: 'Anmeldung mit Benutzername',
+      usernameHint:
+        'Ausgeschaltet ist die Anmeldung nur mit E-Mail-Adresse und Passwort möglich.',
+    },
+    commandLine: {
+      bearer: 'Zugriff mit Bearer-Token',
+      bearerHint:
+        'Befehlszeilenwerkzeuge rufen die API nach der Anmeldung mit diesem Token auf.',
+    },
+    apiKeys: {
+      description:
+        'Schlüssel werden auf der Seite „API-Schlüssel“ erstellt und widerrufen. Beim Ausschalten bleiben vorhandene Schlüssel erhalten, werden aber nicht akzeptiert.',
+      manage: 'API-Schlüssel verwalten',
+    },
+    twoFactor: {
+      description:
+        'Fragt nach dem Passwort nach einem Einmalcode. Niemand muss sie nutzen: Jede Person richtet sie selbst unter „{{link}}“ ein.',
+    },
+    activation: {
+      title: '{{name}} aktivieren',
+      hint: 'Geben Sie diese Zeile Ihrem Entwicklungs-Agenten. Nach dem erneuten Bereitstellen lässt sich dieser Typ hier hinzufügen.',
+    },
+    remove: {
+      title: '{{name}} löschen?',
+      description:
+        'Die Anmeldung damit ist sofort nicht mehr möglich, und die Einstellungen werden gelöscht.',
+      linked:
+        'Die Anmeldung damit ist sofort nicht mehr möglich, und die Einstellungen werden gelöscht. Verknüpfte Konten: {{total}}.',
+      action: 'Löschen',
+      done: '{{name}} wurde gelöscht',
+      failed: '{{name}} konnte nicht gelöscht werden. Versuchen Sie es erneut.',
+    },
+  },
+  twoFactorSignIn: {
+    title: 'Zwei-Faktor-Authentifizierung',
+    description:
+      'Geben Sie den sechsstelligen Code aus Ihrer Authentifizierungs-App ein.',
+    code: 'Bestätigungscode',
+    backupDescription:
+      'Geben Sie einen Ihrer gespeicherten Backup-Codes ein. Jeder gilt nur einmal.',
+    backupCode: 'Gespeicherter Backup-Code',
+    trust: 'Diesem Gerät für {{duration}} vertrauen',
+    submit: 'Bestätigen',
+    useBackup: 'Backup-Code verwenden',
+    useApp: 'Authentifizierungs-App verwenden',
+    back: 'Zurück zur Anmeldung',
   },
   account: {
     title: 'Konto und Sicherheit',
@@ -572,6 +580,43 @@ const deDE: LocaleResource<typeof enUS> = {
       revokeOthers: 'Auf anderen Geräten abmelden',
       revokeOthersCount_one: 'Auf anderen Geräten abmelden ({{count}})',
       revokeOthersCount_other: 'Auf anderen Geräten abmelden ({{count}})',
+    },
+    twoFactor: {
+      title: 'Zwei-Faktor-Authentifizierung',
+      descriptionOn:
+        'Bei der Anmeldung geben Sie nach dem Passwort einen Code aus Ihrer Authentifizierungs-App ein.',
+      descriptionOff:
+        'Bei der Anmeldung geben Sie nach dem Passwort einen Code aus einer Authentifizierungs-App ein. Ihr Passwort allein genügt dann nicht mehr.',
+      noPassword:
+        'Ihr Konto hat kein Passwort, daher ist kein zweiter Schritt nötig.',
+      setUp: 'Einrichten',
+      newCodes: 'Neue Backup-Codes',
+      turnOff: 'Ausschalten',
+      setUpTitle: 'Zwei-Faktor-Authentifizierung einrichten',
+      setUpDescription:
+        'Sie benötigen eine Authentifizierungs-App auf Ihrem Telefon, zum Beispiel Google Authenticator, Microsoft Authenticator oder 1Password. Geben Sie Ihr Passwort ein, um zu beginnen.',
+      continue: 'Weiter',
+      scan: 'Scannen Sie den QR-Code mit Ihrer Authentifizierungs-App und geben Sie den angezeigten Code ein.',
+      qrCode: 'QR-Code für Ihre Authentifizierungs-App',
+      keyHint:
+        'Scannen nicht möglich? Geben Sie stattdessen diesen Schlüssel in der App ein:',
+      key: 'Einrichtungsschlüssel',
+      code: 'Sechsstelliger Code',
+      verify: 'Prüfen und einschalten',
+      codesTitle: 'Backup-Codes speichern',
+      codesDescription:
+        'Ohne Ihr Telefon können Sie sich mit jedem Code einmal anmelden. Die Codes werden nur jetzt angezeigt. Bewahren Sie sie sicher auf.',
+      copyCodes: 'Codes kopieren',
+      done: 'Ich habe sie gespeichert',
+      newCodesTitle: 'Neue Backup-Codes erstellen?',
+      newCodesDescription:
+        'Ihre bisherigen Backup-Codes werden ungültig. Geben Sie Ihr Passwort ein, um fortzufahren.',
+      createCodes: 'Neue Codes erstellen',
+      turnOffTitle: 'Zwei-Faktor-Authentifizierung ausschalten?',
+      turnOffDescription:
+        'Für die Anmeldung genügt dann Ihr Passwort, und Ihre Backup-Codes werden ungültig. Geben Sie Ihr Passwort ein, um fortzufahren.',
+      turnedOn: 'Zwei-Faktor-Authentifizierung ist eingeschaltet',
+      turnedOff: 'Zwei-Faktor-Authentifizierung ist ausgeschaltet',
     },
     devices: {
       title: 'Angemeldete Geräte',

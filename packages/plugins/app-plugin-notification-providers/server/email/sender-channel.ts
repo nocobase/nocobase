@@ -3,6 +3,8 @@ import { notificationProviderText } from '../i18n.js';
 import type {
   ChannelCapabilities,
   ChannelContext,
+  ChannelErrorGuidance,
+  ChannelErrorInput,
   ChannelInstance,
   ChannelIssue,
   NotificationContent,
@@ -18,6 +20,7 @@ import {
   prepareEmailMessage,
   validateEmailMessage,
 } from './channel.js';
+import { describeEmailError } from './guidance.js';
 import type {
   EmailMessage,
   EmailRecipient,
@@ -64,6 +67,11 @@ export class MailSenderChannel implements ChannelInstance<
   EmailRecipient,
   PreparedEmailMessage
 > {
+  static describeError(
+    error: ChannelErrorInput,
+  ): ChannelErrorGuidance | undefined {
+    return describeEmailError(error);
+  }
   public readonly capabilities?: ChannelCapabilities;
   public constructor(
     private readonly sender: MailSender,

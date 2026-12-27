@@ -157,6 +157,11 @@ export default {
     noConnections: 'データベース接続が設定されていません',
     noTables: 'この接続にテーブルはありません',
     noFields: 'このテーブルにフィールドはありません',
-    noResults: '条件に一致する結果はありません',
+  },
+  hint: {
+    noConnections:
+      'config.yml の database.connections に接続を追加し、アプリを再起動してください。',
+    noTables: 'このデータベースにテーブルを作成すると、ここに表示されます。',
+    noFields: 'このテーブルにフィールドを追加すると、ここに表示されます。',
   },
 } satisfies typeof enUS;

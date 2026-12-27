@@ -8,7 +8,7 @@ const zhCN: SchedulerResource = {
     title: '定时任务',
     description:
       '统一观测与管控通过 @nocobase/jobs 注册的业务任务和系统维护任务。',
-    loadFailed: '定时任务加载失败。',
+    loadFailed: '定时任务加载失败',
     loading: '加载中…',
     retry: '重试',
     reset: '重置',
@@ -69,7 +69,7 @@ const zhCN: SchedulerResource = {
       last: '上次执行',
       actions: '操作',
     },
-    noMatch: '没有符合筛选条件的任务。',
+    noMatch: '没有符合筛选条件的任务',
     neverRan: '尚未执行',
     readOnly: {
       active: '只读 · 已启用',
@@ -128,7 +128,7 @@ const zhCN: SchedulerResource = {
   },
   detail: {
     back: '返回任务列表',
-    notFound: '无法加载该任务。',
+    notFound: '无法加载该任务',
     readOnly: '只读',
     running: '正在执行',
     inactive: '代码已不再注册该任务，它不会再运行，历史记录仍保留。',
@@ -152,7 +152,6 @@ const zhCN: SchedulerResource = {
     noUpcoming: '暂无排程：任务已停用或已不再由代码注册。',
     runs: '该任务的执行记录',
     runsHint: '点击任意记录查看时间线与脱敏摘要。',
-    noRuns: '没有符合筛选条件的执行记录。',
   },
   runs: {
     task: '任务',
@@ -180,9 +179,14 @@ const zhCN: SchedulerResource = {
     },
     details: '详情',
     detailsOf: '查看「{{title}}」{{time}} 的执行详情',
-    noRuns: '没有符合筛选条件的执行记录。',
+    noRuns: '没有符合筛选条件的执行记录',
     kept_one: '保留近 {{count}} 天的记录',
     kept_other: '保留近 {{count}} 天的记录',
+    loadFailed: '无法加载执行记录',
+    empty: '还没有执行记录',
+    emptyHint: '每次执行的结果会显示在这里。',
+    emptyInRange: '该时间范围内没有执行记录',
+    emptyInRangeHint: '选择更长的时间范围，可以查看更早的执行记录。',
   },
   trigger: {
     scheduled: '定时',

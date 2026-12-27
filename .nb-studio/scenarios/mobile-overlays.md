@@ -53,7 +53,7 @@ function: Mobile dialogs and drawers
   {
     "key": "mobile-overlays.chat",
     "title": "A user returns from conversation details to the workspace",
-    "expected": "Back dismisses details, returns to the conversation list, then closes the panel. Dragging details to the right also returns to the conversation."
+    "expected": "Back dismisses details, returns to the conversation list, then to the conversation the panel opened on, then closes the panel. Dragging details to the right also returns to the conversation."
   },
   {
     "key": "mobile-overlays.plugin-dialog",
@@ -82,6 +82,31 @@ function: Mobile dialogs and drawers
     "title": "A user fills in a form field near the bottom of a page on a phone",
     "expected": "The app bar stays at the top while the keyboard is open, the form still scrolls to every field, and the page returns to full height without a blank gap after the keyboard closes.",
     "requires": ["device"]
+  },
+  {
+    "key": "mobile-overlays.swipe-close",
+    "title": "A user drags a side drawer or a bottom panel toward its edge",
+    "expected": "The panel follows the finger. It slides back after a short drag and closes after a drag past half its size or a quick flick."
+  },
+  {
+    "key": "mobile-overlays.swipe-unsaved",
+    "title": "A user drags a drawer closed with unsaved input",
+    "expected": "The drawer slides back and asks whether to discard the changes. Keep editing preserves the input, and Discard closes the drawer."
+  },
+  {
+    "key": "mobile-overlays.swipe-submitting",
+    "title": "A user drags a drawer while its form is being saved",
+    "expected": "The drawer slides back and stays open without a question until the save finishes."
+  },
+  {
+    "key": "mobile-overlays.swipe-stacked",
+    "title": "A user drags a picker closed over a form",
+    "expected": "Only the picker closes. The form below stays open with everything already filled in."
+  },
+  {
+    "key": "mobile-overlays.swipe-scroll",
+    "title": "A user scrolls a wide table inside a drawer sideways",
+    "expected": "The table scrolls and the drawer stays open, even when the table is already at its left edge."
   }
 ]
 ```

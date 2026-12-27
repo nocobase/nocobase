@@ -112,7 +112,14 @@ function quotaInput(): z.ZodType<QuotaMarkTarget> {
       .string()
       .max(200)
       .describe('The provider or model id; empty for a whole-tool mark.'),
-    window: z.string().min(1).max(100).describe('The selected usage window.'),
+    window: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        'The selected usage window; every window of the target when left out.',
+      ),
   });
 }
 

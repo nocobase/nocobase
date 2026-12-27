@@ -85,6 +85,7 @@ const viVN: LocaleResource<typeof enUS> = {
     unknownVariables:
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
     unsaved: 'Có thay đổi chưa lưu',
+    emptyHint: 'Mẫu sẽ hiển thị tại đây sau khi plugin đăng ký trong mã.',
   },
   logs: {
     deliveryOperations: 'Hoạt động gửi',
@@ -308,6 +309,10 @@ const viVN: LocaleResource<typeof enUS> = {
       'Kênh email, bot nhóm, SMS và thông báo đẩy trình duyệt sẽ hiện ở đây sau khi được thêm.',
     emptyTitle: 'Chưa có kênh nào',
     pendingCount: 'Đang chờ/thử lại {{count}}',
+    showDelivery: 'Xem chi tiết lần gửi',
+    testPending:
+      'Thông báo thử vẫn đang được gửi. Kết quả có trong chi tiết lần gửi.',
+    testRetrying: 'Lần gửi đầu tiên thất bại. Hệ thống sẽ tự động gửi lại.',
     showDeliveries: 'Xem nhật ký gửi',
     testDisabled: 'Kênh đã tắt.',
     testSending: 'Đang gửi…',
@@ -427,6 +432,7 @@ const viVN: LocaleResource<typeof enUS> = {
     idempotencyKey: 'Khóa chống gửi trùng',
     nextRun: 'Lần thử tiếp theo',
     lastError: 'Lỗi gần nhất',
+    howToFix: 'Cách khắc phục',
     unknownHint:
       'Nhà cung cấp chưa xác nhận kết quả. Thông báo có thể đã đến nơi; thử lại có thể gửi hai lần.',
     attempts: 'Các lần thử',
@@ -470,6 +476,9 @@ const viVN: LocaleResource<typeof enUS> = {
       timeout: 'Yêu cầu đã hết thời gian chờ',
       unknown: 'Gửi thất bại',
     },
+    emptyInRange: 'Không có lần gửi nào trong khoảng thời gian này',
+    emptyInRangeHint:
+      'Chọn khoảng thời gian dài hơn để xem các lần gửi trước đó.',
   },
   preferences: {
     title: 'Thông báo',

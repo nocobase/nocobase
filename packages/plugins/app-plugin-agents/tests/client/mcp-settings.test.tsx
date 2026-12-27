@@ -274,6 +274,25 @@ describe('MCP access settings', () => {
     );
   });
 
+  it('offers to clear a search that matches no module, and hides the search while no module offers actions', async () => {
+    const user = userEvent.setup();
+    const card = await renderSettings();
+    await user.type(
+      within(card).getByTestId('agents-mcp-module-search'),
+      'zzz',
+    );
+    expect(within(card).getByText('mcp.modules.noMatch')).toBeVisible();
+    await user.click(
+      within(card).getByRole('button', { name: 'list.clearFilters' }),
+    );
+    expect(within(card).getByTestId('agents-mcp-group-business')).toBeVisible();
+    cleanup();
+    agentsQueryClient().clear();
+    const empty = await renderSettings({ modules: [] });
+    expect(within(empty).getByText('mcp.modules.empty')).toBeVisible();
+    expect(within(empty).queryByTestId('agents-mcp-module-search')).toBeNull();
+  });
+
   it('lets a member who may only read fold and unfold the groups, but not check anything', async () => {
     const user = userEvent.setup();
     const card = await renderSettings({ canManage: false });

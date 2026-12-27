@@ -1,11 +1,10 @@
+import { ListError, type ListPlaceholderDensity } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Inbox } from 'lucide-react';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 
 import { cn } from '../lib/utils.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { Checkbox } from './ui/checkbox.js';
-import { Empty, EmptyMedia, EmptyTitle } from './ui/empty.js';
 import { Skeleton } from './ui/skeleton.js';
 import {
   Table,
@@ -49,6 +48,9 @@ export function MailDataList<T>({
   slot,
   loading = false,
   empty,
+  error,
+  onRetry,
+  density,
   className,
   tableClassName,
   onRowClick,
@@ -60,9 +62,18 @@ export function MailDataList<T>({
   readonly rowKey: (row: T) => string;
   /** `data-slot` of each row and card, for tests and styling. */
   readonly slot?: string;
-  /** The first page is loading: placeholders instead of "Nothing to show". Later pages keep their rows, dimmed. */
+  /** The first page is loading: placeholders instead of `empty`. Later pages keep their rows, dimmed. */
   readonly loading?: boolean;
-  readonly empty?: ReactNode;
+  /**
+   * Stands in for the whole list, its frame and headings included, once it has loaded without a row: `ListEmpty` when
+   * nothing exists, `ListNoResults` when the current conditions match nothing.
+   */
+  readonly empty: ReactElement;
+  /** Why the rows could not be read: it replaces the whole list too, with a retry. */
+  readonly error?: string;
+  readonly onRetry?: () => void;
+  /** The room `error` takes: `inline` inside a card. */
+  readonly density?: ListPlaceholderDensity;
   readonly className?: string;
   readonly tableClassName?: string;
   /** Makes each row and card open on a click outside its own buttons, links and checkboxes. */
@@ -71,6 +82,16 @@ export function MailDataList<T>({
   readonly selection?: MailDataListSelection<T>;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  if (error)
+    return (
+      <ListError
+        density={density}
+        description={error}
+        onRetry={onRetry}
+        retrying={loading}
+      />
+    );
+  if (rows.length === 0 && !loading) return empty;
   const rowClick = onRowClick
     ? (row: T) => (event: MouseEvent<HTMLElement>) => {
         if (
@@ -91,7 +112,7 @@ export function MailDataList<T>({
       />
     ) : null;
   const columnCount = columns.length + (selection ? 1 : 0);
-  const placeholder = loading ? (
+  const placeholder = (
     <div
       aria-label={t('pages.loading', { defaultValue: 'Loading…' })}
       className='grid gap-4 px-3 py-4'
@@ -101,18 +122,6 @@ export function MailDataList<T>({
         <Skeleton className={cn('h-4', width)} key={width} />
       ))}
     </div>
-  ) : (
-    <Empty
-      className='min-h-24 flex-none flex-row gap-2 rounded-none px-4 py-6 text-pretty'
-      role='status'
-    >
-      <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
-        <Inbox aria-hidden='true' className='size-4' />
-      </EmptyMedia>
-      <EmptyTitle className='text-muted-foreground'>
-        {empty ?? t('pages.empty', { defaultValue: 'Nothing to show.' })}
-      </EmptyTitle>
-    </Empty>
   );
   return (
     <div

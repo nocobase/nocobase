@@ -51,12 +51,9 @@ const jaJP: DepartmentClientResource = {
   },
   listFeedback: {
     clear: '絞り込みを解除',
-    empty: 'データはまだありません',
-    failed: '一覧を読み込めませんでした',
     forbidden: 'アクセス権限がありません',
     listChanged: '一覧が変更されました。もう一度お試しください。',
     loading: '読み込み中',
-    noResults: '条件に一致する結果はありません',
     refreshFailed: '再読み込みできませんでした。前回のデータを表示しています。',
     retry: '再試行',
     retrying: '再試行中…',
@@ -110,7 +107,6 @@ const jaJP: DepartmentClientResource = {
       '最初の役職を追加してから、部署のメンバーに割り当ててください。',
     jobTitlesReadOnly:
       '役職はまだありません。部署を管理できるユーザーに追加を依頼してください。',
-    addJobTitle: '役職を追加',
   },
   tree: {
     title: '部署',
@@ -124,7 +120,6 @@ const jaJP: DepartmentClientResource = {
   search: {
     noMatchTitle: '一致する部署またはメンバーはありません',
     noMatchHint: '表示中のメンバーはそのままです。',
-    clear: '検索をクリア',
     placeholder: '部署、氏名、ユーザー名で検索',
     departments: '部署',
     people: 'メンバー',

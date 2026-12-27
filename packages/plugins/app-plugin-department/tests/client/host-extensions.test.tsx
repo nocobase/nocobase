@@ -411,6 +411,44 @@ describe('workspace', () => {
     },
   );
 
+  it('offers adding in the content where the host shows no module header', async () => {
+    const { directory, wrap } = archive({ createButton: 'outline' });
+    const options = { wrap, frameless: true };
+    const add = async (name: string) => {
+      // The only one on the page, in the style the host asked for.
+      const button = await screen.findByRole('button', { name });
+      expect(button.classList.contains('bg-primary')).toBe(false);
+      await userEvent.click(button);
+      expect(await screen.findByRole('dialog', { name })).toBeTruthy();
+    };
+    const list = await renderDepartmentPage(JOB_TITLES, options);
+    await screen.findByRole('table');
+    await add('Add job title');
+    list.rendered.unmount();
+
+    vi.spyOn(directory, 'jobTitlesList').mockReturnValue({
+      data: [],
+      meta: {
+        page: 1,
+        pageSize: 10,
+        total: 0,
+        counts: { all: 0, enabled: 0, disabled: 0 },
+      },
+    } as never);
+    const none = await renderDepartmentPage(JOB_TITLES, options);
+    await screen.findByText('No job titles yet');
+    await add('Add job title');
+    none.rendered.unmount();
+
+    vi.spyOn(directory, 'tree').mockReturnValue({
+      ...directory.tree(),
+      departments: [],
+    });
+    await renderDepartmentPage(MEMBERS, options);
+    await screen.findByText('No departments yet');
+    await add('Add department');
+  });
+
   it('lets a session keep the editor open and then save with its own message', async () => {
     const { directory, wrap, opened, submitted } = takenOver([
       { status: 'open' },

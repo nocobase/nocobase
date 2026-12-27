@@ -133,6 +133,10 @@ export interface RunnerService {
       subject: { kind: string; id: string };
     },
   ): Promise<void>;
+  /**
+   * Removes `target`'s quota marks and the usage last reported for it, so neither holds work back until a run reports
+   * again; the runner's quota ceilings stay. `REVISION_CONFLICT` when its quota changed meanwhile.
+   */
   clearQuota(id: string, target: QuotaMarkTarget): Promise<void>;
   list(options?: {
     readonly workspaceDetails?: boolean;
@@ -1171,21 +1175,41 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
       tx.run(async (unit) => {
         const runner = await require(unit.conn, id);
         const revision = runner.quotaRevision;
-        const key = JSON.stringify([
-          target.tool,
-          target.scope,
-          target.target,
-          target.window,
-        ]);
+        const selected = (
+          tool: AgentTool,
+          scope: string,
+          name: string,
+          window: string,
+        ) =>
+          tool === target.tool &&
+          scope === target.scope &&
+          name === target.target &&
+          (target.window === undefined || window === target.window);
         const marks = runner.unavailableModels ?? [];
-        const kept = marks.filter(
-          (mark) => mark.reason !== 'toolQuota' || quotaKey(mark) !== key,
+        const cleared = marks.filter(
+          (mark) =>
+            mark.reason === 'toolQuota' &&
+            selected(
+              mark.tool,
+              mark.scope ?? 'model',
+              mark.model,
+              mark.window ?? 'account',
+            ),
         );
-        if (kept.length === marks.length) return;
+        // The usage goes with the mark: left behind, it would still hold work back through the tool's ceiling.
+        const usage = runner.quotaUsage ?? [];
+        const keptUsage = usage.filter(
+          (sample) =>
+            !selected(sample.tool, sample.scope, sample.target, sample.window),
+        );
+        if (!cleared.length && keptUsage.length === usage.length) return;
         const changed = await runnersRepo(unit.conn).updateMany({
           filter: { id, quotaRevision: revision },
           values: {
-            unavailableModels: asJson(kept),
+            unavailableModels: asJson(
+              marks.filter((mark) => !cleared.includes(mark)),
+            ),
+            quotaUsage: asJson(keptUsage),
             quotaRevision: revision + 1,
           },
         });
@@ -1195,14 +1219,15 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
             'Quota changed; clear again.',
           );
         unit.emit({ type: 'runner.changed', runnerId: id });
-        unit.emit({
-          type: 'notice.cleared',
-          notice: {
-            type: 'runner_quota',
-            subject: { kind: 'runner', id, label: runner.name },
-            key,
-          },
-        });
+        for (const mark of cleared)
+          unit.emit({
+            type: 'notice.cleared',
+            notice: {
+              type: 'runner_quota',
+              subject: { kind: 'runner', id, label: runner.name },
+              key: quotaKey(mark),
+            },
+          });
       }),
 
     async markModelUnavailable(unit, runnerId, tool, model) {

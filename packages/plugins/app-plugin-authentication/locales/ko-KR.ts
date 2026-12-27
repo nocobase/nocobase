@@ -31,6 +31,7 @@ const koKR: AuditLocaleResource = {
       username: '사용자 이름 로그인',
       deviceAuthorization: '명령줄 로그인',
       bearer: 'Bearer 토큰',
+      twoFactor: '2단계 인증',
       social: '소셜 로그인',
       oidc: '통합 로그인(OIDC)',
     },
@@ -55,6 +56,8 @@ const koKR: AuditLocaleResource = {
       label: '로그인 페이지에 표시할 이름',
       labelHint:
         '로그인 버튼의 문구입니다. 비워 두면 인증 방법의 이름을 사용합니다.',
+      socialLabelHint:
+        '로그인 버튼의 문구입니다. 비워 두면 GitHub 같은 공급자 이름을 사용합니다.',
       discoveryUrl: '검색 URL',
       discoveryUrlHint:
         '제공자의 OpenID Connect 구성 주소입니다. 나머지 주소는 자동으로 가져옵니다.',
@@ -69,6 +72,12 @@ const koKR: AuditLocaleResource = {
       pkce: 'PKCE',
       pkceHint:
         '다른 사람이 로그인 코드를 사용하지 못하게 합니다. 제공자가 지원하지 않을 때만 끄세요.',
+      issuer: '인증 앱에 표시되는 이름',
+      issuerHint:
+        'Google Authenticator, 1Password 등의 앱에서 코드 옆에 표시됩니다. 비워 두면 NocoBase입니다.',
+      trustDeviceDays: '기기 신뢰 기간(일)',
+      trustDeviceDaysHint:
+        '0~365. 이 기간 동안 신뢰할 수 있는 기기에서는 코드를 요구하지 않습니다. 0이면 로그인할 때마다 요구합니다.',
     },
     signUp: {
       create: '사용자 생성',
@@ -96,6 +105,7 @@ const koKR: AuditLocaleResource = {
     },
     problems: {
       duration: '{{label}}은(는) 30s, 10m, 1h와 같은 시간 길이여야 합니다.',
+      trustDeviceDays: '{{label}}은(는) 0~365 사이의 정수여야 합니다.',
     },
     errors: {
       readOnly: '이 애플리케이션은 실행 중에 구성을 변경할 수 없습니다.',
@@ -113,6 +123,8 @@ const koKR: AuditLocaleResource = {
         '{{name}}을(를) 사용 중입니다: {{labels}}. 먼저 그곳에서 다른 인증 방법을 선택하세요.',
       identityChange:
         '이 변경으로 연결된 계정 {{total}}개가 로그인하지 못할 수 있습니다. 계속하려면 확인하세요.',
+      lastSignInMethod:
+        '마지막으로 남은 로그인 방법입니다. 먼저 다른 로그인 방법을 켜세요.',
       secretRequired:
         '주소가 다른 서버를 가리키므로 비밀 키를 다시 입력해야 합니다. 배포에서 비밀 키를 설정한 경우 주소도 배포 설정에서 변경하세요.',
       testLimited: '연결 테스트가 너무 많습니다. 1분 후에 다시 시도하세요.',

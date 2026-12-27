@@ -1164,7 +1164,7 @@ test('ui.detail.diff data.document data.document.diffFilter data.document.blindC
     await data(await get(staff.session, '/approvalFlows/tasks/groups')),
   ).toMatchObject({
     pending: [],
-    mine: [expect.objectContaining({ ...leave, count: 0 })],
+    mine: [expect.objectContaining({ ...leave, count: 1, alert: 0 })],
   });
   const tasks = await data<{ task: { id: string } }[]>(
     await get(lead.session, '/approvalFlows/tasks?box=pending'),
@@ -1362,9 +1362,11 @@ test('ui.document.withdraw ui.document.delete: the applicant withdraws a running
     toRevise: 1,
   });
   expect(
-    (await data(await get(staff.session, '/approvalFlows/tasks/groups')))
-      .pending,
-  ).toMatchObject([{ approvalKey: 'leave', count: 1 }]);
+    await data(await get(staff.session, '/approvalFlows/tasks/groups')),
+  ).toMatchObject({
+    pending: [],
+    mine: [{ approvalKey: 'leave', count: 1, alert: 1 }],
+  });
   const toRevise = async () =>
     data(
       await get(
@@ -2447,6 +2449,40 @@ test('notice.delivery: preparation failures identify affected recipients without
     path: '/approvals/' + created.id,
   });
   expect(await inbox(app, outsider.id, 0)).toEqual([]);
+  // A plugin words why its step ended the document for each recipient.
+  await notifier.send([
+    {
+      ...notice,
+      type: 'terminated',
+      status: 'withdrawn',
+      key: requestId(),
+      describe: async ({ userId, locale }) =>
+        `Canceled for ${userId} ${locale}`,
+    },
+  ]);
+  expect(send).toHaveBeenLastCalledWith(
+    'approvalFlows.terminated',
+    expect.objectContaining({
+      data: {
+        'in-app': expect.objectContaining({
+          body: expect.stringContaining(`Canceled for ${lead.id} en-US`),
+        }),
+      },
+    }),
+  );
+  // A reader the plugin has no words for does not get the recorded reason instead.
+  await notifier.send([
+    {
+      ...notice,
+      type: 'terminated',
+      status: 'withdrawn',
+      key: requestId(),
+      action: { type: 'terminate', comment: 'Restricted', actorId: null },
+      describe: async () => undefined,
+    },
+  ]);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(send.mock.lastCall)).not.toContain('Restricted');
 });
 
 test('engine.cc: only the recipient may mark one copy, including previous rounds', async ({

@@ -1,3 +1,8 @@
+import {
+  OverlayActionsContext,
+  useOverlayBackDismiss,
+  useSwipeDismiss,
+} from '@nocobase/app-client';
 import { useTranslation as useDemoTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
@@ -6,8 +11,16 @@ import { cn } from 'cn';
 import { Button } from './button.js';
 import { XIcon } from 'lucide-react';
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props): React.ReactElement {
-  return <SheetPrimitive.Root data-slot='sheet' {...props} />;
+function Sheet({
+  backDismiss,
+  ...props
+}: SheetPrimitive.Root.Props & { backDismiss?: boolean }): React.ReactElement {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <OverlayActionsContext value={dismiss.actionsRef}>
+      <SheetPrimitive.Root data-slot='sheet' {...props} {...dismiss} />
+    </OverlayActionsContext>
+  );
 }
 
 function SheetTrigger({
@@ -49,19 +62,22 @@ function SheetContent({
   children,
   side = 'right',
   showCloseButton = true,
+  ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }): React.ReactElement {
+  const swipeRef = useSwipeDismiss({ side, ref });
   const { t: translateDemo } = useDemoTranslation(
     '@nocobase/app-plugin-repository-example',
   );
 
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay forceRender />
       <SheetPrimitive.Popup
+        ref={swipeRef}
         data-slot='sheet-content'
         data-side={side}
         className={cn(

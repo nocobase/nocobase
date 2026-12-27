@@ -24,6 +24,7 @@ export class OverlayBackStack {
   private collapseTimer: ReturnType<typeof setTimeout> | undefined;
   // A `go(-n)` sent by this stack whose POP has not been accepted yet. Browsers traverse asynchronously,
   // so an entry pushed meanwhile can be dropped or land under the traversal; openings wait for it instead.
+  // They also wait while the provider has yet to accept another layer's entry (`movingOverlay`).
   private traversing = false;
   private waiting: ((location: Location) => void)[] = [];
 
@@ -33,6 +34,7 @@ export class OverlayBackStack {
     private readonly basename: string,
     private readonly pending: RefObject<boolean>,
     private readonly decidingPop: RefObject<boolean>,
+    private readonly movingOverlay: RefObject<boolean>,
   ) {}
 
   listen(): () => void {
@@ -59,7 +61,7 @@ export class OverlayBackStack {
   register(dismiss: () => void): (() => void) | undefined {
     if (
       this.pending.current ||
-      this.decidingPop.current ||
+      (this.decidingPop.current && !this.movingOverlay.current) ||
       window.innerWidth >= 768 ||
       !(
         window.navigator.userActivation?.isActive ??
@@ -101,7 +103,7 @@ export class OverlayBackStack {
         state,
       );
     };
-    if (this.traversing) this.waiting.push(place);
+    if (this.traversing || this.movingOverlay.current) this.waiting.push(place);
     else place(this.location.current);
 
     return () => {

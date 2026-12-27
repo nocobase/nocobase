@@ -823,6 +823,21 @@ describe('mobile overlay back stack', () => {
     }
     expect(guard).toHaveBeenCalledOnce();
   });
+  it('gives a layer its own entry when it opens while the entry below is being accepted', async () => {
+    const { guard } = mount();
+    // Both taps commit before the first layer's entry is accepted, as they do on a busy device.
+    await act(async () => {
+      click('Open');
+      await vi.waitFor(() => expect(screen.getByText(/:1$/u)).toBeVisible());
+      click('Open');
+    });
+    await screen.findByText('/edit:2:2');
+    for (const text of ['/edit:1:1', '/edit:0:0', '/list:0:0']) {
+      click('Back');
+      await screen.findByText(text);
+    }
+    expect(guard).toHaveBeenCalledOnce();
+  });
   it('waits for a pending cleanup traversal before opening another layer', async () => {
     const { go, guard, flushGo } = mount(true, 390, () => true, true);
     await openTwo();

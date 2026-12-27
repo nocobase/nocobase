@@ -29,6 +29,11 @@ function: Agent chat panel
     "key": "agent-chat-panel.page-default-conversation",
     "title": "A user opens My conversations from the navigation to carry on with a conversation",
     "expected": "On a desktop-wide window the page opens with a conversation beside the list and its id in the address: the latest one that needs the user, otherwise the latest one, or a new conversation when the user has none; the browser's Back returns to the page the user came from. On a phone the list shows first."
+  },
+  {
+    "key": "agent-chat-panel.history-back",
+    "title": "A user on a phone goes back from the conversation list opened in the chat panel",
+    "expected": "Back or a swipe to the right returns to the conversation, and only the next one closes the panel."
   }
 ]
 ```

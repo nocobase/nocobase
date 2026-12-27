@@ -22,7 +22,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} 個外掛需要注意，已排在最前面。',
     search: '搜尋名稱或套件名稱',
     refresh: '重新整理',
-    empty: '沒有符合條件的外掛。',
+    empty: '沒有符合條件的外掛',
+    loadFailed: '無法載入外掛',
+    noPlugins: '沒有外掛',
+    noPluginsHint: '註冊到本應用的外掛會顯示在這裡。',
   },
   filters: {
     label: '顯示',
@@ -144,11 +147,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     retry: '重試',
     retrying: '正在重試…',
     signIn: '登入',
-    empty: '沒有外掛',
-    noResults: '沒有符合條件的外掛',
     forbidden: '您沒有檢視外掛的權限',
     unauthenticated: '登入已過期，請重新登入',
-    failed: '無法載入外掛',
   },
   pendingFeedback: {
     longWait: '花費的時間比平常久，可以繼續等待。',

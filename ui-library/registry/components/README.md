@@ -185,15 +185,12 @@ The shared DataTable and its column header and pagination controls use these key
 | `taskProgress.processed`       | {{processed}} processed                                 | 已处理 {{processed}}             |
 | `taskProgress.background`      | It keeps running if you leave this page.                | 离开此页面后任务会继续运行。     |
 | `listFeedback.loading`         | Loading                                                 | 加载中                           |
-| `listFeedback.empty`           | No data yet                                             | 暂无数据                         |
-| `listFeedback.noResults`       | No results                                              | 无结果                           |
 | `listFeedback.forbidden`       | Access denied                                           | 无权访问                         |
 | `listFeedback.unauthenticated` | Session expired                                         | 会话已过期                       |
-| `listFeedback.failed`          | Unable to load list                                     | 列表加载失败                     |
 | `listFeedback.refreshFailed`   | Refresh failed; showing previous data                   | 刷新失败，仍显示旧数据           |
 | `listFeedback.retry`           | Retry                                                   | 重试                             |
 | `listFeedback.retrying`        | Retrying…                                               | 正在重试…                        |
-| `listFeedback.clear`           | Clear filters                                           | 清空筛选                         |
+| `listFeedback.clear`           | Clear filters                                           | 清除筛选                         |
 | `listFeedback.signIn`          | Sign in                                                 | 登录                             |
 
 ## In a plugin

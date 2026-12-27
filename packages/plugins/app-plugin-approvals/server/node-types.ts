@@ -16,12 +16,26 @@ export type NodeResult =
       comment?: string;
       values?: JsonObject;
       save?: JsonObject;
+      cause?: JsonObject;
     }
-  | { kind: 'reject' | 'return' | 'cancel'; comment?: string };
+  | {
+      kind: 'reject' | 'return' | 'cancel';
+      comment?: string;
+      /**
+       * Why the step ended this way, as facts `view` and `describe` word for each reader. It stays in the node's `ext`,
+       * so nobody reads it without them. A `comment` beside it reaches hooks only.
+       */
+      cause?: JsonObject;
+    };
 export type PluginPreviewResults = ReadonlyMap<
   string,
   Exclude<NodeResult, { kind: 'wait' }>
 >;
+/** Who reads a text about a step, and in which language. */
+export interface NodeReader {
+  readonly userId: string;
+  readonly locale: string;
+}
 export interface ApprovalNodeContext<T> {
   db: DatabaseConnection;
   afterCommit(callback: () => void | Promise<void>): void;
@@ -45,7 +59,14 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
     db: DatabaseConnection,
     run: NodeRunRow,
   ): Promise<boolean>;
-  compile(config: C, context: { key: string }): T;
+  /**
+   * The step takes people by name from `env.json` `nodes.<key>.users`, as an approve node does, whenever the node
+   * matches `requiredWhen` (paths from the node, such as `config.team[].type`). `compile` receives their ids.
+   */
+  readonly envUsers?: {
+    readonly requiredWhen: Readonly<Record<string, unknown>>;
+  };
+  compile(config: C, context: { key: string; users: readonly string[] }): T;
   check?(
     config: C,
     context: ApprovalCheckContext & {
@@ -66,7 +87,13 @@ export interface ApprovalNodeType<C = unknown, T = unknown> {
     compiled: T,
     context: { initiatorId: string; record: Readonly<Record<string, unknown>> },
   ): Promise<{ outcome?: string; values?: JsonObject; description?: string }>;
+  /** What the viewer may see of one visit of the step: `pluginView` of the node and of the events of that visit. */
   view?(run: NodeRunRow, viewer: Viewer): Promise<unknown>;
+  /**
+   * The words for a result's `cause` in the notice of the document's end, for one reader. Leave out what they may not
+   * see.
+   */
+  describe?(run: NodeRunRow, reader: NodeReader): Promise<string | undefined>;
 }
 export class ApprovalNodeTypes extends Map<string, ApprovalNodeType> {
   override set(key: string, value: ApprovalNodeType): this {

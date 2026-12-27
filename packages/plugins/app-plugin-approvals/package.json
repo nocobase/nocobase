@@ -349,6 +349,7 @@
     "cn": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "react-day-picker": "^10.0.1",
     "react-router": "^7.0.0"
   },
@@ -370,6 +371,7 @@
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
