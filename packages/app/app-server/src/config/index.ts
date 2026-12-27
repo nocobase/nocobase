@@ -7,6 +7,7 @@ export {
 export {
   envBoolean,
   envInteger,
+  envNumber,
   envString,
   envStrings,
   isSecretPath,
@@ -30,6 +31,8 @@ export {
   type AppConfigDefinition,
   type AppConfigFactory,
   type AppConfigField,
+  type AppConfigFieldEnv,
+  type AppConfigFieldEnvOptions,
   type AppConfigRules,
   type AppConfigRuleInput,
   type AppIdentityConfig,
@@ -112,3 +115,4 @@ export {
 } from './store-config.js';
 export { configStoreHints, type ConfigStoreHints } from './store-hints.js';
 export * from './named-entry-ops.js';
+export * from './section-settings.js';

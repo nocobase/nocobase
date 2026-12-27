@@ -3,11 +3,21 @@ import { defineConfigVariant } from '../config/config-variants.js';
 
 import type {
   AppServerPlugin,
+  AppServerPluginConfigEntry,
   AppServerPluginDefinition,
   AppServerPlugins,
+  AppServerRegisteredPluginConfigEntry,
 } from './types.js';
 
 const PACKAGE_NAME_PATTERN = /^@[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
+const CONFIG_SECTION_PATTERN = /^[a-z][A-Za-z0-9]*$/u;
+const RESERVED_BOOTSTRAP_SECTIONS: ReadonlySet<string> = new Set([
+  'config',
+  'database',
+  'secrets',
+  'server',
+  'snowflake',
+]);
 
 export function defineServerPlugin<TConfig = object>(
   definition: AppServerPluginDefinition<TConfig>,
@@ -23,9 +33,12 @@ export function defineServerPlugin<TConfig = object>(
     );
   }
 
+  const config = normalizeServerPluginConfig(packageName, definition.config);
+
   return Object.freeze({
     packageName,
     baseDir: path.normalize(definition.baseDir),
+    ...(config === undefined ? {} : { config }),
     ...(definition.configVariants && {
       configVariants: Object.freeze(
         definition.configVariants.map((variant) => {
@@ -101,4 +114,57 @@ function normalizePackageName(packageName: string): string {
     );
   }
   return normalized;
+}
+
+function normalizeServerPluginConfig(
+  packageName: string,
+  config: Readonly<Record<string, AppServerPluginConfigEntry>> | undefined,
+): Readonly<Record<string, AppServerRegisteredPluginConfigEntry>> | undefined {
+  if (config === undefined) return undefined;
+  const entries = Object.entries(config);
+  if (entries.length === 0) {
+    throw new Error(
+      `Server plugin "${packageName}" config must declare at least one section.`,
+    );
+  }
+  const normalized: Record<string, AppServerRegisteredPluginConfigEntry> = {};
+  for (const [section, entry] of entries) {
+    if (!CONFIG_SECTION_PATTERN.test(section)) {
+      throw new Error(
+        `Server plugin "${packageName}" config section "${section}" must be a camelCase identifier.`,
+      );
+    }
+    if (RESERVED_BOOTSTRAP_SECTIONS.has(section)) {
+      throw new Error(
+        `Server plugin "${packageName}" cannot declare reserved bootstrap configuration section "${section}".`,
+      );
+    }
+    if (typeof entry === 'function') {
+      normalized[section] = Object.freeze({ factory: entry });
+      continue;
+    }
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      typeof entry.factory !== 'function'
+    ) {
+      throw new TypeError(
+        `Server plugin "${packageName}" config section "${section}" must be an AppConfigFactory or { factory, replaces }.`,
+      );
+    }
+    const replaces =
+      entry.replaces === undefined
+        ? undefined
+        : normalizePackageName(entry.replaces);
+    if (replaces === packageName) {
+      throw new Error(
+        `Server plugin "${packageName}" config section "${section}" cannot replace itself.`,
+      );
+    }
+    normalized[section] = Object.freeze({
+      factory: entry.factory,
+      ...(replaces === undefined ? {} : { replaces }),
+    });
+  }
+  return Object.freeze(normalized);
 }

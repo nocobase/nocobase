@@ -42,7 +42,7 @@ For each product package directly under `packages/plugins/`, provide `nocobase.t
 
 To retire one entry of a plugin without breaking applications that still register it, keep its export and list it in `nocobase.deprecatedEntries`, such as `"deprecatedEntries": ["cli"]`. The plugins page and `plugin inspect` then never report that entry as missing, `plugin register` never writes it, an existing registration keeps working, and the Default template must not register it. Remove the export itself only in the next major version.
 
-A plugin that reads a configuration section of its own declares it in `nocobase.appConfig` and ships its template under `templates/`, as described in [configuration](configuration.md#let-plugin-register-add-the-section).
+A plugin that reads a configuration section of its own declares it directly on `defineServerPlugin({ config })` (recommended, zero templates) or in `nocobase.appConfig` with a template under `templates/`, as described in [configuration](configuration.md#declare-configuration-directly-on-the-plugin).
 
 Run `pnpm plugins:check` from the source repository root. It checks these manifests against the Default template’s direct dependencies and registration arrays, and each declared configuration template. The check covers product plugins only; application-local plugins and packages under `packages/examples/` have their own composition.
 

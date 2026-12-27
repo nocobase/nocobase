@@ -38,7 +38,7 @@ describe('public client config', () => {
     );
   });
 
-  it('warns with the published paths when an unpublished path is read', () => {
+  it('warns with the published paths when an unpublished path is read without a default, and stays silent with a default', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const config = createAppClientConfig({
       rawConfig: {},
@@ -46,6 +46,9 @@ describe('public client config', () => {
     });
 
     expect(config.public.get('billing.stripeSecret', 'none')).toBe('none');
+    expect(warn).not.toHaveBeenCalled();
+
+    expect(config.public.get('billing.stripeSecret')).toBeUndefined();
     expect(warn).toHaveBeenCalledWith(
       "billing.stripeSecret is not published by the server. Published paths: billing.currency, billing.trialDays. Add it to public in the section's defineAppConfig on the server if the browser needs it.",
     );

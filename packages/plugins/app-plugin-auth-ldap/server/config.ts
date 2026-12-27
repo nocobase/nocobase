@@ -1291,6 +1291,7 @@ export function defineLdapConfig(
     public: [...LDAP_PUBLIC_PATHS],
     env: LDAP_ENVIRONMENT,
     apply: 'live',
+    liveMode: 'subscribe',
     secret: ['bindPassword', 'tls.key', 'tls.passphrase'],
   });
 }
