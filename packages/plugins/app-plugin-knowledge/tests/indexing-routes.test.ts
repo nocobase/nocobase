@@ -293,6 +293,28 @@ test('validates strict bodies, refuses over 32 KiB after authorization and keeps
   });
   const service = app.container.resolve(knowledgeIndexingToken);
   const spy = vi.spyOn(service, 'save');
+  for (const expectedRevision of ['abc', '1.5']) {
+    const command = {
+      requestId: randomUUID(),
+      expectedRevision,
+      acknowledgeFullRebuild: true,
+    };
+    for (const [method, suffix, body] of [
+      ['PUT', '', { ...save(), expectedRevision }],
+      ['POST', '/rebuild', command],
+      ['POST', '/retry', { ...command, generationId: '1' }],
+    ] as const) {
+      const path = `/knowledge/indexingSettings${suffix}`;
+      const response = await user.fetch(path, json(method, body));
+      expect(response.status, path).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          reason: 'INVALID_INPUT',
+          fieldViolations: [{ field: 'expectedRevision' }],
+        },
+      });
+    }
+  }
   const extra = await user.fetch(
     '/knowledge/indexingSettings',
     json('PUT', { ...save(), spaceId: 'not-global' }),
