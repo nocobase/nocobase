@@ -38,29 +38,26 @@ export const actions: Actions = {
   ListMembers: (c, _, _id, q, locale) => list(connection(c), q, false, locale),
   SearchDirectory: (c, _, _id, q) => search(connection(c), q),
   ListJobTitles: (c, _, _id, q, locale) => jobTitles(connection(c), q, locale),
-  async CreateDepartment(c, actor, _, input) {
+  CreateDepartment(c, actor, _, input) {
     const id = randomUUID();
-    await mutate(
+    return mutate<unknown>(
       c,
       actor,
       async (plan) => {
         ops.createDepartment(plan, id, input);
       },
-      { users: [] },
+      { users: [], answer: (db) => department(db, id) },
     );
-    return department(connection(c), id);
   },
-  async UpdateDepartment(c, actor, id, input) {
-    await mutate(
+  UpdateDepartment: (c, actor, id, input) =>
+    mutate<unknown>(
       c,
       actor,
       async (plan) => {
         ops.updateDepartment(plan, id, input);
       },
-      { users: input.leaderIds ?? [] },
-    );
-    return department(connection(c), id);
-  },
+      { users: input.leaderIds ?? [], answer: (db) => department(db, id) },
+    ),
   RemoveDepartment: (c, actor, id, input) =>
     mutate(c, actor, async (plan) => remove(plan, id, input), {
       users: [],
@@ -76,9 +73,9 @@ export const actions: Actions = {
       },
       { users: input.members.map((r) => r.userId) },
     ),
-  async ReplaceAssignments(c, actor, id, input) {
+  ReplaceAssignments(c, actor, id, input) {
     const ext = c.resolve(departmentExtensionsToken);
-    await mutate(
+    return mutate<unknown>(
       c,
       actor,
       async (plan, db) => {
@@ -92,9 +89,8 @@ export const actions: Actions = {
           await entry.apply(id, parsed.data, plan, db);
         }
       },
-      { users: [id] },
+      { users: [id], answer: (db) => editor(db, id, ext) },
     );
-    return editor(connection(c), id, ext);
   },
   CreateJobTitle: (c, actor, _, input) =>
     mutate(
