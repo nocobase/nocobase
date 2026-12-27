@@ -22,9 +22,12 @@ export interface DepartmentWorkspace {
   readonly readOnly: boolean;
   /**
    * How the button adding a department or a job title looks; left out, the pages look as they do without a provider.
-   * With either value Add members is an outline button, so a page shows at most one primary button.
+   * With either value Add members is an outline button, so a page shows at most one primary button, unless
+   * `addMembersButton` says otherwise.
    */
   readonly createButton?: 'primary' | 'outline';
+  /** How the button adding members looks, whatever `createButton` is; left out, it follows `createButton`. */
+  readonly addMembersButton?: 'primary' | 'outline';
   /**
    * Which state of the source the lists show. Another value reads the department tree, the members and the job titles
    * again while what is on screen stays; an open dialog or drawer keeps what was entered.
@@ -110,7 +113,7 @@ export async function submitEditor(
   return { status: 'saved' };
 }
 
-/** The variant of a button adding a department or a job title, `usual` being the one it has without a workspace. */
+/** The variant of a button adding a department, members or a job title, `usual` being the one it has without a workspace. */
 export function createButtonVariant(
   style: DepartmentWorkspace['createButton'],
   usual: 'default' | 'outline',
