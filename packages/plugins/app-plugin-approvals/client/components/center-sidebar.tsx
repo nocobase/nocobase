@@ -112,7 +112,7 @@ export default function ApprovalCenterSidebar({
           groups: own,
           totals: own.length
             ? totalsOf(groups, item.key)
-            : { count, alert: count, drafts: 0 },
+            : { count, alert: count, drafts: 0, toSubmit: 0 },
         };
       }),
   ];

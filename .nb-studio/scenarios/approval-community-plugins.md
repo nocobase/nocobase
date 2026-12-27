@@ -77,13 +77,13 @@ function: Community approval plugin steps
   {
     "key": "approvals.plugin-draft",
     "title": "An applicant submits a draft created on their behalf",
-    "expected": "Only the applicant sees the draft under Returned in Started by me and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
+    "expected": "Only the applicant sees the draft under Drafts in Started by me, marked To submit, and can submit it even when new requests or personal drafts are disabled. The submitted request includes field defaults and the plugin’s read-only values, which the applicant cannot change. The item disappears after submission.",
     "permission": true
   },
   {
     "key": "approvals.plugin-draft-removal",
     "title": "An applicant checks pending work after an administrator deletes an approval with a plugin draft",
-    "expected": "The draft disappears from Returned in Started by me and no longer counts toward the badge."
+    "expected": "The draft disappears from Drafts in Started by me and no longer counts toward the badge."
   },
   {
     "key": "approvals.plugin-start",
@@ -93,13 +93,18 @@ function: Community approval plugin steps
   },
   {
     "key": "approvals.plugin-to-submit",
-    "title": "An applicant finds a draft a plugin started beside a returned request",
-    "expected": "Both appear under Returned in Started by me, neither under Drafts, and both count in the Approval center's badge; the draft reads To submit and the returned request Returned."
+    "title": "An applicant tells a draft a plugin started from their own drafts and returned requests",
+    "expected": "The draft a plugin started appears only under Drafts in Started by me, marked To submit in a warning color, beside the applicant's own drafts marked Draft; the returned request appears only under Returned. The Drafts tab gives the drafts to submit in red before all drafts in gray, such as 1/3, or one number when there is only one kind, and matches the list for a single approval too. Returned gives only the returned requests, in red. The draft to submit and the returned request both count in the Approval center's badge and in the red number of Started by me; the applicant's own drafts do not."
+  },
+  {
+    "key": "approvals.plugin-draft-save",
+    "title": "An applicant saves a draft a plugin started to finish it later",
+    "expected": "The link in the notification opens the draft's form directly. After saving, the applicant is on Drafts in Started by me with the draft still marked To submit and the entered values kept."
   },
   {
     "key": "approvals.plugin-discard",
     "title": "An applicant discards a draft a plugin started",
-    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Returned in Started by me and the draft is no longer there. On a wide window the next item in the list opens in its place."
+    "expected": "The confirmation is titled Discard this request, says that the request and what was entered will be deleted, and includes the consequence the plugin explains. After confirming, the applicant is back on Drafts in Started by me and the draft is no longer there. On a wide window the next item in the list opens in its place."
   },
   {
     "key": "approvals.draft-cleared-value",

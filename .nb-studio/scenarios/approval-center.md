@@ -33,7 +33,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.drafts-tab",
     "title": "An applicant finds their drafts under Started by me",
-    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only the applicant's own unsubmitted drafts, without those a plugin created for them, In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
+    "expected": "Started by me has All, In progress, Returned, Drafts and Finished tabs. Drafts lists only requests the applicant has never submitted: the drafts they saved, and those a plugin created for them, marked To submit. In progress leaves them out, and paging through matching drafts preserves their order and total without showing another applicant’s drafts. A reload of the Drafts tab shows the drafts again."
   },
   {
     "key": "approvals.row-text",

@@ -375,6 +375,13 @@ describe('workspace', () => {
     expect(within(drawer).queryByRole('button', { name: 'Add' })).toBeNull();
     await history.open(JOB_TITLES);
     expect(labels(await rowActions('Department Manager'))).toEqual(['View']);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Add job title' })).toBeNull();
+    await history.open(`${JOB_TITLES}/new`);
+    const jobTitle = await screen.findByRole('dialog', {
+      name: 'Add job title',
+    });
+    expect(within(jobTitle).queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it.each(['primary', 'outline'] as const)(

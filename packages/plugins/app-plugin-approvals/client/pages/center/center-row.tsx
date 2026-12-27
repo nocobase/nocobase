@@ -108,10 +108,12 @@ export function CenterRow({
             <Badge variant={row.status.alert ? 'destructive' : 'secondary'}>
               {row.status.label}
             </Badge>
-          ) : document.pluginDraft ? (
-            <Badge variant='secondary'>{t('center.list.toSubmit')}</Badge>
           ) : (
-            <StatusBadge status={documentStatusKey(document)} />
+            <StatusBadge
+              status={
+                document.pluginDraft ? 'toSubmit' : documentStatusKey(document)
+              }
+            />
           )}
         </div>
         {summary ? (
